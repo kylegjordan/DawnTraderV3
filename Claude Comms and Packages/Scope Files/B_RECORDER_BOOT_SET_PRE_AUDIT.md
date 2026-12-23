@@ -1,0 +1,183 @@
+# B-RECORDER-BOOT-SET — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
+
+change-class: non_architecture (Langston confirmed at Step 1, 1585100224924356661)
+owner: CC-C (ANALYST Claude) · plan row 118 · ledger `#1072` (narrowed to this one objective, 221d23ef1)
+scope: `Claude Comms and Packages/Scope Files/B_RECORDER_BOOT_SET_SCOPE.md` r1 (221d23ef1, provenance 02e51676e)
+audited at: `origin/migration/aws-supabase` `afe6603e5` (code unchanged for these paths since `1a0a9bf2a`, where the aids ran)
+written: 2026-12-23 ~01:20Z (box clock read 01:14:30Z during writing)
+method: `.claude/skills/workflow-02-audit-and-plan/SKILL.md`, re-read before this step. Edge-finding method: **not applicable** — the batch adds a record and changes no trading number, threshold, gate or score.
+
+---
+
+## 0. PREVIOUSLY STATED / NOW
+
+| previously stated (scope r1) | now | reason |
+|---|---|---|
+| "the boot writes both counts" (scope §3) | **withdrawn.** `crypto-universe-refresh.ts:268` reads the running set as a **list** that drives `decideRefresh` (`:303`); only `:324` is a count. | Langston S3. |
+| two boot outcomes, `started` / `empty` | **three outcomes plus a reason: `started` · `empty` · `not_started` (`capture_disabled` \| `start_threw`).** | Langston S1. Without `not_started`, OBJ-5 would return a confident population for a process whose recorder never ran. The reason is named `start_threw`, not `load_threw`, because the throw window also covers the shard-size read (`readShardSize`, after the empty check); **attack this naming if you prefer `load_threw` with that definition.** |
+| option (a) — the boot row in `crypto_universe_refresh_runs` (scope §3 open question) | **option (b) — a separate table, `crypto_recorder_boots`.** | Langston S2: that table has four previous-row consumers (§3.3) and a boot row would poison `running_set_age_hours` and the flap window. |
+| citations: `crypto-spot-archiver.ts` (bare), function at `:456-499`, zero-running guard `:102`, started count `:492` | full path `server/services/passive-archive/crypto-spot-archiver.ts`; function `:456-498`; guard `:104`; started-count log `:493` | Langston's Step-1 nits, re-read at the ref. |
+
+---
+
+## 1. WHAT THIS BATCH IS FOR (one paragraph)
+
+The crypto recorder (the passive archive's crypto spot capture) is restarted with every deploy. At each start it subscribes to a list built from that moment's Kraken fetch plus held coins. **That list is printed as a count and never stored**, so between two daily refreshes after a restart nobody can say which coins were being recorded. Measured on staging (§3.5), the refresh rows' own counts chain exactly between restarts and break at every restart. The batch stores the boot list, so the population at any instant can be reconstructed from boot record + run rows.
+
+---
+
+## 2. AUDIT AIDS RUN (all at `1a0a9bf2a`, working tree clean except untracked `.claude/launch.json`)
+
+Commands run, output in the session scratchpad (`aids.txt`, 624 lines, first line the HEAD sha):
+- `node scripts/crew-tooling/code-refs.mjs` for `startCryptoSpotArchiver`, `getCryptoRecorderRunningSymbols`, `applyCryptoUniverseChange`, `runCryptoUniverseRefresh`, `readBuildSha`
+- `census` for `startCryptoSpotArchiver`, `runCryptoUniverseRefresh`, and `--table crypto_universe_refresh_runs`
+- `history` for `crypto-spot-archiver.ts`, `passive-archive-bootstrap.ts`, `crypto-universe-refresh.ts`, `shared/schema.ts`
+
+| hit | followed / disposition |
+|---|---|
+| `startCryptoSpotArchiver`: 4 uses in 3 files; non-test uses `passive-archive-bootstrap.ts:31` (import) and `:284` (call) | **followed: the ONLY production caller** (§3.1). Test uses in `b-universe-refresh-acts-recorder.test.ts:66,98` — the harness this batch extends. |
+| `getCryptoRecorderRunningSymbols`: production uses `crypto-universe-refresh.ts:268` (list) and `:324` (count) | followed → S3 correction in §0. |
+| `applyCryptoUniverseChange`: one production use `crypto-universe-refresh.ts:319` | followed → §3.2: it is the second way shards open (overflow), and its symbols land in the run row's `added`, so the reconstruction sees them. |
+| `runCryptoUniverseRefresh`: one production use `crypto-universe-refresh-cron.ts:54` | followed; the cron is the only runner. |
+| `readBuildSha`: **ambiguous — three declarations** (`kraken-price-source-diagnostics.ts:72`, `level-basis-funnel-writer.ts:27`, `cost-environment-writer.ts:217`) | followed: the plan imports the exported one from `cost-environment-writer.ts:217` (with `BUILD_SHA_RE`), the xStock writer's precedent; the other two are module-private copies, **not relevant** to this batch (consolidating them is not this batch's job and changes no behaviour here). |
+| census `startCryptoSpotArchiver`: reached from `server/index.ts:1256` (dynamic import) → bootstrap `:31`; one entry point touching the target, the 60 s shard log `setInterval` at `crypto-spot-archiver.ts:440` | followed: the interval is a log line only and reads `state.shards`; not a population writer. **Not relevant.** |
+| census `runCryptoUniverseRefresh`: 0 entry points touching it (the cron is a `cronRegistry` registration made inside a `.then()`) | consistent with §3.1; the census pattern list does not include a registration inside a promise chain — stated, not read as absence. |
+| census `--table crypto_universe_refresh_runs`: 17 type-aware uses in 2 files (`shared/schema.ts`, `crypto-universe-refresh.ts`); 7 raw-SQL text lines, all in `crypto-universe-refresh.ts` comments and alert bodies | followed: no other reader or writer of the table in the server program. The consumers are §3.3. |
+| history: archiver 14 commits / 6 batches (B74, B74.1, B69, B-OHLC-FRAME-GUARD, B-CRYPTO-FEED-WATCHDOG, B-UNIVERSE-REFRESH-ACTS); bootstrap 13 / 7 batches + 2 unattributed (`dbeaa5049` F-G-1, `35be745ac` P19-B-PERPFEED); refresh 9 commits, all B-UNIVERSE-REFRESH-ACTS | provenance in scope §5; the two unattributed bootstrap commits touch other archivers' wiring, **not relevant**. |
+| ledger cites: `RUNNING_ISSUES` 9 entries cite the archiver (#594, #741, #937, #1028, #1029, #1033, #1054, #1072, #1232); 1 cites the bootstrap (#1123); 1 cites the refresh (#1072) | read titles: only **#1072** is this subject; #1232 is the recorder's liveness arm (different question: is it ticking, not which coins); #1123 is module-constant read order. `DELETED_COMPONENTS_LOG` cites `stopCryptoSpotArchiver` (deleted 2026-11-22) and the B74 refresh script — both already removed, nothing to revive. |
+
+**Cannot see (quoted from the tools):** raw SQL strings; string-keyed access; dynamic `import()` / `require()` of a computed path; JavaScript, shell, Python and systemd files; TypeScript outside both tsconfig includes (`scripts/` the largest); routes reached by HTTP string; host-only systemd/cron; entry points not using `.start`/`setInterval`/`cron.schedule`/`cron.createTask`/`cronRegistry.register`.
+**`scripts/` exclusion:** the tools do not read `scripts/`. A text search of `scripts/` for `crypto_universe_refresh_runs` and `startCryptoSpotArchiver` is in §3.4.
+
+---
+
+## 3. THE AUDIT
+
+### 3.1 Entry-point enumeration — who creates the recorder's population
+
+| # | entry point | what it writes into the running set | recorded today? |
+|---|---|---|---|
+| E1 | `startCryptoSpotArchiver` (`server/services/passive-archive/crypto-spot-archiver.ts:456-498`), called only from `server/startup/passive-archive-bootstrap.ts:284` inside `if (cryptoEnabled)` | the boot list = loaded symbols above the floor ∪ held coins (`:475-477`), sharded and launched (`:483-497`) | **NO — count in a log line only (`:461-465`, `:493`)** |
+| E2 | `applyCryptoUniverseChange` (`:516-589`), called only from the refresh (`crypto-universe-refresh.ts:319`) | drops, incremental adds, overflow shards (`:577-586`) — this is also how an empty-boot recorder first starts | yes: `added`, `dropped`, `untracked_overflow_adds` on the run row |
+| E3 | `onShardAddResult` (`:369-386`) | withdraws a rejected/unconfirmed incremental add (`forgetSymbol`, `:360`) into `addFailures`; stops a shard emptied by withdrawal (`:377-383`) | yes, **one run late**: the next run's `rejected_adds` / `unconfirmed_adds` via `takeCryptoAddFailures` (`:591-598`) |
+
+Boot symbols are never withdrawn: only incremental adds produce add results (open-time replies carry no `req_id`). **E1 is the only unrecorded writer, and it has exactly one production caller.**
+
+The bootstrap's other branch: `cryptoEnabled` false (`b74_crypto_capture_enabled`, read `?? true`) logs DISABLED and starts nothing; a throw inside E1 is swallowed by the `.catch` at `:285-287` and the refresh cron still registers in the `.then()` after it. So four boot outcomes exist and must be recorded (S1): started, empty (`:478-480`), not started because capture is disabled, not started because the start threw.
+
+### 3.2 E2 cannot start a population the record would miss
+When the recorder is not running (empty boot, or a start that threw), `applyCryptoUniverseChange` finds no shard with room and opens overflow shards (`:577-586`); every such symbol is pushed to `out.added` **and** `out.untrackedOverflowAdds`. So the first refresh after an empty or failed boot carries the whole population on its run row. **No second door bypasses the record.**
+
+### 3.3 The four consumers of a previous run row (S2 — why option (b))
+In `server/services/crypto-universe-refresh.ts`:
+1. `consecutiveRefusals` from the newest row (`:244-250`);
+2. the add-failure flap window over the two newest rows by `started_at`;
+3. `baselineFrom(lastConfirmable)` — the newest `confirmable=true` row (the drop-share episode baseline);
+4. `lastClean` (outcome in `applied`/`applied_confirmed`/`noop`) feeding `runningSetAgeHours = now − max(lastClean.finishedAt, processStart)` (`:256-262`).
+A boot row in that table would be the newest row for (1) and (2), and either a candidate for (4) or a special case in every reader. **A separate table touches none of them.** Test T5 (§5) pins this.
+
+### 3.4 `scripts/` and outside-program readers
+Text search at the ref: `git grep -n "crypto_universe_refresh_runs\|startCryptoSpotArchiver\|crypto_recorder_boots" origin/migration/aws-supabase -- scripts docs comms-infra` → 12 lines, **all in the generated database map** (`docs/database-map/structural.json`, `unresolved.json`: the migration's `ALTER TABLE` and relation entries); **none in `scripts/` or `comms-infra/`**. The hits are the instrument's own positive control (it can see the existing table). No reader or writer of either name outside the server program; the new table has no consumer anywhere. The database map regenerates weekly and will pick it up (KD-100 / `B-DB-MAP`).
+
+### 3.5 The measurement — the count chain closes between restarts and breaks at every restart (the positive control)
+Object: `crypto_universe_refresh_runs`, all 27 rows on staging (2026-11-26 → 2026-12-22), read with `dt-sql --csv`, ordered by `started_at`. Residual = `count_before − (previous count_after − rejected − unconfirmed)`.
+- **Runs with no restart between them (`running_set_age_hours` = 24.00): residual 0 in 20 of 20.**
+- **Runs after a restart, with a predecessor: residual non-zero in 6 of 6** — 11-28 +21, 12-03 −7, 12-04 +80, 12-05 −6, 12-06 +1, 12-08 +2.
+- 0 rejected, 0 unconfirmed, 0 overflow adds in all 27 rows.
+⇒ the run rows reconstruct the population exactly **except across a boot**, which is exactly the missing record. This doubles as the instrument's positive control: the same chain must close across a restart once the boot record exists (S4, §6).
+Second read, same object: **held coins outside that day's computed list: 0 in all 27 runs** (pins 1–9 per run).
+
+### 3.6 S6 — where the record is honest and where it is late
+- **Withdrawals land one run late.** A rejected or unconfirmed add is withdrawn within the reply window (`recorder_subscribe_reply_timeout_ms`, 15 000 ms) but reported on the **next** run's row. The reconstruction therefore subtracts it at `previous run finished_at + reply timeout`, not at the next run — the withdrawn symbol is always in the previous run's `added` (adds and their results belong to one process). Residual: the true withdrawal may come earlier than the 15 s bound. **Untested live: 0 rejected and 0 unconfirmed in 27 rows; tests only.**
+- **Hole 1 — a shard emptied by withdrawal** (`:377-383`) is stopped; its symbols are still in `addFailures`, so the population is right after the subtraction above. No record gap; stated.
+- **Hole 2 — untracked overflow adds** (`:503-504`, `:577-586`): their open-time replies carry no `req_id`, so a venue rejection of one is not withdrawn and the symbol stays in the running set while recording nothing. The reconstruction counts what the recorder **holds**, which is the scope's question; whether each held coin actually ticks is the recorder liveness arm (`#1232`), not this batch. Stated residual.
+- **Withdrawals lost at restart:** `addFailures` is in memory; a restart inside the reply window after an add loses them. The next boot record replaces the population anyway, so the reconstruction is right from that boot on; the lost failure is invisible. Residual.
+- **An apply that throws part-way leaves no run row** (System Manual, universe refresh §5). The next run's `count_before` will disagree with the chain; the reconstruction query flags it (`chain_ok = false`) rather than guessing.
+
+### 3.7 SIM and System Manual read
+- **System Impact Map, Layer 9 rows 13 / 13a / 13b** (crypto universe refresh, pins, run table). Row 13b says *"The table is the whole record"* — true of the refresh, and the gap this batch closes is the boot, which no row describes as recorded. Row 13 lists the boot neither upstream nor downstream. **Governance gap, stated:** the boot list is a population writer with no SIM row. ⇒ new row **13c `crypto_recorder_boots`**, and row 13's downstream/consumer line names it.
+- **System Manual, "The crypto universe refresh" §4 Boot** (`SYSTEM_MANUAL.md:8107`): *"The boot universe is the loaded list UNION the pins, placed by hash. An empty boot universe leaves the recorder unstarted."* Accurate and silent on any record. ⇒ §4 gains the boot record, its three outcomes, the fail-open rule and its alert; §5 "Record and alerts" names the reconstruction; "What is proven" gains this batch's line.
+- No contradiction between scope and System Manual found.
+
+### 3.8 Ledger search (§9.5(b-ii))
+`#1072` is the only open issue on this subject; legs other than this one discharged with citations at 221d23ef1. No Kyle-approved decision says the boot list is deliberately unrecorded: the B-UNIVERSE-REFRESH-ACTS pre-audit §2.2 line 169 keeps the boot **ungated** ("nothing to shrink from") and logs per-batch records — it rules on gating, not recording.
+
+### 3.9 Lead checked before naming it: held coins below the floor that are not running
+`decideRefresh`'s add set is computed − running, so a held coin below the floor that is not already running is never added by a refresh; the pins protect from drop only. Intent read: the B-UNIVERSE-REFRESH-ACTS pre-audit §2.6 J2 — *"A pinned symbol stays subscribed"* — is a drop protection, and the add path for held coins is the boot union (`:475-477`). The only way to reach the case is a boot whose pins read failed (the boot continues without the union, `:468-473`) for a coin already below the floor. Measured: 0 of 27 runs had any held coin outside the computed list (§3.5). This batch's record carries `pins_read_ok`, which makes that one path visible.
+**DISPOSITION: no work — withdrawn, citing B_UNIVERSE_REFRESH_ACTS_PRE_AUDIT.md §2.6 (drop protection by design; boot union is the add path) and the 0/27 measurement.**
+
+---
+
+## 4. CONDITIONS CARRIED FROM LANGSTON'S STEP-1 RULING
+
+| # | condition | where it lands |
+|---|---|---|
+| S1 | four outcomes | §0, P1 `outcome` + `not_started_reason`; T2–T4 |
+| S2 | separate table | P1; T5 |
+| S3 | `:268` is a list | §0 |
+| S4 | external witness at the next 03:00Z run | §6 W1–W3 |
+| S5 | `DEPLOY_WINDOWS.jsonl` open row in this commit | §7 |
+| S6 | withdrawal timing + two holes | §3.6; P5 reconstruction rule |
+| OBJ-3 (a) | per-boot-unique dedupe key | P4: `crypto-recorder-boot-record-failed:<boot_id>` |
+| OBJ-3 (b) | error line + alert body carry the list | P4: count + sha256 always, symbols when the body fits, full list in metadata |
+
+---
+
+## 5. THE PLAN (each item points back at a finding)
+
+**P1 — table `crypto_recorder_boots` (§3.1 E1, S2).** Migration `drizzle/migrations/2026-12-23-b-recorder-boot-set.sql` + `…-rollback.sql`, **both in git (`git add -f`)**, forward file registered in `drizzle/migrations/MANIFEST.txt`; drizzle definition in `shared/schema.ts` beside `cryptoUniverseRefreshRuns`. Columns:
+- `id uuid pk default gen_random_uuid()`, `boot_id uuid not null unique` (one per process), `booted_at timestamptz(6) not null` (captured **before** the first `launchShard`), `process_started_at timestamptz(6) not null`, `build_sha text` (via `readBuildSha`; null when absent, never invented);
+- `outcome text not null` check in (`started`,`empty`,`not_started`); `not_started_reason text` check in (`capture_disabled`,`start_threw`) and required iff `outcome='not_started'`; `error text`;
+- `symbols jsonb not null` (sorted; `[]` for empty/not_started), `symbol_count int not null`, `symbols_sha256 text not null` (of the sorted, newline-joined list), `pinned_extra jsonb not null` (held coins below the floor), `pins_read_ok boolean`;
+- `batches jsonb`, `floor_usd double precision` (from `result.floorUsd`, `universe-loader.ts:214`), `shard_size int`, `shard_count int`.
+No index beyond the pk and the unique `boot_id`: a handful of rows a day.
+
+**P2 — the write sites (§3.1).**
+- New module `server/services/passive-archive/crypto-recorder-boot-record.ts`: `CRYPTO_RECORDER_BOOT_ID = randomUUID()` at module load (precedent: `xstock-bar-availability.ts:85`), `PROCESS_STARTED_AT`, `recordCryptoRecorderBoot(rec)`.
+- `startCryptoSpotArchiver`: the load, pins, shard-size read and bucketing run inside one `try`; a throw writes `not_started`/`start_threw` with the error and **rethrows** (the bootstrap's existing `.catch` still logs it). The empty exit (`:478-480`) writes `empty` with floor and batches. After the launch loop, `started` with the full list.
+- `passive-archive-bootstrap.ts` else-branch (capture disabled) writes `not_started`/`capture_disabled`.
+
+**P3 — awaited, bounded, before the cron (§3.1 ordering).** The record write is awaited inside `startCryptoSpotArchiver`, so the bootstrap's `.then(registerCryptoUniverseRefreshCron)` follows it and no refresh row can precede its boot's record. A ceiling of **15 s** (`Promise.race`) keeps a slow database from stalling capture: on timeout the write is abandoned and P4 fires. ⚠️ **A ceiling, not a cancel**: a write that lands after the ceiling still lands and the alert says "unknown — check the table" rather than "failed". Attack the 15 s figure if a governed knob is preferred; it is a process timeout, not a behavioural knob, so I propose a named constant.
+
+**P4 — fail-open, visible (OBJ-3, conditions (a) and (b)).** On write failure or timeout: one `console.error` line `[B-RECORDER-BOOT-SET] boot record NOT written: boot_id=… outcome=… count=N sha256=… symbols=<list, truncated at 2 000 chars with the count of the rest>`, and `addAlert` (`server/services/system-alerts.ts`, file-backed at `ALERTS_FILE`, independent of the database) with `dedupe_key: crypto-recorder-boot-record-failed:<boot_id>`, severity warning, body carrying count + sha256 + the symbols when they fit, `metadata.symbols` holding the full sorted list. Capture continues either way. If `addAlert` itself throws, the error line is the last record — stated residual. Actor for any later resolve: a session, by hand, with evidence (no machine resolver; one alert per failed boot).
+
+**P5 — OBJ-5, the reconstruction (§3.5, S6).** A committed, documented read, `scripts/crypto-recorder-population.sql` (force-added: `*.sql` is ignored), run through `dt-sql -f`, taking an instant `:t`:
+1. the latest boot with `booted_at ≤ :t`; `not_started` ⇒ population empty until the first run after it; a gap (process start with no boot row, i.e. a P4 failure) ⇒ **UNKNOWN**, never a guess;
+2. walk that boot's runs in `started_at` order up to `:t`: `P = (P − dropped) ∪ added`, then at `finished_at + 15 s` subtract the **next** run's `rejected_adds ∪ unconfirmed_adds` (S6);
+3. per run, `chain_ok = (count_before = |P| just before the run)` — the built-in check that turns every run into a witness.
+Output: the symbol list, its count, the boot id it rests on, and the `chain_ok` column.
+
+**P6 — tests** (extend `server/tests/unit/b-universe-refresh-acts-recorder.test.ts`'s real-shard harness; new `b-recorder-boot-set.test.ts`):
+- T1 started: the row holds the sorted list = loaded ∪ held, count, sha256, floor, batches, shard size/count, `booted_at` ≤ first launch;
+- T2 empty: `empty`, `[]`, floor and batches present, no shard launched;
+- T3 start threw (loader throws; separately `readShardSize` throws): `not_started`/`start_threw`, error text, the throw still reaches the bootstrap's catch;
+- T4 capture disabled: bootstrap writes `not_started`/`capture_disabled`;
+- T5 **a boot record between two runs leaves the refresh untouched**: `consecutiveRefusals`, the flap window, the episode baseline and `running_set_age_hours` identical with and without it;
+- T6 fail-open: insert rejects → capture starts, one error line with count + sha256, one alert whose dedupe key carries this boot id; a second boot id gives a second alert (per-boot unique); timeout path the same;
+- T7 ordering: the cron registration runs after the record write resolves;
+- T8 the reconstruction SQL on a fixture: boot → add → withdrawal at the next run → drop, with `chain_ok` true; a missing boot row returns UNKNOWN; a real-Postgres fixture if the harness provides one, else stated as a Step-7 check.
+Mutation proof: removing the write (T1), swapping the dedupe key to a constant (T6), and moving the boot row into the run table (T5) must each fail a test.
+
+**P7 — documents (§3.7, §6 of the scope).** System Impact Map row 13c + row 13 line; System Manual universe refresh §4/§5/"what is proven"; `CHANGES_AND_FIXES`; plan row 118 and `RUNNING_ISSUES` #1072 at close.
+
+---
+
+## 6. STEP 7 WITNESSES (S4 — the external check, at the first 03:00Z refresh after the deploy)
+- **W1** that run's `count_before` = the deploy boot's `symbol_count`.
+- **W2** that run's `dropped` ⊆ the boot's `symbols`.
+- **W3** that run's `added` ∩ the boot's `symbols` = ∅.
+- **W4** the reconstruction for an instant between boot and run returns the boot list exactly, and its `chain_ok` is true for that run — **the same chain that broke 6 of 6 times across a restart (§3.5) now closes across one.**
+- **W5** the boot row's `build_sha` equals the deployed sha.
+A further restart before the 03:00Z run does not void this: each boot writes its own row and the witness moves to the last boot before the run.
+
+## 7. THE OBSERVATION WINDOW (S5)
+Open row appended to `1-system-manual/DEPLOY_WINDOWS.jsonl` in this commit: from this batch's own deploy boot to the first 03:00Z crypto universe refresh after it; `expected_by` and `review_by` set to the next weekly recheck because no deploy date exists yet, amended at the deploy to deploy + ≤27 h / + 48 h.
+
+## 8. RESIDUALS STATED (none hidden behind a test)
+Withdrawal timing bound (15 s, earlier possible); untracked overflow adds held but possibly silent (`#1232`'s question); withdrawals lost across a restart; an apply that throws part-way leaves no run row (flagged by `chain_ok`, not reconstructed); a failed boot write whose alert write also fails leaves only the error line; history before this deploy stays unreconstructable — the ~11% Kyle is weighing (68.4 h of 624 h since 3a85372e5) is that pre-batch era and stays lost.
+
+## 9. EVIDENCE FILES
+The two reads in §3.5 are committed so they can be re-run: `Claude Comms and Packages/Scope Files/B_RECORDER_BOOT_SET_EVIDENCE/chain.sql` (chain residual) and `pins.sql` (held coins outside the computed list), each run as `ssh root@188.245.193.8 "dt-sql --csv" < <file>`.
+
+## 10. NOT RE-READ
+Load-bearing claims not routed to a fresh reader, so Langston can see them: §3.2 (no second door), §3.5 (the 20/20 and 6/6 chain), §3.9 (lead disposition). Each carries its line citations or its query object above.
