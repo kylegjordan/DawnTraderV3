@@ -17,7 +17,9 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
 
-- 2026-12-23 11:52 UTC S10 hourly guard. Weekly allowance 23%. Bridges active, five watchers live. Alerts COUNT 37/5683/0, plan sync COUNT 4/0. Kyle approved row 99b (KD-258) and kept row 118 (KD-259); #1274 answered with a second, records-only effect. P10 waits on Langston's choice of ruling, then Kyle. No nudges.
+- 2026-12-23 11:51 UTC, same hour rechecked: 22 posts waiting on Langston, all in one line because their first lines carry no single batch id; crew told how to use the second line (1585263958107889668). NEW starts row 99b Step 1 while row 106 waits.
+
+- 2026-12-23 11:50 UTC S10 hourly guard. Weekly allowance 23%. Bridges active, five watchers live. Alerts COUNT 37/5683/0, plan sync COUNT 4/0. Kyle approved row 99b (KD-258) and kept row 118 (KD-259); #1274 answered with a second, records-only effect. P10 waits on Langston's choice of ruling, then Kyle. No nudges.
 
 - 2026-12-23 10:20 UTC S10 hourly guard. Weekly allowance 20%. Bridges active, five watchers live, down check fresh (10:03:35 UTC). Alerts COUNT 36/5681/8, all eight standing classes with a recorded owner note; plan sync COUNT 4/0. Row 119 moved to ANALYST and is at Step 2; row 106 at Step 3. Langston's shared queue about 80 minutes deep, nothing lost. Model switch tracked as T24 for after the first staging release.
 
