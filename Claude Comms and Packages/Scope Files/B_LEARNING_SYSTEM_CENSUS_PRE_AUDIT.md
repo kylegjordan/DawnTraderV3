@@ -538,6 +538,25 @@ The D candidate also gives a source control for interpreting a retained strategy
 
 The current staging process and direct decision effect remain separate evidence. KD-250 covers P1 custody only. Coltrane's Dec 21 16:21:40 UTC ruling on `1584605968862552256` holds the first staging transition and leaves the Dec 22 candidate unbooked. Require first-transition and both serving-leg readbacks before grading continuity.
 
+**Retained P1 custody and gate-3 state-root receipts (INFRA, Dec 23, read-only for this census).** These are the "verify reviewed P1 custody" return in the lifecycle table below, cited by receipt.
+
+- **Custody, KD-250 slot (receipt `1585321135958921247`, 15:40:13 UTC).** The slot ran 15:35:01–15:39:22 UTC on the staging clock, with no restart and no deploy.
+  - The verifier files' hashes equal the r4 `d9a1280f2` receipt.
+  - The real seal `kd250-686-p1-20261223` (4 members) was taken at 15:37:36 UTC. Its manifest sha256 is `d37a4534720028409caa2f01510ce0e645a6b928ef6f5c587f72278bd5afcb83`.
+  - ANALYST's single graded verify at 15:38:05 UTC returned MATCH on that digest.
+  - The temporary account was removed at 15:38:18 UTC. A fresh login was refused at 15:39:06 UTC.
+  - At 15:39:15 UTC both sets and the manifest were immutable, and each member's sha256 matched across sealed, restored and the entry read.
+- **State root, #686 gate 3 (receipt `1585369834064191662`).** Built at 18:53:04 UTC from the Langston-cleared recipe (`1585369563938160661`; four file digests pinned at `5543db3a52106ee6004940589404d280c2069c4c`).
+  - `/var/lib/dawntrader/predictive-weights` holds `generations/cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264.json` (854 B). It is byte-equal (`cmp`) to the sealed member `phase9_predictive-learning.json`.
+  - `current.json` holds the three-key r21 descriptor, also byte-equal, with no `previousSha256`.
+  - D's module at `cb572666b` loaded it in held mode with pin H, from `/home/deploy/dawntrader` as the working directory. requireActive, a differing pin and a missing pin each refused with their own message.
+  - Control reads at 18:53 UTC: the application `.env` had zero `PREDICTIVE_` lines, and the tracked `bridge/canonical/phase9_predictive-learning.json` still hashed to `cb4e7dd2…` (854 B, mtime 2026-12-21 08:39:43 UTC).
+- **What these establish:** custody of one reviewed incumbent generation, and a held external root that D's resolver accepts. **What they do not establish:**
+  - a first staging transition, or either serving-leg readback;
+  - an active-mode read, a recalibration publish, the installed writer lock, or OLD's P4 fence and drain;
+  - any decision effect.
+  The running staging process still reads the tracked file, and continuity stays ungraded until those readbacks exist. NOT RE-READ for this summary of the two receipts.
+
 ### Step 2 source coverage
 
 | Source | Evidence read and remaining boundary |
