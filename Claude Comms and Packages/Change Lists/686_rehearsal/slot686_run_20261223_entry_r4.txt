@@ -1,0 +1,55 @@
+READ AT 2026-12-23 15:35:07 UTC  host=dawntrader-staging  slot=[2026-12-23 15:35:00, 2026-12-23 16:00:00]
+== 1 serving identity
+bf656884c9523498dafe1428f7a2ea5bf43d88ba
+
+pid 1798845 restart_time 730 pm_uptime 1796632774770
+== 2 four members (custody note 2952da4b5)
+  bridge/canonical/phase9_predictive-learning.json  854 B  sha256 cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264
+  bridge/canonical/backups/phase9_predictive-learning_2026-11-03T23-13-13-361Z.json  861 B  sha256 0b7319003aa8fc0cfdb66592a89dcbb8051a320663ff9cb77aafc28c89ab56f4
+  bridge/canonical/backups/phase9_predictive-learning_2026-12-14T08-39-43-267Z.json  763 B  sha256 95c5a05b5673684f7f5a42855f60f5ec9a584792324d9c78b28ef3add12c9036
+  bridge/canonical/backups/phase9_predictive-learning_2026-12-21T08-39-43-273Z.json  857 B  sha256 c9b1d48d79df066819e8434a3f1274f2be095a28cf45f9ad897fc2089b191aee
+members: as the custody note
+total 20
+drwxrwxr-x 2 deploy deploy 4096 2026-12-21 08:39:43.273019718 +0000 .
+drwxrwxr-x 3 deploy deploy 4096 2026-12-23 08:39:43.279845446 +0000 ..
+-rw-rw-r-- 1 deploy deploy  861 2026-11-03 23:13:13.361436968 +0000 phase9_predictive-learning_2026-11-03T23-13-13-361Z.json
+-rw-rw-r-- 1 deploy deploy  763 2026-12-14 08:39:43.266738385 +0000 phase9_predictive-learning_2026-12-14T08-39-43-267Z.json
+-rw-rw-r-- 1 deploy deploy  857 2026-12-21 08:39:43.273019718 +0000 phase9_predictive-learning_2026-12-21T08-39-43-273Z.json
+ M bridge/canonical/phase9_predictive-learning.json
+== 2b every bridge/canonical file changed inside the slot (mtime or ctime), any writer
+  files witnessed: 17; window [2026-12-23 15:35:00 .. 2026-12-23 15:35:07]
+RESULT canonical: 0 files changed in the slot
+== 3 nginx hits on the three fenced paths (current + previous access log)
+-- /var/log/nginx/access.log first: 127.0.0.1 - - [23/Dec/2026:00:00:02 +0000] "POST /token-watc
+11234:127.0.0.1 - - [23/Dec/2026:10:03:39 +0000] "POST /api/calibration/ml/recalibration/trigger HTTP/1.1" 401 35 "-" "curl/8.5.0"
+11235:127.0.0.1 - - [23/Dec/2026:10:03:39 +0000] "GET /api/calibration/ml/recalibration/trigger. HTTP/1.1" 404 167 "-" "curl/8.5.0"
+11236:127.0.0.1 - - [23/Dec/2026:10:03:39 +0000] "POST /api/calibration/ml/recalibration/trigger. HTTP/1.1" 404 168 "-" "curl/8.5.0"
+11237:127.0.0.1 - - [23/Dec/2026:10:03:39 +0000] "GET /api/schedulers/runx HTTP/1.1" 404 123 "-" "curl/8.5.0"
+11238:127.0.0.1 - - [23/Dec/2026:10:03:39 +0000] "POST /api/schedulers/runx HTTP/1.1" 404 124 "-" "curl/8.5.0"
+lines in log: 19754
+-- /var/log/nginx/access.log.1 first: 127.0.0.1 - - [22/Dec/2026:00:00:04 +0000] "GET /api/active-
+lines in log: 31486
+== 4 [11.7D] lines in the app logs over the slot, by covered interval
+-- out: 43 files on disk, oldest start 2026-12-16 08:00:59; selected 1
+   out.log  [2026-12-23 13:01:04 .. 2026-12-23 15:35:08]  [11.7D] in file 0, in slot 0, untimed 0
+   coverage: [2026-12-23 13:01:04 .. 2026-12-23 15:35:08] vs needed [2026-12-23 15:35:00 .. 2026-12-23 15:35:08] (slot exit not reached yet) -> COVERED
+RESULT out: [11.7D] in slot = 0; covered (licenses only: no [11.7D]-logging run in the slot; canonical writes are section 2b)
+-- error: 31 files on disk, oldest start 2026-11-23 00:00:13; selected 1
+   error.log  [2026-12-23 00:00:20 .. 2026-12-23 15:35:09]  [11.7D] in file 0, in slot 0, untimed 0
+   coverage: [2026-12-23 00:00:20 .. 2026-12-23 15:35:09] vs needed [2026-12-23 15:35:00 .. 2026-12-23 15:35:08] (slot exit not reached yet) -> COVERED
+RESULT error: [11.7D] in slot = 0; covered (licenses only: no [11.7D]-logging run in the slot; canonical writes are section 2b)
+== controls (same function)
+-- POSITIVE: newest retained run at 2026-12-21 08:39:43 (in out__2026-12-21_09-00-30.log.gz); window 2026-12-21 08:38:00..2026-12-21 08:41:00, out stream; must be COVERED with count > 0
+-- out: 43 files on disk, oldest start 2026-12-16 08:00:59; selected 1
+   out__2026-12-21_09-00-30.log.gz  [2026-12-21 05:00:40 .. 2026-12-21 09:00:47]  [11.7D] in file 11, in slot 11, untimed 0
+      2026-12-21 08:39:43 +00:00: [11.7D][Recalibration] Version: 3, Checksum: c0851640
+      2026-12-21 08:39:43 +00:00: [11.7D][SCHEDULER] ✅ Recalibration complete
+      2026-12-21 08:39:43 +00:00: [11.7D][SCHEDULER] - Version: 3
+      2026-12-21 08:39:43 +00:00: [11.7D][SCHEDULER] - Regimes updated: 5
+      2026-12-21 08:39:43 +00:00: [11.7D][SCHEDULER] - Checksum: c0851640
+   coverage: [2026-12-21 05:00:40 .. 2026-12-21 09:00:47] vs needed [2026-12-21 08:38:00 .. 2026-12-21 08:41:00] -> COVERED
+CONTROL+ PASS
+-- NEGATIVE: a window before every retained file; must report UNCOVERED
+-- out: 43 files on disk, oldest start 2026-12-16 08:00:59; selected 0
+   UNCOVERED: no file meets [2020-01-01 00:00:00, 2020-01-01 00:10:00]
+CONTROL- PASS

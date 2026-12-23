@@ -17,7 +17,17 @@
 # RESULT lines state only what the needle licenses. Section 2 derives the backup set from disk: an
 # expected backup gone because keep-3 retired it for a newer one is RETIRED, not MISSING; a backup
 # newer than the custody set is NEW and HOLDs. CONTROL- asserts r is None. The control discovery is
-# bounded to files starting in the last 8 days (weekly cadence plus one day).
+# bounded to files starting in the last 8 days (see r5: the reason is out-stream retention, not cadence).
+# r5 (Langston 1585280917893681204, cleared r4 for the 15:35Z run; these fold after it): 2b's RESULT line
+# carries the 'slot exit not reached yet' qualifier section 4 carries. The 8-day control bound is stated
+# as what it is: it exceeds the out stream's retention (oldest retained out file started 2026-12-18 at the
+# 2026-12-23 read), so it clips nothing; it is NOT a cadence -- [11.7D] runs are irregular (six in
+# system_events.log: 08-14, 09-29, 10-27, 11-03, 12-14, 12-21). New section 2c reads the app's own
+# unrotated logs/system_events.log for lines inside the slot (it names the writer, e.g. [11.7F][Sync]),
+# with a positive control on the newest [11.7F][Sync] line through the same function. 2c is app-written,
+# so it can never witness AGAINST the app: it adds to 2b's mtime/ctime witness and section 4, never replaces.
+# SEAM_TOL stays 5 s: a rotation inside the slot shows as a named HOLE (12-22's next file started ~21 s
+# after its rotation stamp) -- read it as a seam, not as custody.
 ENTRY="${1:?slot entry time UTC required}"
 EXIT="${2:?slot exit time UTC required}"
 R=/home/deploy/dawntrader
@@ -77,7 +87,41 @@ for root, dirs, files in os.walk("bridge/canonical"):
         if entry <= m <= end or entry <= c <= end: changed.append((f, m, c))
 print(f"  files witnessed: {n}; window [{entry} .. {end}]")
 for f, m, c in changed: print(f"  CHANGED IN SLOT: {f}  mtime {m}  ctime {c}")
-print("RESULT canonical: " + ("0 files changed in the slot" if not changed else f"{len(changed)} file(s) changed in the slot (HOLD: name the writer before reading on)"))
+print("RESULT canonical: " + ("0 files changed in the slot" if not changed else f"{len(changed)} file(s) changed in the slot (HOLD: name the writer before reading on)")
+      + ("" if exit_ <= now else f" (slot exit not reached yet: window ends {end})"))
+PY
+echo "== 2c the app's own event log (logs/system_events.log) over the slot -- names the writer; app-written, so an addition, never a replacement"
+python3 - "$ENTRY" "$EXIT" <<'PY'
+import sys, re
+from datetime import datetime, timezone, timedelta
+F = "logs/system_events.log"
+TS = re.compile(r"^\[?(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z\]?")   # three forms in the file: bare, [..] , [..]no-space
+p = lambda s: datetime.strptime(s, "%Y-%m-%d %H:%M:%S")
+entry, exit_ = p(sys.argv[1]), p(sys.argv[2])
+now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+try: lines = open(F, encoding="utf-8", errors="replace").read().splitlines()
+except OSError as e: raise SystemExit(f"FAIL 2c: cannot read {F}: {e}")
+if not lines: raise SystemExit(f"FAIL 2c: {F} is empty")
+timed, untimed = [], 0
+for l in lines:
+    m = TS.match(l)
+    if m: timed.append((datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S"), l))
+    else: untimed += 1
+def window(a, b):
+    end = min(b, now)
+    return [x for x in timed if a <= x[0] <= end], end
+first, last = timed[0][0], timed[-1][0]
+inwin, end = window(entry, exit_)
+print(f"  {len(lines)} lines, {len(timed)} timed, {untimed} untimed; spans [{first} .. {last}]; window [{entry} .. {end}]")
+for t, l in inwin[-20:]: print(f"  IN SLOT: {l[:200]}")
+if untimed: print(f"  HOLD: {untimed} untimed line(s) cannot be placed in or out of the slot")
+print(f"RESULT events: {len(inwin)} line(s) in the slot" + ("" if exit_ <= now else " (slot exit not reached yet)")
+      + (" (HOLD: name each writer)" if inwin else "") + " -- a zero here licenses only: the app logged no event in the slot")
+sync = [x for x in timed if "[11.7F][Sync]" in x[1]]
+if not sync: print("CONTROL+ 2c UNAVAILABLE: no [11.7F][Sync] line in the file; HOLD")
+else:
+    t0 = sync[-1][0]; got, _ = window(t0 - timedelta(seconds=1), t0 + timedelta(seconds=1))
+    print(f"CONTROL+ 2c {'PASS' if any('[11.7F][Sync]' in l for _, l in got) else 'FAIL: the same function missed a known line'} (newest sync line {t0})")
 PY
 echo "== 3 nginx hits on the three fenced paths (current + previous access log)"
 for L in /var/log/nginx/access.log /var/log/nginx/access.log.1; do
@@ -163,7 +207,7 @@ print("== controls (same function)")
 def newest_run(stream):
     """The newest timed NEEDLE line in any retained file, searching files newest-first."""
     files = [f for f in glob.glob(f"{D}/{stream}__*.log*") + [f"{D}/{stream}.log"] if os.path.isfile(f)]
-    floor = now - timedelta(days=8)          # weekly cadence plus one day; older files are not read
+    floor = now - timedelta(days=8)          # exceeds out-stream retention, so clips nothing (r5); not a cadence
     for s, f in sorted(((first_ts(f), f) for f in files), reverse=True):
         if s < floor: break
         rc, out, err = sh(f"zcat -f '{f}' | grep -F '{NEEDLE}'")
@@ -174,7 +218,7 @@ def newest_run(stream):
 run = newest_run("out")
 if run is None:
     print("-- POSITIVE: no out file starting in the last 8 days holds a timed " + NEEDLE + " line")
-    print("CONTROL+ UNAVAILABLE: no file in the bounded search reaches a known run (a missed weekly run or retention, not a blind instrument); HOLD")
+    print("CONTROL+ UNAVAILABLE: no file in the bounded search reaches a known run (no [11.7D] run inside out-stream retention -- runs are irregular -- not a blind instrument); HOLD")
 else:
     t0 = run[0].replace(second=0)
     a, b = t0 - timedelta(minutes=1), t0 + timedelta(minutes=2)
