@@ -9,10 +9,11 @@
 import itertools, re, sys
 from urllib.parse import unquote
 
+# r2 (Langston F-3): copied from the $dt_bad_audit arm's form: case-insensitive, slash runs, start-anchored, no "$".
 FENCE = [
-    r"^/+api/+calibration/+ml/+recalibration/+trigger/*$",
-    r"^/+api/+schedulers/+run/*$",
-    r"^/+api/+vts/+regime-archive/+trigger/*$",
+    r"^/+api/+calibration/+ml/+recalibration/+trigger",
+    r"^/+api/+schedulers/+run",
+    r"^/+api/+vts/+regime-archive/+trigger",
 ]
 fence = [re.compile(p, re.I) for p in FENCE]
 

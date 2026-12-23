@@ -1,4 +1,4 @@
-# #686 first transition — OLD's fence, drain and switch procedure (draft r1, for Langston)
+# #686 first transition — OLD's fence, drain and switch procedure (r2, Langston's four corrections folded)
 
 **Owner:** OLD Claude (CC-A). **Implements:** pre-audit P4 (`P19_B_FEEVIABILITY_686_PRE_AUDIT.md` at `df9b095a4`, item 4) and the Step 4 change list's first-transition line (`74601b019`, line 107: *"OLD coordinates the fence and drain for both manual entry points, the archive trigger, legacy timer, process and supervisor, and the normal deploy-tool rehearsal"*).
 **For:** the Entry Gate D candidate hour Dec 24 09:00–10:00 UTC (PM `1585175103317213205` item 4; NOT booked). Target `cb572666b`, fallback `5a7f8cb1e`, incumbent `bf656884c`.
@@ -24,7 +24,7 @@
 | P1 custody sealed, restored and ANALYST-verified; revocation proved | INFRA, ANALYST | receipt from the Dec 23 slot |
 | Exact D and fallback, four green jobs, reviewed | NEW, Langston | the release refs above |
 | State root built outside the checkout: owner `deploy`, persistent, `generations/<sha>.json` + `current.json` seeded; the pin digest recorded **independently** of the root | INFRA, ANALYST | INFRA readback + the independent pin receipt |
-| D's first generation is valid under D's schema. The incumbent's five regime keys overlap the current five 0/5 (pre-audit line 20), so the 854 B file cannot be published as it is | ANALYST, NEW | the reviewed provenance for that generation |
+| D's first generation is valid under D's schema. **r2 (Langston F-1):** the 0/5 regime overlap belongs to the 763 B committed v1, not the live file. The live 854 B file carries the canonical five, schema `predictive-weights/v1.1`, version 3, and Langston loaded it cleanly as D's first generation (held, every schema check met). So the cleanest provenance is the live bytes themselves, content-addressed; the owners decide whether to seed from them | ANALYST, NEW | the reviewed provenance for that generation (proposed: the custody-sealed live bytes) |
 | PM slot; KD-183 and other open windows checked; Kyle's one-use yes | PM, Kyle | slot notice |
 | This procedure reviewed and the rehearsal (§5) passed | Langston, OLD | review reply + rehearsal record |
 
@@ -38,22 +38,32 @@ Each step names who acts, what is checked, and what happens on failure. ⛔ **Ev
 - `git status --porcelain` shows exactly ` M bridge/canonical/phase9_predictive-learning.json` and nothing else (the backups directory is ignored, `.gitignore:38`).
 - No `[11.7D]` line since the last weekly run in `out.log` **or `error.log`** (a run that writes and then fails its checksum logs only to `error.log`; Langston 1585178279088889958).
 - The scheduled write is still ~Dec 28 08:39:43 UTC (writer census §3), so it is outside the slot.
+- **The fence's premise (r2, Langston F-2):** `ufw status` and `ss -ltnp`. ufw allows 22, 80 and 443 (v4 and v6), not 5000; the app listens on `0.0.0.0:5000`; Caddy (:80/:443) → nginx `127.0.0.1:8080` → `127.0.0.1:5000`. Any change here means some external path may not pass through nginx: stop.
 - **Fail ⇒ stop. Nothing has changed; release the slot.**
 
 **F1. Fence the three entry points at the web server (INFRA installs, OLD verifies).**
 - Use the server's existing pattern: a `map $uri $dt_weights_fence` and a server-scope `if ($dt_weights_fence) { return 403; }`, the same shape as the `$dt_bad_audit` arm already in `/etc/nginx/sites-enabled/dawntrader`. It matches on the normalised `$uri`, so slash runs and encoded spellings are covered, and it applies to every method.
+- **r2 (Langston F-3): copy `$dt_bad_audit` faithfully** — case-insensitive `~*`, `/+` slash runs, anchored at the start, **no `$` terminator** (Express runs case-insensitive and non-strict, so `/API/Calibration/…` and `…/trigger/` both reach the handler; `dt-api:153-155` records that lesson):
+  ```
+  map $uri $dt_weights_fence {
+      default 0;
+      "~*^/+api/+calibration/+ml/+recalibration/+trigger" 1;
+      "~*^/+api/+schedulers/+run" 1;
+      "~*^/+api/+vts/+regime-archive/+trigger" 1;
+  }
+  ```
 - Three paths:
   - `/api/calibration/ml/recalibration/trigger`
   - `/api/schedulers/run`
   - `/api/vts/regime-archive/trigger`
 - Install with `nginx -t`, then reload. The app does not restart.
-- **Verify by a before/after difference, not a single reading.** From the box, through nginx at 127.0.0.1:8080, send a `GET` to each path. Before the install it returns the app's **404** (these are POST routes). After the install it must return **403**. Control: `GET /api/health` still returns 200.
-- Run the spelling list the existing arms were proved with (double slashes, `%2F`, `./`).
+- **Verify by a before/after difference, not a single reading.** From the box, through nginx at 127.0.0.1:8080, send a `GET` to each path. Before the install it returns the app's **404** (these are POST routes). After the install it must return **403**. Controls: `GET /api/health` returns 200 before and after; `GET /api/calibration/ml/status` returns **401** before and after (Langston measured 401 today, not 404).
+- Run the spelling list the existing arms were proved with (double slashes, `%2F`, `./`), plus mixed case (`/API/Calibration/ML/Recalibration/Trigger`) and a trailing slash (`…/trigger/`). Each must go 404 → 403 (Langston pre-measured all of them at 404).
 - **Fail ⇒ remove the arm, stop. Nothing has changed.**
-- *Port 5000 is not reachable from outside: ufw allows only 443 inbound (read live). The crew API helper refuses every write: its write allowlist is empty (`dt-api:152`). The remaining path is a local root or deploy shell, closed by the slot rule.*
+- *Port 5000 is not reachable from outside **because ufw's default-deny does not list it** (r2, Langston F-2: ufw allows 22, 80 and 443, and the app binds `0.0.0.0:5000`, so the conclusion rests on default-deny alone; F0 now reads both). The crew API helper refuses every write: its write allowlist is empty (`dt-api:152`). The remaining path is a local root or deploy shell, closed by the slot rule.*
 
 **F2. Drain (OLD).**
-- **Timer:** no run in flight (F0) and the next run is 5 days away. No timer can fire sooner than 7 days after it was armed, and only boot arms one (`index.ts:836`, `autonomy-scheduler.ts:1067`), so a restart cannot bring a run forward (Langston's restart-proof clause, custody note §3).
+- **Timer:** no run in flight (F0) and the next run is 5 days away. No timer can fire sooner than 7 days after it was armed, and only boot arms one (`index.ts:836`, `autonomy-scheduler.ts:1067`), so a restart cannot bring a run forward (Langston's restart-proof clause, custody note §3). **Because the countdown restarts at boot, a restart can only push the next write later, never nearer** (r2, Langston: process start Dec 7 08:39:34, `scheduler-registry.ts:33` `initialDelay = intervalMs`, `lastRun` in memory; boot +7/+14/+21 days = Dec 14, Dec 21, Dec 28 08:39:34).
 - **The drain tolerates a double run.** `executeTask` has no overlap guard and never checks `status === 'running'`, and one start runs the task twice at its first cycle (`scheduler-registry.ts:42-50`, `#1039`). So the drain does not assume one run: it waits until every run's line has appeared and the four hashes are steady across two reads a minute apart. The legacy archive scheduler is not started (`server/index.ts:1164`, commented out).
 - ⛔ **Nothing here relies on a scheduler stop flag** (P4: *"a scheduler stop flag alone is insufficient"*). The drain rests on three things together: the timer is days away, F1 is in place, and F6 replaces the process.
 - **Process and supervisor:** PM2 `autorestart` is true. Nothing stops the incumbent by hand. F6's `pm2 restart` replaces it in one step, so a crash between F4 and F6 restarts the same incumbent build, which re-arms its timer 7 days out and never writes at boot (writer census §3).
@@ -63,7 +73,7 @@ Each step names who acts, what is checked, and what happens on failure. ⛔ **Ev
 - Re-hash the four members. They must equal the sealed manifest and ANALYST's receipt.
 - **Fail ⇒ stop, keep the fence and custody, no restore.** This is the last point at which cancelling leaves the incumbent bytes untouched (P4).
 
-**F4. Restore the tracked path to git, the only state-changing step before deploy (INFRA, per the separately reviewed handoff; OLD verifies).**
+**F4. Restore the tracked path to git, the only step that destroys state (INFRA, per the separately reviewed handoff; OLD verifies).** *(r2, Langston F-4: F1 reloads nginx and F5 appends to `.env`, so this is not the only state-changing step; it is the only destructive one.)*
 - `git checkout -- bridge/canonical/phase9_predictive-learning.json` as `deploy`. The backups stay where they are.
 - Verify:
   - the file's `sha256` equals the committed blob (`95c5a05b…`, the same digest as the Dec 14 backup, both read on the box);
@@ -76,6 +86,7 @@ Each step names who acts, what is checked, and what happens on failure. ⛔ **Ev
   - `git status --porcelain` is still empty;
   - the pin equals the independent receipt;
   - `current.json` in the root names that digest.
+- ⚠️ **This verifies the FILE, not the process.** Node's `--env-file` does not override a variable already in the process environment, so F7's `/api/calibration/ml/status` readback is what proves the process resolved the three settings (Langston r2). It is not redundant.
 - **Fail ⇒ do not deploy.** The incumbent is still serving with a clean worktree, F1 is in place and custody holds the weights. The next move is INFRA's recovery decision; the original legs are not retried.
 
 **F6. Deploy D (the batch owner PM names; `dt-deploy cb572666b<full sha> --by <actor>`, `--in-window` for any open row).**

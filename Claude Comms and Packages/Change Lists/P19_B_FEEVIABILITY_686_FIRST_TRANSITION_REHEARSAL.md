@@ -63,17 +63,18 @@ So a missed F5 should log refusals, not crash the engine. **This is a reading, n
 
 ## Case 6 — the F1 pattern
 
-Proposed map entries (same shape as the site's `$dt_bad_audit` arm):
+Map entries as corrected in procedure r2 (Langston F-3: copy `$dt_bad_audit` faithfully, start-anchored with no `$`). The first run used a `/*$` ending and also passed; this is the re-run on the corrected pattern:
 ```
 map $uri $dt_weights_fence {
     default 0;
-    "~*^/+api/+calibration/+ml/+recalibration/+trigger/*$" 1;
-    "~*^/+api/+schedulers/+run/*$" 1;
-    "~*^/+api/+vts/+regime-archive/+trigger/*$" 1;
+    "~*^/+api/+calibration/+ml/+recalibration/+trigger" 1;
+    "~*^/+api/+schedulers/+run" 1;
+    "~*^/+api/+vts/+regime-archive/+trigger" 1;
 }
 ```
 The harness models both sides from their sources: Express at `cb572666b` (express `^4.21.2`, path-to-regexp `0.1.12`: matches the raw path, case-insensitive, one optional trailing slash, each mount strips its prefix plus one slash, no decoding; mounts `index.ts:485`, `routes.ts:21226`, `routes.ts:21231`, `routes.ts:15578`) and nginx's `$uri` (decoded, slash runs merged, `.` and `..` resolved; the site file sets no `merge_slashes`).
 - 819 spellings generated (case, slash runs at each separator, `./`, `x/../`, trailing slashes, one encoded letter, encoded slashes); **42 reach a fenced handler in Express; all 42 are fenced.**
+- The spellings include mixed case and trailing slashes (Langston asked for both).
 - 17 neighbouring routes as controls (every other `/api/vts/regime-archive/*`, `/api/schedulers/*` and `/api/calibration/*` route at `cb572666b`, plus `/api/health`): **none fenced.**
 - Harness control: a case-sensitive pattern with no trailing slash misses 10 of the reachable spellings, so the harness can see a hole.
 **Limit:** nginx's normalisation is modelled, not run. INFRA's `nginx -t` and F1's before/after 404→403 check on the real server are the proof.
