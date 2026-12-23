@@ -1,4 +1,16 @@
-# KD-262 — holiday alert hold: design r1 (Infra Claude, 2026-12-23)
+# KD-262 — holiday alert hold: design r1 → r2 (Infra Claude, 2026-12-23)
+
+## r2 — Langston CLEARED TO INSTALL with two conditions (1585329529793290323); both met here, and all four riders folded
+- **Condition 1 (met):** both Christmas windows now start **Thu Dec 24 18:00Z**, not 17:30Z. 17:30–18:00Z is still the regular session, and a feed stall or xStock price-skip minted then is the in-session signal of a real feed fault; held, it would not reach Discord until Mon 01:45Z. **Install is still by 17:30Z:** the 17:30Z tick logging "runs unchanged" is the install proof. New Year's VTS start, 21:00Z, is the regular close and stays.
+- **Condition 2 (met as a named limit, not code): `no-trigger-vts-` is NOT xStock-only.** Langston measured 319 crypto rows (53 distinct symbols) among the 2,036 merged `no-trigger-vts-` rows, against 1,708 xStock and 9 ambiguous, with two independent instruments agreeing. So crypto VTS "exit decisions unavailable" alarms **are also held** in the VTS windows, and crypto is **not** a control on the VTS rail in Discord (it still is on the price-skip rail and in the alert file). There is no clean in-row discriminator before Thursday: 513 rows carry no `tradeId`, and a `tradeId` matcher would miss 448 real xStock rows. **Owned manual check instead:** PM's hourly watch adds one line, "crypto `no-trigger-vts-` rows in the alert file during the window", which the §10.5 hook and the alert file still show. Durable fix folds into `B-XSTOCK-HOLIDAY-CALENDAR` (row 166b1, KD-122): no new batch, no new slot.
+- **Rider 1 (folded):** the relay serves only `POST /kd262/<token>`. The token is 32 random hex characters per tick and is written only to the wrapper's 0700 temp port file; anything else gets 404 and is neither forwarded nor logged. The relay also ends itself after 900 s (`signal.alarm`), because this unit runs `KillMode=process` and systemd would not reap an orphan.
+- **Rider 2 (folded as a mechanism, not a watch):** a tick past **300 s** is the one way the hold could delay a real alarm (`processResurface` re-reads the 11 MB alert file per stale row; `TimeoutStartUSec=infinity`). From that moment the relay forwards everything and writes `/var/log/dawntrader/kd262-alert-hold.tripped`; the wrapper also writes it when it sees a tick that took longer than 300 s. While that file exists, `--active-now` reports no window, so **the hold stays off for the rest of the holiday**; removing the file is a reviewed act. Baseline today: 22 eligible, 0 stale, a 1 s tick (Langston).
+- **Rider 3 (folded into §7):** at the off time I count open held-family rows **by age**. Only rows already past their re-surface gap (6 h warning, 2 h critical) re-surface on the first tick after 15:30Z; younger ones deliver later, on their own clock.
+- **Rider 4 (folded into §7):** precedent named. This same `ExecStart` carried the #1191 `fire-due` override a month ago (`B_ALERT_QUEUE_INTEGRITY_STEP4_CHANGE_LIST.md`); Langston confirmed it is not installed today. Two overrides of one `ExecStart` cannot coexist and the last `daemon-reload` wins silently, so I record `systemctl cat` immediately before and after install, and ANALYST confirms at 10:00Z Thursday that nothing is re-entering.
+- **Langston's stricter id figure:** with the full re-surface framing the worst case up to the id is **1,693 chars** (`no-trigger-vts-`), not my 1,568 + 120. 207 under the cut; 0 rows over. Conclusion unchanged.
+- **r2.1 (ANALYST 16:22Z measurement):** xStock prices resume at **01:15Z** on a Monday (zero rows 00:50–01:14Z on Nov 30 and Dec 21), not 01:00Z. So the note's real-alarm rule, "prices still missing 30 minutes after a reopening", lands at **01:45Z**. Both feed windows now end Mon **01:45Z** (were 01:30Z). This also matches ANALYST's plan to resolve the open feed-stall row between 01:25Z and 01:45Z on measured returning prices: an earlier off would re-surface the still-open critical row to Discord minutes before it is closed. If prices do not return, ANALYST does not resolve, and the held row re-surfaces at the 01:45Z tick: that is the real alarm, delivered on time.
+- **Proof at r2:** self-test **47/47** on staging (**48/48 at r2.1**). New mutants, each killed by exit code: token check removed (5 FAIL), trip threshold disabled (4), trip-file check in `--active-now` removed (2), reaper disabled (1), wrapper's long-tick trip removed (2). The r1 mutants were re-run against r2 and all killed: 503→204 (9), exact→prefix (2), expiry validation removed (1), no-window branch → `exit 0` (3), relay URL dropped (1).
+
 
 **Order:** KD-262 (Kyle 2026-12-23; PM 1585296880034914425). Hold DISCORD DELIVERY of the holiday alarm families only. Fixed on and off times, self-ending, alarms still recorded, no restart, survives Thursday's staging release, **Langston clears it first.** In place by Thu Dec 24 17:30Z.
 **Source of the families and windows:** `1-system-manual/pm/HOLIDAY_NOTE_2026-12.md`. ANALYST confirms the families, windows and the 91 time-limit trades by Thu 10:00Z, and this design changes to match if they differ.
@@ -28,7 +40,7 @@
 ## 3. The families (per the holiday note; ANALYST to confirm by Thu 10:00Z)
 | family | matcher | note |
 |---|---|---|
-| VTS "exit decisions unavailable" | prefix `no-trigger-vts-` (`vts-rail.ts` `RAIL_KEY_PREFIX`) | 811 rows Nov 26-30 |
+| VTS "exit decisions unavailable" | prefix `no-trigger-vts-` (`vts-rail.ts` `RAIL_KEY_PREFIX`) | 811 rows Nov 26-30. **Includes crypto VTS rows (319 of 2,036, r2 condition 2)** |
 | paper "exit checks skipped", **xStock only** | prefix `price-skip-paper-xstock_spot\|` | the current key form (`instrument-alert-keys.ts`); Thanksgiving used the bare `price-skip-paper-SYM/USD`. Crypto `price-skip-paper-crypto\|…` is **not** held — crypto is the control. |
 | equity feed stall | exact `xstock-equity-feed-stall` | an exact match: `…-config-missing` and any longer key deliver |
 | **CANDIDATE, not in the note:** VTS closed with NO price | prefix `vts-unpriced-close-` **and** `metadata.assetClass == xstock_spot` | `onUnpricedClose` (`vts-rail-reporting.ts`) raises one **warning per trade**, in any session. Note rule 3: up to 91 xStock VTS trades hit the 7-day limit Dec 24 22:00Z – Dec 26 01:00Z. **Held only if ANALYST and PM agree**; otherwise delete it from the config. |
@@ -37,13 +49,13 @@ Not held, and never touched: database, server, disk, bridge, kill switch, loss l
 ## 4. Fixed windows (`kd262-alert-hold.json`), self-ending
 | window | on | off | families |
 |---|---|---|---|
-| christmas-feed | Thu Dec 24 17:30Z | **Mon Dec 28 01:30Z** | feed stall, xStock paper price-skip |
-| christmas-vts | Thu Dec 24 17:30Z | **Mon Dec 28 15:30Z** | VTS no-decision (+ candidate) |
-| newyear-feed | **Fri Jan 1 01:00Z** | **Mon Jan 4 01:30Z** | feed stall, xStock paper price-skip |
+| christmas-feed | **Thu Dec 24 18:00Z** (r2) | **Mon Dec 28 01:45Z** (r2.1) | feed stall, xStock paper price-skip |
+| christmas-vts | **Thu Dec 24 18:00Z** (r2) | **Mon Dec 28 15:30Z** | VTS no-decision (+ candidate) |
+| newyear-feed | **Fri Jan 1 01:00Z** | **Mon Jan 4 01:45Z** (r2.1) | feed stall, xStock paper price-skip |
 | newyear-vts | Thu Dec 31 21:00Z | **Mon Jan 4 15:30Z** | VTS no-decision (+ candidate) |
 - **Hard expiry 2027-01-05T00:00Z**, held in the code, not the config. A window whose off time is past it makes the whole config unusable, and the dispatcher runs unchanged. So the hold ends on its own even if the config is edited or the removal step is missed.
 - **r1.1 (PM 1585327165367652436): split off times AGREED by PM; the New Year feed window now starts Jan 1 01:00Z**, because xStocks trade normally until about 01:15Z and a 21:00Z start would hide a real stall for four hours. The New Year VTS window still starts Dec 31 21:00Z; install by Dec 31 21:00Z stands.
-- **The split off times (agreed by PM):** The note itself treats "xStock prices still missing 30 minutes after a reopening time" as a **real** alarm. So the feed families end at reopen + 30 min (Mon 01:30Z), and only the VTS family runs to 15:30Z, after the 14:35–15:25Z drill (PM 15:50Z item 6). A single 15:30Z off for everything would hide a real Monday-morning feed failure for 14 hours. The VTS rail pages only on US regular-session time (`isRailPagingTime`), so the VTS hold on Monday covers only re-surfaces of the Dec 24–25 rows.
+- **The split off times (agreed by PM):** The note itself treats "xStock prices still missing 30 minutes after a reopening time" as a **real** alarm. So the feed families end at reopen + 30 min (Mon 01:45Z since r2.1; reopen is 01:15Z), and only the VTS family runs to 15:30Z, after the 14:35–15:25Z drill (PM 15:50Z item 6). A single 15:30Z off for everything would hide a real Monday-morning feed failure for 14 hours. The VTS rail pages only on US regular-session time (`isRailPagingTime`), so the VTS hold on Monday covers only re-surfaces of the Dec 24–25 rows.
 - Between the holidays (Dec 28 15:30Z → Dec 31 21:00Z) nothing is on and the dispatcher runs unchanged. One install covers both holidays.
 
 ## 5. What stays recorded
@@ -64,7 +76,7 @@ Not held, and never touched: database, server, disk, bridge, kill switch, loss l
 - window edges for both holidays, between them and after the last off; hard expiry; broken config;
 - each family held with 503 and nothing reaching the sink, including a RE-SURFACE and a row written after the relay started;
 - controls forwarded byte-identical: crypto price-skip, crypto unpriced close, kill switch, a key that only *starts* like the exact feed-stall key, no id, unknown id;
-- feed families deliver after Mon 01:30Z while VTS is still held;
+- feed families deliver after Mon 01:45Z while VTS is still held;
 - the wrapper: in window (held 503, control 204); outside windows, broken config and relay unable to start all run the dispatcher unchanged;
 - the webhook URL never appears in the decisions log.
 
@@ -81,7 +93,7 @@ Mutation also found two defects in the test itself, now fixed:
 - a stale result file let a wrapper case pass on a previous run's output;
 - a runtime expiry check in `active_windows` was unreachable (the config check already guarantees it), so it was removed rather than kept as an untested fence.
 
-**Install (after Langston's clear; between ticks; by Thu 17:30Z):**
+**Install (after Langston's clear; between ticks; by Thu 17:30Z; `systemctl cat` recorded immediately before and after, r2 rider 4):**
 - copy to `/usr/local/lib/kd262-alert-hold/` (root 0755) and `/etc/dawntrader/kd262-alert-hold.json` (root 0644, so deploy cannot edit it), and the drop-in;
 - `daemon-reload`; `systemctl cat` shows the wrapper;
 - the next tick logs "runs unchanged" (before 17:30Z);
@@ -90,7 +102,7 @@ Mutation also found two defects in the test itself, now fixed:
 
 **Off (Mon Dec 28, after 15:25Z, per PM item 6):**
 - the decisions log shows no `held` after each window's off time;
-- I count the held-family rows still open beforehand; the first tick after 15:30Z re-surfaces them, and they appear in Discord. PM measured Thanksgiving: 4 of 820 VTS rows and 0 of 121 paper rows open at Mon 15:30Z, so this count may be 0; if it is 0 the proof is a delivered non-held alert (PM item 3);
+- I count the held-family rows still open beforehand, **by age** (r2 rider 3); the first tick after 15:30Z re-surfaces them, and they appear in Discord. PM measured Thanksgiving: 4 of 820 VTS rows and 0 of 121 paper rows open at Mon 15:30Z, so this count may be 0; if it is 0 the proof is a delivered non-held alert (PM item 3);
 - a non-held alert delivers.
 
 **Removal (after Mon Jan 4 15:30Z):**
