@@ -5,7 +5,7 @@ You fill a checklist that a compiler-based script has already made for each code
 ## Code and limits
 - Read ONLY the clean checkout of pin `8c8b46bf6ca88ab29d0cc719d508b5a646192ded` at `C:\Users\kyleg\AppData\Local\Temp\claude\082dc79f682c0b74\66dbb030-b3cb-4448-8086-39344c645007\scratchpad\pin101m`. First check `git -C <path> rev-parse HEAD` equals the pin and `git -C <path> status --porcelain` is empty; if not, stop and report.
 - **The laptop is short of memory: do NOT run `code-refs.mjs`, `census.mjs`, `obj5_checklist.mjs`, `tsc` or any TypeScript program walk.** Read files and use grep, one search at a time.
-- **Do not open** anything under `Claude Comms and Packages/Batch Completion/B_MECHANICS_AUDIT_EVIDENCE/OBJ5_CHUNKS/`, `OBJ5_ASSEMBLED_INDEX.md`, `OBJ5_CHAIN_TRACE_PIN.md`, or any `*_SETTLED.md`, `*_SAMPLE*.md` file. You read the code, not earlier readings of it.
+- **Do not open** anything under `Claude Comms and Packages/Batch Completion/B_MECHANICS_AUDIT_EVIDENCE/OBJ5_CHUNKS/`, `OBJ5_ASSEMBLED_INDEX.md`, `OBJ5_CHAIN_TRACE_PIN.md`, anything under `OBJ5_CHECKLIST/ruled/draw/`, `OBJ5_CHECKLIST/ruled/fill/`, `OBJ5_CHECKLIST/ruled/chunks/` or `OBJ5_CHECKLIST/ruled/rerun/` (except the one input file you are handed), or any `*_SETTLED.md`, `*_SAMPLE*.md` file. You read the code, not earlier readings of it. *(ruled/ folders added 2026-12-24, Langston 1585442320981958667 condition 1: the bar must be in the brief, not only in a dispatch.)*
 
 ## Your input
 `<IN>`: one `## <anchor> <path:line>` section per site, each with the function it sits in, the site's own text, and the lists R1-R5. The header names each row's **absent input** (what is missing at the site: null, undefined, empty, a read that throws, or a read that returns a failure).
