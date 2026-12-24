@@ -1494,6 +1494,11 @@ export class SignalOrchestrator {
           // persists novel sets deduped, so the hash is always dereferenceable.
           gateDetail: {
             gate: 'sqe', accepted: false, reason: sqeResult.reason, path: 'active-signal-orchestrator',
+            // B-TRADE-RECORD-JOINABILITY P4c (row 114, OBJ-2): the FX5 scan pass that admitted this
+            // pair's pool entry — the same id that pass wrote on its pre_filter rows — read from the
+            // single pool lookup above (`fx5Data`). null when the entry carries none (xStock has no
+            // FX5 pool; gateway-hydrated entries have no pass).
+            scanPassId: fx5Data?.scanPassId ?? null,
             entryPrice: rawSignal.entryPrice ?? null,
             targetPrice: rawSignal.targetPrice ?? null,
             stopPrice: rawSignal.stopPrice ?? null,
@@ -2233,6 +2238,8 @@ export class SignalOrchestrator {
           // B-PAPER-LANE-PROVENANCE (row 106, P4a): the birth's id, so this row joins the RTB row, the trade
           // (`decisionSignalId`) and the provenance sibling. Same top-level key the refusal rows use.
           signalId,
+          // B-TRADE-RECORD-JOINABILITY P4c (row 114): the admitting FX5 scan pass, as on the sqe row.
+          scanPassId: fx5Data?.scanPassId ?? null,
           // ★ mark-2 precondition (Langston 2026-08-17): the ADMIT row now carries the same
           // expectancy_gates version as the reject row — without it the population that carries
           // the outcome evidence partitioned only by deploy timestamp, the weaker instrument.

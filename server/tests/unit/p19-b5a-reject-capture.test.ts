@@ -57,7 +57,7 @@ describe('P19-B5a — capturePreFilterReject (pre_filter helper)', () => {
   it('emits a pre_filter row with NULL score fields + the gate label', () => {
     capturePreFilterReject({
       mode: 'paper_sim', symbol: 'BTC/USD', exchange: 'kraken', assetClass: 'crypto_spot',
-      source: 'market-scanner', label: 'low_volume', gateDetail: { observed: 100, threshold: 500 },
+      source: 'market-scanner', scanPassId: 'pass-1', label: 'low_volume', gateDetail: { observed: 100, threshold: 500, scanPassId: 'spoof' },
     });
     expect(enqueueSpy).toHaveBeenCalledTimes(1);
     const [table, row] = enqueueSpy.mock.calls[0] as [string, any];
@@ -71,12 +71,14 @@ describe('P19-B5a — capturePreFilterReject (pre_filter helper)', () => {
     expect(row.gate_decision.label).toBe('low_volume');
     expect(row.gate_decision.observed).toBe(100);
     expect(row.gate_decision.threshold).toBe(500);
+    // B-TRADE-RECORD-JOINABILITY P4(a): the scan pass id is stamped AFTER gateDetail, so a detail key cannot overwrite it.
+    expect(row.gate_decision.scanPassId).toBe('pass-1');
   });
 
   it('puts the FAMILY name in strategy for family-IMF rows', () => {
     capturePreFilterReject({
       mode: 'paper_sim', symbol: 'ETH/USD', exchange: 'kraken', assetClass: 'crypto_spot',
-      source: 'fx5-scanner', strategy: 'reversal', label: 'family_imf_lq',
+      source: 'fx5-scanner', scanPassId: null, strategy: 'reversal', label: 'family_imf_lq',
     });
     const [, row] = enqueueSpy.mock.calls[0] as [string, any];
     expect(row.strategy).toBe('reversal');
@@ -89,7 +91,7 @@ describe('P19-B5a — capturePreFilterReject (pre_filter helper)', () => {
     enqueueSpy.mockImplementationOnce(() => { throw new Error('writer boom'); });
     expect(() => capturePreFilterReject({
       mode: 'paper_sim', symbol: 'X/USD', exchange: 'kraken', assetClass: 'crypto_spot',
-      source: 'market-scanner', label: 'wide_spread',
+      source: 'market-scanner', scanPassId: null, label: 'wide_spread',
     })).not.toThrow();
   });
 });
@@ -136,7 +138,7 @@ describe('P19-B5a — DORMANCY (zero-live-risk substantiation)', () => {
     mockCfg.signalEvalPreFilterEnabled = false;
     capturePreFilterReject({
       mode: 'paper_sim', symbol: 'BTC/USD', exchange: 'kraken', assetClass: 'crypto_spot',
-      source: 'fx5-scanner', strategy: 'reversal', label: 'family_imf_lq',
+      source: 'fx5-scanner', scanPassId: null, strategy: 'reversal', label: 'family_imf_lq',
     });
     expect(enqueueSpy).not.toHaveBeenCalled();     // D.2 escape valve holds
   });
@@ -150,7 +152,7 @@ describe('P19-B5a — DORMANCY (zero-live-risk substantiation)', () => {
     if (isEngineActive) {
       capturePreFilterReject({
         mode: 'paper_sim', symbol: 'BTC/USD', exchange: 'kraken', assetClass: 'crypto_spot',
-        source: 'fx5-scanner', label: 'family_imf_lq',
+        source: 'fx5-scanner', scanPassId: null, label: 'family_imf_lq',
       });
     }
     expect(enqueueSpy).not.toHaveBeenCalled();

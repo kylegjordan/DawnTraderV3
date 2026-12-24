@@ -448,7 +448,17 @@ export interface SignalEvalArchiveInput {
  * stay one-liners and the semantics live in exactly one place:
  *   - rejectStage = 'pre_filter' (the pair was evaluated against a quality/
  *     liquidity bar and FAILED — not an eligibility exclusion);
- *   - score fields stay NULL (a pre_filter pair was never scored — Langston rule);
+ *   - the row's score columns stay NULL: no score is written at this stage (Langston
+ *     rule). That is a statement about THIS ROW, not about the pair — the same pair can
+ *     fail one family here and still be scored by the signal orchestrator in the same
+ *     scan pass (B-TRADE-RECORD-JOINABILITY OBJ-2, C-8);
+ *   - `scanPassId` (B-TRADE-RECORD-JOINABILITY P4a, row 114) names the FX5 scan pass that
+ *     evaluated the pair, written at gate_decision.scanPassId. The same id is stamped on the
+ *     pool entry that pass creates and copied onto the orchestrator's `sqe` / `admitted`
+ *     rows, so a pair's "filtered out" and "scored" records of one pass join on it. It is
+ *     REQUIRED here so no call site can drop it silently; `null` means the caller had no
+ *     scan pass (never written by the FX5 path), and it is written last so a gateDetail
+ *     key cannot overwrite it;
  *   - strategy defaults to 'none'; family-IMF rows pass the FAMILY name here, so
  *     at pre_filter the `strategy` column carries a family, NOT a strategy
  *     (query convention: reject_stage='pre_filter' AND label LIKE 'family_imf%');
@@ -469,6 +479,7 @@ export function capturePreFilterReject(args: {
   label: string;
   strategy?: string;
   gateDetail?: Record<string, unknown>;
+  scanPassId: string | null;
 }): void {
   try {
     archiveSignalEval({
@@ -479,8 +490,8 @@ export function capturePreFilterReject(args: {
       source: args.source,
       strategy: args.strategy ?? 'none',
       rejectStage: 'pre_filter',
-      // scores stay null — a pre_filter pair was never scored.
-      gateDecision: { label: args.label, ...(args.gateDetail ?? {}) },
+      // the row's score columns stay null — no score is written at this stage (C-8).
+      gateDecision: { label: args.label, ...(args.gateDetail ?? {}), scanPassId: args.scanPassId },
     });
   } catch {
     /* B5a: telemetry must never throw into the scan path (Langston Step-4 (c)). */

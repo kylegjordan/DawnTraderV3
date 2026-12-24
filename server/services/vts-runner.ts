@@ -3268,6 +3268,13 @@ async function generatePhase10Signal(
       gateDecision: {
         gate: 'admitted',
         accepted: true,
+        // B-TRADE-RECORD-JOINABILITY P4d (row 114), CRYPTO: the VTS trade's own id — the same
+        // `tradeId` persisted as vts_open_trades.id (:2565, persisted before this write; a failed
+        // persist aborts the open at :2732, so this key never dangles). Same top-level key the
+        // paper lane's stage rows use, so this row's features and geometry join the VTS trade.
+        // xStock is NOT keyed yet: its id is minted inside the registrar after its archive write
+        // (Langston Step-2 split, `1585400963236364460`), carried as a named open item.
+        signalId: tradeId,
       },
     });
   } catch (b70Err) {

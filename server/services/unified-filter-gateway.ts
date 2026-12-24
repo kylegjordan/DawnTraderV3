@@ -176,7 +176,8 @@ class UnifiedFilterGateway {
         dailyRange: pair.dailyRange || 0
       }));
 
-      const result = activeFilterPool.addSurvivors(mode, survivors, true);
+      // B-TRADE-RECORD-JOINABILITY P4b: cold hydration is not a scan pass ⇒ no pass id.
+      const result = activeFilterPool.addSurvivors(mode, survivors, true, null);
       console.log(`[9.8.C][UnifiedFilter] Pool hydrated: added=${result.added}, updated=${result.updated}, skipped=${result.skipped} (refusedQuote=${result.refusedQuote})`);
       
       this.fallbackCache.set(cacheKey, { data: [], timestamp: now });

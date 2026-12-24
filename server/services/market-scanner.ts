@@ -525,9 +525,16 @@ export async function collectAdaptiveBatch(
       minLiquidity: number;
       minMarketCap: number;
     };
+    // B-TRADE-RECORD-JOINABILITY P4a (row 114): the FX5 scan pass that owns this batch.
+    // Every pre_filter capture below writes it at gate_decision.scanPassId, so a pair this
+    // batch rejects joins the orchestrator's scored row for the same pass (OBJ-2). Passed by
+    // ARGUMENT, never a module global: two modes scan concurrently. The only caller
+    // (fx5-scanner.ts scanMode) always supplies it; absent => null, written as null.
+    scanPassId?: string | null;
   }
 ): Promise<BatchResult> {
   const startTime = Date.now();
+  const scanPassId = options?.scanPassId ?? null;
   const cycleId = `adaptive_${mode}_${Date.now()}`;
   const isPassiveLearning = options?.passiveLearning ?? false;
   const patternFilters = options?.patternFilters ?? null;
@@ -866,21 +873,21 @@ export async function collectAdaptiveBatch(
         breakdown.failed_min_volume++;
         rejected = true;
         // P19-B5a: active-path pre_filter reject capture (dormant in VTS/passive).
-        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', label: 'low_volume', gateDetail: { observed: volume24h, threshold: activeMinVolume } });
+        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', scanPassId, label: 'low_volume', gateDetail: { observed: volume24h, threshold: activeMinVolume } });
       }
 
       // Filter: Min price (B63.3: uses strong_trend threshold for strong-DBS pairs)
       if (!rejected && currentPrice < activeMinPrice) {
         breakdown.failed_min_price++;
         rejected = true;
-        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', label: 'low_price', gateDetail: { observed: currentPrice, threshold: activeMinPrice } });
+        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', scanPassId, label: 'low_price', gateDetail: { observed: currentPrice, threshold: activeMinPrice } });
       }
 
       // Filter: Bid-ask spread (B63.3: strong-DBS pairs use strong_trend spread threshold)
       if (!rejected && bidAskSpread > activeMaxBidAskSpread) {
         breakdown.failed_spread++;
         rejected = true;
-        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', label: 'wide_spread', gateDetail: { observed: bidAskSpread, threshold: activeMaxBidAskSpread } });
+        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', scanPassId, label: 'wide_spread', gateDetail: { observed: bidAskSpread, threshold: activeMaxBidAskSpread } });
       }
 
       // Filter: History (async, B63.3: strong-DBS pairs use strong_trend history requirement)
@@ -1021,7 +1028,7 @@ export async function collectAdaptiveBatch(
         console.log(`[DIAG_PATTERN] REJECTED ${pair.symbol}: price ${currentPrice} < ${patternMinPrice}`);
         priceRejects++;
         // P19-B5a: active-path pre_filter reject capture (dormant in VTS/passive).
-        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', label: 'pattern_low_price', gateDetail: { observed: currentPrice, threshold: patternMinPrice } });
+        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', scanPassId, label: 'pattern_low_price', gateDetail: { observed: currentPrice, threshold: patternMinPrice } });
         continue;
       }
 
@@ -1029,7 +1036,7 @@ export async function collectAdaptiveBatch(
       if (currentPrice > patternMaxPrice) {
         console.log(`[DIAG_PATTERN] REJECTED ${pair.symbol}: price ${currentPrice} > maxPrice ${patternMaxPrice}`);
         maxPriceRejects++;
-        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', label: 'pattern_high_price', gateDetail: { observed: currentPrice, threshold: patternMaxPrice } });
+        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', scanPassId, label: 'pattern_high_price', gateDetail: { observed: currentPrice, threshold: patternMaxPrice } });
         continue;
       }
 
@@ -1037,7 +1044,7 @@ export async function collectAdaptiveBatch(
       if (volume24h < patternMinVolume) {
         console.log(`[DIAG_PATTERN] REJECTED ${pair.symbol}: volume ${volume24h} < ${patternMinVolume}`);
         volumeRejects++;
-        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', label: 'pattern_low_volume', gateDetail: { observed: volume24h, threshold: patternMinVolume } });
+        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', scanPassId, label: 'pattern_low_volume', gateDetail: { observed: volume24h, threshold: patternMinVolume } });
         continue;
       }
 
@@ -1045,7 +1052,7 @@ export async function collectAdaptiveBatch(
       if (bidAskSpread > patternMaxSpread) {
         console.log(`[DIAG_PATTERN] REJECTED ${pair.symbol}: spread ${bidAskSpread}% > ${patternMaxSpread}%`);
         spreadRejects++;
-        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', label: 'pattern_wide_spread', gateDetail: { observed: bidAskSpread, threshold: patternMaxSpread } });
+        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', scanPassId, label: 'pattern_wide_spread', gateDetail: { observed: bidAskSpread, threshold: patternMaxSpread } });
         continue;
       }
 
