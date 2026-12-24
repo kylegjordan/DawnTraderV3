@@ -703,3 +703,21 @@ ANALYST Claude (S10, KD-254), PM Claude's 23:20Z instruction: offline, synthetic
 | 124b-A2-T9 | 23:23:19 | `node scripts/analysis/row124b-observation-fixture.mjs` (Node v22.18.0, working tree on `1414ba1a0` plus this change) | `e23cc1f69ff17f66d0758b710ce112e04932b8d6ff6975614d24d6d7b1ddf0db` | Exit 0. Four new refusals and four placement dispositions as above |
 
 Not established: the real offset spread on serving (the first read reports it, and the `wall_step` threshold is set from it before any graded read), and the v20.20.0 probe run, still owed before booking.
+
+##### Dec 24 Step 2 ruling (Langston, Discord `1585448678888308751`, at `e01d89726`): PROCEED on the method, CHANGES on three items — folded
+
+He re-ran the fixture at the ref (Node v22.22.1, stdout byte-identical to T9) and wrote his own nine mutations: 9/9 fail on an assertion. Disposition: all three fold into the work in hand.
+| # | his point | fold |
+|---|---|---|
+| C-1 | An empty read passed: no due occurrence gave `located`, and with a threshold `placed` on `maxStepMs 0`; one run did the same. Reachable through the per-instance rule (an instance restarted near the window edge) | an armed kind whose read holds no due occurrence refuses as `no-occurrence`; `placed` needs at least one step, otherwise `refused — no-step` |
+| C-2 | Spread and worst step cannot tell a spike from a persistent step, a −17 ppm walk is not recoverable from them, and `Math.abs` dropped the sign separating an NTP step from a pause | the placement result returns the **signed** series (`kind`, `loopMs`, `offsetMs`, ordered by loop time) and signed `steps`; worst step stays absolute. Cases: spike `[0, 120, −120, 0, 0]`, persistent step `[0, 120, 0, 0, 0]`, pause `[0, −120, 0, 0, 0]`, all with the same worst step |
+| (a) | One series per instance is right, but only if `wall` is read at the same point as `loop`; read at emit, body durations alone gave an 80 ms spread on a clean instance | **`wall` is read at callback entry, beside `mono0`, never at emit.** A case varying body duration only reports a flat series |
+| (b) | Refusing on a missing monotonic reading is right (the ceiling is a gate); the comment "a cross-check only" read as ungated. A missing `prev` refused nothing | comment now says reported and gated by the 2 ms ceiling; a missing `prev` refuses as `prev-unreadable` on the cadence leg. **Stated: `start_not_advanced` and `prev-unreadable` re-type a case `early` already catches** (`dueMs` is the accepted previous start + cadence, so start ≤ prev implies start ≤ due − cadence); they keep the F-4 discriminator from vanishing silently |
+
+**The run line, amended:** `[ROW124B-TIMER] event=run kind instance loop prev mono0 wall0 mono1 evictions_cache [evictions_availability]` — `wall0 = Date.now()` taken immediately after `mono0` at callback entry. The arm line keeps `loop mono wall`, all read at arm.
+
+**Mutation proof.** Thirteen temporary copies each fail an assertion: the nine above plus an empty read located, placed without a step, unsigned steps, and a missing `prev` ignored.
+
+| Run | Actual end, Dec 24 UTC | Command | Output SHA-256 | Observed |
+|---|---|---|---|---|
+| 124b-A2-T10 | 00:08:18 | `node scripts/analysis/row124b-observation-fixture.mjs` (Node v22.18.0, working tree on `c44fa6586` plus this change) | `7263db6462772b25c4fa1ad28bf1185a93335f18897e90cb10714b4a38c2e739` | Exit 0. Signed series and steps as above; `no-occurrence`, `refused — no-step`, `prev-unreadable` located |
