@@ -1,7 +1,7 @@
 # B-CHECKER-REPACK-KILL — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 change-class: non_architecture (as declared in the scope, `45abe5861`)
-Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **DRAFT r2 — the reproduction (A9) has run; A6–A8, the A10 live read and P4 are still owed. Not yet for
+Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **DRAFT r2 — the reproduction (A9) has run; A6–A8 and the A10 live read are owed; P4 needs a ruling. Not yet for
 Langston's PROCEED.**
 
 **DEPLOY_WINDOWS row: OWED.** PM froze new `open` rows from 20:00Z Dec 24 until the release-done post (1585641629174202401).
@@ -62,9 +62,19 @@ Population: every `governance-checker.service` start in the retained journal, De
   before the save loses that run's state change; the file is never torn.
 - `/var/lib/governance-checker/` holds no `*.tmp` file now (listing read 13:3xZ; the directory listing itself is the control). So no
   writer has been killed between its write and its rename in a way that left debris.
-- **Open (owed before PROCEED):** when a killed run had already opened an alert in the sink but not saved its id, does the next run
-  find it again? The sink's non-terminal dedupe (`server/services/system-alerts.ts`) would block a duplicate. Whether the poller then
-  learns the existing id is not yet read.
+- **The sink question, answered (read at `origin/migration/aws-supabase`, head `44f67197a`; the mechanism is NOT RE-READ by a
+  fresh reader).** The queue's duplicate guard runs only when the add carries `--dedupe-key` (`system-alerts.ts` `addAlert`, the
+  B-NEW-51 block: "Callers that omit `dedupe_key` get the original always-append behavior"). The poller passes that key only on its
+  verification alerts (`storeDedupeKey`, `poller.mjs` ~:980/:985); its graded governance alerts (`poller.mjs` :1170, :1208, :1223)
+  carry the key in their metadata only, and skip an add only when the key is already in the saved state
+  (`if (!state.openAlerts[a.dedupeKey])`). The per-tick reconcile (`liveAlertIds` + `decideStaleOpenAlertDrops`, ~:1093) only
+  DROPS saved ids that are no longer live; it never adopts a live alert missing from the state, and the orphan sweep (:1255) walks
+  the saved keys only.
+  ⇒ **A tick killed after an add and before its state save leaves that alert unknown to the checker** — the next tick mints a second
+  copy, and the first is never resolved by the checker. Verification alerts are recovered (the queue returns the existing row).
+  ⚠️ **Today's defect does not reach this:** at unit end only the LEFT-OVER git processes are killed; the poller has already exited
+  and saved (A1: 0 runs without an end line). **The 120 s start limit is what could reach it** — today with a 98 s margin over the
+  worst run, and after P3 with 8 s once a tick has waited 90 s for the lock.
 
 ### A5. Every git fetch / clone / pull site on staging (scope F5)
 Searched: `/usr/local` (recursive, without node_modules and .git), `/etc/systemd/system`, `/lib/systemd/system`, `/etc/cron.*`,
@@ -139,7 +149,11 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
 - **P2 ← A2.** The gc unit as scoped; its `gc --auto` runs with the variables removed.
 - **P3 ← A1.** Keep the 90 s wait (8 s margin over the worst run seen), and say in the unit comment what happens when it is passed:
   the tick is killed at 120 s and loses only that run's state (A4).
-- **P4 ← A4.** Settle the open sink question before PROCEED.
+- **P4 ← A4.** Make every graded governance add idempotent at the queue: pass `storeDedupeKey: a.dedupeKey` at the three
+  opening sites (:1170, :1208, :1223), so a re-run after a kill gets the existing row's id back and saves it. The orphaned copy can
+  then not arise. ⚠️ **This touches the checker's alert path, which is wider than the scope's tick and gc units** — it needs
+  Langston's ruling on whether it folds here (disposition 1, the batch's new 90 s wait is what brings the kill within reach) or
+  goes to its own item; and a check that no current key is shared by two rows that should stay separate. Not built until ruled.
 - **P5 ← A5.** Fold the database-map job into this batch: its runner gets the same variables on its fetch, and it takes the
   checker's lock with `flock -n` (skip on a tick, as the gc does). ⚠️ **The database-map job sits under the #1277 hold** (PM: hold the
   five folds, topic included). Changing its runner is an install on a held component, so the order goes to PM before Step 3.
