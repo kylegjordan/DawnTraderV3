@@ -281,3 +281,60 @@ withdrawn.
   touches no key, and the last line says "codex capture not installed". An arming-day miss is visible, not silent.
 - **Tests:** one runs `run()` from the repo layout. One builds a flat temporary copy of the installed file set and runs
   it there. One removes the capture module from the flat copy and asserts the `None` path and its last line.
+
+## Proposal r7 (Dec 24) — Langston's review of r6 (1585582251230503044) folded
+
+r1-r6 stand except where this section says otherwise. C-12, BLOCKER-3's own-file disposition, C-10 and C-11 were
+confirmed. Each cite below was re-read at the topic sha.
+
+**BLOCKER-4 — accepted, fix (a): no capture row opens unless its items are recorded first.** The capture leg reads the
+open set before anything else. If it cannot read a valid file, or cannot write the updated one, it adds nothing and
+resolves nothing. It returns a problem line ("capture open set <missing | unreadable: reason | not written: reason>:
+no capture alert added or resolved"), and the trigger exits 10 on the path r3 uses. So no row is ever open with its
+items unrecorded. A degraded night is loud on exit 10, never silent on the queue.
+- **`.prev` is withdrawn as a restore source.** It predates the night it would be restored over, so restoring it can drop
+  items, which is your N+1 case by another route. The one restore is a reseed command,
+  `ci_codex_capture.py reseed-open --archive <root>`. It keeps the damaged file at
+  `.capture-open.json.bad-<stamp>` (the `dt_archive_trigger.py:214-216` pattern) and writes a fresh file in which each
+  of the three keys carries one sentinel item, `"__reseeded <utc>__"`. No read can match it, so every currently open
+  capture row is held until a person removes the sentinel after checking the queue body and `RUNS.log`. No
+  `.prev` file is written.
+- **Tests, with the N+1 shape for each degraded arm** (absent, unreadable, wrong version, missing key, bad item, write
+  fails):
+  - night N is degraded with a refusal present: no add, no resolve, exit 10, problem line, file byte-identical;
+  - night N+1 is clean on a restored or reseeded file: the row is not resolved while a sentinel or an unrecorded item
+    exists;
+  - positive control: a clean N and a clean N+1 on a valid file resolve normally.
+  Mutants: add before the write; add when the write fails; reseed without the sentinel; a degraded arm treated as an
+  empty set.
+
+**C-13 — accepted; the note named the wrong function.** `run_once` does not unpack (`:241` returns `ar.run(...)`). The
+unpacks are `nightly:260` and `precompact_run:284`. `call` (`test_dt_archive_trigger.py:91-95`) turns an escape into
+`("escaped", ...)`, so a 2-tuple fake that runs is a failed check, not a crash. But `:229`, `:238` and `:270` never run
+(their arms assert `ran == []`), and `:284`'s return is never asserted. **Fence:** every callable passed as `runner=` in
+the four files is called once in isolation by the fence test with dummy arguments, and must return a 3-tuple whose third
+element is `None` or a dict. It is found by AST over the `runner=` keyword arguments, and an unresolvable one fails the
+fence.
+
+**C-14 — the import form, named.** The trigger keeps `import dt_archive_run as ar` (`:59`) for `ar.run`, and imports the
+moved lock functions with a bare `from dt_archive_run import take_lock, drop_lock`. The call sites keep their exact text,
+so mutants `:51` and `:54` keep their anchors. The mutation runner's `assert s.count(a) == 1` is what would catch a
+change to that, loudly.
+
+**C-15 — the install list, enumerated and fenced; an import failure alerts.**
+- (a) **The list.** In-run capture needs a redactor, so it uses `ci_build.redact_all` exactly as the standalone CLI does
+  (`ci_codex_capture.py:221-223`). The first-party closure of `ci_codex_capture` + `ci_build` was computed by AST
+  today, including imports inside functions: `ci_build`, `ci_class6`, `ci_codex`, `ci_codex_capture`, `ci_index`,
+  `ci_redact`, `ci_remote`, `ci_text` (conversation-index) and `dt_transcript` (transcript-archive, already in the
+  bin). The install copies the eight `ci_*` modules into the flat bin and lists them in `INSTALLED_FROM.txt`.
+  **Fence:** a test recomputes the closure from the repo by the same AST walk and requires it to equal the frozen list in
+  the installer, the same form as r2's import-set fence for the redactor digest. A module added later fails CI before it
+  can break the bin.
+- (b) **Two causes of `None`, separated.** "Capture not reached because the run failed" stays `None`, and touches no key.
+  "Capture module failed to import" becomes a problem line ("codex capture unavailable: <ImportError text>") and exits
+  10 on the existing alert leg, and touches no capture key. Tests: one for each cause, asserting which exit and line
+  each produces. A mutant collapses the import failure into silent `None`.
+
+**On `RULED ON REPORTED FACT`:** the bin listing (eight modules plus the task file and `INSTALLED_FROM.txt`) was read
+on the laptop at 08:5xZ today. The C-15 fence makes the copy list checkable in CI, so the arming install does not rest
+on that read.
