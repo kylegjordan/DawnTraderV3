@@ -10,7 +10,7 @@ import path from 'path';
 import { createHash } from 'crypto';
 import { DtSqlClient, csvBlocks, csvRecords, parseCsv, type DtSqlTransport } from '../../scripts/w20c/dt-sql-client';
 import {
-  BAR_WARMUP_MS, PARTITIONED_TABLES, PASS_FIT_BAR_MS, RESTART_GAP_MIN_MS, RETRY_ALLOWANCE_DEFAULT, SAMPLE_MAX_ROWS, SAMPLE_ROW_LIMIT, STOP_BY_HEADROOM_MS,
+  BAR_WARMUP_MS, HORIZON_TABLES, PARTITIONED_TABLES, PASS_FIT_BAR_MS, RESTART_GAP_MIN_MS, RETRY_ALLOWANCE_DEFAULT, SAMPLE_MAX_ROWS, SAMPLE_ROW_LIMIT, STOP_BY_HEADROOM_MS,
   barCeiling, checkSampleAgainstPrediction, checkSampleSlices, fitBarMs, isoSeconds, orderSampleRecords, parseOrphans, parsePartitionBound,
   judgePool, parseSliceCounts, partitionGap, predictDraw, readCall, readPoolRows, revisionCoverage, runExtract, snapUpToBar, sumSliceCounts, sumSliceCoverage,
   toSnapshotRows, type ExtractIo, type ExtractOptions,
@@ -558,6 +558,9 @@ describe('Step 9 r4 — the budget, the fit bar and the pool check', () => {
     expect(judgePool([w({ maxWaitMs: 5200 })], SINCE, false, new Map())).toMatch(/a wait over 5 s \(longest 5200 ms/);
     expect(judgePool([w({ waitsOver5s: 1, maxWaitMs: 4900 })], SINCE, false, new Map())).toMatch(/a wait over 5 s/);
     expect(judgePool([w({ maxWaitSite: 'sql:select:signal_eval_archive' })], SINCE, false, new Map())).toMatch(/names sql:select:signal_eval_archive/);
+    // Every table the window reads is ours — MUTATION: the r5 hand list (three of four) misses pair_scan_archive.
+    for (const t of HORIZON_TABLES) expect(judgePool([w({ maxWaitSite: `sql:select:${t}` })], SINCE, false, new Map())).toMatch(new RegExp(`names sql:select:${t}`));
+    expect(judgePool([w({ maxWaitSite: 'sql:with:xstock_spot_ticker_snap' })], SINCE, false, new Map())).toBeNull();
     expect(judgePool([w({ key: 'db-pool-acquire:dawntrader_main' })], SINCE, false, new Map())).toMatch(/^db-pool-acquire:dawntrader_main at/);
     expect(judgePool([w({ key: 'db-unreachable:main' })], SINCE, false, new Map())).toMatch(/^db-unreachable:main at/);
     expect(judgePool([w({ waitsOver5s: null, maxWaitMs: null })], SINCE, false, new Map())).toMatch(/no readable wait size/);

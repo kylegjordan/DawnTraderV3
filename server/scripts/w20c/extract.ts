@@ -916,6 +916,8 @@ export function sshTransport(target = STAGING): DtSqlTransport {
  * alert row that is not resolved, or that was raised, fired or re-folded since `since`, with the wait sizes its monitor
  * wrote. Its positive control is the family's own history: the script must see at least one row of the family ever
  * written, or it cannot be shown able to see one and the check reports a reason.
+ * The key is read from the row's top-level `key` only; measured 2026-12-24, no pool-family row carries its key only in
+ * metadata (all 495 metadata-only keys are `gov-*`), so that read is not blind for this family (Langston).
  * ⚠️ That control reaches the WAIT rows only (465 of 473 at 2026-12-24) and the 8 acquire-timeout rows. The
  * `db-unreachable*` arm is INERT, not quiet: no row of that key has ever been written — its writer, B-DB-REACHABILITY-ALERT
  * (#1217), is held before staging — so nothing shows this check able to see one (Langston r5 minor 2). The site rule
@@ -969,8 +971,16 @@ export function readPoolRows(stdout: string): { family: number; rows: PoolRow[] 
   return { family: Number(fam[1]), rows };
 }
 
-/** The extract's own tables: a pool burst whose slowest wait names one of them is treated as ours. */
-export const OWN_QUERY_SITE_RX = /signal_eval_(archive|provenance)|xstock_spot_ohlc_15m_snapshot/;
+/**
+ * The extract's own tables: a pool burst whose slowest wait names one of them is treated as ours. DERIVED from
+ * HORIZON_TABLES, the list of tables the window reads, so a table added to the read cannot be missed here — the r5
+ * hand-written list named three of the four and left out pair_scan_archive, which the sample joins per row (Langston
+ * 1585580457003581524). Table names are plain identifiers, so no escaping is needed (asserted below).
+ */
+export const OWN_QUERY_SITE_RX = new RegExp(HORIZON_TABLES.map((t) => {
+  if (!/^[a-z0-9_]+$/.test(t)) throw new Error(`table name ${t} is not a plain identifier`);
+  return t;
+}).join('|'));
 
 /**
  * PM's pool condition (PM Claude, 2026-12-24, replacing "no new pool alert since the run started", which the pool monitor's

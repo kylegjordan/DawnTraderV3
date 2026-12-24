@@ -287,3 +287,8 @@ Langston passed r5 at `7373cb345` (diff re-rendered from `dt-review`, identical 
 **For PM and Infra (Langston's notes, not defects):** an acquire-timeout row does not clear itself — a person resolves it — so an unresolved one blocks every start; and "resume only on their go" is operator text nothing enforces (a self-cleared burst lets `--continue` run), so it is never cited as a control.
 **Checks:** extract 55 + harness-lib 50 = 105/105; w20c config 7 + 1 skipped; tsc 313 OK; anchor 0 findings; validator pass.
 
+**Langston's fold check (`1585580457003581524`): all three confirmed at the ref; one further fold, done:**
+4. **`OWN_QUERY_SITE_RX` named three of the four tables the window reads** — it missed `pair_scan_archive`, which the sample joins per row (`extract-sql.ts`, the LATERAL), the heaviest call. The regex is now **derived from `HORIZON_TABLES`** (each name asserted a plain identifier), so the two lists cannot drift. Test: every `HORIZON_TABLES` entry is judged ours; `xstock_spot_ticker_snap` (448 of 465 bursts) is not. Mutation (the r5 hand list) fails 1.
+5. **Reach leg stated at `POOL_CHECK_PY`'s doc:** the key is read from the row's top-level `key` only; no pool-family row carries its key only in metadata (all 495 metadata-only keys are `gov-*`, Langston measured), so the read is not blind for this family.
+No re-review asked by Langston; runs gate on CI 4/4 containing this commit and PM's slot.
+
