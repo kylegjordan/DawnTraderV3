@@ -33,6 +33,7 @@ import sys
 from pathlib import Path
 
 LOC = re.compile(r'[\w./-]+\.\w+:\d+')
+SHAPE_SCOPE = None
 EX = re.compile(r'^  - (E\d+) (\S+:\d+) .* · CLASS: (.*) · R6: (.*)$')
 RD = re.compile(r'^  - ([AB]\d+) .* · ARRIVES: (.*) · ARM: (.*) · SINK: (.*) · R6: (.*)$')
 FORMS = ('raw absence', 'substituted value', 'typed negative', 'throw', 'hole', 'not reached', 'unaffected')
@@ -263,12 +264,73 @@ def unlisted(card, name):
     return out
 
 
+SHAPE_CELL = re.compile(r'^(E\d+)\s*\(([^)]*)\)\s*\[([^\]]*)\](?:\s*\{([^}]*)\})?$')
+
+
+def shape_exits(card, name, exits, reads, errs):
+    """Condition 1 (Langston 1585597293019529228; form approved 1585602804150575227 with three amendments).
+    SHAPE-EXITS: E<k> (F<n>[,F<m>]) [member · condition; member · condition] | ... · members: <name> (<loc> <guard>), ...
+    · total: yes
+    Checks: every cell names an exit on the card's table (an exit not in the table is UNLISTED and refused); every
+    member is stated with the code line that distinguishes it (amendment 1: members come from the guard, not the
+    prose); the members named in the cells equal the members list; total is yes; and with two or more cells, every
+    read carries one clause per cell, by fork label, or names where the shapes converge (amendment 3)."""
+    line = next((l[len('SHAPE-EXITS: '):] for l in card if l.startswith('SHAPE-EXITS: ')), None)
+    if line is None:
+        return None
+    parts = [x.strip() for x in line.split(' · members: ')]
+    if len(parts) != 2 or ' · total: ' not in parts[1]:
+        errs.append(f'{name}: SHAPE-EXITS is not "<cells> · members: <list> · total: <yes|no>"')
+        return None
+    cells_txt, rest = parts
+    mem_txt, total = rest.rsplit(' · total: ', 1)
+    ids = {e for e, _, _, _ in exits}
+    cells, named = [], set()
+    for c in [x.strip() for x in cells_txt.split(' | ')]:
+        m = SHAPE_CELL.match(c)
+        if not m:
+            errs.append(f'{name}: SHAPE-EXITS cell {c[:50]!r} is not "E<k> (F..) [member · condition; ...]"')
+            continue
+        e, forks, body, sig = m.groups()
+        if e not in ids:
+            errs.append(f'{name}: SHAPE-EXITS cell names {e}, which is not in the exit table (UNLISTED)')
+        for ent in [x.strip() for x in body.split(';') if x.strip()]:
+            named.add(ent.split(' · ', 1)[0].strip())
+        cells.append((e, [f.strip() for f in forks.split(',') if f.strip()]))
+    members = {}
+    for ent in [x.strip() for x in re.split(r',\s*(?![^()]*\))', mem_txt) if x.strip()]:
+        mm = re.match(r'^(.*?)\s*\((.*)\)$', ent)
+        if not mm or not LOC_OR_COLON.search(mm.group(2)):
+            errs.append(f'{name}: SHAPE-EXITS member {ent[:50]!r} states no guard line (amendment 1)')
+            continue
+        members[mm.group(1).strip()] = mm.group(2)
+    if set(members) != named:
+        errs.append(f'{name}: SHAPE-EXITS union {sorted(named)} != members {sorted(members)}')
+    if total.strip() != 'yes':
+        errs.append(f'{name}: SHAPE-EXITS total is {total.strip()!r}, not yes')
+    if len(cells) >= 2:
+        labels = [fs for _, fs in cells]
+        for r, _, cells_r in reads:
+            txt = ' '.join(cells_r)
+            if cells_r[0].startswith('unaffected') or re.search(r'converge[sd]? at \S+:\d+|converge[sd]? at :\d+', txt):
+                continue
+            missing = [fs for fs in labels if not any(re.search(r'\b' + re.escape(f) + r'\b', txt) for f in fs)]
+            if missing:
+                errs.append(f'{name} {r}: {len(cells)} shape cells and this read has no clause for '
+                            f'{["/".join(fs) for fs in missing]} and names no convergence (amendment 3)')
+    return len(cells)
+
+
 def check(card, name, site=None):
     errs = unlisted(card, name)
     path = next((l[len('PATH: '):] for l in card if l.startswith('PATH: ')), None)
     exits = [EX.match(l).groups() for l in card if EX.match(l)]
     if path is None or '___' in path:
         return [f'{name}: PATH missing or blank']
+    rds = [(m.group(1), None, list(m.groups()[1:])) for m in (RD.match(l) for l in card) if m]
+    ncell = shape_exits(card, name, exits, rds, errs)
+    if SHAPE_SCOPE is not None and name.split(' ')[1] in SHAPE_SCOPE and ncell is None:
+        errs.append(f'{name}: in the SHAPE-EXITS scope ({SHAPE_SCOPE[name.split(" ")[1]]}) and carries no SHAPE-EXITS line')
     if any('___' in c or '___' in r for _, _, c, r in exits):
         errs.append(f'{name}: blank CLASS or R6')
     forks = re.findall(r'(?:^|\|)\s*(F\d+)\s*[\[:]', path) or ['']
@@ -361,8 +423,12 @@ def check(card, name, site=None):
 
 
 def main():
-    global PIN
+    global PIN, SHAPE_SCOPE
     args = sys.argv[1:]
+    if '--shape-scope' in args:
+        i = args.index('--shape-scope')
+        SHAPE_SCOPE = {l.split('\t')[0]: l.split('\t')[2] for l in Path(args[i + 1]).read_text(encoding='utf-8').split('\n') if l.strip()}
+        args = args[:i] + args[i + 2:]
     if '--pin' in args:
         i = args.index('--pin')
         PIN = Path(args[i + 1])
