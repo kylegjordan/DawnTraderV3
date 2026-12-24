@@ -149,7 +149,7 @@ async function runPrewarmWithCircuitBreaker(opts: { lookbackDays: number; tag: s
     const result = await runPrewarm({ lookbackDays: opts.lookbackDays });
     console.log(
       `[B-NEW-36][PREWARM_${opts.tag}] OK upserts=${result.totalUpserts} ` +
-      `errors=${result.symbolErrors}`,
+      `skipped_certified=${result.skippedCertified ?? 'unknown'} errors=${result.symbolErrors}`,
     );
     return {
       status: 'success',

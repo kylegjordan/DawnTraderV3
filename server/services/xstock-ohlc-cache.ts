@@ -190,6 +190,9 @@ class XstockOHLCCache {
   private snapshotReadCount = 0;
   private snapshotReadBars = 0;
   private snapshotWriteBackCount = 0;
+  // B-XSTOCK-BAR-AVAILABILITY Step 9 (#707, Langston Step-4 finding): legacy write-back rows the shared statement
+  // skipped because the stored row already carries an availability certificate. Zero until P8 writes certified rows.
+  private snapshotWriteBackSkipped = 0;
 
   constructor(ttlMs: number = DEFAULT_TTL_MS) {
     this.ttlMs = ttlMs;
@@ -812,15 +815,31 @@ class XstockOHLCCache {
     // availability certificate. The snapshot revision-link guard refuses a legacy write that disagrees with a
     // certified row, and this is ONE statement across every symbol in the batch, so one such row would otherwise
     // lose the whole write-back. source_bar_count stays out of the conflict update (writesSourceBarCount: false).
-    await db.execute(sql.raw(buildLegacySnapshotUpsertSql(
+    const result = await db.execute(sql.raw(buildLegacySnapshotUpsertSql(
       tableName,
       valuesLiteralParts.join(','),
       { writesSourceBarCount: false },
     )));
     const dbMs = Date.now() - dbStart;
-    this.snapshotWriteBackCount += valuesLiteralParts.length;
+    // An ON CONFLICT DO UPDATE ... WHERE counts only the rows it inserted or updated, so attempted minus written is
+    // exactly the certified rows it skipped. A driver that reports no count is logged as unknown, never guessed.
+    const attempted = valuesLiteralParts.length;
+    const reported = (result as { rowCount?: number | null } | undefined)?.rowCount;
+    const written = typeof reported === 'number' && Number.isInteger(reported) && reported >= 0 && reported <= attempted
+      ? reported
+      : null;
+    if (written === null) {
+      console.log(
+        `[B-NEW-34b][SNAPSHOT_WRITEBACK] rows_attempted=${attempted} rows_written=unknown ` +
+        `rows_skipped_certified=unknown db_ms=${dbMs}`,
+      );
+      return;
+    }
+    this.snapshotWriteBackCount += written;
+    this.snapshotWriteBackSkipped += attempted - written;
     console.log(
-      `[B-NEW-34b][SNAPSHOT_WRITEBACK] rows=${valuesLiteralParts.length} db_ms=${dbMs}`,
+      `[B-NEW-34b][SNAPSHOT_WRITEBACK] rows_attempted=${attempted} rows_written=${written} ` +
+      `rows_skipped_certified=${attempted - written} db_ms=${dbMs}`,
     );
   }
 
@@ -868,6 +887,7 @@ class XstockOHLCCache {
     snapshotReadCount: number;
     snapshotReadBars: number;
     snapshotWriteBackCount: number;
+    snapshotWriteBackSkipped: number;
   } {
     const total = this.hitCount + this.missCount;
     return {
@@ -878,6 +898,7 @@ class XstockOHLCCache {
       snapshotReadCount: this.snapshotReadCount,
       snapshotReadBars: this.snapshotReadBars,
       snapshotWriteBackCount: this.snapshotWriteBackCount,
+      snapshotWriteBackSkipped: this.snapshotWriteBackSkipped,
     };
   }
 
@@ -893,6 +914,7 @@ class XstockOHLCCache {
     this.snapshotReadCount = 0;
     this.snapshotReadBars = 0;
     this.snapshotWriteBackCount = 0;
+    this.snapshotWriteBackSkipped = 0;
   }
 }
 
