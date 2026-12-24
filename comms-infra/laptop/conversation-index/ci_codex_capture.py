@@ -154,15 +154,19 @@ def _manifest_matches(rdir, sid, unit):
 
 
 def _write_meta(archive_root, rdir, sid, unit, rel, redact):
-    """The manifest (atomically) and the readable copy, both derived from the unit alone."""
+    """The readable copy, then the manifest, both derived from the unit alone. The manifest is replaced LAST, so it is
+    the commit marker for the pair (C-3): a crash anywhere before that replace leaves a manifest that does not describe
+    the stored copy, and the next run's repair branch rewrites both. Replacing it first left a window in which the
+    manifest matched, the readable copy was missing, and every later run reported the unit unchanged."""
     tmp = os.path.join(rdir, sid + ".manifest.json.tmp")
     with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(_manifest(unit, rel), fh)
-    os.replace(tmp, os.path.join(rdir, sid + ".manifest.json"))
     hdir = os.path.join(archive_root, READABLE_DIR, unit["role"])
     os.makedirs(hdir, exist_ok=True)
+    text = readable(unit, redact)
     with open(os.path.join(hdir, sid + ".md"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(readable(unit, redact))
+        fh.write(text)
+    os.replace(tmp, os.path.join(rdir, sid + ".manifest.json"))   # LAST: the commit marker for the pair (C-3)
 
 
 def restore(store, role, dest):

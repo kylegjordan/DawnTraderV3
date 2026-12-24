@@ -27,6 +27,10 @@
   `repaired`, not counted unchanged), after which the restore succeeds byte-equal; a run that appends nothing reports
   bytes 0, and an append reports exactly the bytes it appended. Positive control: before the repair run the restore
   REFUSES.
+10b CRASH AFTER THE RAW APPEND, INSIDE THE READABLE WRITE (C-3): the manifest is replaced last, so a crash while the
+  readable copy is being written leaves the old manifest; the next run REPAIRS (not "unchanged") and the readable copy
+  then holds the appended record. Positive control in the same arm: before the repair the manifest still describes the
+  previous copy.
 """
 import hashlib
 import json
@@ -301,6 +305,31 @@ def main():
         r = cap.capture(s10, a10, red())
         check(r["appended"] == 1 and r["bytes"] == len(third.encode("utf-8")) + 1,
               "10 crash: append bytes %r, want %d" % (r, len(third.encode("utf-8")) + 1))
+        # 10b crash inside the readable write, after the raw append (C-3: the manifest is the commit marker)
+        fourth = msg("assistant", "fourth-marker")
+        write(f10, base + [msg("assistant", "second"), third, fourth])
+        mpath = os.path.join(store10, "PM", "sess-pm-9.manifest.json")
+        before = open(mpath, encoding="utf-8").read()
+        oread = cap.readable
+
+        def rboom(unit, redact):
+            raise OSError("simulated crash in the readable write")
+        cap.readable = rboom
+        try:
+            cap.capture(s10, a10, red())
+            check(False, "10b crash: the simulated crash did not happen")
+        except OSError:
+            pass
+        finally:
+            cap.readable = oread
+        check(open(mpath, encoding="utf-8").read() == before,
+              "10b crash: positive control, the manifest was committed before the readable copy")
+        r = cap.capture(s10, a10, red())
+        check(len(r["repaired"]) == 1 and r["unchanged"] == 0 and r["bytes"] == 0,
+              "10b crash: the next run did not repair after a readable-copy crash %r" % r)
+        md = os.path.join(a10, cap.READABLE_DIR, "PM", "sess-pm-9.md")
+        text = open(md, encoding="utf-8").read() if os.path.exists(md) else ""
+        check("fourth-marker" in text, "10b crash: the readable copy lacks the appended record after the repair")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("test_ci_codex_capture: %s (%d failure(s))" % ("PASS" if not FAILS else "FAIL", len(FAILS)))
