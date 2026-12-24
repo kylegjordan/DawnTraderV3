@@ -25,7 +25,7 @@ The object set omits the card read's own R6 lines, so that list can only over-re
 error count. Rows whose exits share a first cited line are listed (the exit-line source would be ambiguous there).
 Reproduce: python -I path_diff.py <OBJ5_CHECKLIST> <checkout at 8c8b46bf6> --partial --nr-json NR.json, keep the
 chunks wanted (rows carry `chunk`), then python -I nr_class_legA.py NR.json --out LEGA.md. The input json used
-for each committed LEGA file is committed beside it.
+for each committed LEGA file is committed beside it (LEGA_ALL.md: NR_ALL.json.gz, gzip -d first).
 """
 import json
 import re

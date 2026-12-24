@@ -1,5 +1,7 @@
 # Item-by-item reads · 56 items
 
+**The fresh reader stood at the pin `8c8b46bf6`** (a checkout of that commit, read only); every path:line in this file refers to it, never to the branch head.
+
 ## I001 · FAIL C-R6
 card C02 C3.3#2 server/services/signal-orchestrator.ts:807 · read A9 server/services/signal-orchestrator.ts:883
 CARD: ARRIVES not reached: server/services/signal-orchestrator.ts:808 · ARM P · SINK contained (terminates at server/services/signal-orchestrator.ts:808: the apply-arm price write does not run; unrounded prices stay) · R6 log (server/services/signal-orchestrator.ts:809)

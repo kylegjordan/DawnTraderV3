@@ -1,7 +1,7 @@
 """OBJ-5 path-card re-run, step 3: mechanical checks on filled path cards (Langston 1585439822535729264
 R5-a/b; R4 fold-in 1585441342115418196 conditions a and c).
 
-Usage: python -I path_check.py <filled cards file> [<more files> ...]
+Usage: python -I path_check.py [--pin <checkout at 8c8b46bf6>] <filled cards file> [<more files> ...]
 
 Per card, refuses (exit 1, every failure printed) unless:
   - no `___` is left;
@@ -19,6 +19,9 @@ Per card, refuses (exit 1, every failure printed) unless:
   - a `hole` never carries `ARM: none:` (W14's shape). A `hole` lettered other than P is listed as a WARN for
     review: under Langston's (f) ruling a hole is P unless the read compares the collection against a roster,
     count or keyed slot.
+  - with --pin <checkout>: a `not reached` cut cites a line that can leave the path (a test, an exit token or a
+    short-circuit), unless the card says it throws - in ARRIVES, ARM, or the PATH fork that cites the line (Langston 1585597293019529228 condition 4: an awaited read leaves
+    the path only on a throw). A file name that does not resolve to exactly one pin file is passed, not failed.
 """
 import re
 import sys
@@ -33,6 +36,43 @@ WARN = []
 
 def norm(loc):
     return loc.split('/')[-1]
+
+
+PIN = None
+_SRC = {}
+LEAVES = re.compile(r'\b(if|else|return|continue|break|throw|catch|case|default|while|for|switch)\b|\?|&&|\|\|')
+
+
+def leaves(loc):
+    """True if the pin's source line can divert control: a test, an exit token, or a short-circuit (condition 4)."""
+    f, n = loc.rsplit(':', 1)
+    if not _SRC.get('__index__'):
+        import subprocess
+        _SRC['__index__'] = subprocess.run(['git', '-C', str(PIN), 'ls-files', '*.ts'], capture_output=True, text=True,
+                                           check=True).stdout.split()
+    hits = [PIN / q for q in _SRC['__index__'] if q == f or q.endswith('/' + f)]
+    if len(hits) != 1:
+        return True
+    if hits[0] not in _SRC:
+        _SRC[hits[0]] = hits[0].read_text(encoding='utf-8').split('\n')
+    src = _SRC[hits[0]]
+    k = int(n) - 1
+    if not 0 <= k < len(src):
+        return False
+    # a statement spanning lines (a multi-line ternary or condition) is read to its end, at most 4 lines
+    stmt = src[k].split('//')[0]
+    for j in range(k + 1, min(k + 4, len(src))):
+        if stmt.rstrip().endswith((';', '{', '}')):
+            break
+        stmt += ' ' + src[j].split('//')[0]
+    return bool(LEAVES.search(stmt))
+
+
+def throws_stated(loc, arr, arm, path):
+    """The card states the cut throws: in ARRIVES, in ARM, or in a PATH fork segment that cites the cut line."""
+    if re.search(r'\bthrow', arr + ' ' + arm):
+        return True
+    return any(re.search(r'\bthrow', seg) and norm(loc) in {norm(x) for x in LOC.findall(seg)} for seg in path.split('|'))
 
 
 def check(card, name, site=None):
@@ -101,14 +141,23 @@ def check(card, name, site=None):
                 errs.append(f'{name} {r}: ARRIVES {form} cites no path:line')
             elif norm(lm.group(0)) not in allowed:
                 errs.append(f'{name} {r}: ARRIVES line {lm.group(0)} is not on the PATH, the site, or a taken exit')
+            elif form == 'not reached' and PIN and not leaves(lm.group(0)) and not throws_stated(lm.group(0), arr, arm, path):
+                errs.append(f'{name} {r}: not-reached cut {lm.group(0)} is a line that cannot leave the path (no test, '
+                            f'exit token or short-circuit) and ARRIVES does not say it throws')
         if form == 'hole' and not none and not arm.startswith('P'):
             WARN.append(f'{name} {r}: hole lettered {arm[:1]} (P unless the read compares against a roster)')
     return errs
 
 
 def main():
+    global PIN
+    args = sys.argv[1:]
+    if '--pin' in args:
+        i = args.index('--pin')
+        PIN = Path(args[i + 1])
+        args = args[:i] + args[i + 2:]
     errs, ncards, nexits = [], 0, 0
-    for f in sys.argv[1:]:
+    for f in args:
         card, name = [], None
         for line in Path(f).read_text(encoding='utf-8').split('\n') + ['## END']:
             if line.startswith('## '):

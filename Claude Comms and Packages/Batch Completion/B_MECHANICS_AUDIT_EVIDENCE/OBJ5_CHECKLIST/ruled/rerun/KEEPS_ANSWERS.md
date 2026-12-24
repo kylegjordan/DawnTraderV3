@@ -1,5 +1,7 @@
 # Kept-S re-check under Langston 1585591094224355410 · 61 items
 
+**The fresh reader stood at the pin `8c8b46bf6`** (a checkout of that commit, read only); every path:line in this file refers to it, never to the branch head.
+
 ## K001 · KEEP-S · card C01 C1.5#1 site server/services/fx5-scanner.ts:1077 · exit E1 server/services/fx5-scanner.ts:1112
 absent input: survivor DBS / ATR · asset class crypto
 taken on: F1 [survivor has no dbsScore, OHLC has at least 20 bars and atr>0]: server/services/fx5-scanner.ts:1077 dbsScore=0 → server/services/fx5-scanner.ts:1082 true → server/services/fx5-scanner.ts:1087 recomputed score → server/services/fx5-scanner.ts:1094 slope → E1 || F2 [survivor has no dbsScore and no usable OHLC or atr<=0]: server/services/fx5-scanner.ts:1077 0 kept, server/services/fx5-scanner.ts:1078 NEUTRAL, server/services/fx5-scanner.ts:1080 atr 0 → server/services/fx5-scanner.ts:1082/1084 false → E1

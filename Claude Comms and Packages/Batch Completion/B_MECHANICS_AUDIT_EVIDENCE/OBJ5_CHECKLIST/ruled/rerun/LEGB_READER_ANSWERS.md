@@ -1,5 +1,7 @@
 # Leg-B blind reader input · 25 items
 
+**The fresh reader stood at the pin `8c8b46bf6`** (a checkout of that commit, read only); every path:line in this file refers to it, never to the branch head.
+
 ## B01
 site server/services/execution/order-placer.ts:126 · function closeOrder @ server/services/execution/order-placer.ts:112
 absent input: depth config / fee · asset class shared
