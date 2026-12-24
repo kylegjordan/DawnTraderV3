@@ -130,3 +130,12 @@ Each ruling, what the code now does, and where. Line numbers are at the commit c
 ## NEXT PIECES (Step 3, offline)
 - Re-send the extract sizing to PM with amendments 1 and 2 above and the P6 lateral join (the sizing at `1585399312018444328` predates both), and ask for a slot. No extract runs until PM gives one.
 - Then Step 4 with this change list; OBJ-3's xStock paper figure (the P5 question above) still open for Langston.
+## STEP 7 — RUN ARGUMENTS, REGISTERED BEFORE THE FIRST CALL (2026-12-24 ~03:05Z)
+Gate 2 PROCEED at `d787e0a06` (Langston `1585491895738437787`); Step 6 N/A (pre-audit §7, approved); floor and pass rule are P8 of the pre-audit. Run under PM's clearance (≤ 9 `dt-sql` calls, outside 02:00-03:00Z daily and 08:30-10:30Z Dec 24; start and finish lines to PM; stop on any non-zero exit; never unlock).
+- **Build:** staging reflog, latest `reset: moving to` = `bf656884c` at 2026-12-07 08:39:17Z (read by ssh at 03:01Z, no `dt-sql`); no deploy since, so the window sits inside that one build and `boundToOneBuild` should not move the start.
+- **Window:** `--from 2026-12-12T00:00:00Z --to 2026-12-23T00:00:00Z`. Start chosen so start − 240-bar warm-up (2.5 d → Dec 9 12:00Z) is inside the 15-day `signal_eval_archive` horizon (hot from ~Dec 9 03:01Z at the run's start, ~03:40Z at its end); end before the run and before the Dec 24-25 xStock closures (KD-262).
+- **`--asset-class xstock_spot --strategies '*'`** (bars exist only for xStock).
+- **`--per-cell 1000`:** above the k=3 floor 776 with room for the funnel (under-30-bars, input-divergent, hash-unequal); the extract's own prediction refuses a draw over 5,000.
+- **`--restart-gap-ms 900000`** (the minimum; no deploy in the window). **`--max-bar-rows` omitted** — the computed ceiling binds.
+- **Paper stratum:** row 106 is not live, so it is reported "not measurable — no provenance rows", never zero (pre-audit §5). This run gives the VTS-lane figure only, which never clears the gate for paper mode (scope OBJ-3).
+- Gate-2 nit carried, not acted on: `assembleBars` `slice(-0)` when `expected === 0` returns the whole array; unreachable today (the length check plus `MIN_BARS = 30`), noted for Step 10.
