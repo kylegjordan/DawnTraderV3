@@ -263,6 +263,10 @@ check(GA["d3"]["rung2"]["verdict"] not in ("NOT_DEFINED", "UNGRADEABLE") and GA[
       and not GA["d3"]["readout_stops"],
       "8 measured: D3 rung 2 under an availability arm %r" % GA["d3"]["rung2"]["verdict"])
 check(G["d3"]["diagnostic"] is False, "8 diagnostic: the end-of-minute D3 is marked diagnostic")
+check(G1["d3"]["diagnostic"] is True, "8 diagnostic: a non-primary end-of-minute D3 is not marked diagnostic")
+check(AM["census"].get("d3_r2:honest_uncovered") == 1 and AM["census"].get("d3_r2:plant_no_arrival", 0) == 0
+      and AM["census"].get("d3_r2:plant_unpriced", 0) == 0,
+      "8 coverage: measured census %r" % {k: v for k, v in AM["census"].items() if k.startswith("d3_r2")})
 # D3 under the measured arm (Langston 1585529130634448978): plant at the SIGNAL bar's first visible_by, exit at the
 # honest A exit; the hand value is the entry-price difference on a common exit
 s1 = C.dt_us(d1b["o"] + 20 * MIN) + VB
@@ -305,6 +309,39 @@ AN = C.build_group(DAYS, fill_floor, C.measured_instants(vb_nosig))
 nos = [v for d, v in AN["d3_r2"] if d == d1b["date"]]
 check(sum(1 for v in nos if v is None) == 1 and (d1b["key"], C.dt_us(d1b["o"] + 20 * MIN), "ask") not in set(CALLS),
       "8 measured D3: a missing signal-bar arrival fell back to the label (d1b %r)" % (nos,))
+check(AN["census"].get("d3_r2:plant_no_arrival") == 1, "8 coverage: a missing signal-bar arrival is not censused")
+
+
+def fill_noplant(key, u, side):
+    return None if (key, u, side) == (d1b["key"], s1, "ask") else fill_floor(key, u, side)
+
+
+AU = C.build_group(DAYS, fill_noplant, C.measured_instants(visible_by))
+check(AU["census"].get("d3_r2:plant_unpriced") == 1 and sum(1 for d, v in AU["d3_r2"] if d == d1b["date"] and v is None) == 1,
+      "8 coverage: an unquoted plant instant is not censused")
+# the gate is measured, not trusted (Langston 1585533225370132542): a self-declared gate arm off the 19a-matched column
+liar = C.assumed_instants(904.5)
+liar.gate = True
+AL = C.build_group(DAYS, fill_floor, liar)
+nlegs = sum(len(AL[k]) for k in ("rule", "ctl", "plc", "plc_ctl"))
+try:
+    C.grade_group("xStock perp", AL, draws=500)
+    liar_ok = False
+except ValueError:
+    liar_ok = True
+check(liar_ok and AL["census"].get("gate:instant_mismatch") == nlegs > 0,
+      "8 gate: a self-declared gate arm graded the primary group (mismatch %r of %d legs)"
+      % (AL["census"].get("gate:instant_mismatch"), nlegs))
+
+
+def eom_wrap(key, entry_t, a_exit_t):
+    return C.end_of_minute(key, entry_t, a_exit_t)
+
+
+eom_wrap.arm, eom_wrap.gate, eom_wrap.signal_plant = "wrapped end of minute", True, C.end_of_minute.signal_plant
+AW = C.build_group(DAYS, fill, eom_wrap)
+check(AW["census"].get("gate:instant_mismatch", 0) == 0 and C.grade_group("xStock perp", AW, draws=500)["d3"]["primary"],
+      "8 gate: positive control, a true end-of-minute wrapper was refused the gate")
 # (ii) capability, not identity: an instant rule without signal_plant reports NOT_DEFINED and cannot carry the gate
 
 

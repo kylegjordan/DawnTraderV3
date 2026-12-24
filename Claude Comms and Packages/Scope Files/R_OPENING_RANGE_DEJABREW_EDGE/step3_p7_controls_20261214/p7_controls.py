@@ -33,8 +33,12 @@ an arm without one reports D3 rung 2 NOT_DEFINED (no identity test on a function
 A plant that lands AFTER the honest entry (measured visible_by is not monotone: 11 ordering violations, to -9,641.7 s,
 P5_NOTES:81) is uncovered and censused (`d3_r2:plant_after_honest`), never 0: otherwise D3 reads safer than it is.
 THE GATE STAYS WHERE IT IS: the read-out stop is the primary group (xStock perp) at end of minute only, and grade_group
-refuses any arm not marked `gate` for that group. A graded D3 under an availability arm is a DIAGNOSTIC
-(`d3["diagnostic"]`), never the release gate. The frozen close plant coincides with the honest entry at rung 2
+refuses any arm not marked `gate` for that group. `gate` is a claim, so it is MEASURED (Langston 1585533225370132542):
+every leg a gate-claiming arm prices is compared with end_of_minute on that leg, mismatches are censused
+(`gate:instant_mismatch`), and a nonzero count refuses the primary group. Every D3 that cannot gate (any non-primary
+group, or any arm off the 19a-matched column) is flagged `d3["diagnostic"]`. D3 rung-2 coverage decomposes:
+`d3_r2:honest_uncovered`, `:plant_no_arrival` (under MEASURED, an availability count in its own right),
+`:plant_after_honest`, `:plant_unpriced`. The frozen close plant coincides with the honest entry at rung 2
 (AMD-6 D3), so it is reported only as the rung-1 gap diagnostic.
 
 The arms (all A, the graded leg)
@@ -147,12 +151,27 @@ def price_a(fill, key, inst):
     return x / e - 1
 
 
+def _legs(instants, census):
+    """The instant rule as build_group calls it. An arm that claims the gate is measured, not trusted: every leg it
+    prices is compared with end_of_minute's, and mismatches are censused for grade_group to refuse on."""
+    if getattr(instants, "gate", False) is not True:
+        return instants
+
+    def leg(key, entry_t, a_exit_t):
+        got = instants(key, entry_t, a_exit_t)
+        if got != end_of_minute(key, entry_t, a_exit_t):
+            census["gate:instant_mismatch"] += 1  # a self-declared gate arm off the 19a-matched column
+        return got
+    return leg
+
+
 def build_group(days, fill, instants=end_of_minute):
     """Every arm of one group. Two passes: the rule and the placebo first (their offsets are frozen there), then the
     controls on the no-break mornings, priced at those frozen offsets only."""
     a = {k: [] for k in ("rule", "rule_r1", "ctl", "plc", "plc_ctl", "d3_r1", "d3_r2", "gap")}
     census = Counter()
     plant = getattr(instants, "signal_plant", None)
+    leg = _legs(instants, census)
     offsets, plc_offsets = defaultdict(set), defaultdict(set)
     nobreak, plc_nobreak = [], []
     for d in days:
@@ -168,7 +187,7 @@ def build_group(days, fill, instants=end_of_minute):
             mm = offset_min(w["entry_t"], o)
             offsets[p].add(mm)
             cell = (p, mm)
-            hi = instants(k, w["entry_t"], w["a_exit_t"])
+            hi = leg(k, w["entry_t"], w["a_exit_t"])
             r2 = price_a(fill, k, hi)
             a["rule"].append((ds, cell, r2))
             a["rule_r1"].append((ds, cell, w["a_gross"]))
@@ -177,10 +196,16 @@ def build_group(days, fill, instants=end_of_minute):
             a["gap"].append((ds, la["gap_close_to_next_open"]))
             if plant is not None:
                 pi = None if hi is None else plant(k, w["signal_t"], hi)
+                if hi is not None and pi is None:
+                    census["d3_r2:plant_no_arrival"] += 1  # (iv) under MEASURED this is an availability count
                 if pi is not None and pi[0] > hi[0]:
                     census["d3_r2:plant_after_honest"] += 1
                     pi = None  # (i) a plant after the honest entry reads safer than it is: uncovered, censused, never 0
                 r2_open = price_a(fill, k, pi)
+                if pi is not None and r2_open is None:
+                    census["d3_r2:plant_unpriced"] += 1  # an instant with no quote at it
+                if r2 is None:
+                    census["d3_r2:honest_uncovered"] += 1
                 a["d3_r2"].append((ds, None if r2 is None or r2_open is None else r2_open - r2))
         pw = B.placebo(m, o)
         pst = pw.get("status")
@@ -190,7 +215,7 @@ def build_group(days, fill, instants=end_of_minute):
         elif pst == "event" and pw["side"] == 1:
             mm = offset_min(pw["entry_t"], o + PLACEBO_SHIFT)
             plc_offsets[p].add(mm)
-            a["plc"].append((ds, (p, mm), price_a(fill, k, instants(k, pw["entry_t"], pw["a_exit_t"]))))
+            a["plc"].append((ds, (p, mm), price_a(fill, k, leg(k, pw["entry_t"], pw["a_exit_t"]))))
         elif pst == "event":
             census["placebo:short_break"] += 1
     for arm, mornings, offs, shift in (("ctl", nobreak, offsets, timedelta(0)),
@@ -202,7 +227,7 @@ def build_group(days, fill, instants=end_of_minute):
                     census["%s:%s" % (arm, c["status"])] += 1
                     continue
                 a[arm].append((d["date"], (d["product"], mm),
-                               price_a(fill, d["key"], instants(d["key"], c["entry_t"], c["a_exit_t"]))))
+                               price_a(fill, d["key"], leg(d["key"], c["entry_t"], c["a_exit_t"]))))
     a["census"] = census
     a["arm"] = getattr(instants, "arm", "unnamed")
     a["d3_r2_defined"] = plant is not None
@@ -258,7 +283,7 @@ def _plant_checks(rule, cal, dl):
 
 def grade_group(group, a, draws=R.DRAWS):
     """The §3 table for one group, on one calendar and one draw set shared by every arm."""
-    if group == PRIMARY_GROUP and not a["gate_arm"]:
+    if group == PRIMARY_GROUP and (not a["gate_arm"] or a["census"].get("gate:instant_mismatch", 0)):
         raise ValueError("the primary D3 gate (%s) is defined at the end-of-minute instants only, not %r"
                          % (PRIMARY_GROUP, a["arm"]))
     arms = [flat(a[k]) for k in ("rule", "ctl", "plc", "plc_ctl")] + [a["d3_r1"], a["d3_r2"]]
@@ -279,7 +304,7 @@ def grade_group(group, a, draws=R.DRAWS):
         d3[rung] = dict(R.classify_positive(g) if g.get("status") == "graded" else
                         {"verdict": "UNGRADEABLE", "flag": None}, bound=g)
     d3["primary"] = group == PRIMARY_GROUP
-    d3["diagnostic"] = not a["gate_arm"]  # (iii) a D3 under an availability arm is never the release gate
+    d3["diagnostic"] = not (a["gate_arm"] and d3["primary"])  # (iii) only the primary end-of-minute D3 gates
     d3["readout_stops"] = d3["primary"] and not (d3["rung1"]["verdict"] == d3["rung2"]["verdict"] == "PASS")
     res["d3"] = d3
     res["plant"] = _plant_checks(a["rule"], cal, dl)

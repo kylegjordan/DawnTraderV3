@@ -420,6 +420,12 @@ measured feed has 11 ordering violations, to -9,641.7 s (P5_NOTES:81), and an in
 (iii) the gate stays put: the primary group refuses any arm not marked `gate` (end of minute only), and a D3 under an
 availability arm is flagged `diagnostic`;
 (iv) no signal-bar arrival is uncovered, never a label fallback.
+His PROCEED on that (1585533225370132542) came with a rider and two smaller asks, all folded. Rider: `gate = True` is a
+self-declaration, so it is measured. Every leg a gate-claiming arm prices is compared with end_of_minute on that leg,
+mismatches are censused (`gate:instant_mismatch`), and any nonzero count refuses the primary group; a zero-lag measured
+arm would pass, correctly. `d3["diagnostic"]` is now `not (gate_arm and primary)`, so a non-primary end-of-minute D3
+reads diagnostic. D3 rung-2 coverage decomposes into `honest_uncovered`, `plant_no_arrival` (an availability count
+under MEASURED), `plant_after_honest` and `plant_unpriced`.
 Riders (a)-(e) (§5) are carried verbatim into every graded group's receipt.
 
 Tests (`test_p7_controls.py`, synthetic bars and a quote map, 3 products x 40 mornings plus one product that never
@@ -430,4 +436,6 @@ Section 8 adds the availability arms: the exact instants requested, a missing ar
 their own visible_by, the primary refusal, and riders. Then the D3 ruling: the measured plant at the signal bar's
 visible_by with the hand value on a common exit, an inverted pair refused and censused, a missing signal arrival
 uncovered, the assumed plant at label + lag, and a bare rule without `signal_plant` (NOT_DEFINED, no gate).
-`mutate_p7_controls.py`: 32/32 killed (manifest row 59).
+Then his rider: a gate liar (assumed arm marked `gate`) refused with every leg censused, a true end-of-minute wrapper
+kept as the positive control, the diagnostic flag per group, and each coverage key. `mutate_p7_controls.py`: 39/39
+killed (manifest row 59).
