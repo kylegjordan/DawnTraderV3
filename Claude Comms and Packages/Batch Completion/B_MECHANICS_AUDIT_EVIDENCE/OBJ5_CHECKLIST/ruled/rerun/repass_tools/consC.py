@@ -2,8 +2,9 @@ import sys,re,csv
 new_f,rr=sys.argv[1],sys.argv[2]
 CLS=sys.argv[3] if len(sys.argv)>3 else 'R1'
 LET=re.compile(r'(?<![\w/.\-])([PSRT]):\s')
+LETA=re.compile(r'(?<![\w/.\-])(T)\s*(?:→|->)')   # the brief's boundary form `T → R3` (Langston 1585499489169309789)
 LETW=re.compile(r'letter\s+([PSR])\b')
-def lset(t): return set(LET.findall(t))|set(LETW.findall(t))
+def lset(t): return set(LET.findall(t))|set(LETW.findall(t))|set(LETA.findall(t))
 def sections(path, keys):
     out,cur={},None
     for line in open(path,encoding='utf-8').read().split('\n'):
