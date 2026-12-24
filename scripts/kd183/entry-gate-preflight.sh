@@ -14,12 +14,15 @@ case "$PID" in ''|0|*[!0-9]*) echo "NO-GO: no running dawntrader pid (got '$PID'
 # node_args, so pin the file from pm2's own definition (Langston 1585634726486745171 item 1).
 PMDEF=$(su - deploy -c 'pm2 jlist' | python3 -c '
 import sys,json,os
-for p in json.load(sys.stdin):
-    if p.get("name")=="dawntrader":
-        e=p.get("pm2_env",{}); cwd=e.get("pm_cwd",""); a=e.get("node_args") or []
-        f=[x.split("=",1)[1] for x in a if x.startswith("--env-file=")]
-        print(json.dumps({"node_args":a,"pm_cwd":cwd,"env_file":os.path.realpath(os.path.join(cwd,f[0])) if len(f)==1 else None}))
-        break')
+# Every entry named dawntrader is read, not the first: the gate needs exactly one, and its pid must be the pid
+# whose .env mtime is compared below (Langston 1585649381137322046 gap 2: a restart or a second entry between
+# the two reads would describe a different process).
+m=[p for p in json.load(sys.stdin) if p.get("name")=="dawntrader"]
+e=m[0].get("pm2_env",{}) if len(m)==1 else {}
+cwd=e.get("pm_cwd",""); a=e.get("node_args") or []
+f=[x.split("=",1)[1] for x in a if x.startswith("--env-file=")]
+print(json.dumps({"entries":len(m),"pid":m[0].get("pid") if len(m)==1 else None,"node_args":a,"pm_cwd":cwd,
+                  "env_file":os.path.realpath(os.path.join(cwd,f[0])) if len(f)==1 else None}))')
 echo "pm2_definition=$PMDEF"
 START=$((NOW - $(ps -o etimes= -p "$PID" | tr -d ' '))); MT=$(stat -c %Y "$ENVF")
 BEFORE=$([ "$MT" -lt "$START" ] && echo yes || echo no)
@@ -33,10 +36,11 @@ printf 'ENTRY_GATE_EVIDENCE_WINDOWS_UTC=2026-12-29T14:28:00Z/2026-12-29T20:58:00
 FIX=$(su deploy -s /bin/bash -c "env -i PATH=/usr/bin:/bin node --env-file=$FX -e '$JS'")
 LIVE=$(su deploy -s /bin/bash -c "cd $APP && env -i PATH=/usr/bin:/bin node --env-file=$ENVF -e '$JS'")
 echo "fixture=$FIX"; echo "live=$LIVE"
-python3 - "$D" "$FIX" "$LIVE" "$BEFORE" "$INENV" "${PMDEF:-null}" "$(realpath "$ENVF")" <<'PY'
+PID2=$(su - deploy -c 'pm2 pid dawntrader' | tail -1)
+python3 - "$D" "$FIX" "$LIVE" "$BEFORE" "$INENV" "${PMDEF:-null}" "$(realpath "$ENVF")" "$PID" "$PID2" <<'PY'
 import sys, json, datetime as dt
 d, fix, live, before, inenv = sys.argv[1], json.loads(sys.argv[2]), json.loads(sys.argv[3]), sys.argv[4], sys.argv[5]
-pmdef, envf = json.loads(sys.argv[6]), sys.argv[7]
+pmdef, envf, pid1, pid2 = json.loads(sys.argv[6]), sys.argv[7], sys.argv[8], sys.argv[9]
 p = lambda s: dt.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ")
 def hits(value, day):
     # Collection runs from start-2 min (guard) to end+15 min drain+2 min guard (entry-gate-evidence.ts).
@@ -59,6 +63,10 @@ if hits(fix["value"], "2026-12-28"): why.append("control: overlap test hit the f
 if not live["control_file_loaded"]: why.append("control: .env did not load in the reader")
 if before != "yes": why.append(".env changed after the app started; loaded value unknown")
 if inenv != "0": why.append("variable is in the process environment; it overrides .env, read it there")
+print("pm2_entries=" + str(pmdef and pmdef.get("entries")), "pm2_pid=" + str(pmdef and pmdef.get("pid")), "pid_at_start=" + pid1, "pid_at_end=" + pid2)
+if not pmdef or pmdef.get("entries") != 1: why.append("pm2 lists " + str(pmdef and pmdef.get("entries")) + " entries named dawntrader, not exactly one")
+elif str(pmdef.get("pid")) != pid1: why.append("pm2's dawntrader entry has pid " + str(pmdef.get("pid")) + ", not the pid " + pid1 + " whose .env age was compared")
+if pid2 != pid1: why.append("the app restarted during the preflight (pid " + pid1 + " then " + pid2 + ")")
 if not pmdef or pmdef.get("env_file") != envf:
     why.append("the running app's pm2 definition does not load " + envf + " (got " + str(pmdef and pmdef.get("env_file")) + ")")
 # Not a gate arm (Langston item 2): an empty or unexpected value cannot overlap the band, so it must not spend a
