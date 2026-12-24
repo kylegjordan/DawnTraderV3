@@ -45,6 +45,9 @@ def norm(loc):
 
 PIN = None
 _SRC = {}
+UNRESOLVED = set()
+CALL = re.compile(r'\bawait\b|\bnew\s+[A-Za-z_$]|(?<![\w$])(?!(?:if|for|while|switch|catch|return|typeof)\b)[A-Za-z_$][\w$.]*\s*\(')
+UNL = re.compile(r'\b(returns?|returned|continues?|throws?|thrown|breaks?|exits?)\s+(?:(?:early|earlier|first|instead|already|null|false|undefined|out)\s+)?(?:at|from)\s+([\w./-]+\.\w+:\d+)')
 LEAVES = re.compile(r'\b(if|else|return|continue|break|throw|catch|case|default|while|for|switch)\b|\?|&&|\|\|')
 
 
@@ -57,7 +60,8 @@ def leaves(loc):
                                            check=True).stdout.split()
     hits = [PIN / q for q in _SRC['__index__'] if q == f or q.endswith('/' + f)]
     if len(hits) != 1:
-        return True
+        UNRESOLVED.add(f)  # fail closed (Langston 1585602804150575227: the old 'passed' escape was latent)
+        return False
     if hits[0] not in _SRC:
         _SRC[hits[0]] = hits[0].read_text(encoding='utf-8').split('\n')
     src = _SRC[hits[0]]
@@ -144,15 +148,49 @@ def enclosing_fn(src, n):
     return None
 
 
+def stmt_at(loc):
+    """The pin's statement at loc, read to its end over at most 4 lines ('' if the file or line does not resolve)."""
+    f, src = source(loc)
+    if src is None:
+        return ''
+    k = int(loc.rsplit(':', 1)[1]) - 1
+    if not 0 <= k < len(src):
+        return ''
+    stmt = src[k].split('//')[0]
+    for j in range(k + 1, min(k + 4, len(src))):
+        if stmt.rstrip().endswith((';', '{', '}')):
+            break
+        stmt += ' ' + src[j].split('//')[0]
+    return stmt
+
+
 def throws_stated(loc, arr, arm, path):
-    """The card states the cut throws: in ARRIVES, in ARM, or in a PATH fork segment that cites the cut line."""
-    if re.search(r'\bthrow', arr + ' ' + arm):
-        return True
-    return any(re.search(r'\bthrow', seg) and norm(loc) in {norm(x) for x in LOC.findall(seg)} for seg in path.split('|'))
+    """The card states the cut throws (in ARRIVES, in ARM, or in a PATH fork segment that cites the cut line) AND the
+    code agrees: the cut statement is a call that can reject or throw (await, new, or a call expression). Langston
+    1585602804150575227: the prose clause alone let 961 of 961 not-reached cells through, so it had no power."""
+    said = re.search(r'\bthrow', arr + ' ' + arm) or any(
+        re.search(r'\bthrow', seg) and norm(loc) in {norm(x) for x in LOC.findall(seg)} for seg in path.split('|'))
+    return bool(said) and bool(CALL.search(stmt_at(loc)))
+
+
+def unlisted(card, name):
+    """Amendment 2 (Langston 1585602804150575227): an exit the card's own text names - an exit word, then 'at' or
+    'from' and a path:line that can leave the path - that is not in the exit table. Machine-derived, so the author who
+    omitted the exit is not the one who has to type it. Lexical limit: only that phrase form is read."""
+    exl = {norm(m.group(2)) for l in card for m in [EX.match(l)] if m}
+    out, seen = [], set()
+    for l in card:
+        for m in UNL.finditer(l):
+            loc = m.group(2)
+            if norm(loc) in exl or norm(loc) in seen or not PIN or not leaves(loc):
+                continue
+            seen.add(norm(loc))
+            out.append(f'{name}: UNLISTED exit named by the card itself: "{m.group(0)}" is not in the exit table')
+    return out
 
 
 def check(card, name, site=None):
-    errs = []
+    errs = unlisted(card, name)
     path = next((l[len('PATH: '):] for l in card if l.startswith('PATH: ')), None)
     exits = [EX.match(l).groups() for l in card if EX.match(l)]
     if path is None or '___' in path:
@@ -263,6 +301,7 @@ def main():
                 name, card = line[3:].strip(), []
                 continue
             card.append(line)
+    errs += [f'{u}: file does not resolve to exactly one pin file (fail closed)' for u in sorted(UNRESOLVED)]
     for e in errs:
         print('FAIL', e)
     for w in WARN:

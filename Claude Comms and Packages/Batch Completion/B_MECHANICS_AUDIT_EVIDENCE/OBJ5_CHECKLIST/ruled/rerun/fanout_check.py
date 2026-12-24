@@ -5,14 +5,16 @@ Usage: python -I fanout_check.py <filled cards file> [<more files> ...] [--out <
 The re-pass trigger is the PATH, not the absent-input wording. A card is in the fan-out set when the forks whose
 condition describes the absent input (an absence word: absent, missing, null, undefined, no, empty, zero,
 unreadable, unpublished, unready, fails, invalid, non-finite, NaN, stale, unavailable, lacks, without, none) take more than one
-distinct exit, while its reads each carry one ARRIVES and one R6. Prints the set, and how many of it are NOT
+distinct exit, and that carries at least one read (the predicate the code runs; Langston 1585602804150575227 noted the
+old text claimed each read carries one ARRIVES and one R6, which was never tested). Prints the set, and how many of it are NOT
 multi-member-input cards (absent input with ' or ', '/' or ', ') - the class a wording trigger would have missed.
 Every path:line is at the pin 8c8b46bf6.
 
 Honest limits: the absence-word list is a lexical test over a prose fork condition, so a fork described without
 one of the words is missed (false negative) and a fork about an unrelated absence is counted (false positive);
-the printout lists each card's absence forks so a reader can check them. F1 (the main path) and forks about a
-throw are excluded. A fork about the absence of a DIFFERENT input (a survivor lacking a field) still counts, so the
+the printout lists each card's absence forks so a reader can check them. Forks about a throw are excluded. F1 is
+INCLUDED (Langston 1585602804150575227: 90 of 218 cards carry an absence word in F1, which is often the absent input
+itself; excluding it dropped 7 cards and 65 reads). A fork about the absence of a DIFFERENT input (a survivor lacking a field) still counts, so the
 set over-reports; the anchor-level SHAPE reading decides each card.
 """
 import re
@@ -52,7 +54,7 @@ for f in args:
                     cur['exits'].setdefault(fk, set()).add(m.group(1))
     for c in cards:
         conds = dict(re.findall(r'(?:^|\|)\s*(F\d+)\s*\[([^\]]*)\]', c['path']))
-        absf = {fk: cond for fk, cond in conds.items() if fk != 'F1' and ABS.search(cond) and 'throw' not in cond.lower()}
+        absf = {fk: cond for fk, cond in conds.items() if ABS.search(cond) and 'throw' not in cond.lower()}
         ex = set().union(*[c['exits'].get(fk, set()) for fk in absf]) if absf else set()
         if len(ex) > 1 and c['reads']:
             rows.append((c, absf, sorted(ex, key=lambda e: int(e[1:]))))
