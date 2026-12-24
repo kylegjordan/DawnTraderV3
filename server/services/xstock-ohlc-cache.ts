@@ -193,6 +193,9 @@ class XstockOHLCCache {
   // B-XSTOCK-BAR-AVAILABILITY Step 9 (#707, Langston Step-4 finding): legacy write-back rows the shared statement
   // skipped because the stored row already carries an availability certificate. Zero until P8 writes certified rows.
   private snapshotWriteBackSkipped = 0;
+  // Write-back STATEMENTS whose row count the driver did not report (Langston carry (a)): without it a skip count of
+  // zero could mean either "nothing skipped" or "never measured".
+  private snapshotWriteBackUnknown = 0;
 
   constructor(ttlMs: number = DEFAULT_TTL_MS) {
     this.ttlMs = ttlMs;
@@ -829,6 +832,7 @@ class XstockOHLCCache {
       ? reported
       : null;
     if (written === null) {
+      this.snapshotWriteBackUnknown += 1;
       console.log(
         `[B-NEW-34b][SNAPSHOT_WRITEBACK] rows_attempted=${attempted} rows_written=unknown ` +
         `rows_skipped_certified=unknown db_ms=${dbMs}`,
@@ -888,6 +892,7 @@ class XstockOHLCCache {
     snapshotReadBars: number;
     snapshotWriteBackCount: number;
     snapshotWriteBackSkipped: number;
+    snapshotWriteBackUnknown: number;
   } {
     const total = this.hitCount + this.missCount;
     return {
@@ -899,6 +904,7 @@ class XstockOHLCCache {
       snapshotReadBars: this.snapshotReadBars,
       snapshotWriteBackCount: this.snapshotWriteBackCount,
       snapshotWriteBackSkipped: this.snapshotWriteBackSkipped,
+      snapshotWriteBackUnknown: this.snapshotWriteBackUnknown,
     };
   }
 
@@ -915,6 +921,7 @@ class XstockOHLCCache {
     this.snapshotReadBars = 0;
     this.snapshotWriteBackCount = 0;
     this.snapshotWriteBackSkipped = 0;
+    this.snapshotWriteBackUnknown = 0;
   }
 }
 

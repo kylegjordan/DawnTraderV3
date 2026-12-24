@@ -81,3 +81,9 @@ Local: tsc baseline 313 = 313. The changed-area unit files all passed (44). Vali
   - `b-xstock-snapshot-retention.test.ts`: a prewarm run with one bucket skipped, a control run with zero skipped, and a dry run.
 **Note for the record:** `scanner.ts:725` reads `getStats()` but prints only the hit rate and size, so the write-back counters reach no scanner log line. The `[SNAPSHOT_WRITEBACK]` line above is where the skip shows up.
 **Call 2, for Step 10:** the SIM line will carry your stronger reason. Refreshing `captured_at` on a certified row is impossible once its revision is archived. It is also unwanted, because the retention proof hashes `captured_at` and the locked delete needs `full_row_sha256` to match.
+
+## Addendum 2 — Langston's carry items (a)-(c) folded (delta PROCEED 1585542211334840434)
+- **(a)** `getStats()` adds `snapshotWriteBackUnknown`, counted in statements. The write-back increments it when the driver gives no usable row count. The three unknown test cases now assert it is 1, and the skip and control cases assert 0. So `skipped=0, unknown=0` now means nothing was skipped, rather than nothing was measured.
+- **(b)** `runPrewarmWithCircuitBreaker` returns `skippedCertified`. Both lifecycle hooks persist it as `meta.prewarmSkippedCertified` in the audit row, alongside `prewarmTotalUpserts`. The lifecycle test's prewarm mock returns 7, and the audit-meta assertion reads `"prewarmSkippedCertified":7`.
+- **(c)** `upsertLegacySnapshot`: a comment says why `rowCount ?? 0` is safe on that `pool.query` leg (the real-PostgreSQL collision test asserts 1 and 0 on that statement), and why it must not be copied to the drizzle write-back.
+- **Step 10 note taken:** the System Impact Map line saying stats reach the `[B-NEW-34][AGGREGATOR]` line will be corrected; only hit rate and size are printed there.
