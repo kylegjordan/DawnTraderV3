@@ -109,6 +109,7 @@ def main():
         sys.exit(f'REFUSED: filled cards missing for {sorted(set(chunks) - set(done))} (use --partial)')
     diffs, n, bad, conv, conv_r6, conv_c = [], {'exit': 0, 'read': 0}, [], [], [], []
     cexits, nr_rows, cpath = {}, [], {}
+    card_only = []
     for ch in done:
         fill, anc, cls, pos = {}, None, None, 0
         for line in (root / 'ruled' / 'fill' / f'{ch}_FILLED.md').read_text(encoding='utf-8').split('\n'):
@@ -143,7 +144,10 @@ def main():
             seen.add(key)
             f = fill.get(key)
             if f is None:
-                bad.append(f'{ch} {anc} {rid}: no fill answer')
+                if cm and 'not in the R5 enumeration' in line:
+                    card_only.append(f'{ch} {anc} {rid}')  # a pre-site exit the card gained (UNLISTED rule)
+                else:
+                    bad.append(f'{ch} {anc} {rid}: no fill answer')
                 continue
             delta = []
             if cm:
@@ -210,8 +214,12 @@ def main():
         print('\n'.join(bad[:40]))
         sys.exit(f'REFUSED: {len(bad)} items without both answers or with a line mismatch')
     lines = [f'# OBJ-5 path-card re-run, step 4 diff - chunks {", ".join(done)}' + (' (PARTIAL)' if done != chunks else ''),
-             '', f'Compared: {n["exit"]} exits, {n["read"]} reads · differences: {len(diffs)} items. '
-             'Each difference is a lead, confirmed at the pin before any fill line changes.',
+             '', f'Compared: {n["exit"]} exits, {n["read"]} reads · differences: {len(diffs)} items · card-only pre-site exits '
+             f'(gained under the UNLISTED rule, no fill answer exists, not compared): {len(card_only)} '
+             f'({", ".join(card_only)}). '
+             'Each difference is a lead, confirmed at the pin before any fill line changes. Every path:line is at the pin '
+             '`8c8b46bf6`, never at the branch head. The pin is not the graded ref: 18 of the 73 resolvable cited files '
+             'differ there (PATH_CARD_METHOD.md, opening line; find a citation at the ref by its quoted token, never its number).',
              f'ARM cell not scored (method convention, fill `none` / card not-reached with a letter; SINK and R6 still compared): {len(conv)} of {n["read"]} reads ({100*len(conv)//max(n["read"],1)} %). DECLARED INSTRUMENT LIMIT (Langston 1585593704138407939): a fill ARM text that contradicts the card on a further shape is invisible to this diff when it sits in an unscored ARM cell; it surfaces only if SINK or R6 also differ. The step-4 SHAPE lines (resolved at the anchor) are the check for it.',
              f'R6 not scored because the exit\'s ARM already differs (entailed): {len(conv_r6)} exits.',
              f'Shape (c), listed at the end, not scored pending the fork check: {len(conv_c)} exits.', '']

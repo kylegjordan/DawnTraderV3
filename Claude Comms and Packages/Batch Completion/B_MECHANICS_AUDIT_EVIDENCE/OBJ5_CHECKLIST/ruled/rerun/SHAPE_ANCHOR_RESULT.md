@@ -63,3 +63,26 @@ A `not reached` read whose R6 names a signal must cite a line between the divert
 - **Run:** `path_check --pin` gives 218 cards, **41 FAIL** (37 condition-3 leads + 4 UNLISTED). The bare run gives 0. See `PATH_CHECK_PIN.txt`.
 - **Citation drift:** of the files this result cites, `signal-orchestrator.ts` moved at the ref (+105 lines; per his map :2708→:2745, :3130→:3197, :3147→:3215, :1702→:1722, :392→:402). That affects H011 G1, H012 G1, H012 G3 and H019 G1. crypto-birth-levels, expectancy, signal-target-normalizer and trade-safety are byte-identical. Citations stay at the pin (PATH_CARD_METHOD opening line).
 - **R1 ruled:** the fill gets a DIFFERENCE when the falsifying fork is on the card's own PATH, or when the card declares a class or mode its PATH does not fork for. A fill falsified only from outside the card's function and path is shape (c): recorded, not scored. Under that bound, C3.2#1, C7.2#1 and X2.9#1 are kind (i) one level up. H019 G1 is the true kind (ii): C3.10#3 declares `asset class shared` and forks for no class, so the card gains the class fork before the fill gains the condition. Second blind spot: `SHAPES:` cannot see a missing fork of a different input.
+
+## Condition 3: the 37 FAIL rows, re-derived at the pin, and the four UNLISTED cards fixed
+
+**Instrument changes, each with its control.** (a) A read's own cut is its diverting test. A cited line on the path from the cut to the exit is inside the branch. C9.4#1 A10 is the case: cut :5329 → exit :5568, counter :5455 lies between them. (b) A caller line that runs on a value-carrying exit's returned value is classed WARN `after`, not FAIL. This applies when the caller calls the exit's function within the 15 lines above the cited line. Same-function lines and the definition line are excluded, so the C10.12#1 :240 control still FAILs. Before that exclusion it had wrongly read as `after`.
+
+**Re-derived and corrected (12 reads, 1 exit):**
+- **C10.12#1 A1-A6 and E1:** the old R6 was log :240 + buffer aj16:199. Now it is buffer **:248** (`aj16Diagnostic.logCooldownCheck`). :240 runs for every check.
+- **X1.2#1 A1-A5:** R6 is now `nothing` at the DBS-pass exit :849. The :913 counter and the :1136 log belong to the later eval pass, which is exit E4.
+- **N3#1 A1:** R6 is now `nothing` at the prefetch exit :892. The :974 log is the later drop, exit E10.
+
+**C7.9#1 A1-A4 (4) are now WARN `after`:** the depth gate returns `{pass:false}` at aee:1178, and its caller logs at :8056 (the call is at :8054).
+
+**15 still FAIL, judged correct as written; ruling asked:**
+- **C9.4#1 (5) and C9.4#2 (5):** the counter at aee:5455 increments only when `noDecisionReason === 'no_usable_mark'`, the absent-price shape. It sits on the card's stated PATH ("5455 counts it"), but before the diverting test at :5457. So the signal is specific to the shape and comes before the test.
+- **C2.12#1 (3):** the counters are canonical-regime-strategy-map.ts:977/:986, inside the resolver, before the :2669 test. The R6 already carries "[recognized pattern only]": the unrecognized-pattern shape (:972) returns null silently. Specific to the shape, upstream in the callee.
+- **C5.4#1 (2):** the caller logs at rtb:1140 on `refreshedRegimeWeight === null`, which is the value returned at :926. That call is more than 15 lines above the log, so the `after` test cannot see it.
+
+**UNLISTED cards fixed (amendments 2 and 3).** Each card gains the pre-site exit its own text named, plus a fork for its shape. The exit is tagged "pre-site exit, not in the R5 enumeration". `path_diff` now lists such exits as card-only (6) instead of refusing, because no fill answer exists for them.
+- **C10.12#2** E6 and **C10.12#3** E3, at trade-safety.ts:255 `return { ok: true }`, S. Members are enumerated from the guard at :246: row absent / field null / field undefined. Every read now carries one clause per shape: F1 not reached at :245 with R6 log :339; F2 not reached from :246 (cut :246 → :255) with R6 buffer :248. The catch exits are now `taken [F1]`.
+- **C5.8#2** E3/E4/E5, at rtb:2397/:2400/:2403 `return { r: -Infinity, … }`, S (ranks last).
+- **X3.7#3** E3, at signal-orchestrator.ts:1665 `return null`, P: target gate `invalid_atr`; R6 log :1658 + counter :1664.
+
+**Run:** `path_check --pin` gives 218 cards, 1,666 exits, **15 FAIL** (all in the ruling-asked list above). The bare run gives 0. `path_diff` reads 1,660 exits compared + 6 card-only. 2,296 differences: −1 because C2.7#1 E1 now agrees with its fill, and C6.7#1 E2 now differs (fill S, card P per K021). That is a fill change still to record in FILL_CHANGES.tsv.

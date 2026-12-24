@@ -124,7 +124,20 @@ def r6_in_branch(r6, exit_loc, cut_loc):
         return 'warn' if other else 'none'
     if any(lo <= n <= hi for n in same):
         return 'ok'
+    # the read's own diverting test is its cut: a line on the path from the cut to the exit is inside (C9.4#1)
+    if cut_loc and source(cut_loc)[0] == f:
+        cl = int(cut_loc.rsplit(':', 1)[1])
+        if cl < lo and any(cl <= n <= hi for n in same):
+            return 'ok'
     _, src = source(exit_loc)
+    # a caller line that runs on the exit's returned value, after the exit (a value-carrying return): checkable
+    # only as 'after' - the caller calls the exit's function within the 15 lines before the cited line
+    xfn = enclosing_fn(src, hi)
+    def _calls(n):
+        return enclosing_fn(src, n) != xfn and any(
+            re.search(r'\b' + re.escape(xfn) + r'\s*\(', q) and not FNDEF.match(q) for q in src[max(0, n - 16):n - 1])
+    if xfn and any(_calls(n) for n in same if not lo <= n <= hi):
+        return 'after'
     if re.search(r'\bthrow\b', src[hi - 1]):
         return 'throw'
     body = '\n'.join(src[lo - 1:hi])
@@ -270,6 +283,8 @@ def check(card, name, site=None):
             if 'ok' not in verdicts and 'fail' in verdicts:
                 errs.append(f'{name} {r}: R6 {r6[:60]!r} cites no line inside the branch body of its exit '
                             f'{",".join(ex)} (condition 3)')
+            elif 'ok' not in verdicts and 'after' in verdicts:
+                WARN.append(f'{name} {r}: R6 cites a caller line after the exit (the returned value observed): {r6[:60]!r}')
             elif 'ok' not in verdicts and 'callee' in verdicts:
                 WARN.append(f'{name} {r}: R6 cites the body of a function the branch calls, not the call site: {r6[:60]!r}')
             elif 'ok' not in verdicts and 'throw' in verdicts:
