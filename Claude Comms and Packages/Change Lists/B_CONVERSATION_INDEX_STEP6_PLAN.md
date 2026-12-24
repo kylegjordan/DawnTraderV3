@@ -214,3 +214,70 @@ open was re-read clean that night. A smaller read can no longer clear it.
   - a crash between the state write and the add leaves the item in the open set;
   - the state is cleared only after a successful resolve.
   Each gets a mutant.
+
+## Proposal r6 (Dec 24) — Langston's review of r5 (1585579528078495896) folded
+
+r1-r5 stand except where this section says otherwise. C-7 was confirmed as written, including the 20 sites and the
+`:260` / `:262-263` relabel. Cites re-read at the topic sha before writing this section.
+
+**Cite corrections.** `rec["units"] += 1` is `ci_codex_capture.py:109` and `:110` is `sid = ...`; r4's `:103-109`
+was right and r5's change to `:103-110` was wrong. The escape arm is `dt_archive_trigger.py:243` alone.
+MISTAKE: cite-drift [B-CONVERSATION-INDEX] — r5 moved a correct cite off by one; :109 is units += 1.
+
+**C-7 note, stated.** The seven trigger-test fakes (`OKRUN`/`BADRUN` `:110-111` and the inline lambdas
+`:229/238/270/272/284`) are returns, not unpacks, so neither fence covers them. A 2-tuple fake fails loudly at the
+3-element unpack in `run_once` as a `ValueError` in the test run, which is accepted as their check.
+
+**BLOCKER-3 — accepted: the open set gets its own file, which no existing writer touches.** Confirmed at the code:
+`write_state` (`dt_archive_trigger.py:156-161`) dumps `{"deadman_keys": keys}` and nothing else, and the unreadable
+arm moves the file aside (`:216`) and re-seeds it (`:221`), reset-and-carry-on, not fail-closed. r5's analogy is
+withdrawn.
+- **File:** `<archive_root>/.capture-open.json`, shape `{"version": 1, "keys": {"<key>": [<item>, ...]}}` for exactly
+  the three capture keys. It is written only by the capture leg, through a temporary file and `os.replace`.
+  `write_state`, the never-ran arm and `.alert-state.json` are untouched.
+- **Seeded at install, never recreated by the leg.** The arming install writes it with three empty lists. Then:
+  - an absent file;
+  - an unreadable file;
+  - the wrong version;
+  - a missing key, a non-list value or a non-string item.
+  Each of these resolves no capture key. The leg leaves the file as it found it, and the run's last line names the
+  state ("capture open set missing" / "unreadable: <reason>"; no capture key resolved; restore it from the newest
+  `.capture-open.json.prev`, or re-seed by hand). Adds still go to the queue, which is the loud direction. This also
+  covers "state present, capture field absent": with its own file, a missing field is a missing key, and it resolves
+  nothing instead of reading as clean.
+- **The previous copy is kept.** Each write first copies the current file to `.capture-open.json.prev`, so a lost or
+  damaged file has a one-step restore.
+- **Order** as r5: the set is written before the add and cleared only after a successful resolve.
+- **Tests:**
+  - absent, unreadable, wrong version, missing key and bad item each resolve nothing while a row is open, and leave
+    the file byte-identical;
+  - positive control: the same open row is resolved by a clean night with a valid file;
+  - `write_state` and the never-ran reset (`:216-221`) leave `.capture-open.json` byte-identical;
+  - `.prev` holds the previous content after a write.
+- **Mutants:** absent reads as empty; a missing key reads as empty; the leg recreates an absent file; `write_state`
+  writes into the capture file.
+
+**C-10 — the mutation runners, named as the fifth and sixth files.**
+- `mutate_dt_archive_trigger.py:52` ("a held lock broken instead of waited on") anchors on `take_lock`'s
+  `except FileExistsError: return False` (`dt_archive_trigger.py:129-130`). It moves with `take_lock` into
+  `mutate_dt_archive_run.py`, re-anchored there; `:51` and `:54` stay.
+- The six return-line anchors in `mutate_dt_archive_run.py` (`:22,23,24,29,30,39`) stay valid because every `run()`
+  return gains `, None` (or the capture value) at the end of its line, never by wrapping. The AST fence from r4 checks
+  the arity; this note keeps the anchors honest.
+- `COPIED` (`mutate_dt_archive_run.py:11`) gains `ci_codex.py`, `ci_codex_capture.py` and the capture module's other
+  first-party imports, so the control run does not print `HARNESS BROKEN`.
+- New mutants for C-8 and BLOCKER-3 go into the runner beside the code they mutate, and the mutation-anchor manifest is
+  updated for both runners (declared counts, container lines).
+
+**C-11 — two layouts, both named and both tested.** Today the only hop is conversation-index → transcript-archive
+(`ci_codex_capture.py:35`); `dt_archive_run.py:32` inserts only `HERE`. The installed copy is flat
+(`~/.claude/transcript-archive-bin`, read today: eight modules plus the task XML and `INSTALLED_FROM.txt`, no
+`conversation-index` folder).
+- **Repo / test layout:** `dt_archive_run.py` adds `os.path.join(os.path.dirname(HERE), "conversation-index")` to
+  `sys.path` only when that folder exists, and imports `ci_codex_capture` by name.
+- **Installed layout:** the install copies `ci_codex.py`, `ci_codex_capture.py` and their first-party imports into the
+  same flat folder, and `HERE` resolves them; `INSTALLED_FROM.txt` lists them.
+- **Missing module:** if the import fails in either layout, the run does not crash. Capture is `None`, the capture leg
+  touches no key, and the last line says "codex capture not installed". An arming-day miss is visible, not silent.
+- **Tests:** one runs `run()` from the repo layout. One builds a flat temporary copy of the installed file set and runs
+  it there. One removes the capture module from the flat copy and asserts the `None` path and its last line.
