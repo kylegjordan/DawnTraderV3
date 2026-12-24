@@ -12,6 +12,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import dt_archive_run as ar  # noqa: E402
+import dt_runlock as rl  # noqa: E402
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -50,10 +51,15 @@ def tree():
 def run_(*a, **kw):
     """ar.run, with an escape turned into a FAILED result: run() promises never to raise for an expected failure,
     and a fresh tree (no .state yet) is every first run - an escape there must fail a check, not crash the suite."""
+    root = a[1] if len(a) > 1 else kw["root"]
+    took = rl.take_lock(root)          # run()'s stated precondition (C-40(a)); a test that wants it unheld calls ar.run
     try:
         return ar.run(*a, **kw)
     except Exception as e:  # noqa: BLE001
         return "escaped", "%s: %s" % (type(e).__name__, e)
+    finally:
+        if took:
+            rl.drop_lock(root)
 
 
 SEEN = []
@@ -265,6 +271,71 @@ ok("the OK line names the re-read file", code == 0 and ("1 REREAD after an in-pl
 code, line = run_(proj, root, shared, machines=machines)
 ok("...and the next run's line does not", code == 0 and "REREAD" not in line, line)
 shutil.rmtree(base)
+
+print("5. the run lock (plan C-3, C-8; C-40(a))")
+base, proj, root, shared, machines = tree()
+lockp = os.path.join(root, rl.LOCK_NAME)
+try:
+    ar.run(proj, root, shared, machines=machines)
+    ok("an unlocked run() raises (C-40(a))", False)
+except RuntimeError as e:
+    ok("an unlocked run() raises (C-40(a))", "without this process holding" in str(e), e)
+ok("...and wrote nothing", os.listdir(root) == [], os.listdir(root))
+ok("C-8: a missing lock file is not held", rl.holds_run_lock(root) is False)
+open(lockp, "w").write("")
+ok("C-8: an empty lock file is not held", rl.holds_run_lock(root) is False)
+open(lockp, "w").write("abc 2026-12-24T00:00:00Z\n")
+ok("C-8: a non-integer first field is not held", rl.holds_run_lock(root) is False)
+open(lockp, "w").write("%d 2026-12-24T00:00:00Z\n" % (os.getpid() + 1))
+ok("C-8: another pid's lock is not held", rl.holds_run_lock(root) is False)
+os.remove(lockp)
+os.mkdir(lockp)
+ok("C-8: an unreadable lock (a folder) is not held", rl.holds_run_lock(root) is False)
+os.rmdir(lockp)
+ok("C-8 positive control: a lock take_lock wrote in this process IS held",
+   rl.take_lock(root) is True and rl.holds_run_lock(root) is True)
+rl.drop_lock(root)
+open(lockp, "w").write("4242 2026-12-24T00:00:00Z\n")
+code, out = main_out(["dt_archive_run.py", "--projects", proj, "--root", root, "--shared", shared])
+ok("main refuses a held lock with exit 11 and names it", code == 11 and "REFUSED: run lock held at" in out
+   and "4242" in out and out.strip().splitlines()[-1].startswith("ARCHIVE RUN FAILED"), (code, out))
+ok("...and never breaks the other run's lock", os.path.exists(lockp) and open(lockp).read().startswith("4242"))
+code, out = main_out(["dt_archive_run.py", "--projects", proj, "--root", root, "--shared", shared, "--dry-run"])
+ok("...a dry run is refused the same way", code == 11, (code, out))
+rl.drop_lock(root)                     # tolerant: a mutant that broke the lock has already removed it
+real_run = ar.run
+seen = []
+ar.run = lambda p, r, s, dry=False: (seen.append(rl.holds_run_lock(r)), (0, "ARCHIVE RUN OK — stub"))[1]
+try:
+    code, out = main_out(["dt_archive_run.py", "--projects", proj, "--root", root, "--shared", shared, "--dry-run"])
+finally:
+    ar.run = real_run
+ok("main holds the lock while run() works, dry run included, and drops it after",
+   code == 0 and seen == [True] and not os.path.exists(lockp), (code, seen, out))
+shutil.rmtree(base)
+
+# C-38 condition (b): dt_runlock is a LEAF. Its own import set, read from its AST, holds no first-party module (any
+# .py in this folder or the conversation index), so one later import cannot quietly re-admit the archive stack into
+# the closure of everything that imports the lock. Positive control: the same reader finds dt_archive_run's imports.
+import ast as _ast
+
+
+def _imports(path):
+    names = set()
+    for n in _ast.walk(_ast.parse(open(path, encoding="utf-8").read())):
+        if isinstance(n, _ast.Import):
+            names |= {a.name.split(".")[0] for a in n.names}
+        elif isinstance(n, _ast.ImportFrom) and n.module:
+            names.add(n.module.split(".")[0])
+    return names
+
+
+_first = {f[:-3] for d in (HERE, os.path.join(os.path.dirname(HERE), "conversation-index")) if os.path.isdir(d)
+          for f in os.listdir(d) if f.endswith(".py")}
+ok("C-38(b) positive control: the reader sees dt_archive_run's first-party imports",
+   {"dt_archive", "dt_index", "dt_runlock"} <= (_imports(os.path.join(HERE, "dt_archive_run.py")) & _first))
+ok("C-38(b): dt_runlock imports no first-party module", not (_imports(os.path.join(HERE, "dt_runlock.py")) & _first),
+   _imports(os.path.join(HERE, "dt_runlock.py")) & _first)
 
 print("\n%d failed" % len(FAILS))
 sys.exit(1 if FAILS else 0)

@@ -220,6 +220,16 @@ class Redactor:
         return text
 
 
+def fingerprints_unusable(red):
+    """None if layer (c) is fully usable, else the refusal's reason. ONE copy of the rule (r2 L32-36; C-38 ruling
+    1585625920075726902 placed it beside the attributes it reads): an entry made with another key, a malformed entry,
+    or nothing loaded at all each make a partial fingerprint list that would read as full coverage."""
+    if red.layer_c_wrong_key or red.layer_c_malformed or not red.layer_c_names:
+        return "wrong key %d, malformed %d, loaded %d" % (red.layer_c_wrong_key, red.layer_c_malformed,
+                                                           red.layer_c_names)
+    return None
+
+
 def one_line(s, n=200):
     s = " ".join(str(s or "").split())
     return s if len(s) <= n else s[:n - 1] + "…"
@@ -441,18 +451,18 @@ def main(argv):
                              "(64 hex characters or 32+ bytes)\n")
             return 3
     red = Redactor(hashes if isinstance(hashes, list) else [], key=key)
-    if "--hashes" in opts and red.layer_c_wrong_key:
-        sys.stderr.write("REFUSED: --hashes %s holds %d entr(ies) made with a different key - they would match nothing"
-                         " (this key is %s; the others: %s)\n"
-                         % (opts["--hashes"], red.layer_c_wrong_key, key_id(key) if key else "none",
-                            ", ".join("%s x%d" % kv for kv in sorted(red.layer_c_wrong_keys.items()))))
-        return 3
-    if "--hashes" in opts and red.layer_c_malformed:
-        sys.stderr.write("REFUSED: --hashes %s holds %d malformed entr(ies) (a missing field or a short mac) - loading the"
-                         " rest would read as full coverage\n" % (opts["--hashes"], red.layer_c_malformed))
-        return 3
-    if "--hashes" in opts and not red.layer_c_names:
-        sys.stderr.write("REFUSED: --hashes %s loaded 0 usable entries - layer (c) would be silently off\n" % opts["--hashes"])
+    if "--hashes" in opts and fingerprints_unusable(red):   # the ONE rule decides; the messages below only explain it
+        if red.layer_c_wrong_key:
+            sys.stderr.write("REFUSED: --hashes %s holds %d entr(ies) made with a different key - they would match nothing"
+                             " (this key is %s; the others: %s)\n"
+                             % (opts["--hashes"], red.layer_c_wrong_key, key_id(key) if key else "none",
+                                ", ".join("%s x%d" % kv for kv in sorted(red.layer_c_wrong_keys.items()))))
+        elif red.layer_c_malformed:
+            sys.stderr.write("REFUSED: --hashes %s holds %d malformed entr(ies) (a missing field or a short mac) - loading"
+                             " the rest would read as full coverage\n" % (opts["--hashes"], red.layer_c_malformed))
+        else:
+            sys.stderr.write("REFUSED: --hashes %s loaded 0 usable entries - layer (c) would be silently off\n"
+                             % opts["--hashes"])
         return 3
     print(red.layer_c_state())
     dropped = {}

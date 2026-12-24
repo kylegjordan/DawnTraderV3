@@ -8,7 +8,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(HERE, "dt_archive_trigger.py"), encoding="utf-8").read()
-COPIED = ("test_dt_archive_trigger.py", "dt_archive_run.py", "dt_archive.py", "dt_index.py", "dt_transcript.py", "dt_secret_hashes.py")
+COPIED = ("test_dt_archive_trigger.py", "dt_archive_run.py", "dt_runlock.py", "dt_archive.py", "dt_index.py", "dt_transcript.py", "dt_secret_hashes.py")
 
 
 def replace(a, b):
@@ -49,7 +49,7 @@ MUTATIONS = [
         '            os.replace(os.path.join(root, ".alert-state.json"), kept)   # kept for the human, never overwritten', "            pass")),
     ("the failure's own line left out of the alert", replace("% (stamp, line))[:1500]", "% (stamp, \"\"))[:1500]")),
     ("the lock never released", replace("    finally:\n        if held:\n            drop_lock(root)", "    finally:\n        pass")),
-    ("a held lock broken instead of waited on", replace("    except FileExistsError:\n        return False", "    except FileExistsError:\n        os.remove(os.path.join(root, \".run.lock\"))\n        return take_lock(root)")),
+    # "a held lock broken instead of waited on" moved with take_lock to dt_runlock.py: mutate_dt_archive_run.py owns it
     ("nightly never gives up on a held lock", replace("        if waited >= wait_s:\n            break", "        if False:\n            break")),
     ("precompact runs over a held lock", replace("    if not take_lock(root):\n        log_line(root, \"precompact\", \"-\", \"SKIPPED — a run is already", "    if not take_lock(root) and False:\n        log_line(root, \"precompact\", \"-\", \"SKIPPED — a run is already")),
     ("no PreCompact floor", replace("    if last is not None and clock() - last < PRECOMPACT_FLOOR_S:", "    if False:")),

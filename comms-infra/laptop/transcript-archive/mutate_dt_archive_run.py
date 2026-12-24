@@ -9,6 +9,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(HERE, "dt_archive_run.py"), encoding="utf-8").read()
 COPIED = ("test_dt_archive_run.py", "dt_archive.py", "dt_index.py", "dt_transcript.py", "dt_secret_hashes.py")
+RUNLOCK = open(os.path.join(HERE, "dt_runlock.py"), encoding="utf-8").read()
 
 
 def replace(a, b):
@@ -49,13 +50,36 @@ MUTATIONS = [
     ("C-1: the gated counts left off the result line", replace("red.layer_c_names, gated,", 'red.layer_c_names, "",')),
     ("CAP RULING: the shared index size left off the OK line", replace('            body += "; shared index %d bytes" % ix["shared_bytes"]',
                                                                "            pass")),
+    # the run lock (plan C-3, C-40(a)): the door and main
+    ("C-40(a): run() lets an unlocked caller through", replace("    if not rl.holds_run_lock(root):\n        raise RuntimeError(",
+                                                             "    if False:\n        raise RuntimeError(")),
+    ("C-3: main runs over a held lock", replace("        if not held:\n            try:", "        if False:\n            try:")),
+    ("C-3: main never drops its lock", replace("    finally:\n        if held:\n            rl.drop_lock(root)", "    finally:\n        pass")),
+]
+
+# Mutants of dt_runlock.py (ruling 1585625920075726902 condition (c)): the relocated trigger `:52` and the C-8 arms,
+# killed by test_dt_archive_run.py. No seventh runner: this harness mutates that leaf too.
+RUNLOCK_MUTATIONS = [
+    ("relocated :52: a held lock broken instead of waited on", replace(
+        "    except FileExistsError:\n        return False",
+        "    except FileExistsError:\n        os.remove(os.path.join(root, LOCK_NAME))\n        return take_lock(root)")),
+    ("C-8: an unreadable lock reads as held", replace("    except OSError:\n        return False", "    except OSError:\n        return True")),
+    ("C-8: an empty lock reads as held", replace("    if not first:\n        return False", "    if not first:\n        return True")),
+    ("C-8: a non-integer pid reads as held", replace("    except ValueError:\n        return False", "    except ValueError:\n        return True")),
+    ("C-8: str compared to int (refuses every night)", replace("        return int(first[0]) == os.getpid()",
+                                                            "        return first[0] == os.getpid()")),
+    ("C-8: any pid reads as held", replace("        return int(first[0]) == os.getpid()", "        return int(first[0]) > 0")),
+    ("C-38(b): a first-party import re-enters the leaf", replace("import os\nimport time\n", "import os\nimport time\nimport dt_index  # noqa: F401\n")),
+    ("the lock never dropped", replace("        os.remove(os.path.join(root, LOCK_NAME))\n    except FileNotFoundError:",
+                                       "        pass\n    except FileNotFoundError:")),
 ]
 
 
-def suite(src):
+def suite(src, runlock=RUNLOCK):
     d = tempfile.mkdtemp(prefix="dt-rmut-")
     try:
         open(os.path.join(d, "dt_archive_run.py"), "w", encoding="utf-8").write(src)
+        open(os.path.join(d, "dt_runlock.py"), "w", encoding="utf-8").write(runlock)
         for f in COPIED:
             shutil.copy(os.path.join(HERE, f), d)
         p = subprocess.run([sys.executable, "-I", os.path.join(d, "test_dt_archive_run.py")], capture_output=True, cwd=d, timeout=600)
@@ -70,15 +94,16 @@ if rc0 != 0 or line0 != "0 failed":
     print("HARNESS BROKEN: the unmutated run does not pass in the scratch layout (rc=%s, %r)" % (rc0, line0))
     sys.exit(2)
 caught = crashed = 0
-for name, mut in MUTATIONS:
+ALL = [(n, m, "run") for n, m in MUTATIONS] + [(n, m, "runlock") for n, m in RUNLOCK_MUTATIONS]
+for name, mut, target in ALL:
     try:
-        m = mut(SRC)
+        m = mut(SRC if target == "run" else RUNLOCK)
     except AssertionError as e:
         print("ERROR    %s: %s" % (name, e)); continue
-    rc, line = suite(m)
+    rc, line = suite(m) if target == "run" else suite(SRC, runlock=m)
     verdict = "SURVIVED" if rc == 0 else ("crashed" if line is None else "caught")
     crashed += verdict == "crashed"
     caught += rc != 0
     print("%-8s %s" % (verdict, name))
-print("\n%d/%d caught (%d of them by a crash rather than an assertion)" % (caught, len(MUTATIONS), crashed))
-sys.exit(0 if caught == len(MUTATIONS) and crashed == 0 else 1)
+print("\n%d/%d caught (%d of them by a crash rather than an assertion)" % (caught, len(ALL), crashed))
+sys.exit(0 if caught == len(ALL) and crashed == 0 else 1)

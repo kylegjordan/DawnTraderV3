@@ -14,7 +14,9 @@ hook, the restart handoff). It owns the key handoff P3(c) promised and the stale
    never breaks a lock, so a human must: read the pid and stamp inside, confirm no run is alive, then delete it ·
    7 a session folder PRESENT but holding NO conversations (a moved or emptied folder, never a quiet zero), OR a Dawn
    Trader folder holding conversations that is neither archived nor EXCLUDED (dt_archive.dt_folder_class) ·
-   8 anything unexpected (an unreadable lock folder, a missing shared folder) - still printed as ARCHIVE RUN FAILED.
+   8 anything unexpected (an unreadable lock folder, a missing shared folder, run() called without the run lock) -
+   still printed as ARCHIVE RUN FAILED · 11 (main only) the run lock `.run.lock` is held by another process (plan C-3):
+   `ARCHIVE RUN FAILED — REFUSED: run lock held at <path> (<its first line>)`, in every mode, --dry-run included.
    The last line printed is always one of: `ARCHIVE RUN OK`, `ARCHIVE RUN FAILED — <why>`.
 5. OPERATOR NOTE (Langston P5 r2 obs 2): if the projects folder MOVES or is re-junctioned, every raw file's identity
    changes and EVERY file is refused (`state ... belongs to <old>, not <new>`, exit 5). Do NOT delete or empty `.state`:
@@ -33,6 +35,9 @@ sys.path.insert(0, HERE)
 import dt_archive as da  # noqa: E402
 import dt_index as di  # noqa: E402
 import dt_transcript as dt  # noqa: E402
+import dt_runlock as rl  # noqa: E402
+
+LOCK_HELD = 11
 
 LOCK_MAX_S = 25 * 3600
 HOME = os.path.expanduser("~")
@@ -134,7 +139,11 @@ def holds_conversation(folder):
 
 
 def run(projects, root, shared, dry=False, now=None, machines=None, runner=run_machine):
-    """Returns (exit_code, last_line). Never raises for an expected failure."""
+    """Returns (exit_code, last_line). Never raises for an expected failure. The caller MUST hold the run lock
+    (C-40(a), ruling 1585625920075726902): every production path does (the trigger, and main), and a caller that does
+    not is a bug, so it raises and main reports it as exit 8 rather than letting an unlocked run write."""
+    if not rl.holds_run_lock(root):
+        raise RuntimeError("run() called without this process holding %s" % os.path.join(root, rl.LOCK_NAME))
     now = time.time() if now is None else now
     stale = old_locks(root, now)
     if stale:
@@ -184,9 +193,9 @@ def run(projects, root, shared, dry=False, now=None, machines=None, runner=run_m
         if failed:
             return 3, "ARCHIVE RUN FAILED — fingerprints incomplete, nothing archived: " + "; ".join(failed)
         red = dt.Redactor(hs, key=key)
-        if red.layer_c_wrong_key or red.layer_c_malformed or not red.layer_c_names:
-            return 3, ("ARCHIVE RUN FAILED — fingerprints unusable (wrong key %d, malformed %d, loaded %d)"
-                       % (red.layer_c_wrong_key, red.layer_c_malformed, red.layer_c_names))
+        unusable = dt.fingerprints_unusable(red)
+        if unusable:
+            return 3, "ARCHIVE RUN FAILED — fingerprints unusable (%s)" % unusable
         try:
             gate = da.Gate(root, dry=dry)
             results, refused = da.archive_all(root, projects, red, dry=dry, gate=gate)
@@ -233,10 +242,23 @@ def main(argv):
     projects = opts.get("--projects") or os.path.join(HOME, ".claude", "projects")
     root = opts.get("--root") or os.path.join(HOME, ".claude", "transcript-archive")
     shared = opts.get("--shared") or os.path.join(HOME, ".claude", "projects", "DT-SHARED-MEMORY")
+    held = False
     try:
-        code, line = run(projects, root, shared, dry=bool(opts.get("--dry-run")))
+        held = rl.take_lock(root)
+        if not held:
+            try:
+                first = open(os.path.join(root, rl.LOCK_NAME), encoding="utf-8").readline().strip()
+            except OSError as e:
+                first = "unreadable: %s" % type(e).__name__
+            code, line = LOCK_HELD, "ARCHIVE RUN FAILED — REFUSED: run lock held at %s (%s)" % (
+                os.path.join(root, rl.LOCK_NAME), first)
+        else:
+            code, line = run(projects, root, shared, dry=bool(opts.get("--dry-run")))
     except Exception as e:     # noqa: BLE001 - the last line is ALWAYS one of the two, even on a failure nobody named
         code, line = 8, "ARCHIVE RUN FAILED — unexpected %s: %s" % (type(e).__name__, str(e)[:300])
+    finally:
+        if held:
+            rl.drop_lock(root)
     print(line)
     return code
 

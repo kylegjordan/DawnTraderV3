@@ -57,6 +57,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import dt_archive_run as ar  # noqa: E402
+from dt_runlock import drop_lock, take_lock, utc  # noqa: E402,F401 - the lock and the one stamp format (C-38)
 
 DEADMAN_PREFIX = "transcript-archive-deadman-"
 FAIL_KEY = "transcript-archive-nightly-failed"
@@ -73,10 +74,6 @@ SPAWN_FLAGS = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subpr
 STAGING = "root@188.245.193.8"
 HOME = os.path.expanduser("~")
 ROOT = os.path.join(HOME, ".claude", "transcript-archive")
-
-
-def utc(t=None):
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() if t is None else t))
 
 
 def _lock_fh(fh, on):
@@ -119,25 +116,6 @@ def last_success(root):
             except ValueError:
                 return None
     return None
-
-
-def take_lock(root):
-    """True if this process now holds the run lock; False if another holds it. Raises on any other failure."""
-    os.makedirs(root, exist_ok=True)
-    try:
-        fd = os.open(os.path.join(root, ".run.lock"), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
-        return False
-    with os.fdopen(fd, "w") as fh:
-        fh.write("%d %s\n" % (os.getpid(), utc()))
-    return True
-
-
-def drop_lock(root):
-    try:
-        os.remove(os.path.join(root, ".run.lock"))
-    except FileNotFoundError:
-        pass
 
 
 def read_state(root):
