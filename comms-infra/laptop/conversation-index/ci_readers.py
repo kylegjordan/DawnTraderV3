@@ -19,8 +19,12 @@ import glob
 import os
 import re
 import subprocess
+import sys
 
 import ci_codex
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "transcript-archive"))
+import dt_index  # noqa: E402  (RAW_STORES: the one list of unredacted folders in the archive tree, F-3)
 
 DAY_FILE = re.compile(r"^(\d{4}-\d{2}-\d{2})_([0-9a-f]{8})\.md$")
 HEADER = re.compile(r"^# (\S+) — (\d{4}-\d{2}-\d{2}) — session (\S+)$")
@@ -61,7 +65,7 @@ def claude_crew_source(archive_root):
         out = []
         for alias in sorted(os.listdir(archive_root)):
             adir = os.path.join(archive_root, alias)
-            if alias.startswith(".") or alias == "codex-raw" or not os.path.isdir(adir):
+            if alias.startswith(".") or alias in dt_index.RAW_STORES or not os.path.isdir(adir):
                 continue
             for name in sorted(os.listdir(adir)):
                 m = DAY_FILE.match(name)

@@ -15,7 +15,13 @@ FOLDER PREDICATE (C-13; r4 note (ii)). Langston's root is a mixed tree, so it is
            runtime probes of the reviewer, not his bridge, alert-lane or review-worker conversations. Decided, and
            named in every receipt so it can be revisited at switch time;
   any other folder is excluded and NAMED in the receipt as unmatched.
-Coltrane's `sessions` tree is date-foldered and taken whole.
+Coltrane's `sessions` tree is date-foldered and taken whole: only four-digit year folders are included (anchored like
+Langston's, F-1); any other name is UNMATCHED and named.
+
+PULL GUARD (F-1, Langston Step 4 part A). The pull builds one remote shell command, so every folder name it sends
+must be a classified include AND match `SAFE_FOLDER` in full (`fullmatch`: a `$` alone admits a trailing newline), or
+the pull refuses before anything runs. A remotely listed
+name with a space or a shell character can therefore never reach the remote shell.
 
 WHEN ON, the pull is read-only over the existing root SSH path (`ci_remote`), as a tar stream into the laptop's private
 raw store; distilling and redacting happen on the laptop. Nothing is installed on Helsinki.
@@ -31,6 +37,8 @@ REMOTE_HOST = "root@204.168.141.77"
 
 LANGSTON_INCLUDE = (re.compile(r"^-home-langston$"), re.compile(r"^-srv-alert-lane$"),
                     re.compile(r"^-home-langston-scratch-inv-\d+-task-worker-\d+$"))
+COLTRANE_INCLUDE = re.compile(r"^\d{4}$")
+SAFE_FOLDER = re.compile(r"^-?[A-Za-z0-9][A-Za-z0-9._-]*$")
 LANGSTON_EXCLUDE = {
     "-root": "runtime probes run from root's home (cwd=/root, userType=external); decided r4, Langston note (ii)",
     "-tmp": "runtime probes run from /tmp (cwd=/tmp, userType=external); decided r4, Langston note (ii)",
@@ -40,8 +48,10 @@ LANGSTON_EXCLUDE = {
 def folder_class(who, name):
     """('include', None) | ('exclude', reason) | ('unmatched', reason)."""
     if who == "coltrane":
-        return "include", None
-    if any(rx.match(name) for rx in LANGSTON_INCLUDE):
+        if COLTRANE_INCLUDE.fullmatch(name):
+            return "include", None
+        return "unmatched", "not a four-digit year folder"
+    if any(rx.fullmatch(name) for rx in LANGSTON_INCLUDE):
         return "include", None
     if name in LANGSTON_EXCLUDE:
         return "exclude", LANGSTON_EXCLUDE[name]
@@ -86,6 +96,9 @@ class SshTransport:
         dest = os.path.join(self.raw_store, who)
         os.makedirs(dest, exist_ok=True)
         tar_path = os.path.join(dest, "pull.tar")
+        for f in folders:
+            if not SAFE_FOLDER.fullmatch(f) or folder_class(who, f)[0] != "include":
+                raise RuntimeError("REFUSED: class 6 pull: folder name %r is not a safe classified include" % f)
         rc, _err = ci_remote.invoke_to_file(["ssh", REMOTE_HOST, "tar -C %s -cf - -- %s" % (root, " ".join(folders))],
                                             tar_path)
         if rc != 0:

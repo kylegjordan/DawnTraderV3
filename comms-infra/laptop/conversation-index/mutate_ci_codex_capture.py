@@ -41,6 +41,13 @@ MUTANTS = [
     ("M9 refusal does not locate the damaged record", CI, "ci_codex_capture.py",
      "            where = next((i for i, (a, b) in enumerate(zip(per, want)) if a != b), min(len(per), len(want)))",
      "            where = 0", "refusal does not name record 2 of 3"),
+    ("M10 the index reader fences codex-raw by its own literal again (F-3)", CI, "ci_readers.py",
+     '            if alias.startswith(".") or alias in dt_index.RAW_STORES or not os.path.isdir(adir):',
+     '            if alias.startswith(".") or alias == "codex-raw" or not os.path.isdir(adir):',
+     "8 reader: a second raw store in RAW_STORES was still read"),
+    ("M11 the index reader has no raw-store fence (F-3)", CI, "ci_readers.py",
+     '            if alias.startswith(".") or alias in dt_index.RAW_STORES or not os.path.isdir(adir):',
+     '            if alias.startswith(".") or not os.path.isdir(adir):', "8 reader: a codex-raw day file reached the index"),
 ]
 
 

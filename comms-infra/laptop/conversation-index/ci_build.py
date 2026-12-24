@@ -36,11 +36,16 @@ def _read_lines(path):
 
 
 def class6_passages(files, redact):
-    out = []
+    """Returns (passages, headerless): a Codex unit with no session header is skipped and counted (F-2), never
+    given a `None:<i>` passage id, which would collide across files."""
+    out, headerless = [], 0
     for who, folder, rel, path in files:
         lines = [x for x in _read_lines(path) if x.strip()]
         if who == "coltrane":
             for u in ci_codex.units(lines):
+                if u["session_id"] is None:
+                    headerless += 1
+                    continue
                 for p in ci_codex.passages(u, redact):
                     p.update(source_class="reviewer_histories", role="coltrane", restricted=True)
                     out.append(p)
@@ -51,7 +56,7 @@ def class6_passages(files, redact):
             out.append({"source_class": "reviewer_histories", "role": "langston", "source_id": "%s/%s" % (folder, sid),
                         "passage_id": "%s/%s:%s" % (folder, sid, uid), "date": (ts or "")[:10], "label": "",
                         "batches": sorted(set(ci_codex.BATCH.findall(line))), "text": line, "restricted": True})
-    return out
+    return out, headerless
 
 
 def build(cfg, out_dir, sources=(), redactor=None, class6_transport=None, log=None):
@@ -68,10 +73,12 @@ def build(cfg, out_dir, sources=(), redactor=None, class6_transport=None, log=No
         coll = ci_class6.ReviewerHistoryCollector(cfg, class6_transport or ci_class6.SshTransport(
             os.path.join(out_dir, "class6-raw")))
         files, rec = coll.collect()
-        passages.extend(class6_passages(files, redact))
-        line = ("class 6 reviewer histories: ON (decision %s) — %d files opened; excluded: %s; unmatched: %s"
+        got, headerless = class6_passages(files, redact)
+        passages.extend(got)
+        line = ("class 6 reviewer histories: ON (decision %s) — %d files opened; excluded: %s; unmatched: %s;"
+                " headerless coltrane units skipped: %d"
                 % (cfg["decision"], len(files), ", ".join(sorted(rec["excluded"])) or "none",
-                   ", ".join(sorted(rec["unmatched"])) or "none"))
+                   ", ".join(sorted(rec["unmatched"])) or "none", headerless))
     else:
         line = COVERAGE_OFF
     stats = ci_index.build(passages, out_dir, cfg["shared_classes"], redactor=redactor)

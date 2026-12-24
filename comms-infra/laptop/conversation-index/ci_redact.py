@@ -4,8 +4,9 @@
 The existing `dt_transcript.Redactor` is reused UNCHANGED (scope OBJ-4: changing it would change the Claude archive).
 Its own header lists what it misses. This pass covers some of those, for the index only (pre-audit A63):
   P2b  a GENERIC secret name with a separator (`"api_key": "<v>"`, `TOKEN: <v>`) — see GENERIC below.
-  P4a  a secret after a command-line flag, `--password <v>`, `--token <v>`, `-p <v>` (also `--password=<v>`):
-       the value is replaced by `[REDACTED flag:<flag>]`. Applied to every passage.
+  P4a  a secret after a command-line flag, `--password <v>`, `--token <v>`, `-p <v>`: the value is replaced by
+       `[REDACTED flag:<flag>]`. Applied to every passage. (`--password=<v>` is caught first by P2b, so the receipt
+       books that form as `generic-name`, not as P4a.)
   P4c  (a) the glued form `-p<v>`, and (b) a listed shapeless value of 6 or more characters (the redactor's layer (c)
        is blind under 12). Langston ask 1: a REGISTERED MISS for the private index, but the shared (git-public) copy
        must catch both before it ships, so `shared_leaks` is run on every shared-copy row and a hit refuses the build.

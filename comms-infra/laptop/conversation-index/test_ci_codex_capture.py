@@ -17,6 +17,9 @@
 6 dt_index.scan NEVER LISTS codex-raw: a recorder on os.listdir/os.scandir sees no path under it, and a day-file-shaped
   file planted there is not in the result.
 7 dt_archive REFUSES the reserved aliases: archive_file with alias codex-raw raises Refused and writes nothing.
+8 THE INDEX READER USES THE ONE RAW-STORE LIST (F-3): `ci_readers.claude_crew_source` never returns a planted
+  codex-raw day file, and a second raw store added to `dt_index.RAW_STORES` is skipped too. Positive control: the same
+  folder is read while it is NOT in the list.
 """
 import hashlib
 import json
@@ -30,6 +33,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "transcript-archive"))
 import ci_build          # noqa: E402
 import ci_codex_capture as cap  # noqa: E402
+import ci_readers        # noqa: E402
 import dt_archive        # noqa: E402
 import dt_index          # noqa: E402
 import dt_transcript     # noqa: E402
@@ -211,6 +215,26 @@ def main():
                 check(False, "7 archive: alias %s accepted" % alias)
             except dt_archive.Refused:
                 check(not os.path.exists(root7), "7 archive: refused %s but wrote something" % alias)
+        # 8 the index reader uses dt_index.RAW_STORES
+        os.makedirs(os.path.join(arch, "codex-raw", "INFRA"), exist_ok=True)
+        write(os.path.join(arch, "codex-raw", "2026-12-21_abcdef13.md"),
+              ["# codex-raw — 2026-12-21 — session abcdef13", "", "**[10:00:00] User:** zcanaryrawread"])
+        write(os.path.join(arch, "other-raw", "2026-12-21_abcdef14.md"),
+              ["# other-raw — 2026-12-21 — session abcdef14", "", "**[10:00:00] User:** zcanaryotherraw"])
+        chain8 = ci_build.redact_all(dt_transcript.Redactor(), {})
+
+        def texts():
+            return " ".join(p["text"] for p in ci_readers.claude_crew_source(arch)(chain8))
+        got = texts()
+        check("zcanaryrawread" not in got, "8 reader: a codex-raw day file reached the index")
+        check("zcanaryotherraw" in got, "8 reader: positive control, other-raw was not read while unlisted")
+        saved = dt_index.RAW_STORES
+        dt_index.RAW_STORES = frozenset(saved | {"other-raw"})
+        try:
+            got = texts()
+        finally:
+            dt_index.RAW_STORES = saved
+        check("zcanaryotherraw" not in got, "8 reader: a second raw store in RAW_STORES was still read")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("test_ci_codex_capture: %s (%d failure(s))" % ("PASS" if not FAILS else "FAIL", len(FAILS)))

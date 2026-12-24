@@ -13,6 +13,8 @@ each case isolates one step:
   step G2, the build folder deleted with its path, bytes > 0 and manifest sha recorded, CURRENT unchanged.
 4 G1 RAISES: a source that throws -> step G1, deleted record, CURRENT unchanged.
 5 AN INTERRUPT is not swallowed: a source raising KeyboardInterrupt propagates, and its folder is gone.
+6 ONE RECEIPT SHAPE (F-4): the SWAP, G0, G2 and G1 receipts all carry every key in `RECEIPT_KEYS`, and the refused
+  ones carry G0's seed and code shas as G0 returned them.
 """
 import os
 import shutil
@@ -79,10 +81,14 @@ def main():
         r3 = ci_gate.publish(root, cfg, [src("third clean message")], red, log=open(os.devnull, "w"))
         check(builds(root) == sorted([r2["build"], r3["build"]]), "1 third: older build not pruned %r" % builds(root))
         good, before = current(root), builds(root)
-        ci_gate.g0 = lambda log=None: {"pass": False, "failures": ["stub G0 failure"], "seed_sha256": "", "code_sha256": ""}
+        ci_gate.g0 = lambda log=None: {"pass": False, "failures": ["stub G0 failure"], "seed_sha256": "f" * 64,
+                                       "code_sha256": "e" * 64}
         r = ci_gate.publish(root, cfg, [src("never built")], red, log=open(os.devnull, "w"))
         check(r.get("step") == "G0" and r.get("pass") is False and builds(root) == before and current(root) == good,
               "2 G0 fails: %r, builds %r" % (r, builds(root)))
+        shapes = [("SWAP", r1), ("G0", r)]
+        check(r.get("g0_seed_sha256") == "f" * 64 and r.get("g0_code_sha256") == "e" * 64,
+              "6 shape: the G0 refusal dropped G0's seed or code sha %r" % r)
         ci_gate.g0 = lambda log=None: {"pass": True, "failures": [], "seed_sha256": "s" * 64, "code_sha256": "c" * 64}
         r = ci_gate.publish(root, cfg, [src("a message holding %s in it" % SHORT)], red, log=open(os.devnull, "w"))
         d = r.get("deleted") or {}
@@ -90,9 +96,15 @@ def main():
               "3 G2: %r" % {k: r.get(k) for k in ("step", "error")})
         check(d.get("bytes", 0) > 0 and len(d.get("manifest_sha256", "")) == 64 and d.get("still_present") is False
               and builds(root) == before and current(root) == good, "3 G2: deletion record %r" % d)
+        shapes.append(("G2", r))
+        check(r.get("g0_seed_sha256") == "s" * 64, "6 shape: the G2 refusal dropped G0's seed sha")
         r = ci_gate.publish(root, cfg, [boom(RuntimeError("reader broke"))], red, log=open(os.devnull, "w"))
         check(r.get("step") == "G1" and "reader broke" in r.get("error", "") and builds(root) == before
               and current(root) == good, "4 G1: %r" % r)
+        shapes.append(("G1", r))
+        for step, rr in shapes:
+            missing = [k for k in ci_gate.RECEIPT_KEYS if k not in rr]
+            check(not missing, "6 shape: the %s receipt lacks %r" % (step, missing))
         try:
             ci_gate.publish(root, cfg, [boom(KeyboardInterrupt())], red, log=open(os.devnull, "w"))
             check(False, "5 interrupt: swallowed")

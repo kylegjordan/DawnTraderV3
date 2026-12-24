@@ -13,6 +13,10 @@
   call — no host predicate.
 4 REFUSAL: `on` without a decision row refuses with exit code 2.
 5 STATIC CHECK: `ci_static_check` reports exactly one site and nothing elsewhere.
+6 PULL GUARD (F-1): a Coltrane name that is not a four-digit year is UNMATCHED; `SshTransport.pull` refuses an
+  unsafe or unclassified folder name BEFORE the transport is entered, and sends a safe include as written.
+The fixture also carries two HEADERLESS Coltrane files (F-2): both are skipped and counted, never indexed, and the
+build does not fail on a `None:<i>` passage-id collision.
 The real-root strings are taken from `ci_class6.REVIEWER_ROOTS`, never written here (the static check would flag them).
 """
 import builtins
@@ -39,6 +43,7 @@ CANARY_ALERT = "zebracanaryalertlane"
 CANARY_COLTRANE = "zebracanarycoltrane"
 CANARY_ROOT = "zebracanaryexcludedroot"
 CANARY_ODD = "zebracanaryunmatched"
+CANARY_HEADLESS = "zebracanaryheadless"
 FAILS = []
 
 
@@ -119,6 +124,11 @@ def make_fixture(base):
                         "payload": {"type": "message", "role": "user",
                                     "content": [{"type": "input_text", "text": "codex note %s" % CANARY_COLTRANE}]}})],
     }
+    for i in (1, 2):   # F-2: no session_meta header, so the Codex unit has no session id
+        files[os.path.join(colt, "2026", "12", "24", "h%d.jsonl" % i)] = [
+            json.dumps({"type": "response_item", "timestamp": "2026-12-24T09:0%d:00Z" % i,
+                        "payload": {"type": "message", "role": "user",
+                                    "content": [{"type": "input_text", "text": "loose %s" % CANARY_HEADLESS}]}})]
     for p, lines in files.items():
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w", encoding="utf-8", newline="\n") as fh:
@@ -169,16 +179,21 @@ def main():
 
         # 2 POSITIVE CONTROL
         out = os.path.join(tmp, "out-on")
-        rec, receipt, log = run(cfg(True), fix, out)
+        try:
+            rec, receipt, log = run(cfg(True), fix, out)
+        except Exception as e:
+            check(False, "2 positive: build raised %s: %s" % (type(e).__name__, e))
+            raise
         check(len(rec.touched(os.path.join(tmp, "fixture"))) > 0, "2 positive: recorder recorded no fixture touch")
         for w in (CANARY_IN, CANARY_ALERT, CANARY_COLTRANE):
             check(len(found(out, w)) == 1, "2 positive: included canary %s not found once" % w)
-        for w in (CANARY_ROOT, CANARY_ODD):
-            check(not found(out, w), "2 positive: excluded/unmatched canary %s was indexed" % w)
+        for w in (CANARY_ROOT, CANARY_ODD, CANARY_HEADLESS):
+            check(not found(out, w), "2 positive: excluded/unmatched/headless canary %s was indexed" % w)
         line = receipt["coverage"][0]
         check("excluded: langston/-root;" in line, "2 positive: -root is not named as EXCLUDED (%s)" % line)
         check("unmatched: langston/-weird-folder" in line, "2 positive: the odd folder is not named as UNMATCHED")
-        check("3 files opened" in line, "2 positive: coverage line count is not 3 (%s)" % line)
+        check("5 files opened" in line, "2 positive: coverage line count is not 5 (%s)" % line)
+        check("headerless coltrane units skipped: 2" in line, "2 positive: headerless units not counted as 2 (%s)" % line)
         check(rec.ssh_entered == 0, "2 positive: SSH stub entered on a local transport")
         with open(os.path.join(out, "shared_index.tsv"), encoding="utf-8") as fh:
             shared = fh.read()
@@ -211,6 +226,38 @@ def main():
         # 5 STATIC CHECK
         at_site, elsewhere = ci_static_check.check(HERE)
         check(at_site == 1 and not elsewhere, "5 static: %d at site, elsewhere %r" % (at_site, elsewhere))
+
+        # 6 PULL GUARD
+        check(ci_class6.folder_class("coltrane", "2026")[0] == "include", "6 pull: a year folder is not included")
+        for bad in ("2026 x", "2026;id", "sessions", "2026\n"):
+            check(ci_class6.folder_class("coltrane", bad)[0] == "unmatched",
+                  "6 pull: coltrane non-year folder %r classified include" % bad)
+        sent = []
+        saved = ci_remote.invoke_to_file
+
+        def fake(argv, path):
+            sent.append(argv)
+            import tarfile
+            with tarfile.open(path, "w"):
+                pass
+            return 0, b""
+        ci_remote.invoke_to_file = fake
+        try:
+            tr = ci_class6.SshTransport(os.path.join(tmp, "raw"))
+            for who, names in (("coltrane", ["2026", "2026 x"]), ("langston", ["-home-langston", "-home-langston;id"]),
+                               ("langston", ["-root"]), ("langston", ["-home-langston\n"]), ("coltrane", ["2026\n"])):
+                try:
+                    tr.pull(who, names)
+                    check(False, "6 pull: unsafe or unclassified folder list %r was sent" % names)
+                except RuntimeError:
+                    pass
+            check(not sent, "6 pull: the transport was entered before the refusal (%r)" % sent)
+            tr.pull("langston", ["-home-langston", "-srv-alert-lane"])
+            root = dict(ci_class6.REVIEWER_ROOTS)["langston"]
+            check(len(sent) == 1 and sent[0][-1] == "tar -C %s -cf - -- -home-langston -srv-alert-lane" % root,
+                  "6 pull: a safe include list was not sent as written (%r)" % sent)
+        finally:
+            ci_remote.invoke_to_file = saved
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("test_ci_class6: %s (%d failure(s))" % ("PASS" if not FAILS else "FAIL", len(FAILS)))
