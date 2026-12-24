@@ -190,3 +190,25 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
     - (c) It sees only the `await` and `throw` keywords, so it misses a returned rejecting promise and a synchronous call into a throwing function.
     - (d) It matches the raw line, so a word in a trailing comment can make a FALSE hit. This is the direction that could confirm a wrong `yes`: it happened once in 42 and was caught by the citation cross-check.
     - (a)-(c) can only send a row to a hand read; (d) is why the cross-check exists.
+- **Conditions (2) and (4) DONE: the 45-row blind confirmation.** The reader's fill is `R2_CONFIRM45_FILLED.md`; the comparison is `repass_tools/cmp45.py` (letter set, first sink as file:line with abbreviations normalised, R6 kinds). **Before any edit: 28 agree, 17 differ.** Each difference was read at the pin.
+  - **Letters: 6 differ, and every existing letter stands.**
+    - Five are settled by a confirmed R1 row on the same code: aee:6074 FeeUnpriced arm P (returns void, as a clean close does); aee:8803 P (the same values as getVolume's no-data arms); _closePositionBody committed arm P (the same success object as the try's committed arm); so:3781 by arm per item (ruling Q3; the row-level S covers the partial arm, and the items carry P/S by arm).
+    - The sixth: _recordPriceSkip's 4119 call lands in catch aee:4166, which the confirmed R1 row letters P (the same steps as the non-throwing skip arm). The reader's R for it is not adopted.
+    - After the edits, the full check still gives 0 unaccepted / 15 accepted on every R2 file.
+  - **Sink / R6: 10 rows corrected** (tagged "blind confirmation read 2026-12-24"):
+    - acquireRefreshedInputs: first sink is the rtb:1429 latch decision, before the rtb:1439 delete. The droppedError counter does not fire for this call (_fCls is set at rtb:1173, after the call at :1111).
+    - sqe:240: :513 is the durable shadow emit, not a decision (the finalScore gate is retired to shadow). Otherwise the first decision is regimeWeight at :533. This differs from both reads.
+    - aee:7599: R6 adds the :7430 log.
+    - aee:8936: R6 adds the :8940 DUP_POSITION counter, whose reason text claims a delete that failed.
+    - aee:9135: R6 adds the :7437 attempt row.
+    - rtb-retirement-ask:88: adds the birth-path decision (so:401), and R6 adds the rtb:1193 tally.
+    - aee:6831 and aee:7336: aligned to their confirmed R1 rows.
+    - trade-safety:333: R6 adds the recordBlock counter (:940 → :910).
+  - **Kept, with reason (the remaining sink/R6 differences):**
+    - getFrictionForAssetClass: both reads say the first sink depends on the caller; the reader lists more caller arms and an untraced "row" it marks as a hypothesis.
+    - rtb:2825: a branch that only suppresses a warning is not a decision sink.
+    - daily-loss-budget:331, aee:9135 first sink, rtb-retirement-ask:88 refresh sink: the same object named at a different line (the write versus the read of one latch; the attempt-row call versus its writer; decideRetirement versus its rule).
+    - so:3781: :2458 is the validate call, :2459 its test.
+    - aee:8803 R6: the position row carries 0/'Very Low', the same as a no-data read, so it is not an observable sign of the failure.
+  - **After the edits: 31 agree, 14 differ, every difference read and dispositioned above.**
+  - **REVIEWER:** object handed (the blind rows, no prior answers) · fill each row from the code · 6 letter differences, all rejected against confirmed R1 rows, and 10 sink/R6 corrections adopted · re-derived y.

@@ -16,16 +16,16 @@ EXCEPTION: no
 
 ## boundary _recordPriceSkip @ server/services/active-execution-engine.ts:1450
 items: 1
-LANDS: T → R3 | P: per-position loop catch logs, next position (server/services/active-execution-engine.ts:4722-4723; calls server/services/active-execution-engine.ts:3507-3939, server/services/active-execution-engine.ts:4174, and server/services/active-execution-engine.ts:5094 via checkExitConditions) · P: the call at server/services/active-execution-engine.ts:4119 lands in the REST-fallback catch, which counts, calls _recordPriceSkip again and continues (server/services/active-execution-engine.ts:4166-4174)
-SINK: contained (terminates at server/services/active-execution-engine.ts:4723: dropped)
+LANDS: T → R3 | P: per-position loop catch logs, next position (server/services/active-execution-engine.ts:4722-4723; calls server/services/active-execution-engine.ts:3507-3939, server/services/active-execution-engine.ts:4174, and server/services/active-execution-engine.ts:5094 via checkExitConditions) · P: the call at server/services/active-execution-engine.ts:4119 lands in the REST-fallback catch, which classifies, counts, records the skip again and continues, the same steps as the non-throwing skip arm (server/services/active-execution-engine.ts:4166-4175; normal arm server/services/active-execution-engine.ts:4117-4120; letter as the confirmed R1 row for catch server/services/active-execution-engine.ts:4166) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]; the blind reader's R for this arm is not adopted
+SINK: 4722 arm: contained (terminates at server/services/active-execution-engine.ts:4723: dropped) · 4166 arm: decision server/services/active-execution-engine.ts:1510 (the skip streak against its threshold, inside the second _recordPriceSkip at server/services/active-execution-engine.ts:4174) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
 R6: log server/services/active-execution-engine.ts:4723; log server/services/active-execution-engine.ts:4171 + counter server/services/active-execution-engine.ts:4170
-EXCEPTION: E2 server/services/active-execution-engine.ts:1452
+EXCEPTION: E2 server/services/active-execution-engine.ts:1452 · E4 server/services/active-execution-engine.ts:4166 (the REST-leg call lands differently) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
 
 ## boundary acquireRefreshedInputs @ server/core/rtb/ready_to_buy_service.ts:720
 items: 1
 LANDS: T → R3 | R: refresh catch logs, counts a dropped signal and queues it for deletion (server/core/rtb/ready_to_buy_service.ts:1408-1420; only caller server/core/rtb/ready_to_buy_service.ts:1111)
-SINK: durable server/core/rtb/ready_to_buy_service.ts:1439 (deleteRtbSignalsByIds)
-R6: log server/core/rtb/ready_to_buy_service.ts:1412 + counter server/core/rtb/ready_to_buy_service.ts:1418
+SINK: decision server/core/rtb/ready_to_buy_service.ts:1429 (bulkDeletes.includes keeps the isRefreshing latch set, so promotion cannot select the signal), then durable server/core/rtb/ready_to_buy_service.ts:1439 (deleteRtbSignalsByIds) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
+R6: log server/core/rtb/ready_to_buy_service.ts:1412; the droppedError counter at server/core/rtb/ready_to_buy_service.ts:1418 does not fire for this call: _fCls is per signal (server/core/rtb/ready_to_buy_service.ts:1056) and is set only at server/core/rtb/ready_to_buy_service.ts:1173, after this call at server/core/rtb/ready_to_buy_service.ts:1111 [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
 EXCEPTION: no
 
 ## boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639
@@ -157,7 +157,7 @@ EXCEPTION: E2 server/asset_classes/xstock_spot/scanner.ts:729
 ## catch server/core/filters/signal_quality_evaluator.ts:240
 items: 1
 LANDS: S: logs and returns module-constant default thresholds (server/core/filters/signal_quality_evaluator.ts:240-247)
-SINK: decision server/core/filters/signal_quality_evaluator.ts:513 (finalScore against the substituted minimum)
+SINK: durable server/core/filters/signal_quality_evaluator.ts:513 (emitSqeShadow, only when finalScore is below the substituted minimum: the finalScore gate is retired to shadow at :503-509), otherwise decision server/core/filters/signal_quality_evaluator.ts:533 (regimeWeight against the substituted regimeWeightMin) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]; the earlier row named :513 as a decision
 R6: log server/core/filters/signal_quality_evaluator.ts:241
 EXCEPTION: no
 
@@ -312,7 +312,7 @@ EXCEPTION: no
 items: 18
 LANDS: P: keeps deleteError and deleteSuccessful false, logs, continues (server/services/active-execution-engine.ts:6831-6833)
 SINK: contained (terminates at server/services/aj19b-lifecycle-diagnostic.ts:255: in-memory diagnostic list)
-R6: log server/services/active-execution-engine.ts:6833
+R6: log server/services/active-execution-engine.ts:6833 + counter server/services/aj19b-lifecycle-diagnostic.ts:255/:265 (only when the diagnostic is enabled; aligned to the confirmed R1 row) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
 EXCEPTION: no
 
 ## catch server/services/active-execution-engine.ts:6871
@@ -332,8 +332,8 @@ EXCEPTION: no
 ## catch server/services/active-execution-engine.ts:7336
 items: 3
 LANDS: R: notes the global cause, marks the pass fault-stopped and breaks (server/services/active-execution-engine.ts:7336-7339)
-SINK: decision server/services/active-execution-engine.ts:7486 (settlePromotionGlobalStreaks)
-R6: log server/services/active-execution-engine.ts:7034
+SINK: decision server/services/active-execution-engine.ts:7009 (streak, reached through settlePromotionGlobalStreaks at server/services/active-execution-engine.ts:7486), then durable write server/services/active-execution-engine.ts:7019 (aligned to the confirmed R1 row) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
+R6: log (server/services/active-execution-engine.ts:7039 first occurrence, server/services/active-execution-engine.ts:7487 summary) + counter (server/services/active-execution-engine.ts:7036) + row (server/services/active-execution-engine.ts:7019 alert after the streak) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
 EXCEPTION: no
 
 ## catch server/services/active-execution-engine.ts:7423
@@ -361,7 +361,7 @@ EXCEPTION: E2 server/services/active-execution-engine.ts:7421
 items: 1
 LANDS: R: returns {opened:false, stage OTHER, promoted_signal_exception} (server/services/active-execution-engine.ts:7599-7605)
 SINK: decision server/services/active-execution-engine.ts:7422 (classifyOpenOutcome)
-R6: row server/services/active-execution-engine.ts:7437
+R6: row server/services/active-execution-engine.ts:7437 (recordPromotionAttemptRow) + log server/services/active-execution-engine.ts:7430 (finalize line with the verdict) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
 EXCEPTION: E4 server/services/active-execution-engine.ts:7605
 
 ## catch server/services/active-execution-engine.ts:7755
@@ -417,7 +417,7 @@ EXCEPTION: no
 items: 19
 LANDS: P: logs and continues (server/services/active-execution-engine.ts:8936-8937)
 SINK: contained (terminates at server/services/active-execution-engine.ts:8937: dropped)
-R6: log server/services/active-execution-engine.ts:8937
+R6: log server/services/active-execution-engine.ts:8937 + counter server/services/active-execution-engine.ts:8940 (recordOpenFailed DUP_POSITION, whose reason text says the orphaned record was deleted though the delete failed) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
 EXCEPTION: no
 
 ## catch server/services/active-execution-engine.ts:9005
@@ -445,7 +445,7 @@ EXCEPTION: no
 items: 19
 LANDS: P: MoneyHeldUnavailable warns and leaves portfolioValue null in the audit (server/services/active-execution-engine.ts:9135-9137) · T: other errors rethrow (server/services/active-execution-engine.ts:9136) to the post-open catch server/services/active-execution-engine.ts:9161
 SINK: durable server/services/active-execution-engine.ts:7437 (promotion attempt row carries the audit)
-R6: log server/services/active-execution-engine.ts:9137
+R6: log server/services/active-execution-engine.ts:9137 + row server/services/active-execution-engine.ts:7437 (promotion attempt row with portfolio value null) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
 EXCEPTION: E3 server/services/active-execution-engine.ts:9136
 
 ## catch server/services/active-execution-engine.ts:9161
@@ -528,8 +528,8 @@ EXCEPTION: no
 ## catch server/services/rtb-retirement-ask.ts:88
 items: 2
 LANDS: R: returns {ok:false, reason read_error} (server/services/rtb-retirement-ask.ts:88-90)
-SINK: decision server/core/rtb/rtb-price-retirement.ts:56
-R6: nothing server/services/rtb-retirement-ask.ts:88; log server/services/rtb-refresh-service.ts:549
+SINK: refresh path: decision server/core/rtb/rtb-price-retirement.ts:56 (decideRetirement, called at server/core/rtb/ready_to_buy_service.ts:1191) · birth path: decision server/services/signal-orchestrator.ts:401 (a.ok, inside _birthPriced) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
+R6: counter server/core/rtb/ready_to_buy_service.ts:1193 (_tallyPriceOutcome on the refresh path) + log server/services/rtb-refresh-service.ts:549; nothing at the handler [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
 EXCEPTION: no
 
 ## catch server/services/signal-orchestrator.ts:1138
@@ -620,7 +620,7 @@ EXCEPTION: E2 server/services/signal-orchestrator.ts:3147; E4 server/services/si
 items: 2
 LANDS: R: returns {ok:false, code GUARDRAIL_READ_FAIL} (server/services/trade-safety.ts:333-344)
 SINK: decision server/services/trade-safety.ts:938 (cooldown check refusal)
-R6: log server/services/trade-safety.ts:339 + log server/services/trade-safety.ts:939
+R6: log server/services/trade-safety.ts:339 + log server/services/trade-safety.ts:939 + counter server/services/trade-safety.ts:940 (recordBlock → rtbMetricsService.recordBlock, :910) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
 EXCEPTION: no
 
 ## finally of try server/core/rtb/ready_to_buy_service.ts:1858, then boundary promoteSignal @ server/core/rtb/ready_to_buy_service.ts:1844
