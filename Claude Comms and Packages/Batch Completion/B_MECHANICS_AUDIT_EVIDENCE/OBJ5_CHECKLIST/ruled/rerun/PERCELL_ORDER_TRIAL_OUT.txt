@@ -1,6 +1,5 @@
-FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A4: per-cell F4 hole cites fx5-scanner.ts:1520, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A5: per-cell F4 hole cites fx5-scanner.ts:1522, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C01_FILLED.md C2.1#1 server/services/signal-orchestrator.ts:2335 A2: per-cell F14 (read throws) not-reached cut signal-orchestrator.ts:2777 out of order: F14 entry :2334 read :2447
+FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A4: per-cell F4 hole cites server/services/fx5-scanner.ts:1520, not on the PATH, the site, or a taken exit
+FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A5: per-cell F4 hole cites server/services/fx5-scanner.ts:1522, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C01_FILLED.md C2.1#2 server/services/signal-orchestrator.ts:2858 A4: per-cell F4 not-reached cut signal-orchestrator.ts:2942 out of order: F4 has no PATH line in signal-orchestrator.ts
 FAIL PATH_CARDS_C01_FILLED.md C2.1#2 server/services/signal-orchestrator.ts:2858 A5: per-cell F3 not-reached cut signal-orchestrator.ts:2944 out of order: F3 has no PATH line in signal-orchestrator.ts
 FAIL PATH_CARDS_C01_FILLED.md C2.1#2 server/services/signal-orchestrator.ts:2858 A6: per-cell F3 not-reached cut signal-orchestrator.ts:2944 out of order: F3 has no PATH line in signal-orchestrator.ts
@@ -33,11 +32,9 @@ FAIL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:1
 FAIL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A4: per-cell F5 not-reached cut active-position-sizing.ts:202 out of order: F5 entry :226 read :203
 FAIL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A6: per-cell F4 not-reached cut active-position-sizing.ts:208 out of order: F4 entry :226 read :209
 FAIL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A6: per-cell F5 not-reached cut active-position-sizing.ts:208 out of order: F5 entry :226 read :209
-FAIL PATH_CARDS_C02_FILLED.md C3.9#1 server/services/signal-orchestrator.ts:1122 A1: per-cell F10 not-reached cut signal-orchestrator.ts:1138 out of order: F10 entry :1138 read :1137
+FAIL PATH_CARDS_C02_FILLED.md C3.9#1 server/services/signal-orchestrator.ts:1122 A1: per-cell F10 not-reached cut signal-orchestrator.ts:1132 out of order: F10 entry :1138 read :1137
 FAIL PATH_CARDS_C03_FILLED.md C4.5#2 server/core/filters/signal_quality_evaluator.ts:203 A2: per-cell F5 not-reached cut signal_quality_evaluator.ts:205 out of order: F5 entry :233 read :226
 FAIL PATH_CARDS_C03_FILLED.md C4.5#2 server/core/filters/signal_quality_evaluator.ts:203 A2: per-cell F4 not-reached cut signal_quality_evaluator.ts:205 out of order: F4 entry :234 read :226
-FAIL PATH_CARDS_C03_FILLED.md C4.5#2 server/core/filters/signal_quality_evaluator.ts:203 A3: per-cell F5 not-reached cut signal_quality_evaluator.ts:240 out of order: F5 entry :233 read :236
-FAIL PATH_CARDS_C03_FILLED.md C4.5#2 server/core/filters/signal_quality_evaluator.ts:203 A4: per-cell F5 not-reached cut signal_quality_evaluator.ts:240 out of order: F5 entry :233 read :237
 FAIL PATH_CARDS_C04_FILLED.md C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891 A2: per-cell F6 not-reached cut ready_to_buy_service.ts:1904 out of order: F6 entry :1928 read :1905
 FAIL PATH_CARDS_C04_FILLED.md C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891 A2: per-cell F5 raw absence cites ready_to_buy_service.ts:1905, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C04_FILLED.md C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891 A2: per-cell F8 not-reached cut ready_to_buy_service.ts:1904 out of order: F8 entry :1907 read :1905
@@ -80,7 +77,6 @@ FAIL PATH_CARDS_C07_FILLED.md X2.3#1 server/services/market-context-engine.ts:13
 FAIL PATH_CARDS_C07_FILLED.md X2.3#1 server/services/market-context-engine.ts:1351 A2: per-cell F1 not-reached cut market-context-engine.ts:1351 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C07_FILLED.md X2.3#1 server/services/market-context-engine.ts:1351 A3: per-cell F1 not-reached cut market-context-engine.ts:1351 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C07_FILLED.md X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577 A1: per-cell F18 typed negative cites eval-cycle.ts:591, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C08_FILLED.md X4.8#1 server/services/active-execution-engine.ts:3635 A1: per-cell F3 not-reached cut server/services/active-execution-engine.ts:3785 out of order: F3 entry :3676 read :3779
 FAIL PATH_CARDS_C08_FILLED.md X4.8#1 server/services/active-execution-engine.ts:3635 A6: per-cell F2 hole cites active-execution-engine.ts:3779, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C08_FILLED.md X4.8#1 server/services/active-execution-engine.ts:3635 A6: per-cell F3 hole cites active-execution-engine.ts:3788, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C08_FILLED.md X4.8#1 server/services/active-execution-engine.ts:3635 A6: per-cell F4 hole cites active-execution-engine.ts:3881, not on the PATH, the site, or a taken exit
@@ -490,5 +486,5 @@ PRESITE PATH_CARDS_C01_FILLED.md C2.8#1 server/services/market-context-engine.ts
 PRESITE PATH_CARDS_C06_FILLED.md C10.3#2 server/services/active-execution-engine.ts:6140 · PS [snapshot null; bids empty] · guard server/services/active-execution-engine.ts:6094 · exit server/services/active-execution-engine.ts:6102 via server/services/execution/order-placer.ts:146 · INFERRED (predicate names none of ['_closeSnap', 'bids', 'rawExitFill']; guard depth 6 deeper than site depth 4; the refusal is implemented in the callee server/services/execution/order-placer.ts:146)
 PRESITE PATH_CARDS_C06_FILLED.md C10.3#3 server/services/active-execution-engine.ts:6146 · PS [snapshot null; bids empty] · guard server/services/active-execution-engine.ts:6094 · exit server/services/active-execution-engine.ts:6102 via server/services/execution/order-placer.ts:146 · INFERRED (predicate names none of ['_closeSnap', 'bids', 'rawExitFill']; the guard block is left at :6108 before the site; the refusal is implemented in the callee server/services/execution/order-placer.ts:146)
 NOTE pre-site cells: 3, VERIFIED 0, INFERRED 3 (R3: INFERRED is not stamped verified)
-cards 218 · exits 1666 (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures 169
+cards 218 · exits 1666 (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures 165
 CELL {'tested raw absence': 111, 'unaffected': 468, 'tested not reached': 1439, 'tested substituted value': 132, 'tested hole': 86, 'tested throw': 12, 'no form': 17, 'tested typed negative': 81, 'use rows (no read line)': 46}
