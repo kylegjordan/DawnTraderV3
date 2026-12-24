@@ -446,3 +446,55 @@ rider (1585546017468583978): a gate arm also counts `gate:legs_checked` and `gat
 mismatch key states how many legs and plants were compared, and is not the same bytes as a run that compared none; a
 non-gate arm carries neither. (The local `plant` in build_group is also the D3 guard and is M42's anchor: do not rename
 it.) `mutate_p7_controls.py`: 44/44 killed (manifest row 59).
+
+## 11. The staging `main()` — design r1 (Dec 24, before code; for Langston)
+
+Order agreed (Langston 1585561471398584392): written offline on synthetic data; no staging run until P7a lands; one arm per
+process, serially. The new blob → receipt link that §8 lacked is now **measured**: the refactored module (blob
+`c8c7af52551ec9197ab3719740240d853e871e63`, topic `b133abbaa`) ran on staging Dec 24 07:34:39Z on the 18 hash-checked
+inputs, rc 0, `p6b_trades.csv` sha256 `4260ea3f…aff`, `EXPECT mismatches: 0`, summary differing from the 07:17Z re-proof
+only on line 2 (new blob) and the times (1585561550654013512). The blob is the binding identity and is not cited for a
+P7b result until it is reachable from the graded ref (PM places it after the release window, with #707).
+
+**What the reading turned up, which the design has to answer:**
+1. **`p6b_price.main()` loads bars for the 989 signal keys only** (`need_bars = {(tbl, sym, d0) for t in trades}`, and
+   rows outside it are skipped). The controls and the placebo comparator walk the **no-break** mornings, which are not
+   in that set. So `main()` cannot take its bars from the P6b module: it needs a second bar pass over every frozen
+   discovery product-day.
+2. **P6b's rung-2 coverage includes the 1.0 bps residual gate** (`make_row`: covered = entry and exit covered AND
+   `resid_gate == 'pass'`), per (snap, sym) and per residual kind (`ownfit` for the primary offset, `class` for xStock
+   perp's -10 s sensitivity). The injected `fill` has no such gate today.
+
+**The design:**
+- **(a) P6b in-process, exactly as Langston conditioned.** `main()` imports the refactored module once and calls its
+  `main(argv)` with the receipt's 18 inputs and a fresh `--out-dir`. On `SystemExit`: re-raise every non-zero code (3 is
+  the EXPECT gate). On 0 it still proceeds only if the module's own `MISMATCH` list is empty AND the fresh
+  `p6b_trades.csv` hashes `4260ea3f…aff`. **The object `lookup` closes over is that module instance's globals after
+  `main` returned** (`Z`, `S`, `merged`, `spans`, `MED_G`, `MED_S`, `SNAP_GROUP`, `resid`): the in-memory surface the
+  EXPECT checks ran against, never a reload from the out-dir. The receipt prints the module's blob beside the trades sha.
+- **(b) The second bar pass.** The same bar files P6b reads, the same parse, the same exchange check, first copy kept and
+  conflicts counted, keyed to every frozen discovery product-day (rerun2 rows dated <= 2026-12-02, bar basis not in
+  `unverified-legacy`/`gate-deployed-unrecorded`, §0). **Positive control:** for every one of the 989 keys, this pass's
+  bars must equal the P6b module's `bars[key]` exactly; any difference refuses the run.
+- **(c) `fill(key, instant, side)` = P6b's `lookup(key, instant, off)`** with the arm's offset bound in (xStock perp:
+  `XPERP[sym]` primary or `XPERP_CLASS` sensitivity; others `OFFSET[snap]`): covered gives ask for an entry and bid for
+  an exit; anything else is None (uncovered, never 0), with the lookup status censused (`fill:outside_extraction`,
+  `fill:uncovered`). **Proposed: the residual gate applies as in `make_row`** (residual kind follows the offset arm);
+  a gate fail is None and censused (`fill:resid_gate`). That makes P7b's rung 2 the same definition of "covered" as
+  P6b's. Rider (b) still holds: the gate binds nothing today, and its zero is not proof.
+- **(d) One arm per process.** Arguments name the group, the instant arm (`end_of_minute`, `assumed 904.5`, `assumed
+  986`) and the offset arm. MEASURED needs a `visible_by` built from P6b's revision objects (`FIRST_VIS`); it comes in a
+  later round and refuses until then (it is xStock spot only, and diagnostic).
+- **(e) The receipt** carries the module blob and trades sha; the group, the instant arm and the offset arm; the census
+  (including the bar-pass control and every fill status); MemAvailable at start beside maxRSS; the run's call count (1);
+  and its database use stated from the import set (no driver, socket, subprocess or urllib), not from rusage.
+- **(f) The P7a quotes are not wired.** With today's merged file, every no-event leg is `outside_extraction` by
+  construction (the file is cut to signal mornings), which is why there is no staging run. How the P7a quotes join the
+  lookup surface is decided when their format exists.
+
+**Tests planned, offline:** a synthetic module standing in for P6b that exits 0, 3 and 0-with-a-wrong-sha (each must
+behave as (a)); a bar file where one of the 989 keys differs (the control must refuse); the fill's status census and
+the residual gate on a fixture; and one end-to-end run per instant arm on synthetic data. Mutants for each.
+
+**Ruling wanted:** (i) the residual gate inside `fill` (proposed yes); (ii) the bar-pass control as the identity proof
+for the second pass; (iii) MEASURED deferred to a later round.
