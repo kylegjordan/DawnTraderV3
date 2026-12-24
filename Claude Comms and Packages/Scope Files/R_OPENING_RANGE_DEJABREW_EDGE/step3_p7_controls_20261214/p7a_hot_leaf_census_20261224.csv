@@ -1,0 +1,39 @@
+# P7a frozen hot-leaf census, read 2026-12-24 09:50Z on staging (read-only transaction, 5 s statement timeout).
+# exists_now=f: the leaf is no longer a hot partition (tiered to warm by hot retention; a move, not a delete).
+# 28 leaves: 10 tiered (crypto_perp + xstock_spot, Nov 17-20 and 23), 18 still attached.
+leaf,exists_now,attached_to,bound
+crypto_perp_ticker_snap_2026_11_17,f,,
+crypto_perp_ticker_snap_2026_11_18,f,,
+crypto_perp_ticker_snap_2026_11_19,f,,
+crypto_perp_ticker_snap_2026_11_20,f,,
+crypto_perp_ticker_snap_2026_11_23,f,,
+crypto_perp_ticker_snap_2026_11_24,t,crypto_perp_ticker_snap,FOR VALUES FROM ('2026-11-24 00:00:00+00') TO ('2026-11-25 00:00:00+00')
+crypto_perp_ticker_snap_2026_11_25,t,crypto_perp_ticker_snap,FOR VALUES FROM ('2026-11-25 00:00:00+00') TO ('2026-11-26 00:00:00+00')
+crypto_perp_ticker_snap_2026_11_27,t,crypto_perp_ticker_snap,FOR VALUES FROM ('2026-11-27 00:00:00+00') TO ('2026-11-28 00:00:00+00')
+crypto_perp_ticker_snap_2026_11_30,t,crypto_perp_ticker_snap,FOR VALUES FROM ('2026-11-30 00:00:00+00') TO ('2026-12-01 00:00:00+00')
+crypto_perp_ticker_snap_2026_12_01,t,crypto_perp_ticker_snap,FOR VALUES FROM ('2026-12-01 00:00:00+00') TO ('2026-12-02 00:00:00+00')
+crypto_perp_ticker_snap_2026_12_02,t,crypto_perp_ticker_snap,FOR VALUES FROM ('2026-12-02 00:00:00+00') TO ('2026-12-03 00:00:00+00')
+crypto_spot_ticker_snap_2026_11,t,crypto_spot_ticker_snap,FOR VALUES FROM ('2026-11-01 00:00:00+00') TO ('2026-12-01 00:00:00+00')
+crypto_spot_ticker_snap_2026_12_01,t,crypto_spot_ticker_snap,FOR VALUES FROM ('2026-12-01 00:00:00+00') TO ('2026-12-02 00:00:00+00')
+crypto_spot_ticker_snap_2026_12_02,t,crypto_spot_ticker_snap,FOR VALUES FROM ('2026-12-02 00:00:00+00') TO ('2026-12-03 00:00:00+00')
+xstock_perp_ticker_snap_2026_11,t,xstock_perp_ticker_snap,FOR VALUES FROM ('2026-11-01 00:00:00+00') TO ('2026-12-01 00:00:00+00')
+xstock_perp_ticker_snap_2026_12_01,t,xstock_perp_ticker_snap,FOR VALUES FROM ('2026-12-01 00:00:00+00') TO ('2026-12-02 00:00:00+00')
+xstock_perp_ticker_snap_2026_12_02,t,xstock_perp_ticker_snap,FOR VALUES FROM ('2026-12-02 00:00:00+00') TO ('2026-12-03 00:00:00+00')
+xstock_spot_ticker_snap_2026_11_17,f,,
+xstock_spot_ticker_snap_2026_11_18,f,,
+xstock_spot_ticker_snap_2026_11_19,f,,
+xstock_spot_ticker_snap_2026_11_20,f,,
+xstock_spot_ticker_snap_2026_11_23,f,,
+xstock_spot_ticker_snap_2026_11_24,t,xstock_spot_ticker_snap,FOR VALUES FROM ('2026-11-24 00:00:00+00') TO ('2026-11-25 00:00:00+00')
+xstock_spot_ticker_snap_2026_11_25,t,xstock_spot_ticker_snap,FOR VALUES FROM ('2026-11-25 00:00:00+00') TO ('2026-11-26 00:00:00+00')
+xstock_spot_ticker_snap_2026_11_27,t,xstock_spot_ticker_snap,FOR VALUES FROM ('2026-11-27 00:00:00+00') TO ('2026-11-28 00:00:00+00')
+xstock_spot_ticker_snap_2026_11_30,t,xstock_spot_ticker_snap,FOR VALUES FROM ('2026-11-30 00:00:00+00') TO ('2026-12-01 00:00:00+00')
+xstock_spot_ticker_snap_2026_12_01,t,xstock_spot_ticker_snap,FOR VALUES FROM ('2026-12-01 00:00:00+00') TO ('2026-12-02 00:00:00+00')
+xstock_spot_ticker_snap_2026_12_02,t,xstock_spot_ticker_snap,FOR VALUES FROM ('2026-12-02 00:00:00+00') TO ('2026-12-03 00:00:00+00')
+
+# hot_retention_days at the same read:
+constant_name,exchange,asset_class,value,updated_at
+crypto_perp_ticker_snap.hot_retention_days,*,*,30,2026-08-18 23:52:30.763323+00
+crypto_spot_ticker_snap.hot_retention_days,*,*,30,2026-11-10 07:47:51.217656+00
+xstock_perp_ticker_snap.hot_retention_days,*,*,30,2026-11-10 07:47:51.217656+00
+xstock_spot_ticker_snap.hot_retention_days,*,*,30,2026-06-01 06:53:03.748256+00

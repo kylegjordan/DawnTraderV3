@@ -22,6 +22,15 @@ MUTANTS = [
     ("M7 parameter validation dropped", "        if type(value) is not int or value <= 0:", "        if False:"),
     ("M8 fetch byte cap passed wrong", "        fetch(spec, dest, compressed, deadline_s)",
      "        fetch(spec, dest, compressed + 1, deadline_s)"),
+    # capped_fetch (Langston 1585598727895122033 condition (1)):
+    ("M9 byte cap not enforced on the stream", "                    if got > max_bytes:", "                    if False:"),
+    ("M10 read size not bounded by the remaining cap", "                        block = body.read(min(chunk, max_bytes + 1 - got))",
+     "                        block = body.read(chunk)"),
+    ("M11 deadline not checked", "                    if clock() - start >= deadline_s:", "                    if False:"),
+    ("M12 stalled read not refused", "                    except TimeoutError as e:", "                    except ZeroDivisionError as e:"),
+    ("M13 opener timeout may exceed the deadline", "        body = open_body(spec, timeout=min(read_timeout_s, deadline_s))",
+     "        body = open_body(spec, timeout=read_timeout_s)"),
+    ("M14 body left open", "            body.close()", "            pass"),
 ]
 
 

@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from p7a_one_object import Refused, run_one
+from p7a_one_object import Refused, capped_fetch, run_one
 
 BIG = 10 ** 12
 
@@ -20,7 +20,9 @@ def quote(instant, symbol="PF_XBTUSD"):
                            bid=10, ask=11, bid_qty=1, ask_qty=2, last=10.5))
 
 
-class OneObjectTest(unittest.TestCase):
+class Fixture(unittest.TestCase):
+    """The pinned object, its spec and the run_one call; no tests of its own."""
+
     def setUp(self):
         scratch = TemporaryDirectory(prefix="p7a-one-")
         self.addCleanup(scratch.cleanup)
@@ -56,6 +58,8 @@ class OneObjectTest(unittest.TestCase):
     def leftovers(self):
         return sorted(p.name for p in self.output.iterdir())
 
+
+class OneObjectTest(Fixture):
     def test_absent_fetches_once_then_repeat_fetches_zero(self):
         receipt = self.run_(self.fetch_bytes(self.data))
         self.assertEqual((receipt["result"], receipt["fetches"]), ("published", 1))
@@ -112,6 +116,95 @@ class OneObjectTest(unittest.TestCase):
         for kwargs in (dict(reserve=0), dict(bound=-1), dict(reserve=1.5)):
             with self.assertRaisesRegex(Refused, "positive integer"):
                 self.run_(self.never, **kwargs)
+
+
+class Body:
+    """A stand-in HTTP body. `script` yields one item per read: bytes, or an exception to raise. `consumed` counts
+    every byte handed out, so a test can prove the cap stopped the READ, not just the write."""
+    def __init__(self, script, clock=None, step=0.0):
+        self.script, self.consumed, self.closed, self.sizes = iter(script), 0, False, []
+        self.clock, self.step, self.pending = clock, step, b""
+
+    def read(self, n):
+        """Like a socket read: returns at most n bytes, keeping any remainder of the current item for the next read."""
+        self.sizes.append(n)
+        if self.clock is not None:
+            self.clock[0] += self.step
+        if not self.pending:
+            item = next(self.script, b"")
+            if isinstance(item, BaseException):
+                raise item
+            self.pending = item
+        out, self.pending = self.pending[:n], self.pending[n:]
+        self.consumed += len(out)
+        return out
+
+    def close(self):
+        self.closed = True
+
+
+def endless(block):
+    while True:
+        yield block
+
+
+class CappedFetchTest(Fixture):
+    """Langston 1585598727895122033 condition (1): the adapter counts bytes off the stream and stops at the cap,
+    with an oversized-body control and a stalled-body control against the deadline."""
+
+    def opener(self, body, seen=None):
+        def open_body(spec, timeout):
+            if seen is not None:
+                seen.append(timeout)
+            return body
+        return open_body
+
+    def test_exact_body_publishes_through_run_one(self):
+        body, seen = Body([self.data[:7], self.data[7:]]), []
+        receipt = self.run_(capped_fetch(self.opener(body, seen), read_timeout_s=30, chunk=4))
+        self.assertEqual((receipt["result"], receipt["fetches"]), ("published", 1))
+        self.assertTrue(body.closed)
+        self.assertEqual(seen, [30])
+        self.assertTrue(all(0 < n <= 4 for n in body.sizes), body.sizes)
+
+    def test_oversized_endless_body_stops_at_cap_plus_one(self):
+        # 7-byte socket reads against an 8-byte chunk: only a read size bounded by the remaining cap lands exactly on
+        # cap + 1 (an unbounded read overshoots to the next multiple of 7).
+        self.assertNotEqual((len(self.data) + 1) % 7, 0)
+        body = Body(endless(b"x" * 7))
+        with self.assertRaisesRegex(Refused, "cap"):
+            self.run_(capped_fetch(self.opener(body), chunk=8))
+        self.assertEqual(body.consumed, len(self.data) + 1)
+        self.assertTrue(body.closed)
+        self.assertEqual(self.leftovers(), [])
+
+    def test_body_one_byte_long_refused_at_cap(self):
+        body = Body([self.data + b"y"])
+        with self.assertRaisesRegex(Refused, "cap"):
+            self.run_(capped_fetch(self.opener(body), chunk=1 << 20))
+        self.assertEqual(body.consumed, len(self.data) + 1)
+        self.assertEqual(self.leftovers(), [])
+
+    def test_stalled_read_refused_and_scratch_removed(self):
+        body = Body([self.data[:5], TimeoutError("timed out")])
+        with self.assertRaisesRegex(Refused, "stalled"):
+            self.run_(capped_fetch(self.opener(body), chunk=5))
+        self.assertTrue(body.closed)
+        self.assertEqual(self.leftovers(), [])
+
+    def test_trickling_body_refused_at_deadline(self):
+        clock = [0.0]
+        body = Body(endless(b"z"), clock=clock, step=25.0)   # each read takes 25 s of the 60 s deadline
+        with self.assertRaisesRegex(Refused, "deadline"):
+            self.run_(capped_fetch(self.opener(body), chunk=1, clock=lambda: clock[0]))
+        self.assertLessEqual(body.consumed, 3)
+        self.assertTrue(body.closed)
+        self.assertEqual(self.leftovers(), [])
+
+    def test_opener_timeout_never_exceeds_deadline(self):
+        seen = []
+        self.run_(capped_fetch(self.opener(Body([self.data]), seen), read_timeout_s=600))
+        self.assertEqual(seen, [60])
 
 
 if __name__ == "__main__":

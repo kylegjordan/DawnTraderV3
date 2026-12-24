@@ -553,13 +553,13 @@ its docstring (dropping the key-SET compare alone: every set difference is also 
 **Still not wired (unchanged from §11 (f)):** the P7a quotes. With today's merged file every no-event leg is
 `outside_extraction` by construction, so a staging run now would only re-prove the rule side. No staging slot is asked.
 
-## 13. P7a route substitution: ten hot leaves aged out (Dec 24, for review before any acquisition)
+## 13. P7a route substitution: ten hot leaves tiered to warm (Dec 24, for review before any acquisition)
 
 **Why this section exists.** `P7A_EXTRACTION_PLAN.md:8` says a changed route goes back to review. A catalog-only read at
-09:50Z (read-only transaction, 5 s statement timeout) found 10 of the 28 frozen hot leaves gone: `crypto_perp_ticker_snap`
+09:50Z (read-only transaction, 5 s statement timeout) found 10 of the 28 frozen hot leaves no longer hot (tiered to warm): `crypto_perp_ticker_snap`
 and `xstock_spot_ticker_snap`, Nov 17, 18, 19, 20 and 23. The other 18 are attached with their expected bounds.
-`hot_retention_days` is 30 on all four tables, so the remaining daily leaves keep aging out, and every one is gone by
-about Jan 1.
+`hot_retention_days` is 30 on all four tables, so the remaining daily leaves keep tiering to warm, and every one has moved by
+about Jan 1. Hot retention moves a leaf to the archive; it does not delete it.
 
 **The read that names the replacements.** The reviewed metadata SQL in §7 (3,529 LF bytes, SHA-256
 `20ce7d882817736b31e7c8682f5a596a89bb80aa98a4694d8d6920e14a1ea861`, byte-identical to the Dec 17 run) ran once
@@ -579,7 +579,7 @@ route plan. Result against the frozen plan:
 - unverified archive 1,307 unchanged;
 - unresolved 12 unchanged;
 - the window set is identical (2,333).
-Exactly 47 windows changed route, each from one aged-out leaf to the same-date archive label: crypto perp 2 per day x 5,
+Exactly 47 windows changed route, each from one tiered leaf to the same-date archive label: crypto perp 2 per day x 5,
 and xStock spot 7, 7, 7, 8, 8. No other window moved, and no window gained a competing or partial source.
 `p7a_rerouted_20261224.csv` lists all 47 with the old leaf, the new label, checksum, size and row count.
 
@@ -589,3 +589,34 @@ and xStock spot 7, 7, 7, 8, 8. No other window moved, and no window gained a com
 2. Whether the route builder should take a fresh metadata pin and recount, or this substitution list, as its input.
 3. Given rolling aging, whether the 236 still-hot windows are routed to the archive as they age, through this same
    substitution, rather than by a rushed database slot. PM: do not rush a slot; they stay readable from the archive.
+
+### 13.1 Langston's rulings (Dec 24)
+
+**Gate (a), `1585598727895122033`.** The provider-version clause is discharged for the one September 1 object: for an
+object already in the bucket it could only be satisfied by reading the bytes it forbids, and the manifest SHA-256, checked
+in full by `extract` before publish, is the stronger identity evidence. The byte cap is NOT discharged and blocks the
+operating slot. Recorded beside plan `:53`, `:57` and `:82`. No custodian ask goes to OLD. The cap is now implemented
+as `capped_fetch` in `p7a_one_object.py`. It counts bytes off the stream and reads at most `max_bytes + 1`, with each
+read bounded by the remaining cap. It checks the deadline before every read. It gives the opener
+`min(read_timeout_s, deadline_s)` as its per-operation timeout and refuses a stalled read. It closes the body on every
+path, and `run_one`'s scratch directory removes the partial file. Controls in `test_p7a_one_object.py` (14 tests):
+- an exact body publishes through `run_one`;
+- an endless oversized body stops at exactly cap + 1 bytes consumed, using 7-byte reads against an 8-byte chunk so an
+  unbounded read would overshoot;
+- a body one byte long is refused;
+- a stalled read is refused;
+- a trickling body is refused at the deadline;
+- the opener timeout never exceeds the deadline.
+
+Mutants M9-M14 cover the cap check, the bounded read size, the deadline check, the stall refusal, the opener timeout and
+the close, and all 14 mutants (M1-M14) are killed. The network body opener is still not wired: locator privacy, custody,
+slot clearance and the reserve read stand.
+
+**Route half (b), same message.** This folds into row 19c's route half; it needs no new slot. Frozen leaf census:
+`p7a_hot_leaf_census_20261224.csv` (28 leaves: 10 tiered, 18 attached; `hot_retention_days` 30 on all four tables).
+Per-label basis of the 47 re-routed windows (`p7a_rerouted_20261224.csv`, column `provenance`): 47 of 47 count-matched
+(crypto perp 10, xStock spot 37), 0 unverified-legacy. So these ten leaves did not leave the provable class.
+Forward read, not a guarantee: in today's metadata (`p7a_metadata_20261224.txt`) every October and November archive
+object for the two daily tables is `source-count-matched`: crypto perp 54 of 54, xStock spot 54 of 54. The 177 of 275
+unprovable keys (`P6_RECEIPT.md:55`) are older labels. Each later substitution re-reads the basis per label before it
+is used, and a label that lands unverified changes what the study may claim for its windows.
