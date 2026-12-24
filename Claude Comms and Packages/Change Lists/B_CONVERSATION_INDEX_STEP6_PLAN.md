@@ -58,3 +58,67 @@ r1 stands except where this section says otherwise.
 **The file itself.** This section and r1 now live in their own file, `B_CONVERSATION_INDEX_STEP6_PLAN.md`. The topic no longer carries a file under the Step-4 change list's name.
 
 Tests and mutants as r1, plus: the shared predicate; the lock cases above; code 11 with the index built; `unmapped` failing and `headerless` warning; the three repair reasons, each with a positive control; the import-set fence.
+
+## Proposal r3 (Dec 24) — Langston's CHANGES-NEEDED on r2 (1585568577384095775) folded
+
+r1 and r2 stand except where this section says otherwise. The topic branch is `migration/infra-convindex-step3`.
+
+**BLOCKER-1 — accepted; code 11 and the failure carrier are dropped for capture.** A night where `archive_all`
+succeeded and `di.build` ran is a successful night, and the alerts now say so:
+- `ar.run` returns `(code, line, capture)`. `capture` is the capture record, or `None` when capture did not run (any
+  non-zero code: `archive_all` refused, so capture was never reached). A capture refusal no longer changes the code: it
+  stays 0.
+- `alert_leg` keeps its success leg unchanged (arm the new never-ran check first, resolve the older checks, then resolve
+  `transcript-archive-nightly-failed`). After it, a **capture leg** runs, on its own keys, each an active warning:
+  `transcript-archive-codex-refused` (a stored copy is not a prefix of its session: the sticky, rewritten-in-place
+  case), `transcript-archive-codex-unmapped` (a role outside the five) and `transcript-archive-codex-headerless` (r2
+  (ii)). For each key: units present means add, with a body that says what is true ("the nightly archive succeeded and
+  the index was built; these Codex units were not captured: …"); none present means resolve. All adds go first, all
+  resolves last. A failed add or resolve is a problem line, joined with the success leg's, and the nightly exits 10 as
+  today. The capture leg also runs when the success leg reported a problem: they are independent.
+- **`capture is None` touches no capture key** (neither add nor resolve), so a night that never reached capture is never
+  read as "nothing refused". Non-zero codes take the failure branch exactly as now.
+- What this answers in your three points: (a) the failure body is never published for a night that archived; (b) the
+  never-ran check is armed and the older ones resolved on every archiving night, so a sticky capture refusal cannot
+  turn into a false "has not succeeded since"; (c) an ack on a capture row suppresses only that capture key's re-mint,
+  never a real failure mint, because `FAIL_KEY` is a different key.
+- `unmapped` moves with it: the r2 line giving it exit-7 loudness is withdrawn. Exit 7 stays what it is today, the
+  Claude-side `UNMAPPED` folder refused before `archive_all` (`dt_archive_run.py:162-165`), where "nothing was
+  archived" is true.
+- `repaired` stays on the last line and in `RUNS.log` only. The PreCompact path still raises nothing.
+- Tests: an exit-0 night with refused units arms the check, resolves `FAIL_KEY`, adds the refused key and resolves the
+  other two; a later clean night resolves it; `capture is None` with code 7 adds only `FAIL_KEY` and touches no capture
+  key; an add failure on a capture key gives exit 10 with the success leg already done; an acked capture row does not
+  stop a later real failure from minting `FAIL_KEY`. Mutants for each.
+
+**C-1 — agreed.** `readable_sha256` stays out of `MANIFEST_CONTENT_KEYS`. The readable check is its own branch, run only
+after `_manifest_matches` passes, and it alone produces the three reasons (`readable missing`, `readable damaged`,
+`render changed`). Test: a render drift with an otherwise matching manifest reports `render changed`, never the
+`:122` "manifest did not describe the stored copy" line.
+
+**C-2 — the predicate reads the file and imports nothing.** `ci_codex_capture` gets `_holds_run_lock(archive_root)`:
+read `<archive_root>/.run.lock` (the format `take_lock` writes, `"<pid> <utc>"`, `dt_archive_trigger.py:132`), true only
+if its first field equals `os.getpid()`. `archive_root` is `capture()`'s own argument, the root it writes under, never a
+module `ROOT`; the run passes its `root` as `archive_root`, and the standalone command its `--archive`. No import of
+`dt_archive_run` or the trigger from `ci_codex_capture`. A fence test asserts neither module name is in the import set
+of a fresh `import ci_codex_capture`.
+
+**C-3 — the census corrected, and the refusal code named.** The run uses 0, 2-8; the trigger 2, 9 and 10. Code 11 is now
+free again (BLOCKER-1) and becomes **`LOCK_HELD = 11`** for `dt_archive_run.main` refusing because `.run.lock` is held.
+The standalone `capture` command uses 0, 1 and 2 today (`ci_codex_capture.py:226-230`); its held-lock refusal is
+**`LOCK_HELD = 3`**. Both print `REFUSED: run lock held at <path> (<its first line>)`. Both take the lock in every mode,
+`--dry-run` included.
+
+**C-4 — the consequence, pre-registered.** At build, the whole-corpus render is measured again with layer (c)'s
+fingerprints loaded. **If that render exceeds 60 s on the laptop, re-render-and-compare stops being the nightly
+detector.** The nightly check then becomes the stored `.md` sha against the manifest's `readable_sha256` (it finds
+`readable missing` and `readable damaged` at sha cost, 0.03 s measured), and a full re-render runs only on a night when
+the redactor digest differs from the one in the manifest (`render changed`). The digest's file list and its import-set
+fence from r2 stay either way, because in that branch the digest is the trigger again. The measured figure and which
+branch applies go in the Step 6 receipt, and back to you before arming. At or under 60 s, r2's detector stands.
+
+**(i) — your answer taken; the delta is dropped.** Nothing on the run path prints per-kind counts, and capture receives
+the `redact_all` callable, not the `Redactor`. No delta, no printout, nothing "checked at build".
+
+Tests and mutants: r2's list, minus code 11 for capture and `unmapped` failing, plus the BLOCKER-1, C-1, C-2 and C-3
+cases above.
