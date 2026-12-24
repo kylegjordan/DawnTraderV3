@@ -345,6 +345,293 @@ def throws_stated(loc, arr, arm, path):
     return bool(said) and bool(CALL.search(stmt_at(loc)))
 
 
+# NOT-REACHED MECHANISM (Langston 1585702570410770566 taxonomy, rulings 1585706258206433393 R1-R3). Replaces leaves() as
+# the test for a not-reached cut, which passed nearly any line of TypeScript and treated catch, else and case as exits.
+# A cut passes only as one of five mechanisms, read at the pin:
+#   terminator      the cited statement starts with return/throw/continue/break
+#   guard-arm       the cited line heads a test whose own arm holds a terminator at the arm's top level (R1: the guard
+#                   line is the anchor; the one-line form `if (x) return;` counts)
+#   not-entered     the cited line heads a construct (if/else chain, loop, switch, case, catch) and the read sits
+#                   inside it, in the same file
+#   call-throw      the cited statement is a call the card says throws, and the callee resolves at the pin to a body
+#                   that holds a throw (R2: resolved once per callee in CALLEE_THROWS); an unresolved callee is a
+#                   HYPOTHESIS, counted and warned, never a cut
+#   same-line       the cited line is the read's own line and short-circuits (?, &&, ||, ??) (R3: its own sub-form)
+#   off-path        the cited line is the read's own line and sits in a function other than the card's (the card's
+#                   path never enters it; a class field initialiser or another method) - not in the taxonomy yet
+#   other-function  the read sits in a function other than the cut's: whether the cut stops the call that reaches
+#                   the read is a call-graph claim this lexical test cannot check, so it is counted and listed
+#                   (OTHERFN), never passed silently - not in the taxonomy yet
+# Two shapes extend these: a one-line `try { ... } catch { return ...; }` counts as guard-arm (the catch arm leaves),
+# and a ternary whose arm holds the read counts as not-entered. A one-line arm is split into its top-level
+# statements, so a terminator nested in an inner `if` on the same line does not count.
+# Any throw-based cut (a throw terminator, a guard arm whose terminator is a throw, a call-throw) must also survive the
+# interposition test: walking out from the throw, the first try that does not also enclose the read catches it, and the
+# cut fails if that catch's body does not leave at its top level (return/throw/continue/break) - control then reaches
+# a read placed in the catch or after the try. Depth is _ind (leading whitespace), the presite proxy, with its limits:
+# a tab-indented line in the span fails closed; promise .catch() handlers, finally blocks and a read in another file
+# than the throw are not seen (the last is counted as MECH_NOTES['interposition not checked: cross-file']).
+TERM_RE = re.compile(r'\s*(?:\}\s*)?(return|throw|continue|break)\b')
+HEAD_RE = re.compile(r'\s*(?:\}\s*)?(?:else\s+)?(if|else|for|while|switch|case|default|catch)\b')
+CHAIN_RE = re.compile(r'\s*\}\s*(else|catch|finally)\b')
+TOPEXIT_RE = re.compile(r'\s*(?:\}\s*)?(?:return|throw|continue|break)\b')
+MECH_NOTES = {}
+OTHERFN = []
+CROSSED = []  # every catch _caught_at walks into: (1-based catch line, what its arm does)
+CALLEE_THROWS = {}
+_FNINDEX = {}
+
+
+def _note(k):
+    MECH_NOTES[k] = MECH_NOTES.get(k, 0) + 1
+
+
+def _construct_end(src, k):
+    """0-based exclusive end of the construct headed at line k, an if/else or try/catch chain read as one construct."""
+    d = _ind(src[k])
+    j = k + 1
+    while j < len(src):
+        s = src[j]
+        if s.strip() and _ind(s) <= d:
+            if CHAIN_RE.match(s):
+                j += 1
+                continue
+            if re.match(r'\s*\}\s*$', s):
+                nxt = next((t for t in src[j + 1:j + 4] if t.strip()), '')
+                if _ind(nxt) == _ind(s) and re.match(r'\s*(else|catch|finally)\b', nxt):
+                    j += 1
+                    continue
+                return j + 1
+            return j
+        j += 1
+    return j
+
+
+def _arm(src, k):
+    """The first arm of the head at line k: the lines after it, deeper than it, up to the first line that is not."""
+    d, out = _ind(src[k]), []
+    for j in range(k + 1, len(src)):
+        if src[j].strip() and _ind(src[j]) <= d:
+            break
+        out.append(j)
+    return out
+
+
+def _top_stmts(s):
+    """The top-level statements of the first balanced {...} block in s, or None if it does not close on this line."""
+    i = s.find('{')
+    if i < 0:
+        return None
+    depth, cur, out = 0, '', []
+    for ch in s[i:]:
+        if ch in '({[':
+            depth += 1
+            if depth == 1:
+                continue
+        elif ch in ')}]':
+            depth -= 1
+            if depth == 0:
+                out.append(cur)
+                return [x.strip() for x in out if x.strip()]
+        if depth == 1 and ch == ';':
+            out.append(cur)
+            cur = ''
+        elif depth >= 1:
+            cur += ch
+    return None
+
+
+def _oneline_arm(line):
+    """For a head whose arm sits on its own line: the terminator word at the arm's top level, '' if the arm is on the
+    line and has none, None if the arm is not on this line. `if (a) { if (b) return; log(); }` gives '' (the nested
+    return is not top level); `if (a) { n++; continue; }` and `if (a) return;` give the word."""
+    s = STRIP_LIT.sub(' ', line.split('//')[0])
+    m = re.match(r'\s*(?:\}\s*)?(?:else\s+)?(if|for|while|switch|catch)\b\s*\(', s)
+    if m:
+        depth, j = 0, m.end() - 1
+        while j < len(s):
+            depth += {'(': 1, ')': -1}.get(s[j], 0)
+            if depth == 0:
+                break
+            j += 1
+        rest = s[j + 1:].strip()
+    else:
+        m = re.match(r'\s*(?:\}\s*)?else\b(?!\s+if\b)', s)
+        if not m:
+            return None
+        rest = s[m.end():].strip()
+    if not rest:
+        return None
+    if rest.startswith('{'):
+        st = _top_stmts(rest)
+        if st is None:
+            return None
+        hit = next((x for x in st if re.match(r'(return|throw|continue|break)\b', x)), None)
+        return re.match(r'\w+', hit).group(0) if hit else ''
+    w = re.match(r'(return|throw|continue|break)\b', rest)
+    return w.group(1) if w else ''
+
+
+def _arm_terminator(src, k):
+    """0-based line of a terminator at the top level of the head's own arm, or of the head itself for a one-line guard."""
+    one = _oneline_arm(src[k])
+    if one:
+        return k
+    if one == '':
+        return None
+    arm = [j for j in _arm(src, k) if src[j].strip() and not src[j].lstrip().startswith(('//', '*', '/*'))]
+    if not arm:
+        return None
+    top = min(_ind(src[j]) for j in arm)
+    return next((j for j in arm if _ind(src[j]) == top and TOPEXIT_RE.match(src[j])), None)
+
+
+def _caught_at(src, t, r):
+    """For a throw at 0-based line t and a read at 0-based line r in the same file: the 1-based line of the catch that
+    takes the throw and lets control reach the read, or None if no such catch (the cut holds)."""
+    d = _ind(src[t])
+    for j in range(t - 1, -1, -1):
+        s = src[j]
+        if not s.strip() or _ind(s) >= d:
+            continue
+        d = _ind(s)
+        if FNDEF.match(s) and FNDEF.match(s).group(1) not in NOTFN and s.rstrip().endswith('{'):
+            return None  # the throw leaves the function: nothing in this function can catch it
+        if not re.search(r'\btry\s*\{\s*$', s):
+            continue
+        c = next((q for q in range(t + 1, len(src)) if _ind(src[q]) == d and re.match(r'\s*\}\s*catch\b', src[q])), None)
+        if c is None:
+            continue  # try/finally: the throw goes on outward
+        if j < r < c:
+            continue  # the read is inside the same try, after the throw: skipped, try the next try out
+        body = [q for q in range(c + 1, len(src)) if src[q].strip()]
+        top = []
+        for q in body:
+            if _ind(src[q]) <= d:
+                break
+            top.append(q)
+        tind = min((_ind(src[q]) for q in top), default=None)
+        if top and c < r <= top[-1]:
+            CROSSED.append((c + 1, 'holds the read in its own arm'))
+            return c + 1  # the read sits inside this catch: the throw lands on it whatever the arm does after
+        leaves_top = any(_ind(src[q]) == tind and TOPEXIT_RE.match(src[q]) for q in top) if top else False
+        if leaves_top:
+            if any(_ind(src[q]) == tind and re.match(r'\s*throw\b', src[q]) for q in top):
+                CROSSED.append((c + 1, 'rethrows'))
+                t, d = c, _ind(src[c])  # re-thrown: carry on outward from the catch
+                continue
+            w = next(TOPEXIT_RE.match(src[q]).group(0).strip() for q in top if _ind(src[q]) == tind and TOPEXIT_RE.match(src[q]))
+            CROSSED.append((c + 1, 'leaves by ' + w))
+            _note('interposed catch crossed, its arm leaves (cut holds)')
+            return None
+        CROSSED.append((c + 1, 'falls through to the read'))
+        return c + 1
+    return None
+
+
+def _fn_index():
+    if not _FNINDEX:
+        import subprocess
+        files = [q for q in subprocess.run(['git', '-C', str(PIN), 'ls-files', '*.ts'], capture_output=True, text=True,
+                                           check=True).stdout.split()
+                 if q.startswith(('server/', 'shared/')) and '/__tests__/' not in q and not q.endswith(('.test.ts', '.spec.ts'))]
+        for q in files:
+            for i, l in enumerate((PIN / q).read_text(encoding='utf-8').split('\n')):
+                m = FNDEF.match(l)
+                if m and m.group(1) not in NOTFN and l.rstrip().endswith('{'):
+                    _FNINDEX.setdefault(m.group(1), []).append((q, i))
+                m = re.match(r'\s*(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\(.*=>\s*\{\s*$', l)
+                if m:
+                    _FNINDEX.setdefault(m.group(1), []).append((q, i))
+        _FNINDEX['__built__'] = [('', 0)]
+    return _FNINDEX
+
+
+def callee_throw(stmt):
+    """R2: resolve the last called name on the statement to one definition at the pin and look for a throw in its body.
+    Returns (callee, 'file:line' of the throw) or (callee, None) - None is a HYPOTHESIS, not a cut."""
+    names = [m.group(1) for m in re.finditer(r'([A-Za-z_$][\w$]*)\s*(?:<[^()]*>)?\s*\(', STRIP_LIT.sub(' ', stmt))
+             if m.group(1) not in NOTFN | {'Promise', 'Error', 'parseFloat', 'parseInt', 'Number', 'String', 'race', 'all'}]
+    if not names:
+        return None, None
+    callee = names[0]
+    if callee in CALLEE_THROWS:
+        return callee, CALLEE_THROWS[callee]
+    defs = _fn_index().get(callee, [])
+    hit = None
+    if len(defs) == 1:
+        q, i = defs[0]
+        src = (PIN / q).read_text(encoding='utf-8').split('\n')
+        for j in range(i + 1, _construct_end(src, i)):
+            if re.match(r'\s*throw\b', src[j]) and _caught_at(src, j, _construct_end(src, i)) is None:
+                hit = f'{q}:{j + 1}'
+                break
+    CALLEE_THROWS[callee] = hit
+    return callee, hit
+
+
+def nr_mech(cut, readloc, said_throw, card_fn=None):
+    """(mechanism, problem). mechanism is one of the five above, or None; problem is a FAIL reason or ''. A HYPOTHESIS
+    call-throw returns ('call-throw', '') and is counted in MECH_NOTES, not failed (Langston R2)."""
+    f, src = source(cut)
+    if src is None:
+        return None, f'{cut} does not resolve to one pin file'
+    k = int(cut.rsplit(':', 1)[1]) - 1
+    if not 0 <= k < len(src):
+        return None, f'{cut} is past the end of its file'
+    line = src[k]
+    same_file = readloc is not None and norm(readloc).rsplit(':', 1)[0] == norm(cut).rsplit(':', 1)[0]
+    r = int(readloc.rsplit(':', 1)[1]) - 1 if same_file else None
+    span = range(min(k, r if r is not None else k), max(k, r if r is not None else k) + 1)
+    if any(src[q].startswith('\t') for q in span):
+        return None, f'{cut}: a tab-indented line between cut and read (depth unreadable, fail closed)'
+
+    def throw_ok(t):
+        if r is None:
+            _note('interposition not checked: cross-file')
+            return ''
+        c = _caught_at(src, t, r)
+        return f'the throw at {norm(cut).rsplit(":", 1)[0]}:{t + 1} is caught at :{c} and control reaches the read' if c else ''
+
+    if r is not None and k > r and enclosing_fn(src, k + 1) == enclosing_fn(src, r + 1):
+        return None, f'{cut} comes after the read :{r + 1} in the same function'
+    if r is not None and r != k and enclosing_fn(src, k + 1) != enclosing_fn(src, r + 1):
+        _note('other-function cut (read in another function: call-graph claim, not checked lexically)')
+        OTHERFN.append((cut, readloc))
+        return 'other-function', ''
+    stmt = STRIP_LIT.sub(' ', stmt_at(cut))
+    if r is not None and r == k and re.search(r'\?|&&|\|\|', stmt):
+        return 'same-line', ''
+    if r is not None and r == k and card_fn and enclosing_fn(src, k + 1) != card_fn:
+        return 'off-path', ''  # the read's own line, in a function the card's path does not enter
+    cm = re.search(r'\bcatch\b\s*(?:\([^)]*\))?\s*(\{.*)$', STRIP_LIT.sub(' ', line.split('//')[0]))
+    if re.match(r'\s*try\s*\{', line) and cm:
+        st = _top_stmts(cm.group(1)) or []
+        w = next((x for x in st if re.match(r'(return|throw|continue|break)\b', x)), None)
+        if w:
+            return 'guard-arm', ''  # one-line try whose catch arm leaves: a throw in the try takes the catch's exit
+    if r is not None and k < r and re.search(r'\?(?![.?])', re.sub(r'\?\?', ' ', stmt)):
+        e = next((q for q in range(k + 1, len(src)) if src[q].strip() and _ind(src[q]) <= _ind(line)), len(src))
+        if r <= e:
+            return 'not-entered', ''  # a ternary whose arm holds the read
+    tm = TERM_RE.match(line)
+    if tm:
+        return 'terminator', throw_ok(k) if tm.group(1) == 'throw' else ''
+    if HEAD_RE.match(line):
+        if r is not None and k < r < _construct_end(src, k):
+            return 'not-entered', ''
+        t = _arm_terminator(src, k)
+        if t is not None:
+            return 'guard-arm', throw_ok(t) if re.search(r'\bthrow\b', STRIP_LIT.sub(' ', src[t].split('//')[0])) else ''
+        return None, f'{cut} heads a construct that neither contains the read nor ends its arm in a terminator'
+    if said_throw and CALL.search(stmt):
+        callee, site = callee_throw(stmt)
+        if site is None:
+            _note('call-throw HYPOTHESIS (callee does not resolve to a throw at the pin)')
+        return 'call-throw', throw_ok(k)
+    return None, f'{cut} is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit'
+
+
 def unlisted(card, name):
     """Amendment 2 (Langston 1585602804150575227): an exit the card's own text names - an exit word, then 'at' or
     'from' and a path:line that can leave the path - that is not in the exit table. Machine-derived, so the author who
@@ -665,6 +952,7 @@ def check(card, name, site=None):
     if any('___' in c or '___' in r for _, _, c, r in exits):
         errs.append(f'{name}: blank CLASS or R6')
     forks = re.findall(r'(?:^|\|)\s*(F\d+)\s*[\[:]', path) or ['']
+    card_fn = next((m.group(1) for m in (re.search(r'\bfunction ([A-Za-z_$][\w$]*) @', l) for l in card) if m), None)
     onpath = {norm(x) for x in LOC.findall(path)}
     taken = {}
     for e, _, c, _ in exits:
@@ -737,9 +1025,52 @@ def check(card, name, site=None):
                 errs.append(f'{name} {r}: ARRIVES {form} cites no path:line')
             elif norm(lm.group(0)) not in allowed:
                 errs.append(f'{name} {r}: ARRIVES line {lm.group(0)} is not on the PATH, the site, or a taken exit')
-            elif form == 'not reached' and PIN and not leaves(lm.group(0)) and not throws_stated(lm.group(0), arr, arm, path):
-                errs.append(f'{name} {r}: not-reached cut {lm.group(0)} is a line that cannot leave the path (no test, '
-                            f'exit token or short-circuit) and ARRIVES does not say it throws')
+            elif form == 'not reached' and PIN:
+                _rl = re.match(r'\s*-\s+[AB]\d+\s+(?:[^`:]*?\s)?([\w./-]+\.\w+:\d+)\s', line)
+                _mk, _pb = nr_mech(lm.group(0), _rl.group(1) if _rl else None, throws_stated(lm.group(0), arr, arm, path), card_fn)
+                MECH_NOTES['ARRIVES ' + (_mk or 'FAIL')] = MECH_NOTES.get('ARRIVES ' + (_mk or 'FAIL'), 0) + 1
+                if _pb:
+                    errs.append(f'{name} {r}: not-reached cut: {_pb}')
+        # PER-CELL clauses (Langston 1585697954465849526 / 1585702570410770566): a not-reached clause passes on its
+        # mechanism (nr_mech); any other located form on membership in the allowed set. Every clause is counted in
+        # MECH_NOTES, including the ones dropped unparsed, so the denominator is printed, not assumed (Langston
+        # 1585707262045986928 condition (ii)).
+        pcm = re.search(r'\[per-cell: (.*)\]', arr)
+        if pcm:
+            _rl = re.match(r'\s*-\s+[AB]\d+\s+(?:[^`:]*?\s)?([\w./-]+\.\w+:\d+)\s', line)
+            readloc = _rl.group(1) if _rl else None
+            for cl in pcm.group(1).split(' · '):
+                _note('cell clauses')
+                if re.match(r'converge at ', cl):
+                    _note('cell converge marker (the cells share the next clause)'); continue
+                km = re.match(r'(F\d+(?:,F\d+)*(?:/F\d+)*(?: \([^)]*\))?):\s*(.*)', cl)
+                if km:
+                    key, body = km.group(1), re.sub(r'^fill state \([a-z]\):\s*', '', km.group(2))
+                elif any(cl.startswith(f) for f in FORMS):
+                    key, body = 'converged', cl  # the shared outcome after a converge marker
+                else:
+                    _note('cell dropped: no fork key'); continue
+                cf = next((f for f in FORMS if body.startswith(f)), None)
+                if cf is None:
+                    _note('cell dropped: no form'); continue
+                if cf == 'unaffected':
+                    _note('cell unaffected'); continue
+                m2 = re.search(r'([\w./-]+\.\w+:\d+)|(?<![\w.)\]])(:\d+)\b', body[len(cf):])
+                if not m2:
+                    errs.append(f'{name} {r}: per-cell {key} {cf} cites no location'); continue
+                if not readloc and m2.group(2):
+                    _note('cell dropped: bare line on a use row'); continue
+                loc = m2.group(1) or (readloc.rsplit(':', 1)[0] + m2.group(2))
+                if cf != 'not reached':
+                    _note('cell ' + cf)
+                    if norm(loc) not in allowed:
+                        errs.append(f'{name} {r}: per-cell {key} {cf} cites {loc}, not on the PATH, the site, or a taken exit')
+                    continue
+                # the throw must be stated in THIS clause (or a fork segment citing the line), not anywhere in ARM
+                _mk, _pb = nr_mech(loc, readloc, throws_stated(loc, body, '', path), card_fn)
+                _note('cell not reached ' + (_mk or 'FAIL'))
+                if _pb:
+                    errs.append(f'{name} {r}: per-cell {key} not-reached cut: {_pb}')
         if form == 'not reached' and PIN and lm and not r6.lower().startswith(('n/a', 'nothing', 'none')):
             cut = norm(lm.group(0))
             ex = [p for e, p, c, _ in exits if c.startswith('taken') and norm(p) == cut]
@@ -834,6 +1165,11 @@ def main():
         print(f'PRESITE {p[0]} · {p[1]} [{p[2]}] · guard {p[3]} · exit {p[4]}{" via " + p[5] if p[5] else ""} · {p[6]} ({p[7]})')
     print(f'NOTE pre-site cells: {len(PRESITE)}, VERIFIED {sum(p[6] == "VERIFIED" for p in PRESITE)}, '
           f'INFERRED {sum(p[6] == "INFERRED" for p in PRESITE)} (R3: INFERRED is not stamped verified)')
+    for k in sorted(MECH_NOTES):
+        print(f'MECH {k}: {MECH_NOTES[k]}')
+    for c_, r_ in sorted(set(OTHERFN)):
+        print(f'OTHERFN cut {c_} read {r_}')
+    print(f'MECH callees resolved: {sum(v is not None for v in CALLEE_THROWS.values())} of {len(CALLEE_THROWS)}')
     print(f'cards {ncards} · exits {nexits} (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures {len(errs)}')
     sys.exit(1 if errs else 0)
 

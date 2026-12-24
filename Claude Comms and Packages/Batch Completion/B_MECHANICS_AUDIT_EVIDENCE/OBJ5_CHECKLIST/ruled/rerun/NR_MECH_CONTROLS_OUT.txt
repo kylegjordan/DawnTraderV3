@@ -1,0 +1,15 @@
+(a) plain assignment as a cut, read below it
+   cut server/services/signal-orchestrator.ts:1137 read server/services/signal-orchestrator.ts:1141 -> mechanism=None problem='server/services/signal-orchestrator.ts:1137 is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit'
+   catches crossed=[]  [must FAIL]
+(b) cited throw caught at :298, catch logs and counts, read after it
+   cut server/asset_classes/xstock_spot/active-dispatch.ts:234 read server/asset_classes/xstock_spot/active-dispatch.ts:304 -> mechanism=terminator problem='the throw at active-dispatch.ts:234 is caught at :298 and control reaches the read'
+   catches crossed=[(298, 'falls through to the read')]  [must FAIL]
+(c) _recordPriceSkip :4119 cited as throwing, read inside catch :4166 (:4174)
+   cut server/services/active-execution-engine.ts:4119 read server/services/active-execution-engine.ts:4174 -> mechanism=call-throw problem='the throw at active-execution-engine.ts:4119 is caught at :4166 and control reaches the read'
+   catches crossed=[(4166, 'holds the read in its own arm')]  [must FAIL]
+(c2) same throw, read after the try (:4207); catch :4166 leaves by continue
+   cut server/services/active-execution-engine.ts:4119 read server/services/active-execution-engine.ts:4207 -> mechanism=call-throw problem=''
+   catches crossed=[(4166, 'leaves by continue')]  [holds, catch crossed and named]
+(d) real terminator: :4120 continue, read :4207
+   cut server/services/active-execution-engine.ts:4120 read server/services/active-execution-engine.ts:4207 -> mechanism=terminator problem=''
+   catches crossed=[]  [holds]
