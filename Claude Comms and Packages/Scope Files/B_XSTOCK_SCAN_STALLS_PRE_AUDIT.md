@@ -1,0 +1,226 @@
+# B-XSTOCK-SCAN-STALLS — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
+
+change-class: architecture
+
+- **Owner:** CC-C (ANALYST Claude). **Reviewer:** Langston. **Scope:** r2 `4f23e53f0` (Step 1 APPROVED).
+- **Evidence date:** 2026-12-24, about 11:30-13:00Z. Code is quoted at the build that served each episode (scope F-3): `5ecd7ee24` for Nov 26-28, `8f97c294e` for Nov 28-Dec 2. The working tree for the aids was `b6c401135`. Staging now serves `bf656884c`.
+- **The database is HELD** (PM, until NEW's row 107 run 2 finishes). Nothing here reads it. §6 lists every read that waits for it.
+- **No code at Step 2. No code until row 124b's code lands** (KD-266, C-K1).
+
+## 0. PREVIOUSLY STATED vs NOW
+
+| # | previously stated | now | reason |
+|---|---|---|---|
+| 1 | `db_roundtrip_ms` times the ticker-snapshot query (my working note, used in the scope's §2.5 `#1037` line) | it times **all of `scanner.ts:580-651`** at `bf656884c`: the batched OHLC cache read (`xstockOhlcCache.getOHLCDataBatch(symbolList, 15)`, about line 595) **and** the ticker-snapshot query (lines 636-650) | `dbStart` is set at `:580` and `dbDurationMs` at `:651`. A slow OHLC read and a slow ticker query look the same in this number. |
+| 2 | Freeze leg, scope §2.5: "no cause; leads are time of day, the universe refresh, Thanksgiving" | **one mechanism fits all six ≥ 10 s episodes**: a burst of writes to the system-alerts file, each a synchronous whole-file read and rewrite, set off by a US market holiday or half-day (§2) | measured below. The universe-refresh lead stays open, but only for the 4.5 s line at Nov 26 03:02. |
+| 3 | Scope §2.4: "freezes ≥ 10 s confirmed only Nov 26-30; before that unknown" | unchanged as a **measurement**. The mechanism adds a **reason**: the trigger first became possible on Nov 26 (§2.6) | it is an explanation, not a new reading of the Jul-Nov gap. |
+| 4 | Scope §2.3: 43 scan timeouts | 43, now classified: 33 ended in a Postgres statement cancel, 2 finished late, 8 have no out-log reach (§4) | new classification, same count |
+
+## 1. SOURCES READ (the six, named)
+
+| # | source | read? | what for |
+|---|---|---|---|
+| 1 | code at the episode builds | yes | `system-alerts.ts` (lock `:401-455`, `addAlert` `:552-595`, `mergeAlertMetadata`), `vts-rail-reporting.ts` (`markDecided` `:125`), `vts-runner.ts` (rail `:4100-4140`), `market-hours.ts` (`:20-32`, `:100-112`, `:178-186`), `scanner.ts` (`:580-651`, race), `central-clock.ts`, `server/db.ts:81` |
+| 2 | runtime logs | yes; database **no** (held) | `error__*.log*` Nov 24 → now, `out__*` Dec 17 → now, `system-alerts.jsonl` |
+| 3 | System Impact Map | yes | 3.1 (engine clock); the system-alerts entry (writer census, `B-VENUE-QUIET-ALERTING` cross-cutting note); the `vts-rail` entry (row 2 increments 4a and 4c) |
+| 4 | System Manual | yes | §2 (engine clock, three subscribers, behind the map). Silent on the alert file's cost and on freeze behaviour (§5) |
+| 5 | ledger and batch reports | yes | `#392` (holiday calendar, **parked by Kyle 2026-09-03**), `#99b (RUNNING_ISSUES:937)`, `#1037` am.8, `#225`, row 119, the row 2 increment reports |
+| 6 | `bridge/canonical/` | yes, by name search for the engine clock, the alert file and the VTS rail | **no coverage of the alert file or the VTS rail**; both postdate the governance change. The engine clock's intent is quoted in the scope from `0a64e89c2`. That absence is itself recorded as a finding. |
+
+## 2. FREEZE LEG (OBJ-3) — WHAT BLOCKS THE LOOP
+
+### 2.1 The mechanism, with the lines that implement it (at `5ecd7ee24`)
+
+- **Every alert write rewrites the whole file, synchronously.** `addAlert` (`system-alerts.ts:552-595`) takes the lock, calls `readAllAlerts()` (`readFileSync` + split + `JSON.parse` per line, `:474`), pushes one row and calls `writeAllAlertsAtomic(all)` (`writeFileSync` tmp + rename, `:515-518`). `mergeAlertMetadata` does the same read-modify-rewrite on every call. A dedupe hit in `addAlert` returns after the read, so it costs the read without the write.
+- **The uncontended lock does not yield.** `acquireLock` (`:401-430`) succeeds on its first `openSync` with no timer, so a chain of awaited writes runs without a macrotask boundary.
+- **The contended lock does not yield to the engine clock either.** A writer that finds the lock held waits on `setTimeout(LOCK_RETRY_DELAY_MS)`. Writers started together all wait on timers of the **same duration**, and Node runs same-duration timers back to back in one pass. Each retry's continuation takes the lock its predecessor just released and does its whole synchronous read and rewrite before the next retry runs. The engine clock's interval timer sits in a different list and waits for the pass to end. **This answers the fresh reader's objection** that the retry timer is a yield (REVIEWER line, §2.7). It is **measured**, not argued: §2.3.
+- **The VTS no-decision rail writes one alert operation per trade, and on a market holiday all open xStock trades cross at once.** `vts-runner.ts:4112-4118`: on the crossing, `[8a-P3][VTS_NO_TRIGGER_ESCALATION]` is logged and `await onCrossing(...)` writes the trade's alert. `vts-runner.ts:4103`: when a decision returns, `markDecided(tradeId, …)` merges a decided mark into each open row and membership (fire-and-forget; `vts-rail-reporting.ts:125` says *"each mark is one whole-file rewrite of the alert file"*).
+- **The paging clock does not know about holidays.** `isXstockRailPagingTime` (`market-hours.ts:105-111`) is true from 09:45 ET to 16:00 ET on any weekday. Its header (`:25-29`) and `:182` state *"NOT included: US holidays and half-days (`#392`)."* So on Thanksgiving every open xStock VTS trade had no decision from 09:45 ET, and all crossed the 10-minute threshold (`VTS_NO_TRIGGER_ALERT_AFTER_MS = 10 * 60_000`, `vts-runner.ts:227`) at 09:55 ET = 14:55Z, together.
+
+### 2.2 Every ≥ 10 s episode against the alert-file operations in the same minute
+
+Freeze sizes are from scope §2.2 (S1). Operation counts are from today's `system-alerts.jsonl` (rows minted, by `created_at`; decided marks, by the `decided*` metadata epoch) and from error-log line counts. **A decided-mark count is a floor:** member marks are tombstoned and no longer visible.
+
+| episode | span | alert-file operations in the same minute | implied cost per operation |
+|---|---|---|---|
+| Nov 26 14:57 (Thanksgiving) | ≈ 91 s (74,513 + 16,458 ms) | **450 rail rows minted** 14:56-14:57; 450 `ESCALATION` lines 14:56:11 → 14:57:43 | ≈ 200 ms |
+| Nov 27 01:35 (the overnight session resumes) | ≈ 42 s (20,909 + 20,815) | **97 decided marks** at 01:35 (floor), 97 `NO_TRIGGER_END` lines | ≤ 430 ms; ≈ 215 ms if each trade wrote a row mark and a member mark |
+| Nov 27 14:45 (regular session flips) | ≈ 25 s (12,218 + 12,779) | **66 + 25 decided marks** at 14:45-14:46 | ≈ 270 ms (floor count) |
+| Nov 27 18:26 (half-day close 13:00 ET) | ≈ 67 s (42,035 + 24,950) | 283 `ESCALATION` lines but only 2 rows minted in those minutes: **standing-record joins**, each a dedupe read plus a metadata rewrite (reader's inference, consistent with the code) | not separable |
+| Nov 27 18:36 | ≈ 26 s (25,563) | 70 rows minted at 18:36, 61 at 18:46 (the 9,821 ms line); 2-9 s drifts each minute between. **Hypothesis:** the minute sweep paging standing-record members through its own key, not the per-trade crossing | ≈ 365 ms |
+| Nov 30 14:45 (Monday after the long weekend) | ≈ 21 s (10,612 + 10,864) | **60 + 28 decided marks** at 14:45-14:46 | ≈ 240 ms |
+
+**The control:** on **Dec 1, 2, 3, 4, 7 and 8** the same 14:44:30-14:47:30 window held **124-233 `NO_TRIGGER_END` lines and ZERO decided marks**, and the largest drift was 249 ms. Nov 25 had 160 END lines, 0 marks, no drift. **So the exit loop's work and log volume at the 09:45 ET flip do not freeze the engine; the alert-file writes do.** Every ≥ 10 s episode has at least 60 alert-file operations in its minute. No day after Nov 30 has a burst of that size, so no "large burst, no freeze" case exists to test against (dose-response stated as untested in that direction).
+
+### 2.3 Two replays (positive controls for the mechanism)
+
+- **(a) Cost of one write at November's file size.** On staging (Node v20.20.0, `nice 10`), copies of the alert file truncated to the row counts present at each episode were read, parsed and rewritten exactly as `5ecd7ee24` does it (8 runs each):
+
+  | rows (episode) | file size | min / median / max |
+  |---|---|---|
+  | 3,754 (Nov 26 14:55) | 7.57 MB | 122 / 140 / 162 ms |
+  | 4,253 (Nov 27 14:45) | 8.62 MB | 124 / 144 / 189 ms |
+  | 4,720 (Nov 30 14:45) | 9.34 MB | 145 / 181 / 202 ms |
+  | 5,764 (today) | 11.16 MB | 196 / 272 / 318 ms (measured earlier today) |
+
+  The live implied cost (200-430 ms) is up to twice the replay. That is expected with a loaded engine, the decided-mark floor, and today's rows standing in for November's. The truncation uses today's versions of those rows, so the sizes are approximate.
+- **(b) Does a contended lock yield to the clock?** A short script reproduces the lock and retry from `system-alerts.ts:401-430` and a 1 s interval clock that measures drift the way `central-clock.ts` does: `scripts/kd266/alert-lock-drift-replay.mjs <N> <ms> forget|await`. Replay (a) is `scripts/kd266/alert-write-cost.mjs <copy> <rows>`, run on a copy in `/tmp` that is deleted afterwards.
+  - 40 fire-and-forget writers of 200 ms each: **one drift line of 7,197 ms** on staging (7,331 ms locally on v22).
+  - 40 awaited writers: 7,327 ms.
+  - 97 fire-and-forget writers: **one drift line of 18,868 ms**, against Nov 27 01:35's 20,909 ms for 97 marks.
+
+  **Contended or not, the clock sees one uninterrupted block.**
+
+### 2.4 What this does NOT explain (stated, not hidden)
+
+- **Nov 26 03:02:28 (4,499 ms)**, the universe refresh's first successful run (scope §2.5, F-2). It stays a separate lead for Step 3 measurement.
+- **Nov 26 11:49 (5.2 s), 12:32 (5.6 s), 21:30 (7.1 s):** no alert-file burst was found. Unattributed. GC is untested (no heap data); alert-file parse churn could itself drive GC.
+- **Oct 8-9 (S4):** a blocked loop of unknown size, before the per-trade rail had marks (row 2 increment 4a deployed Oct 16). Not explained by this.
+- **Other work at the resume moments.** At 01:35 and 14:45 the venue resumes, and the sigma refill, quote handling and the evaluation loop all run. Their share is not separated from the marks'. The replay shows the marks alone are enough for the size seen; it does not show the rest contributes nothing.
+- **The 150-500 ms tripwire stalls** (26,595 lines since Dec 17, S2) could be single alert writes, since one write now costs 196-318 ms. **Untested lead** (plan item P-3).
+
+### 2.5 Provenance (rule 24.0, my own batches)
+
+- **The per-trade rail** is `B-PRICE-SIDE-BY-JOB` 8a-P3 (`57d89095e`, 2026-09-15, *"per-trade VTS refusal rail"*). Its decided marks, which make every row clear itself, came in row 2 increment 4a (`5cab7b820`, deployed 2026-10-16; System Impact Map `vts-rail` entry: *"nothing ever resolved a row (335/335 by hand)"*). The paging-time predicate came in increment 4c (`0abfd7102`, deployed 2026-11-05). **Intent:** one durable record per unpriced trade, which clears itself. **Writing it one trade at a time through the whole-file store was not weighed against a holiday's all-at-once crossing.** All three batches are mine.
+- **The alert file's write shape** is the B-ALERT-PROTOCOL store: one JSON line per alert, rewritten atomically under a lock so that no writer can corrupt it. **Intent: correctness and simplicity, not throughput.** It now holds 5,767 rows and 11.2 MB, and every one of `addAlert`'s 165 uses in 59 files pays the whole-file cost (census, §7).
+- **The missing holiday calendar is a Kyle decision, not a gap.** `#392`, **parked by Kyle 2026-09-03**: *"if there's a holiday and US markets don't open … we just see very little activity … I'm fine with that."* The entry records the premise that **"the ONLY cost of not knowing is the ALERT NOISE."** ⇒ **This finding is a cost that premise did not include.** It is recorded on `#392` as new information. It is **not** re-scoped as a defect (§9.5(b-ii)).
+
+### 2.6 The date answer for the freeze leg (C-K3)
+
+The trigger needs a US market holiday or half-day while the per-trade rail is live. The rail started minting on Sep 15 and marking on Oct 16. **Thanksgiving (Nov 26) and its half day (Nov 27) are the first US market holidays since Sep 15**: Columbus Day and Veterans Day are trading days. So the mechanism predicts freezes on Nov 26-30 and none from Dec 1 to today, which is what S1 shows. **This does not fill the Jul 14 → Nov 23 instrument gap**, and does not explain Oct 8-9.
+
+### 2.7 Rule 24 outcome, and the fresh-reader record
+
+- **Outcome (2), working as designed but unaddressed, on all three legs.** The store is correct as built. The rail does what it was built to do. The holiday blindness is Kyle's parked decision. **What is missing is a decision on burst cost**, which is an options paper for Kyle (plan P-5), never unilateral code.
+- `REVIEWER: claim-only · "what other states of the world are consistent with these objects?" · supported the Nov 26 case; raised five open points: (i) 18:25 is joins not mints, (ii) 18:36 is probably the sweep, (iii) a contended lock's retry timer is a yield, (iv) other work at resume, (v) no dose-response control · re-derived y: (i)-(ii) folded into §2.2; (iii) refuted by replay (b); (iv)-(v) stated in §2.2/§2.4.`
+
+## 3. PRE-REGISTERED FORECAST (the mechanism's test, written before the data)
+
+**Holidays ahead:** today, **Dec 24, an early close at 13:00 ET (18:00Z)**; **Dec 25 closed**; **Jan 1 closed**. The calendar dates are from the exchange's published 2026 schedule, **not re-read today**. Nov 27's 18:25Z mint matches a 13:00 ET close. Today's open VTS xStock symbols: 242 in the VTS lane, 102 in shadow (`VTS_XS_SIGMA` line, 12:31Z).
+
+Both builds that will run share the predicate and the store unchanged: `bf656884c` today and `cb572666b` from the Dec 25 release (checked: `market-hours.ts:105`, `:182`; `system-alerts.ts:474`, `:515-518`; `vts-runner.ts:230`).
+
+| # | window (UTC) | predicted | refuted if |
+|---|---|---|---|
+| F1 | Dec 24 18:05-18:50 | a burst of ≥ 100 escalation or join lines, and a drift line ≥ 10,000 ms within 2 min of it | a burst ≥ 100 with max drift < 1 s; or no burst |
+| F2 | Dec 25 14:53-15:00 | a mass mint (all open xStock VTS trades) and a drift ≥ 10 s; plausibly 60-120 s at today's file size | as F1 |
+| F3 | Dec 28 ≈ 01:00-01:40, and **14:44-14:48** | decided-mark bursts and a drift ≥ 10 s, if rail rows from F1/F2 are still open | as F1 |
+| F4 | Jan 1 14:53-15:00; Jan 4 ≈ 01:00-01:40 and **14:44-14:48** | as F2 and F3 | as F1 |
+
+- **Reading:** from the error log, after the KD-262 hold (Dec 28 14:45Z), unless PM rules that a log read of the engine clock is not an xStock read. The error log keeps 30 days, so nothing is lost by waiting.
+- **Three consequences, each with its owner:**
+  1. **The Dec 25 release (KD-268).** F2 lands about five hours after the release. **It must not be read as a release regression:** the same freeze is predicted on either build. Owner: whoever reads the release; I will tell PM.
+  2. **The KD-183 drill (mine).** F3 and F4 put a ≈ 20 s freeze at 14:45Z **inside the 14:35-15:25Z band** on Dec 28 and Jan 4, two of the three drill dates. §5.13 has no arm for it. This is a **separate one-gate question to Langston**, not folded here.
+  3. **Paper trading.** During a freeze every timer waits, including crypto exit checks. In November this lasted up to 91 s and nothing was lost that we know of. The KD-266 hold (C-K1) means no code before 124b lands.
+
+## 4. TIMEOUT LEG (OBJ-4) — starts as outcome (2)
+
+### 4.1 What the race really does (`scanner.ts` at `bf656884c`)
+
+- `SCAN_TIMEOUT_MS = 25000`, `Promise.race`. On timeout it logs `[B79.0a][SCAN_TIMEOUT]` and force-resets `isScanning`. **The losing `runCycle` keeps running:** it either errors (`[B79.0a][SCAN_CYCLE_ERROR] tick=N:` in error.log) or finishes late (`SCAN_CYCLE_DONE … db_roundtrip_ms=`, `:1137`, in out.log), and its `finally` resets the flag again.
+- ⇒ **`#99b (RUNNING_ISSUES:937)`'s *"skips, no scan results emitted"* is half true.** It holds for the 33 statement-cancel cases and is false for the late finishes.
+
+### 4.2 The 43, classified (re-derived 2026-12-24, all `error__*` + live + `out__*`, match on `tick=N[: ]`, with a control)
+
+| outcome | count | evidence |
+|---|---|---|
+| ended in `SCAN_CYCLE_ERROR … canceling statement due to statement timeout` | **33** | Postgres cancelled a statement. `server/db.ts:81`: `POOL_STATEMENT_TIMEOUT_MS = 25_000`, **equal to the scan budget**. |
+| finished late | **2** | Dec 22 23:59:39, tick 1346910, duration 30,337 ms, db 29,727; Dec 23 16:02:34, tick 1404390, 26,882 / 26,394 |
+| no out-log reach (before Dec 17) | **8** | unknown, stated |
+
+- **Overlap, measured on the two late finishes.** The next cycles ran normally: tick 1346940, db 6,105 ms at 23:59:51; tick 1404420, db 2,379 ms at 16:02:42. Any overlap was at most ≈ 0.3 s, in the first case. No pile-up.
+- **Pool, at the Dec 22-23 timeout minutes** (`[B-DB-POOL-GUARD][POOL_MINUTE_V2]`):
+
+  | minute | wait > 1 s | wait > 5 s | hold > 10 s |
+  |---|---|---|---|
+  | 12-23 00:00:24 | 35 | 0 | 3 |
+  | 10:28:27 | 7 | 0 | 2 |
+  | 10:29:27 | 0 | 0 | 4 |
+  | 10:44:27 | 0 | 0 | 1 |
+  | 10:45:27 | 210 | 0 | 4 |
+  | 16:03:28 | 67 | 0 | 2 |
+
+  **No wait exceeded 5 s, but connections held over 10 s appear in the minute after each timeout.** That fits a slow statement, not pool starvation.
+- **Which statement is cancelled is NOT established.** `db_roundtrip_ms` spans the OHLC batch read and the ticker query (§0 item 1). `#1037` am.8 names the ticker read, ruled RULED ON REPORTED FACT, and is re-derived after the database reopens (§6).
+- **Clusters (leads only):** 06:39-06:52Z (Nov 24, 25, 26; Dec 1, 2); around 00:00Z (Dec 4, 10, 11, 22); Dec 3 bursts; Dec 23 10:28-10:44. There is no host cron at 06:45. The database is managed, so its side is read after the reopen.
+- **Disposition of `#99b (RUNNING_ISSUES:937)`:** its 2026-05-17 fold names a home that no longer exists ("xStock calibration"). **Re-homed on this batch** (disposition 1), with its claim corrected per §4.1.
+
+## 5. ARCHITECTURAL READ — gaps found (Step 10 fixes them)
+
+| gap | where | fix at Step 10 |
+|---|---|---|
+| clock subscribers: three in the System Manual, five in the map | System Manual §2 | written from OBJ-2's own enumeration (§7) |
+| neither document says what a freeze does to the system, or what the scan timeout does to a running cycle | both | §2.1 and §4.1 |
+| **the alert file is not described as a shared synchronous resource whose per-write cost grows with its size** | System Impact Map system-alerts entry | blast radius: every writer blocks the event loop for one full read-and-rewrite (196-318 ms today) |
+| the `vts-rail` entry does not say its writes are per trade, or that a holiday makes them all-at-once | System Impact Map `vts-rail` entry | add |
+| `bridge/canonical/` has no coverage of the alert file or the VTS rail | — | record only; it postdates the corpus |
+
+## 6. READS THAT WAIT FOR THE DATABASE (PM's word), in order
+
+1. Warm-storage crypto archive months Jul-Oct (OBJ-1, S6 extended); whether the crypto archiver shares the Node process.
+2. `#1037` am.8 re-derived: the pool-wait rows per timeout day, and which statement each names.
+3. Database-side activity at the 06:45Z and 00:00Z clusters, if the managed database exposes it.
+4. The universe refresh run row on Nov 26 (its size, for the 03:02 lead).
+
+**No longer needs the database:** the alert-file size history (reconstructed from row `created_at`, §2.3). The code diff of the alert store across `e3a96a812` → `8f97c294e` → `dffd30c0e` is a git read, done in §3.
+
+## 7. ENTRY-POINT CENSUS (OBJ-2) AND THE AUDIT AIDS RUN
+
+**Entry points enumerated first, repo-wide:**
+- **Engine clock subscribers: five.** `scanner.ts`, `tcl_watchdog.ts`, `fx5-scanner.ts`, `rtb-refresh-service.ts`, `market-events.ts` (`centralClock.subscribe(` sites at the ref).
+- **Other schedulers:** 109/113 `setInterval` lines and 20 cron lines in `server/` (scope Step 1 count, unchanged).
+- **The alert file has more than one writer path, so this is stated explicitly:** `addAlert` has 165 type-aware uses in 59 files. Writers outside the app process (the CLI, the governance checker, the liveness watchdog) are listed in the map's writer census. Its lock is the mutual-exclusion mechanism, and §2.1 shows the lock serialises but does not yield.
+
+**AUDIT AIDS RUN** (working tree `b6c401135`, clean except the untracked `.claude/launch.json`):
+
+| aid | command | header | hits |
+|---|---|---|---|
+| census | `node scripts/crew-tooling/census.mjs --symbol mergeAlertMetadata --file server/services/system-alerts.ts` | `CENSUS mergeAlertMetadata at b6c401135 (working tree)` | 9 uses in 7 files. Reached: `db-pool-alerts`, active execution engine, `paper-no-trigger-clear`, `xstock-bar-availability`, `system-alerts`, `vts-rail-reporting` (the rail, followed in §2). The others are bounded per event, not per trade, and are not part of the burst (noted). One test is not reached. 0 entry points. |
+| census | `… --symbol addAlert --file server/services/system-alerts.ts` | `CENSUS addAlert at b6c401135 (working tree)` | 165 uses in 59 files; 38 reached. Only the rail fires per trade in one pass (followed). The rest are per event, noted as the blast radius in §5 and not followed one by one. 21 are hand-run scripts or tests. |
+| census | `… --symbol markDecided --file server/services/vts-rail-reporting.ts` | `CENSUS markDecided at b6c401135 (working tree)` | 13 uses in 3 files; caller `vts-runner.ts` (followed, `:4103`) |
+| census | `… --symbol isXstockRailPagingTime --file server/asset_classes/xstock_spot/market-hours.ts` | `CENSUS isXstockRailPagingTime at b6c401135 (working tree)` | 18 uses in 4 files: `vts-runner`, `vts-rail-reporting` (followed); `trailing-exit-controller` imports the module (not this predicate's caller path for the rail; noted) |
+| code search | not run | — | census covered the same symbols; recorded as not run |
+| history | `node scripts/crew-tooling/history.mjs <file> --ref origin/migration/aws-supabase` for `scanner.ts` and `central-clock.ts` at Step 1 | scope §3 | the alert store, the rail and `market-hours.ts` are cited from their introducing commits (§2.5); **history runs for those three are owed at Step 3** |
+
+**Census "cannot see" lines, quoted from every run:** raw SQL strings · string-keyed access · computed `import()`/`require()` · *"JavaScript (.mjs/.js/.cjs) anywhere, and shell, Python and systemd files … scripts/ holds most of the JavaScript"* · TypeScript outside both tsconfig includes · routes reached by HTTP string · systemd units and cron on a host · entry points not using `.start`/`setInterval`/`cron.schedule`/… (*"setTimeout chains, event listeners, queue consumers"*). **⚠️ The `scripts/` exclusion matters here:** the alert CLI (`scripts/system-alerts.ts`) and the governance checker write the same file from outside the TypeScript program. They are covered by the map's writer census, not by these runs.
+
+**The eight blind-spot lines:**
+1. **Two value lists agreeing:** N/A. No enum or list is compared.
+2. **Literal copies of a list:** the paging window (09:45-16:00 ET) has a sibling in the session clock `getXstockSession`. Compared by hand: one predicate per meaning (`market-hours.ts:100-104`). No copy found.
+3. **Properties and fields:** `metadata.members` and the decided marks are fields and invisible to the symbol census. Followed by hand through `vts-rail-reporting.ts:125-150`.
+4. **Sibling producers of one label or panel:** the escalation line has two producers, the per-trade crossing (`vts-runner.ts:4112`) and the minute sweep's own-key page. Both are named in §2.2; the sweep is a hypothesis.
+5. **What a site means:** a decided-mark count from today's file is a floor (tombstoned members), stated in §2.2. A minted-row count by `created_at` counts mints, not joins, stated.
+6. **Error paths:** `addAlert failed` (`vts-runner.ts:4136`): no `DECIDED_MARK_FAILED` or lock failure lines in the Nov 26/27/30 logs (reader). One "stale lock detected" line on Nov 30, not timestamped. Owed at Step 3.
+7. **A library's own behaviour:** Node's same-duration timer batching, which the whole contended-lock argument rests on, **is measured by replay (b), not assumed.**
+8. **Files outside the TypeScript programs (`scripts/`):** the alert CLI and the governance checker write the alert file (above). Neither ran in a burst at the episode minutes. That is not established for the governance checker; owed at Step 3.
+
+## 8. IMPLEMENTATION PLAN (each item points back at its finding)
+
+| # | item | from | objective | when |
+|---|---|---|---|---|
+| P-1 | Read F1-F4 against their pre-registered criteria; record each as seen, refuted or no-burst | §3 | OBJ-3 | after the KD-262 hold, or sooner if PM rules |
+| P-2 | **Mechanism test in code:** a unit test replaying N whole-file writes against a timer clock (replay (b)), committed with the fix so the fix is mutation-proved against it | §2.3 | OBJ-3/OBJ-5 | Step 3 |
+| P-3 | Correlate the `[4.6B][STALL]` 150-500 ms lines with alert-file writes (the file's own row timestamps, Dec 17 → now) | §2.4 | OBJ-3 | Step 2 refresh, no database |
+| P-4 | Separate the universe refresh's first-run cost (Nov 26 03:02) | scope §2.5, §2.4 | OBJ-3 | after the database reopens (§6 item 4) |
+| P-5 | **Options paper for Kyle on burst cost**, before any code. (A) batch the rail's alert writes, one read and rewrite per pass instead of per trade. (B) stop the per-write cost growing with the file's history (archive resolved rows out of the live file, or an append-only store with an index). (C) unpark `#392`'s holiday calendar: removes the holiday trigger only. (D) yield between writes: shortens each drift line but not the total stall. **My recommendation: A + B. C stays Kyle's parked call.** | §2.5, §2.7 | OBJ-6 | Step 2 deliverable, goes to PM for Kyle |
+| P-6 | Timeout leg: re-derive `#1037` am.8; name the cancelled statement; options paper (index or narrower read, split the OHLC read out of the timed span, a statement budget below the scan budget). **Raising the 25 s budget is not a default.** | §4 | OBJ-4 | after the database reopens |
+| P-7 | `#99b (RUNNING_ISSUES:937)` re-homed on this batch, its claim corrected; `#392` gets the new cost recorded | §4.1, §2.5 | OBJ-4/OBJ-6 | this Step-2 commit's governance follow-up |
+| P-8 | **OBJ-5 order:** 124b's code first (scan path). This batch's code touches the alert store and the rail, **not the scan path**, so the two do not change one population twice. Population boundaries: 124b's deploy, the Dec 25 release, and this batch's deploy. | scope OBJ-5 | OBJ-5 | stated |
+| P-9 | **OBJ-7:** row 119 (archive writer lifecycle, mine, Step 5, parked) touches pool and shutdown, not the alert store. No overlap; cited, not duplicated. | scope OBJ-7 | OBJ-7 | stated |
+| P-10 | Step 10: System Manual §2 (five subscribers; freeze behaviour), System Impact Map (alert-file cost and blast radius; rail per-trade writes; 3.1 `File:` line) | §5 | — | Step 10 |
+
+**UNAUDITED:** none. **Observation window:** none filed. The forecast reads the log, not a staging window, and no window rows are filed after 20:00Z today (KD-268).
+
+**Dispositions (OBJ-6):**
+- Freeze mechanism: **folded into this batch** (1).
+- The new cost of `#392`: **decision required, Kyle's**, via P-5 (a parked decision with new information). No work starts on it.
+- The drill interaction: **added to KD-183 B-XSTOCK-INTAKE-SELF-RECOVERY** (2), as a one-gate question to Langston.
+- The release-read interaction: told to PM. No work.
+- `#99b`: folded (1).
+- The tripwire correlation: folded (1), P-3.
+
+## 9. Plain-language summary
+
+The November freezes have a likely cause. On a US market holiday, every open xStock practice trade in the VTS goes quiet at the same moment. Each one then writes to the system's alert file, and each write re-reads and re-saves the whole file. Hundreds of them in a row lock up the engine for 20-90 seconds. The same thing happens again when the market reopens and each trade is marked as resolved. Thanksgiving was the first holiday since that alert trail was built, which is why it only showed up in late November.
+
+The next tests come today at the 18:00Z early close, then Christmas Day and New Year's Day; the predictions are written down above in advance. The plan is an options paper for Kyle, then a fix that makes the alert writes cheap in bulk, once 124b's code has landed. The scan timeouts are a separate problem: a slow database read that the database itself cancels at 25 seconds. That leg waits for the database to reopen.
