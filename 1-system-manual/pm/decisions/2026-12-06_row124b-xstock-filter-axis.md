@@ -1467,3 +1467,360 @@ Full stdout, T19 (`--hooks`):
   "fails": []
 }
 ```
+
+##### Dec 24 — the probe at blob `292c9fb1` on the serving Node v20.20.0 (PM Claude cleared it, 01:12Z, `292c9fb19d863e62bf408b398a5554d424a5f364`)
+
+Same form as T11/T12: the blob read with `git show HEAD:scripts/analysis/row124b-loop-time-probe.mjs` (`git hash-object` of the piped copy = `292c9fb1`), piped over stdin to `node --input-type=module -` as the `deploy` user on staging, working directory `/tmp`, nothing written, no app, database, `.env` or log access. One read-only `python3` `clock_getres` before each run. Output hashes are SHA-256 of the exact stdout bytes received (LF only): the `node -v` line, then the probe's block, then one LF. Plain twice (limit two), `--hooks` once.
+
+| Run | Actual start → end, Dec 24 UTC | Form | Exit | Output SHA-256 | Observed |
+|---|---|---|---|---|---|
+| 124b-A2-T20 | 01:28:10.656 → 01:28:21.725 | plain | 0 | `a9f99fd6c93c5cf695b542e7d0b50f54edc7152a676e733fd366295f935dc226` | `clockResNs` 0. Chain 30 fires, offset spread **1.61 ms** (3.03–4.64). Blocked rounds (10): lateness 150–151, elapsed 350.39–351.22. Negative round 11: lateness 1, elapsed 200.44. `fails: []`. |
+| 124b-A2-T21 | 01:28:48.332 → 01:28:59.163 | `--hooks` | 0 | `7e8851271ec8bc0ad28013850d0e1596637f5b46be8d48dbf7e20fc59edd514d` | `clockResNs` 1000000. Chain 30 fires, offset spread **0.91 ms** (3.12–4.04). Blocked rounds (10): lateness 150–151, elapsed 349.46–350.77. Negative round 11: lateness 1, elapsed 200.45. `fails: []`. |
+| 124b-A2-T22 | 01:28:59.620 → 01:29:10.566 | plain | 0 | `639b924e7a264446b70f28e7266928381e0b53818c2e668015bdff60ca2a7e6b` | `clockResNs` 1000000. Chain 30 fires, offset spread **1.16 ms** (2.98–4.14). Blocked rounds (10): lateness 150–151, elapsed 349.4–350.83. Negative round 11: lateness 0, elapsed 200.42. `fails: []`. |
+
+**Result, as measured (not tuned): every assertion passed on the serving runtime, both forms.** Smallest margins on the separation point (275 ms): blocked elapsed minimum 349.40 (T22), **74.40 ms** above it; negative elapsed maximum 200.45 (T21), **74.55 ms** below it. Lateness: blocked minimum 150 against the 75 bound; negative maximum 1. Assertion 4 (each round's offset within 4 ms of the unloaded chain's median): largest deviation 0.65 ms (T22; T20 0.64, T21 0.50).
+
+**Receipt defect on T20, stated not hidden:** staging's Python 3.12.3 has no `time.CLOCK_MONOTONIC_COARSE` name, so T20's read failed and the empty argument printed `clockResNs: 0`. T21 and T22 read the clock by its Linux id, `time.clock_getres(6)`, which returned 0.001 s, so **`clockResNs` 1000000 (1 ms)**, matching Langston's earlier reading of 1 ms on staging. T22 repeats the plain form with the correct receipt; T20's assertions are unaffected: `clockResNs` is only printed in the receipt (probe `:62`, `:122`) and no bound reads it.
+
+Full stdout:
+
+124b-A2-T20 (plain):
+```
+v20.20.0
+{
+  "node": "v20.20.0",
+  "hooks": false,
+  "cadenceMs": 200,
+  "platform": "linux x64",
+  "clockResNs": 0,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4,
+    "elapsedMinMs": 275,
+    "elapsedNegMaxMs": 275
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 3.03,
+      "median": 3.89,
+      "max": 4.64,
+      "spread": 1.61
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.18,
+      "elapsedMs": 350.75
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.93,
+      "elapsedMs": 350.45
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.53,
+      "elapsedMs": 350.39
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.28,
+      "elapsedMs": 350.43
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.15,
+      "elapsedMs": 350.5
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.87,
+      "elapsedMs": 350.39
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.51,
+      "elapsedMs": 350.41
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.2,
+      "elapsedMs": 350.42
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 151,
+      "offsetMs": 3.75,
+      "elapsedMs": 351.22
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 151,
+      "offsetMs": 3.64,
+      "elapsedMs": 350.55
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 1,
+      "offsetMs": 3.37,
+      "elapsedMs": 200.44
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6032,
+    "tickIdleStart": 6032
+  },
+  "fails": []
+}
+```
+
+124b-A2-T21 (`--hooks`):
+```
+v20.20.0
+{
+  "node": "v20.20.0",
+  "hooks": true,
+  "cadenceMs": 200,
+  "platform": "linux x64",
+  "clockResNs": 1000000,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4,
+    "elapsedMinMs": 275,
+    "elapsedNegMaxMs": 275
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 3.12,
+      "median": 3.64,
+      "max": 4.04,
+      "spread": 0.91
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.14,
+      "elapsedMs": 350.77
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.98,
+      "elapsedMs": 350.46
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.79,
+      "elapsedMs": 350.48
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.49,
+      "elapsedMs": 349.46
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 151,
+      "offsetMs": 3.21,
+      "elapsedMs": 350.45
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.7,
+      "elapsedMs": 350.49
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.31,
+      "elapsedMs": 350.39
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.96,
+      "elapsedMs": 350.42
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.64,
+      "elapsedMs": 350.43
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.48,
+      "elapsedMs": 349.47
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 1,
+      "offsetMs": 3.24,
+      "elapsedMs": 200.45
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6036,
+    "tickIdleStart": 6036
+  },
+  "fails": []
+}
+```
+
+124b-A2-T22 (plain):
+```
+v20.20.0
+{
+  "node": "v20.20.0",
+  "hooks": false,
+  "cadenceMs": 200,
+  "platform": "linux x64",
+  "clockResNs": 1000000,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4,
+    "elapsedMinMs": 275,
+    "elapsedNegMaxMs": 275
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 2.98,
+      "median": 3.47,
+      "max": 4.14,
+      "spread": 1.16
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 151,
+      "offsetMs": 3.44,
+      "elapsedMs": 350.83
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 151,
+      "offsetMs": 3.26,
+      "elapsedMs": 350.46
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.95,
+      "elapsedMs": 350.41
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.64,
+      "elapsedMs": 350.45
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 151,
+      "offsetMs": 3.33,
+      "elapsedMs": 350.46
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.12,
+      "elapsedMs": 350.53
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.9,
+      "elapsedMs": 350.49
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.56,
+      "elapsedMs": 349.4
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.3,
+      "elapsedMs": 350.45
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.06,
+      "elapsedMs": 350.42
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 0,
+      "offsetMs": 3.71,
+      "elapsedMs": 200.42
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6039,
+    "tickIdleStart": 6039
+  },
+  "fails": []
+}
+```
+
+The booking and the serving instrumentation stay held (PM).
