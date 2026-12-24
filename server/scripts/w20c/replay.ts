@@ -469,10 +469,12 @@ export async function replayRow(row: SampleRow, assembled: Extract<Assembly, { o
  *   revision-unknown         no settled bar was revised after the decision, but at least one carries no first-seen time
  *                            (legacy, or absent from the bar read): churn can be neither shown nor excluded.
  *   unexplained-by-revision  every settled bar's revision was first seen at or before the decision.
- * ⚠️ ONE-SIDED BY CONSTRUCTION: the legacy write-back (`xstock-ohlc-cache.ts` `writeBackSnapshot`, its ON CONFLICT
- * clause) rewrites open/high/low/close/volume and leaves read_observed_at and aggregate_revision_id untouched, so a
- * bucket's content can change while its first-seen time still predates the decision. `unexplained-by-revision` is
- * therefore NOT evidence the content was unchanged — only that the revision columns do not show a change.
+ * WHAT `unexplained-by-revision` SHOWS (corrected at Step 9; ANALYST `1585507318504628247`): a certified row's content
+ * cannot change under an unchanged revision — the trigger `guard_xstock_snapshot_revision_link`
+ * (`2026-10-14-b-xstock-bar-availability-aggregate.sql`, its UPDATE branch) refuses it — and a legacy row carries no
+ * first-seen time at all (the snapshot shape CHECK ties read_observed_at to aggregate_revision_id), so it lands in
+ * `revision-unknown`. So `unexplained-by-revision` does mean the settled bars' stored content is the content their
+ * revision held at the decision; the mismatch is then not revision churn. It holds only while that trigger is in place.
  */
 export type MismatchCause = 'revised-after-decision' | 'revision-unknown' | 'unexplained-by-revision';
 

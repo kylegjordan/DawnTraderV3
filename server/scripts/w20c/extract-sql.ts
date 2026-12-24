@@ -83,6 +83,11 @@ function dedupCte(spec: ExtractSpec): string {
     FROM signal_eval_provenance p
     JOIN signal_eval_archive b ON b.id = p.archive_id AND b.captured_at = p.captured_at
    WHERE ${scopeWhere(spec, 'p')}
+     -- Row 107 Step 9 (run 2 cancelled at the 60 s statement limit, 2026-12-24 04:15:44Z): the archive is date-partitioned
+     -- and Postgres does not carry a RANGE across the join's equality, so the bound must be stated on b as well or every
+     -- archive partition is scanned. Equal by the join (b.captured_at = p.captured_at): it changes no row.
+     AND b.captured_at >= ${isoLiteral(spec.fromIso)}
+     AND b.captured_at < ${isoLiteral(spec.toIso)}
    ORDER BY p.symbol, p.strategy, date_trunc('minute', p.captured_at), p.captured_at DESC, p.archive_id DESC
 )`;
 }

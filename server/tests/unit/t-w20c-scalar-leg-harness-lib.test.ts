@@ -174,6 +174,30 @@ describe('one build (P1a)', () => {
     expect(d.ok && d.fromMs).toBe(Date.parse('2026-11-16T06:22:56Z'));
   });
 
+  it('an 85-second same-commit re-deploy is two boundaries, and the build between them refuses (2026-10-15, verbatim)', () => {
+    const fast = [
+      '28c58fb8d HEAD@{2026-10-15 11:31:42 +0000}: reset: moving to 28c58fb8dc537242f7c1b320dd7e4d1f13af1b8a',
+      'fe37ca6e2 HEAD@{2026-10-15 07:47:24 +0000}: reset: moving to fe37ca6e266069b939d7a1cf34c0d6e11e613a8a',
+      'fe37ca6e2 HEAD@{2026-10-15 07:45:59 +0000}: reset: moving to fe37ca6e266069b939d7a1cf34c0d6e11e613a8a',
+      '6dadbb614 HEAD@{2026-10-15 05:31:47 +0000}: reset: moving to 6dadbb6143a8eb58d07bd05cbcf29baf28e09f57',
+    ].join('\n');
+    const r = parseDeployResets(fast);
+    expect(r).toHaveLength(4);
+    // A window inside the 85 s segment: shorter than the 15-minute restart gap, so it is empty and refuses.
+    const inside = boundToOneBuild(r, Date.parse('2026-10-15T07:46:00Z'), Date.parse('2026-10-15T07:47:00Z'), 15 * 60_000);
+    expect(inside.ok).toBe(false);
+    // After the second landing the build runs from 07:47:24 + gap.
+    const after = boundToOneBuild(r, Date.parse('2026-10-15T07:00:00Z'), Date.parse('2026-10-15T11:00:00Z'), 15 * 60_000);
+    expect(after.ok && after.fromMs).toBe(Date.parse('2026-10-15T08:02:24Z'));
+  });
+
+  it('a reset target replaces the first column only when it EXTENDS it; a shorter target never does', () => {
+    const full = parseDeployResets('fe37ca6e2 HEAD@{2026-10-15 07:47:24 +0000}: reset: moving to fe37ca6e266069b939d7a1cf34c0d6e11e613a8a');
+    expect(full[0].sha).toBe('fe37ca6e266069b939d7a1cf34c0d6e11e613a8a');
+    const shorter = parseDeployResets('fe37ca6e2669 HEAD@{2026-10-15 07:47:24 +0000}: reset: moving to fe37ca6e2');
+    expect(shorter[0].sha).toBe('fe37ca6e2669');
+  });
+
   it('a checkout that moves HEAD cuts the window like a deploy (the 2026-11-24 bundle deploy)', () => {
     const r = parseDeployResets(staging);
     const spanning = boundToOneBuild(r, Date.parse('2026-11-24T01:00:00Z'), Date.parse('2026-11-24T03:00:00Z'), 0);
@@ -350,6 +374,9 @@ describe('extract SQL (OBJ-0 sampler, P1 bounds)', () => {
     const sample = sampleSql(spec);
     const dedupOf = (s: string) => s.slice(s.indexOf('dedup AS ('), s.indexOf('\n)', s.indexOf('dedup AS (')));
     expect(dedupOf(count)).toBe(dedupOf(sample));
+    // Step 9 (run 2, 60 s statement limit): the date bound is stated on the archive side too, so partition pruning applies.
+    expect(dedupOf(count)).toContain("AND b.captured_at >= '2026-12-08T00:00:00Z'::timestamptz");
+    expect(dedupOf(count)).toMatch(/AND b\.captured_at < '[^']+'::timestamptz/);
     expect(coverageSql(spec)).toMatch(/FROM signal_eval_archive b\s+LEFT JOIN signal_eval_provenance p/);
   });
 

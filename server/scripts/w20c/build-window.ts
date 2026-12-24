@@ -8,7 +8,8 @@
  *     `reset: moving to HEAD` entries (2026-10-02 .. 11-04) moved nothing. So a boundary is every entry that moves HEAD
  *     (read from the commit each entry LEAVES HEAD at, the first column) PLUS every reset to a named sha even when it
  *     re-lands the same commit — a `dt-deploy` restarts the app, and the restart gap exists for that cold start
- *     (2026-11-16 03:38Z and 06:07Z both re-landed `8fac86e5e`). `dawntrader-deploy.record` is NOT a
+ *     (2026-11-16 03:38Z and 06:07Z both re-landed `8fac86e5e`, 2.5 h apart; 2026-10-15 07:45:59Z and 07:47:24Z both
+ *     re-landed `fe37ca6e2`, 85 s apart, a build shorter than any restart gap). `dawntrader-deploy.record` is NOT a
  *     history (`dt-deploy.sh` overwrites it), so the reflog is the source. A divergence can then be told apart as
  *     "the code that wrote the row differs from the replay's code" vs "the record cannot be replayed".
  * (2) THE HOT HORIZON, READ TWICE. The runner reads `HOT_HORIZON_SQL` before and after the extract; the run refuses if
@@ -24,7 +25,13 @@ export interface DeployReset {
   line: string;
 }
 
-/** The commit an entry's message moves HEAD to, when it names a sha (a `dt-deploy` reset, a checkout to a sha). */
+/**
+ * The commit an entry's message moves HEAD to, when it names a sha (a `dt-deploy` reset, a checkout to a sha).
+ * FLOOR, stated (Langston Step 9 note 3): reflog entries expire, and the oldest entry the reflog still holds is treated
+ * as the first build. A window whose START predates that entry while its end does not could sit on a pruned boundary
+ * this parser cannot see. The registered window (2026-12-12 .. 12-23) is bounded by a 2026-12-07 reset, far above the
+ * oldest entry read on 2026-12-24 (2026-09-02 13:08:42Z).
+ */
 const TARGET_SHA = /(?:: reset: moving to |: checkout: moving from \S+ to )([0-9a-f]{7,40})$/;
 /** A reset to a named sha: the `dt-deploy` form (`git reset --hard "$SHA"`), a restart even when HEAD does not move. */
 const DEPLOY_RESET = /: reset: moving to [0-9a-f]{7,40}$/;
@@ -50,13 +57,17 @@ export function parseDeployResets(reflog: string): DeployReset[] {
     if (!Number.isFinite(atMs)) throw new Error(`reflog time unreadable, refusing: ${line}`);
     entries.push({ head, atMs, line });
   }
+  // Two first-column entries name one commit when one abbreviation extends the other (git abbreviates column 1).
   const sameCommit = (a: string, b: string) => (a.length <= b.length ? b.startsWith(a) : a.startsWith(b));
+  // The target replaces column 1 only when it EXTENDS it (Langston Step 9 note 2): a shorter target never replaces a
+  // longer first column.
+  const extendsHead = (head: string, target: string) => target.length > head.length && target.startsWith(head);
   const out: DeployReset[] = [];
   entries.forEach((e, i) => {
     const older = entries[i + 1];
     if (older && sameCommit(e.head, older.head) && !DEPLOY_RESET.test(e.line)) return;
     const target = e.line.match(TARGET_SHA)?.[1];
-    out.push({ sha: target && sameCommit(e.head, target) ? target : e.head, atMs: e.atMs, line: e.line });
+    out.push({ sha: target && extendsHead(e.head, target) ? target : e.head, atMs: e.atMs, line: e.line });
   });
   return out;
 }
@@ -66,7 +77,7 @@ export type WindowDecision =
   | { ok: false; message: string };
 
 /**
- * The window inside one build: lower bound = max(requested start, last reset at or before it + restart gap); upper
+ * The window inside one build: lower bound = max(requested start, the last reset at or before the requested END + restart gap); upper
  * bound = min(requested end, the first reset after the lower bound). Refuses when no reset precedes the window (the
  * build that wrote the rows is unknown) or when the bounded window is empty.
  */
