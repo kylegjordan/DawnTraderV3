@@ -104,7 +104,11 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
 
   it('replays every sampled row in both modes and with each scalar perturbed', async () => {
     const dir = DIR as string;
+    // Every touch outside a row must be the one registered escaping shape (the trading-state-sync reconciliation
+    // interval). Prep is where P2 lives: a settings read the snapshot lacks would land here, outside any row.
+    const registered = (t: { stack: string[] }): boolean => t.stack.some((f) => f.includes('trading-state-sync'));
     w20cSetPhase('extract-prep');
+    const prepBackground = w20cBackgroundTouches().length;
     seedSnapshot(JSON.parse(fs.readFileSync(path.join(dir, 'snapshot.json'), 'utf8')));
     await prepareEngine();
     const deps = realReplayDeps({ dbs: await resolveXstockDbsSettings(), phaseFile: path.join(dir, 'regime-phase.tmp.json') });
@@ -126,8 +130,10 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
       mismatchCauses.set(row.archiveId, explainMismatch(a.settled, (ts) => seen?.get(ts), row.capturedAtMs));
     }
 
-    // Langston 6d37e118d items (ii)+(iii): from here every background touch must be the one registered escaping shape
-    // (the trading-state-sync reconciliation interval), and every touch must be accounted for at the end.
+    const prepUnregistered = w20cBackgroundTouches().slice(prepBackground).filter((t) => !registered(t));
+    expect(prepUnregistered.map((t) => `${t.what} @ ${t.site}`), 'a database touch during extract prep: a setting the snapshot lacks would be defaulted').toEqual([]);
+
+    // From here: every background touch is the registered shape, and no touch is charged to a row after the row's own check.
     w20cSetPhase('extract-run');
     const startTouches = w20cDbTouchCount();
     const startRowTotal = w20cRowTouchTotal();
@@ -153,7 +159,6 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
     const cells = lanes.flatMap((lane) => (['recomputed', 'fed'] as const).map((mode) => ({
       lane, mode, funnel: funnel(drops.get(lane) ?? [], (mode === 'fed' ? fed : recomputed).filter((o) => o.lane === lane), mismatchCauses),
     })));
-    fs.writeFileSync(path.join(dir, 'results.json'), JSON.stringify({ rows: rows.length, cells, perturbations, recomputed, fed }, null, 2));
     // Background touches (no row in context) depend on wall-clock speed, so they live OUTSIDE results.json — the
     // determinism control compares results.json byte for byte. Their sites are reported, never dropped.
     const sites = new Map<string, number>();
@@ -165,10 +170,14 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
     }
     fs.writeFileSync(path.join(dir, 'background-touches.json'), JSON.stringify(Object.fromEntries([...sites].sort()), null, 2));
     const runBackground = w20cBackgroundTouches().slice(startBackground);
-    const unregistered = runBackground.filter((t) => !t.stack.some((f) => f.includes('trading-state-sync')));
+    const unregistered = runBackground.filter((t) => !registered(t));
     expect(unregistered.map((t) => `${t.what} @ ${t.site}`), 'a background touch during the run that is not the registered trading-state-sync interval').toEqual([]);
+    // Load-bearing: a promise a row left floating keeps the row's context, so a late touch is charged here.
     expect(w20cRowTouchTotal() - startRowTotal, 'touches charged to rows during the run').toBe(0);
+    // A fence on edits to touched(), not a measurement: true by construction while it charges exactly one bucket.
     expect(w20cDbTouchCount() - startTouches, 'every touch during the run is a row touch or a background touch').toBe((w20cRowTouchTotal() - startRowTotal) + runBackground.length);
     expect(recomputed.length + [...drops.values()].flat().length).toBe(rows.length);
+    // Written only after every gate passes, so a failed gate never leaves a complete-looking artifact to byte-compare.
+    fs.writeFileSync(path.join(dir, 'results.json'), JSON.stringify({ rows: rows.length, cells, perturbations, recomputed, fed }, null, 2));
   }, 6 * 60 * 60_000);
 });

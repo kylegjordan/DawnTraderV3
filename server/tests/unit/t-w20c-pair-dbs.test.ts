@@ -96,5 +96,6 @@ describe('throwing-db — the replay database stand-in', () => {
     expect(bg.at(-1)?.phase).toBe('ci-test');
     expect(bg.at(-1)?.site).toMatch(/t-w20c-pair-dbs/);
     expect(stub.w20cDbTouchCount() - allBefore).toBe(1); // conservation: one touch, background
+    stub.w20cSetPhase('unset');
   });
 });
