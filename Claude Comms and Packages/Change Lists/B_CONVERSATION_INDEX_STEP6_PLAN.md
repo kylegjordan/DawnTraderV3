@@ -167,3 +167,50 @@ when `int(first field) == os.getpid()`, an int-to-int compare. One test per arm,
 **C-4 — the limit, stated for the receipt.** In the fallback branch the redactor digest carries the whole `render
 changed` load, and it covers the first-party modules plus layer (c)'s names and lengths. It does not cover the Python
 interpreter or any third-party module. Nothing changes; the receipt says so.
+
+## Proposal r5 (Dec 24) — Langston's review of r4 (1585575593234272390) folded
+
+r1-r4 stand except where this section says otherwise. BLOCKER-2, C-5, C-6, C-8 and C-4 were accepted. One cite
+corrected: the populations rest on `ci_codex_capture.py:103-110` (`rec["units"] += 1` is `:110`), not `:103-109`.
+
+**C-7 — the census, re-derived tree-wide with `git grep -n "ar\.run\|\brun_("` and corrected.** `ar.run` has two
+callers: `dt_archive_trigger.py:241` and `test_dt_archive_run.py:54` (the `run_` wrapper, `:50-57`). Changes:
+- `test_dt_archive_run.py`: the wrapper's escape arm (`:56`) returns a 3-tuple, and **20** unpack sites downstream of
+  it become 3-element unpacks: `:69, 83, 91, 97, 101, 107, 111, 117, 138, 158, 166, 174, 177, 182, 201, 249, 253, 259,
+  263, 265`. That is your 17 plus three written `code, _l` / `code2, _l` (`:83, :101, :201`), which break the same way.
+  `main_out` (`:190-197`) wraps `ar.main`, which returns an int, and needs no edit.
+- `dt_archive_trigger.py`: `:241` pass-through; `:243-244` the escape arm (exit 8) returns `(8, line, None)`; `:260`
+  the held arm (`runner(...)`, the success path) unpacks three; `:262-263` the lock-held arm (exit 9) carries `None`;
+  `:284` `precompact_run` unpacks `code, line, _`.
+- `test_dt_archive_trigger.py`: `OKRUN`/`BADRUN` (`:110-111`) and the sites `:229/238/270/272/284` become 3-tuples.
+  **`def boom` (`:249`) stays a raiser and needs no edit:** it never returns a tuple, and `run_once` turns its raise
+  into `(8, line, None)`.
+- `dt_archive_run.main` (`:237`) as r4.
+The AST fence from r4 (every `return` in `run()` is a 3-tuple) stays, and a second fence asserts no 2-element unpack of
+`run_(`, `ar.run(` or `runner(` remains in the four files.
+
+**C-9 — accepted, and applied to all three keys.** A key resolves only when every item named while its row has been
+open was re-read clean that night. A smaller read can no longer clear it.
+- **The open set lives on the laptop**, in `.alert-state.json` beside `deadman_keys`. Each key gets the union of items
+  named since its row opened: session ids for refused, relative file paths for unmapped and headerless. It is written
+  before the add (so a crash after the add over-holds, never under-holds), and cleared only after a resolve succeeds.
+  An unreadable state file resolves no capture key and says so on the last line (fail-closed, same as the never-ran
+  check's unreadable-state arm).
+- **refused** resolves when `refused == []`, every open sid is in this night's refusable-and-clean set, and that set is
+  non-empty. The exact population is **refusable = mapped units with an existing stored copy**, strictly narrower than
+  `units`. Capture's receipt gains `checked`, the sids in that population that were not refused (unchanged, appended or
+  repaired).
+- **unmapped / headerless** resolve when the list is empty, every open path was found by this night's glob, and the
+  r4 population floor holds. **Why all three and not only refused:** the shrunken-read false clear has the same shape
+  on the per-file keys. A file that stops being read resolves "unmapped" without any role having changed.
+- **The body says what resolving requires.** "Resolves itself only when every session listed is re-read clean. A
+  session deleted on the Codex side holds this open until a person looks: an orphan stored copy with no source needs a
+  person." Plus the C-5 stamp and the C-6 never-ack line.
+- **Tests:**
+  - an open refused row survives a night whose glob misses its file (refused empty, units > 0);
+  - the same row is resolved by a later night that re-reads that sid clean (the positive control);
+  - an open unmapped row survives a night that no longer finds its file;
+  - an unreadable state file resolves nothing;
+  - a crash between the state write and the add leaves the item in the open set;
+  - the state is cleared only after a successful resolve.
+  Each gets a mutant.
