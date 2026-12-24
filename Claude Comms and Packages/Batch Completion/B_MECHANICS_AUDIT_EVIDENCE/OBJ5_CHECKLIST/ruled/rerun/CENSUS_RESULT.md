@@ -157,3 +157,24 @@ He withdrew his own item-4 rule ("class N = contained"): class N is a MARK on th
 - ★ **Coverage, as Langston framed it.** All 74 PLAUSIBLE groups have now been read (10 + 64). The 70 flagged groups break down as 8 IDENTICAL, plus 3 DIFFERS re-derived, plus 59 CONTAINED. Of those 59, 58 were read a second time and H25 was corrected in 3c. Pass 3's CONTAINED reads were overturned in 8 groups: H25 and H80 in 3c, and H07, H02, H73, H14, H62 and H10 here. In every case the miss was work or state left behind after the throw, never the returned value.
 - Checks after: consC shows 0 mismatches (accepted 7, 2, 6). Layer 1: 28 groups, unchanged. Layer 2: 16 flags. The positive control holds (76 + 7 and the 6).
 - REVIEWER: object handed (one-arm worklist, sink text, no verdict, 4 unlabelled controls) · per item, what the arm leaves and its first reader · 54 / 10 / 0 / 0, controls 4/4 · re-derived y for all 6 new.
+
+**Langston `1585562333793484913` (2026-12-24): the sink leg of the per-item re-run CLOSES; no pass 3e.** He re-derived the key, the verdicts, the blinding, the coverage arithmetic (734 cells, 144 groups) and the four mechanisms at the pin himself. Applied here (`repass_tools/pass3e_apply.py`, asserted):
+- **D53 / H12 (2 cells): marked.** A throw from getRankedSignals (aee:7111) reaches the catch at aee:7488 before any claim, and before passGlobalCauses exists (aee:7132). No promotion streak is settled, and the finally (aee:7492-7497) runs exactly as on the empty-queue exit, aee:7113-7116, a non-error producer reached when ready_to_buy_service.ts:2437-2439 returns an empty list.
+- **H73 corrected (1 cell).** The raise's own failure is caught inside (aee:1553) and never reaches the call at aee:5094. A throw that does reach it comes from the uncaught work after the flag is set at :1512 (:1517, :1529, :1536, and the standing-record join). That throw skips both the raise and the loud log at :1541, so this is the worst of the three arms, not a twin of H07/H02.
+- Checks after: consC 0 (accepted 7, 2, 6), layer 1 28, layer 2 16, positive control holds.
+
+**THE SINK-LEG CLOSE TEXT (his three items):**
+1. **D53/H12** is dispositioned by the mark above.
+2. **Carried as UNJUDGED, named:**
+   - **D25** (H66, the per-position catch aee:4722). The reader judged the error value and the loop's continuation to the next position: no reader of the error, and the next cycle re-reads the position from the database. It judged **no** half-done state of a throw inside closePosition, site by site. That boundary is the unjudged remainder.
+   - **D36** (H72). Judged CORRECT for paper crypto and xStock, which commit the fill in one transition. In the other branch, a throw at updateClosedTrade after state='open' is written would leave the entry stamp unwritten for good. That branch is live mode, a legitimate Phase-21 deferral. It goes to the OBJ-6 candidate list below.
+3. **The 3c leg is the single-read remainder.** Its 54 SINK CORRECT rest on one reader with no control of its own. The comparator is 6 wrong of 58 from 3d. That is an **upper bound**, not an estimate, for two reasons: 3c's reader was briefed on the skipped-write class, and 3d's 4/4 shows that the briefing reaches the class.
+
+**OBJ-6 candidates added (no fix here):**
+- **"A one-shot suppressor set before the work it suppresses"** (his name). It is one group: H07 and H02 (the raise), H73 (the uncaught work after :1512, the worst arm), and H14.
+  - H14 belongs because the comment at aee:5379-5381 already records that the price-skip rail moved to `>=` plus a once-per-streak flag, which is the very flag set before the raise. Two rails reached the same defect from opposite directions.
+  - The rule: the suppressor is set only after the raise lands, and a failed raise leaves it clear. The remedy must cover H73 too, which "set the flag after addAlert returns" alone does not.
+  - Rule 24 outcome (2): working as designed, but the design did not consider the raise failing.
+  - Severity input (his): the loud console.error fires in H07, H02 and H14, so what is lost is the alert row (§10.5 surfacing, the resolve lifecycle, the standing-record join). :5382's reach argument cites out.log at about 2 days, but console.error lands in error.log, kept about 14 days on staging.
+  - H62 (the lost settle) is outside this group.
+- **D36's live-mode entry-stamp loss** (aee:2652-2870, the unguarded branch). Unjudged; Phase 21.
