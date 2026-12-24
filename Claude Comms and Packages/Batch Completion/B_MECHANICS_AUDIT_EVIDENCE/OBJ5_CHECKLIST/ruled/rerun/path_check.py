@@ -260,8 +260,7 @@ IFOPEN = re.compile(r'\bif\s*\((.*)')
 
 def fn_start(src, n):
     for j in range(min(n, len(src)) - 1, -1, -1):
-        m = FNDEF.match(src[j])
-        if m and m.group(1) not in NOTFN and (src[j].rstrip().endswith('{') or '):' in src[j] or src[j].rstrip().endswith('(')):
+        if is_fn_def(src, j) and _fn_covers(src, j, n):
             return j
     return 0
 
@@ -303,15 +302,88 @@ def caller_branch_tests(src, xfn, n):
 
 
 FNDEF = re.compile(r'^\s*(?:export\s+)?(?:(?:public|private|protected|static|async|readonly)\s+)*(?:function\s+)?'
-                   r'([A-Za-z_$][\w$]*)\s*\(')
+                   r'([A-Za-z_$][\w$]*)\s*(?:<[^()]*?>)?\s*\(')  # optional generic parameters (X2.2#1)
 NOTFN = {'if', 'for', 'while', 'switch', 'catch', 'return', 'await', 'new', 'typeof', 'super', 'try'}
+
+
+_FN_STR = re.compile(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|`(?:\\.|[^`\\])*`")
+
+
+def _fn_code(l):
+    """A line's code: '' for a block-comment line, inline /* */ and // comments removed, string bodies emptied."""
+    s = l.strip()
+    if s.startswith(('*', '/*', '*/')):
+        return ''
+    return _FN_STR.sub('""', re.sub(r'/\*.*?\*/', ' ', l)).split('//')[0]
+
+
+def _fn_def_close(src, j):
+    """Whether line j starts a function or method DEFINITION. FNDEF alone also matches a call statement such as
+    'archiveSignalEval({' or 'advanceBookStateComparator(position.symbol, {', which then read as a function boundary:
+    with the end-of-scope rule below, 897 of 920 "other-function" not-reached cuts (353 of 353 read-level, 544 of 567
+    cell-level) were same-function cuts split that way, and one signal check (N15#1 A2) passed through a call name
+    (CC-A, 2026-12-24; FN_FINDER_CONTROL.py, FN_BOUNDARY_CONTROL.py). Here the parameter
+    list's matching ')' must be followed, within six lines, by '{' or '=>' (a body), or by ':' (a return type) with a
+    '{' before any ';' (a ';' first is an interface or overload signature). Returns the 0-based line of the parameter
+    list's closing ')' for a definition, else None."""
+    m = FNDEF.match(src[j])
+    ok = False
+    if m and m.group(1) not in NOTFN:
+        text, q, depth, rest = _fn_code(src[j][m.end() - 1:]), j, 0, None
+        while True:
+            for i, ch in enumerate(text):
+                if ch == '(':
+                    depth += 1
+                elif ch == ')':
+                    depth -= 1
+                    if depth == 0:
+                        rest = text[i + 1:]
+                        break
+            if rest is not None:
+                break
+            q += 1
+            if q >= len(src) or q > j + 200:  # a parameter list can carry long doc comments (aee _closePositionBody)
+                break
+            text = _fn_code(src[q])
+        if rest is not None:
+            s = (rest + ' ' + ' '.join(_fn_code(src[x]) for x in range(q + 1, min(q + 7, len(src))))).lstrip()
+            if s.startswith(('{', '=>')):
+                ok = True
+            elif s.startswith(':'):
+                b, c = s.find('{'), s.find(';')
+                ok = b != -1 and (c == -1 or b < c)
+    return q if ok else None
+
+
+def is_fn_def(src, j):
+    return _fn_def_close(src, j) is not None
+
+
+def _fn_body_end(src, j):
+    """For a definition at 0-based line j: the 0-based line its body closes on - the first line after the parameter
+    list at the definition's own indent that is a bare '}' (optionally ';' or ','). A line such as '  }> {' or
+    '} | null {' closes an object-type return annotation and opens the body instead. A one-line body closes on j.
+    None when no such line is found."""
+    q = _fn_def_close(src, j)
+    code = _fn_code(src[q])
+    if q == j and code.count('{') and code.count('{') == code.count('}'):
+        return j
+    d = _ind(src[j])
+    return next((r for r in range(q + 1, len(src))
+                 if src[r].strip() and _ind(src[r]) <= d and re.match(r'\s*\}\s*[;,]?\s*$', _fn_code(src[r]))), None)
+
+
+def _fn_covers(src, j, n):
+    """For a definition at 0-based line j: False when 1-based line n lies after its body has closed (a nested
+    function defined earlier in the enclosing function, e.g. fx5 computeDistStats at :1525 seen from :1806, C1.1#2)."""
+    e = _fn_body_end(src, j)
+    return e is None or n - 1 <= e
 
 
 def enclosing_fn(src, n):
     for j in range(min(n, len(src)) - 1, -1, -1):
-        m = FNDEF.match(src[j])
-        if m and m.group(1) not in NOTFN and (src[j].rstrip().endswith('{') or '):' in src[j] or src[j].rstrip().endswith('(')):
-            return m.group(1)
+        if is_fn_def(src, j) and _fn_covers(src, j, n):
+            return FNDEF.match(src[j]).group(1)
     return None
 
 
@@ -377,6 +449,7 @@ CHAIN_RE = re.compile(r'\s*\}\s*(else|catch|finally)\b')
 TOPEXIT_RE = re.compile(r'\s*(?:\}\s*)?(?:return|throw|continue|break)\b')
 MECH_NOTES = {}
 OTHERFN = []
+GRAN = ['read']  # set by each nr_mech caller: 'read' (a read's own ARRIVES cut) or 'cell' (one per-cell clause)
 CROSSED = []  # every catch _caught_at walks into: (1-based catch line, what its arm does)
 CALLEE_THROWS = {}
 _FNINDEX = {}
@@ -495,7 +568,7 @@ def _caught_at(src, t, r):
         if not s.strip() or _ind(s) >= d:
             continue
         d = _ind(s)
-        if FNDEF.match(s) and FNDEF.match(s).group(1) not in NOTFN and s.rstrip().endswith('{'):
+        if is_fn_def(src, j):
             return None  # the throw leaves the function: nothing in this function can catch it
         if not re.search(r'\btry\s*\{\s*$', s):
             continue
@@ -536,9 +609,10 @@ def _fn_index():
                                            check=True).stdout.split()
                  if q.startswith(('server/', 'shared/')) and '/__tests__/' not in q and not q.endswith(('.test.ts', '.spec.ts'))]
         for q in files:
-            for i, l in enumerate((PIN / q).read_text(encoding='utf-8').split('\n')):
+            _ls = (PIN / q).read_text(encoding='utf-8').split('\n')
+            for i, l in enumerate(_ls):
                 m = FNDEF.match(l)
-                if m and m.group(1) not in NOTFN and l.rstrip().endswith('{'):
+                if m and is_fn_def(_ls, i):
                     _FNINDEX.setdefault(m.group(1), []).append((q, i))
                 m = re.match(r'\s*(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\(.*=>\s*\{\s*$', l)
                 if m:
@@ -562,8 +636,11 @@ def callee_throw(stmt):
     if len(defs) == 1:
         q, i = defs[0]
         src = (PIN / q).read_text(encoding='utf-8').split('\n')
-        for j in range(i + 1, _construct_end(src, i)):
-            if re.match(r'\s*throw\b', src[j]) and _caught_at(src, j, _construct_end(src, i)) is None:
+        # the body's own extent, not _construct_end: that stops at the end of a multi-line parameter list, so a throw
+        # in the body was never seen and every callee read as unresolved (CC-A 2026-12-24: 0 of 8 resolved)
+        e = (_fn_body_end(src, i) if is_fn_def(src, i) else None) or _construct_end(src, i)
+        for j in range(i + 1, e):
+            if re.match(r'\s*throw\b', src[j]) and _caught_at(src, j, e) is None:
                 hit = f'{q}:{j + 1}'
                 break
     CALLEE_THROWS[callee] = hit
@@ -600,6 +677,7 @@ def nr_mech(cut, readloc, said_throw, card_fn=None):
         _note('other-function, clause states a throw (a caller catch could take it: carries the load)' if said_throw
               else 'other-function, no throw stated')
         OTHERFN.append((cut, readloc, bool(said_throw)))
+        _note(f'other-function {GRAN[0]}-level' + (' THROW-STATED' if said_throw else ''))
         return 'other-function', ''
     stmt = STRIP_LIT.sub(' ', stmt_at(cut))
     if r is not None and r == k and re.search(r'\?|&&|\|\|', stmt):
@@ -632,6 +710,7 @@ def nr_mech(cut, readloc, said_throw, card_fn=None):
         callee, site = callee_throw(stmt)
         if site is None:
             _note('call-throw HYPOTHESIS (callee does not resolve to a throw at the pin)')
+            _note(f'call-throw HYPOTHESIS {GRAN[0]}-level')
         return 'call-throw', throw_ok(k)
     return None, f'{cut} is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit'
 
@@ -1031,6 +1110,7 @@ def check(card, name, site=None):
                 errs.append(f'{name} {r}: ARRIVES line {lm.group(0)} is not on the PATH, the site, or a taken exit')
             elif form == 'not reached' and PIN:
                 _rl = re.match(r'\s*-\s+[AB]\d+\s+(?:[^`:]*?\s)?([\w./-]+\.\w+:\d+)\s', line)
+                GRAN[0] = 'read'
                 _mk, _pb = nr_mech(lm.group(0), _rl.group(1) if _rl else None, throws_stated(lm.group(0), arr, arm, path), card_fn)
                 MECH_NOTES['ARRIVES ' + (_mk or 'FAIL')] = MECH_NOTES.get('ARRIVES ' + (_mk or 'FAIL'), 0) + 1
                 if _pb:
@@ -1071,6 +1151,7 @@ def check(card, name, site=None):
                         errs.append(f'{name} {r}: per-cell {key} {cf} cites {loc}, not on the PATH, the site, or a taken exit')
                     continue
                 # the throw must be stated in THIS clause (or a fork segment citing the line), not anywhere in ARM
+                GRAN[0] = 'cell'
                 _mk, _pb = nr_mech(loc, readloc, throws_stated(loc, body, '', path), card_fn)
                 _note('cell not reached ' + (_mk or 'FAIL'))
                 if _pb:
@@ -1174,16 +1255,23 @@ def main():
     for c_, r_, th_ in sorted(set(OTHERFN)):
         print(f'OTHERFN cut {c_} read {r_}' + (' THROW-STATED' if th_ else ''))
     print(f'MECH callees resolved: {sum(v is not None for v in CALLEE_THROWS.values())} of {len(CALLEE_THROWS)}')
-    _nr = {k: v for k, v in MECH_NOTES.items() if k.startswith(('ARRIVES ', 'cell not reached '))}
-    _of = sum(v for k, v in _nr.items() if k.endswith(' other-function'))
-    _op = sum(v for k, v in _nr.items() if k.endswith(' off-path'))
-    _th = MECH_NOTES.get('other-function, clause states a throw (a caller catch could take it: carries the load)', 0)
-    print(f'NOT-REACHED CLAUSES {sum(_nr.values())}: checked lexically at the pin {sum(_nr.values()) - _of - _op} · '
-          f'listed, NOT checked: other-function {_of} clauses ({_th} state a throw a caller catch could take), off-path {_op} · '
-          f'the failure count below is of the checked set and the membership checks, not of a full pass (Langston 1585716670234759249)')
+    # Langston 1585724389662392443: ARRIVES counts once per READ, the cell counters once per per-cell CLAUSE - the same
+    # read at two granularities - so the two are printed apart and never summed.
+    for _lab, _pre, _g in (('READ-LEVEL (a read whose own ARRIVES cut is not reached; one per read)', 'ARRIVES ', 'read'),
+                           ('CELL-LEVEL (one per per-cell not-reached clause)', 'cell not reached ', 'cell')):
+        _nr = {k: v for k, v in MECH_NOTES.items() if k.startswith(_pre)}
+        _of = sum(v for k, v in _nr.items() if k.endswith(' other-function'))
+        _op = sum(v for k, v in _nr.items() if k.endswith(' off-path'))
+        _th = MECH_NOTES.get(f'other-function {_g}-level THROW-STATED', 0)
+        _hy = MECH_NOTES.get(f'call-throw HYPOTHESIS {_g}-level', 0)
+        print(f'NOT-REACHED {_lab}: {sum(_nr.values())} · checked lexically at the pin {sum(_nr.values()) - _of - _op - _hy} · '
+              f'listed, NOT checked: other-function {_of} ({_th} state a throw a caller catch could take), off-path {_op}, '
+              f'call-throw whose callee does not resolve to a throw at the pin {_hy}')
+    print('NOT-REACHED: the two lines above are one population at two granularities and are not summed; the failure count '
+          'below is of the checked sets and the membership checks, not of a full pass (Langston 1585716670234759249)')
     _pairs = set(OTHERFN); _tp = {(c, r) for c, r, th in _pairs if th}
     print(f'OTHERFN WORK-LIST: the OTHERFN lines above are distinct (cut, read) pairs, not clauses: {len({(c, r) for c, r, _ in _pairs})} pairs, '
-          f'{len(_tp)} THROW-STATED (the caller-catch pass works these); the clause counts on the line above are the coverage denominator (Langston 1585721034718585087)')
+          f'{len(_tp)} THROW-STATED (the caller-catch pass works these); the READ-LEVEL and CELL-LEVEL counts are the coverage denominators (Langston 1585721034718585087)')
     print(f'cards {ncards} · exits {nexits} (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures {len(errs)}')
     sys.exit(1 if errs else 0)
 

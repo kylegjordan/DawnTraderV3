@@ -5,9 +5,15 @@ from pathlib import Path; pc.PIN = Path(sys.argv[1])
 A = 'server/services/active-execution-engine.ts'
 D = 'server/asset_classes/xstock_spot/active-dispatch.ts'
 S = 'server/services/signal-orchestrator.ts'
+B = 'synthetic/b_caught.ts'
+pc.source(f'{S}:1')  # load the real index first
+pc._SRC['__index__'].append(B); pc._SRC[pc.PIN / B] = ['function f(a) {', '  try {', "    if (a) throw new Error('x');", '    work();', '  } catch (err) {', '    count++;', '  }', '  read();', '}']
 cases = [
   ('(a) plain assignment as a cut, read below it', f'{S}:1137', f'{S}:1141', False, 'must FAIL'),
-  ('(b) cited throw caught at :298, catch logs and counts, read after it', f'{D}:234', f'{D}:304', True, 'must FAIL'),
+  # (b) was D:234 -> D:304, and active-dispatch.ts has 303 lines: :304 does not exist. The old function finder had no
+  # end-of-scope, so a line past the function's close still read as inside it and the case FAILed for the right
+  # reason on a read that is not there. Re-cut on a synthetic file with a real read after the catch (CC-A 2026-12-24).
+  ('(b) cited throw caught by a catch that logs and counts, read after the try (synthetic)', f'{B}:3', f'{B}:8', True, 'must FAIL'),
   ('(c) _recordPriceSkip :4119 cited as throwing, read inside catch :4166 (:4174)', f'{A}:4119', f'{A}:4174', True, 'must FAIL'),
   ('(c2) same throw, read after the try (:4207); catch :4166 leaves by continue', f'{A}:4119', f'{A}:4207', True, 'holds, catch crossed and named'),
   ('(d) real terminator: :4120 continue, read :4207', f'{A}:4120', f'{A}:4207', False, 'holds'),
