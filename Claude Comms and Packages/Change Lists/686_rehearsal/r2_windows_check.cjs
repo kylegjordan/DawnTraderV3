@@ -4,6 +4,9 @@
 // Run on staging after INFRA's append (F5, before F6) and again at F7 (dt-deploy leaves .env in place):
 //   scp r2_windows_check.cjs root@188.245.193.8:/root/r2_windows_check.cjs
 //   ssh root@188.245.193.8 'node /root/r2_windows_check.cjs /home/deploy/dawntrader/.env'
+// F7 adds the LOADED mode (PM 1585623964292612097 (b)): a separate short process loads .env the way the app does
+// (ecosystem.config.cjs node_args --env-file=.env, cwd the app dir) and parses what Node itself loaded:
+//   ssh root@188.245.193.8 'cd /home/deploy/dawntrader && env -u ENTRY_GATE_EVIDENCE_WINDOWS_UTC node --env-file=.env /root/r2_windows_check.cjs --loaded'
 //
 // parseWindows below is copied unchanged from cb572666b:server/core/observability/entry-gate-evidence.ts:15-37
 // (types stripped; the two constants from :1-2). D reads the variable once, at module load (:39).
@@ -62,7 +65,17 @@ for (const [label, v, want] of controls) {
 }
 
 const path = process.argv[2];
-if (!path) { console.log('usage: node r2_windows_check.cjs <path to .env>'); process.exit(2); }
+if (path === '--loaded') {
+  const value = process.env[NAME];
+  console.log(`loaded by node --env-file: ${value === undefined ? 'ABSENT' : `bytes ${Buffer.byteLength(value)} sha256 ${crypto.createHash('sha256').update(value).digest('hex')}`}`);
+  const w = parseWindows(value).map(x => [new Date(x.start).toISOString(), new Date(x.end).toISOString()]);
+  console.log(`D's parser: ${w.length} window(s)`);
+  for (const [s, e] of w) console.log(`  ${s} -> ${e}`);
+  if (JSON.stringify(w) !== JSON.stringify(EXPECTED)) { console.log('NOT the four expected sessions'); ok = false; }
+  console.log(ok ? 'RESULT PASS' : 'RESULT FAIL');
+  process.exit(ok ? 0 : 1);
+}
+if (!path) { console.log('usage: node r2_windows_check.cjs <path to .env> | --loaded'); process.exit(2); }
 const raw = fs.readFileSync(path, 'utf8');
 const lines = raw.split('\n').filter(l => l.startsWith(NAME + '='));
 console.log(`${path}: ${lines.length} line(s) starting ${NAME}=`);
