@@ -48,7 +48,8 @@
  * warm-up; a call's statement limit did not read back; a heavy call exceeds the fit bar; the predicted draw exceeds
  * SAMPLE_MAX_ROWS; a sample call reaches its LIMIT; the sample's markers or rows disagree with the count; the kept rows
  * differ from the prediction; the bar read exceeds its ceiling; the orphan counts do not add up; the settings snapshot is
- * empty; any query exits non-zero; pool alert activity appears; the call budget runs out.
+ * empty; any query exits non-zero; a pool alert is active before the first two reads of a fresh run (later, a pool
+ * stop pauses); the call budget runs out.
  *
  * Run (needs a PM slot; nothing here runs in CI). The run is longer than a shell tool's limit, so start it in the
  * background with NO timeout (a timeout that kills it mid-call leaves dt-sql locked for every session):
