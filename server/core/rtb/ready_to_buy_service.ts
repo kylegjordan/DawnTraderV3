@@ -54,7 +54,7 @@ import { isCapacityBlock, type TradingMode, type CapacityGuardrailCode } from '.
 // P19-B5a: active-path RTB reject capture (structurally dormant — queue is empty in VTS/passive).
 import { tradingModeToRunMode } from '../../services/run-mode-controller.js';
 // B-RTB-REFRESH-LIVE-PRICE (row 59e): the refresh's price decision (pure) and the shadow measurement it records.
-import { decideRetirement, type RetirementAsk, type RetirementDecision, type PriorBreach } from './rtb-price-retirement.js';
+import { decideRetirement, usableAsk, unusableReason, type RetirementAsk, type RetirementDecision, type PriorBreach } from './rtb-price-retirement.js';
 import { entryFillShadow } from '../trading/entry-booking.js';
 import { getPerClassTargetGate } from '../calculations/expectancy.js';
 
@@ -1271,9 +1271,12 @@ class ReadyToBuyService {
                   if (_fCls) recordActiveRtbRefresh(mode, _fCls, { rejectedInRefresh: 1 });
                   return;
                 }
+                // B-ENTRY-GATE increment E (P1/P2): the shadow MEASURES at any read ask and records the decision's reason; every
+                // consumer below that ACTS reads only the ask the decision ruled usable (`usableAsk`), never `_rpAsk.ok`.
                 if (_rpAsk.ok) this._maybeArchivePriceShadow(mode, signal, sqeAssetClass, _rpAsk, _rpStop, _rpTarget, _refreshState, _rp.decision);
-                _rpPriced = _rpAsk.ok ? { ok: true, price: _rpAsk.ask, ageMs: _rpAsk.ageMs, source: _rpAsk.basis } : { ok: false, reason: _rpAsk.reason };
-                this._tallyPricedHour(sqeAssetClass, normalizedSymbol, _rpAsk.ok); // P7: the per-symbol record the xStock seed is read from
+                const _rpUse = usableAsk(_rpAsk, _rp.decision);
+                _rpPriced = _rpUse ? { ok: true, price: _rpUse.ask, ageMs: _rpUse.ageMs, source: _rpUse.basis } : { ok: false, reason: unusableReason(_rpAsk, _rp.decision) };
+                this._tallyPricedHour(sqeAssetClass, normalizedSymbol, _rpUse !== null); // P7: the per-symbol record the xStock seed is read from
 
                 // ⭐ B-ENTRY-GATE (#1224) increment B, P6 (pre-audit A-4): RE-PRICE THE PLAN AT THE LIVE ASK, every priced pass.
                 // Net EV, the maker/taker choice and the worse-side window are asked AT TODAY'S PRICE, as the open will ask them;
@@ -1282,7 +1285,7 @@ class ReadyToBuyService {
                 // (the refresh's own DELETE; the exploration stamp's NetEV reprieve still applies) instead of reaching the open.
                 // No ask ⇒ no decision on price (the plan-price path stands, exactly as before), and never a retirement.
                 // A missing setting is LOUD and also no decision — it never invents a value.
-                if (_rpAsk.ok) {
+                if (_rpUse) {
                   try {
                     const _rpxInputs = resolveFillEconInputs(signal as any, sqeAssetClass);
                     // Row `8c` (S4): a sided triple's maker arm rests at the bid recorded at the build; a sided stamp without it
@@ -1293,16 +1296,16 @@ class ReadyToBuyService {
                       inputs: _rpxInputs,
                       planEntry: Number(signal.entryPrice),
                       planEntryMaker: _rpxInputs.levelGeometry === 'sided' ? _rpxMaker as number : Number(signal.entryPrice),
-                      ask: _rpAsk.ask,
+                      ask: _rpUse.ask,
                       worseSideFrac: getCachedNumberRequired('entry_gate', 'entry_window_worse_side_frac',
                         { exchange: '*', assetClass: sqeAssetClass, strategy: '*', regime: '*' }),
                       policy: resolveFillPolicy(sqeAssetClass, 'entry'),
                     });
                     // Logged only when it changes something (a refusal, or a different arm than stored) — one line per queued
                     // row per pass would be the same flood P9 just stopped in the refresh trace.
-                    if (!_rpx.admitted || _rpx.chosenMode !== (signal as any).chosenEntryMode) console.log(`[B-ENTRY-GATE][P6][REPRICE:${mode}] ${normalizedSymbol}/${signal.strategy} class=${sqeAssetClass} ask=${_rpAsk.ask} entry=${signal.entryPrice} ` +
+                    if (!_rpx.admitted || _rpx.chosenMode !== (signal as any).chosenEntryMode) console.log(`[B-ENTRY-GATE][P6][REPRICE:${mode}] ${normalizedSymbol}/${signal.strategy} class=${sqeAssetClass} ask=${_rpUse.ask} entry=${signal.entryPrice} ` +
                       `policy=${_rpx.policy} admitted=${_rpx.admitted} mode=${_rpx.chosenMode ?? 'none'} chosenNetEV=${_rpx.chosenNetEV} takerAtAsk=${_rpx.takerNetEvAtAsk} ` +
-                      `maker=${_rpx.makerNetEVAdjusted} windowRefused=${_rpx.windowRefused} askAgeMs=${_rpAsk.ageMs} basis=${_rpAsk.basis}${_rpx.reason ? ` reason=${_rpx.reason}` : ''}`); // P10: the age + source judged
+                      `maker=${_rpx.makerNetEVAdjusted} windowRefused=${_rpx.windowRefused} askAgeMs=${_rpUse.ageMs} basis=${_rpUse.basis}${_rpx.reason ? ` reason=${_rpx.reason}` : ''}`); // P10: the age + source judged
                   } catch (rpxErr) {
                     console.error(`[B-ENTRY-GATE][P6][REPRICE_UNRESOLVED:${mode}] ${normalizedSymbol}/${signal.strategy} class=${sqeAssetClass}: ` +
                       `${rpxErr instanceof Error ? rpxErr.message : String(rpxErr)} — no decision on price this pass`);
@@ -1699,6 +1702,9 @@ class ReadyToBuyService {
     st.shadowFlipsSinceRow = 0;
     this._archiveRtbPrice(mode, signal, cls, 'rtb_price_shadow', {
       gate: 'rtb_price_shadow', accepted: true, sample: due ? 'hourly' : 'verdict_change', flipsSinceLastRow: flips, decision: decision.action,
+      // B-ENTRY-GATE increment E (Δ7): WHY the decision ruled as it did, so an `unpriced` row (e.g. `ask_expired`) can be told
+      // from a usable one. `accepted: true` stays: the shadow takes no action, it records the R a taker would have seen.
+      reason: decision.action === 'inside' ? null : decision.reason,
       ask: ask.ask, bid: ask.bid, askAgeMs: ask.ageMs, basis: ask.basis,
       entryPrice: entry, stopPrice: stop, targetPrice: target,
       rrAsk: sh.rrFill, adverseR: sh.adverseR, rrFloor: st.rrFloor.value, rrWouldRefuse: sh.wouldRefuse, rrFloorUnresolved: st.rrFloor.unresolved,

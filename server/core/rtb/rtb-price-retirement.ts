@@ -66,3 +66,24 @@ export function decideRetirement(input: {
   if (passes >= required) return { decision: { action: 'retire', reason: refusal, passes }, nextBreach: null };
   return { decision: { action: 'hold_breach', reason: refusal, passes }, nextBreach: { reason: refusal, passes } };
 }
+
+/**
+ * `B-ENTRY-GATE` increment E (P1, pre-audit A-1/A-4): THE ASK THE DECISION RULED USABLE, or null. Every consumer in the refresh
+ * that ACTS on the ask (the priced-hour count, the SQE's EntryWindow price and the promotion stamp, the at-ask re-price) reads
+ * this, never `ask.ok`: an ask that was fresh when read can be `unpriced` (`ask_expired`) when decided, and before E those
+ * consumers still used it (17 `xstock_spot:unpriced:ask_expired` passes in 40 out-logs, 2026-12-08 → 12-16).
+ * Gated on the decision's ACTION, never on a reason string, so a new `unpriced` reason needs no edit here (C-1).
+ * `hold_breach` is usable — LEFT INTENTIONALLY (pre-audit P1): it preserves today's behaviour, although it hands the re-price
+ * a price already through the plan's own stop. `retire` never reaches a consumer (the caller deletes and returns first).
+ * The shadow archive is NOT a consumer of this: it measures, never acts, and keeps writing with the decision's reason (Δ7).
+ */
+export function usableAsk(ask: RetirementAsk, decision: RetirementDecision): Extract<RetirementAsk, { ok: true }> | null {
+  if (!ask.ok) return null;
+  return decision.action === 'inside' || decision.action === 'hold_breach' ? ask : null;
+}
+
+/** Why the ask is not usable, for the SQE's refused-price input: the decision's own reason when it ruled `unpriced`. */
+export function unusableReason(ask: RetirementAsk, decision: RetirementDecision): string {
+  if (decision.action === 'unpriced') return decision.reason;
+  return ask.ok ? `not_usable_${decision.action}` : ask.reason;
+}
