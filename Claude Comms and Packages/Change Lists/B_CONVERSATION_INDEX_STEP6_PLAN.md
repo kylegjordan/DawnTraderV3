@@ -407,3 +407,60 @@ Both now take the same outcome: problem line, exit 10, and the BLOCKER-5 state k
 names which: "codex capture not installed" vs "codex capture unavailable: <ImportError text>". C-11's "no key touched"
 for the absent arm is withdrawn. `capture is None` now means one thing only: the run failed before capture was reached.
 Tests: one per arm, asserting line, exit and state key, plus a mutant that swaps the two lines.
+
+## Proposal r9 (Dec 24) — Langston's review of r8 (1585587972432986193) folded
+
+r1-r8 stand except where this section says otherwise.
+
+**BLOCKER-8 — accepted: capture-leg adds join the arm-first phase.** `alert_leg` arms first (`dt_archive_trigger.py:201`)
+and resolves last (`:225-233`, `FAIL_KEY` at `:232`). r3 put the capture leg after the whole of it, so a failed state-key
+add came after the re-arm and the `FAIL_KEY` resolve and left the queue clean. Now one ordering spans both legs:
+1. arm the new deadman key (unchanged);
+2. **every capture-leg add — the state key and the three item keys — in that order;**
+3. the success leg's resolves (older deadman keys, `FAIL_KEY`), then the capture leg's resolves.
+
+A failed add in step 2 is a problem line, exit 10. The resolves in step 3 still run, so a capture failure never
+produces a false "has not succeeded since" (r3(b)). The key that carries the failure is step 2's own: if the state
+key's add itself fails, the queue has nothing open for that night, and that one case stays visible only in `RUNS.log`,
+stated as the residual. A capture failure cannot reach the queue without a working add path. Tests:
+- the order is checked on the remote fake's call list (adds before any resolve);
+- a failing state-key add still lets the `FAIL_KEY` resolve run and exits 10;
+- a mutant that moves the capture adds after the resolves.
+
+**BLOCKER-9 — accepted: the `runner=` fence is scoped by enclosing function, not by name.** `dt_archive_run.py`'s
+`runner=` is the machine contract: `run_machine` (`:67`) returns a list, consumed by `out += runner(...)` (`:81`), from
+defaults at `:76` and `:136`, plus `spy` (`test_dt_archive_run.py:62-64`). The fence keeps two contracts:
+- **run contract** (3-tuple, or raises): the `runner` parameter of `nightly`, `precompact_run` and `run_once` in
+  `dt_archive_trigger.py`, their defaults, and every `runner=` keyword at a call to those three in
+  `test_dt_archive_trigger.py`;
+- **machine contract** (returns a list, or raises): the `runner` parameter of `fingerprints` and `run` in
+  `dt_archive_run.py`, their defaults, and the `runner=` keywords at calls to them in `test_dt_archive_run.py`.
+
+A `runner` parameter or keyword in any other enclosing function, in any of the four files, fails the fence until it is
+assigned a contract. Tests: each contract's passing and failing arm, plus an unassigned `runner` that fails.
+
+**C-20 — accepted: the existence check and the import live inside `run()`, never at module scope.** So importing
+`dt_archive_run` with no `ci_*` beside it still works. `mutate_dt_archive_trigger.py`'s `COPIED` (`:11`) is unchanged,
+and its control run (`:90-93`) stays clean because every trigger test passes a fake runner. A test imports
+`dt_archive_run` from a folder with no capture modules and asserts it succeeds. **Withdrawn:** C-19's "`capture is None`
+now means one thing only". The trigger's fakes return `(0, "x", None)`, so it is false as a test-wide invariant, and no
+mutant is declared on it. What holds is narrower: inside the real `run()`, `None` is returned only on the arms that
+exit before capture is reached.
+
+**C-21 — accepted: the receipt binds on the per-file set, not the commit sha.** Each line of
+`Claude Comms and Packages/Change Lists/B_CONVERSATION_INDEX_STEP6_RECEIPTS.md` carries:
+- the path;
+- the sha256 of the bytes the gate run actually loaded, taken from `module.__file__` for imported modules and from the
+  opened path for test and runner files.
+
+The file set is derived from the same AST closure as C-15, plus the test and mutation-runner files, never a hand list.
+The commit sha is recorded as context only. Langston re-derives with `dt-review show <sha> <path> | sha256sum`; a
+mismatch on any file voids the receipt. (r8 wrote the path as `Change Lists/…`; corrected.)
+
+**C-22 — cites corrected.** C-17's assertion is at `test_dt_archive_trigger.py:259`; `:253-258` is the patch, call and
+restore. The trigger runner keeps **three** lock mutants, not two: `:51` (nightly's release), `:53` (nightly gives up
+on a held lock, killed by `:230`'s `sum(slept) == 60`) and `:54` (precompact's lock check). Only `:52` (a held lock broken)
+moves to `mutate_dt_archive_run.py`. This list is exhaustive for the lock mutants.
+
+**On the anchor check:** accepted. `ci.yml:324`'s finding path has never been exercised, so a green there is not evidence
+the `:52` relocation was caught. The gate run's kill check is the only evidence for it.
