@@ -25,6 +25,8 @@ Every staging read below is a file, process or HTTP-free root read at **2026-12-
 
 ## 2. The window list, rehearsed for the new day
 
+> ⛔ **STALE — do not run this list (Langston `1585638765664141374`, carry 1).** It was taken at 11:11:43Z; `B-ENTRY-GATE-INC-D`'s own window row landed at 11:59:57Z, so at `2ef534a54` the open set is **17** and this 16-name list exits 5. The register can only grow before 09:00Z. **F0 re-derives the list at T0 from the branch head, by name; this section records the rehearsal, never the list.** `B-TOKEN-WATCH-FOLLOWUP-MEMORY` closed its row at 12:20Z, so the stale-window note below is spent.
+
 `git show 91867b00b:1-system-manual/DEPLOY_WINDOWS.jsonl | python scripts/obs-windows.py check --now 2026-12-25T09:00:00Z` (branch `91867b00b147ba0261f4ecd132f2f75cfd61e3c6`, register blob `87645f41b3da08cdac561e7178752698e8e852a0`): **exit 5 naming 16 open windows**; the same with `--in-window <the 16>` **exits 0**. Dec 23's rehearsal for Dec 24 named 10.
 
 `B-DB-REACHABILITY-ALERT, B-DB-UNREACHABLE-POSTURE, B-ENTRY-GATE-INC-E, B-EXCURSION-RECORD, B-ORCH-BAR-TIME, B-OUTCOME-CORPUS-CAPTURE, B-PAPER-LANE-PROVENANCE, B-RECORDER-BOOT-SET, B-RTB-PROMOTION-RETRY-STORM, B-RTB-REFRESH-INCARNATION, B-TEC-PRIME-BOOT-RACE, B-VTS-CRYPTO-DI-CARRY, B-VTS-REPLAY-GAPS, B-WORKFLOW-TRIM, B-WS-RECONNECT-BACKOFF-RESET, B-XSTOCK-INTAKE-SELF-RECOVERY` — owners CC-B ×12, CC-C ×2, CC-A ×1, PM ×1. `B-TOKEN-WATCH-FOLLOWUP-MEMORY` (CC-INFRA) is stale at that instant (review_by Dec 24 15:00Z): not required, `dt-deploy` still notifies its owner.
