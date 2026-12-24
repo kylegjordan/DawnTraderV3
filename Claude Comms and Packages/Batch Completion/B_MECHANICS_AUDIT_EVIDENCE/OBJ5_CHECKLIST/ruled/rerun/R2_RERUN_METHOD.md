@@ -68,3 +68,11 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
   - `consC.py` (class argument R2) gives 0 mismatches after two notes:
     - 7 `evaluateSymbol` answers have a pre-push P sub-arm. Kept as a note; it is the so:3781 question already with Langston.
     - 6 fx5:860 answers were lettered S, where the call's own `.catch` puts `[]`. Written P: a successful read with no trades returns the same `[]`, and the R1 re-pass letters the same items P. The reader itself flagged this as a judgement on whether a non-throw "arm" must be an explicit branch. **Put to Langston.**
+- **Part 2 (178 items):** fresh reader, 0 UNTRACED. Raw output: `REPASS_R2_PART2_RAW.md`. Written: `R2_PERITEM_P2_FILLED.md`.
+  - The reader lettered every so:3781 answer P alone (164), on the ground that the partial list is a consequence. **Langston's Q3 (1585487865020809227) rules S and P by arm.** `q3_arms.py` applied it:
+    - 7 so:3147 answers stay P alone, tagged;
+    - 137 later calls gain the S arm;
+    - 20 buildSized calls gain the S arm.
+  - The Q3-aware check gives 0 mismatches; the raw file gives 157.
+  - The reader's other differences: SINK at the next symbol's OHLC guard for so:3147, and SINK at so:3347 for the contained arm at so:3333. Both are per-item first-sink readings and are kept.
+- **Part 1, re-applied under Q3:** its 7 `evaluateSymbol` answers now carry a named P arm in place of the generic note. Still 0 mismatches.

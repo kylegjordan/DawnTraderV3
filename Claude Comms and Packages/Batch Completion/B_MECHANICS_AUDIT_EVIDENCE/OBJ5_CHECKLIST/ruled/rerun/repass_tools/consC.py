@@ -25,6 +25,10 @@ for line in open(new_f,encoding='utf-8').read().split('\n'):
         else:
             exp=lset(FIX.sub('S: ',han[it['handler']]['LANDS'].split(' [re-pass')[0]))
             if kind=='partly': exp|=lset(ca.split('/',1)[1]) if '/' in ca else set()
+        if 'signal-orchestrator.ts:3781' in lands:   # Langston Q3 1585487865020809227: S and P by arm, per reaching call
+            n=lset(lands)
+            if it['call'].rsplit(':',1)[1] in ('2808','3147') and it['handler']=='catch server/services/signal-orchestrator.ts:3781': exp=(exp-{'S'})|{'P'}
+            else: exp|={'P','S'}
         if (n-{'T'})!=(exp-{'T'}):
             bad+=1; print('\n##',key,'| callee',kind,'| expect',''.join(sorted(exp)),'got',''.join(sorted(n)),'\n',it['handler'],'\n',lands[:700])
         key=None

@@ -123,3 +123,20 @@ All reads at the pin, one helper at a time.
     - **D: 0 FORM-E1 items** (12 before).
   - **All 211 R/S answers carry the re-pass tag, and 0 R/S answers lack it.** Control: the same pattern returns 211 on the tagged lines.
   - In total, 388 per-item answers carry the tag: 386 from the C forms plus the 2 new items.
+
+## Langston's ruling on the re-pass and widen (1585487865020809227, 2026-12-24 02:42Z)
+- **Re-pass conditions (1)-(3) ACCEPTED. Widen condition (4): the corrected R1 column stands, on its letters.** He re-ran the registered draw command and got byte-identical input. He also re-counted 211 of 211 R/S answers tagged, 0 untagged, and re-read Z03, Z06, Z08, so:1542 and U05 at the pin.
+  - **Bound, carried into `R1_WIDEN_SCORING.md`:** the widen was registered as scored on letters, so it clears the letters only. It does not re-validate SINK or R6; the only independent sample scored on those is the Z draw, taken before the re-pass.
+  - U05 is now worded "no throw site found at the pin across the enumerated callees". The crypto branch sits outside the try, and he closed it (`getBookForFill` has no throw).
+- **Q3: so:3781 is S and P by arm, and each item letters only the arms its own call can reach.**
+  - Facts at the pin: the first push is so:3148, and every push in `evaluateSymbol` is guarded (`if (sizedSignal)`). A call at so:2808 or so:3147 runs before any push, so it is P alone. Any later call can run with nothing pushed (P) or after a push (S).
+  - A call through `buildSizedSignalForStrategy` (so:917, :1388, :1621) is first reached at so:3147, so it is S and P.
+  - Applied by `repass_tools/q3_arms.py`, which refuses any so:3781 line that no rule matches. R1 part 1 has 54 such answers: 8 pre-push P alone, tagged; 31 generic notes replaced by a named P arm; 15 buildSized answers gain the P arm.
+- **`consC.py` is now Q3-aware.** For a so:3781 line it expects S and P, or P alone at a pre-push call on the catch row.
+  - Control: the part-2 reader's raw P-only output gives 157 mismatches; the R1 part-1 file before the edit gives 39.
+- **First full-file check of all five R1 answer files (532 answers).** Until now the check had run only on the re-pass parts.
+  - It found **8 stale P answers on `_birthPriced` (E1)**, written before the letter test and never re-read, because the re-pass took only R/S answers. Their re-passed callee row returns a typed refusal, letter R, confirmed at the pin. FORM-E1 letters the returned value, so the 8 are now R and tagged. The R2 reader gives R independently on the same callee.
+  - **11 others are accepted as they stand:**
+    - aee:9161 (5): each item's call runs before anything is opened, so only the R arm is reachable (the Q3 principle).
+    - aee:6074 (6): the item's R is the handler row's own caller arm (aee:2447). The check's pattern misses it there because the row writes "R (" rather than "R: ".
+  - After the fix: P1 0 mismatches, P4 0, P5 0; P2 5 and P3 6 are the accepted ones above.
