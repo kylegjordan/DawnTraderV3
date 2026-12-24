@@ -140,6 +140,7 @@ def main():
             cur = None
     out, ndiff, skipped, nmiss, groups, units = [], 0, 0, [], {}, {}
     counts = {'letter': 0, 'sink': 0, 'r6': 0}
+    dump = []
     for it in items:
         key = (it['chunk'], it['anchor'], int(it['item']))
         if key in sent:
@@ -186,6 +187,7 @@ def main():
             else:
                 kind, unit = 'sink/R6 only', f"handler {it['handler']}" + ('' if src == 'handler' else f" · item {key[0]} {key[1].split()[0]} #{key[2]}")
             units.setdefault((kind.split(':')[0].split(' fill')[0] if kind.startswith('E1') else kind, unit), []).append(key)
+            dump.append({'kind': kind, 'unit': unit, 'key': list(key), 'call': it['call'], 'fill': fill[key].split(' · LANDS:', 1)[-1], 're_run': re_ans})
             g = (it['handler'], src, '; '.join(d))
             groups.setdefault(g, []).append(f'{key[0]} {key[1].split()[0]} #{key[2]}')
             out.append(f'\n### {key[0]} {key[1]} · item {key[2]} · call {it["call"]} · re-run from {src}\n'
@@ -194,6 +196,11 @@ def main():
     for m in nmiss:
         print('MISSING', *m)
     assert not nmiss, f'{len(nmiss)} items lack an answer on one side'
+    if '--units-json' in sys.argv:  # read-only dump for unit confirmation; leaves R1_DIFF.md (and its confirmations) untouched
+        import json
+        Path(sys.argv[sys.argv.index('--units-json') + 1]).write_text(json.dumps(dump, indent=1), encoding='utf-8')
+        print('dumped', len(dump))
+        return
     head = (f'# R1 re-run vs fill · {len(items) - skipped} compared · {ndiff} differ (letter {counts["letter"]}, '
             f'first sink {counts["sink"]}, R6 {counts["r6"]})' + (f' · {skipped} per-item answers not yet read' if skipped else '')
             + '\nEach difference is a lead, confirmed at the pin before any fill line changes.\n')
