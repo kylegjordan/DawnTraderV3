@@ -916,7 +916,7 @@ export function sshTransport(target = STAGING): DtSqlTransport {
  * alert row that is not resolved, or that was raised, fired or re-folded since `since`, with the wait sizes its monitor
  * wrote. Its positive control is the family's own history: the script must see at least one row of the family ever
  * written, or it cannot be shown able to see one and the check reports a reason.
- * The key is read from the row's top-level `key` only; measured 2026-12-24, no pool-family row carries its key only in
+ * The key is read from the row's top-level `dedupe_key` only; measured 2026-12-24, no pool-family row carries its key only in
  * metadata (all 495 metadata-only keys are `gov-*`), so that read is not blind for this family (Langston).
  * ⚠️ That control reaches the WAIT rows only (465 of 473 at 2026-12-24) and the 8 acquire-timeout rows. The
  * `db-unreachable*` arm is INERT, not quiet: no row of that key has ever been written — its writer, B-DB-REACHABILITY-ALERT
