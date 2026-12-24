@@ -126,3 +126,13 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
     - T-arm SINK is given per caller (outage booking durable aee:5686; exit monitor contained aee:4723);
     - aee:6063 T arm: no thrower in `closeOrder` other than `FeeUnpricedError` was found, so the arm is structural only;
     - `raiseStaleFillAlert`: catch cite corrected to active-dispatch.ts:129-131.
+- **Part 8 (10 items):** fresh reader, 0 UNTRACED. Raw output: `REPASS_R2_PART8_RAW.md`. Written: `R2_PERITEM_P8_FILLED.md`, unchanged from the reader.
+  - The 2 `upsertRtbSignal` items (call rtb:3048, inside the try at rtb:3047) are accepted as continuations: the T rethrow (rtb:3054) lands at the only production caller's `.catch` (so:1793-1795; the other `queueSQESignal(` hits are tests), which counts the drop and returns void, so P.
+  - The 6 `getMoneyHeld` items are P only: `getMoneyHeld` wraps every read failure as `MoneyHeldUnavailable` (guardrail-settings.ts:192-194, 222-224), so the handler's rethrow arm is unreachable. The check agreed.
+  - The 2 retirement-ask items also record the signal-birth path (so:393 via :1378; first decision sqe:357) beside the refresh path.
+- **FULL-POPULATION CHECK, the instrument of record (Langston 1585492108897161278), run before the Y draw over every answer file.**
+  - R2: 8 files, 1,061 items (118+178+124+112+150+194+175+10), 0 unaccepted, 9 accepted.
+  - R1: 5 files, 532 items, 0 unaccepted, 6 accepted.
+  - The 15 accepted items are listed by key with their reason in `ACCEPTED_MISMATCHES.tsv`, which `consC.py` now reads and counts separately. All 15 are the same continuation shape: a T rethrow whose landing at the caller carries a further letter.
+  - Control: the check without the list (`consC_preacc`) still reports the same 15 as mismatches.
+  - The check compares letters, not citations. It cannot see a wrong line number or a wrong first sink.
