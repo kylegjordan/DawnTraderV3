@@ -1,7 +1,7 @@
-# Leg A census (Langston 1585576060496515103 R1, amended 1585579643325648967) · input nr_all.json
+# Leg A census (Langston 1585576060496515103 R1, amended 1585579643325648967) · input nr_all.json · every path:line at the pin `8c8b46bf6`
 
 Differing not-reached reads: 890 · in the class population: 885 · pass all three legs: 735 · fail (read item by item): 150 · ARM differs outside the convention: 5
-Per leg (a row may fail more than one): F-SINK 24, F-R6 103, C-R6 32 · union 150
+Per leg (a row may fail more than one; the legs are not a partition, the union is the fail count): F-SINK 24, F-R6 103, C-R6 32 · union 150
 Fill SINK form: none 333, exit line 252, no line 161, read 101, neither 24, cut 14
 Stopping exit source: exit-line 584, fork 156, lexical 138, fork-before-read 7 · lexical rows checked by unique R6 line set: line-verified 122, unverified 16
 Taken exits carrying the read R6 kind-set (count of exits: rows): 0: 15, 1: 552, 2: 79, 3: 54, 4: 16, 8: 4, 10: 3, 11: 56, 12: 4, 23: 102

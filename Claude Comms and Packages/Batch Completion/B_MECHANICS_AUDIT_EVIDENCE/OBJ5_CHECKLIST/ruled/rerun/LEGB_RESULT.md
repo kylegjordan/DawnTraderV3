@@ -1,5 +1,7 @@
 # OBJ-5 step 4 · not-reached class · leg B result (Langston 1585576060496515103 R1)
 
+**Every path:line here is at the pin `8c8b46bf6`** (the cards' pin), never at the branch head: lines have moved since.
+
 **Record line: class confirmed, members scored under a stated 15% bound** (0 member errors in 20; one-sided 95%
 upper bound 1 - 0.05^(1/20) = 13.9%). Not "verified at the pin".
 
@@ -7,9 +9,11 @@ upper bound 1 - 0.05^(1/20) = 13.9%). Not "verified at the pin".
 - Population: the 735 members of `LEGA_ALL.md` (leg A pass) and, for decoys, the 1179 R4a reads whose card ARRIVES
   is not `not reached`. R4b uses are in neither population.
 - `legB_draw.py LEGA_ALL.md <rerun dir> --seed 3701881724 --out LEGB_DRAW.tsv --key LEGB_KEY.tsv`.
-- Seed = first 8 hex of `dca63b7c0`, the local commit holding `LEGA_ALL.md` and `legB_draw.py`, made before the
-  draw. A `pull --rebase` rewrote that commit to `050a5a00b` (same tree) before the push; the draw was kept rather
-  than redrawn after its item ids had been seen. Draw committed at `4e3f87e4b` before the reader ran.
+- **Reproducible at the recorded seed** 3701881724 (= 0xdca63b7c): Langston re-ran it against the committed census
+  and the nine filled card files and `LEGB_DRAW.tsv` reproduced byte-identical (1585591094224355410). The seed was
+  taken from the first 8 hex of a local commit id; that id was rewritten by a `pull --rebase` before the push and is
+  unrecoverable (on origin the same tree is `050a5a00b`, which holds `legB_draw.py` + `LEGA_ALL.md` and not the
+  draw). Draw committed at `4e3f87e4b`, before the reader ran.
 - Reader: one fresh helper, given only `LEGB_READER_INPUT.md` (site, function, absent input, site code, read) and
   the pin checkout; told not to open the repo. It saw no card, fill, class or key. Answers: `LEGB_READER_ANSWERS.md`.
 

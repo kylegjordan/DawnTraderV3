@@ -137,10 +137,10 @@ for r in rows:
     else:
         fails.append(f"{tag} · fails {', '.join(k for k, v in res.items() if not v)} · stop {e['id'] if e else 'none'} ({how})")
 n = len(members) + len(fails)
-lines = [f'# Leg A census (Langston 1585576060496515103 R1, amended 1585579643325648967) · input {Path(sys.argv[1]).name}',
+lines = [f'# Leg A census (Langston 1585576060496515103 R1, amended 1585579643325648967) · input {Path(sys.argv[1]).name} · every path:line at the pin `8c8b46bf6`',
          '', f'Differing not-reached reads: {n + len(outside)} · in the class population: {n} · pass all three legs: '
          f'{len(members)} · fail (read item by item): {len(fails)} · ARM differs outside the convention: {len(outside)}',
-         f'Per leg (a row may fail more than one): ' + ', '.join(f'{k} {legs[k]}' for k in ('F-SINK', 'F-R6', 'C-R6'))
+         f'Per leg (a row may fail more than one; the legs are not a partition, the union is the fail count): ' + ', '.join(f'{k} {legs[k]}' for k in ('F-SINK', 'F-R6', 'C-R6'))
          + f' · union {len(fails)}',
          f'Fill SINK form: ' + ', '.join(f'{k} {v}' for k, v in fsink_form.most_common()),
          f'Stopping exit source: ' + ', '.join(f'{k} {v}' for k, v in src.most_common())

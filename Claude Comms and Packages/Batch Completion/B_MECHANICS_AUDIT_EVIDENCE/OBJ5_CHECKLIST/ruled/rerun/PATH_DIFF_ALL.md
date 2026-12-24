@@ -1,6 +1,6 @@
 # OBJ-5 path-card re-run, step 4 diff - chunks C01, C02, C03, C04, C05, C06, C07, C08, C09
 
-Compared: 1660 exits, 2230 reads · differences: 2297 items. Each difference is a lead, confirmed at the pin before any fill line changes.
+Compared: 1660 exits, 2230 reads · differences: 2297 items. Each difference is a lead, confirmed at the pin before any fill line changes. Every path:line is at the pin `8c8b46bf6`, never at the branch head.
 ARM cell not scored (method convention, fill `none` / card not-reached with a letter; SINK and R6 still compared): 949 of 2230 reads (42 %).
 R6 not scored because the exit's ARM already differs (entailed): 471 exits.
 Shape (c), listed at the end, not scored pending the fork check: 205 exits.
