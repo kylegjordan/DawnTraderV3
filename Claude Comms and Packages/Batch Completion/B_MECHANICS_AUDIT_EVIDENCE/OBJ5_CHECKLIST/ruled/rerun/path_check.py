@@ -497,7 +497,8 @@ def shape_exits(card, name, exits, reads, errs):
     Checks: every cell names an exit on the card's table (an exit not in the table is UNLISTED and refused); every
     member is stated with the code line that distinguishes it (amendment 1: members come from the guard, not the
     prose); the members named in the cells equal the members list; total is yes; and with two or more cells, every
-    read carries one clause per cell, by fork label, or names where the shapes converge (amendment 3). A cell
+    read carries one clause per cell, by fork label, or names where the shapes converge (amendment 3); no ARRIVES
+    form is exempt, `unaffected` included (Langston 1585660563525206130 R1). A cell
     `PRE-SITE (PS<n>) [..] {guard: .. · exit: .. · entails: ..}` holds a shape that leaves before the site; presite()
     checks it (R3) and its fork label for amendment 3 is PS<n>."""
     line = next((l[len('SHAPE-EXITS: '):] for l in card if l.startswith('SHAPE-EXITS: ')), None)
@@ -582,7 +583,7 @@ def shape_exits(card, name, exits, reads, errs):
         labels = [fs for _, fs in cells]
         for r, _, cells_r in reads:
             txt = ' '.join(cells_r)
-            if cells_r[0].startswith('unaffected') or re.search(r'converge[sd]? at \S+:\d+|converge[sd]? at :\d+', txt):
+            if re.search(r'converge[sd]? at \S+:\d+|converge[sd]? at :\d+', txt):
                 continue
             missing = [fs for fs in labels if not any(re.search(r'\b' + re.escape(f) + r'\b', txt) for f in fs)]
             for e2, fs in cells:
