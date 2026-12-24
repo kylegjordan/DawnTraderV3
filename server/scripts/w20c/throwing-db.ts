@@ -20,7 +20,22 @@ let touchCount = 0;
  */
 const rowScope = new AsyncLocalStorage<string>();
 const rowTouches = new Map<string, number>();
-const backgroundTouches: Array<{ what: string; site: string }> = [];
+let rowTouchTotal = 0;
+let phase = 'unset';
+
+/** One touch made with no row in context. `stack` keeps the caller frames (outside this file) so a site can be traced. */
+export interface W20cBackgroundTouch { what: string; site: string; phase: string; stack: string[] }
+const backgroundTouches: W20cBackgroundTouch[] = [];
+
+/** Labels the suite's current phase (wiring tests, extract prep, extract run) on every background touch from here on. */
+export function w20cSetPhase(name: string): void {
+  phase = name;
+}
+
+/** Touches charged to any row, summed: with the background count it must account for every touch (the conservation check). */
+export function w20cRowTouchTotal(): number {
+  return rowTouchTotal;
+}
 
 /** Runs one replay row with its id attached to every async continuation it creates. */
 export function w20cInRow<T>(rowId: string, fn: () => Promise<T>): Promise<T> {
@@ -33,7 +48,7 @@ export function w20cRowTouchCount(rowId: string): number {
 }
 
 /** Touches made with no row in context, each with the first caller frame outside this file. */
-export function w20cBackgroundTouches(): ReadonlyArray<{ what: string; site: string }> {
+export function w20cBackgroundTouches(): ReadonlyArray<W20cBackgroundTouch> {
   return backgroundTouches;
 }
 
@@ -49,10 +64,12 @@ function touched(what: string): never {
   touchCount++;
   const err = new Error(`${W20C_DB_TOUCHED} (${what})`);
   const row = rowScope.getStore();
-  if (row !== undefined) rowTouches.set(row, (rowTouches.get(row) ?? 0) + 1);
-  else {
-    const site = (err.stack ?? '').split('\n').slice(1).map((l) => l.trim()).find((l) => !l.includes('throwing-db')) ?? '(no stack)';
-    backgroundTouches.push({ what, site });
+  if (row !== undefined) {
+    rowTouches.set(row, (rowTouches.get(row) ?? 0) + 1);
+    rowTouchTotal++;
+  } else {
+    const stack = (err.stack ?? '').split('\n').slice(1).map((l) => l.trim()).filter((l) => !l.includes('throwing-db'));
+    backgroundTouches.push({ what, site: stack[0] ?? '(no stack)', phase, stack: stack.slice(0, 12) });
   }
   throw new Error(`${err.message} at ${err.stack ?? '(no stack)'}`);
 }

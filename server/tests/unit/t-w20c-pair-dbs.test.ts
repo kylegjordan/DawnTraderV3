@@ -68,4 +68,33 @@ describe('throwing-db — the replay database stand-in', () => {
     expect(() => stub.getPoolCheckedOutClientErrorCount()).toThrow(stub.W20C_DB_TOUCHED);
     expect(stub.DIAG_POOL_MAX).toBe(4);
   });
+
+  // Mirrors of the replay suite's attribution tests, so CI runs them (Langston 6d37e118d item (i)).
+  const touch = (): void => { try { (stub.db as any).select(); } catch { /* swallowed, as engine callers do */ } };
+
+  it('a swallowed touch inside a row is charged to that row, including from a timer the row created', async () => {
+    const totalBefore = stub.w20cRowTouchTotal();
+    await stub.w20cInRow('ci-row-a', async () => {
+      touch();
+      await new Promise<void>((r) => setTimeout(() => { touch(); r(); }, 0));
+    });
+    expect(stub.w20cRowTouchCount('ci-row-a')).toBe(2);
+    expect(stub.w20cRowTouchTotal() - totalBefore).toBe(2);
+  });
+
+  it('a touch from a timer created outside any row is background, not charged to the row running when it fires', async () => {
+    stub.w20cSetPhase('ci-test');
+    const bgBefore = stub.w20cBackgroundTouches().length;
+    const allBefore = stub.w20cDbTouchCount();
+    let fire!: () => void;
+    const fired = new Promise<void>((r) => { fire = r; });
+    setTimeout(() => { touch(); fire(); }, 5); // created OUTSIDE a row
+    await stub.w20cInRow('ci-row-b', async () => { await fired; });
+    expect(stub.w20cRowTouchCount('ci-row-b')).toBe(0);
+    const bg = stub.w20cBackgroundTouches();
+    expect(bg.length).toBe(bgBefore + 1);
+    expect(bg.at(-1)?.phase).toBe('ci-test');
+    expect(bg.at(-1)?.site).toMatch(/t-w20c-pair-dbs/);
+    expect(stub.w20cDbTouchCount() - allBefore).toBe(1); // conservation: one touch, background
+  });
 });

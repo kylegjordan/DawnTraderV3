@@ -21,7 +21,7 @@ vi.mock('../../services/data-archive/pair-scan-archiver.js', async () => {
   return { archivePairScan: (input: Record<string, unknown>) => { deps.capturedScans.push(input); } };
 });
 
-import { W20C_DB_TOUCHED, w20cBackgroundTouches, w20cDbTouchCount, w20cInRow, w20cRowTouchCount } from './throwing-db';
+import { W20C_DB_TOUCHED, w20cBackgroundTouches, w20cDbTouchCount, w20cInRow, w20cRowTouchCount, w20cRowTouchTotal, w20cSetPhase } from './throwing-db';
 import { _seedModuleCacheForTests, clearModuleConstantsCache } from '../../services/module-constants-service';
 import { parseCsv } from './dt-sql-client';
 import { assembleBars, explainMismatch, funnel, parseSampleRow, perturbationMoved, replayRow, SCALAR_TO_INDICATOR, type AssemblyDrop, type MismatchCause, type ReplayMode, type RowOutcome, type ScalarName } from './replay';
@@ -29,6 +29,7 @@ import { prepareEngine, realReplayDeps, resolveXstockDbsSettings } from './real-
 import type { ReplayBar } from './hash-leg';
 
 describe('W20C replay — engine wiring refuses without a snapshot', () => {
+  beforeAll(() => { w20cSetPhase('wiring-tests'); }); // deliberately unseeded: every touch here is expected
   it('the MCE first refresh cannot complete against an empty settings cache', async () => {
     clearModuleConstantsCache();
     await expect(prepareEngine()).rejects.toThrow(/first refresh did not complete/);
@@ -103,6 +104,7 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
 
   it('replays every sampled row in both modes and with each scalar perturbed', async () => {
     const dir = DIR as string;
+    w20cSetPhase('extract-prep');
     seedSnapshot(JSON.parse(fs.readFileSync(path.join(dir, 'snapshot.json'), 'utf8')));
     await prepareEngine();
     const deps = realReplayDeps({ dbs: await resolveXstockDbsSettings(), phaseFile: path.join(dir, 'regime-phase.tmp.json') });
@@ -124,11 +126,17 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
       mismatchCauses.set(row.archiveId, explainMismatch(a.settled, (ts) => seen?.get(ts), row.capturedAtMs));
     }
 
+    // Langston 6d37e118d items (ii)+(iii): from here every background touch must be the one registered escaping shape
+    // (the trading-state-sync reconciliation interval), and every touch must be accounted for at the end.
+    w20cSetPhase('extract-run');
+    const startTouches = w20cDbTouchCount();
+    const startRowTotal = w20cRowTouchTotal();
+    const startBackground = w20cBackgroundTouches().length;
     const run = async (mode: ReplayMode): Promise<RowOutcome[]> => {
       const out: RowOutcome[] = [];
       for (const { row, a } of assembled) { // strictly serial (P4)
         // Charged by causal context (`w20cInRow`), not by wall-clock window: a background timer's touch mid-row is not this row's.
-        const scope = `${mode.kind}:${mode.kind === 'fed' ? mode.perturb?.scalar ?? '-' : '-'}:${row.archiveId}`;
+        const scope = `${mode.kind}:${mode.kind === 'fed' && mode.perturb ? `${mode.perturb.scalar}x${mode.perturb.factor}` : '-'}:${row.archiveId}`;
         out.push(await w20cInRow(scope, () => replayRow(row, a, deps, mode)));
         if (w20cRowTouchCount(scope) !== 0) throw new Error(`row ${row.archiveId} (${mode.kind}) touched the database: a setting the snapshot lacks was defaulted`);
       }
@@ -149,8 +157,18 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
     // Background touches (no row in context) depend on wall-clock speed, so they live OUTSIDE results.json — the
     // determinism control compares results.json byte for byte. Their sites are reported, never dropped.
     const sites = new Map<string, number>();
-    for (const t of w20cBackgroundTouches()) sites.set(`${t.what} @ ${t.site}`, (sites.get(`${t.what} @ ${t.site}`) ?? 0) + 1);
+    for (const t of w20cBackgroundTouches()) {
+      // the frame that called into module-constants-service (or the site itself): which consumer asked for an unseeded read
+      const caller = t.stack.find((f) => !f.includes('module-constants-service') && !f.includes('node:internal') && !f.includes('drizzle')) ?? t.site;
+      const k = `${t.phase} | ${t.what} @ ${t.site}${caller !== t.site ? ` <- ${caller}` : ''}`;
+      sites.set(k, (sites.get(k) ?? 0) + 1);
+    }
     fs.writeFileSync(path.join(dir, 'background-touches.json'), JSON.stringify(Object.fromEntries([...sites].sort()), null, 2));
+    const runBackground = w20cBackgroundTouches().slice(startBackground);
+    const unregistered = runBackground.filter((t) => !t.stack.some((f) => f.includes('trading-state-sync')));
+    expect(unregistered.map((t) => `${t.what} @ ${t.site}`), 'a background touch during the run that is not the registered trading-state-sync interval').toEqual([]);
+    expect(w20cRowTouchTotal() - startRowTotal, 'touches charged to rows during the run').toBe(0);
+    expect(w20cDbTouchCount() - startTouches, 'every touch during the run is a row touch or a background touch').toBe((w20cRowTouchTotal() - startRowTotal) + runBackground.length);
     expect(recomputed.length + [...drops.values()].flat().length).toBe(rows.length);
   }, 6 * 60 * 60_000);
 });
