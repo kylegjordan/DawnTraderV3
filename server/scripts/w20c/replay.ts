@@ -364,8 +364,10 @@ export interface ReplayDeps {
   patternTypeFor(regime: string, strategy: string): string | null | undefined;
   /** `scanPatterns(candles, symbol, 'xstock_spot')` then `buildXstockStrategyPatternInput(patterns, patternType, candles)`. */
   patternInput(bars: ReplayBar[], symbol: string, patternType: string | null): unknown;
-  resetNullReason(): void;
-  getNullReason(): string;
+  /** The tracker's `resetNullReason`, injected (real-deps maps it). */
+  resetReason(): void;
+  /** The tracker's `getNullReason`, injected. */
+  readReason(): string;
   /** `callStrategyDetect(strategy, indicators, bars, patternInput, symbol, 'xstock_spot', 'tag')`. */
   detect(strategy: string, indicators: Record<string, unknown>, bars: ReplayBar[], patternInput: unknown, symbol: string): unknown;
   /** `resolveConstantsProvenance(strategy, 'xstock_spot')?.hash` over the seeded snapshot. */
@@ -446,14 +448,14 @@ export async function replayRow(row: SampleRow, assembled: Extract<Assembly, { o
   if (patternType === undefined) return notReplayed('strategy_not_in_regime', `regime ${ctx.regime} does not map ${row.strategy}`, input);
   const patternInput = deps.patternInput(bars, row.symbol, patternType);
 
-  deps.resetNullReason();
+  deps.resetReason();
   let signal: unknown;
   try {
     signal = deps.detect(row.strategy, indicators, bars, patternInput, row.symbol);
   } catch (e) {
     return notReplayed('detect_error', e instanceof Error ? e.message : String(e), input);
   }
-  const replay: Decision = signal ? { arm: 'fired', reason: null } : { arm: 'no_fire', reason: deps.getNullReason() };
+  const replay: Decision = signal ? { arm: 'fired', reason: null } : { arm: 'no_fire', reason: deps.readReason() };
   return { ...base, input, replay, notReplayed: null, detail: null, agree: decisionsAgree(base.live, replay) };
 }
 

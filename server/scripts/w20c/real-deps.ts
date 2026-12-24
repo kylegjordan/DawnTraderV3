@@ -125,8 +125,8 @@ export function realReplayDeps(opts: RealDepsOptions): ReplayDeps {
       const candles = bars.map((o) => ({ timestamp: o.timestamp, open: o.open, high: o.high, low: o.low, close: o.close, volume: o.volume }));
       return buildXstockStrategyPatternInput(scanPatterns(candles, symbol, ASSET_CLASS), patternType, candles);
     },
-    resetNullReason,
-    getNullReason,
+    resetReason: resetNullReason,
+    readReason: getNullReason,
     detect(strategy, indicators, bars, patternInput, symbol) {
       return callStrategyDetect(strategy, indicators, bars as any, patternInput as any, symbol, ASSET_CLASS, 'tag');
     },
