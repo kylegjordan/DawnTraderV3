@@ -292,3 +292,12 @@ Langston passed r5 at `7373cb345` (diff re-rendered from `dt-review`, identical 
 5. **Reach leg stated at `POOL_CHECK_PY`'s doc:** the key is read from the row's top-level `key` only; no pool-family row carries its key only in metadata (all 495 metadata-only keys are `gov-*`, Langston measured), so the read is not blind for this family.
 No re-review asked by Langston; runs gate on CI 4/4 containing this commit and PM's slot.
 
+## RUN 1 (one day, Dec 18) — ARGUMENTS REGISTERED BEFORE THE FIRST CALL (2026-12-24 ~09:20Z)
+PM's plan (`1585583763482746951`): start at 10:30Z, off by 10:50Z, once Langston confirms the `5b172d92b` fold (PROCEED `1585584588636291093`) and its CI is green job by job (his condition: the Test Suite job on that exact sha, not an ancestor). Times to PM; run 2 waits for PM's go.
+- **Code:** `5b172d92bf18d5194c96e2695d316ef45b8ab654`, clean tracked tree (the extractor stamps HEAD and refuses dirty). Langston's `dedupe_key` comment nit is held until after the run so the run executes the reviewed bytes.
+- **Arguments:** `--from 2026-12-18T00:00:00Z --to 2026-12-19T00:00:00Z --asset-class xstock_spot --strategies '*' --per-cell 1000 --restart-gap-ms 900000 --slice-hours 24 --max-calls 10 --gap-ms 10000 --stop-by 2026-12-24T10:50:00Z`, a new empty `--out`; `--max-bar-rows` omitted (the computed ceiling binds); retry allowance default 2. Planned calls: 5 + 3 × 1 = 8, budget 10.
+- **Why Dec 18:** the heaviest provenance day measured (851,446 rows), so the count and sample legs meet their worst slice; it is inside the re-registered window and the build `bf656884c`.
+- **Fit rule (pre-registered, item 1 above):** each heavy call's wall time is read against the 80 s fit bar; a miss means a shorter slice for run 2, never a new shape.
+- **Preconditions read at start:** `dt-sql --status` reads "OK — not locked", no dt-sql process, no pool alert unresolved (the extractor's first-call rule).
+- **Stop rules:** any non-zero exit; PM's pool rule (pause); the stop-by guard. Never unlock, never kill a call.
+
