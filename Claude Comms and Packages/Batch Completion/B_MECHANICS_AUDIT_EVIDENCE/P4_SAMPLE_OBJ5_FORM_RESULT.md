@@ -26,7 +26,7 @@ at the pin `8c8b46bf6`. **NOT RE-READ** by a fresh reader; Langston is the secon
 | G6 | C6.5#2 A8 F3 | aee `:7400` `if (_claim !== 'claimed') {`, `continue;` at `:7408` at the arm's top level; F3 path `:7400` true → E1; read `:7489` after | ✓ |
 | G7 | C7.9#1 A3 F5 | aee `:1214` cold/stale return; F5 path `:1214 → E5`; read `:1239` after | ✓ |
 | G8 | C7.9#2 A85 F27 | aee `:8055` `if (!_gate.pass) {`, `return {` at `:8060`; F27 path `:8055` true → E1; read `:9025` after | ✓ |
-| G9 | C9.1#2 A2 F1 (read throws other error) | aee `:3270` `if (!isDbConnectionClassError(readErr)) throw readErr;`. The cell is the non-connection error, so it throws; read `:3334` after | ✓ |
+| G9 | C9.1#2 A2 F1 (read throws other error) | aee `:3270` `if (!isDbConnectionClassError(readErr)) throw readErr;`. The cell is the non-connection error, so it throws; read `:3334` after | ✓ — **CORRECTED (round 2): FORM ERROR.** `:3270` is in `_outageFallbackPositions`; `:3334` is in `checkOpenPositions` (the call is `:3329`). A cut and read in different functions is an error under the registered definition; right class `call-throw`. Clause holds. |
 | G10 | X1.2#1 A5 F6 | scanner `:851` `if (atr <= 0) continue;` (the ATR-zero member; the sector member leaves at `:859`); read `:878` after | ✓ |
 | G11 | X2.5#1 A2 F13 | eval-cycle `:1054` else arm of the `:1051` test, `continue;` at `:1087` at the arm's top level; F13 path `:1051 → E13`; read `:1234` after | ✓ |
 | G12 | X3.4#1 A20 F3 | active-dispatch `:279` untyped error rethrown; F3 path `:279 → E3`; read `:292` after | ✓ |
@@ -99,6 +99,9 @@ Controls before it is trusted: the 25 sampled rows (known answers, 4 known form 
 - **G's 2 errors are one defect sampled twice:** row 0 was not excluded from the per-card draw, and G0 and G1 are two
   forks of one clause (`PATH_CARDS_C01_FILLED.md:243`). H's 2 are independent. Not re-scored: both strata reach the
   full re-read either way. Do not cite G as two independent defects. The round-2 draw has no forced row.
+
+## Correction found in round 2 (`P4_SAMPLE_OBJ5_FORM_R2_RESULT.md`)
+G9 was misread as holding. Its cut (`active-execution-engine.ts:3270`) and read (`:3334`) are in different functions, which the registered definition counts as an error; G2-8 in round 2 is the same clause shape. The definition did not change; my reading missed it. Round 1's G stratum therefore has two distinct defects (G0/G1, one clause sampled twice; and G9), and H has two (H5, H11). The acceptance outcome is unchanged: both strata were already owed the full re-read.
 
 ## What this does not establish
 - Nothing about the 774 clauses not yet re-read, beyond the 21 sampled from them.
