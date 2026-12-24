@@ -1767,3 +1767,28 @@ The `p10_custody/` copies on this branch already equal the topic. The topic-only
 - **Narrowing 1, the proof sentence.** For a `.jsonl` outside `dead/` (the due buckets and the spend journal), `cut_moved` (`:455`) accepts "same inode, no shrink" on metadata alone; it cannot tell an append from an append plus a rewrite of earlier bytes (`copy_coherent`'s docstring, `:490-492`, says so). **So for that class the census proves "same inode, no shrink", not "only an append".** For every other selected input and every `dead/` file the sentence stands. `InaccessiblePaths` is what makes the rewrite impossible; the census corroborates it.
 - **Narrowing 2, the 21:45Z snapshot.** The follow-up run has been oom-killed about 19 s in since 12-15 (alert `1ab8d08e`), so the 21:03:04Z write came from a partial run. One snapshot of one hour is not the window's write profile and is not cited as one.
 - **Operator check on the pass (not a build change).** `arm_a_result` reads only `verdict`, and `live_moves` treats a receipt with no `live_moved` key as no move. **Before arm b or c runs, read arm A's receipt and confirm it carries `"tool_sha256": "4afebddcc39b3b73131514a625e6c8c4dafb338bf295312a1a329e034ef1d38b"` and a `live_moved` key. If either is absent, b and c are UNGRADED whatever `live_moves` returns.** Moot at this ref: no `run-a` receipt exists, and b and c refuse at `:1043`.
+
+## Step 9 — P10 measured replay, KD-265 slot 2026-12-24 12:15Z: RAN, every pre-registered result matched (Infra Claude, written 12:4xZ)
+
+One run, under KD-265 (Kyle's yes via PM; KD-261/KD-263 limits). Driver `/root/ic_p10st/drive2.sh`, launched 12:00:37Z, log `/root/ic_p10st/drive2.log` (63 lines); receipts `/root/ic_p10m/receipts/` (`setup-121527`, `run-a-121542`, `run-b-121555`, `run-c-121610`, `teardown-121610`). Launcher sha256 `4afebddcc39b3b73131514a625e6c8c4dafb338bf295312a1a329e034ef1d38b` checked at launch. Free space on `/`: 33,637,208,064 B before (12:00:37Z), 33,548,427,264 B after (12:2xZ).
+
+| step | pre-registered | observed | |
+|---|---|---|---|
+| setup | finish in time | 12:15:00 → 12:15:27Z, rc 0, `SETUP DONE in time`; cut census attempt 1, `moved []`, `grown [state/spend-journal-2026-12.jsonl]` | ✅ |
+| refusal control | mutated arm a refuses, restored verifies | mutated `verify --arm a` exit 2 (`state/closed_months.json sha256 mismatch`), restored exit 0, `matched_expectation: true` | ✅ |
+| dry run a | exit 0, rows 1-3, `tool_sha256` 4afebddc, `live_cut_files` | rc 0, `live_cut_files 56` | ✅ |
+| dry runs b, c | exit 2 at arm A's receipt check | both rc 2, "arm A must run first, exactly once: 0 run-a receipts" | ✅ |
+| arm A (installed) | oom_kill ≥1 | `result oom-kill`, `main code=killed/status=KILL`, slice delta `oom_kill 1`, last mark `pack:enter` (10 marks), peak 536,870,912 B = `memory.max`, swap 0, `live_moved []` | ✅ |
+| operator check | receipt carries tool 4afebddc **and** a `live_moved` key, else b/c UNGRADED | `run-a-121542.json`: `tool_sha256` 4afebddc…, `live_moved: []` — driver line `OPERATOR CHECK … OK` | ✅ |
+| arm B (installed) | oom_kill 0 | `result success`, `status=0`, slice delta `oom_kill 0` (`max` events 1,420), 15 marks to `stop-before-due`, `live_moved []` | ✅ |
+| arm C (candidate) | oom_kill 0 | `result success`, `status=0`, slice delta `oom_kill 0` (`max` events 3,330), 15 marks to `stop-before-due`, `live_moved []` | ✅ |
+| teardown | proof clean, controls present | `teardown-proof clean: true`, replay root, slice cgroup and units absent, controls present | ✅ |
+| census | live store untouched, nothing left | 12:16:10Z: no units, no procs, `replay_files null`, `live_due_files 2148`, `live_state_names 23` (both as at setup) | ✅ |
+
+**What it does not show, stated so nobody reads more into it.**
+- **All three arms reached the 512 MiB limit** (peak = `memory.max` on each). B and C finished there by reclaim (`memory.events max` 1,420 and 3,330, no `oom`), they did not finish under it. The pre-registered criterion is the `oom_kill` count and that is what is graded; the headroom C has above B is not measured by this run.
+- **One run per arm** (KD-265: one run only). A repeat could differ; nothing here is a distribution.
+- **The spend journal grew during the window** (`live_grown`). By Langston's narrowing 1 the census proves "same inode, no shrink" for that `.jsonl`, not "only an append"; `InaccessiblePaths` is what makes a rewrite impossible.
+- Nothing installed; no database read; no deploy blocked or crossed. The window's close row is `e9a5123b8`; the finish line to PM is `1585632428553146410`.
+
+**Next:** Langston's readout of this table against the Dec 23 pre-registrations (21:05Z section and its 21:40Z re-pin); then the P10 disposition in this batch's Step 9, and the scratch removal at close (`/root/ic_p10m`, `/root/ic_p10st`, `/root/ic_p10`, `/home/deploy/ic19c_p10sel`).
