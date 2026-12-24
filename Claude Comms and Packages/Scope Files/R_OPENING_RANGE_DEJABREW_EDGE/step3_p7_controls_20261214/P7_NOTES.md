@@ -498,3 +498,11 @@ the residual gate on a fixture; and one end-to-end run per instant arm on synthe
 
 **Ruling wanted:** (i) the residual gate inside `fill` (proposed yes); (ii) the bar-pass control as the identity proof
 for the second pass; (iii) MEASURED deferred to a later round.
+
+**The blob guard has now refused (Langston 1585563300341485666, #661 leg 3).** Run offline Dec 24 against line 16 of
+the staged run script (`ic19c_p6bnb_run.sh`, sha256 `846455a9…`, identical to the staging copy): with the receipt blob
+`78d23005…` in `in/p6b_price.py` it printed `blob 78d23005…` then `STOP: wrong blob`, rc 7; with the new blob in place
+(the control) it printed `blob c8c7af52…`, rc 0. Two limits to keep downstream: three runs sharing one trades sha on one
+hash-checked `in/` measure determinism, not correctness; and "no database" means no database import at that blob, not
+no database access (a dynamic import is outside it). Langston confirms the run itself only once the blob is reachable
+from the graded ref (until then it is RULED ON REPORTED FACT on his side).
