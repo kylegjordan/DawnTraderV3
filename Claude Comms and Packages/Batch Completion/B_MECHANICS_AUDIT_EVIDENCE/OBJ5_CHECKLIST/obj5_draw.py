@@ -1,7 +1,9 @@
 """OBJ-5 second-reader draw over checklist ITEMS (OBJ5_RULED_RUN.md section 4, registered before any fill).
 
 Usage: python -I obj5_draw.py <OBJ5_CHECKLIST dir> <seed> <per_class> <out_reader.md> <out_key.md>
-          [--widen <prior_seed> <prior_per_class> <CLASS,CLASS,...>]
+          [--widen <prior_seed> <prior_per_class> <CLASS,CLASS,...>] [--letter <X>]
+
+--letter (added 2026-12-24 for draw 4): the item-id prefix, so a second widen does not reuse draw 2's W ids.
 
 --widen (the registered 1-error rule: "patch it and widen that class to 20"): re-creates the prior draw
 exactly (same population, same prior seed and size), removes its items, and draws <per_class> NEW items
@@ -78,6 +80,11 @@ def main():
     got = {c: len(pop[c]) for c in CLASSES}
     assert got == expect, f'class counts {got} against ruled.json {expect}'
     widen = sys.argv[6:]
+    override = None
+    if '--letter' in widen:
+        j = widen.index('--letter')
+        override = widen[j + 1]
+        del widen[j:j + 2]
     drawn, tag, letter = [], '', 'D'
     if widen:
         assert len(widen) == 4 and widen[0] == '--widen', 'usage: --widen <prior_seed> <prior_per_class> <CLASSES>'
@@ -97,6 +104,8 @@ def main():
         rng = random.Random(seed)
         for c in CLASSES:
             drawn += rng.sample(pop[c], min(k, len(pop[c])))
+    if override:
+        letter = override
     head = (f'# OBJ-5 second-reader draw · seed {seed} · {k} per class{tag} · population '
             + ' · '.join(f'{c} {got[c]}' for c in CLASSES) + '\n')
     rd, ky = [head, '\nWork from the site at the pin alone. One answer per blank.\n'], [head]

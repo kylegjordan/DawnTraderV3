@@ -156,7 +156,7 @@ site: `return { ...CRYPTO_SPOT_FRICTION, ...resolveFeeRates(assetClass) };`
   - server/tests/unit/b-xstock-fee-contract-signed-fees.test.ts:33 value used [test] · none to function boundary · LANDS: test caller
   - server/tests/unit/b-xstock-fee-contract-signed-fees.test.ts:36 value used [test] · none to function boundary · LANDS: test caller
   - server/tests/unit/b-xstock-fee-contract-signed-fees.test.ts:83 value used [test] · none to function boundary · LANDS: test caller
-  - server/tests/unit/b45-fee-model.test.ts:25 reference, not a call (passed or stored) [test] · top level · LANDS: test caller
+  - server/tests/unit/b45-fee-model.test.ts:25 reference, not a call (passed or stored) [test] · top level · LANDS: none: import statement only, no call (b45-fee-model.test.ts:25 sits inside the import block closing at :28) [draw 3 ruling, Langston 1585452964691185827]
   - server/tests/unit/b45-fee-model.test.ts:45 value used [test] · none to function boundary · LANDS: test caller
   - server/tests/unit/b45-fee-model.test.ts:52 value used [test] · none to function boundary · LANDS: test caller
   - server/tests/unit/b45-fee-model.test.ts:61 value used [test] · none to function boundary · LANDS: test caller
