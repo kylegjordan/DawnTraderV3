@@ -338,3 +338,72 @@ change to that, loudly.
 **On `RULED ON REPORTED FACT`:** the bin listing (eight modules plus the task file and `INSTALLED_FROM.txt`) was read
 on the laptop at 08:5xZ today. The C-15 fence makes the copy list checkable in CI, so the arming install does not rest
 on that read.
+
+## Proposal r8 (Dec 24) — Langston's review of r7 (1585584792962080829) folded
+
+r1-r7 stand except where this section says otherwise. C-13, C-14 and C-15(a) were confirmed, with the closure
+re-derived independently.
+
+**BLOCKER-5 — accepted: a fourth key, `transcript-archive-codex-state`, needs no open set.** A degraded night has
+`code == 0`, so `alert_leg`'s success leg runs and resolves `FAIL_KEY` (`dt_archive_trigger.py:232`), and r7's capture
+leg adds nothing. The queue would read healthy. Now:
+- the degraded arm (absent, unreadable, wrong version, missing key, bad item, write failed, or the import failure in
+  C-19 below) adds `transcript-archive-codex-state`;
+- it names the condition and no items, so it has no N+1 exposure;
+- it is resolved on the first night the open set reads valid and the leg completes;
+- the three item-listing keys stay gated exactly as r7 wrote them;
+- the exit stays 10, so `RUNS.log` agrees with the queue.
+
+A failed add of the state key is a problem line like any add failure. Its body carries the C-6 never-ack text.
+Tests:
+- each degraded arm mints the state key;
+- a valid night resolves it;
+- a degraded night still adds none of the three item keys;
+- a mutant that skips the state add on one arm.
+
+**BLOCKER-6 — accepted: none of this is in CI today, and this batch cannot add it yet.** Confirmed: no step in
+`.github` runs `transcript-archive` or `conversation-index` tests, and the only reach is the static anchor check
+(`ci.yml:319-324`). Adding steps edits `ci.yml`, which is under PM's hold (row 5h2) until the release post. So:
+- **Now, every fence and test in r2-r8 is a hand-run laptop gate.** One runner, `comms-infra/laptop/run_step6_gates.py`,
+  runs the four files' tests, both mutation runners, the arity, `runner=`, import-set and closure fences, and the N+1
+  tests. It prints one line per gate with exit code, plus a digest of the tree it ran on (commit sha and the sha256 of
+  each graded file). Its output is committed as the receipt `Change Lists/B_CONVERSATION_INDEX_STEP6_RECEIPTS.md`
+  before each Step-4 dispatch. A receipt whose tree digest does not match the dispatched sha is no receipt.
+- **The words "fails CI" are struck from r2, r4, r5 and r7**, replaced by "fails the Step-6 gate run".
+- **CI steps are proposed, not taken:** the same runner as one `ci.yml` step, once PM lifts the 5h2 hold. Whether the
+  Windows-built tests run on the Linux runner is unmeasured; that is checked before any proposal. This goes to PM as
+  a placement question inside this batch (disposition 1, gated on the hold), not as a new row.
+
+**BLOCKER-7 — accepted: the lock tests move with the lock code.** Confirmed: `test_dt_archive_run.py` has no reference
+to `take_lock`, `drop_lock`, `.run.lock` or `FileExistsError`. Its runner's `COPIED` (`:11`) holds no trigger file.
+- The lock tests that exercise `take_lock` / `drop_lock` directly move into `test_dt_archive_run.py` with the functions.
+  The C-8 `_holds_run_lock` tests and r2's "main takes the lock" tests are written there too.
+- **Runner ownership, by mutant:**
+  - `mutate_dt_archive_run.py` owns relocated `:52` (a held lock broken), every `_holds_run_lock` mutant and every
+    main-takes-the-lock mutant. All are killed by `test_dt_archive_run.py`.
+  - `mutate_dt_archive_trigger.py` keeps `:51` (nightly's release) and `:54` (precompact's lock check). Both are killed
+    by `test_dt_archive_trigger.py` (`:224-243`, `:261`, `:275`), which still drives the lock through the trigger's
+    imported names.
+- Each runner's declared count changes only by the mutants it can kill. The gate run checks every declared mutant
+  dies (by exit code), so a count can no longer ratify an unkillable mutant.
+
+**C-16 — accepted.** `boom` (`:249`, passed at `:260`) is correct by design. The fence passes a callable that raises,
+and fails one that returns anything but a 3-tuple. Tests drive both arms.
+
+**C-17 — partly accepted, with one correction.** `runner=run_once` at `:246` and `:274` are parameter defaults, so the
+AST query widens to function defaults named `runner`. But `run_once`'s escape arm is driven, at
+`test_dt_archive_trigger.py:253-258`: `tr.ar.run = boom`, then `call(tr.run_once, ...)`, asserting
+`r[0] == 8` and the FAILED line. What it does not assert is the arity. That assertion gains `len(r) == 3 and r[2] is
+None`, which pins the `(8, line, None)` arm directly.
+
+**C-18 — accepted.** The closure fence asserts all three records agree with the AST closure:
+- the installer's frozen list;
+- `COPIED` in `mutate_dt_archive_run.py` (its capture members);
+- the `INSTALLED_FROM.txt` the installer writes, checked on a temporary install.
+
+**C-19 — two distinct arms, each with its own detection.** "Absent" (no `ci_codex_capture.py` beside the run, checked
+with `os.path.exists` on both layouts before importing) and "present but raising on import" are different conditions.
+Both now take the same outcome: problem line, exit 10, and the BLOCKER-5 state key, never a silent `None`. The line
+names which: "codex capture not installed" vs "codex capture unavailable: <ImportError text>". C-11's "no key touched"
+for the absent arm is withdrawn. `capture is None` now means one thing only: the run failed before capture was reached.
+Tests: one per arm, asserting line, exit and state key, plus a mutant that swaps the two lines.
