@@ -59,10 +59,13 @@ def outcome(inv=INV, code=0, pages=(), behind=0, too_old=0, stage_errors=(), bad
     return o
 
 
-def receipt(inv=INV, how="exited", code=0, four=200_000_000, rss=200_000, samples=100, gap=0.6, oc="default"):
+def receipt(inv=INV, how="exited", code=0, four=200_000_000, rss=200_000, samples=100, gap=0.6, oc="default",
+            errors=0, span="default"):
     return {"tag": "TW-MEASURE", "invocation": inv, "child": {"how": how, "code": code},
             "child_outcome": outcome(inv, code) if oc == "default" else oc,
-            "four_term_max_bytes": four, "ru_maxrss_kib": rss, "samples": samples, "longest_gap_s": gap}
+            "four_term_max_bytes": four, "ru_maxrss_kib": rss, "samples": samples, "longest_gap_s": gap,
+            "sample_errors": errors, "started_at": 1000.0,
+            "ended_at": 1000.0 + (samples * 0.55 if span == "default" else span)}
 
 
 def stop(inv=INV, result="success", ec="exited", es="0", rc="default"):
@@ -78,8 +81,13 @@ g = gr.grade_run(INV, [stop(result="oom-kill", ec="killed", es="9", rc=None)])
 check("A2 a memory kill is LIVENESS-FAILED from systemd's verdict even with no parent receipt",
       g["outcome"] == "LIVENESS-FAILED" and g["legs"][1] is False, g)
 g = gr.grade_run(INV, [stop(result="timeout", ec="killed", es="15", rc=receipt(how="killed", code=15))])
-check("A3 a timeout fails leg 2 and is LIVENESS-FAILED", g["outcome"] == "LIVENESS-FAILED" and g["legs"][2] is False
-      and g["legs"][1] is True, g)
+check("A3 a timeout fails legs 1 (not an allowed result) and 2, and is LIVENESS-FAILED",
+      g["outcome"] == "LIVENESS-FAILED" and g["legs"][2] is False and g["legs"][1] is False, g)
+for _res in (None, "timeout", "signal", "core-dump", "watchdog", "start-limit-hit", "resources"):
+    g = gr.grade_run(INV, [stop(result=_res)])
+    check("A4d leg 1 is an allowlist: result %r on an exit 0 is LIVENESS-FAILED, named" % (_res,),
+          g["outcome"] == "LIVENESS-FAILED" and g["legs"][1] is False and repr(_res) in g["why"][0], g)
+check("A4e the allowlist is exactly the two results a healthy run can produce", gr.LEG1_RESULTS == ("success", "exit-code"))
 g = gr.grade_run(INV, [stop(result="exit-code", es="1", rc=receipt(code=1))])
 check("A4 a non-zero exit is LIVENESS-FAILED", g["outcome"] == "LIVENESS-FAILED", g)
 g = gr.grade_run(INV, [stop(es="1", rc=None)])
@@ -115,6 +123,40 @@ g = gr.grade_run(INV, [stop(rc=receipt(samples=1))])
 check("A14 one sample is too thin to grade", g["outcome"] == "NO-RECEIPT", g)
 g = gr.grade_run(INV, [stop(rc=receipt(gap=gr.MAX_GAP_S + 0.1))])
 check("A15 a sampling gap over the limit is NO-RECEIPT", g["outcome"] == "NO-RECEIPT", g)
+g = gr.grade_run(INV, [stop(rc=receipt(samples=3, gap=0.5, errors=11_000, span=5_700.0))])
+check("A18b Langston's case: 3 good samples then ~11,000 read errors over a 95-minute run is NO-RECEIPT, not PASS",
+      g["outcome"] == "NO-RECEIPT" and any("sample_errors" in w for w in g["why"])
+      and any("cover" in w for w in g["why"]), g)
+g = gr.grade_run(INV, [stop(rc=receipt(errors=1))])
+check("A18c a single read error is NO-RECEIPT: the window it left is measured by nothing",
+      g["outcome"] == "NO-RECEIPT" and g["why"] == ["sample_errors 1: a read error leaves a window no gap measures"], g)
+for _e in (None, True, "0"):
+    g = gr.grade_run(INV, [stop(rc=receipt(errors=_e))])
+    check("A18d sample_errors %r is not a zero" % (_e,), g["outcome"] == "NO-RECEIPT", g)
+g = gr.grade_run(INV, [stop(rc=receipt(samples=100, span=100 * gr.SAMPLE_S / gr.MIN_COVERAGE + 1))])
+check("A18e just under the coverage floor is NO-RECEIPT", g["outcome"] == "NO-RECEIPT"
+      and g["coverage"] < gr.MIN_COVERAGE, g)
+g = gr.grade_run(INV, [stop(rc=receipt(samples=100, span=100 * gr.SAMPLE_S / gr.MIN_COVERAGE))])
+check("A18f POSITIVE CONTROL: exactly at the coverage floor is graded (PASS)", g["outcome"] == "PASS"
+      and g["coverage"] == gr.MIN_COVERAGE, g)
+for _sp in (0.0, -1.0):
+    g = gr.grade_run(INV, [stop(rc=receipt(span=_sp))])
+    check("A18g a run span of %r is no usable span" % (_sp,), g["outcome"] == "NO-RECEIPT"
+          and any("run span" in w for w in g["why"]), g)
+_r = receipt(); _r["started_at"] = None
+g = gr.grade_run(INV, [stop(rc=_r)])
+check("A18h a missing start time is no usable span", g["outcome"] == "NO-RECEIPT", g)
+check("A18i the lines are the ruled 384 MiB: 402,653,184 B and 393,216 KiB (0.75 of MemoryMax 512M)",
+      gr.LEG3_BYTES == 384 * 1024 * 1024 == 402_653_184 and gr.LEG4_KIB == 384 * 1024 == 393_216)
+_sx = stop(rc=receipt(four=gr.LEG3_BYTES))
+g = gr.grade_run(INV, [_sx])
+check("A18j a BOUND-BREACHED carries the ratchet against its dead_jsonl_lines",
+      g["outcome"] == "BOUND-BREACHED" and any(w.startswith("RATCHET: diagnose against dead_jsonl_lines 800000")
+                                               for w in g["why"]), g)
+_sx["dead_jsonl_lines"] = None
+g = gr.grade_run(INV, [_sx])
+check("A18k a breach with no dead_jsonl_lines says it cannot be read against the dead set",
+      g["outcome"] == "BOUND-BREACHED" and any("cannot be read against the dead set" in w for w in g["why"]), g)
 g = gr.grade_run(INV, [stop(rc=receipt(gap=None))])
 check("A16 an unknown gap is NO-RECEIPT", g["outcome"] == "NO-RECEIPT", g)
 check("A17 F-6: every graded run carries the tombstone size", g.get("dead_jsonl_lines") == 800_000
@@ -220,31 +262,80 @@ def _mrun(i, code, **kw):
 
 
 _cu = dict(code=1, pages=[BB], behind=47)
-res = gr.grade(_I[:3], {_I[i]: [_mrun(i, **_cu)] for i in range(3)}, expected_catchup=5)
+_H = 3600.0
+_T0 = 1_766_000_000.0 - 1_766_000_000.0 % _H + 300      # five minutes past an hour
+
+
+def _starts(*hours):
+    return {_I[i]: _T0 + h * _H for i, h in enumerate(hours)}
+
+
+_hourly = _starts(0, 1, 2, 3, 4)
+res = gr.grade(_I[:3], {_I[i]: [_mrun(i, **_cu)] for i in range(3)}, expected_catchup=5, starts=_hourly)
 check("A40 C-4: three catch-up PASSES are FIXED for the install but NOT close-ready",
       res["verdict"] == "FIXED" and res["close_ready"] is False and "C-4" in res["close_why"], res)
-res = gr.grade(_I[:4], dict({_I[i]: [_mrun(i, **_cu)] for i in range(3)}, **{_I[3]: [_mrun(3, 0)]}))
-check("A41 C-4: ...a normal PASS after them makes it close-ready", res["close_ready"] is True, res)
-res = gr.grade(_I[:4], dict({_I[i]: [_mrun(i, **_cu)] for i in range(3)}, **{_I[3]: [_mrun(3, 0)]}), expected_catchup=3)
-check("A42 C-2: the published count is compared, catch-up runs up to the first normal",
+_four = dict({_I[i]: [_mrun(i, **_cu)] for i in range(3)}, **{_I[3]: [_mrun(3, 0)]})
+res = gr.grade(_I[:4], _four, starts=_hourly)
+check("A41 C-4: ...a steady normal PASS after them (1 bucket over a 1 h cadence) is close-ready, no open item",
+      res["close_ready"] is True and res["close_open_item"] is None and res["runs"][3]["steady"] is True
+      and res["runs"][3]["cadence_hours"] == 1, res)
+res = gr.grade(_I[:4], _four, expected_catchup=3, starts=_hourly)
+check("A42 C-2/C-5: N = runs before the first steady run, compared",
       res["prediction"] == {"expected": 3, "observed": 3, "complete": True, "match": True}, res.get("prediction"))
-res = gr.grade(_I[:4], dict({_I[i]: [_mrun(i, **_cu)] for i in range(3)}, **{_I[3]: [_mrun(3, 0)]}), expected_catchup=5)
+res = gr.grade(_I[:4], _four, expected_catchup=5, starts=_hourly)
 check("A43 C-2: a wrong published count is a miss", res["prediction"]["match"] is False, res.get("prediction"))
-res = gr.grade(_I[:2], {_I[i]: [_mrun(i, **_cu)] for i in range(2)}, expected_catchup=5)
-check("A44 C-2: no normal run yet leaves the comparison open", res["prediction"]["complete"] is False
+res = gr.grade(_I[:2], {_I[i]: [_mrun(i, **_cu)] for i in range(2)}, expected_catchup=5, starts=_hourly)
+check("A44 C-2: no steady run yet leaves the comparison open", res["prediction"]["complete"] is False
       and res["prediction"]["match"] is None, res.get("prediction"))
+res = gr.grade(_I[:4], _four, starts=None)
+check("A44b no observed starts: nothing is steady and the close waits, saying why", res["close_ready"] is False
+      and res["runs"][3]["steady"] is None and "observed start" in res["runs"][3]["steady_why"], res)
+_two = dict({_I[i]: [_mrun(i, **_cu)] for i in range(3)}, **{_I[3]: [_mrun(3, 0, behind=1)]})
+res = gr.grade(_I[:4], _two, expected_catchup=3, starts=_starts(0, 2, 4, 6))
+check("A44c C-4 at a 2 h cadence: a run 1 behind that read 2 buckets is steady, closes, and carries the open item"
+      " with the cadence; C-5: the prediction completes", res["close_ready"] is True and res["runs"][3]["steady"] is True
+      and res["runs"][3]["kind"] == "catch-up" and "cadence 2 h" in (res["close_open_item"] or "")
+      and "buckets_behind 1" in res["close_open_item"] and res["prediction"]["complete"] is True, res)
+res = gr.grade(_I[:2], {_I[0]: [_mrun(0, 0)], _I[1]: [_mrun(1, 0)]}, starts=_starts(0, 1))
+check("A44d C-4 (ii): run 1 is never steady, even caught up; run 2 is", res["runs"][0]["steady"] is False
+      and "no predecessor" in res["runs"][0]["steady_why"] and res["runs"][1]["steady"] is True, res)
+_kill = {_I[0]: [_mrun(0, **_cu)], _I[1]: [stop(inv=_I[1], result="oom-kill", ec="killed", es="9", rc=None)],
+         _I[2]: [_mrun(2, 0)]}
+res = gr.grade(_I[:3], _kill, starts=_starts(0, 1, 2))
+check("A44e C-4 (i): the cadence comes from the previous OBSERVED start, a killed run's included (1 h, steady)",
+      res["runs"][2]["cadence_hours"] == 1 and res["runs"][2]["steady"] is True, res["runs"][2])
+res = gr.grade(_I[:2], {_I[0]: [_mrun(0, **_cu)], _I[1]: [_mrun(1, **_cu)]}, starts=_starts(0, 2))
+check("A44f a run that read 48 buckets over a 2 h cadence is not steady", res["runs"][1]["steady"] is False, res["runs"][1])
+res = gr.grade(_I[:2], {_I[0]: [_mrun(0, 0)], _I[1]: [_mrun(1, 0, too_old=3)]}, starts=_starts(0, 1))
+check("A44g a run that skipped buckets as too old is not steady", res["runs"][1]["steady"] is False, res["runs"][1])
+res = gr.grade(_I[:2], {_I[0]: [_mrun(0, 0)], _I[1]: [_mrun(1, 0, behind=1)]},
+               starts={_I[0]: _T0 + 50 * 60, _I[1]: _T0 + 50 * 60 + 1.98 * _H})
+check("A44h the cadence is clock-hour boundaries: a 1.98 h gap crossing two hours is a 2 h cadence",
+      res["runs"][1]["cadence_hours"] == 2 and res["runs"][1]["steady"] is True, res["runs"][1])
+res = gr.grade(_I[:3], dict(_kill, **{_I[1]: [_mrun(1, 0, cursor=None)]}), expected_catchup=1, starts=_starts(0, 1, 2))
+check("A44i a cursor-lost run voids the comparison rather than matching it, and is never steady",
+      res["prediction"]["complete"] is True and res["prediction"]["match"] is None
+      and "lost its cursor" in res["prediction"]["why"] and res["runs"][1]["steady"] is False, res["prediction"])
+_jl = [json.dumps({"_SYSTEMD_UNIT": gr.UNIT, "_SYSTEMD_INVOCATION_ID": INV, "__REALTIME_TIMESTAMP": "2000000"}),
+       json.dumps({"UNIT": gr.UNIT, "INVOCATION_ID": INV, "__REALTIME_TIMESTAMP": "1500000"}),
+       json.dumps({"_SYSTEMD_UNIT": "other.service", "_SYSTEMD_INVOCATION_ID": INV2, "__REALTIME_TIMESTAMP": "1"}),
+       json.dumps({"_SYSTEMD_UNIT": gr.UNIT, "_SYSTEMD_INVOCATION_ID": INV2}), ""]
+check("A44j journal_starts: the earliest timestamp per invocation of the unit, in seconds; no time adds none",
+      gr.journal_starts(_jl) == {INV: 1.5}, gr.journal_starts(_jl))
 
 from datetime import datetime, timezone  # noqa: E402
 _p = gr.predict_catchup("2026-12-15T13", datetime(2026, 12, 24, 15, 5, tzinfo=timezone.utc))
-check("A45 C-2: cursor 12-15T13, first run 12-24 15:05Z: 218 unread, 5 catch-up runs, the 6th normal (Langston's sum)",
-      _p["runs"][0]["unread"] == 218 and _p["catchup_runs"] == 5 and _p["paging_runs"] == 5 and _p["first_normal_run"] == 6, _p)
+check("A45 C-2: cursor 12-15T13, first run 12-24 15:05Z: 218 unread, N=5 runs before steady, the 6th steady+normal",
+      _p["runs"][0]["unread"] == 218 and _p["runs_before_steady"] == 5 and _p["catchup_runs"] == 5
+      and _p["paging_runs"] == 5 and _p["first_steady_run"] == 6 and _p["first_normal_run"] == 6, _p)
 _p = gr.predict_catchup("2026-12-15T13", datetime(2026, 12, 25, 11, 5, tzinfo=timezone.utc))
-check("A46 C-2: a first run at 12-25 11:05Z needs 6 catch-up runs, 5 of them paging, the 7th normal",
-      _p["catchup_runs"] == 6 and _p["paging_runs"] == 5 and _p["first_normal_run"] == 7, _p)
+check("A46 C-2: a first run at 12-25 11:05Z: N=6, 5 of them paging, the 7th steady and normal",
+      _p["runs_before_steady"] == 6 and _p["paging_runs"] == 5 and _p["first_steady_run"] == 7
+      and _p["first_normal_run"] == 7, _p)
 _p = gr.predict_catchup("2026-12-15T13", datetime(2026, 12, 25, 11, 5, tzinfo=timezone.utc), period_hours=2)
 check("A46b a two-hour cadence: 6 catch-up runs, all 6 paging, steady at run 7 -- and NO normal run ever "
       "(steady buckets_behind is 1), while run 1's exact figures do not move",
-      _p["catchup_runs"] == 6 and _p["paging_runs"] == 6 and _p["first_steady_run"] == 7
+      _p["runs_before_steady"] == 6 and _p["paging_runs"] == 6 and _p["first_steady_run"] == 7
       and _p["first_normal_run"] is None and _p["runs"][-1]["buckets_behind"] == 1
       and _p["run1_exact"] == {"unread": 238, "read": 48, "buckets_behind": 237, "buckets_skipped_too_old": 190}, _p)
 check("A46c run 1's buckets_behind is follow_up's own formula: read - 1 + skipped-too-old",
@@ -256,14 +347,16 @@ for _bad in (0, -1, 1.5, True):
     except ValueError:
         check("A46d a cadence of %r refuses" % (_bad,), True)
 _p = gr.predict_catchup("2026-12-25T10", datetime(2026, 12, 25, 11, 5, tzinfo=timezone.utc))
-check("A47 C-2 control: a current cursor predicts no catch-up and run 1 normal",
-      _p["catchup_runs"] == 0 and _p["first_normal_run"] == 1, _p)
+check("A47 C-2 control: a current cursor predicts no catch-up and run 1 normal -- but N=1, as run 1 is never steady",
+      _p["catchup_runs"] == 0 and _p["first_normal_run"] == 1 and _p["runs_before_steady"] == 1
+      and _p["first_steady_run"] == 2, _p)
 import ast  # noqa: E402
 _fu = {}
 for _n in ast.parse(open(os.path.join(PKG, "follow_up.py"), encoding="utf-8").read()).body:
     if isinstance(_n, ast.Assign) and len(_n.targets) == 1 and isinstance(_n.targets[0], ast.Name):
         _fu[_n.targets[0].id] = _n.value
 _backlog = {e.value for e in _fu["BACKLOG_PAGES"].args[0].elts}
+check("A48b the grader's sample cadence is the parent's", gr.SAMPLE_S == mr.SAMPLE_S, (gr.SAMPLE_S, mr.SAMPLE_S))
 check("A48 the grader's figures are follow_up.py's: the bucket bound, the page threshold, the backlog arms",
       ast.literal_eval(_fu["CATCHUP_MAX_BUCKETS"]) == gr.CATCHUP_MAX_BUCKETS
       and ast.literal_eval(_fu["BUCKETS_BEHIND_PAGE"]) == gr.BUCKETS_BEHIND_PAGE
@@ -279,6 +372,24 @@ try:
     check("A50 --predict on a cursor file with no last_bucket refuses (exit 2)",
           gr.main(["--predict", "--cursor-file", os.path.join(d, "bad.json"), "--first-run", "2026-12-24T15:05Z"]) == 2)
     check("A51 grading without --mirror refuses (exit 2)", gr.main(["--journal", os.path.join(d, "c.json")]) == 2)
+    _md = os.path.join(d, "m")
+    os.makedirs(_md)
+    for _i, _rec in enumerate([_mrun(0, **_cu), _mrun(1, 0)]):
+        with open(os.path.join(_md, "%d.json" % _i), "w") as fh:
+            json.dump(_rec, fh)
+    with open(os.path.join(d, "j.json"), "w") as fh:
+        for _i, _h in ((0, 0), (1, 1)):
+            fh.write(json.dumps({"_SYSTEMD_UNIT": gr.UNIT, "_SYSTEMD_INVOCATION_ID": _I[_i],
+                                 "__REALTIME_TIMESTAMP": str(int((_T0 + _h * _H) * 1e6))}) + NL)
+    import contextlib  # noqa: E402
+    import io  # noqa: E402
+    _buf = io.StringIO()
+    with contextlib.redirect_stdout(_buf):
+        _rc = gr.main(["--mirror", _md, "--journal", os.path.join(d, "j.json"), "--expect-catchup", "1"])
+    _out = json.loads(_buf.getvalue())
+    check("A52 end to end: the CLI reads observed starts from the journal, so run 2 is steady and N=1 matches",
+          _rc == 0 and _out["runs"][1]["steady"] is True and _out["runs"][1]["observed_start"] == _T0 + _H
+          and _out["prediction"]["match"] is True, _out.get("prediction"))
 finally:
     shutil.rmtree(d, ignore_errors=True)
 
@@ -347,15 +458,137 @@ try:
           rec["invocation"] is None and rec["receipt"] is None, rec)
     out = []
     mirror = os.path.join(d, "mirror")
-    rc = sp.main(env=dict(env), emit=out.append, mirror=mirror, cg_finder=lambda: cg, uid_of=lambda: uid)
+    _mints = []
+    rc = sp.main(env=dict(env), emit=out.append, mirror=mirror, cg_finder=lambda: cg, uid_of=lambda: uid,
+                 mint=lambda **k: _mints.append(k) or True)
     files = os.listdir(mirror) if os.path.isdir(mirror) else []
-    check("B12 main writes ONE mirror record and ONE journal line, and exits 0", rc == 0 and len(files) == 1
-          and len(out) == 1 and out[0].startswith(sp.TAG + " ") and files[0].endswith("-%s.json" % INV), (rc, files, out))
-    rc = sp.main(env={}, emit=out.append, mirror=os.path.join(d, "nope", "\0bad"), cg_finder=lambda: 1 / 0)
+    check("B12 main writes ONE mirror record, the record line THEN the cursor line, and exits 0", rc == 0
+          and len(files) == 1 and len(out) == 2 and out[0].startswith(sp.TAG + " ")
+          and out[1].startswith(sp.TAG + "-CURSOR ") and files[0].endswith("-%s.json" % INV)
+          and _mints == [], (rc, files, out, _mints))
+    rc = sp.main(env={}, emit=out.append, mirror=os.path.join(d, "nope", "\0bad"), cg_finder=lambda: 1 / 0,
+                 mint=lambda **k: _mints.append(k) or True)
     check("B13 every fault is recorded and it still exits 0 (the unit is never failed by its reader)", rc == 0
-          and "mirror" in out[-1], out[-1][:300])
+          and "mirror" in out[-2] and _mints == [], out[-2][:300])
 finally:
     shutil.rmtree(d, ignore_errors=True)
+
+print(NL + "=== F. THE CURSOR-LOST ARM: three states, a stop that is read back, a page that names which (ruling B)")
+
+
+def _sprec(cb="2026-12-25T10", inv=INV, rc_inv=None, oc_inv=None, oc="default", rc="default", key=True):
+    o = {"invocation": oc_inv or inv}
+    if key:
+        o["cursor_before"] = cb
+    r = {"invocation": rc_inv or inv, "child_outcome": o if oc == "default" else oc}
+    return {"invocation": inv, "receipt": r if rc == "default" else rc, "faults": ["receipt: absent"] if rc is None else []}
+
+
+check("F1 POSITIVE CONTROL: receipt + outcome + JSON null cursor is LOST", sp.cursor_state(_sprec(cb=None))[0] == "lost")
+check("F2 a bucket is PRESENT", sp.cursor_state(_sprec()) == ("present", "2026-12-25T10"))
+for _lab, _r in (("no receipt", _sprec(rc=None)), ("receipt invocation mismatch", _sprec(cb=None, rc_inv=INV2)),
+                 ("no outcome", _sprec(oc=None)), ("outcome invocation mismatch", _sprec(cb=None, oc_inv=INV2)),
+                 ("no cursor_before key", _sprec(key=False)), ("a non-bucket string", _sprec(cb="yesterday")),
+                 ("a number", _sprec(cb=0)), ("no invocation id", dict(_sprec(cb=None), invocation=None))):
+    check("F3 %s is CANNOT-TELL, never lost" % _lab, sp.cursor_state(_r)[0] == "cannot-tell", sp.cursor_state(_r))
+check("F3b a missing receipt names the stop-post's own fault", "receipt: absent" in sp.cursor_state(_sprec(rc=None))[1])
+
+
+class _R:
+    def __init__(self, rc=0, out="", err=""):
+        self.returncode, self.stdout, self.stderr = rc, out, err
+
+
+class _Fake:
+    """Stands in for the stop-post's `subprocess` module: records each argv, answers from a script."""
+    def __init__(self, answers):
+        self.calls, self.answers = [], list(answers)
+
+    def run(self, argv, **kw):
+        self.calls.append(list(argv))
+        a = self.answers.pop(0) if self.answers else _R()
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+
+_real_sp_subprocess = sp.subprocess
+_ok = "LoadState=loaded\nActiveState=inactive\n"
+try:
+    _f = _Fake([_R(0), _R(0, _ok)])
+    sp.subprocess = _f
+    _c, _d = sp.stop_timer(sleep=lambda s: None)
+    check("F4 POSITIVE CONTROL: --no-block stop, then a read-back of loaded+inactive, is CONFIRMED", _c is True
+          and _f.calls == [["systemctl", "--no-block", "stop", sp.TIMER],
+                           ["systemctl", "show", "--property=LoadState,ActiveState", sp.TIMER]], (_c, _d, _f.calls))
+    _f = _Fake([_R(0)] + [_R(0, "LoadState=not-found\nActiveState=inactive\n")] * 3)
+    sp.subprocess = _f
+    _c, _d = sp.stop_timer(sleep=lambda s: None, tries=3)
+    check("F5 a unit that does not exist reads inactive at exit 0 -- and is NOT a confirmed stop", _c is False
+          and len(_f.calls) == 4, (_c, _d))
+    _f = _Fake([_R(0)] + [_R(0, "LoadState=loaded\nActiveState=active\n")] * 3)
+    sp.subprocess = _f
+    _naps = []
+    _c, _d = sp.stop_timer(sleep=_naps.append, tries=3, pause=0.25)
+    check("F6 a timer still active after the tries is NOT confirmed, and the read-back paused between tries",
+          _c is False and _naps == [0.25] * 3, (_c, _d, _naps))
+    _f = _Fake([_R(5, err="Failed to stop")])
+    sp.subprocess = _f
+    _c, _d = sp.stop_timer(sleep=lambda s: None)
+    check("F7 a failed systemctl stop is NOT confirmed and is not read back as if it worked",
+          _c is False and "exited 5" in _d and len(_f.calls) == 1, (_c, _d))
+    _f = _Fake([OSError("no systemctl")])
+    sp.subprocess = _f
+    _c, _d = sp.stop_timer(sleep=lambda s: None)
+    check("F8 a stop that cannot run is NOT confirmed", _c is False and "could not run" in _d, _d)
+    _f = _Fake([_R(0), _R(1, _ok), _R(0, _ok)])
+    sp.subprocess = _f
+    _c, _d = sp.stop_timer(sleep=lambda s: None, tries=3)
+    check("F9 a read-back that exits non-zero does not count even with the right text; the next one does",
+          _c is True and len(_f.calls) == 3, (_c, _f.calls))
+    _src = open(os.path.join(PKG, "measure_stoppost.py"), encoding="utf-8").read()
+    check("F10 the literal timer name in both argvs is TIMER (the fence needs literals; this keeps them one name)",
+          _src.count('"%s"' % sp.TIMER) == 3, _src.count('"%s"' % sp.TIMER))
+
+    _mints = []
+    _f = _Fake([_R(0), _R(0, _ok)])
+    sp.subprocess = _f
+    _did = sp.act(_sprec(cb=None), {"SERVICE_RESULT": "success"}, mint=lambda **k: _mints.append(k) or True,
+                  sleep=lambda s: None)
+    check("F11 LOST: the timer is stopped and confirmed, and ONE critical page carries the repair steps",
+          _did["state"] == "lost" and _did["timer_stopped"] is True and _did["paged"] is True and len(_mints) == 1
+          and _mints[0]["severity"] == "critical" and _mints[0]["dedupe_key"] == sp.LOST_KEY
+          and "CONFIRMED" in _mints[0]["body"] and "tell PM BEFORE the write" in _mints[0]["body"]
+          and "per re-read hour" in _mints[0]["body"], (_did, _mints))
+    _mints = []
+    sp.subprocess = _Fake([_R(5, err="nope")])
+    _did = sp.act(_sprec(cb=None), {"SERVICE_RESULT": "exit-code"}, mint=lambda **k: _mints.append(k) or True,
+                  sleep=lambda s: None)
+    check("F12 LOST with an unconfirmed stop still pages, and says to stop it by hand",
+          _did["timer_stopped"] is False and len(_mints) == 1 and "NOT CONFIRMED" in _mints[0]["body"]
+          and "NOT stopped" in _mints[0]["title"], (_did, _mints))
+    for _res, _want in (("success", 1), ("exit-code", 0), ("oom-kill", 0)):
+        _mints = []
+        _f = _Fake([])
+        sp.subprocess = _f
+        _did = sp.act(_sprec(rc=None), {"SERVICE_RESULT": _res}, mint=lambda **k: _mints.append(k) or True,
+                      sleep=lambda s: None)
+        check("F13 CANNOT-TELL on result %s: the timer is NEVER touched, and only a successful run pages (%d)"
+              % (_res, _want), _did["state"] == "cannot-tell" and _f.calls == [] and len(_mints) == _want
+              and all(m["severity"] == "warning" and m["dedupe_key"] == sp.UNREAD_KEY
+                      and "does NOT apply" in m["body"] for m in _mints), (_did, _mints))
+    _mints = []
+    _f = _Fake([])
+    sp.subprocess = _f
+    _did = sp.act(_sprec(), {"SERVICE_RESULT": "success"}, mint=lambda **k: _mints.append(k) or True)
+    check("F14 PRESENT: nothing is stopped and nothing pages", _did["state"] == "present" and _f.calls == []
+          and _mints == [], _did)
+    sp.subprocess = _Fake([_R(0), _R(0, _ok)])
+    _did = sp.act(_sprec(cb=None), {}, mint=lambda **k: 1 / 0, sleep=lambda s: None)
+    check("F15 a page that raises is recorded as a fault, never raised", "fault" in _did, _did)
+finally:
+    sp.subprocess = _real_sp_subprocess
+check("F16 the real subprocess module is restored", sp.subprocess is subprocess)
 
 print(NL + "=== C. THE MEASURING PARENT: same child, exit passed through, receipt after any ending (F-2)")
 if not LINUX:

@@ -20,6 +20,9 @@ ExecStopPost=-+/usr/bin/python3 /opt/token-watch/measure_stoppost.py
 # A run that becomes slow instead of dead ends as Result=timeout and pages (was infinity). Full runs measured
 # 94.9-105.2 min (35 of 35, 2026-12-05..07); 4h is 2.3x the longest. Guarded by install_storage.sh like MemoryMax.
 TimeoutStartSec=4h
+# The stop-post can page (its cursor-lost arm, Langston ruling B) through the alert command, whose own limit is 120 s
+# (ops/alert_mint.py); ExecStopPost= runs under TimeoutStopSec=, which defaults to 90 s and would cut that page off.
+TimeoutStopSec=5min
 CPUQuota=40%
 # ⚠️ RETRACTED JUSTIFICATION, KEPT AT 512M ON A DIFFERENT AND NARROWER ONE.
 # This previously cited "~376,000 mints x ~195 bytes = ~73 MB resident" as a

@@ -1008,7 +1008,7 @@
      "target": 1
     }
    ],
-   "declared": 49,
+   "declared": 62,
    "introduced": "this commit",
    "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
    "ci": null,

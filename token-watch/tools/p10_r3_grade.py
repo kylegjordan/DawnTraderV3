@@ -41,9 +41,11 @@ EACH RUN IS NAMED catch-up or normal (Langston C-4): catch-up when its record sh
 `buckets_skipped_too_old` above 0; normal when both are 0 and the cursor was live.
 THE VERDICT on the install: the first THREE counted runs (PASS, BOUND-BREACHED, LIVENESS-FAILED, CURSOR-LOST) decide
 it: FIXED if all three pass, NOT-FIXED at the first that does not, PENDING until three are counted. THE CLOSE needs
-more (C-4): FIXED and at least one counted NORMAL run that PASSED, so the verdict never rests on catch-up runs alone.
---predict (C-2): from the before-copy's `follow_up_cursor.json` and the first run's hour, the number of catch-up runs
-to publish before run 1. Exit: 0 on a clean grade (any verdict), 2 on a refusal (unreadable input).
+more (C-4, ruled 1585696809827967217): FIXED and at least one counted STEADY run that PASSED (steady_of: nothing too
+old, and no more buckets read than clock hours since the previous run's OBSERVED start, from the journal). A close on
+a steady run that is not also normal carries a named open item (close_open_item).
+--predict (C-2/C-5): from the before-copy's `follow_up_cursor.json` and the first run's hour, run 1's exact figures
+and N = runs before the first steady run, at a stated cadence. Exit: 0 on a clean grade (any verdict), 2 on a refusal.
 """
 from __future__ import annotations
 
@@ -52,12 +54,30 @@ import json
 import os
 import sys
 
-LEG3_BYTES = 268_435_456
-LEG4_KIB = 262_144
+# ★ LEGS 3-4 AT 384 MiB: A LABELLED JUDGEMENT, NOT A DERIVED FIGURE (Langston ruling A, 1585694844720775261).
+#   384/512 = 0.75 of the unit's MemoryMax=512M, which is itself "headroom, not a derived figure" (unit :32-33).
+#   The old 256 MiB sat BELOW live healthy runs' anon maxima (271.6 / 273 / 255.4 MiB). Those are ANON figures and
+#   leg 3 gates the four-term (anon + kernel + sock + percpu), which is >= anon by construction, so they are a LOWER
+#   BOUND on what leg 3 would have read on those runs, never the figure itself (his condition 2).
+# ⚠️ IT BUYS TIME, NOT A PROPERTY (his condition 3): dead_set() is read whole twice a run and the dead set grows
+#   ~4,640/day by design, so a fixed byte line is one this job is built to walk into. RATCHET: the first
+#   BOUND-BREACHED is diagnosed against its run's dead_jsonl_lines BEFORE anyone proposes raising the line again;
+#   the grade carries that denominator for exactly that reason, and says so when it is missing.
+LEG3_BYTES = 402_653_184
+LEG4_KIB = 393_216
 MIN_SAMPLES = 2
 MAX_GAP_S = 5.0
+# ★ COVERAGE, NOT ONLY THE GAP BETWEEN GOOD SAMPLES (his condition 1). A sampler read error returns before it moves
+#   the last-sample time, so an error window after the LAST good sample closed no gap: three good samples then
+#   ~11,000 errors read as samples=3, longest_gap_s=0.5, and passed. So a graded run needs sample_errors == 0 AND
+#   samples covering the run: samples x SAMPLE_S >= MIN_COVERAGE x (ended_at - started_at). With zero errors every
+#   loop pass is a sample, so the ratio bounds only the loop's own pace; 0.5 = a mean period of at most 1 s against
+#   the 0.5 s cadence (a CPU-quota'd cgroup stretches the sleep, so 1.0 is unreachable). His example scores 0.0003.
+SAMPLE_S = 0.5            # equals measured_run.SAMPLE_S (a test reads both)
+MIN_COVERAGE = 0.5
 UNIT = "token-watch-followup.service"
 DECIDING_RUNS = 3
+LEG1_RESULTS = ("success", "exit-code")
 COUNTED = ("PASS", "BOUND-BREACHED", "LIVENESS-FAILED", "CURSOR-LOST")
 # The pages an exit 1 may carry and still pass leg 2. `buckets_behind` is the catch-up page; the two backlog arms
 # never cause exit 1 (`follow_up.BACKLOG_PAGES`) but fire on most backlog runs, so leaving them out would fail every
@@ -119,7 +139,7 @@ def outcome_problems(oc, inv, code):
         bad.append("outcome invocation %r does not match" % (oc.get("invocation"),))
     if oc.get("exit_code") != code:
         bad.append("outcome exit_code %r != exit status %r" % (oc.get("exit_code"), code))
-    for k in ("tombstone_bad_lines", "error_abandoned", "buckets_behind", "buckets_skipped_too_old"):
+    for k in ("tombstone_bad_lines", "error_abandoned", "buckets_behind", "buckets_skipped_too_old", "buckets_read"):
         if not isinstance(oc.get(k), int) or isinstance(oc.get(k), bool):
             bad.append("outcome %s is not an integer" % k)
     for k in ("pages", "stage_errors"):
@@ -167,7 +187,10 @@ def grade_run(inv, recs):
     g.update(service_result=sp.get("service_result"), dead_jsonl_lines=sp.get("dead_jsonl_lines"),
              dead_jsonl_bytes=sp.get("dead_jsonl_bytes"), memory_peak_bytes=sp.get("memory_peak_bytes"),
              stoppost_faults=sp.get("faults"))
-    g["legs"][1] = sp.get("service_result") != "oom-kill"
+    # Leg 1 is an ALLOWLIST (Langston, A4b CHANGES): the unit carries no SuccessExitStatus=, so "success" and
+    # "exit-code" are the only results a healthy run can produce. A missing result, "oom-kill", "timeout", "signal",
+    # "core-dump" or anything else fails it and is named; "not oom-kill" credited every other value and an absent one.
+    g["legs"][1] = sp.get("service_result") in LEG1_RESULTS
     exited = sp.get("exit_code") == "exited" and sp.get("exit_status") in ("0", "1")
     code = int(sp.get("exit_status")) if exited else None
     if exited and rc is not None and rc.get("invocation") == inv:
@@ -196,6 +219,7 @@ def grade_run(inv, recs):
         return g
     g.update(exit_status=code, pages=oc["pages"], buckets_behind=oc["buckets_behind"],
              buckets_skipped_too_old=oc["buckets_skipped_too_old"], cursor_before=oc["cursor_before"],
+             buckets_read=oc["buckets_read"],
              kind="catch-up" if (oc["buckets_behind"] or oc["buckets_skipped_too_old"]) else "normal")
     if code == 1:
         f = catchup_faults(oc)
@@ -221,6 +245,16 @@ def grade_run(inv, recs):
         thin.append("%d sample(s) < %d" % (samples, MIN_SAMPLES))
     if gap is None or gap > MAX_GAP_S:
         thin.append("longest gap %r s > %s s" % (gap, MAX_GAP_S))
+    errs = rc.get("sample_errors")
+    if not isinstance(errs, int) or isinstance(errs, bool) or errs != 0:
+        thin.append("sample_errors %r: a read error leaves a window no gap measures" % (errs,))
+    t0, t1 = rc.get("started_at"), rc.get("ended_at")
+    if not all(isinstance(t, (int, float)) and not isinstance(t, bool) for t in (t0, t1)) or t1 <= t0:
+        thin.append("no usable run span (started_at %r, ended_at %r)" % (t0, t1))
+    else:
+        g["coverage"] = round(samples * SAMPLE_S / (t1 - t0), 4)
+        if g["coverage"] < MIN_COVERAGE:
+            thin.append("samples cover %.4f of the run < %s" % (g["coverage"], MIN_COVERAGE))
     if thin:
         g["outcome"], g["why"] = "NO-RECEIPT", thin
         return g
@@ -229,6 +263,11 @@ def grade_run(inv, recs):
     g["outcome"] = "PASS" if g["legs"][3] and g["legs"][4] else "BOUND-BREACHED"
     if g["outcome"] == "BOUND-BREACHED":
         g["why"].append("four-term %d vs %d; ru_maxrss %d KiB vs %d" % (four, LEG3_BYTES, rss, LEG4_KIB))
+        dl = g.get("dead_jsonl_lines")
+        g["why"].append("RATCHET: diagnose against dead_jsonl_lines %d before proposing a higher line" % dl
+                        if isinstance(dl, int) and not isinstance(dl, bool) else
+                        "RATCHET: no dead_jsonl_lines on this run, so the breach cannot be read against the dead "
+                        "set; recover it before proposing a higher line")
     return g
 
 
@@ -242,25 +281,80 @@ def verdict(grades, deciding=DECIDING_RUNS):
     return "PENDING", "%d of %d counted runs so far, all PASS" % (len(counted), deciding)
 
 
+def journal_starts(lines, unit=UNIT):
+    """{invocation: observed start} -- the earliest journal timestamp (__REALTIME_TIMESTAMP, microseconds) of each
+    invocation of `unit`, in seconds. Every run that started has one, a killed or failed run included."""
+    out = {}
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            e = json.loads(line)
+            if e.get("_SYSTEMD_UNIT") != unit and e.get("UNIT") != unit:
+                continue
+            inv = e.get("_SYSTEMD_INVOCATION_ID") or e.get("INVOCATION_ID")
+            t = int(e["__REALTIME_TIMESTAMP"]) / 1e6
+        except (ValueError, KeyError, TypeError):
+            continue                          # journal_invocations refuses a torn line; a line with no time adds none
+        if inv and (inv not in out or t < out[inv]):
+            out[inv] = t
+    return out
+
+
+def steady_of(grades, i, starts):
+    """(steady, cadence_hours, why) for run i (Langston C-4 ruling, 1585696809827967217).
+    STEADY = no bucket skipped as too old AND buckets read <= the bucket hours since the previous run started.
+    (i) The cadence is the OBSERVED start of the previous run in the population, whatever its outcome -- a failed
+        run still started and still ticked -- never the timer's schedule. Buckets are clock hours, so the cadence is
+        the number of clock-hour boundaries between the two starts (a 1.98 h gap that crosses two is 2).
+    (ii) Run 1 has no predecessor, so it is never steady (DECIDING_RUNS covers it).
+    (iii) STEADY IS NOT CAUGHT UP: at a 2 h cadence buckets_behind settles at 1 and stays there."""
+    g = grades[i]
+    if i == 0:
+        return False, None, "run 1 of the population has no predecessor, so it cannot be steady"
+    if g.get("kind") == "cursor-lost":
+        return False, None, "the run lost its cursor: it read one hour by construction, which says nothing of pace"
+    if not isinstance(g.get("buckets_read"), int) or not isinstance(g.get("buckets_skipped_too_old"), int):
+        return None, None, "no outcome record figures to judge steadiness"
+    t, tp = (starts or {}).get(g["invocation"]), (starts or {}).get(grades[i - 1]["invocation"])
+    if t is None or tp is None:
+        return None, None, "no observed start for this run or the one before it"
+    hours = int(t // 3600) - int(tp // 3600)
+    ok = g["buckets_skipped_too_old"] == 0 and g["buckets_read"] <= hours
+    return ok, hours, "read %d bucket(s) over a %d h cadence, %d too old" % (
+        g["buckets_read"], hours, g["buckets_skipped_too_old"])
+
+
 def close_condition(grades, v):
-    """C-4: the batch closes only when the verdict is FIXED AND a counted NORMAL run has PASSED."""
-    normal = [g["invocation"] for g in grades if g.get("kind") == "normal" and g["outcome"] == "PASS"]
+    """C-4 (ruled): the batch closes only when the verdict is FIXED AND a counted STEADY run has PASSED.
+    Returns (ready, why, open_item): a close on a steady run that is not also normal carries a named open item."""
+    steady = [g for g in grades if g.get("steady") is True and g["outcome"] == "PASS"]
     if v != "FIXED":
-        return False, "verdict is %s" % v
-    if not normal:
-        return False, "FIXED on catch-up runs only: no normal run has passed yet (C-4)"
-    return True, "FIXED, and normal run %s passed" % normal[0]
+        return False, "verdict is %s" % v, None
+    if not steady:
+        return False, "FIXED, but no steady run has passed yet (C-4)", None
+    s0 = steady[0]
+    if s0.get("kind") == "normal":
+        return True, "FIXED, and steady normal run %s passed" % s0["invocation"], None
+    return True, "FIXED, and steady run %s passed" % s0["invocation"], (
+        "OPEN ITEM (C-4 (iii)): the close lands on a run that is steady but NOT caught up -- cadence %s h, "
+        "buckets_behind %s. The bound does not drain a backlog (follow_up.py RUN_BUDGET_S comment), so the measured "
+        "cadence and the deferral history go into the close record as a named item with a home." % (
+            s0.get("cadence_hours"), s0.get("buckets_behind")))
 
 
 def prediction(grades, expected):
-    """C-2: the published catch-up count against what the graded runs showed, up to the first normal run."""
-    seen = 0
-    for g in grades:
-        if g.get("kind") == "catch-up":
-            seen += 1
-        elif g.get("kind") in ("normal", "cursor-lost"):
-            return {"expected": expected, "observed": seen, "complete": True, "match": seen == expected}
-    return {"expected": expected, "observed": seen, "complete": False, "match": None}
+    """C-2/C-5: the published N -- runs before the first STEADY run -- against the graded population, with the same
+    steady predicate predict_catchup uses, so the comparison can complete at any cadence. Every run counts toward the
+    observed N, whatever its outcome: it started and it ticked. A cursor-lost run voids the comparison."""
+    for i, g in enumerate(grades):
+        if g.get("kind") == "cursor-lost":
+            return {"expected": expected, "observed": i, "complete": True, "match": None,
+                    "why": "run %d lost its cursor, which ends the lineage the prediction was made on" % (i + 1)}
+        if g.get("steady") is True:
+            return {"expected": expected, "observed": i, "complete": True, "match": i == expected}
+    return {"expected": expected, "observed": len(grades), "complete": False, "match": None}
 
 
 def predict_catchup(last_bucket, first_run, max_runs=500, period_hours=1):
@@ -285,12 +379,13 @@ def predict_catchup(last_bucket, first_run, max_runs=500, period_hours=1):
         read = min(max(backlog, 0), CATCHUP_MAX_BUCKETS)
         too_old = max(0, backlog - CATCHUP_MAX_BUCKETS)
         behind = max(0, read - 1) + too_old
-        steady = too_old == 0 and read <= period_hours
+        steady = i > 1 and too_old == 0 and read <= period_hours
         rows.append({"run": i, "hour": t.strftime("%Y-%m-%dT%H"), "unread": backlog, "read": read,
                      "buckets_behind": behind, "pages": bool(too_old or behind >= BUCKETS_BEHIND_PAGE),
                      "steady": steady})
         # ⚠️ STEADY IS NOT NORMAL: at a cadence of p hours every run reads p buckets, so buckets_behind settles at
         #    p - 1 (follow_up's own formula) and is 0 only when p == 1. The table stops at the first steady run.
+        #    Run 1 is never steady: it has no predecessor (steady_of, Langston C-4 (ii)), here as in the grade.
         if steady:
             break
         last += timedelta(hours=read)
@@ -298,19 +393,23 @@ def predict_catchup(last_bucket, first_run, max_runs=500, period_hours=1):
     return {"cursor": last_bucket, "first_run_hour": rows[0]["hour"], "period_hours": period_hours,
             "run1_exact": {k: rows[0][k] for k in ("unread", "read", "buckets_behind")}
             | {"buckets_skipped_too_old": max(0, rows[0]["unread"] - CATCHUP_MAX_BUCKETS)}, "runs": rows,
-            "catchup_runs": sum(not r["steady"] for r in rows),
+            "runs_before_steady": sum(not r["steady"] for r in rows),
+            "catchup_runs": sum(r["buckets_behind"] > 0 or r["unread"] > CATCHUP_MAX_BUCKETS for r in rows),
             "paging_runs": sum(r["pages"] for r in rows),
             "first_steady_run": next((r["run"] for r in rows if r["steady"]), None),
             "first_normal_run": next((r["run"] for r in rows if r["buckets_behind"] == 0), None)}
 
 
-def grade(invocations, mirror, expected_catchup=None):
+def grade(invocations, mirror, expected_catchup=None, starts=None):
     grades = [grade_run(inv, mirror.get(inv, [])) for inv in invocations]
+    for i, g in enumerate(grades):
+        g["observed_start"] = (starts or {}).get(g["invocation"])
+        g["steady"], g["cadence_hours"], g["steady_why"] = steady_of(grades, i, starts)
     unmatched = sorted(k for k in mirror if k not in set(invocations))
     v, why = verdict(grades)
-    ready, ready_why = close_condition(grades, v)
+    ready, ready_why, open_item = close_condition(grades, v)
     out = {"runs": grades, "unmatched_records": unmatched, "verdict": v, "verdict_why": why,
-           "close_ready": ready, "close_why": ready_why,
+           "close_ready": ready, "close_why": ready_why, "close_open_item": open_item,
            "no_receipt": sum(g["outcome"] == "NO-RECEIPT" for g in grades)}
     if expected_catchup is not None:
         out["prediction"] = prediction(grades, expected_catchup)
@@ -321,7 +420,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--mirror", help="the review folder's measure/ directory")
     ap.add_argument("--journal", help="journalctl -u %s -o json output" % UNIT)
-    ap.add_argument("--expect-catchup", type=int, help="the catch-up count published before run 1 (C-2)")
+    ap.add_argument("--expect-catchup", type=int,
+                    help="the published N before run 1: runs before the first steady run (C-2/C-5)")
     ap.add_argument("--predict", action="store_true", help="print the catch-up count instead of grading")
     ap.add_argument("--cursor-file", help="with --predict: the before-copy's state/follow_up_cursor.json")
     ap.add_argument("--first-run", help="with --predict: the first run's start, ISO 8601 UTC (e.g. 2026-12-25T11:05Z)")
@@ -345,12 +445,14 @@ def main(argv=None):
         return 2
     try:
         with open(a.journal, "r", encoding="utf-8") as fh:
-            invs = journal_invocations(fh)
+            jlines = fh.readlines()
+        invs = journal_invocations(jlines)
+        starts = journal_starts(jlines)
         mirror = load_mirror(a.mirror)
     except (Refusal, OSError) as exc:
         print("REFUSED: %s" % exc, file=sys.stderr)
         return 2
-    print(json.dumps(grade(invs, mirror, a.expect_catchup), indent=1, sort_keys=True, default=str))
+    print(json.dumps(grade(invs, mirror, a.expect_catchup, starts), indent=1, sort_keys=True, default=str))
     return 0
 
 
