@@ -1,0 +1,361 @@
+90 shape-(c) items
+C01 C1.2#1 E12 server/services/fx5-scanner.ts:1808
+    card: taken [F12]: R: catch logs and returns null
+    fork: F12 [a later call in the try throws]
+    fill: diverted at server/services/fx5-scanner.ts:693 (context throw or timeout is caught; a null context does not throw) → takes return scanResult at server/services/
+C01 C1.3#1 E4 server/services/fx5-scanner.ts:1292
+    card: taken [F13]: S: the recount skips that pair while running on the NaN thresholds put in for the null fields
+    fork: F13 [row present, field null, and a pattern survivor has no classified entry]
+    fill: diverted at server/services/fx5-scanner.ts:1288 (row absent: thresholds null (server/services/fx5-scanner.ts:1245), the breakdown loop is skipped) → takes the c
+C01 C1.5#2 E7 server/services/fx5-scanner.ts:1808
+    card: taken [F6]: R: catch logs and returns null
+    fork: F6 [a later call in the try throws]
+    fill: diverted at server/services/fx5-scanner.ts:1326 (absent dbsScore yields 0 by ??, no throw) → takes return scanResult at server/services/fx5-scanner.ts:1805
+C01 C1.6#1 E5 server/services/fx5-scanner.ts:1808
+    card: taken [F5]: R: catch logs and returns null
+    fork: F5 [a later call in the try throws]
+    fill: diverted at server/services/fx5-scanner.ts:1335 (absent metrics are replaced by ??, no throw) → takes return scanResult at server/services/fx5-scanner.ts:1805
+C01 C2.8#2 E1 server/services/signal-orchestrator.ts:2609
+    card: taken [F2]: S: planning skip after a context built on NEUTRAL/slope 0
+    fork: F2 [consumer not pattern/hybrid or duplicate type]
+    fill: diverted at server/services/market-context-engine.ts:1300 (absent DBS throws for crypto on a cache miss) → takes the pattern-loop catch at server/services/signa
+C01 C2.8#2 E2 server/services/signal-orchestrator.ts:2611
+    card: taken [F3]: S: planning skip after a context built on NEUTRAL/slope 0
+    fork: F3 [strategy parent already planned]
+    fill: diverted at server/services/market-context-engine.ts:1300 (absent DBS throws for crypto on a cache miss) → takes the pattern-loop catch at server/services/signa
+C01 C2.8#2 E3 server/services/signal-orchestrator.ts:2624
+    card: taken [F4]: S: planning skip after a context built on NEUTRAL/slope 0
+    fork: F4 [pattern has no canonical key]
+    fill: diverted at server/services/market-context-engine.ts:1300 (absent DBS throws for crypto on a cache miss) → takes the pattern-loop catch at server/services/signa
+C01 C2.8#2 E4 server/services/signal-orchestrator.ts:2626
+    card: taken [F5]: S: planning skip after a context built on NEUTRAL/slope 0
+    fork: F5 [no planned parent]
+    fill: diverted at server/services/market-context-engine.ts:1300 (absent DBS throws for crypto on a cache miss) → takes the pattern-loop catch at server/services/signa
+C01 C2.8#2 E5 server/services/signal-orchestrator.ts:2651
+    card: taken [F6]: S: pattern dropped on ATR
+    fork: F6 [ATR unusable]
+    fill: diverted at server/services/market-context-engine.ts:1300 (absent DBS throws for crypto on a cache miss) → takes the pattern-loop catch at server/services/signa
+C01 C2.8#2 E6 server/services/signal-orchestrator.ts:2670
+    card: taken [F7]: S: pattern dropped for no consumer
+    fork: F7 [no consuming strategy]
+    fill: diverted at server/services/market-context-engine.ts:1300 (absent DBS throws for crypto on a cache miss) → takes the pattern-loop catch at server/services/signa
+C01 C2.8#3 E1 server/services/signal-orchestrator.ts:2910
+    card: taken [F1]: S: strategy filter continues on a context built with NEUTRAL/slope 0
+    fork: F1 [a strategy has no family]
+    fill: diverted at server/services/market-context-engine.ts:1300 (absent DBS throws for crypto on a cache miss) → takes catch server/services/signal-orchestrator.ts:37
+C01 C2.8#3 E2 server/services/signal-orchestrator.ts:2944
+    card: taken [F2]: S: returns empty after a context built with NEUTRAL/slope 0
+    fork: F2 [no active strategies]
+    fill: diverted at server/services/market-context-engine.ts:1300 (absent DBS throws for crypto on a cache miss) → takes catch server/services/signal-orchestrator.ts:37
+C02 C2.17#2 E1 server/services/signal-orchestrator.ts:3845
+    card: taken [F1]: R: {ok:false, missing symbol}
+    fork: F1 [symbol missing]
+    fill: diverted at signal-orchestrator.ts:3845 (tests symbol/strategy only; passes when a price or confidence is absent) -> takes the later price/confidence returns
+C02 C2.17#2 E2 server/services/signal-orchestrator.ts:3846
+    card: taken [F2]: R: {ok:false, missing strategy}
+    fork: F2 [strategy missing]
+    fill: diverted at signal-orchestrator.ts:3846 (tests symbol/strategy only; passes when a price or confidence is absent) -> takes the later price/confidence returns
+C02 C3.3#2 E3 server/services/signal-orchestrator.ts:902
+    card: taken [F4]: R: null; refused because symbol unmappable
+    fork: F4 [passthrough, symbol unmappable]
+    fill: diverted at signal-orchestrator.ts:858 (published class returns null) -> takes signal-orchestrator.ts:858; on the passthrough arm unrounded prices flow on and t
+C02 C3.3#2 E5 server/services/signal-orchestrator.ts:936
+    card: taken [F5]: R: null; refused because strategy disabled
+    fork: F5 [passthrough, strategy disabled]
+    fill: diverted at signal-orchestrator.ts:858 (published class returns null) -> takes signal-orchestrator.ts:858; on the passthrough arm unrounded prices flow on and t
+C02 C3.3#2 E6 server/services/signal-orchestrator.ts:984
+    card: taken [F6]: R: null; refused because sizing zero
+    fork: F6 [passthrough, sizing zero]
+    fill: diverted at signal-orchestrator.ts:858 (published class returns null) -> takes signal-orchestrator.ts:858; on the passthrough arm unrounded prices flow on and t
+C02 C3.3#2 E7 server/services/signal-orchestrator.ts:1010
+    card: taken [F7]: R: null; refused because no live regime inputs
+    fork: F7 [passthrough, no live regime inputs]
+    fill: diverted at signal-orchestrator.ts:858 (published class returns null) -> takes signal-orchestrator.ts:858; on the passthrough arm unrounded prices flow on and t
+C02 C3.3#2 E8 server/services/signal-orchestrator.ts:1055
+    card: taken [F8]: R: null; refused because metrics null
+    fork: F8 [passthrough, metrics null]
+    fill: diverted at signal-orchestrator.ts:858 (published class returns null) -> takes signal-orchestrator.ts:858; on the passthrough arm unrounded prices flow on and t
+C02 C3.3#2 E10 server/services/signal-orchestrator.ts:1297
+    card: taken [F9]: R: null; refused because fill policy refuses
+    fork: F9 [passthrough, fill policy refuses]
+    fill: diverted at signal-orchestrator.ts:858 (published class returns null) -> takes signal-orchestrator.ts:858; on the passthrough arm unrounded prices flow on and t
+C02 C3.3#2 E12 server/services/signal-orchestrator.ts:1510
+    card: taken [F10]: R: null; refused because SQE rejects
+    fork: F10 [passthrough, SQE rejects]
+    fill: diverted at signal-orchestrator.ts:858 (published class returns null) -> takes signal-orchestrator.ts:858; on the passthrough arm unrounded prices flow on and t
+C02 C3.3#2 E13 server/services/signal-orchestrator.ts:1540
+    card: taken [F11]: R: null; refused because position cap refuses
+    fork: F11 [passthrough, position cap refuses]
+    fill: diverted at signal-orchestrator.ts:858 (published class returns null) -> takes signal-orchestrator.ts:858; on the passthrough arm unrounded prices flow on and t
+C02 C3.3#2 E14 server/services/signal-orchestrator.ts:1549
+    card: taken [F12]: R: null; refused because position cap check throws
+    fork: F12 [passthrough, position cap check throws]
+    fill: diverted at signal-orchestrator.ts:858 (published class returns null) -> takes signal-orchestrator.ts:858; on the passthrough arm unrounded prices flow on and t
+C02 C3.3#2 E15 server/services/signal-orchestrator.ts:1621
+    card: taken [F13]: T: throws to the caller, max holding invalid
+    fork: F13 [passthrough, max holding invalid]
+    fill: diverted at signal-orchestrator.ts:858 (published class returns null) -> takes signal-orchestrator.ts:858; on the passthrough arm unrounded prices flow on and t
+C02 C3.3#2 E16 server/services/signal-orchestrator.ts:1665
+    card: taken [F14]: R: null; refused because target gate refuses
+    fork: F14 [passthrough, target gate refuses]
+    fill: diverted at signal-orchestrator.ts:858 (published class returns null) -> takes signal-orchestrator.ts:858; on the passthrough arm unrounded prices flow on and t
+C02 C3.3#2 E17 server/services/signal-orchestrator.ts:2296
+    card: taken [F1]: P: sizedSignal with unrounded levels, stamped gridAtBirth resolved:false
+    fork: F1 [derived class passthrough, later gates pass]
+    fill: diverted at signal-orchestrator.ts:858 (published class returns null) -> takes signal-orchestrator.ts:858; on the passthrough arm unrounded prices flow on and t
+C02 C3.7#1 E2 server/core/metrics/quality_index.ts:221
+    card: taken [F2]: S: a 24h-range estimate as the volatility
+    fork: F2 [24h range present]
+    fill: diverted at quality_index.ts:212 (guard true when an input is absent) -> takes :213
+C02 C3.10#1 E2 server/services/active-filter-pool.ts:743
+    card: taken [F2]: P: object whose absent fields stay undefined
+    fork: F2 [entry present, di/dbsScore/volume fields undefined]
+    fill: diverted at active-filter-pool.ts:741 (no entry returns null) -> takes :741; with an entry lacking di/dbsScore it is P: undefined fields returned
+C04 C5.8#2 E1 server/core/rtb/ready_to_buy_service.ts:2421
+    card: taken [F1,F2]: S: r=-Infinity is substituted at server/core/rtb/ready_to_buy_service.ts:2417 and returned (F1), or overwritten by chosenNetEv/distStop (F2)
+    fork: F1 [chosenNetEv null or not finite, or distStop not > 0]; F2 [finite chosenNetEv and distStop > 0]
+    fill: diverted at server/core/rtb/ready_to_buy_service.ts:2397 (returns -Infinity when entry/stop absent; server/core/rtb/ready_to_buy_service.ts:2400 for target, ser
+C04 C5.10#2 E1 server/core/rtb/tcl_watchdog.ts:104
+    card: taken [F3]: P: isActive is already true from the timer, so the tick returns and nothing is introduced
+    fork: F3 [TCL already activated by the failsafe timer]
+    fill: diverted at server/core/rtb/tcl_watchdog.ts:209 (failsafeDisabled is set only when the pool meets the threshold; below it stays false, so unless already active 
+C04 C6.5#1 E2 server/core/rtb/ready_to_buy_service.ts:1906
+    card: taken [F5]: R: a null or non-positive plan-age value returns 'plan_age_unresolved'
+    fork: F5 [plan-age value null or invalid]
+    fill: diverted at server/core/rtb/ready_to_buy_service.ts:1898 (undefined limit gives off; logs once) -> takes the later path to 1969
+C04 C6.5#1 E3 server/core/rtb/ready_to_buy_service.ts:1916
+    card: taken [F8]: P: price-age absence is not read before this stale-plan return
+    fork: F8 [only price-age row absent, plan-age present and stale]
+    fill: diverted at server/core/rtb/ready_to_buy_service.ts:1898 (off, so the stale branch is not entered) -> takes the later path to 1969
+C04 C6.5#1 E5 server/core/rtb/ready_to_buy_service.ts:1938
+    card: taken [F6]: R: a null or non-positive price-age value returns 'plan_age_unresolved'
+    fork: F6 [price-age value null or invalid, plan not stale]
+    fill: diverted at server/core/rtb/ready_to_buy_service.ts:1928 (undefined limit: price-age gate off, logged once) -> takes the later path to 1969
+C04 C6.5#1 E6 server/core/rtb/ready_to_buy_service.ts:1944
+    card: taken [F7]: P: with the plan-age row absent the stale check is off and nothing is introduced; the price-age gate decides
+    fork: F7 [only plan-age row absent, price-age present and plan unpriced]
+    fill: diverted at server/core/rtb/ready_to_buy_service.ts:1928 (undefined limit: price-age gate off) -> takes the later path to 1969
+C04 C6.7#1 E10 server/services/active-execution-engine.ts:8060
+    card: taken [F10]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; depth gate refusal
+    fork: F10 [quantity present, estimatedValue absent: depth gate fails]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E11 server/services/active-execution-engine.ts:8086
+    card: taken [F11]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; xStock liveness refusal
+    fork: F11 [quantity present, estimatedValue absent: xStock not live]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E12 server/services/active-execution-engine.ts:8123
+    card: taken [F12]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; marketable-maker drop
+    fork: F12 [quantity present, estimatedValue absent: maker marketable, policy forbids]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E13 server/services/active-execution-engine.ts:8187
+    card: taken [F13]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; venue size pre-filter refusal
+    fork: F13 [quantity present, estimatedValue absent: venue size too small]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E14 server/services/active-execution-engine.ts:8206
+    card: taken [F14]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; venue validate refusal
+    fork: F14 [quantity present, estimatedValue absent: venue rejects]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E15 server/services/active-execution-engine.ts:8255
+    card: taken [F15]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; entry-gate settings refusal
+    fork: F15 [quantity present, estimatedValue absent: settings read throws]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E16 server/services/active-execution-engine.ts:8268
+    card: taken [F16]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; maker geometry refusal
+    fork: F16 [quantity present, estimatedValue absent: maker limit inverted]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E17 server/services/active-execution-engine.ts:8275
+    card: taken [F17]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; maker fill-economics refusal
+    fork: F17 [quantity present, estimatedValue absent: maker economics refuse]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E18 server/services/active-execution-engine.ts:8300
+    card: taken [F18]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; consumption-freshness refusal
+    fork: F18 [quantity present, estimatedValue absent: depth stale at consumption]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E19 server/services/active-execution-engine.ts:8327
+    card: taken [F19]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; non-fee placer error rethrown
+    fork: F19 [quantity present, estimatedValue absent: placer throws a non-fee error]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E20 server/services/active-execution-engine.ts:8331
+    card: taken [F20]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; fee unpriced refusal
+    fork: F20 [quantity present, estimatedValue absent: placer throws fee unpriced]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E21 server/services/active-execution-engine.ts:8336
+    card: taken [F21]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; fill rejected
+    fork: F21 [quantity present, estimatedValue absent: fill rejected]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E22 server/services/active-execution-engine.ts:8342
+    card: taken [F22]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; fill not filled
+    fork: F22 [quantity present, estimatedValue absent: fill status not filled]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E23 server/services/active-execution-engine.ts:8356
+    card: taken [F23]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; zero filled quantity
+    fork: F23 [quantity present, estimatedValue absent: filled quantity 0]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E24 server/services/active-execution-engine.ts:8458
+    card: taken [F24]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; taker geometry refusal
+    fork: F24 [quantity present, estimatedValue absent: taker geometry inverted]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E25 server/services/active-execution-engine.ts:8478
+    card: taken [F25]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; entry-window refusal
+    fork: F25 [quantity present, estimatedValue absent: entry window exceeded]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E26 server/services/active-execution-engine.ts:8487
+    card: taken [F26]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; level refusal at fill
+    fork: F26 [quantity present, estimatedValue absent: rebased level refusal]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E27 server/services/active-execution-engine.ts:8491
+    card: taken [F27]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; taker fill-economics refusal
+    fork: F27 [quantity present, estimatedValue absent: taker economics refuse]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E28 server/services/active-execution-engine.ts:8563
+    card: taken [F28]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; duplicate-position refusal
+    fork: F28 [quantity present, estimatedValue absent: duplicate position]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E30 server/services/active-execution-engine.ts:8679
+    card: taken [F30]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; engine-stopping refusal
+    fork: F30 [quantity present, estimatedValue absent: paper engine stopped]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E31 server/services/active-execution-engine.ts:8941
+    card: taken [F31]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; lost position race
+    fork: F31 [quantity present, estimatedValue absent: create returns created=false]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E32 server/services/active-execution-engine.ts:9136
+    card: taken [F32]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; money-held read error rethrown into the same fun
+    fork: F32 [quantity present, estimatedValue absent: getMoneyHeld throws a non-refusal]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E33 server/services/active-execution-engine.ts:9160
+    card: taken [F33]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; successful open; audit row carries quantity, not
+    fork: F33 [quantity present, estimatedValue absent: open succeeds]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E34 server/services/active-execution-engine.ts:9165
+    card: taken [F34]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; post-open error after the open was counted
+    fork: F34 [quantity present, estimatedValue absent: throw after recordOpen]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C6.7#1 E35 server/services/active-execution-engine.ts:9173
+    card: taken [F35]: P: estimatedValue absent with quantity present: nothing after the guardrail reads it except a log; trade or position insert error
+    fork: F35 [quantity present, estimatedValue absent: insert throws]
+    fill: diverted at server/services/active-execution-engine.ts:8029 (quantity absent: ?? 0 at server/services/active-execution-engine.ts:8028 fails the test, refused SI
+C04 C7.9#1 E2 server/services/active-execution-engine.ts:1186
+    card: taken [F2]: P: the pause refusal is returned before any book is read
+    fork: F2 [config present, xStock venue pause]
+    fill: diverted at server/services/active-execution-engine.ts:1178 (config absent returns the refusal) -> takes 1178 (with config present, absent book/verdict do not d
+C04 C7.9#1 E4 server/services/active-execution-engine.ts:1206
+    card: taken [F4]: P: an absent verdict passes unchanged; the tick-age check decides
+    fork: F4 [verdict absent, xStock tick absent]
+    fill: diverted at server/services/active-execution-engine.ts:1178 (config absent) -> takes 1178; with book absent the guard at server/services/active-execution-engine
+C04 C7.9#1 E7 server/services/active-execution-engine.ts:1219
+    card: taken [F6]: P: an absent verdict passes unchanged; sufficiency decides
+    fork: F6 [verdict absent, depth insufficient]
+    fill: diverted at server/services/active-execution-engine.ts:1178 (config absent returns) -> takes 1178; book absent is diverted at server/services/active-execution-e
+C04 C7.9#1 E8 server/services/active-execution-engine.ts:1240
+    card: taken [F7]: P: an absent verdict passes unchanged; bid warmth decides
+    fork: F7 [verdict absent, xStock bids cold]
+    fill: diverted at server/services/active-execution-engine.ts:1178 (config absent returns) -> takes 1178; book absent is diverted at server/services/active-execution-e
+C04 C7.9#1 E9 server/services/active-execution-engine.ts:1288
+    card: taken [F8]: P: an absent verdict passes unchanged; book state decides
+    fork: F8 [verdict absent, hollow book]
+    fill: diverted at server/services/active-execution-engine.ts:1178 (config absent returns) -> takes 1178; book absent is diverted at server/services/active-execution-e
+C04 C7.9#1 E10 server/services/active-execution-engine.ts:1306
+    card: taken [F9]: P: an absent verdict passes unchanged; the spread yardstick decides
+    fork: F9 [verdict absent, implausible spread]
+    fill: diverted at server/services/active-execution-engine.ts:1178 (config absent returns) -> takes 1178; book absent is diverted at server/services/active-execution-e
+C04 C7.9#1 E11 server/services/active-execution-engine.ts:1316
+    card: taken [F10]: P: an absent verdict passes unchanged and the gate passes
+    fork: F10 [verdict absent, all checks pass]
+    fill: diverted at server/services/active-execution-engine.ts:1178 (config absent returns) -> takes 1178; book absent is diverted at server/services/active-execution-e
+C04 C7.9#2 E2 server/services/active-execution-engine.ts:8086
+    card: taken [F2]: P: the gate passed with the verdict absent and nothing was introduced; xStock liveness fails
+    fork: F2 [verdict absent, gate passes: xStock liveness fails]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E3 server/services/active-execution-engine.ts:8123
+    card: taken [F3]: P: the gate passed with the verdict absent and nothing was introduced; maker marketable, policy forbids
+    fork: F3 [verdict absent, gate passes: maker marketable, policy forbids]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E4 server/services/active-execution-engine.ts:8187
+    card: taken [F4]: P: the gate passed with the verdict absent and nothing was introduced; venue size too small
+    fork: F4 [verdict absent, gate passes: venue size too small]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E5 server/services/active-execution-engine.ts:8206
+    card: taken [F5]: P: the gate passed with the verdict absent and nothing was introduced; venue rejects
+    fork: F5 [verdict absent, gate passes: venue rejects]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E6 server/services/active-execution-engine.ts:8255
+    card: taken [F6]: P: the gate passed with the verdict absent and nothing was introduced; entry settings throw
+    fork: F6 [verdict absent, gate passes: entry settings throw]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E7 server/services/active-execution-engine.ts:8268
+    card: taken [F7]: P: the gate passed with the verdict absent and nothing was introduced; maker limit inverted
+    fork: F7 [verdict absent, gate passes: maker limit inverted]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E8 server/services/active-execution-engine.ts:8275
+    card: taken [F8]: P: the gate passed with the verdict absent and nothing was introduced; maker economics refuse
+    fork: F8 [verdict absent, gate passes: maker economics refuse]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E9 server/services/active-execution-engine.ts:8300
+    card: taken [F9]: P: the gate passed with the verdict absent and nothing was introduced; depth stale at consumption
+    fork: F9 [verdict absent, gate passes: depth stale at consumption]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E10 server/services/active-execution-engine.ts:8327
+    card: taken [F10]: P: the gate passed with the verdict absent and nothing was introduced; placer throws a non-fee error
+    fork: F10 [verdict absent, gate passes: placer throws a non-fee error]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E11 server/services/active-execution-engine.ts:8331
+    card: taken [F11]: P: the gate passed with the verdict absent and nothing was introduced; fee unpriced
+    fork: F11 [verdict absent, gate passes: fee unpriced]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E12 server/services/active-execution-engine.ts:8336
+    card: taken [F12]: P: the gate passed with the verdict absent and nothing was introduced; fill rejected
+    fork: F12 [verdict absent, gate passes: fill rejected]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E13 server/services/active-execution-engine.ts:8342
+    card: taken [F13]: P: the gate passed with the verdict absent and nothing was introduced; fill not filled
+    fork: F13 [verdict absent, gate passes: fill not filled]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E14 server/services/active-execution-engine.ts:8356
+    card: taken [F14]: P: the gate passed with the verdict absent and nothing was introduced; filled quantity 0
+    fork: F14 [verdict absent, gate passes: filled quantity 0]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E15 server/services/active-execution-engine.ts:8458
+    card: taken [F15]: P: the gate passed with the verdict absent and nothing was introduced; taker geometry inverted
+    fork: F15 [verdict absent, gate passes: taker geometry inverted]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E16 server/services/active-execution-engine.ts:8478
+    card: taken [F16]: P: the gate passed with the verdict absent and nothing was introduced; entry window exceeded
+    fork: F16 [verdict absent, gate passes: entry window exceeded]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E17 server/services/active-execution-engine.ts:8487
+    card: taken [F17]: P: the gate passed with the verdict absent and nothing was introduced; rebased level refusal
+    fork: F17 [verdict absent, gate passes: rebased level refusal]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E18 server/services/active-execution-engine.ts:8491
+    card: taken [F18]: P: the gate passed with the verdict absent and nothing was introduced; taker economics refuse
+    fork: F18 [verdict absent, gate passes: taker economics refuse]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E19 server/services/active-execution-engine.ts:8563
+    card: taken [F19]: P: the gate passed with the verdict absent and nothing was introduced; duplicate position
+    fork: F19 [verdict absent, gate passes: duplicate position]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E21 server/services/active-execution-engine.ts:8679
+    card: taken [F21]: P: the gate passed with the verdict absent and nothing was introduced; paper engine stopped
+    fork: F21 [verdict absent, gate passes: paper engine stopped]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E22 server/services/active-execution-engine.ts:8941
+    card: taken [F22]: P: the gate passed with the verdict absent and nothing was introduced; create returns created=false
+    fork: F22 [verdict absent, gate passes: create returns created=false]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E23 server/services/active-execution-engine.ts:9136
+    card: taken [F23]: P: the gate passed with the verdict absent and nothing was introduced; getMoneyHeld throws a non-refusal
+    fork: F23 [verdict absent, gate passes: getMoneyHeld throws a non-refusal]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E24 server/services/active-execution-engine.ts:9160
+    card: taken [F24]: P: the gate passed with the verdict absent and nothing was introduced; open succeeds
+    fork: F24 [verdict absent, gate passes: open succeeds]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E25 server/services/active-execution-engine.ts:9165
+    card: taken [F25]: P: the gate passed with the verdict absent and nothing was introduced; throw after recordOpen
+    fork: F25 [verdict absent, gate passes: throw after recordOpen]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060
+C04 C7.9#2 E26 server/services/active-execution-engine.ts:9173
+    card: taken [F26]: P: the gate passed with the verdict absent and nothing was introduced; insert throws
+    fork: F26 [verdict absent, gate passes: insert throws]
+    fill: diverted at server/services/active-execution-engine.ts:8055 (returns the DEPTH_GATE refusal at server/services/active-execution-engine.ts:8060) -> takes 8060

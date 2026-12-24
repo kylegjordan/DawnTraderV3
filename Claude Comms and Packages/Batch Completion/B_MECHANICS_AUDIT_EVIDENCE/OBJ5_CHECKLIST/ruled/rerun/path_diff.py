@@ -108,6 +108,7 @@ def main():
     if not partial and done != chunks:
         sys.exit(f'REFUSED: filled cards missing for {sorted(set(chunks) - set(done))} (use --partial)')
     diffs, n, bad, conv, conv_r6, conv_c = [], {'exit': 0, 'read': 0}, [], [], [], []
+    cexits, nr_rows = {}, []
     for ch in done:
         fill, anc, cls, pos = {}, None, None, 0
         for line in (root / 'ruled' / 'fill' / f'{ch}_FILLED.md').read_text(encoding='utf-8').split('\n'):
@@ -146,6 +147,7 @@ def main():
             if cm:
                 n['exit'] += 1
                 loc, klass, r6 = cm.group(2), cm.group(3), cm.group(4)
+                cexits.setdefault((ch, anc), []).append((rid, loc, klass, r6))
                 if f[0] != loc:
                     bad.append(f'{ch} {anc} {rid}: line mismatch card {loc} fill {f[0]}')
                     continue
@@ -174,6 +176,16 @@ def main():
                 arrives, arm, sink, r6 = rm.groups()[1:]
                 loc = f[0]
                 cl, fl = read_letter(arm), read_letter(f[1])
+                if arrives.strip().startswith('not reached'):
+                    rp = resolve(LOC.search(loc).group(1), near) if LOC.search(loc) else None
+                    nr_rows.append({'chunk': ch, 'anchor': anc, 'id': rid, 'loc': loc,
+                                    'readkey': list((rp, enclosing(rp, int(LOC.search(loc).group(2))))) if rp else None,
+                                    'fill': {'arm': f[1], 'sink': f[2], 'r6': f[3], 'letter': fl,
+                                             'sinkkey': list(sinkkey(f[2], near)), 'r6k': sorted(r6kinds(f[3]))},
+                                    'card': {'arrives': arrives, 'arm': arm, 'sink': sink, 'r6': r6, 'letter': cl,
+                                             'sinkkey': list(sinkkey(sink, near)), 'r6k': sorted(r6kinds(r6))},
+                                    'exits': [{'id': e, 'loc': l, 'class': k, 'r6': r, 'r6k': sorted(r6kinds(r))}
+                                              for e, l, k, r in cexits.get((ch, anc), [])]})
                 if fl == 'none' and arrives.strip().startswith('not reached') and cl in 'PSRT':
                     # method convention (PATH_CARD_METHOD step 2.4, `none` only with `unaffected`, arrived after the
                     # fill): the ARM cell alone is not scored. SINK and R6 are not governed by it and are compared
@@ -208,6 +220,9 @@ def main():
     for ch, anc, rid, loc, fa, ca in conv_c:
         lines += [f'### {ch} {anc} · {rid} {loc}', f'  - {fa}', f'  - {ca}', '']
     out.write_text('\n'.join(lines), encoding='utf-8')
+    if '--nr-json' in sys.argv:
+        import json
+        Path(sys.argv[sys.argv.index('--nr-json') + 1]).write_text(json.dumps(nr_rows, indent=1), encoding='utf-8')
     kinds = {}
     for d in diffs:
         for x in d[4]:
