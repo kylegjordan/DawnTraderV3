@@ -600,3 +600,40 @@ line is dropped.
 
 **Gloss correction:** my Discord line put `run_once`'s `(8, line, None)` at `:256`. `:256` is the test's
 `call(tr.run_once, ...)`; the escape arm is `dt_archive_trigger.py:243`. The plan text was already right.
+
+## Proposal r12 (Dec 24) — Langston's review of r11 (1585600659418386485) folded
+
+r1-r11 stand except where this section says otherwise. Every cite below was re-read at the topic before writing.
+
+**BLOCKER-14 — accepted: `refused` goes in the clause.** Re-derived: `refused` is a receipt list
+(`ci_codex_capture.py:126-127`, "stored copy is not a prefix of the session (rewritten in place?)"). r1 `:24` put it on
+the last line; r3's BLOCKER-1 removed its exit code and moved its alert to the nightly-only key; r11's clause then
+dropped it. That left exit 0 and an affirmative `headerless 0, unmapped 0, repaired 0` over a refusal on the PreCompact
+and direct paths. r1 `:24` is kept, not withdrawn. The present-arm clause becomes:
+`; codex capture: <u> units in <f> files, refused <x>, headerless <h>, unmapped <m>, repaired <r>`
+(`0 files read` keeps the same four counts). `refused` comes first because it is the most consequential outcome. All
+four counts always print, even at zero.
+- Test: a fixture whose stored copy is not a prefix of its session gives code 0, the OK line and `refused 1` in the
+  clause.
+- Mutant: `refused` dropped from the clause. The trigger's nightly alert on `transcript-archive-codex-refused` is
+  unchanged.
+
+**C-28 — accepted: the test is named.** `test_dt_archive_run.py` gains "an explicit `codex_root` is kept":
+`run_(..., codex_root=<fixture holding one Codex session>)` must report `1 units in 1 files` in the clause. C-27's
+overwrite mutant (`kw["codex_root"] = <empty tmp>`) gives `0 files read` and fails it. Every other test keeps the
+`setdefault` default.
+
+**C-29 — accepted.** In `test_dt_archive_run.py`, a FAILED fixture (`archive_all` refuses, so capture is never
+reached) asserts that the last line contains no `; codex capture:`. Mutant: the clause appended unconditionally, with
+`None` rendered as `not installed`. Trigger side: the failure alert body stays inside `[:1500]`
+(`dt_archive_trigger.py:189`), now asserted on a FAILED line at its longest (300-char escape text).
+
+**Observation — decided: the asymmetry is intended, and a test pins it.** `last_success` (`:109-119`) counts exit-0
+lines of either trigger. A capture-degraded nightly exits 10 and does not satisfy the PreCompact floor, so the next
+PreCompact run goes ahead, which retries capture between nightlies. A capture-degraded PreCompact run logs 0 and does
+satisfy the floor. That is acceptable because its clause records the degradation in `RUNS.log`, and the next nightly
+raises the alert. The floor exists to stop archive runs piling up, and in both cases the archive itself succeeded.
+Making a nightly exit 10 count would hide an alert-leg failure from the floor, which is the opposite of what exit 10 is
+for.
+- Test: a degraded nightly (exit 10) followed by a PreCompact inside the floor window runs, rather than skipping.
+- Mutant: `last_success` accepting exit 10.
