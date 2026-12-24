@@ -301,3 +301,14 @@ PM's plan (`1585583763482746951`): start at 10:30Z, off by 10:50Z, once Langston
 - **Preconditions read at start:** `dt-sql --status` reads "OK — not locked", no dt-sql process, no pool alert unresolved (the extractor's first-call rule).
 - **Stop rules:** any non-zero exit; PM's pool rule (pause); the stop-by guard. Never unlock, never kill a call.
 
+## RUN 1 (Dec 18) — DONE, EXTRACT OK (2026-12-24 10:29:58Z → 10:33:08Z)
+Start line `1585605420792418357` (dt-sql not locked, no process, pool family 473 with 0 unresolved, read 10:29:38Z); finish line `1585606431325814886`. Code `1f6433463` (w20c directory equal to `5b172d92b`), clean tree. Exit 0, **8 of 10 calls**, no retry, no pause. After: dt-sql not locked, no process, 0 pool rows raised or unresolved since 10:29:58Z.
+- **Per-call wall:** horizon-before 997 ms · partitions 1,109 · count 32,886 · sample 34,921 · bars 3,701 · coverage 22,198 · settings 1,378 · horizon-after 1,185. **Fit rule (pre-registered): heaviest call 34.9 s against the 80 s bar — FITS**, so run 2 keeps 24 h slices.
+- **Build:** `bf656884c` (2026-12-07 08:39:17Z), no later boundary. Partitions read: 108 over the three partitioned tables, Dec 15T12:00Z → Dec 19.
+- **Counts (deduplicated):** 397,798 keys = `fired/vts` 11,318 + `no_fire/vts` 386,480 (matches the Dec 18 sizing read's 397,798). Sample: 2,000 rows = 1,000 per cell (strides 11 and 386), the prediction exactly. Orphans: 397,798 keys, 397,798 matched, 0 latest-orphan.
+- **Coverage:** base 853,444, covered 851,446: `fired/vts` 20,059/20,059, `no_fire/vts` 831,387/831,387, **`fired/other` 1,998 / 0**.
+- **Bars:** 68,160 rows for 393 symbols, under the computed ceiling 150,912. **Revision coverage: 0 of 68,160 bar rows carry `read_observed_ms`.**
+- **Two observations, not causes (for Langston before run 2):** (a) the 1,998 `fired` provenance rows on a lane other than `vts` have no archive pairing; (b) no bar row in Dec 15T12:00Z → Dec 19 carries a revision read time, so every replayed bar is `revision-unknown` under the snapshot rule. Neither stopped the run; whether either bears on OBJ-3 or the replay's eligibility is his call.
+- **Outputs:** scratch `w20c-run1-dec18/` (11 MB, not in git); sha256 prefixes: manifest `3762fd288ba62122`, counts `f933d0bcbeab4a3e`, coverage `1cf97fd0d7a48dcb`, orphans `994078abf1a775ff`, sample `ec96ab8fdb791e6a`, bars `4aa129f260d79a6e`, snapshot `806ac1e8e9c4c268`, run `d06a466cd054c6d2`.
+- **Run 2:** Dec 13 → Dec 23, 35 calls, `--max-calls 37`, `--gap-ms 60000`; projected ~10-17 min database time, ~45-50 min wall. Waits for PM's go.
+
