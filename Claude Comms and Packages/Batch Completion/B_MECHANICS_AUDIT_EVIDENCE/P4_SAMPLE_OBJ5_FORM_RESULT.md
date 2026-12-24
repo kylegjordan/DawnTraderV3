@@ -76,7 +76,7 @@ nothing. It also never looks at the read line itself, so a read that is a siblin
 - So **G has 2 errors (G0, G1) and H has 2 (H5, H11). The registered consequence is a full re-read of each stratum by
   a method other than the census rule.** I am not changing a definition after the result (Langston r4).
 - **Done of that re-read:** every clause with a defect shape, 21 of 21, by hand. **Not done:** G 609 and H 165. The
-  sample's 21 non-defect rows (11 G, 10 H) held on both form and clause.
+  sample's 20 non-defect-shape rows (11 G; 9 H, since H3 is H-sibling) held on both form and clause.
 
 ## Proposed method for the rest of the re-read (for Langston's ruling; not started)
 The census decides containment by INDENT and stops one line short of the read, which is where both defects live.
@@ -86,6 +86,19 @@ The other method: for every G and H clause, find the cut construct's extent by B
 - G holds when the read falls after the extent and every arm of the construct ends in return, throw, continue or break at its top level.
 Every clause where brace matching and the census disagree is hand-read at the pin against its fork's PATH.
 Controls before it is trusted: the 25 sampled rows (known answers, 4 known form errors) and the 21 defect-shape rows must come out as read here.
+
+## Langston's ruling (`1585737116493553726`)
+- The method is approved for the **FORM leg only**. It answers containment, not direction, so it buys the form half
+  of the registered full re-read. Nothing may read "each stratum re-read in full by a method other than the census
+  rule" without that qualifier. The direction leg needs its own named method and acceptance before OBJ-5 closes.
+- Conditions: (a) a fresh pre-registered draw from the 774, hand-read before the method runs on it
+  (`P4_SAMPLE_OBJ5_FORM_R2.md`); (b) seeded failures the method must call FAIL; use the TypeScript parser, not a
+  hand-rolled brace matcher (the one-line-guard rule above is wrong for a brace-less body on the next line); publish
+  the G disagreement count as a named prediction before any hand-reading of disagreements; the method may MOVE a
+  clause between classes (G0/G1 belong in `not-entered`).
+- **G's 2 errors are one defect sampled twice:** row 0 was not excluded from the per-card draw, and G0 and G1 are two
+  forks of one clause (`PATH_CARDS_C01_FILLED.md:243`). H's 2 are independent. Not re-scored: both strata reach the
+  full re-read either way. Do not cite G as two independent defects. The round-2 draw has no forced row.
 
 ## What this does not establish
 - Nothing about the 774 clauses not yet re-read, beyond the 21 sampled from them.
