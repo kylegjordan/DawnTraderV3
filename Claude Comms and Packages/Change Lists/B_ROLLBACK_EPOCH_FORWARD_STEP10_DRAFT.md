@@ -12,7 +12,10 @@
 **Boot check:** the calibration-epoch ledger check reports `ledger-rolled-back` when fence-a's ledger table is absent (detected from the database error code, `42P01`), distinct from a failed read.
 ⚠️ **N-2, until proven otherwise state it as such: the rollback path is fence-proven and harness-proven, never run live.**
 
+**Also remove the NOT-ON-STAGING note** under the Migration Management rewrite line (`fc1aa15bf`, PM `1585626714673778689`). It names row 99's ledger too: if row 99 is still not live when 121's Step 10 runs, reword it to name only 99 rather than deleting it.
+
 ## 2. System Impact Map
+- **Remove the NOT-ON-STAGING parenthetical** on the migration-check entry (`fc1aa15bf`). Grep both maps for `remove this note at row 121` and expect zero hits after.
 - **`:443`:** strike "there is no rollback file (§7.1 keeps them out of git)"; replace with: rollback files are tracked beside every forward migration; the reverse path's protection is the fence test and rule 9.
 - **`dt-deploy` entry (`:4097`):** add the unmatched-migration refusal (exit 7 / exit 8, the per-migration override, no override for epoch-moving files), its insertion point (after the fetch, before the reset and before the in-window notice), and the hand-install requirement.
 - **Boot-check entry:** the `ledger-rolled-back` outcome and `readFenceAApplied`.
