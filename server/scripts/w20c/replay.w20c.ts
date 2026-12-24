@@ -21,7 +21,7 @@ vi.mock('../../services/data-archive/pair-scan-archiver.js', async () => {
   return { archivePairScan: (input: Record<string, unknown>) => { deps.capturedScans.push(input); } };
 });
 
-import { W20C_DB_TOUCHED, w20cDbTouchCount } from './throwing-db';
+import { W20C_DB_TOUCHED, w20cBackgroundTouches, w20cDbTouchCount, w20cInRow, w20cRowTouchCount } from './throwing-db';
 import { _seedModuleCacheForTests, clearModuleConstantsCache } from '../../services/module-constants-service';
 import { parseCsv } from './dt-sql-client';
 import { assembleBars, explainMismatch, funnel, parseSampleRow, perturbationMoved, replayRow, SCALAR_TO_INDICATOR, type AssemblyDrop, type MismatchCause, type ReplayMode, type RowOutcome, type ScalarName } from './replay';
@@ -38,6 +38,25 @@ describe('W20C replay — engine wiring refuses without a snapshot', () => {
     const { db } = await import('../../db.js');
     try { (db as any).select(); } catch { /* swallowed, as the system-config read does */ }
     expect(w20cDbTouchCount()).toBe(before + 1);
+  });
+  it('a swallowed touch inside a row is charged to that row, including from a timer the row created', async () => {
+    const { db } = await import('../../db.js');
+    await w20cInRow('t-row-a', async () => {
+      try { (db as any).select(); } catch { /* swallowed */ }
+      await new Promise<void>((r) => setTimeout(() => { try { (db as any).select(); } catch { /* swallowed */ } r(); }, 0));
+    });
+    expect(w20cRowTouchCount('t-row-a')).toBe(2);
+  });
+  it('a touch from a timer created outside any row is background, not charged to the row running when it fires', async () => {
+    const { db } = await import('../../db.js');
+    const bgBefore = w20cBackgroundTouches().length;
+    let fire!: () => void;
+    const fired = new Promise<void>((r) => { fire = r; });
+    setTimeout(() => { try { (db as any).select(); } catch { /* swallowed */ } fire(); }, 5); // created OUTSIDE a row
+    await w20cInRow('t-row-b', async () => { await fired; }); // the row is running when the timer fires
+    expect(w20cRowTouchCount('t-row-b')).toBe(0);
+    expect(w20cBackgroundTouches().length).toBe(bgBefore + 1);
+    expect(w20cBackgroundTouches().at(-1)?.site).toMatch(/replay\.w20c\.ts/);
   });
   it('the DBS settings read reaches the throwing database when unseeded', async () => {
     clearModuleConstantsCache();
@@ -108,9 +127,10 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
     const run = async (mode: ReplayMode): Promise<RowOutcome[]> => {
       const out: RowOutcome[] = [];
       for (const { row, a } of assembled) { // strictly serial (P4)
-        const touches = w20cDbTouchCount();
-        out.push(await replayRow(row, a, deps, mode));
-        if (w20cDbTouchCount() !== touches) throw new Error(`row ${row.archiveId} (${mode.kind}) touched the database: a setting the snapshot lacks was defaulted`);
+        // Charged by causal context (`w20cInRow`), not by wall-clock window: a background timer's touch mid-row is not this row's.
+        const scope = `${mode.kind}:${mode.kind === 'fed' ? mode.perturb?.scalar ?? '-' : '-'}:${row.archiveId}`;
+        out.push(await w20cInRow(scope, () => replayRow(row, a, deps, mode)));
+        if (w20cRowTouchCount(scope) !== 0) throw new Error(`row ${row.archiveId} (${mode.kind}) touched the database: a setting the snapshot lacks was defaulted`);
       }
       return out;
     };
@@ -126,6 +146,11 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
       lane, mode, funnel: funnel(drops.get(lane) ?? [], (mode === 'fed' ? fed : recomputed).filter((o) => o.lane === lane), mismatchCauses),
     })));
     fs.writeFileSync(path.join(dir, 'results.json'), JSON.stringify({ rows: rows.length, cells, perturbations, recomputed, fed }, null, 2));
+    // Background touches (no row in context) depend on wall-clock speed, so they live OUTSIDE results.json — the
+    // determinism control compares results.json byte for byte. Their sites are reported, never dropped.
+    const sites = new Map<string, number>();
+    for (const t of w20cBackgroundTouches()) sites.set(`${t.what} @ ${t.site}`, (sites.get(`${t.what} @ ${t.site}`) ?? 0) + 1);
+    fs.writeFileSync(path.join(dir, 'background-touches.json'), JSON.stringify(Object.fromEntries([...sites].sort()), null, 2));
     expect(recomputed.length + [...drops.values()].flat().length).toBe(rows.length);
   }, 6 * 60 * 60_000);
 });
