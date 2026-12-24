@@ -106,7 +106,7 @@
 
 ## STANDING SESSION ITEMS (not dated state — the dated state is the block above)
 **⚠️ AFTER ANY DISPATCH, READ THE INBOX ON THE NEXT WAKE OF ANY KIND.** 
-**⚠️ #1 ON WAKE/COMPACT: RE-ARM THE WAKE WATCHER** — ALIAS **CC-C**, display **“ANALYST Claude”**. **Compaction KILLS it.** Arm the EVENT-ONLY form as a Bash `run_in_background` task (NOT Monitor any more — B-TOKEN-BURN-CUT): `cc-wake-filter.py CC-C --positions` → ssh `cc-wake-follow.py` → `cc-wake-filter.py CC-C --once`, loop until exit 0; it ends on ONE wake, so RE-ARM after every completion. **Liveness = the file `~/.claude/cc-wake-state/CC-C.json.alive`, never TaskList; ONE watcher at a time.** Read each WAKE line, then fetch the full message by id from the inbox.
+**⚠️ #1 ON WAKE/COMPACT: RE-ARM THE WAKE WATCHER** — ALIAS **CC-C**, display **“ANALYST Claude”**. **Compaction KILLS it.** Arm with the shared MEMORY 4.5 command; RE-ARM after every completion. **Liveness = the file `~/.claude/cc-wake-state/CC-C.json.alive`, never TaskList; ONE watcher at a time.** Read each WAKE line, then fetch the full message by id from the inbox.
 
 ## ★★ STANDING LESSONS — the ones that keep re-earning their place
 
@@ -118,7 +118,7 @@
 
 **GOVERNANCE OWED AT CLOSE (any batch):** SIM + SysManual CONTENT, and a completion report that states its KNOWN LIMITS rather than only its wins. This is a standing habit, not a per-batch to-do.
 
-**THIS ARC'S DISCIPLINES:** read-back after every write · distinct updated_by (storage.ts coalesce trap) · measured-never-forecast to Kyle · prove instrument reach before reading silence (out.log rotates; head-truncation makes zeros).
+⛔ **NEVER `git stash -- <path> && pull && stash pop`: an unchanged path stashes nothing and pop takes stash@{0} (12-24, conflicts restored, stash kept). Commit first, then `pull --rebase`.** **THIS ARC'S DISCIPLINES:** read-back after every write · distinct updated_by (storage.ts coalesce trap) · measured-never-forecast to Kyle · prove instrument reach before reading silence (out.log rotates; head-truncation makes zeros).
 
 - **Exit skips:** check exposure vs stop; never ack. B-VENUE-QUIET-ALERTING writer clears on priced/closed or regular-session handback; only proven recovery can clear a live wait.
 
