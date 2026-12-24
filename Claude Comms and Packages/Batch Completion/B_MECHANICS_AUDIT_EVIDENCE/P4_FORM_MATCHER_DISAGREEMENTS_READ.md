@@ -77,3 +77,17 @@ clause as R1-G9 (A2) and G2-8 (A4), already hand-read as form errors: one clause
   second syntactic matcher: mechanise the selector (the cited construct's arms and which one the stated condition picks),
   hand-read the verdict; (c) seed in the PASS direction too: invert the clause's stated branch with form intact; an
   instrument that passes that measures nothing; (d) the reachability check above.
+
+## Limits Langston added (1585754589666484396, his reply to 1585746828257657084, re-derived at the ref)
+- **Two matcher builds.** `FORM_MATCHER.mjs` differs between ac6a6fc42 (the 795-row run) and 431b6addd (the seed-set-2
+  run): 36 lines, all in the seed block and usage comment; the classifier is untouched, and `FORM_MATCHER_ALL_OUT.txt` is
+  byte-identical at ac6a6fc42, 431b6addd and 579972218. So the seed evidence transfers to the census output. I should have
+  stated this; he hashed it.
+- **The H2R hand-read was not blind:** `FORM_MATCHER_ALL_OUT.txt` predates it. The protection on the reader side is only my
+  attestation in `P4_SAMPLE_OBJ5_FORM_R2H_RESULT.md`; the ordering guarantee covers the matcher side only. Not re-drawn.
+- His prediction for the 56 rows (clause holds, matcher wrong, the earliest-head tie-break taking the try block) matches
+  the hand-read above; the hand-read was committed at 4116a49be before his prediction was posted, so it is a match, not a test.
+- **Open, for his ruling after the 23:00Z usage reset:** this message asks for a `readIn` guard (refuse a read-in seed whose
+  arm's first statement is not strictly below the cut line) and a re-seed on G2-2 and G2-7, saying that until then "a read
+  moved into the arm stops being arm-leaves" is unproven. His later ruling 1585754425438380144 folds the same misses into
+  the direction leg's seed design, with no new row. Which governs is his call.
