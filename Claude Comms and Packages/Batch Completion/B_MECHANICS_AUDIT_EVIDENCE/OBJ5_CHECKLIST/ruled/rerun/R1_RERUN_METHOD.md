@@ -91,3 +91,12 @@ All reads at the pin, one helper at a time.
   - **Two corrections before writing.** (1) The reader filed the scanner:1156 and scanner:776 answers each under the other's heading; each answer cites its own lines, so they were swapped back. (2) The reader lettered the so:3781 landing P, on its own row and in 3 boundary rows (`buildSizedSignalForStrategy`, `computeContext`, `evaluateSignalQuality`). Set to S, as in A. The so:3781 R6 now carries its evidence lines (Q1).
 - All 49 rows re-written whole in `R1_HANDLERS_FILLED.md`, tagged; 66 sections before and after.
 - **C and D re-derived from the re-passed tables** (`r1_repass_items.py`): C 386, D 12, all 12 inside C, so 386 items. Blank forms `REPASS_C_PART1..5.md` (62/109/100/97/18, grouped by handler, keys in `REPASS_C_KEYS.tsv`). Each blank carries the call site and the re-passed callee answer, and no old answer text. Controls present: Z01 (part 1), Z02 (part 2, C+D).
+- **C part 1 (62 items) done.** Fresh reader, 0 UNTRACED. `repass_tools/consC.py` checks each answer's letter set against the confirmed callee and handler rows. Result: 0 mismatches. As a positive control, the same check flags 106 of 143 old part-1 answers. 15 so:3781 landings were set to S. Lines were rewritten whole with a tag by `repass_tools/writeC.py`.
+- **C part 2 (109 items) done.** Fresh reader, 0 UNTRACED. The first check found 39 mismatches. All of them traced to the confirmed rows, not to the reader:
+  - **Three callee rows I had confirmed in A were wrong. Corrected at the pin and rewritten whole, tagged:**
+    - `evaluateXstockPriceLiveness`: missed the resolver arm. A throw there returns null → `liveness_config_missing`, the same as missing rows, so P. The row is now P/R.
+    - `this._evaluateOpenDepthGate`: I had lettered the inner callees' returns (R) rather than what the gate returns at the call. On a knob throw and on a yardstick throw the gate returns `{pass:true}`, the same as a pass, so P. The row is now P on every arm.
+    - `validatePaperOrderWithVenue`: the ambiguous arm returns `skipped`, the same outcome as the no-pair-mapping arm, and the open goes on, so P. The row is now R/P.
+  - **One reader answer folded the confirmed R arm of `refreshTECConfigForClass` (primeTECConfig records `ready:false` and throws) into T.** Restored, with a note.
+  - After the corrections, both parts check at 0 mismatches.
+  - These three are E1 shared rows, so R2 carries the corrected text.

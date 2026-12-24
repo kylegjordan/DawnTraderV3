@@ -149,6 +149,13 @@
     - library-internal swallows and EventEmitter `error` events with no listener.
 - **`census.mjs --path <file>`**: run by the hop-map helper per file as an entry-point lead. Header lines are not captured in the hop map. **Re-run by me with recorded headers is owed in part 2** for every file a finding touches.
 - **`code-refs.mjs`**: not run in this pass. Its role is per-symbol, at finding time.
+- **Audit-aid limit (Langston `1585474454727819356`, relayed by PM, 2026-12-24).** `code-refs.mjs` and `census.mjs` list the destructure line of `const { fn } = await import(...)`, not the later call to `fn`, and their "cannot see" lists do not say so.
+  - **Exposure here.**
+    - `code-refs.mjs` was not run in this pass.
+    - The `census.mjs --path` runs are entry-point leads only, and no claim here rests on one alone.
+    - The OBJ-4 caller walk (`obj4_callwalk.mjs`) uses the same `findReferences`, but it follows a destructured binding to its calls (`followAlias`, header lines 13-22 and the alias branch near line 160). Its function-level control is exactly this shape: `restoreOpenTradeRecord` found `routes.ts:12481` through the destructure at `:12480`.
+    - Under Langston's walk rules, a NO REFERENCES row also carries a textual sweep, and no UNREACHED claim rests on script silence.
+  - **Owed in part 2.** A `git grep -n <symbol>` at the pin beside every symbol a finding rests on, with any call the tool missed listed.
 - **`history.mjs`**: not run in this pass. It is owed per finding file before disposition.
 - **The eight blind-spot lines:**
   1. Two value lists agreeing: the confidence floor default (0.45) against its fallback (0.4) is one compared pair (§1.3). The rest is owed in part 2.
