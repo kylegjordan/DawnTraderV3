@@ -1,8 +1,8 @@
 # B-CHECKER-REPACK-KILL — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 change-class: non_architecture (as declared in the scope, `45abe5861`)
-Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **DRAFT r1 — the audit half is partly measured; the reproduction (A9) has not
-run. It runs after ANALYST's staging finish line (PM 1585645104713179277 item 1). Not yet for Langston's PROCEED.**
+Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **DRAFT r2 — the reproduction (A9) has run; A6–A8, the A10 live read and P4 are still owed. Not yet for
+Langston's PROCEED.**
 
 **DEPLOY_WINDOWS row: OWED.** PM froze new `open` rows from 20:00Z Dec 24 until the release-done post (1585641629174202401).
 The Step-2 PROCEED is held until that row lands.
@@ -86,9 +86,50 @@ recursive pass found it.
 - The app repo: 35 packs, 0 tmp files, no gc.log or gc.pid, garbage 0 (13:2xZ). Below the 50 default.
 
 ### A6–A8 (owed): skipped-tick catch-up · why now (the Dec 23 burst) · SIM read
-### A9 (owed): the reproduction, `ic_1j2_repro.sh` r3 — arms a–e and the two lock controls, scratch copies only
+
+### A9. The reproduction — RAN Dec 24 14:41:02–14:43:44Z, rc 0 (receipts: start 1585667586631274506, finish 1585670027196239878; PM accepted it as a report, 1585670149627846667)
+Five scratch copies of the live clone under `/root/ic_1j2/` (HEAD `3d8ca6835`, 21 packs, 0 tmp each), each run as a transient unit
+with the live unit's stop settings; `gc.autoPackLimit=5` on the command line only, so a copy of 21 packs is over the line. Logs kept
+at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the session scratch (sha256 `9081a816…`, `486a7389…`,
+`c92e2f37…`).
+| arm | what it ran | result |
+|---|---|---|
+| A | today's tick shape (fetch; merge; a 10 s stand-in for the poller) | the merge printed "Auto packing the repository in background" 6 ms after "Fast-forward"; the cleanup **finished** inside the 10 s: 21 packs → 2 |
+| A2 / A3 | the same with a 1 s and a 7 s stand-in | the unit ended first and the cleanup **never completed**: packs stayed 21 — **the kill is reproduced** |
+| B | fetch + merge outside any unit | the detached cleanup was gone after 9.7 s |
+| C | the fix (P1's variables on fetch and merge), cold cache (1,885 files dropped) | **no cleanup started** in the tick; the separate `gc --auto` then took **9.07 s wall, maxrss 951,152 KB**; 0 left-over git processes |
+| D | `gc --auto` with planted temp files dated 15 days and 1 day old | 15-day files **pruned**, 1-day files **kept** (git's two-week default); 9.73 s, **maxrss 962,748 KB** |
+| E | warm-cache `gc --auto` | 9.8 s |
+| L1 / L2 | the lock, both ways | gc holds it, a tick starts: "gc running, tick skipped" at 90.0 s · a tick holds it, the gc starts: "tick running, skipped" at 0.0 s |
+- ⛔ **NOT reproduced: the half-written temp files.** In A2/A3 the cleanup was killed before it reached the stage that writes
+  `tmp_pack_*`, so no debris was left. The 15 live files are explained by a kill DURING the write stage (their mtimes sit ~13 s after
+  each tick start, A2), which the arms did not hit. The mechanism is the same kill; the debris is inferred, not reproduced.
+- The live clone was unchanged throughout (21 packs, 15 tmp before and after every arm); free space stayed above 32.7 GB and each
+  arm's scratch was removed with the free-space difference under 100 MB.
+
+### A10. The memory a cleanup takes, and what else is on the box when it runs (PM 1585670149627846667)
+- **The cleanup's own peak: 951,152 KB cold and 962,748 KB with temp files to prune (arms C, D) — about 0.93 GiB, for about 10 s.**
+  Staging has 4 GiB of RAM. The checker unit runs with `MemoryMax=infinity`, so today nothing caps it, and the planned gc unit (P2)
+  inherits nothing either unless P6 sets it.
+- **What runs at the same time — from the unit files at the ref, NOT from a staging read** (PM: no more staging today; the live
+  timer list and the memory each process actually holds are owed at the next allowed read, outside 02:00–03:15Z, 08:00–10:30Z and
+  the 17:30–19:15Z freeze reading):
+  | always or near-always | cap at the ref |
+  |---|---|
+  | the DawnTrader app (PM2) | none known — the one process whose loss costs trading; its resident size is OWED |
+  | `token-watch-followup` (hourly; runs 95–105 min when it completes, so it can run into its own next hour) | `MemoryMax=512M` |
+  | `token-watch-birthcap` (every minute at :20 s) | `MemoryMax=192M` |
+  | `governance-checker` tick (every 30 min, drifting) + heartbeat (15 min) | `infinity` |
+  | `dawntrader-watchdog` (5 min), `dt-pfc-obj5-expire` (:00), `dawntrader-logrotate` (hourly) | small, NOT RE-READ |
+  | scheduled hours to avoid | |
+  | `token-watch-summary` at :12 | `MemoryMax=384M` |
+  | 04:30Z tier, 05:15Z install drift, 05:30Z cold-offbox, 06:00Z store watch, 06:30Z Sunday database map, 07:15Z map stale | various |
+- **Arithmetic, worst case named:** follow-up 512 MiB + summary 384 MiB + cleanup ~0.93 GiB ≈ 1.8 GiB before the app and the
+  kernel. That fits in 4 GiB **only if the app's resident size is under about 2 GiB** — the number that is OWED. ⚠️ If memory runs
+  out, the kernel chooses what to kill; nothing today makes that the cleanup rather than the app.
 
 ## 2. Plan (each item points at its finding)
+
 
 - **P1 ← A3.** `tick.sh` exports `GIT_CONFIG_COUNT=2`, `GIT_CONFIG_KEY_0=gc.auto` `GIT_CONFIG_VALUE_0=0`,
   `GIT_CONFIG_KEY_1=maintenance.auto` `GIT_CONFIG_VALUE_1=false` before its fetch, so the fetch, the merge **and the poller's own
@@ -102,4 +143,11 @@ recursive pass found it.
 - **P5 ← A5.** Fold the database-map job into this batch: its runner gets the same variables on its fetch, and it takes the
   checker's lock with `flock -n` (skip on a tick, as the gc does). ⚠️ **The database-map job sits under the #1277 hold** (PM: hold the
   five folds, topic included). Changing its runner is an install on a held component, so the order goes to PM before Step 3.
+- **P6 ← A9, A10.** The gc unit (P2) gets `MemoryMax=1536M` (1.6× the measured 0.93 GiB peak, so it never caps a normal
+  cleanup) and `OOMScoreAdjust=500`, so that if the box does run short the kernel takes the cleanup, which loses nothing (it re-runs
+  at its next timer, and arm D shows its temp files are pruned after two weeks), and not the app. `Nice=19`, `IOSchedulingClass=idle`
+  as scoped. Its timer starts at **:40** past an hour — clear of the follow-up's :00 start, the summary's :12, the minute-:20
+  birth cap's heaviest second, and every fixed-hour job above — and only in hours outside 02:00–03:15Z and 08:00–10:30Z. The
+  timer choice is checked against the live timer list at the read A10 owes; if the app's resident size leaves under 1 GiB of
+  headroom at :40, the plan comes back before Step 3.
 - **UNAUDITED:** the scope's objective-3 alert controls; the `dt-deploy` ssh-logout question (A5) — read, not folded.
