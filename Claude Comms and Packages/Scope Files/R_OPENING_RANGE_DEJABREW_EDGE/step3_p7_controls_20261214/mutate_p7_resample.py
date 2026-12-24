@@ -129,6 +129,13 @@ MUTANTS = [
      '                           "control_abs_unweighted": _pooled_mean(ctl["cells"], m["matched"])}}',
      '                           "control_abs_unweighted": _pooled_mean(ctl["cells"], list(ctl["cells"]))}}',
      "4 unmatched: the unweighted control mean reached a cell outside"),
+    # Langston 1585525707352838185
+    ("M46 grade accepts draws over another calendar length",
+     '    check_draw_domain(table.get("n"), draw_lists)  # absolute and paired arms', "    pass",
+     "4 domain: grade accepted draws over 20 mornings"),
+    ("M47 grade_4a accepts draws over another calendar length",
+     '    check_draw_domain(rule["n"], draw_lists)  # 4a: the calendar fence compares the tables; this compares the draws',
+     "    pass", "4 domain: grade_4a accepted draws over 20 mornings"),
 ]
 
 

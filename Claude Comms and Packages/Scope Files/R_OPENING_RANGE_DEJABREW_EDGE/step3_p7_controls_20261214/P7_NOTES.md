@@ -362,7 +362,8 @@ He re-derived the suite on his side (14/14 reproduced; `af206b081` was off-branc
    `grade_4a`, `check_plant_4a`); `arm_table` stays for the absolute and paired arms. Test section 4 is rewritten with a
    disjoint-arms fixture and a cross-product fixture as first-class cases. The old behaviour, pairing on the morning,
    is mutant M4 and is killed. Rule and control counts differ in every cell of both fixtures, so weighting by the
-   control count is caught too (M36). 37/37 killed. (He asked for that mutant on manifest #56; #56 is the p6b_price
+   control count is caught too (M36). 37/37 killed at that round (the count grows in items 5 and 6; manifest row 57 is the
+   current declaration). (He asked for that mutant on manifest #56; #56 is the p6b_price
    import harness, so it sits on #57, the resampling harness it mutates.)
 5. **His PROCEED on the 4a path (1585519593299124325) came with five unfenced paths, all folded** (the code was right
    in all five; the fences were missing). (a) `check_plant_4a`'s lo/hi band and emptiness guard, copied from
@@ -372,7 +373,13 @@ He re-derived the suite on his side (14/14 reproduced; `af206b081` was off-branc
    per cell, both feasibility counts, and the unweighted control mean restricted to matched cells (fixture 4.4 carries a
    covered control in a cell the rule never fires), M43-M45. (e) **His condition: one calendar.** `cell_tables` now
    records its calendar and `grade_4a` REFUSES a rule and control table on different calendars, whether the length
-   differs or only the dates; it had graded silently with every morning misaligned. M38. 45/45 killed.
+   differs or only the dates; it had graded silently with every morning misaligned. M38. 45/45 killed at that round.
+6. **His runner review (1585525707352838185): PROCEED on the five fences and D3/instants; one finding folded.**
+   `arm_table` now records `n` and `cal`, and `check_draw_domain` makes BOTH graders refuse draws that do not index the
+   table's own calendar (length n, indices in [0, n)). He measured the gap: a 40-morning table graded with draws over 20
+   gave point 50.5 with a bound of [1.0, 1.0], status graded, and the 4a calendar fence compared the tables but neither to
+   the draws. Not reachable from `grade_group` (one calendar, one draw set); the staging main() is where it would bite.
+   M46, M47. 47/47 killed.
 
 ## 10. The controls runner, `p7_controls.py` (Dec 24, offline, synthetic data only)
 
@@ -389,13 +396,27 @@ edge (product check on PF_QQQXUSD, zero movement on every other product, group c
 group (xStock perp) fails D3 at either rung, or when the plant fails.
 
 Not yet done, and why: the staging `main()` that wires `p6b_price.lookup` and the frozen product-day list. It needs the
-P6b staging re-proof slot first. The runner takes one offset arm per call (xStock perp's per-symbol arm and the class
--10 s sensitivity, xStock spot's availability arms), so arms are never pooled by construction; the caller records which.
-Open for Langston: which p6b variant feeds the rule cells for xStock spot. The runner prices every group at the
-end-of-minute instants (AMD-5), and the label column is never graded.
+P6b staging re-proof slot first. One call is one arm: the offset arm is bound inside the injected `fill` (xStock perp's
+per-symbol arm and the class -10 s sensitivity), and the instant rule inside the injected `instants`, so arms are never
+pooled by construction and the receipt names the arm.
+
+Langston's ruling on this (1585525707352838185): agreed on end-of-minute pricing and on arms never pooled, with one
+wording fix. The label column is never graded AS TRADABLE. D3's plant asks at label(signal bar), which for xStock spot
+IS the P4 label row, and that plant is graded. The capture envelope opens at open - 50 s, so there is no extraction gap.
+He bounced "both spot availability arms", which the runner could not express: its exit was fixed at a label and not
+tied to the resolved entry. Now plumbed. `instants` is injected like `fill`: `end_of_minute` (all groups);
+`measured_instants(visible_by)` (ask at the entry bar's first visible_by, bid 10 min later, a missing arrival uncovered
+and never moved to a label); `assumed_instants(904.5)` and `assumed_instants(986)` (label + the p50 lag, and the one bound;
+no lag resampling, PRICING_NOTES §10 Q3). Controls and the placebo are priced by the same rule as the rule arm.
+**Open design question, for Langston: D3's rung-2 plant under an availability arm.** What "buy at the signal bar's open"
+means when entry waits for a visible_by is not settled. So it is reported NOT_DEFINED there (rung 1 still graded), and
+the primary group (xStock perp, end of minute) refuses any other arm. Riders (a)-(e) (§5) are now carried verbatim into
+every graded group's receipt.
 
 Tests (`test_p7_controls.py`, synthetic bars and a quote map, 3 products x 40 mornings plus one product that never
 breaks): offsets frozen from the rule side, controls only on no-break mornings, the exact instants requested, a hand
 rung-2 value and D3 difference, uncovered counted, placebo offsets and comparator mornings, the plant with two positive
 controls, and end to end, including a zero-gain plant that must stop the read-out and a non-primary group that must not.
-`mutate_p7_controls.py`: 18/18 killed (manifest row 59).
+Section 8 adds the availability arms: the exact instants requested, a missing arrival uncovered, controls priced at
+their own visible_by, D3 rung 2 NOT_DEFINED, the primary refusal, and riders. `mutate_p7_controls.py`: 25/25 killed
+(manifest row 59).

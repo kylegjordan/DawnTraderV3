@@ -107,7 +107,7 @@ def arm_table(trades, cal):
         sums[pos[d]] += v
         cnts[pos[d]] += 1
         covered += 1
-    return {"sums": sums, "cnts": cnts, "covered": covered, "uncovered": uncovered}
+    return {"sums": sums, "cnts": cnts, "covered": covered, "uncovered": uncovered, "n": len(cal), "cal": tuple(cal)}
 
 
 def cell_tables(trades, cal):
@@ -236,6 +236,7 @@ def grade_4a(rule, ctl, draw_lists, conf=CONF):
     1585519593299124325, point 5). Refused, never repaired."""
     if rule.get("cal") is None or rule.get("cal") != ctl.get("cal"):
         raise ValueError("4a: rule and control tables are not on one calendar (n %r vs %r)" % (rule.get("n"), ctl.get("n")))
+    check_draw_domain(rule["n"], draw_lists)  # 4a: the calendar fence compares the tables; this compares the draws
     m = match_cells(rule, ctl)
     allr = sorted(c for c, t in rule["cells"].items() if sum(t["cnts"]) > 0)
     res = {"paired": False, "matched_cells": len(m["matched"]), "dropped_cells": len(m["dropped"]),
@@ -344,8 +345,21 @@ def bound_from_stats(stats, point, conf=CONF):
     return res
 
 
+def check_draw_domain(n, draw_lists):
+    """Every draw indexes the table's own calendar: length n, indices in [0, n). A draw set built over another calendar
+    length grades silently otherwise (a shorter one reads only part of the table; Langston 1585525707352838185 measured
+    point 50.5 with a bound of [1.0, 1.0]). Refused, never repaired."""
+    if n is None:
+        raise ValueError("draw index domain: the table records no calendar length")
+    for k, idx in enumerate(draw_lists):
+        if len(idx) != n or (idx and (min(idx) < 0 or max(idx) >= n)):
+            raise ValueError("draw index domain: draw %d has length %d over a %d-morning table" % (k, len(idx), n))
+
+
 def grade(table, draw_lists, conf=CONF):
-    """Floor first (mornings carrying a filled trade, R1 x R4), then the bound."""
+    """Floor first (mornings carrying a filled trade, R1 x R4), then the bound. The draws must index this table's
+    calendar (check_draw_domain)."""
+    check_draw_domain(table.get("n"), draw_lists)  # absolute and paired arms
     firing = sum(1 for c in table["cnts"] if c > 0)
     tot = sum(table["cnts"])
     base = {"firing_mornings": firing, "filled": tot}

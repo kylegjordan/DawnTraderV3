@@ -12,10 +12,20 @@ Inputs
   fill   fill(key, instant_us, side) -> price or None. side 'ask' for an entry, 'bid' for an exit; None = uncovered
          (never entered as 0). The offset arm is bound inside the fill, so one run = one offset arm, never pooled.
 
-Rung-2 instants (AMD-5, the 19a-matched column, all groups): entry at the open of the entry bar = label(entry bar);
-A exit at the close of the A exit bar = label(A exit bar) + 60 s. The same two instants price the rule, the controls and
-the placebo. D3's graded plant enters at the signal bar's OPEN = label(signal bar), same A exit; the frozen close plant
-coincides with the honest entry at rung 2 (AMD-6 D3), so it is reported only as the rung-1 gap diagnostic.
+Rung-2 instants: an injected `instants(key, entry_t, a_exit_t) -> (entry_us, exit_us) or None` prices the rule, the
+controls and the placebo alike (None = this arm has no instant for the leg: uncovered, counted, never 0).
+  end_of_minute            AMD-5's 19a-matched column, ALL groups: ask at label(entry bar), bid at label(A exit bar) + 60 s.
+  measured_instants(vb)    xStock spot availability MEASURED arm (PRICING_NOTES §variants, AMD-4): ask at the first
+                           `visible_by` of the entry bar, bid at that instant + 10 min (the exit is tied to the resolved
+                           entry, never to a label).
+  assumed_instants(lag)    the ASSUMED arm: every first `visible_by` replaced by label + lag (904.5 s p50; 986 s bound,
+                           one bound, no lag resampling, §10 Q3); exit = entry + 10 min.
+D3's plant asks at label(signal bar) with the end-of-minute A exit. That instant IS the P4 label row for xStock spot: the
+label column is never graded AS TRADABLE, but D3's plant is graded, which is the whole point of the control. Under an
+availability arm D3's rung-2 plant is NOT DEFINED here (what "the signal bar's open" means when entry waits for a
+visible_by is an open design question), so it is reported NOT_DEFINED, and the primary group (xStock perp, end of minute)
+refuses any other arm. The frozen close plant coincides with the honest entry at rung 2 (AMD-6 D3), so it is reported
+only as the rung-1 gap diagnostic.
 
 The arms (all A, the graded leg)
   rule      walk19a longs; cell = (product, entry offset in minutes from o).
@@ -36,6 +46,17 @@ MIN_US = 60_000_000
 PLANT_PRODUCT = "PF_QQQXUSD"          # P7_NOTES §2(2), ruled D6
 PRIMARY_GROUP = "xStock perp"          # AMD-6 D3: the primary look-ahead gate
 PLACEBO_SHIFT = timedelta(minutes=60)
+A_HOLD_US = 10 * MIN_US                # the A leg's 10-minute hold: entry and A exit move together
+# P6 PROCEED riders (a)-(e) (1581871721328156744), restated at P7_NOTES §5; AMD-6 D3 carries them forward, so every
+# graded group carries them verbatim into its receipt
+RIDERS = {
+    "a": "C-6's zero is bounded to 3,227 reachable walk bars, never 'availability does not change outcomes'",
+    "b": "the 1.0 bps residual gate binds nothing today; its zero is not proof",
+    "c": "the 7 displaced legs are a nonzero positive control, said so wherever returns are narrated",
+    "d": "crypto perp: 10.154 s cadence against a 10 s window, n = 46; never pooled with xStock spot, n beside every figure",
+    "e": "perp rung 3 stays PROVISIONAL until Kraken's futures fee schedule is re-read with URL and date",
+}
+D3_AVAIL = "D3 rung-2 plant not defined under an availability arm (open design question, P7_NOTES §10)"
 
 
 def _load(name):
@@ -57,16 +78,49 @@ def offset_min(t, o):
     return int((t - o).total_seconds() // 60)
 
 
-def price_a(fill, key, entry_t, a_exit_t, entry_instant=None):
-    """Rung-2 A return, ask in at label(entry bar) (or entry_instant), bid out at label(A exit bar) + 60 s."""
-    e = fill(key, dt_us(entry_t) if entry_instant is None else entry_instant, "ask")
-    x = fill(key, dt_us(a_exit_t) + MIN_US, "bid")
-    if e is None or x is None:
+def end_of_minute(key, entry_t, a_exit_t):
+    """AMD-5's 19a-matched instants, all groups."""
+    return dt_us(entry_t), dt_us(a_exit_t) + MIN_US
+
+
+end_of_minute.arm = "end of minute (19a-matched)"
+
+
+def measured_instants(visible_by):
+    """xStock spot MEASURED availability arm. visible_by(key, bar_label_t) -> epoch us of the bar's first visible_by,
+    or None (no measured arrival: the leg is uncovered, never moved to a label)."""
+    def instants(key, entry_t, a_exit_t):
+        e = visible_by(key, entry_t)
+        if e is None:
+            return None  # no measured arrival: uncovered, never a label fallback
+        return e, e + A_HOLD_US  # exit tied to the resolved entry
+    instants.arm = "availability MEASURED"
+    return instants
+
+
+def assumed_instants(lag_s):
+    """xStock spot ASSUMED availability arm: first visible_by of bar Y = label(Y) + lag_s (904.5 s p50, 986 s bound)."""
+    lag_us = int(round(lag_s * 1_000_000))
+
+    def instants(key, entry_t, a_exit_t):
+        e = dt_us(entry_t) + lag_us
+        return e, e + A_HOLD_US
+    instants.arm = "availability ASSUMED +%g s" % lag_s
+    return instants
+
+
+def price_a(fill, key, inst):
+    """Rung-2 A return from an (entry_us, exit_us) pair: ask in, bid out. None = uncovered, never 0."""
+    if inst is None:
         return None
+    e = fill(key, inst[0], "ask")
+    x = fill(key, inst[1], "bid")
+    if e is None or x is None:
+        return None  # uncovered: never 0
     return x / e - 1
 
 
-def build_group(days, fill):
+def build_group(days, fill, instants=end_of_minute):
     """Every arm of one group. Two passes: the rule and the placebo first (their offsets are frozen there), then the
     controls on the no-break mornings, priced at those frozen offsets only."""
     a = {k: [] for k in ("rule", "rule_r1", "ctl", "plc", "plc_ctl", "d3_r1", "d3_r2", "gap")}
@@ -86,14 +140,15 @@ def build_group(days, fill):
             mm = offset_min(w["entry_t"], o)
             offsets[p].add(mm)
             cell = (p, mm)
-            r2 = price_a(fill, k, w["entry_t"], w["a_exit_t"])
+            r2 = price_a(fill, k, instants(k, w["entry_t"], w["a_exit_t"]))
             a["rule"].append((ds, cell, r2))
             a["rule_r1"].append((ds, cell, w["a_gross"]))
             la = B.lookahead(m, o)
             a["d3_r1"].append((ds, la["paired_open_minus_honest"]))
             a["gap"].append((ds, la["gap_close_to_next_open"]))
-            r2_open = price_a(fill, k, w["entry_t"], w["a_exit_t"], entry_instant=dt_us(w["signal_t"]))
-            a["d3_r2"].append((ds, None if r2 is None or r2_open is None else r2_open - r2))
+            if instants is end_of_minute:
+                r2_open = price_a(fill, k, (dt_us(w["signal_t"]), dt_us(w["a_exit_t"]) + MIN_US))
+                a["d3_r2"].append((ds, None if r2 is None or r2_open is None else r2_open - r2))
         pw = B.placebo(m, o)
         pst = pw.get("status")
         census["placebo:" + pst] += 1
@@ -102,7 +157,7 @@ def build_group(days, fill):
         elif pst == "event" and pw["side"] == 1:
             mm = offset_min(pw["entry_t"], o + PLACEBO_SHIFT)
             plc_offsets[p].add(mm)
-            a["plc"].append((ds, (p, mm), price_a(fill, k, pw["entry_t"], pw["a_exit_t"])))
+            a["plc"].append((ds, (p, mm), price_a(fill, k, instants(k, pw["entry_t"], pw["a_exit_t"]))))
         elif pst == "event":
             census["placebo:short_break"] += 1
     for arm, mornings, offs, shift in (("ctl", nobreak, offsets, timedelta(0)),
@@ -113,8 +168,11 @@ def build_group(days, fill):
                 if c["status"] != "entry":
                     census["%s:%s" % (arm, c["status"])] += 1
                     continue
-                a[arm].append((d["date"], (d["product"], mm), price_a(fill, d["key"], c["entry_t"], c["a_exit_t"])))
+                a[arm].append((d["date"], (d["product"], mm),
+                               price_a(fill, d["key"], instants(d["key"], c["entry_t"], c["a_exit_t"]))))
     a["census"] = census
+    a["arm"] = getattr(instants, "arm", "unnamed")
+    a["d3_r2_defined"] = instants is end_of_minute
     a["offsets"] = {p: sorted(v) for p, v in offsets.items()}
     a["placebo_offsets"] = {p: sorted(v) for p, v in plc_offsets.items()}
     return a
@@ -166,16 +224,23 @@ def _plant_checks(rule, cal, dl):
 
 def grade_group(group, a, draws=R.DRAWS):
     """The §3 table for one group, on one calendar and one draw set shared by every arm."""
+    if group == PRIMARY_GROUP and not a["d3_r2_defined"]:
+        raise ValueError("the primary D3 gate (%s) is defined at the end-of-minute instants only, not %r"
+                         % (PRIMARY_GROUP, a["arm"]))
     arms = [flat(a[k]) for k in ("rule", "ctl", "plc", "plc_ctl")] + [a["d3_r1"], a["d3_r2"]]
     cal = R.calendar(*arms)
     dl = R.circular_draws(len(cal), R.group_rng(group), draws=draws)
-    res = {"group": group, "receipt": R.receipt(group, cal), "census": dict(a["census"])}
+    res = {"group": group, "arm": a["arm"], "receipt": R.receipt(group, cal), "census": dict(a["census"]),
+           "riders": dict(RIDERS)}
     res["rule_r2"] = _abs_grade(a["rule"], cal, dl)
     res["rule_r1"] = _abs_grade(a["rule_r1"], cal, dl)
     gaps = [v for _, v in a["gap"]]
     res["d3_gap_diagnostic"] = {"n": len(gaps), "mean": sum(gaps) / len(gaps) if gaps else None}
     d3 = {}
     for rung, arm in (("rung1", a["d3_r1"]), ("rung2", a["d3_r2"])):
+        if rung == "rung2" and not a["d3_r2_defined"]:
+            d3[rung] = {"verdict": "NOT_DEFINED", "flag": None, "bound": None, "reason": D3_AVAIL}
+            continue
         g = R.grade(R.arm_table(arm, cal), dl)
         d3[rung] = dict(R.classify_positive(g) if g.get("status") == "graded" else
                         {"verdict": "UNGRADEABLE", "flag": None}, bound=g)

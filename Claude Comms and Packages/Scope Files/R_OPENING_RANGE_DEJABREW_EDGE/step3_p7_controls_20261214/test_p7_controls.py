@@ -227,6 +227,53 @@ check(G["placebo"]["comparator"].get("matched_cells") == len(pcells & qcells) an
       "7 e2e: the placebo comparator is not built from the placebo's own cells and controls %r" % (
           G["placebo"]["comparator"].get("matched_cells"),))
 
+# 8 availability arms (Langston 1585525707352838185 clause 3): xStock spot's MEASURED and ASSUMED arms are expressible;
+# their exit is tied to the resolved entry; a missing arrival is uncovered, never moved to a label; D3's rung-2 plant is
+# NOT_DEFINED under them; the primary group refuses them; every graded group carries riders (a)-(e)
+VB = 37_000_000
+MISSING = (k0, C.dt_us(o + 21 * MIN))
+
+
+def visible_by(key, t):
+    return None if (key, C.dt_us(t)) == MISSING else C.dt_us(t) + VB
+
+
+def fill_floor(key, u, side):
+    CALLS.append((key, u, side))
+    mid = BY_KEY.get((key, u - u % C.MIN_US))
+    return None if mid is None else (mid + H if side == "ask" else mid - H)
+
+
+CALLS.clear()
+AM = C.build_group(DAYS, fill_floor, C.measured_instants(visible_by))
+calls_m = set(CALLS)
+check([v for d, c, v in AM["rule"] if d == d0["date"] and c[0] == "PF_QQQXUSD"] == [None],
+      "8 measured: a missing visible_by was not uncovered")
+d1b = [d for d in DAYS if d["product"] == "PF_QQQXUSD" and d["kind"] == "break"][1]
+e1 = C.dt_us(d1b["o"] + 21 * MIN) + VB
+check((d1b["key"], e1, "ask") in calls_m and (d1b["key"], e1 + 10 * C.MIN_US, "bid") in calls_m,
+      "8 measured: rule not priced at the first visible_by and that instant + 10 min")
+f1 = next(d for d in DAYS if d["product"] == "PF_QQQXUSD" and d["kind"] == "flat")
+check((f1["key"], C.dt_us(f1["o"] + 21 * MIN) + VB, "ask") in calls_m,
+      "8 measured: a control was not priced at its own first visible_by")
+check(AM["arm"] == "availability MEASURED" and AM["d3_r2"] == [], "8 measured: arm %r, d3_r2 %d" % (AM["arm"], len(AM["d3_r2"])))
+GA = C.grade_group("xStock spot", AM, draws=500)
+check(GA["d3"]["rung2"]["verdict"] == "NOT_DEFINED" and not GA["d3"]["readout_stops"],
+      "8 measured: D3 rung 2 under an availability arm %r" % GA["d3"]["rung2"]["verdict"])
+try:
+    C.grade_group("xStock perp", AM, draws=500)
+    primary_ok = False
+except ValueError:
+    primary_ok = True
+check(primary_ok, "8 primary: the primary group graded an availability arm")
+check(set(GA.get("riders", {})) == set("abcde") and "3,227" in GA["riders"]["a"] and set(G.get("riders", {})) == set("abcde"),
+      "8 riders: a graded group does not carry riders (a)-(e)")
+CALLS.clear()
+AS = C.build_group(DAYS, fill_floor, C.assumed_instants(904.5))
+e0 = C.dt_us(o + 21 * MIN) + 904_500_000
+check((k0, e0, "ask") in CALLS and (k0, e0 + 10 * C.MIN_US, "bid") in CALLS and AS["arm"].startswith("availability ASSUMED"),
+      "8 assumed: rule not priced at label + 904.5 s and that instant + 10 min")
+
 for f in FAILS:
     print("FAIL " + f)
 print("test_p7_controls: %s (%d failure(s))" % ("PASS" if not FAILS else "FAIL", len(FAILS)))

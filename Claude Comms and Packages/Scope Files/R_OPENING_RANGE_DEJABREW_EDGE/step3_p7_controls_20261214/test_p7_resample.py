@@ -259,6 +259,30 @@ check(refused("4 calendar", R.cell_tables([(CS[C40.index(d)], c, v) for d, c, v 
       "4 calendar: a control on a same-length shifted calendar was graded")
 check(not refused("4 calendar", c2), "4 calendar: positive control, the matching calendar was refused")
 
+# 4.6e the draw index domain: draws built over another calendar length are refused by both graders (Langston
+# 1585525707352838185: 40-morning table, draws over 20 -> point 50.5 graded with a bound of [1.0, 1.0])
+T40 = R.arm_table([(d, 1.0) for d in C40[:20]] + [(d, 100.0) for d in C40[20:]], C40)
+D20 = R.circular_draws(20, R.group_rng("domain"), draws=200)
+
+
+def dom_refused(label, fn):
+    try:
+        fn()
+    except ValueError as e:
+        return "draw index domain" in str(e)
+    except Exception as e:
+        check(False, "%s: crashed %r" % (label, e))
+        return True
+    return False
+
+
+check(dom_refused("4 domain", lambda: R.grade(T40, D20)),
+      "4 domain: grade accepted draws over 20 mornings on a 40-morning table")
+check(dom_refused("4 domain", lambda: R.grade_4a(r2, c2, D20)),
+      "4 domain: grade_4a accepted draws over 20 mornings on a 40-morning pair")
+check(not dom_refused("4 domain", lambda: R.grade(T40, D40[:200])) and R.grade(T40, D40[:200]).get("status") == "graded",
+      "4 domain: positive control, matching draws were refused or not graded")
+
 # 4.7 the planted edge through 4a: +0.001 on product A's rule fills moves the incremental by plant * w_A(d) per draw,
 # the point by plant * w_A, and the control side by exactly 0
 r7 = R.cell_tables([(d, c, v + (R.PLANT if c[0] == "A" else 0.0)) for d, c, v in rx], C40)
