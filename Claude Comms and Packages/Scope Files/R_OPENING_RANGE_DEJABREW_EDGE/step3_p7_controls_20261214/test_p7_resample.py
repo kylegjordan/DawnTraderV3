@@ -226,6 +226,9 @@ g7c = guard("4 plant", lambda: R.grade_4a(r7, c7, D40)) or {}
 check(any("control" in x for x in R.check_plant_4a(g2, g7c, r2, "A", D40)),
       "4 plant: positive control, a plant that also moved the control passed")
 check(R.check_plant_4a(g2, g7, r2, "B", D40) != [], "4 plant: positive control, the wrong product passed")
+fake = dict(g7, incremental=dict(g7["incremental"], basic_lo=g7["incremental"]["basic_lo"] + 1e-6))
+check(any(x.startswith("incremental basic_lo") for x in R.check_plant_4a(g2, fake, r2, "A", D40)),
+      "4 plant: an incremental basic_lo off its identity passed")
 fake = dict(g7, control_weighted=dict(g7["control_weighted"], point=g7["control_weighted"]["point"] + 0.01))
 check(any(x.startswith("control point") for x in R.check_plant_4a(g2, fake, r2, "A", D40)),
       "4 plant: a moved control point passed")
@@ -257,6 +260,13 @@ bu = R.bound_from_stats(st, 0.01)
 check(bu["status"] == "ungradeable", "6 empty: exactly 5% empty draws was graded")
 bc = R.bound_from_stats([0.01] * 100, 0.01)
 check(bc["status"] == "graded" and not bc["conditional"], "6 empty: no empty draws marked conditional")
+# 6b the basic bound's derivation, on ASYMMETRIC stats (constant stats make lo == hi == point, under which the two
+# reflections are identical; Langston 1585515865087017112)
+sk = [0.001 * (i / 10.0) ** 2 for i in range(100)]
+ba = R.bound_from_stats(sk, 0.002)
+check(abs(ba["hi"] - ba["lo"]) > 1e-9, "6b basic: positive control, the fixture's lo and hi coincide")
+check(abs(ba["basic_lo"] - (2 * 0.002 - ba["hi"])) < 1e-15 and abs(ba["basic_hi"] - (2 * 0.002 - ba["lo"])) < 1e-15,
+      "6b basic: basic_lo != 2*point - hi or basic_hi != 2*point - lo")
 
 # 7 quantile
 xs = [1.0, 2.0, 3.0, 4.0, 5.0]
@@ -338,6 +348,15 @@ check(any(m.startswith("lo moved") for m in R.check_plant_group(gb, ga_off, sb, 
 ga_boff = dict(ga, basic_lo=ga["basic_lo"] + 0.01)
 check(any(m.startswith("basic_lo moved") for m in R.check_plant_group(gb, ga_boff, sb, sa, tq0, tg0, dlist, pred)),
       "9 plant: a group basic_lo outside its bound passed")
+# the identity catches the swapped reflection, which a band does not: basic built off the wrong percentile on both
+# sides (Langston's measured survivor)
+sw = lambda g: dict(g, basic_lo=2 * g["point"] - g["lo"], basic_hi=2 * g["point"] - g["hi"])
+check(abs((ga["hi"] - gb["hi"]) - (ga["lo"] - gb["lo"])) > 1e-9, "9 plant: positive control, d(lo) == d(hi)")
+check(any(m.startswith("basic_") for m in R.check_plant_group(sw(gb), sw(ga), sb, sa, tq0, tg0, dlist, pred)),
+      "9 plant: a swapped basic reflection passed the group check")
+ga_bhoff = dict(ga, basic_hi=ga["basic_hi"] + 0.01)
+check(any(m.startswith("basic_hi moved") for m in R.check_plant_group(gb, ga_bhoff, sb, sa, tq0, tg0, dlist, pred)),
+      "9 plant: a group basic_hi off its identity passed")
 ga_poff = dict(ga, point=ga["point"] + 0.01)
 check(any(m.startswith("point moved") for m in R.check_plant_group(gb, ga_poff, sb, sa, tq0, tg0, dlist, pred)),
       "9 plant: a group point off the prediction passed")

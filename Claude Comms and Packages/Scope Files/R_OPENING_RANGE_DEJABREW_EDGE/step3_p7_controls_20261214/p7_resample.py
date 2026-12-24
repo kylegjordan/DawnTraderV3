@@ -14,7 +14,7 @@ THE PIECES
                 it is counted beside the table. A morning absent from an arm adds 0 to its sum and its count.
   statistic     per draw, mean per filled trade = (sum over drawn mornings) / (count over drawn mornings); a morning
                 drawn twice counts twice. A draw with count 0 has NO statistic (an empty draw).
-  grading       floor: an arm needs >= 10 mornings carrying a filled trade (for 4a: on both arms), never the union length.
+  grading       floor: an arm needs >= 10 of its own mornings carrying a filled trade, never the union length.
                 Empty-draw share < 5%: graded, share printed, bound marked conditional if any draw was empty.
                 Share >= 5%: ungradeable at that bound (R4 as ruled). Bounds: one-sided 95% percentile (5th / 95th,
                 type-7), and the basic (reverse-percentile) bound beside it as an UNGRADED sensitivity (R3).
@@ -204,7 +204,7 @@ def weighted_draws(rule, ctl, m, draw_lists):
             if cc == 0:
                 empty = True   # all-or-nothing (ruling 4): never renormalise over the surviving cells
                 break
-            tot += rc
+            tot += rc  # the weights: the RULE's drawn composition (ruling 1), never the control's
             rsum += rs
             ctl_w += rc * cs / cc
         if empty or tot == 0:
@@ -304,6 +304,7 @@ def check_plant_4a(before, after, rule, product, draw_lists, plant=PLANT, tol=TO
             d = after["incremental"][key] - before["incremental"][key]
             if not (lo_b - tol <= d <= hi_b + tol):
                 bad.append("incremental %s moved %r, outside [%r, %r]" % (key, d, lo_b, hi_b))
+    bad.extend("incremental " + x for x in _basic_identity(before["incremental"], after["incremental"], tol))
     return bad
 
 
@@ -439,8 +440,9 @@ def check_plant_group(before_g, after_g, before_stats, after_stats, plant_table,
       - per draw: after_d = before_d + plant * cp_d / C_d for every non-empty draw, to tol, and no draw changes emptiness;
       - the graded output: with m, M the least and greatest per-draw shift, every order statistic moves by at least m and
         at most M, and a type-7 quantile is a convex combination of two of them, so lo and hi each move inside [m, M];
-      - the basic bounds: basic_lo = 2*point - hi, so it moves inside [2*predicted - M, 2*predicted - m]; basic_hi
-        likewise against lo. (Not [m, M]: that is not provable for them.)
+      - the basic bounds, by the IDENTITY of their construction (Langston 1585515865087017112, replacing a band that
+        admitted the swapped reflection): d(basic_lo) = 2*d(point) - d(hi) and d(basic_hi) = 2*d(point) - d(lo),
+        against the MEASURED point shift, to tol.
     Blind spot: PLANT_GROUP_BLIND. Returns the failures; a per-draw failure count is the full count, first 5 listed."""
     bad = []
     if len(before_stats) != len(after_stats) or len(after_stats) != len(draw_lists):
@@ -466,13 +468,24 @@ def check_plant_group(before_g, after_g, before_stats, after_stats, plant_table,
                                                                              "; ".join(failed[:5])))
     if shifts:
         m, M = min(shifts), max(shifts)
-        for key, lo_b, hi_b in (("lo", m, M), ("hi", m, M),
-                                ("basic_lo", 2 * predicted - M, 2 * predicted - m),
-                                ("basic_hi", 2 * predicted - M, 2 * predicted - m)):
+        for key, lo_b, hi_b in (("lo", m, M), ("hi", m, M)):
             d = after_g[key] - before_g[key]
             if not (lo_b - tol <= d <= hi_b + tol):
                 bad.append("%s moved %r, outside [%r, %r]" % (key, d, lo_b, hi_b))
+    bad.extend(_basic_identity(before_g, after_g, tol))
     return bad
+
+
+def _basic_identity(before, after, tol=TOL):
+    """basic_lo = 2*point - hi and basic_hi = 2*point - lo, so their shifts obey the same identity, exactly."""
+    out = []
+    dp = after["point"] - before["point"]
+    for key, other in (("basic_lo", "hi"), ("basic_hi", "lo")):
+        want_b = 2 * dp - (after[other] - before[other])
+        d = after[key] - before[key]
+        if abs(d - want_b) > tol:
+            out.append("%s moved %r; 2*d(point) - d(%s) = %r" % (key, d, other, want_b))
+    return out
 
 
 def receipt(group, cal, seed=BASE_SEED):

@@ -55,10 +55,10 @@ MUTANTS = [
      '        bad.append("%d of %d draws failed the per-draw shift (first 5: %s)" % (min(len(failed), 6), len(draw_lists),',
      "9 plant: the failing-draw count"),
     # the new checks themselves
-    ("M21 group lo/hi not held to [m, M]", '        for key, lo_b, hi_b in (("lo", m, M), ("hi", m, M),',
-     '        for key, lo_b, hi_b in (("lo", -1, 1), ("hi", -1, 1),', "9 plant: a group lo outside [m, M] passed"),
-    ("M22 group basic_lo not bounded", "                                (\"basic_lo\", 2 * predicted - M, 2 * predicted - m),",
-     "                                (\"basic_lo\", -1, 1),", "9 plant: a group basic_lo outside its bound passed"),
+    ("M21 group lo/hi not held to [m, M]", '        for key, lo_b, hi_b in (("lo", m, M), ("hi", m, M)):',
+     '        for key, lo_b, hi_b in (("lo", -1, 1), ("hi", -1, 1)):', "9 plant: a group lo outside [m, M] passed"),
+    ("M22 group basic bounds not held to their identity", "        want_b = 2 * dp - (after[other] - before[other])",
+     "        want_b = after[key] - before[key]", "9 plant: a group basic_lo outside its bound passed"),
     ("M23 group point not checked", '    if abs((after_g["point"] - before_g["point"]) - predicted) > tol:',
      "    if False:", "9 plant: a group point off the prediction passed"),
     ("M24 the carrying disjunct is not named",
@@ -90,6 +90,18 @@ MUTANTS = [
     ("M34 4a cell table enters an uncovered entry as 0",
      "        if v is None:  # uncovered: counted beside the table, never entered as 0 (R2(a))",
      "        if v is None and False:", "4 cells: an uncovered entry entered the cell table"),
+    # Langston 1585515865087017112
+    ("M35 basic bound built off the wrong percentile",
+     '                "basic_lo": 2 * point - hi, "basic_hi": 2 * point - lo, "width": hi - lo})',
+     '                "basic_lo": 2 * point - lo, "basic_hi": 2 * point - hi, "width": hi - lo})',
+     "6b basic: basic_lo != 2*point - hi"),
+    ("M36 4a weights by the control count instead of the rule count",
+     "            tot += rc  # the weights: the RULE's drawn composition (ruling 1), never the control's",
+     "            tot += cc",
+     "4 disjoint: incremental point"),
+    ("M37 4a plant skips the incremental basic identity",
+     '    bad.extend("incremental " + x for x in _basic_identity(before["incremental"], after["incremental"], tol))',
+     "    pass", "4 plant: an incremental basic_lo off its identity passed"),
 ]
 
 

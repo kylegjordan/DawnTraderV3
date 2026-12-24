@@ -269,7 +269,7 @@ Searches: `git grep` over `*.py`, `*.mjs` and `*.ts` finds no 5-morning block bo
 | # | choice | proposal | why |
 |---|---|---|---|
 | R1 | block scheme | **moving blocks**. The calendar is the sorted list of distinct trading mornings in the group being graded, n of them. Each draw takes ceil(n/5) block starts uniformly from the n-4 overlapping blocks and truncates the concatenation to n mornings. With n < 10 the group is **ungradeable**: it is reported with its n and passes nothing. | Overlapping blocks keep every within-week dependence pattern. Non-overlapping blocks would drop the tail morning(s) when n is not a multiple of 5. The n < 10 floor gives at least two blocks. |
-| R2 | statistic per draw | **mean per filled trade**: the sum of the drawn mornings' trade returns divided by their trade count. A morning drawn twice counts twice. For a paired comparison (D3), the per-opportunity difference is the trade. For the incremental comparison (4a), each morning's (rule mean minus matched-control mean) is the unit, weighted by the rule's trade count on that morning. | H is defined per filled trade (`:225`). The 4a weighting keeps a morning with one trade from counting as much as one with ten. |
+| R2 | statistic per draw | **mean per filled trade**: the sum of the drawn mornings' trade returns divided by their trade count. A morning drawn twice counts twice. For a paired comparison (D3), the per-opportunity difference is the trade. For 4a the unit is the cell (product, entry offset), not the morning: §9.1, 4a estimand. | H is defined per filled trade (`:225`). |
 | R3 | bound | **one-sided 95% percentile**: the lower bound is the 5th percentile of the 10,000 draw statistics (type-7 interpolation), and the upper bound the 95th. Controls are **not** Bonferroni-adjusted; each control is one pre-registered test. | It matches the search cells' level without their search adjustment. BCa is skipped because the 4a ratio-of-means has no clean jackknife unit across arms. |
 | R4 | shared draws (D4) | **one calendar per group** = the union of mornings over every arm graded together. Each draw is one list of morning indices, applied to every arm. A morning absent from an arm adds 0 to that arm's sum and its count. A draw in which an arm has no trade gives that arm no statistic: its bound is taken over the remaining draws, and the number of empty draws is printed beside it. The planted-edge run (2) reuses the unplanted run's index lists, not just the same seed. | D4 asks for "share the morning-block resampling draws across arms". Reusing the index lists makes the ±1e-9 check exact regardless of how many random numbers each arm consumes. |
 | R5 | seed | **20261213** (the freeze date), one `random.Random(seed)` per group in the fixed order xStock perp, xStock spot, crypto spot, crypto perp. The seed, the order and the calendar length are printed in the receipt. | It is fixed before any control is priced. A group that becomes ungradeable does not shift the other groups' draws. |
@@ -340,8 +340,12 @@ He re-derived the suite on his side (14/14 reproduced; `af206b081` was off-branc
 1. **Group plant, per draw: discharges "assert the group shift to 1e-9", with two conditions, both folded.**
    (a) The check now reaches the graded output. With m, M the least and greatest per-draw shift, every order statistic
    moves inside [m, M] and a type-7 quantile is a convex combination of two of them, so `lo` and `hi` are asserted inside
-   [m, M]. The basic bounds are NOT held to [m, M] (not provable); since `basic_lo = 2*point - hi` and the point's shift is
-   asserted exactly, `basic_lo` is held to [2*predicted - M, 2*predicted - m], `basic_hi` likewise. The point is asserted
+   [m, M]. The basic bounds are held to the IDENTITY of their construction against the measured point shift,
+   d(basic_lo) = 2*d(point) - d(hi) and d(basic_hi) = 2*d(point) - d(lo), to 1e-9 (Langston 1585515865087017112: the
+   earlier band [2*predicted - M, 2*predicted - m] admitted the swapped reflection, basic built off the wrong
+   percentile, because d(lo) and d(hi) both lie in [m, M]; with the swap the R3 sensitivity could never flag a PASS).
+   `bound_from_stats` now has a direct derivation test on ASYMMETRIC stats (test 6b; constant stats make the two
+   reflections identical), and the 4a plant check carries the same identity on the incremental. The point is asserted
    against `predicted_group_shift` inside the check. (b) The receipt names the blind spot (`PLANT_GROUP_BLIND`): the check is
    invariant to a wrong shared filled-trade count, so it cannot evidence R2(a). The failing-draw figure is now the full
    count with the first five listed, not a cap.
@@ -357,5 +361,6 @@ He re-derived the suite on his side (14/14 reproduced; `af206b081` was off-branc
    is removed: the 4a path is new cell-keyed code (`cell_tables`, `match_cells`, `empty_mask`, `weighted_draws`,
    `grade_4a`, `check_plant_4a`); `arm_table` stays for the absolute and paired arms. Test section 4 is rewritten with a
    disjoint-arms fixture and a cross-product fixture as first-class cases. The old behaviour, pairing on the morning,
-   is mutant M4 and is killed. 34/34 killed. (He asked for that mutant on manifest #56; #56 is the p6b_price import
-   harness, so it sits on #57, the resampling harness it mutates.)
+   is mutant M4 and is killed. Rule and control counts differ in every cell of both fixtures, so weighting by the
+   control count is caught too (M36). 37/37 killed. (He asked for that mutant on manifest #56; #56 is the p6b_price
+   import harness, so it sits on #57, the resampling harness it mutates.)
