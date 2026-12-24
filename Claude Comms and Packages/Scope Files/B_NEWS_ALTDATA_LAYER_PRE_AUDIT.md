@@ -106,3 +106,50 @@ In plain language: the "sentiment score" has been a fixed 0.5 since the day it w
 - Find B (the nginx recipe): folded above.
 - Nit: a blank line before the class's closing brace (`feature-enrichment.ts:204`); no action.
 - **Step 5:** shared CI `51456533821` all four green at `385fd4c84`, which contains `5cfbcb37d`. Step 6 PARKED behind the first staging release; PM's go-ahead returns it.
+
+---
+
+## Increment 2 — objectives 8, 9 and 10 (Half A remainder), r1 — IN PROGRESS, NOT YET FOR REVIEW
+
+Scope r5, Step 1 approved by Langston (Discord `1585682621256695841`, at `0bec2ce43`); his two Step-2 conditions folded in the scope at `6416fdece` (`1585681055778607236`). **Ref read: `origin/migration/aws-supabase` at `13cbbbb68`** (clean tree). Method: `EDGE_FINDING_METHOD.md` Revision 4, amended 2026-12-23, loaded with the `edge-finding-method` skill. Half B (objectives 1-5, 7) stays gated on Kyle's source decision; this increment answers only the source-independent questions the scope binds to Step 2, and anything that depends on the chosen source is marked `UNAUDITED — PENDING OBJECTIVE 1`.
+
+### Previously stated vs now (increment 2)
+1. **PREVIOUSLY STATED:** "there are seven production calls of `computeNetExpectancyKernel`, and three are not `decideMakerTaker` callers" (scope §3f part 3). **NOW:** **five call expressions in four functions** — `decideMakerTaker` twice (`maker-taker-decision.ts:350` taker, `:375` maker), `computeFillEconomics` (`fill-economics.ts:155`), the VTS NetEV pre-filter inline (`signal-orchestrator.ts:3860`), `evaluateTradeExpectancy` (`expectancy.ts:600`) — reached from **twelve production call sites through four input types** (B2). **REASON:** the r5 count mixed two levels, the four `decideMakerTaker` input sites plus the three direct callers. The design is unchanged (the term lives inside the kernel); the input types that must carry the rating grow from three to four (item 2).
+2. **PREVIOUSLY STATED:** "`expectancy.ts` does not [carry the term], and Step 2 confirms" (scope §3f part 3). **NOW: it carries it.** `evaluateTradeExpectancy` is the RTB rank key whenever a signal has no carried `chosenNetEv` (`ready_to_buy_service.ts:2505-2510`: `r = result.netRewardToRisk`, replaced only when `chosenNetEv` is present), and it is the open gate's recorded taker NetEV (`active-execution-engine.ts:7851`, `:7878`, `:7992`, `:8002`); the open gate itself decides on the carried `_b72ChosenNetEv` (`:7908`). **REASON:** census at `13cbbbb68`. How often the rank fallback is reached is not measured; carrying the term in `TradeMeta` makes the question moot.
+3. **PREVIOUSLY STATED:** "Step 2 reads `snapshot->>'lastSuccessAt'` across the six warm objects … stale beyond 300 s" and "gaps per day are a Step-2 read" (scope §3d). **NOW:** the database half (Nov 1 → now) is read at Step 2 (B4, read 2); the warm half (six objects, May 4 → Oct 31) is the study loader's **first output, before any feature is computed or any split opened** (plan P2-2). **REASON:** warm objects are archive-storage objects read through the app's storage client, not a database read, and the stale count must be the count over the minutes the study's features are built from; two readers would be two objects reported as one.
+4. **PREVIOUSLY STATED:** the visibility margin's two legs "both measured at Step 2" (scope objective 3, §6). **NOW:** the clock leg at Step 2 (B4, read 4); the insert-transaction leg on the news store's own dry-run hour at Half B's Step 2. **REASON:** the store does not exist; another table's inserts would measure a different object.
+
+### B2. Kernel caller census (§9.5(a)) — every path that computes a Net Expectancy (at `13cbbbb68`, tests excluded)
+
+| # | kernel call | enclosing function | production callers | input type that carries the rating |
+|---|---|---|---|---|
+| K1 | `maker-taker-decision.ts:350` (taker) | `decideMakerTaker` | birth `signal-orchestrator.ts:1233`; RTB refresh `ready_to_buy_service.ts:909`; VTS `vts-runner.ts:2194`; xStock eval cycle `eval-cycle.ts:871`; `fill-economics.ts:133` (in `computeFillEconomics`); `fill-economics.ts:247` (in `repriceAtAsk`) | `decideMakerTaker` input |
+| K2 | `maker-taker-decision.ts:375` (maker) | `decideMakerTaker` | as K1 | as K1 |
+| K3 | `fill-economics.ts:155` (taker leg at the fill) | `computeFillEconomics` | `repriceAtAsk` `fill-economics.ts:266` (called from `ready_to_buy_service.ts:1295`); open gate `active-execution-engine.ts:8278` (maker arm), `:8424` (taker), `:8426` (taker at plan) | `FillEconomicsInput` |
+| K4 | `signal-orchestrator.ts:3860` | VTS NetEV pre-filter (inline, HF9) | itself | the inline call's own arguments |
+| K5 | `expectancy.ts:600` | `evaluateTradeExpectancy` | RTB rank key `ready_to_buy_service.ts:2508` (decides when `chosenNetEv` is absent); open gate `active-execution-engine.ts:7851` (record only) | `TradeMeta` |
+
+Exactly these five call expressions exist; the other hits of the name are imports, the definition, comments (`eval-cycle.ts:847`, `vts-runner.ts:2169`, `expectancy.ts:478`) and a governance-checker fixture. An input type that does not carry the rated items computes an unrated number with no error, which is why all four carry them. `NOT RE-READ` until the fresh-reader record below says otherwise.
+
+### B3. Objective 9 — the B67.1 retirement census (§9.5(a), (a-ii)) — *classification in progress*
+
+Sites at `13cbbbb68`, tests excluded: `market-regime.ts:226-235` (parameter), `:359` (multiply), `:360` (clamp); `macro-modifier.ts:194` `computeMacroModifier` (sole production caller `market-context-engine.ts:539`; code search 26 uses, 22 in tests), `:335` `buildB67_1Alternates` (sole production caller `factor-ablation-builders.ts:145`; 12 uses, 9 in tests); stand-in `1.0` sites `market-context-engine.ts:1132-1143`, `:1346-1360`; pass-through `:1159`, `:1410`, `:1588`, `signal-orchestrator.ts:2132`, `vts-runner.ts:3103`, `regime-age-factor.ts:138`, `:161`, `multi-tf-agreement.ts:146`, `factor-ablation-builders.ts:125`, `:209`; trade-record writers `active-execution-engine.ts:8751-8752`, `:8904-8905`, `eval-cycle.ts:1309-1311`, `:1381-1382`, `vts-runner.ts:2704-2706`, `:3255-3256`, `:3516-3518`, `:4623-4624`, `:5405-5407`, `:7079-7080`, `vts-service.ts:1035-1036`; VTS modulated chain `vts-runner.ts:3126-3134`, read back at `:3185`; record readers `trade-record-restore.ts:158-159`, `factor-replay-core.ts:230-231`, `:261-262`, `:380-381`, `export-csv.ts:149-150`, `:387-388`; replay `server/scripts/w20c/replay.ts:296`; scripts `server/scripts/b70-b62-relabel-runner.ts:167`, `server/scripts/diagnostic-11.4G.ts:152`.
+
+### B3.1 The clamp bounds — reader census and read 1's expected use
+
+Readers of the two bounds at the ref: the classifier clamp `market-regime.ts:360` (`[b67_5PostCompositionFloor, 1.0]`) and the VTS modulated chain's own clamp `vts-runner.ts:3126-3127` (`_floor = _fullRegimeConfig?.b67_5PostCompositionFloor ?? 0.4`).
+
+# 🟨 FINDING — VTS clamp floor falls back to 0.4
+---
+`vts-runner.ts:3126` substitutes a hard-coded `0.4` when the regime config is missing, while the live seed is 0.45: a hard-coded fallback for a database-governed setting, on the chain objective 9 edits. **DISPOSITION: folded into this batch** (plan P9-6): the fallback goes, and a missing config refuses the modulated-chain write rather than inventing a floor.
+
+**Read 1 — expected use, written and pushed before it runs (PM `1585688234090958889` item 4).** Read 1 counts, per asset class and UTC day over the last seven full days, pair-scan archive rows whose `regime_confidence` (written from `regimeResult.confidence` at `market-context-engine.ts:1569`, the classifier's post-multiply, post-clamp output) is exactly the floor (0.45) or exactly the ceiling (1.0), and the same on closed trades' `regime_confidence_raw` and `regime_confidence_modulated`. **Its only use is the "before" figure of objective 9(e).** After the multiply is removed, the same count on post-deploy rows is the "after"; the expected change is that the floor share goes to zero at the live seeds (scope §3c step 1: no raw branch reaches 0.45) and the ceiling share moves by however often the multiply pushed a value to 1.0. **It decides nothing**: no plan item, threshold or bound disposition depends on it. If the floor share is already zero, objective 9(e)'s floor half is recorded as vacuous, not as a pass.
+
+### B4. Step-2 database reads — PM window 16:25-17:00Z (2026-12-24), one at a time, `dt-sql`, day by day — *results pending*
+1. Regime confidence at 0.45 / 1.0 (B3.1).
+2. Macro feed, database half: rows per UTC day since Nov 1, stale minutes beyond 300 s, `fallback_active` minutes.
+3. Crypto trading universe: distinct crypto symbols in the pair-scan archive over the last 24 h, beside the recorder's 357.
+4. App-to-database clock difference.
+5. Macro modifier values on xStock closed trades (the r3 mis-attribution, counted).
+
+### B5-B12 — *drafting:* study plan record (`STUDY_FRAMEWORK.md`), family-size reconciliation and the deciding three, KD-207 r4 declaration, Half-B source-independent answers, AUDIT AIDS RUN, the plan, observation windows, plain-language summary.
