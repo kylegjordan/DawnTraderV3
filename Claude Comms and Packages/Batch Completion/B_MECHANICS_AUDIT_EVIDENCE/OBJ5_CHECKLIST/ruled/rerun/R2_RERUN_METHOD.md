@@ -81,3 +81,14 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
   - `q3_arms.py` found nothing to change. The reader's so:588 items already carry the empty-list P arm beside S.
   - The check gave 4 mismatches, all on `finalizeAfterOpen`-type E1 items under the aee:7431 catch. The reader added a P sub-arm for an inner helper's retry catch (rtb:2191), which leaves the returned outcome unchanged. FORM-E1 letters the returned value, so the answer is R alone; the sub-arm is kept as a CC-A note. After that, 0 mismatches.
   - Two SINK paths are UNTRACED past a point: cost-model.ts:132, and market-indicators.ts:382 in the friction substitute path, on 2 items. This is the `getFrictionForAssetClass` boundary partial already listed as owed. It is carried to the diff as UNTRACED, never as an answer.
+- **Part 4 (112 items):** fresh reader, 0 UNTRACED. Raw output: `REPASS_R2_PART4_RAW.md`. Written: `R2_PERITEM_P4_FILLED.md`, unchanged from the reader.
+  - The check gave 64 mismatches, all under the aee:9161 catch, whose row has P ("already opened") and R ("nothing opened") arms. `_openedTradeId` is set at aee:9092, and the catch tests it at aee:9162.
+    - The calls at aee:8682 (12), :8811 (14) and :9046 (19) come before that line, so they reach only R.
+    - The :9136 throw items (19) come after it, so they reach only P.
+    - Same per-item-arm principle as Q3; the R1 aee:9161 items were accepted on it earlier.
+  - `consC.py` now encodes that arm split, with the line cited. Re-run over every file: R1 P1/P2/P4/P5 0, P3 6 (the aee:6074 pattern case already accepted); R2 P1-P4 0.
+  - **Leads for the findings stage (not findings yet, NOT RE-READ):**
+    - (a) a throw from `createActiveTradeLog` at aee:9046 comes after the trade row exists but before aee:9092, so the open returns `{opened:false, TRADE_INSERT_ERROR}` while the rows exist;
+    - (b) the reader judges the `getMoneyHeld` T arm unreachable (guardrail-settings.ts:222-224 wraps every failure) and the aee:9136 throw unreachable as written;
+    - (c) the import items at aee:9509 fire no open-failure counter because `i3.attempted` is still false.
+  - **Letter question for Langston:** `resolveEntryYardstick` (C7.9#1 item 2) returns the typed failure `basis:'read_failed'`, but the caller only warns and lets the entry through (aee:1308-1310). Kept R per the callee row and FORM-E1. It is the same shape as the 8 `_birthPriced` answers made R: a typed refusal whose consumer does not stop.

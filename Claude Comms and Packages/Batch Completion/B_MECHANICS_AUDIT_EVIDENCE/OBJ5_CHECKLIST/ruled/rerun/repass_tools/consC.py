@@ -29,6 +29,9 @@ for line in open(new_f,encoding='utf-8').read().split('\n'):
             n=lset(lands)
             if it['call'].rsplit(':',1)[1] in ('2808','3147') and it['handler']=='catch server/services/signal-orchestrator.ts:3781': exp=(exp-{'S'})|{'P'}
             else: exp|={'P','S'}
+        if it['handler']=='catch server/services/active-execution-engine.ts:9161' and it['call'].startswith('server/services/active-execution-engine.ts:'):
+            # per-item arm (Q3 principle): _openedTradeId is set at aee:9092; a call before it reaches only the R arm, after it only P
+            exp=(exp-{'P','R'})|({'R'} if int(it['call'].rsplit(':',1)[1])<9092 else {'P'})
         if (n-{'T'})!=(exp-{'T'}):
             bad+=1; print('\n##',key,'| callee',kind,'| expect',''.join(sorted(exp)),'got',''.join(sorted(n)),'\n',it['handler'],'\n',lands[:700])
         key=None
