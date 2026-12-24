@@ -61,6 +61,7 @@ import {
   parseXstockSnapshotLifecycleConfig,
   xstockSnapshotLifecycleKeys,
 } from '../server/services/xstock-snapshot-policy.js';
+import { buildLegacySnapshotUpsertSql } from '../server/services/xstock-snapshot-upsert.js';
 
 const { Pool } = pg;
 
@@ -196,20 +197,11 @@ async function upsertLegacySnapshot(
       Number(row.source_bar_count),
     );
   }
+  // B-XSTOCK-BAR-AVAILABILITY Step 9 (#707): the shared legacy statement skips a row that already carries an
+  // availability certificate (the snapshot revision-link guard would refuse the whole statement). A skipped row is
+  // not counted in rowCount.
   const result = await pool.query(
-    `
-    INSERT INTO ${tableName}
-      (symbol, bucket_ts, open, high, low, close, volume, source_bar_count)
-    VALUES ${placeholders.join(',')}
-    ON CONFLICT (symbol, bucket_ts) DO UPDATE SET
-      open             = EXCLUDED.open,
-      high             = EXCLUDED.high,
-      low              = EXCLUDED.low,
-      close            = EXCLUDED.close,
-      volume           = EXCLUDED.volume,
-      source_bar_count = EXCLUDED.source_bar_count,
-      captured_at      = NOW()
-    `,
+    buildLegacySnapshotUpsertSql(tableName, placeholders.join(','), { writesSourceBarCount: true }),
     values,
   );
   return result.rowCount ?? 0;
