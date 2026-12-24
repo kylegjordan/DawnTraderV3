@@ -241,7 +241,7 @@ CARRY PATH_CARDS_C01_FILLED.md C2.8#2 server/services/signal-orchestrator.ts:256
 CARRY PATH_CARDS_C01_FILLED.md C2.8#3 server/services/signal-orchestrator.ts:2872 · slope undefined · server/services/signal-orchestrator.ts:2873 · dbsSlope · PATH 3 of 11 locs gating · file 365 gating lines · 0 name it
 CARRY PATH_CARDS_C01_FILLED.md C2.10#1 server/services/signal-orchestrator.ts:2391 · smaLength not supplied · server/services/signal-orchestrator.ts:2391 · smaLength · PATH 0 of 3 locs gating · file 365 gating lines · 0 name it · all-carry cell E11: condition 2 is the whole evidence
 NOTE carry C2.10#1 'smaLength not supplied': 0 gating locs on the PATH; condition 2 rests on the file-wide read
-CARRY PATH_CARDS_C04_FILLED.md C6.7#1 server/services/active-execution-engine.ts:7647 · estimatedValue nullish · server/services/active-execution-engine.ts:7646 · estimatedValue · PATH 7 of 12 locs gating · file 904 gating lines · 1 name it · all-carry cell E33: condition 2 is the whole evidence
+CARRY PATH_CARDS_C04_FILLED.md C6.7#1 server/services/active-execution-engine.ts:7647 · estimatedValue nullish · server/services/active-execution-engine.ts:7646 · estimatedValue · PATH 7 of 14 locs gating · file 904 gating lines · 1 name it · all-carry cell E33: condition 2 is the whole evidence
 WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:965 · other-object · evidence server/services/fx5-scanner.ts:658
 WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:1298 · downstream-value · evidence server/services/fx5-scanner.ts:1245
 WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:1342 · other-object · evidence server/services/fx5-scanner.ts:1311

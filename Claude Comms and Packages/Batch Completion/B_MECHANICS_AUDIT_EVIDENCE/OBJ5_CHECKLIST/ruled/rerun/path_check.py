@@ -19,6 +19,8 @@ Per card, refuses (exit 1, every failure printed) unless:
   - every fork named in any SHAPE-EXITS cell gets a clause in every read that answers the cells (a shared-fork
     cell is otherwise answered through a fork it shares: Langston 1585686392963596370 overlap; chosen over a
     composite-key rule, which would ask for 70 restated segments where each fork is already answered).
+  - with --pin: a `SINK: contained (terminates at <path:line>: console.x ...)` names a line that holds a console
+    call (Langston 1585691352207986729 R4: the traced form keeps its trace and gets the same mechanical check).
   - with --pin: a `SINK: log (<path:line>)` cites a line whose text holds a console call (Langston 1585683906525528136
     R3 rider 1: the log sink kind is declared, and checked so it cannot become a catch-all).
   - a `hole` never carries `ARM: none:` (W14's shape). A `hole` lettered other than P is listed as a WARN for
@@ -723,6 +725,12 @@ def check(card, name, site=None):
                 n = int(sm.group(0).rsplit(':', 1)[1])
                 if src is not None and not (0 < n <= len(src) and 'console.' in src[n - 1]):
                     errs.append(f'{name} {r}: SINK log line {sm.group(0)} holds no console call')
+        cm = re.match(r'contained \(terminates at ([\w./-]+\.\w+:\d+): console\.', sink)
+        if cm and PIN:
+            _, src = source(cm.group(1))
+            n = int(cm.group(1).rsplit(':', 1)[1])
+            if src is not None and not (0 < n <= len(src) and 'console.' in src[n - 1]):
+                errs.append(f'{name} {r}: SINK contained names a console terminus at {cm.group(1)}, which holds no console call')
         if form != 'unaffected':
             lm = LOC.search(arr)
             if not lm:
