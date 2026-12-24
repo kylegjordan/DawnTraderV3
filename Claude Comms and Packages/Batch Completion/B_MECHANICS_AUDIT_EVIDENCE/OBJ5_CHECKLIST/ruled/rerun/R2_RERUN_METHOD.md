@@ -1,0 +1,38 @@
+# OBJ-5 R2 re-run: method, written before any reader starts
+
+**Why:** class R2 took 4 errors in 20 items across draws 3 and 4 (D18 sink, V01 R6, V06 sink, V10 sink). Under pre-audit §3.2 the class is re-run in full by a method other than the original helper's. **Approved by Langston (`1585459897389293690`, 2026-12-24 00:51Z), "scoped as R1's":** machine join → callee table → handler table → per-item reads under the exception predicate → diff. Every difference is confirmed at the pin, his letter and sink rulings are binding, and the §3.2 check is drawn over all 1,579 items by a reader who is neither re-run reader. Pin `8c8b46bf6ca88ab29d0cc719d508b5a646192ded`.
+
+**The R1 method (`R1_RERUN_METHOD.md`) applies step for step**: the keys, the table forms, the exception predicate E1-E4, the per-item rule and the diff. Only what differs for R2 is written here.
+
+## Step 1: the join (done; `r1_join.py ... R2`)
+`r1_join.py` takes a class argument (default R1). The R2 run uses the same code path, keys and refusal.
+- **Printed by the join: 1,579 of 1,579 joined, 0 unjoined · 154 callees · 91 handlers (73 catch lines, 18 boundary or finally-then-boundary).** Files: `R2_ITEMS.tsv`, `R2_CALLEES.md`, `R2_HANDLERS.md`.
+- **Negative control:** one R2 item removed from a copy of C09 → refuses with `1578 R2 items joined, ruled.json declares 1579` and writes nothing.
+- **Positive control for the edit:** the R1 run with the edited script reproduces `R1_ITEMS.tsv`, `R1_CALLEES.md` and `R1_HANDLERS.md` byte for byte.
+- **Overlap with R1, measured from the two item files:** 90 of the 154 callees and 60 of the 91 handlers also occur in R1. That covers 1,244 R2 items on shared callees and 1,375 on shared handlers.
+
+## Step 2: the callee table (`R2_CALLEES.md`)
+**PROPOSED, for Langston's ruling:** carry the 90 shared callee rows over from `R1_CALLEES_FILLED.md`, and have one fresh reader read only the 64 new ones. The reason: a callee row describes the called function itself (does a throw from it reach the call?), which does not depend on which class the call was listed under. Of those 90 rows, the E1 rows (`no`/`partly`) were confirmed at the pin in `c392eaebc`. The `yes` rows were not confirmed one by one; a wrong `yes` surfaces as a handler-answer difference in the diff. **Fallback if he rules against it:** one fresh reader reads all 154.
+
+## Step 3: the handler table (`R2_HANDLERS.md`, one fresh reader, after step 2)
+**All 91 handlers are read fresh, including the 60 shared with R1.** Whether a handler is an exception (E2 partial effect, E4 landing-path order) depends on which calls are joined to it, and R2 joins different calls. Draw 4 also showed one key giving two answers for one catch inside a single draw (V03/V06, so:3781), so the handler answers are the part of the method that most needs a single fresh reading.
+
+## Binding rulings, on every read and on the diff
+- **The P/S/R letter test and the first-sink rule** (Langston `1585447378729701519`, 2026-12-24 00:01Z), as written in `R1_RERUN_METHOD.md`.
+- **An entry-gate evidence line is a log**, named in R6 and never a sink. **A streak compared against a limit is a decision sink**, named before the alert write that follows it (Langston `1585459897389293690`).
+- **SINK is the first sink in order along the landing path:** a validation gate that comes before a callback is the sink (so:2458 before so:2484, V06). **An insert that happens only under a condition is named with that condition**; if it has been measured, the measurement goes with it (V10).
+- **The E1 answer form is OPEN.** I proposed to Langston (`1585458786787922121`, FORM-E1) that for a callee that catches its own errors, the item's answer is what the returned value does at the call. That is the R1 method's E1 rule. The proposal also asks that a fill which instead described a throw that cannot occur be marked FORM-E1 and not scored. The re-run uses the E1 rule either way; the ruling decides only how those differences are scored.
+- All rulings are written into `OBJ5_CHECKLIST_READER_BRIEF.md` ("Rulings from 2026-12-24"), so every reader receives them through the brief.
+
+## Step 4: the per-item reads and the diff
+As R1: items joined to an EXCEPTION handler, or to an E1 callee, are read one by one by a fresh reader who is not the step 2 or step 3 reader. `r1_diff.py` gains the same class argument, and its R1 output is re-checked byte for byte before the R2 run. **Each difference is confirmed at the pin before any fill line changes.** A cell where both sides are overturned is re-read and re-written whole.
+
+## The re-run's own check, registered now, before any R2 read
+- **Drawn over all 1,579 R2 items, agreements included:** `python -I obj5_draw.py . 202612246 10 <in> <key> --letter Y`, keeping only the R2 section. Seed `202612246` is fresh (draws so far: `20261224`, `202612242`, `202612243`, `202612244`, `202612245`). The draw is made only after the diff is confirmed, so no re-run reader can see which items it picked.
+- **Reader:** one fresh reader who is none of the step 2, 3 or 4 readers and no earlier OBJ-5 reader. It works from the input file and the pin alone, under the brief.
+- **Scored against the corrected R2 column** by the discriminator (`1585437295727607880`), with FORM-NEW as ruled (`1585452964691185827`). A sink or R6 difference confirmed at the code is an ERROR.
+- **Consequence, §3.2 unchanged:** 0 errors, the corrected R2 column stands; 1 error, patch it and widen to 20 with a fresh seed; any further error, re-run again by another method.
+- **Until it lands, the claim is bounded:** the corrected R2 column is single-rule only across the items where the fill and the re-run disagreed and the difference was confirmed. The agreements carry both readers' answers, unconfirmed.
+
+## Scale and order
+One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then step 3 reader (91 handlers), then per-item readers in parts, then the diff, confirmation, the draw and the check reader.

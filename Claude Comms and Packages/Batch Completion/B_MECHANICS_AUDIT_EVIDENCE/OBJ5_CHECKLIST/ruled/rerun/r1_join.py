@@ -1,6 +1,7 @@
 """OBJ-5 R1 re-run, step 1: the mechanical join (method approved by Langston 1585439822535729264, conditions R1-a/b).
 
-Usage: python -I r1_join.py <OBJ5_CHECKLIST dir> <out dir>
+Usage: python -I r1_join.py <OBJ5_CHECKLIST dir> <out dir> [R1|R2]   (class, default R1; R2 added 2026-12-24 for the
+R2 re-run, Langston 1585459897389293690: the same method, the same keys, the class's own items and count)
 
 Every R1 item in the nine chunk inputs gets exactly two keys, derived from the script-printed item text and the
 section's PIN line, never from a reader's judgement:
@@ -42,8 +43,10 @@ def callee(path, text):
 
 def main():
     root, out = Path(sys.argv[1]), Path(sys.argv[2])
+    C = sys.argv[3] if len(sys.argv) > 3 else 'R1'
+    assert C in ('R1', 'R2'), C
     ruled = json.loads((root / 'ruled' / 'ruled.json').read_text(encoding='utf-8'))['rows']
-    expect = sum(len(r.get('R1') or []) for r in ruled)
+    expect = sum(len(r.get(C) or []) for r in ruled)
     rows, bad = [], []
     for ch in [f'C0{i}' for i in range(1, 10)]:
         anc = fn = cls = None
@@ -62,7 +65,7 @@ def main():
             if line.startswith('**'):
                 cls = None
                 continue
-            if cls != 'R1' or not line.startswith('  - ') or line.startswith('  - enumerated:'):
+            if cls != C or not line.startswith('  - ') or line.startswith('  - enumerated:'):
                 continue
             n += 1
             im = ITEM.match(line)
@@ -86,24 +89,24 @@ def main():
             rows.append((ch, anc, n, path, ck, hk))
     for b in bad:
         print('UNJOINED', *b)
-    assert not bad, f'{len(bad)} R1 items unjoined'
-    assert len(rows) == expect, f'{len(rows)} R1 items joined, ruled.json declares {expect}'
+    assert not bad, f'{len(bad)} {C} items unjoined'
+    assert len(rows) == expect, f'{len(rows)} {C} items joined, ruled.json declares {expect}'
     callees = sorted({r[4] for r in rows})
     handlers = sorted({r[5] for r in rows})
     out.mkdir(parents=True, exist_ok=True)
-    (out / 'R1_ITEMS.tsv').write_text(
+    (out / f'{C}_ITEMS.tsv').write_text(
         'chunk\tanchor\titem\tcall\tcallee\thandler\n' + ''.join('\t'.join(map(str, r)) + '\n' for r in rows),
         encoding='utf-8', newline='\n')
     by = lambda k, i: sum(1 for r in rows if r[i] == k)
-    (out / 'R1_CALLEES.md').write_text(
-        f'# R1 callee table · {len(callees)} callees over {len(rows)} items\n\n'
+    (out / f'{C}_CALLEES.md').write_text(
+        f'# {C} callee table · {len(callees)} callees over {len(rows)} items\n\n'
         + ''.join(f'## {c}\nitems: {by(c, 4)}\nREACHES THE CALL: ___\n\n' for c in callees), encoding='utf-8', newline='\n')
-    (out / 'R1_HANDLERS.md').write_text(
-        f'# R1 handler table · {len(handlers)} landing places over {len(rows)} items\n\n'
+    (out / f'{C}_HANDLERS.md').write_text(
+        f'# {C} handler table · {len(handlers)} landing places over {len(rows)} items\n\n'
         + ''.join(f'## {h}\nitems: {by(h, 5)}\nLANDS: ___\nSINK: ___\nR6: ___\nEXCEPTION: ___\n\n' for h in handlers),
         encoding='utf-8', newline='\n')
     nb = sum(1 for h in handlers if not h.startswith('catch'))
-    print(f'R1 items joined {len(rows)} of {expect} · unjoined 0 · callees {len(callees)} · '
+    print(f'{C} items joined {len(rows)} of {expect} · unjoined 0 · callees {len(callees)} · '
           f'handlers {len(handlers)} (catch {len(handlers) - nb}, boundary or finally-then-boundary {nb})')
 
 
