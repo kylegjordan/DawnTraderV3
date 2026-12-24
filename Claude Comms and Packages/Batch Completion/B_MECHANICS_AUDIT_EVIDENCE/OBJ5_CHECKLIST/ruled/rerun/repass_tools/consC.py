@@ -1,0 +1,30 @@
+import sys,re,csv
+new_f,rr=sys.argv[1],sys.argv[2]
+LET=re.compile(r'(?<![\w/.\-])([PSRT]):\s')
+LETW=re.compile(r'letter\s+([PSR])\b')
+def lset(t): return set(LET.findall(t))|set(LETW.findall(t))
+def sections(path, keys):
+    out,cur={},None
+    for line in open(path,encoding='utf-8').read().split('\n'):
+        if line.startswith('## '): cur=line[3:].strip(); out[cur]={}
+        elif cur and ':' in line and line.split(':',1)[0] in keys: out[cur][line.split(':',1)[0]]=line.split(':',1)[1].strip()
+    return out
+cal=sections(rr+'/R1_CALLEES_FILLED.md',{'REACHES THE CALL'}); han=sections(rr+'/R1_HANDLERS_FILLED.md',{'LANDS'})
+items={ (r['chunk'],r['anchor'],int(r['item'])):r for r in csv.DictReader(open(rr+'/R1_ITEMS.tsv',encoding='utf-8'),delimiter='\t')}
+key=None; bad=0; tot=0
+FIX=re.compile(r'(?<![\w/.\-])P: (?=[^|·]*?signal-orchestrator\.ts:3781)')
+for line in open(new_f,encoding='utf-8').read().split('\n'):
+    m=re.match(r'^### (C0\d) (.+) · item (\d+)$',line)
+    if m: key=(m.group(1),m.group(2),int(m.group(3))); continue
+    if key and line.startswith('LANDS:'):
+        tot+=1; it=items[key]; ca=cal[it['callee']]['REACHES THE CALL']; kind=ca.split(':',1)[0].strip()
+        lands=line.split(' · SINK:',1)[0]
+        n=lset(FIX.sub('S: ',lands))
+        if kind=='no': exp=lset(ca.split(':',1)[1])
+        else:
+            exp=lset(FIX.sub('S: ',han[it['handler']]['LANDS'].split(' [re-pass')[0]))
+            if kind=='partly': exp|=lset(ca.split('/',1)[1]) if '/' in ca else set()
+        if (n-{'T'})!=(exp-{'T'}):
+            bad+=1; print('\n##',key,'| callee',kind,'| expect',''.join(sorted(exp)),'got',''.join(sorted(n)),'\n',it['handler'],'\n',lands[:700])
+        key=None
+print('\nitems',tot,'mismatch',bad)
