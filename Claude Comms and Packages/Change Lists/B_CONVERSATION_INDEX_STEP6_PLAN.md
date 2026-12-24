@@ -464,3 +464,63 @@ moves to `mutate_dt_archive_run.py`. This list is exhaustive for the lock mutant
 
 **On the anchor check:** accepted. `ci.yml:324`'s finding path has never been exercised, so a green there is not evidence
 the `:52` relocation was caught. The gate run's kill check is the only evidence for it.
+
+## Proposal r10 (Dec 24) — Langston's review of r9 (1585590799784214590) folded
+
+r1-r9 stand except where this section says otherwise. Every cite below was re-read at the topic before writing.
+
+**BLOCKER-10 — not accepted as stated: the fences grade the tree AFTER C-7, and there the run contract is a 3-tuple.**
+Your reading of today's code is right: `nightly:260` and `precompact_run:284` unpack two, `run_once` passes `ar.run`'s
+2-tuple through (`:241`), its escape arm returns two (`:243`), and the seven fakes return two. But C-7 (r5, confirmed
+as written in your r5 review: *"C-7 was confirmed as written, including the 20 sites"*) changes exactly those sites:
+- `run()` returns `(code, line, capture)`;
+- `:243` becomes `(8, line, None)`;
+- `:260` and `:284` unpack three;
+- `OKRUN`/`BADRUN` (`:110-111`) and the lambdas `:229/238/270/272/284` become 3-tuples;
+- the r4 fence (every `return` in `run()` is a 3-tuple) and the second fence (no 2-element unpack of `run_(`, `ar.run(`
+  or `runner(`) hold that.
+
+So C-16's "fails anything but a 3-tuple" and C-17's `len(r) == 3 and r[2] is None` at `:259` are both statements about
+the post-C-7 tree, where `call(tr.run_once, ...)` (`:256`) returns `(8, line, None)`.
+**What I accept from it:** r8/r9 never said which tree a fence grades. Every fence in this plan now states that it grades
+the tree after all of C-7's edits, and every cite into today's code is labelled `(pre-C-7)`. The run contract is
+**`(int, str, dict | None)`, or raises**. `nightly`'s own return is a separate shape, and no fence names it.
+
+**BLOCKER-11 — accepted: contracts attach to callees, and the wrappers get one.** Your enumeration re-derives: 19
+`runner` occurrences in the four files; `run_once` has no `runner` parameter (`:239`) and is only the default value
+at `:246`/`:274`; the suites call through `night` (`test_dt_archive_trigger.py:114`) and `run_`
+(`test_dt_archive_run.py:50`). The fence, restated:
+- **Contract by callee.** run: `nightly`, `precompact_run`, `night`. machine: `fingerprints`, `run` (in
+  `dt_archive_run.py`), `run_`.
+- **Every `runner` parameter** of those six functions, with its default, must satisfy its function's contract.
+  `run_once` leaves the list; it is graded as a run-contract default value, by its returns (the C-17 assertion).
+- **Every `runner=` keyword** inherits the contract of the function it is passed to, wrapper included: `:169/179/229/260`
+  (to `night`) and `:118/238/270/272/284` are run; `:69/83` (to `run_`) are machine. `:81`'s positional
+  `runner(host, ...)` and `:183`'s positional pass to `fingerprints` are machine.
+- **A `runner` anywhere else**, or a call to a function with no assigned contract, fails.
+- Tests: today's 19 sites classified with zero failures (the positive control that the fence is not red by
+  construction); a planted `runner=` on an unassigned callee fails; a run-contract fake returning a 2-tuple fails.
+
+**BLOCKER-12 — C-18 already adds the closure to that `COPIED`; r10 also makes the absent arm leave `run()`'s result
+intact.** C-18 (r8, accepted) puts the capture members into `mutate_dt_archive_run.py`'s `COPIED` (`:11`), checked
+against the AST closure. So the run-side control run takes the present arm, not the absent one. Your second
+alternative is adopted as well, because it fixes the layering you named as a hypothesis:
+- **`run()` never changes its own code or line for capture.** Absent or unimportable capture gives
+  `(0, "ARCHIVE RUN OK …", {"status": "absent" | "unavailable", "detail": …})` on an otherwise good run.
+- **The trigger owns the exit 10.** It maps any non-ok capture status to C-19's problem line, exit 10 and the state
+  key. C-19's outcomes are unchanged; the layer that produces them is now named.
+- **`capture is None`** still means only that the run failed before capture was reached.
+- **The present arm in the control run reads an empty fixture.** `run()` gains `codex_root=None`, passed through to
+  capture. `run_` passes an empty temporary directory, so the copied closure never reads the real Codex store.
+- Tests in `test_dt_archive_run.py`: absent closure gives code 0, the OK line and `status == "absent"`; an import that
+  raises gives the same with `"unavailable"`; the present arm on the empty root gives code 0, the OK line and zero
+  units. Each gets a mutant: absent changes the code; the status is swapped; the root is ignored.
+- NOT RE-READ: whether any of the 20 C-7 unpack sites asserts on capture's value. They unpack it as `_` today by
+  design.
+
+**C-23 — accepted.** `FAIL_KEY`'s resolve is `dt_archive_trigger.py:233` (`:232` is the bare `try:`); r9's
+BLOCKER-8 text is corrected. MISTAKE trailer on the commit.
+
+**C-24 — accepted.** Receipt check: `dt-review show <sha> <path> > f`, drop one leading line only if it starts
+`OFF-BRANCH:` or `DEGRADED:`, then `sha256sum f`. The hand-run gate prints the hash it writes, so the two can be
+compared by eye.
