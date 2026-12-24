@@ -68,9 +68,12 @@ function locateNextCleanups(boot, readThroughMs, arms, callbacks) {
 // clock. Each callback also carries prevMs (the _idleStart it replaced), monoMs (the in-callback
 // monotonic start) and wallMs (placement only, read at callback ENTRY beside monoMs, never at emit,
 // so body duration cannot enter the series). A missing prevMs is prev-unreadable; a start that does
-// not advance past prevMs is start_not_advanced. Both re-type a case 'early' already catches (dueMs
-// is the accepted previous start + cadence, so start <= prev implies start <= due - cadence); they
-// exist so the F-4 discriminator cannot silently vanish if the instrument stops emitting prev. The
+// not advance past prevMs is start_not_advanced. start_not_advanced re-types a case 'early' already
+// catches (dueMs is the accepted previous start + cadence, so start <= prev implies start <= due -
+// cadence); it exists so the F-4 discriminator cannot silently vanish. prev-unreadable catches a case
+// nothing else catches: an on-time chain with prevMs absent would otherwise be located (Langston
+// F-4, 1585453170165809163). It is checked before early, so an early start with prev absent is
+// labelled prev-unreadable, the instrument fault, not a timer fault (F-2). The
 // per-instance spread of monoMs - startMs is reported and gated by the pre-registered 2 ms ceiling,
 // so an unreadable monoMs refuses. wall - loop is returned as a signed series ordered by loop time
 // (a spike and a persistent step, an NTP step and a pause, differ only in the series); a step larger
@@ -417,9 +420,10 @@ assert.equal(cleanupChain.disposition, 'located');
 assert.equal(cleanupChain.proxySpreadMs, 0);
 assert.equal(cleanupChain.placement.disposition, 'unthresholded — series reported');
 assert.equal(cleanupChain.placement.maxStepMs, 0);
-assert.deepEqual(cleanupChain.placement.series.map(({ kind, offsetMs }) => [kind, offsetMs]), [
-  ['crypto-ohlc', WALL0], ['xstock-ohlc', WALL0], ['xstock-ohlc', WALL0], ['crypto-ohlc', WALL0],
-  ['xstock-ohlc', WALL0], ['crypto-ohlc', WALL0]]);
+// Langston F-3: the loop coordinate is asserted, not just the offsets; it is each run's loop start.
+assert.deepEqual(cleanupChain.placement.series.map(({ kind, loopMs, offsetMs }) => [kind, loopMs, offsetMs]), [
+  ['crypto-ohlc', 600_100, WALL0], ['xstock-ohlc', 600_400, WALL0], ['xstock-ohlc', 1_200_400, WALL0],
+  ['crypto-ohlc', 1_203_100, WALL0], ['xstock-ohlc', 1_800_401, WALL0], ['crypto-ohlc', 1_803_100, WALL0]]);
 // wall is read at entry: body duration alone (ends vary by kind and run) leaves the series flat.
 const longBodies = checkChain(chainCallbacks.map((callback, index) => ({ ...callback, endMs: callback.startMs + 5 + index * 17 })));
 assert.equal(longBodies.placement.offsetSpreadMs, 0);
@@ -442,6 +446,9 @@ assert.equal(atTolerance.disposition, 'located');
 const chainMissingMiddle = checkChain(chainCallbacks.filter(callback => callback.startMs !== 1_203_100));
 const chainEarly = checkChain(chainCallbacks.map(callback => (callback.startMs === 1_803_100
   ? { ...callback, startMs: 1_803_098 } : callback)));
+// Langston F-2: an early start whose prev is absent is labelled prev-unreadable (checked first).
+const chainEarlyPrevUnreadable = checkChain(chainCallbacks.map(callback => (callback.startMs === 1_803_100
+  ? { ...callback, startMs: 1_803_098, prevMs: null } : callback)));
 const chainUnfinished = checkChain(chainCallbacks, 1_803_140);
 const chainDuplicateMid = checkChain([...chainCallbacks,
   { boot: chainBoot, kind: 'xstock-ohlc', generation: 1, startMs: 1_200_400, endMs: 1_200_420, evictions: 0 }]);
@@ -518,6 +525,13 @@ assert.deepEqual(wallPersistent.placement.steps, [0, 120, 0, 0, 0]);
 const wallPause = checkChain(chainCallbacks.map(callback => (callback.startMs >= 1_200_400
   ? { ...callback, wallMs: WALL0 + callback.startMs - 120 } : callback)));
 assert.deepEqual(wallPause.placement.steps, [0, -120, 0, 0, 0]);
+// Langston F-1: the worst step is absolute, so a pause under a declared threshold refuses too.
+const wallPauseRefused = checkChain(chainCallbacks.map(callback => (callback.startMs >= 1_200_400
+  ? { ...callback, wallMs: WALL0 + callback.startMs - 120 } : callback)), 1_803_200, cleanupArms, 1, [],
+  { wallStepThresholdMs: 50 });
+assert.equal(wallPauseRefused.disposition, 'located');
+assert.equal(wallPauseRefused.placement.disposition, 'refused — wall_step');
+assert.equal(wallPauseRefused.placement.maxStepMs, 120);
 assert.equal(wallUnthresholded.placement.disposition, 'unthresholded — series reported');
 assert.equal(wallUnthresholded.placement.offsetSpreadMs, 120);
 const wallPlaced = checkChain(chainCallbacks, 1_803_200, cleanupArms, 1, [], { wallStepThresholdMs: 50 });
@@ -534,7 +548,7 @@ for (const [name, check] of Object.entries({ chainMissingMiddle, chainEarly, cha
   chainFourEarly, chainUndeclaredTolerance, chainNegativeTolerance, chainRestartInRead,
   chainRestartAtCutoff, chainUnreadableRestarts, chainOtherBoot, chainStartNotAdvanced,
   chainProxyOver, chainProxyUnreadable, chainNoAvailability, chainPrevUnreadable, chainEmptyRead,
-  oneRunBothArmed })) {
+  oneRunBothArmed, chainEarlyPrevUnreadable })) {
   assert.equal(check.disposition, 'inconclusive — timer-unlocated', name);
   chainReasons[name] = check.refusals.length ? check.refusals
     : check.missingArms.length ? ['missing-arm'] : check.gaps.map(({ reason }) => reason);
@@ -549,7 +563,7 @@ assert.deepEqual(chainReasons, {
   chainStartNotAdvanced: ['start_not_advanced'], chainProxyOver: ['proxy-spread-over-ceiling'],
   chainProxyUnreadable: ['proxy-unreadable'], chainNoAvailability: ['no-count'],
   chainPrevUnreadable: ['prev-unreadable'], chainEmptyRead: ['no-occurrence', 'no-occurrence'],
-  oneRunBothArmed: ['no-occurrence'],
+  oneRunBothArmed: ['no-occurrence'], chainEarlyPrevUnreadable: ['prev-unreadable'],
 });
 
 // One allowed nominal phase/jitter placement from Coltrane's ruling, on the registered
@@ -575,7 +589,7 @@ console.log(JSON.stringify({
   nextCleanup: { cleanupCoverage, missingCleanupArm, missingZeroEviction, unfinishedCleanup,
     wrongCleanupGeneration, wrongCleanupBoot, earlyCleanup, duplicateCleanup },
   cleanupChain: { cleanupChain, chainEarlyRead, atTolerance, proxyBound, restartAfterRead, fixedPhaseCryptoThird,
-    proxyAtCeiling, wallStep, wallUnthresholded, wallPersistent, wallPause, wallPlaced, wallNegative,
+    proxyAtCeiling, wallStep, wallUnthresholded, wallPersistent, wallPause, wallPauseRefused, wallPlaced, wallNegative,
     wallUnreadable, longBodies, oneRun, chainReasons },
   scanner, missingSettlement, orphans, duplicateTimeout,
   nominalPhaseControl: { feedStartsSeconds, cleanupPhasesSeconds: [173, 76], oneStream, twoStreams },
