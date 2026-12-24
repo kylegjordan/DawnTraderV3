@@ -22,6 +22,11 @@ Per card, refuses (exit 1, every failure printed) unless:
   - with --pin <checkout>: a `not reached` cut cites a line that can leave the path (a test, an exit token or a
     short-circuit), unless the card says it throws - in ARRIVES, ARM, or the PATH fork that cites the line (Langston 1585597293019529228 condition 4: an awaited read leaves
     the path only on a throw). A file name that does not resolve to exactly one pin file is passed, not failed.
+  - with --pin: a `not reached` read whose R6 names a signal cites at least one line inside the body of the branch
+    that reaches its exit - from the diverting test (the first less-indented line above the exit token) to the
+    token (Langston 1585597293019529228 condition 3). WARN, not FAIL: an R6 citing only other files (a called
+    logger), one citing the body of a same-file function the branch calls (cite the call site instead), and one on
+    a throw exit (its signal is the catch, outside the branch).
 """
 import re
 import sys
@@ -66,6 +71,77 @@ def leaves(loc):
             break
         stmt += ' ' + src[j].split('//')[0]
     return bool(LEAVES.search(stmt))
+
+
+def source(loc):
+    """The pin's source lines for a file name (None if it does not resolve to exactly one pin file)."""
+    f = loc.rsplit(':', 1)[0]
+    if not _SRC.get('__index__'):
+        import subprocess
+        _SRC['__index__'] = subprocess.run(['git', '-C', str(PIN), 'ls-files', '*.ts'], capture_output=True, text=True,
+                                           check=True).stdout.split()
+    hits = [PIN / q for q in _SRC['__index__'] if q == f or q.endswith('/' + f)]
+    if len(hits) != 1:
+        return None, None
+    if hits[0] not in _SRC:
+        _SRC[hits[0]] = hits[0].read_text(encoding='utf-8').split('\n')
+    return hits[0], _SRC[hits[0]]
+
+
+def branch_span(loc):
+    """(file, opener, exit) for the block holding the exit token at loc: walk up from it to the first non-blank line
+    indented less, which is the diverting test (or the else/catch) that owns the branch (condition 3)."""
+    f, src = source(loc)
+    if src is None:
+        return None
+    k = int(loc.rsplit(':', 1)[1]) - 1
+    if not 0 <= k < len(src):
+        return None
+    ind = len(src[k]) - len(src[k].lstrip())
+    j = k - 1
+    while j >= 0 and (not src[j].strip() or len(src[j]) - len(src[j].lstrip()) >= ind):
+        j -= 1
+    return f, j + 1, k + 1
+
+
+def r6_in_branch(r6, exit_loc, cut_loc):
+    """Condition 3: a not-reached read's R6 cites a line inside the body of the branch that reaches its exit.
+    Returns 'ok', 'fail' or 'warn' (every cited line is in another file, e.g. a called logger: not checkable)."""
+    span = branch_span(exit_loc)
+    if span is None:
+        return 'warn'
+    f, lo, hi = span
+    cites = LOC.findall(r6) + [exit_loc.rsplit(':', 1)[0] + m for m in re.findall(r'(?<![\w.])(:\d+)', r6)]
+    same, other = [], []
+    for c in cites:
+        cf, _ = source(c)
+        (same if cf == f else other).append(int(c.rsplit(':', 1)[1]))
+    if not same:
+        return 'warn' if other else 'none'
+    if any(lo <= n <= hi for n in same):
+        return 'ok'
+    _, src = source(exit_loc)
+    if re.search(r'\bthrow\b', src[hi - 1]):
+        return 'throw'
+    body = '\n'.join(src[lo - 1:hi])
+    for n in same:
+        name = enclosing_fn(src, n)
+        if name and re.search(r'\b' + re.escape(name) + r'\s*\(', body):
+            return 'callee'
+    return 'fail'
+
+
+FNDEF = re.compile(r'^\s*(?:export\s+)?(?:(?:public|private|protected|static|async|readonly)\s+)*(?:function\s+)?'
+                   r'([A-Za-z_$][\w$]*)\s*\(')
+NOTFN = {'if', 'for', 'while', 'switch', 'catch', 'return', 'await', 'new', 'typeof', 'super', 'try'}
+
+
+def enclosing_fn(src, n):
+    for j in range(min(n, len(src)) - 1, -1, -1):
+        m = FNDEF.match(src[j])
+        if m and m.group(1) not in NOTFN and (src[j].rstrip().endswith('{') or '):' in src[j] or src[j].rstrip().endswith('(')):
+            return m.group(1)
+    return None
 
 
 def throws_stated(loc, arr, arm, path):
@@ -144,6 +220,24 @@ def check(card, name, site=None):
             elif form == 'not reached' and PIN and not leaves(lm.group(0)) and not throws_stated(lm.group(0), arr, arm, path):
                 errs.append(f'{name} {r}: not-reached cut {lm.group(0)} is a line that cannot leave the path (no test, '
                             f'exit token or short-circuit) and ARRIVES does not say it throws')
+        if form == 'not reached' and PIN and lm and not r6.lower().startswith(('n/a', 'nothing', 'none')):
+            cut = norm(lm.group(0))
+            ex = [p for e, p, c, _ in exits if c.startswith('taken') and norm(p) == cut]
+            if not ex:
+                for seg in (path or '').split('|'):
+                    if cut in {norm(x) for x in LOC.findall(seg)}:
+                        ids = re.findall(r'→\s*(E\d+)', seg)
+                        ex += [p for e, p, c, _ in exits if e in ids]
+            verdicts = {r6_in_branch(r6, p, lm.group(0)) for p in ex} if ex else {'warn'}
+            if 'ok' not in verdicts and 'fail' in verdicts:
+                errs.append(f'{name} {r}: R6 {r6[:60]!r} cites no line inside the branch body of its exit '
+                            f'{",".join(ex)} (condition 3)')
+            elif 'ok' not in verdicts and 'callee' in verdicts:
+                WARN.append(f'{name} {r}: R6 cites the body of a function the branch calls, not the call site: {r6[:60]!r}')
+            elif 'ok' not in verdicts and 'throw' in verdicts:
+                WARN.append(f'{name} {r}: exit is a throw; R6 cites a line outside the branch (a catch?): {r6[:60]!r}')
+            elif 'ok' not in verdicts:
+                WARN.append(f'{name} {r}: R6 not checkable at the pin (cross-file or no exit resolved): {r6[:60]!r}')
         if form == 'hole' and not none and not arm.startswith('P'):
             WARN.append(f'{name} {r}: hole lettered {arm[:1]} (P unless the read compares against a roster)')
     return errs

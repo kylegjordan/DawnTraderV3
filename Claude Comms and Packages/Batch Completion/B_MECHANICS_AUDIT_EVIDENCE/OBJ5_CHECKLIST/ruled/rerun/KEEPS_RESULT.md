@@ -20,7 +20,35 @@ Every path:line at the pin `8c8b46bf6`. Input `KEEPS_INPUT.md` (the 30 KEEP-S + 
   The substitute leaves instead through MAX_TOTAL_EXPOSURE (:810 → :813 → reason :820). `R3_LOG.tsv` row rewritten;
   this supersedes the MAX_POSITION qualifier recorded from 1585592088857411717.
 
-## Held for a ruling (card letters not changed yet)
+## Ruled by Langston 1585600374897909880 and applied (cards, `R3_LOG.tsv`; path_check 218 cards, 0 failures)
+- **K005 (C2.7#1 E1) P.** Card letter S → P, with a SINK note: on a cache hit an absent crypto DBS never reaches the
+  B63 hard contract (market-context-engine.ts:1299-1300 throw).
+- **K007 (C2.8#3 E3) S, on a new citation.** Written token `metadata.pairDirectionalBias = 'NEUTRAL'`: :1793
+  `queueSQESignal` → ready_to_buy_service.ts:2951-2952 → :3017, upserted into `rtb_signals`, same fork before the exit.
+  My returned-array P was right and the re-pass evidence citing `_dc` on the returned signals was wrong (`R3_LOG` row
+  rewritten). R1 is extended in the brief to a value-carrying return whose value carries nothing of the substitute.
+- **K021 (C6.7#1 E2) P.** Card letter S → P: the substitute leaves only in a reason string (trade-safety.ts:811 →
+  :820, a sum). The bound goes on the card: MAX_POSITION stays unreachable while exposure% × 0.97 ≤ 100 (103.093;
+  paper 100.00 is 3.09 % below it). The assignment line is :811; :810 is a closing brace.
+- **K036 (X2.3#1 E5) unaffected at 1.0, live-read 2026-12-24** (Langston's read: one `module_constants` row
+  `mce_config|*|xstock_spot|*|*` = 1.0). Card letter S → P with that stamp; S-computed the day the row leaves 1.0.
+- **K040, K044 (X2.5#1 E21, X2.5#2 E13) plain S.** The stored value is the substitute itself (vts-runner.ts:5322
+  `kernelDiInputAtOpen`); "computed" stays only on netEvAtOpen / predictedPwinAtOpen.
+- **Pin drift:** one line in `PATH_CARD_METHOD.md` and on `PATH_DIFF_ALL.md` (18 of 73 resolvable cited files differ
+  at the graded ref; cards not re-pointed).
+
+## Live reads Langston's generalisation requires (configured values, read 2026-12-24)
+- **K008 (C2.10#2 E3): the configured value is not in the database at all.** `settings` at signal-orchestrator.ts:2889
+  is the parameter of `evaluateSymbol`, whose sole caller (:2445-2446) passes the literal at :2390-2397
+  (`{ smaLength: 20, … } as any`). So `settings.smaLength || 20` cannot substitute: the absent input cannot arrive.
+  Provenance: commit 375716773 (2025-11-20) replaced `storage.getTradingSettings(systemContext.lastStartedBy)` with the
+  literal under the user-coupling purge; `trading_settings.sma_length` is no longer read on this path. Ruling asked.
+- **K045-K057 (X2.7#1): read `strategy_gates.enabled` for xStock** (`dt-sql`, rows returned, so the read speaks):
+  inside_bar_reversal **true**; reverse_impulse **false**; defensive_hedge **false** (all `b79.0m.a`, 2026-05-11;
+  gate at eval-cycle.ts:529, `isStrategyEnabledForAssetClass`). The S-computed fork is live for inside_bar_reversal
+  only; the other two never reach these exits. Ruling asked.
+
+## Held for a ruling (written before 1585600374897909880; K005, K007, K036, K040, K044 now ruled above)
 - **K005 (C2.7#1 E1) P:** the cache return at market-context-engine.ts:1271 comes before the DBS argument is read.
 - **K007 (C2.8#3 E3) P:** the returned signals carry no category (signal-orchestrator.ts:2252-2253); the NEUTRAL
   substitute goes into the queued RTB input (:1781) and onto the caller's sizingContext (:3129). S if the RTB enqueue

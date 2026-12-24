@@ -47,5 +47,9 @@ A `not reached` cut must cite a line that can leave the path (a test, an exit to
 ## Still to do on these anchors
 
 - Condition 1: exit-keyed SHAPE cells (one per distinct exit, its member set, union = the named members, printed), over the 65 + the 29 fan-out-only cards.
-- Condition 3: R6 must cite a line inside the branch body before its own exit token - a mechanical check in `path_check.py`.
+- Condition 3: built (section below); its 37 FAIL rows re-derived before any card R6 changes.
 - The 10 `diverges` groups item by item; the 24 NO-FORK anchors get their forks.
+
+## Condition 3 - R6 inside the branch body (`path_check.py --pin` → `PATH_CHECK_PIN.txt`)
+
+A `not reached` read whose R6 names a signal must cite a line between the diverting test (the first less-indented line above the exit token) and the token. Controls on Langston's own cases: `trade-safety.ts:255` gets the span 246-255, so R6 :248 passes and R6 :240 (the generic log before the test) fails; `active-execution-engine.ts:6102` gets 6094-6102, so :6100 passes. Over the 218 cards: **37 FAIL**: C9.4#1 10, C10.12#1 6, X1.2#1 5, C9.4#2 5, C7.9#1 4, C2.12#1 3, C5.4#1 2, N3#1 1, C7.6#1 1. There are also 232 WARN. 55 of them cite the body of a same-file function that the branch calls (the call site should be cited instead), 47 are on a throw exit (the signal is the catch, outside the branch), and 130 can't be checked (the R6 cites only other files, or no exit resolved). The 37 are leads: they are re-derived before any card R6 changes. The bare run without `--pin` still passes, 0 failures.
