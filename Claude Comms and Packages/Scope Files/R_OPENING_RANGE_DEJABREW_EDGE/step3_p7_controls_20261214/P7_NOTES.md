@@ -620,3 +620,33 @@ Forward read, not a guarantee: in today's metadata (`p7a_metadata_20261224.txt`)
 object for the two daily tables is `source-count-matched`: crypto perp 54 of 54, xStock spot 54 of 54. The 177 of 275
 unprovable keys (`P6_RECEIPT.md:55`) are older labels. Each later substitution re-reads the basis per label before it
 is used, and a label that lands unverified changes what the study may claim for its windows.
+
+### 13.2 The route ruling and the route builder (Dec 24)
+
+**Ruling `1585604622846922884`: the substitution is correct and the route is approved.** Langston reproduced the Dec 17
+plan hash on the Dec 17 inputs and the counts 236 / 778 / 1,307 / 12 on the Dec 24 inputs, and confirmed exactly 47
+windows moved, all hot -> count-matched archive, matching `p7a_rerouted_20261224.csv`, with 0 competing and 0 partial
+sources and no changed field on the 391 archive objects. The one-object read stays blocked by the byte cap (§13.1); with
+the substitution it is about 12 times heavier (10 objects, 1.36 GB, largest 211 MB) than the single 17,463,228-byte object.
+
+**Re-pinning keeps the lock.** `p7a_routes.py` no longer carries the metadata digest or the route counts in code. Each run
+states them (`--expect-metadata-sha256`, `--expect-counts hot=N,count-matched-archive=N,unverified-archive=N,unresolved=N`);
+a wrong digest still refuses in `pinned_text`, and counts that differ in any of the four keys refuse. The run receipt
+(`--receipt`) records the stated digest and counts, the plan's SHA-256, the window count and window-set identity (SHA-256
+of the sorted window keys), the unresolved windows by disposition, and with `--previous-plan` plus its digest the moved
+set and its transitions. A previous plan over a different window set refuses. The plan JSON keeps its reviewed shape.
+
+Reproduced from the committed blobs (`rerun2_trades.csv` `dde8ca40...`, both metadata receipts):
+- Dec 17: plan `40e9b3fab8cd4e64c6788727ab75fe90a5d28b629d54613f056449ff3db502cc`, unchanged; 2,333 windows; window set
+  `0fdd59ef93ffc5d69b839667775a46be0d7c56caafe7bbd2843ab06ed55ee55d`; no-source 12, competing 0, partial 0.
+- Dec 24 against Dec 17: plan `cca5ac76f6177fd75d3cbc71f50ed4976bf69c66a7d884fccb2c5ee6ed9f2a54`; the same window set;
+  47 moved, all `hot -> count-matched-archive`, equal to the reviewed CSV row for row (table, bounds, frozen leaf, new label).
+
+Controls: `test_p7a_routes.py` (11 tests, including the byte-for-byte Dec 17 reproduction, every count off by one in both
+directions, malformed count and digest text, a previous plan over other windows, and a wrong previous-plan digest through
+the command line) and `mutate_p7a_routes.py`, 11 of 11 mutants killed. Manifest rows 62 and 63.
+
+**The 47 are marked in the coverage ledger.** `build_coverage(..., route_receipt=...)` takes the route builder's receipt
+for the same plan and sets `route_substituted_from` (for example `hot:<leaf>`) on each moved window's row, `None`
+elsewhere. A receipt for another plan, one without a moved set, a moved window not on its stated new route, or a window
+listed twice refuses. Controls in `test_p7a_coverage.py`; `mutate_p7a_coverage.py`, 6 of 6 killed.

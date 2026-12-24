@@ -133,6 +133,29 @@ class CoverageTest(unittest.TestCase):
         })
         uncertain = next(row for row in rows if row["symbol"] == "UNCERTAIN")
         self.assertEqual(uncertain["route"], route_key(self.archive))
+        self.assertEqual({row["route_substituted_from"] for row in rows}, {None})
+
+    def receipt(self, moved):
+        return {"plan_sha256": hashlib.sha256(self.plan).hexdigest(), "moved": moved}
+
+    def test_route_receipt_marks_only_the_moved_windows(self):
+        w = window("ARCHIVE_EMPTY", "2026-09-18")
+        key = [w["table"], w["symbol"], w["date"], w["win_from"], w["win_to"]]
+        moved = [{"window": key, "from": ["hot", "leaf_old"], "to": ["count-matched-archive", "2026-09-18"]}]
+        rows = build_coverage(self.plan, **self.inputs, route_receipt=self.receipt(moved))
+        marked = {row["symbol"]: row["route_substituted_from"] for row in rows if row["route_substituted_from"]}
+        self.assertEqual(marked, {"ARCHIVE_EMPTY": "hot:leaf_old"})
+
+    def test_route_receipt_must_match_the_plan_and_routes(self):
+        w = window("ARCHIVE_EMPTY", "2026-09-18")
+        key = [w["table"], w["symbol"], w["date"], w["win_from"], w["win_to"]]
+        good = {"window": key, "from": ["hot", "leaf_old"], "to": ["count-matched-archive", "2026-09-18"]}
+        for receipt in (dict(self.receipt([good]), plan_sha256="0" * 64),                     # another plan
+                        {"plan_sha256": hashlib.sha256(self.plan).hexdigest()},             # no moved set
+                        self.receipt([dict(good, to=["unverified-archive", "2026-09-18"])]),  # wrong new route
+                        self.receipt([good, good])):                                        # listed twice
+            with self.subTest(receipt=receipt), self.assertRaises(ValueError):
+                build_coverage(self.plan, **self.inputs, route_receipt=receipt)
 
     def test_refuses_partial_hot_and_mismatched_archive(self):
         self.hot_args["exit_status"] = 1

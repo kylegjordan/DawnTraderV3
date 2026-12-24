@@ -990,6 +990,40 @@
    "batch": "R-OPENING-RANGE-DEJABREW-EDGE",
    "ci": null,
    "target": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p7_controls_20261214/p7a_one_object.py"
+  },
+  {
+   "id": 62,
+   "harness": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p7_controls_20261214/mutate_p7a_routes.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 13,
+   "forms": [
+    {
+     "find": 1
+    }
+   ],
+   "declared": 11,
+   "introduced": "this commit",
+   "batch": "R-OPENING-RANGE-DEJABREW-EDGE",
+   "ci": null,
+   "target": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p7_controls_20261214/p7a_routes.py"
+  },
+  {
+   "id": 63,
+   "harness": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p7_controls_20261214/mutate_p7a_coverage.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 11,
+   "forms": [
+    {
+     "find": 1
+    }
+   ],
+   "declared": 6,
+   "introduced": "this commit",
+   "batch": "R-OPENING-RANGE-DEJABREW-EDGE",
+   "ci": null,
+   "target": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p7_controls_20261214/p7a_coverage.py"
   }
  ],
  "not_harnesses": [
