@@ -491,7 +491,8 @@ export function capturePreFilterReject(args: {
       strategy: args.strategy ?? 'none',
       rejectStage: 'pre_filter',
       // the row's score columns stay null — no score is written at this stage (C-8).
-      gateDecision: { label: args.label, ...(args.gateDetail ?? {}), scanPassId: args.scanPassId },
+      // Both named keys are written AFTER the detail spread, so a detail key cannot overwrite either (row 114 C-11).
+      gateDecision: { ...(args.gateDetail ?? {}), label: args.label, scanPassId: args.scanPassId },
     });
   } catch {
     /* B5a: telemetry must never throw into the scan path (Langston Step-4 (c)). */

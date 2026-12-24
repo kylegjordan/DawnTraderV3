@@ -60,6 +60,8 @@ import {
 import {
   callStrategyDetect,
   registerOpenVtsTrade,
+  mintVtsTradeId,
+  type RegisterOpenVtsTradeInput,
   maybeOpenTwin,
   isIdenticalXstockSetupSuppressed,
   computeFinalScore,
@@ -105,6 +107,7 @@ import { validateStopDistance } from '../../strategies/strategy-helpers.js'; // 
 import { entryWindowRefusalAt } from '../../core/trading/entry-window.js'; // B-ENTRY-GATE (#1224) P3v
 import type { XsQuoteRow } from './vts-xs-instrument.js';
 import { getCachedNumberRequired } from '../../services/module-constants-service.js';
+import type { SignalEvalArchiveInput } from '../../services/data-archive/signal-eval-archiver.js';
 import { buildBarProvenance } from '../../services/data-archive/signal-eval-archiver.js'; // B-NEW-53 shared forming-bar snapshot
 import { buildMacroSnapshot } from './macro-snapshot.js'; // P19-B5b (#94): xStock decision-time macro snapshot
 import { db } from '../../db.js';
@@ -310,6 +313,42 @@ export function makeEmptyXstockCycleCounters(): XstockEvalCycleCounters {
     patternNullReasonAggregate: {},
     byStrategy: {},
   };
+}
+
+/**
+ * B-TRADE-RECORD-JOINABILITY P4(d), xStock leg (row 114; Langston ruled option (b), `1585528182436659261`).
+ * Mints the VTS trade id FIRST (`mintVtsTradeId`, the registrar's own template), writes it on the `admitted` row at
+ * `gate_decision.signalId` (the key the crypto admitted row and the paper stage rows use), then opens the trade under
+ * that same id. So an opened xStock VTS trade's admitted row joins it on `vts_open_trades.id`.
+ *
+ * ORDER KEPT ON PURPOSE: archive, then register. B-NEW-53.2 (`#208`) placed the archive first so that
+ * "admitted-archival stays decoupled from open success" (comment at the call site): every net-EV pass keeps its
+ * `admitted` row, including the ones the registrar then refuses (venue-transition pause, duplicate id, persist
+ * failure: it returns null and writes no other row for them). Option (b) keeps that record; (a) would have dropped it.
+ *
+ * READER RULE, in the migration's own words for `exit_strategy_alternates.parent_open_trade_id`
+ * (`2026-12-24-b-trade-record-joinability.sql`): "A non-NULL value with no matching vts_open_trades row older than
+ * that table's retention is a swept parent, not a broken key." Applied here: an `admitted` row whose `signalId`
+ * matches no `vts_open_trades` row is a REFUSED OPEN when its `captured_at` is younger than that retention (a trade is
+ * swept only after it closed, so no younger parent can be gone), and refused-or-swept, indistinguishable, when older.
+ * Rows written before this batch's deploy carry no `signalId` at all.
+ *
+ * `buildAdmitted` is a thunk so building the row stays inside the try: a throw while building it counts an archive
+ * failure and the open still runs, exactly as before this change.
+ */
+export async function archiveAdmittedThenOpen(
+  xOpenTrade: Omit<RegisterOpenVtsTradeInput, 'id'>,
+  counters: Pick<XstockEvalCycleCounters, 'signalsArchived' | 'archiveFailures'>,
+  archive: (input: SignalEvalArchiveInput) => unknown,
+  buildAdmitted: () => SignalEvalArchiveInput,
+): Promise<string | null> {
+  const signalId = mintVtsTradeId(xOpenTrade.assetClass);
+  try {
+    const admitted = buildAdmitted();
+    archive({ ...admitted, gateDecision: { ...(admitted.gateDecision ?? {}), signalId } });
+    counters.signalsArchived++;
+  } catch { counters.archiveFailures++; /* hot path; counter increment only — no log spam */ }
+  return registerOpenVtsTrade({ ...xOpenTrade, id: signalId });
 }
 
 function mergeCounters(target: Record<string, number>, src: Record<string, number>): void {
@@ -1277,8 +1316,9 @@ export async function evaluateXstockPairForVTS(
           entryLiquidityValue: askDepthUsd >= 0 ? askDepthUsd : undefined,
           entryLiquidityKind: 'depth_usd' as const,
         };
-        try {
-          archiveSignalEval({
+        // Row 114 P4(d) xStock: the helper mints the trade id, writes it on this admitted row (gate_decision.signalId),
+        // then opens under it — archive before register, as B-NEW-53.2 placed it. Reader rule: `archiveAdmittedThenOpen`.
+        const tradeId = await archiveAdmittedThenOpen(xOpenTrade, counters, archiveSignalEval, () => ({
               mode: 'vts', // ITEM-4 step 2 (D1): xstock eval-cycle is VTS-side — carried stamp
             ...archiveCommon,
             rejectStage: 'admitted',
@@ -1359,11 +1399,7 @@ export async function evaluateXstockPairForVTS(
             provenance: _provBase
               ? { ..._provBase, resolvedStopPrice: stopLoss, resolvedTargetPrice: takeProfit }
               : undefined,
-          });
-          counters.signalsArchived++;
-        } catch { counters.archiveFailures++; /* hot path; counter increment only — no log spam */ }
-
-        const tradeId = await registerOpenVtsTrade(xOpenTrade);
+          }));
 
         // B-XSTOCK-CORRELATION-COLLECT (row 105, Kyle KD-14) P-5: RECORD this trade's correlation to the xStock reference
         // (SPY/USD), never apply it — this path has no confidence chain (`chain_modulated_confidence: null` below), so

@@ -3269,11 +3269,12 @@ async function generatePhase10Signal(
         gate: 'admitted',
         accepted: true,
         // B-TRADE-RECORD-JOINABILITY P4d (row 114), CRYPTO: the VTS trade's own id — the same
-        // `tradeId` persisted as vts_open_trades.id (:2565, persisted before this write; a failed
-        // persist aborts the open at :2732, so this key never dangles). Same top-level key the
-        // paper lane's stage rows use, so this row's features and geometry join the VTS trade.
-        // xStock is NOT keyed yet: its id is minted inside the registrar after its archive write
-        // (Langston Step-2 split, `1585400963236364460`), carried as a named open item.
+        // `tradeId` the open record carries (`id: tradeId`, :2565) and `insertOpenTrade` persists as
+        // vts_open_trades.id (:2727) before this write; a failed persist aborts the open
+        // (`return null`, :2736), so this key never dangles. Same top-level key the paper lane's
+        // stage rows use, so this row's features and geometry join the VTS trade. xStock keys its
+        // admitted row too, but BEFORE its open (Langston (b), `1585528182436659261`): see
+        // `archiveAdmittedThenOpen` in the xStock eval cycle for its reader rule.
         signalId: tradeId,
       },
     });
@@ -5242,12 +5243,22 @@ export interface RegisterOpenVtsTradeInput {
 }
 
 /**
+ * B-TRADE-RECORD-JOINABILITY P4(d) (row 114, Langston (b) `1585528182436659261`): the ONE template for a registrar
+ * trade id. The registrar uses it when its caller passes no id, and the xStock eval cycle uses it to mint the id it
+ * writes on its `admitted` row before it opens (two copies of an id format drift apart). Crypto does not use it:
+ * `generatePhase10Signal` does not route through this registrar and mints its own id (:2407).
+ */
+export function mintVtsTradeId(assetClass: string): string {
+  return `vts_${assetClass}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+/**
  * INSERT a new open VTS trade into both persistence + in-memory Map +
  * setup-hash dedupe map. Returns the trade id on success, or null on
  * INSERT failure (caller treats as fatal trade-open and aborts).
  */
 export async function registerOpenVtsTrade(input: RegisterOpenVtsTradeInput): Promise<string | null> {
-  const tradeId = input.id ?? `vts_${input.assetClass}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  const tradeId = input.id ?? mintVtsTradeId(input.assetClass);
   const openedAt = Date.now();
 
   // row 2 increment C: no new xStock VTS trade inside a venue-transition pause (its entry would be priced off the transient

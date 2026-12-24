@@ -57,7 +57,7 @@ describe('P19-B5a — capturePreFilterReject (pre_filter helper)', () => {
   it('emits a pre_filter row with NULL score fields + the gate label', () => {
     capturePreFilterReject({
       mode: 'paper_sim', symbol: 'BTC/USD', exchange: 'kraken', assetClass: 'crypto_spot',
-      source: 'market-scanner', scanPassId: 'pass-1', label: 'low_volume', gateDetail: { observed: 100, threshold: 500, scanPassId: 'spoof' },
+      source: 'market-scanner', scanPassId: 'pass-1', label: 'low_volume', gateDetail: { observed: 100, threshold: 500, scanPassId: 'spoof', label: 'spoof' },
     });
     expect(enqueueSpy).toHaveBeenCalledTimes(1);
     const [table, row] = enqueueSpy.mock.calls[0] as [string, any];
@@ -73,6 +73,7 @@ describe('P19-B5a — capturePreFilterReject (pre_filter helper)', () => {
     expect(row.gate_decision.threshold).toBe(500);
     // B-TRADE-RECORD-JOINABILITY P4(a): the scan pass id is stamped AFTER gateDetail, so a detail key cannot overwrite it.
     expect(row.gate_decision.scanPassId).toBe('pass-1');
+    // Row 114 C-11: the label likewise (the 'spoof' label in gateDetail above must not win).
   });
 
   it('puts the FAMILY name in strategy for family-IMF rows', () => {
