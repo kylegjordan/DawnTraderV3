@@ -122,19 +122,69 @@ describe('parseCsv (psql --csv)', () => {
 
 describe('one build (P1a)', () => {
   const reflog = [
-    '9f1e2d3 HEAD@{2026-12-07 08:39:17 +0000}: reset: moving to bf656884c1a2',
-    'abc1234 HEAD@{2026-12-07 08:39:10 +0000}: pull: Fast-forward',
-    '1234567 HEAD@{2026-12-01 10:00:00 +0000}: reset: moving to aaaaaaa1111',
+    'bf656884c HEAD@{2026-12-07 08:39:17 +0000}: reset: moving to bf656884c1a2',
+    'abc123456 HEAD@{2026-12-07 08:39:10 +0000}: pull: Fast-forward',
+    'aaaaaaa11 HEAD@{2026-12-01 10:00:00 +0000}: reset: moving to aaaaaaa1111',
   ].join('\n');
 
-  it('parses only the deploy resets, with their times', () => {
+  it('every entry that moves HEAD is a build change, newest first, with its time and the full target sha where named', () => {
     const r = parseDeployResets(reflog);
-    expect(r.map((x) => x.sha)).toEqual(['bf656884c1a2', 'aaaaaaa1111']);
+    expect(r.map((x) => x.sha)).toEqual(['bf656884c1a2', 'abc123456', 'aaaaaaa1111']);
     expect(new Date(r[0].atMs).toISOString()).toBe('2026-12-07T08:39:17.000Z');
   });
 
-  it('a reset line whose time is not in the iso shape refuses', () => {
-    expect(() => parseDeployResets('9f1e2d3 HEAD@{3 days ago}: reset: moving to bf656884c')).toThrow(/refusing/);
+  it('a line whose time is not in the iso shape refuses, whatever its kind', () => {
+    expect(() => parseDeployResets('bf656884c HEAD@{3 days ago}: reset: moving to bf656884c')).toThrow(/refusing/);
+    expect(() => parseDeployResets('bf656884c HEAD@{3 days ago}: checkout: moving from a to b')).toThrow(/refusing/);
+    expect(() => parseDeployResets('not a reflog line')).toThrow(/refusing/);
+  });
+
+  // The staging checkout's reflog as read 2026-12-24 03:01Z (excerpt, verbatim): a `reset: moving to HEAD` that left
+  // HEAD where it was, and the 2026-11-24 bundle deploy's two `checkout:` entries that moved it.
+  const staging = [
+    'e3a96a812 HEAD@{2026-11-24 01:57:46 +0000}: checkout: moving from 88c8840c22a34eb02dc09280f2e4404cd704af91 to e3a96a8126f0280a9568bb1823b9210783f0afe0',
+    '88c8840c2 HEAD@{2026-11-24 01:57:44 +0000}: checkout: moving from migration/aws-supabase to 88c8840c22a34eb02dc09280f2e4404cd704af91',
+    'e3a96a812 HEAD@{2026-11-24 00:02:41 +0000}: reset: moving to e3a96a8126f0280a9568bb1823b9210783f0afe0',
+    'e1becf801 HEAD@{2026-11-04 12:13:01 +0000}: reset: moving to e1becf80122864d59bb675a19a376b9591b3b1c1',
+    'd307debe5 HEAD@{2026-11-04 12:12:55 +0000}: reset: moving to HEAD',
+    'd307debe5 HEAD@{2026-10-20 23:12:53 +0000}: reset: moving to d307debe58da0a13bd535f6a5eb2edb13bc9368a',
+  ].join('\n');
+
+  it('a reset that leaves HEAD where it was is not a build change and does not refuse (the 03:01Z refusal)', () => {
+    const r = parseDeployResets(staging);
+    expect(r.map((x) => x.sha)).toEqual([
+      'e3a96a8126f0280a9568bb1823b9210783f0afe0',
+      '88c8840c22a34eb02dc09280f2e4404cd704af91',
+      'e3a96a8126f0280a9568bb1823b9210783f0afe0',
+      'e1becf80122864d59bb675a19a376b9591b3b1c1',
+      'd307debe58da0a13bd535f6a5eb2edb13bc9368a',
+    ]);
+    expect(r.some((x) => x.line.endsWith('moving to HEAD'))).toBe(false);
+  });
+
+  it('a dt-deploy that re-lands the same commit is still a boundary: it restarts the app (2026-11-16, verbatim)', () => {
+    const redeploy = [
+      '8fac86e5e HEAD@{2026-11-16 06:07:56 +0000}: reset: moving to 8fac86e5e33e34415a1ab21f309d3ffaf7275ac7',
+      '8fac86e5e HEAD@{2026-11-16 03:38:34 +0000}: reset: moving to 8fac86e5e33e34415a1ab21f309d3ffaf7275ac7',
+      '84eeb168e HEAD@{2026-11-15 11:05:03 +0000}: reset: moving to 84eeb168ef8656fc9dc5d0e757c0a1afc8776b48',
+    ].join('\n');
+    const r = parseDeployResets(redeploy);
+    expect(r.map((x) => new Date(x.atMs).toISOString())).toEqual(['2026-11-16T06:07:56.000Z', '2026-11-16T03:38:34.000Z', '2026-11-15T11:05:03.000Z']);
+    const d = boundToOneBuild(r, Date.parse('2026-11-16T05:00:00Z'), Date.parse('2026-11-16T09:00:00Z'), 15 * 60_000);
+    expect(d.ok && d.fromMs).toBe(Date.parse('2026-11-16T06:22:56Z'));
+  });
+
+  it('a checkout that moves HEAD cuts the window like a deploy (the 2026-11-24 bundle deploy)', () => {
+    const r = parseDeployResets(staging);
+    const spanning = boundToOneBuild(r, Date.parse('2026-11-24T01:00:00Z'), Date.parse('2026-11-24T03:00:00Z'), 0);
+    expect(spanning.ok).toBe(true);
+    if (spanning.ok) {
+      expect(spanning.buildSha).toBe('e3a96a8126f0280a9568bb1823b9210783f0afe0');
+      expect(spanning.fromMs).toBe(Date.parse('2026-11-24T01:57:46Z'));
+    }
+    const before = boundToOneBuild(r, Date.parse('2026-11-24T01:00:00Z'), Date.parse('2026-11-24T01:57:00Z'), 0);
+    expect(before.ok && before.toMs).toBe(Date.parse('2026-11-24T01:57:00Z'));
+    if (before.ok) expect(before.laterResetLine).toContain('checkout: moving from migration/aws-supabase');
   });
 
   it('bounds the window inside the latest build, after the restart gap', () => {

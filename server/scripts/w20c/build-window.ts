@@ -1,8 +1,14 @@
 /**
  * T-W20C-SCALAR-LEG (row 107) P1a + Langston condition 3 — what bounds the extract window.
  *
- * (1) ONE BUILD. The window never spans a deploy: every `dt-deploy` is a `reset: moving to <sha>` entry in the staging
- *     checkout's reflog (`git -C /home/deploy/dawntrader reflog --date=iso`). `dawntrader-deploy.record` is NOT a
+ * (1) ONE BUILD. The window never spans a change of the checked-out commit. Every `dt-deploy` is a `reset: moving to
+ *     <sha>` entry in the staging checkout's reflog (`git -C /home/deploy/dawntrader reflog --date=iso`;
+ *     `dt-deploy.sh` `git reset --hard "$SHA"`), but not every build change was a `dt-deploy`: the 2026-11-24
+ *     B-XSTOCK-BAR-AVAILABILITY bundle deploy moved HEAD with two `checkout:` entries, and nine
+ *     `reset: moving to HEAD` entries (2026-10-02 .. 11-04) moved nothing. So a boundary is every entry that moves HEAD
+ *     (read from the commit each entry LEAVES HEAD at, the first column) PLUS every reset to a named sha even when it
+ *     re-lands the same commit — a `dt-deploy` restarts the app, and the restart gap exists for that cold start
+ *     (2026-11-16 03:38Z and 06:07Z both re-landed `8fac86e5e`). `dawntrader-deploy.record` is NOT a
  *     history (`dt-deploy.sh` overwrites it), so the reflog is the source. A divergence can then be told apart as
  *     "the code that wrote the row differs from the replay's code" vs "the record cannot be replayed".
  * (2) THE HOT HORIZON, READ TWICE. The runner reads `HOT_HORIZON_SQL` before and after the extract; the run refuses if
@@ -12,29 +18,46 @@
 import { decideEraWithWarmup, parseHorizonRows, type EraDecision } from '../../services/data-archive/hot-horizon';
 
 export interface DeployReset {
+  /** The commit the entry left HEAD at: the full target sha where the entry names one that extends the first column, else the first column. */
   sha: string;
   atMs: number;
   line: string;
 }
 
+/** The commit an entry's message moves HEAD to, when it names a sha (a `dt-deploy` reset, a checkout to a sha). */
+const TARGET_SHA = /(?:: reset: moving to |: checkout: moving from \S+ to )([0-9a-f]{7,40})$/;
+/** A reset to a named sha: the `dt-deploy` form (`git reset --hard "$SHA"`), a restart even when HEAD does not move. */
+const DEPLOY_RESET = /: reset: moving to [0-9a-f]{7,40}$/;
+
 /**
- * Parse `git reflog --date=iso` output into the deploy resets, newest first as git prints them. A line that names a
- * reset but whose time cannot be read REFUSES (a reset we cannot place could sit inside the window).
+ * Parse `git reflog --date=iso` output into the window BOUNDARIES, newest first as git prints them: every entry whose
+ * resulting commit (first column) differs from the next older entry's, and every reset to a named sha (a `dt-deploy`,
+ * which restarts the app even when it re-lands the same commit). An entry that names no sha and leaves HEAD where it
+ * was (the `reset: moving to HEAD` form) is skipped; the oldest entry is the first build. A line that is not
+ * `<sha> <ref>@{<iso time>}: <message>`, or whose time cannot be read, REFUSES: an entry we cannot place could be a
+ * boundary inside the window.
  */
 export function parseDeployResets(reflog: string): DeployReset[] {
-  const out: DeployReset[] = [];
+  const entries: Array<{ head: string; atMs: number; line: string }> = [];
   for (const raw of reflog.split('\n')) {
     const line = raw.trim();
     if (!line) continue;
-    if (!/: reset: moving to /.test(line)) continue;
-    const m = line.match(/^([0-9a-f]{7,40}) \S+@\{(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) ([+-]\d{4})\}: reset: moving to ([0-9a-f]{7,40})\b/);
-    if (!m) throw new Error(`reflog reset line not in the --date=iso shape, refusing: ${line}`);
-    const [, , dt, tz, target] = m;
+    const m = line.match(/^([0-9a-f]{7,40}) \S+@\{(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) ([+-]\d{4})\}: \S/);
+    if (!m) throw new Error(`reflog line not in the --date=iso shape, refusing: ${line}`);
+    const [, head, dt, tz] = m;
     const iso = `${dt.replace(' ', 'T')}${tz.slice(0, 3)}:${tz.slice(3)}`;
     const atMs = Date.parse(iso);
-    if (!Number.isFinite(atMs)) throw new Error(`reflog reset time unreadable, refusing: ${line}`);
-    out.push({ sha: target, atMs, line });
+    if (!Number.isFinite(atMs)) throw new Error(`reflog time unreadable, refusing: ${line}`);
+    entries.push({ head, atMs, line });
   }
+  const sameCommit = (a: string, b: string) => (a.length <= b.length ? b.startsWith(a) : a.startsWith(b));
+  const out: DeployReset[] = [];
+  entries.forEach((e, i) => {
+    const older = entries[i + 1];
+    if (older && sameCommit(e.head, older.head) && !DEPLOY_RESET.test(e.line)) return;
+    const target = e.line.match(TARGET_SHA)?.[1];
+    out.push({ sha: target && sameCommit(e.head, target) ? target : e.head, atMs: e.atMs, line: e.line });
+  });
   return out;
 }
 
