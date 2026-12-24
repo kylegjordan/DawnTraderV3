@@ -39,7 +39,7 @@
 | **`B-FEED-MISMATCH-FIX`** (row `3n.u`) | **STEP 10 of 11 — observation window · ⏸ PAUSED for the sprint start (Kyle 2026-09-30)** | the data: 300 taker closes or 2026-10-10T00:02:43Z, whichever first. How it is read (per side of each boundary, the short-n rule, the reset excluded) is fixed in amendment 4a (`0c8918c5d`), Langston-confirmed. Then the progress report converts to the completion report. |
 | **`B-RTB-REFRESH-INCARNATION`** (sprint row 99b, `#1275`, KD-258) | **STEP 5 of 11 DONE · NEXT STEP: 6 (held)** — run 51361209717 4/4, Langston 1585321531981176853 | first of NEW's deploys after the first staging release; live before row 106 Step 7 and row 100 (`MASTER_PLAN.md` §2 item 6) |
 | **`B-ORCH-BAR-TIME`** (sprint row 99c, `#1274`, KD-260) | **STEP 5 of 11 DONE · NEXT STEP: 6 (held)** — run 51407121512 4/4 | after row 99b is live and verified; live before row 100 (`MASTER_PLAN.md` §2 item 6) |
-| **`T-W20C-SCALAR-LEG`** (sprint row 107) | **STEP 2 of 11** — pre-audit `b24be0df6` with Langston (scope r3 PROCEED `1585379010458947635`) | offline wait-fill, Steps 1-2 only; then row 123 and row 114 Step 1 (PM 2026-12-23) |
+| **`T-W20C-SCALAR-LEG`** (sprint row 107) | **STEP 9 of 11** — r5 build (`15086b442`, `7373cb345`) at Langston's Step 4; window re-registered Dec 13 → Dec 23 (Langston `1585569447538597972`) | Step 4 pass, then PM's slot for the one-day Dec 18 run and the full run; Steps 10-11 after the runs |
 
 ## Checks I hold (alerts)
 

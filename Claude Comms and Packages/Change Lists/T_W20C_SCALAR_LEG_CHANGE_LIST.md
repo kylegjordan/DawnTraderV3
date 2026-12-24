@@ -258,3 +258,21 @@ PM-cleared one call (`1585527691355095115`, reply in PM's cross-session message;
 **Minor folded:** `maxBarRows` joins `RunStamps`; a continuation with a different bar bound refuses naming it. Not changed, per the review: the client's retry-only call-cap check (extract.ts's up-front budget is the gate), the `set_config` 60 s default, judgement calls 1 and 2.
 
 **Checks:** both row-107 files 105/105 (extract 55, harness-lib 50); w20c config 7 pass, 1 skipped; full suite = the 14 known local failures (a loaded run showed 9 more, each passing when run alone); tsc 313 = 313; anchor check 0 findings; db-helper validator pass (dt_sql markers extract.ts 11→12, extract test 5→7). **Hand mutations, all KILLED:** stop-by judged before the gap sleep; growth rule dropped; first-call rule dropped; the old any-burst rule restored; bar bound left out of the stamps.
+
+## STEP 9 — THE WINDOW RE-REGISTERED, BEFORE THE FIRST CALL (2026-12-24; Langston `1585569447538597972`, PM Claude 2026-12-24)
+
+**PREVIOUSLY REGISTERED:** `--from 2026-12-12T00:00:00Z --to 2026-12-23T00:00:00Z` (11 slices, 5 + 3 × 11 = 38 planned calls, 40 with the retry allowance). **NOW:** `--from 2026-12-13T00:00:00Z --to 2026-12-23T00:00:00Z`, 10 slices, 35 calls, `--max-calls 37`. **REASON: archive retention only.** The start needs bars from start − 240 × 15 min = start − 60 h; at the 15-day horizon Dec 12's warm-up (Dec 9T12:00Z) leaves retention at 2026-12-24T12:00:00Z and Dec 13's (Dec 10T12:00Z) at 2026-12-25T12:00:00Z (Langston re-derived both). Nothing may run from 08:00Z to PM's post-release post, so the registered window cannot be served in time. The weekend point is withdrawn as a reason: Dec 13 is a Sunday, as closed as Dec 12, so it distinguishes nothing (Langston).
+
+**What had been read before this entry (narrowed; the earlier "no extract run has started" was wrong — run 2 started):**
+- **Run 1** (03:02Z): refused before any dt-sql call (reflog parse). No database read.
+- **Run 2** (04:14:30Z, the registered Dec 12 → 23 arguments): 3 of 9 calls — `horizon-before` (the hot-table retention horizon, exit 0), `partition-coverage` (the partition catalog, exit 0), `cell-count` cancelled at the 60 s statement limit with **no output kept**. The two completed reads are metadata (table horizon and partition list); neither returns a signal, a count, a sample or an outcome.
+- **Shape reads** (all PM-cleared, none in an extract run): the r2 plan read (`EXPLAIN` + trigger state, no rows); the Dec 18 `EXPLAIN (ANALYZE, BUFFERS)` sizing read of the count statement (plan timing and planner row counts for **Dec 18 only** — 851,446 provenance rows, 397,798 kept, 2 cells); the r3 Dec 18 timed read (timed out at 50 s, no output); the three r4 reads of 06:32-06:44Z — call 1 the catalog's per-day partition size estimates (row estimates and heap bytes) for **Dec 10 → Dec 20, which includes Dec 12**: table sizes, not replay output; call 2 one coverage `EXPLAIN ANALYZE` for Dec 18; call 3 one orphan count for Dec 18.
+- **So no replay output exists over Dec 12** — no count, sample, bar or coverage result for that day has been produced or seen; what was seen for Dec 12 is its partition's size estimate. The only rows ever counted by a query are Dec 18's, inside both windows.
+
+**Deploy floor (Langston, measured on the deploy clone's reflog and `dawntrader-deploy.record`):** last deploy 2026-12-07T08:39:17Z (`bf656884c`), none since; the pre-audit's "window bounded to one deploy interval" holds with room at Dec 13 and at the 7-day floor.
+
+**SLIP RULE (pre-agreed, so a further delay needs no new ruling; Langston's three amendments):**
+1. **Predicate, evaluated at the first call:** `start ≥ ceil_to_UTC_day(T_first_call − 15 d + 60 h)`; end fixed at 2026-12-23T00:00:00Z (KD-262). It slips only when retention forces it.
+2. **The shape follows by formula:** slices = days; calls = 5 + 3 × slices; `--max-calls` = calls + 2. Dec 13 → 10 / 35 / 37 · Dec 14 → 9 / 32 / 34 · Dec 15 → 8 / 29 / 31 · Dec 16 → 7 / 26 / 28.
+3. **The budget is three slips:** Dec 13 → 14 → 15 → 16. **Floor: 7 days (Dec 16 → 23: five full xStock sessions, Wed 16, Thu 17, Fri 18, Mon 21, Tue 22, plus the Dec 19-20 closure).** Dec 17 or later is a new ruling, not a slip.
+Each slip is recorded here, with its predicate reading, before the run's first call.
