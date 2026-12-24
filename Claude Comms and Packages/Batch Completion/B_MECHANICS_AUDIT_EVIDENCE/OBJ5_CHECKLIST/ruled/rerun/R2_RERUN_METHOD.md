@@ -154,3 +154,39 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
     - (3) `_recordPriceSkip`.
     - Separately, the `registerOpenVtsTrade` docblock (vts-runner.ts:5252-5253) says the caller "aborts", but the active dispatch at eval-cycle.ts:1444 fires regardless, by design (:1442-1443). That is a doc correction, not a defect.
   - **Y draw: CLEARED** (seed 202612246, letter Y). It waits only on his answer to the diff method question (1585498630545088513), so that a confirmation pass, if he asks for one, cannot be steered by the drawn ids.
+- **Langston 1585501549549977603 (03:37Z), the diff-method ruling, read at ee72829f9.**
+  - **(1) ACCEPTED with a condition:** the letter dimension is discharged by the full check, not by 536 unit reads. The check proves item-to-row consistency, so it reaches only as far as the rows that are themselves confirmed.
+  - **(2) Condition, the R2-only handler rows.** He counts 25 R2-only handler rows (187 items) inside the differing units: read once, no R1 counterpart, never confirmed at the pin. My heading comparison finds **31** R2-only handler rows over the whole table (204 items), a superset of his 25. All 31 are confirmed.
+  - **(4) Sink/R6.** Confirm the 23 rows behind the 33 sink/R6-only units: 9 are inside the R2-only set, so 14 more rows. The 641 first-sink differences on letter-differing items are NOT confirmed; they are published bounded, in the column's own words (below).
+  - **Confirmation read as run: 45 rows (31 + 14), BLIND.** One fresh reader fills `R2_CONFIRM45.md` from the code at the pin without seeing the existing answers. Each row is then compared with `R2_HANDLERS_FILLED.md` on letter set, first sink and R6, and every difference is read at the pin.
+  - **(3) The 105 `yes` callee rows.** The check cannot see a wrong `yes`: a wrong `yes` makes it expect the handler row the reader was given, so it agrees by construction. Closure: run `outside.py` over each `yes` callee and read by hand only the rows with no await or throw outside a try (the inverse of the test that confirmed the 16 new `no` rows). Script: scratch `yes_outside.py`, committed with its result.
+  - **(5) WITHDRAWN: the 1,343 / 69 split.** It does not reproduce, and I stated no method. Re-run with a stated method (the diff's `letter()` on both sides; "present" means the fill's lead letter is in the re-run's letter set, read with the T arrow): 197 fill had no letter · 951 absent · 264 present (P→S 90, T→R 121, T→P 48, R→P 5). Langston's count from the same file is 197 / 1,059 / 156. The two methods differ in how arms are parsed. **No claim is made about how many of the 1,412 letter differences are substantive rather than presentational.** The letter dimension rests on the full check, not on this split.
+  - **Note:** `r2_handler_align.py:19` drops T by design, so catch active-dispatch.ts:278 was not aligned (R1 `PT`, R2 `P`). This inflates the diff and changes no letter.
+  - **The column's bound, as it will be published:** letters swept by the full check over all 1,061 R2 answers. First sink and R6 confirmed only on the 45 rows read blind. Elsewhere, a single reader's read, unconfirmed: 711 first-sink and 445 R6 differences from the fill. The Y draw stays as registered.
+- **Condition (3) DONE: the 105 `yes` callee rows all stand.** Script: `repass_tools/yes_outside.py`; output: `repass_tools/yes_outside_out.txt`. It resolves each callee's declaration at the pin, runs `outside.py` over it, and lists the await/throw lines outside any try (or inside a catch/finally). It also checks whether a line the answer cites is among those hits. Result: escape 42 · none 5 · unresolved 58 = 105.
+  - **42 with an escape site.** In 36, a line the answer cites is itself a hit (two sources agree). In 5, the hit is a different await outside any try, read at the pin: tcl_watchdog.ts:202, rtb:3124, storage.ts:3369-3375, so:625 (rethrow in the `.then` rejection handler), module-constants-service.ts:235. **1 was a false hit:** rtb:1856 matched "await" inside a trailing comment. Read by hand: promoteSignal's outer try (rtb:1858) has only a finally, so `await storage.getRtbSignalById` at :1859 propagates. `yes` stands.
+  - **5 with no escape site, read by hand, all `yes`:**
+    - dispatchExternalSignal returns the buildSizedSignalForStrategy promise un-awaited (so:607).
+    - evaluateTECExit calls the synchronous resolveTECConstants, which calls resolveTECConfig, which throws `[TEC_CACHE_MISS_FATAL]` (tec-evaluator.ts:280, :252).
+    - closePosition returns withPositionClose, whose try has only a finally (aee:5809; position-close-latch.ts:158-163).
+    - closeOrder calls feePercentFor synchronously (order-placer.ts:153).
+    - checkExplorationAdmit awaits closedExplorationCount outside any try (exploration-lane.ts:189).
+  - **Rows the script could not resolve to one declaration (58), sorted by hand:**
+    - 23 direct `throw <path:line>` rows: a throw statement reaches the call by definition. No read needed.
+    - 25 dynamic `import(...)` rows: a dynamic import rejects when the module fails to load or evaluate, so `yes` holds by the language. No read needed.
+    - 10 rows re-read at the pin (the cited escape line, read at that line):
+      - db.execute: a pg query rejects on a database error (rtb's db is drizzle over the pg Pool, server/db.ts:106-111).
+      - aj19bDiagnostic.logOpen / logClose: `await storage.getActiveOpenPositions(mode)` with no try (aj19b-lifecycle-diagnostic.ts:193, :245), once enabled.
+      - awaited `_openFillPromise`: non-FeeUnpricedError rethrown from the catch (aee:8325-8326).
+      - storage.closePaperXstockTrade: `db.transaction` returned with no catch (storage.ts:3600).
+      - storage.consumeSignalBySymbol: awaited update with no try (storage.ts:1717).
+      - storage.deleteClosedTrade: awaited delete with no try (storage.ts:4518).
+      - Promise.race (fx5): rejects when a raced promise rejects first.
+      - ohlcCache.getOHLCData (fx5, so): `await this.krakenService.getOHLCData(...)` with no try (ohlc-cache.ts:91, :103).
+    - All 10 confirmed `yes`.
+  - **`outside.py`'s limits, measured on these rows:**
+    - (a) A try with only a finally counts as protected, so an escape through it is missed (rtb:1858, position-close-latch).
+    - (b) A parameter list with an inline object type breaks body detection, and the script prints nothing (exploration-lane.ts:165).
+    - (c) It sees only the `await` and `throw` keywords, so it misses a returned rejecting promise and a synchronous call into a throwing function.
+    - (d) It matches the raw line, so a word in a trailing comment can make a FALSE hit. This is the direction that could confirm a wrong `yes`: it happened once in 42 and was caught by the citation cross-check.
+    - (a)-(c) can only send a row to a hand read; (d) is why the cross-check exists.
