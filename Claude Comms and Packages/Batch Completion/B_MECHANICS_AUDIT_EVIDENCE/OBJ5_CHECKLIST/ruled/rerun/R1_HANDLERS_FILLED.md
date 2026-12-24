@@ -366,10 +366,11 @@ EXCEPTION: no
 
 ## catch server/services/signal-orchestrator.ts:1424
 items: 16
-LANDS: R: warns and falls through with no exploration admit, so the SQE reject stands (server/services/signal-orchestrator.ts:1424-1429)
+LANDS: P: the lane throw writes nothing; _exploAdmit stays at its null initialiser (server/services/signal-orchestrator.ts:1407; it is written only on d.admit at :1418), and the consumer's presence test !_exploAdmit at :1429 takes the reject branch that !sqeResult.passed already entailed before the try (server/services/signal-orchestrator.ts:1408, :1424-1429)
 SINK: decision server/services/signal-orchestrator.ts:1429
-R6: log (server/services/signal-orchestrator.ts:1425, server/services/signal-orchestrator.ts:1430)
+R6: log (server/services/signal-orchestrator.ts:1425 the lane-error warn; server/services/signal-orchestrator.ts:1430 the ordinary SQE reject line)
 EXCEPTION: no
+RE-READ: 2026-12-24 by CC-A at the pin, row re-written whole (not patched), on Langston 1585447378729701519 Q1-C: both the fill (S) and the first re-run row (R) lettered this wrong.
 
 ## catch server/services/signal-orchestrator.ts:1542
 items: 16
