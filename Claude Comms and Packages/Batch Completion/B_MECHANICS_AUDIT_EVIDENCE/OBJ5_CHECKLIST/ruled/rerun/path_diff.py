@@ -108,7 +108,7 @@ def main():
     if not partial and done != chunks:
         sys.exit(f'REFUSED: filled cards missing for {sorted(set(chunks) - set(done))} (use --partial)')
     diffs, n, bad, conv, conv_r6, conv_c = [], {'exit': 0, 'read': 0}, [], [], [], []
-    cexits, nr_rows = {}, []
+    cexits, nr_rows, cpath = {}, [], {}
     for ch in done:
         fill, anc, cls, pos = {}, None, None, 0
         for line in (root / 'ruled' / 'fill' / f'{ch}_FILLED.md').read_text(encoding='utf-8').split('\n'):
@@ -133,6 +133,8 @@ def main():
                 anc = line[3:].strip()
                 near = LOC.search(anc).group(1)
                 continue
+            if line.startswith('PATH: ') and anc:
+                cpath[(ch, anc)] = line[len('PATH: '):]
             cm, rm = CARD_EX.match(line), CARD_RD.match(line)
             if not (cm or rm) or not anc:
                 continue
@@ -178,7 +180,7 @@ def main():
                 cl, fl = read_letter(arm), read_letter(f[1])
                 if arrives.strip().startswith('not reached'):
                     rp = resolve(LOC.search(loc).group(1), near) if LOC.search(loc) else None
-                    nr_rows.append({'chunk': ch, 'anchor': anc, 'id': rid, 'loc': loc,
+                    nr_rows.append({'chunk': ch, 'anchor': anc, 'id': rid, 'loc': loc, 'path': cpath.get((ch, anc), ''),
                                     'readkey': list((rp, enclosing(rp, int(LOC.search(loc).group(2))))) if rp else None,
                                     'fill': {'arm': f[1], 'sink': f[2], 'r6': f[3], 'letter': fl,
                                              'sinkkey': list(sinkkey(f[2], near)), 'r6k': sorted(r6kinds(f[3]))},
