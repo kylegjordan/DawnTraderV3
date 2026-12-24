@@ -98,6 +98,9 @@ interface AuditMeta {
   prewarmError?: string;
   prewarmSymbolErrors?: number;
   prewarmTotalUpserts?: number;
+  // B-XSTOCK-BAR-AVAILABILITY Step 9 (#707, Langston carry (b)): legacy prewarm buckets skipped over certified rows.
+  // Persisted so a collision at the P8 cutover outlives log rotation.
+  prewarmSkippedCertified?: number;
   notes?: string;
   // B-NEW-36 poll-reconcile (2026-05-31): trigger_source distinguishes
   // node-cron-invoked vs poll-tick-invoked vs boot-init-invoked fires in audit
@@ -142,6 +145,7 @@ async function runPrewarmWithCircuitBreaker(opts: { lookbackDays: number; tag: s
   status: 'success' | 'error';
   symbolErrors: number;
   totalUpserts: number;
+  skippedCertified?: number;
   errorMessage?: string;
 }> {
   try {
@@ -155,6 +159,7 @@ async function runPrewarmWithCircuitBreaker(opts: { lookbackDays: number; tag: s
       status: 'success',
       symbolErrors: result.symbolErrors,
       totalUpserts: result.totalUpserts,
+      skippedCertified: result.skippedCertified,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -378,6 +383,7 @@ class SessionLifecycleController {
       meta.prewarmStatus = prewarm.status;
       meta.prewarmSymbolErrors = prewarm.symbolErrors;
       meta.prewarmTotalUpserts = prewarm.totalUpserts;
+      if (prewarm.skippedCertified !== undefined) meta.prewarmSkippedCertified = prewarm.skippedCertified;
       if (prewarm.errorMessage) meta.prewarmError = prewarm.errorMessage;
       if (prewarm.status === 'error') {
         overallStatus = 'error';
@@ -431,6 +437,7 @@ class SessionLifecycleController {
       meta.prewarmStatus = prewarm.status;
       meta.prewarmSymbolErrors = prewarm.symbolErrors;
       meta.prewarmTotalUpserts = prewarm.totalUpserts;
+      if (prewarm.skippedCertified !== undefined) meta.prewarmSkippedCertified = prewarm.skippedCertified;
       if (prewarm.errorMessage) meta.prewarmError = prewarm.errorMessage;
       if (prewarm.status === 'error') {
         overallStatus = 'error';

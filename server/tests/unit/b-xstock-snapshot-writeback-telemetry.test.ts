@@ -61,6 +61,7 @@ describe('B-XSTOCK-BAR-AVAILABILITY live write-back telemetry', () => {
     const stats = xstockOhlcCache.getStats();
     expect(stats.snapshotWriteBackCount).toBe(1);
     expect(stats.snapshotWriteBackSkipped).toBe(2);
+    expect(stats.snapshotWriteBackUnknown).toBe(0);
   });
 
   it('control: with nothing skipped, written equals attempted and the skip counter stays at zero', async () => {
@@ -69,17 +70,20 @@ describe('B-XSTOCK-BAR-AVAILABILITY live write-back telemetry', () => {
     const stats = xstockOhlcCache.getStats();
     expect(stats.snapshotWriteBackCount).toBe(3);
     expect(stats.snapshotWriteBackSkipped).toBe(0);
+    expect(stats.snapshotWriteBackUnknown).toBe(0);
   });
 
   it.each([
     ['missing', { rows: [] }],
     ['null', { rowCount: null, rows: [] }],
     ['larger than attempted', { rowCount: 4, rows: [] }],
-  ])('a %s row count is logged as unknown and counts nothing', async (_label, result) => {
+  ])('a %s row count is logged as unknown, counts no rows, and counts one unknown statement', async (_label, result) => {
     const line = await runWriteBack(result);
     expect(line).toContain('rows_attempted=3 rows_written=unknown rows_skipped_certified=unknown');
     const stats = xstockOhlcCache.getStats();
     expect(stats.snapshotWriteBackCount).toBe(0);
     expect(stats.snapshotWriteBackSkipped).toBe(0);
+    // The skip zero above is byte-identical to the clean control; this field is what tells them apart.
+    expect(stats.snapshotWriteBackUnknown).toBe(1);
   });
 });

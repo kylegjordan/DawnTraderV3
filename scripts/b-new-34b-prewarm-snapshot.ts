@@ -204,6 +204,10 @@ async function upsertLegacySnapshot(
     buildLegacySnapshotUpsertSql(tableName, placeholders.join(','), { writesSourceBarCount: true }),
     values,
   );
+  // `?? 0` is safe on THIS leg and must not be copied to the drizzle write-back in xstock-ohlc-cache.ts: pg's
+  // Pool.query reports rowCount for an INSERT ... ON CONFLICT, and the real-PostgreSQL collision test
+  // (b-xstock-snapshot-upsert-collision-db.test.ts) asserts rowCount 1 and 0 on this exact statement. A null here
+  // would read as a full skip, which is why the write-back leg treats a missing count as unknown instead.
   return result.rowCount ?? 0;
 }
 
