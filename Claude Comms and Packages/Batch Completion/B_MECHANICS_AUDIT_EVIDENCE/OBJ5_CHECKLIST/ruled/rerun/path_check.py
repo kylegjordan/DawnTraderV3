@@ -55,7 +55,7 @@ def norm(loc):
 PIN = None
 _SRC = {}
 UNRESOLVED = set()
-CALL = re.compile(r'\bawait\b|\bnew\s+[A-Za-z_$]|(?<![\w$])(?!(?:if|for|while|switch|catch|return|typeof)\b)[A-Za-z_$][\w$.]*\s*\(')
+CALL = re.compile(r'\bawait\b|\bnew\s+[A-Za-z_$]|(?<![\w$])(?!(?:if|for|while|switch|catch|return|typeof)\b)[A-Za-z_$][\w$.]*\s*(?:<[\w$.,\s\[\]|<>]*>\s*)?\(')  # a generic call f<T>( counts
 UNL = re.compile(r'\b(returns?|returned|continues?|throws?|thrown|breaks?|exits?)\s+(?:(?:early|earlier|first|instead|already|null|false|undefined|out)\s+)?(?:at|from)\s+([\w./-]+\.\w+:\d+)')
 LEAVES = re.compile(r'\b(if|else|return|continue|break|throw|catch|case|default|while|for|switch)\b|\?|&&|\|\|')
 
@@ -356,7 +356,7 @@ def throws_stated(loc, arr, arm, path):
 #   call-throw      the cited statement is a call the card says throws, and the callee resolves at the pin to a body
 #                   that holds a throw (R2: resolved once per callee in CALLEE_THROWS); an unresolved callee is a
 #                   HYPOTHESIS, counted and warned, never a cut
-#   same-line       the cited line is the read's own line and short-circuits (?, &&, ||, ??) (R3: its own sub-form)
+#   same-line       the cited line is the read's own line and short-circuits (?, &&, ||, ??) (R3: its own sub-form); a one-line `if (c) read();` on that line counts too
 #   off-path        the cited line is the read's own line and sits in a function other than the card's (the card's
 #                   path never enters it; a class field initialiser or another method) - not in the taxonomy yet
 #   other-function  the read sits in a function other than the cut's: whether the cut stops the call that reaches
@@ -604,6 +604,8 @@ def nr_mech(cut, readloc, said_throw, card_fn=None):
     stmt = STRIP_LIT.sub(' ', stmt_at(cut))
     if r is not None and r == k and re.search(r'\?|&&|\|\|', stmt):
         return 'same-line', ''
+    if r is not None and r == k and _oneline_arm(line) is not None and re.match(r'\s*(?:\}\s*)?(?:else\s+)?if\b', line):
+        return 'same-line', ''  # `if (c) read();` on the read's own line: the test skips the read, as `c && read()` does
     if r is not None and r == k and card_fn and enclosing_fn(src, k + 1) != card_fn:
         return 'off-path', ''  # the read's own line, in a function the card's path does not enter
     cm = re.search(r'\bcatch\b\s*(?:\([^)]*\))?\s*(\{.*)$', STRIP_LIT.sub(' ', line.split('//')[0]))

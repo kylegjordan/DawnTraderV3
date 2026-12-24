@@ -1,5 +1,5 @@
-PATH_CHECK RUN pc66, 2026-12-24, pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded. Re-derive: git archive 8c8b46bf6 | tar -x -C <dir>; then from this folder: python3 path_check.py --pin <dir> --shape-scope SHAPE_SCOPE.tsv PATH_CARDS_C0*_FILLED.md
-Before: pc57 218/1666/0 under leaves(). Census 1,439 vs per-cell not-reached 1,648: RECONCILE_1439_1648.py (1,439 in both + 130 converge-block + 77 labelled rows + 2 multi-fork keys).
+PATH_CHECK RUN pc68, 2026-12-24, pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded. Re-derive: git archive 8c8b46bf6 | tar -x -C <dir>; then from this folder: python3 path_check.py --pin <dir> --shape-scope SHAPE_SCOPE.tsv PATH_CARDS_C0*_FILLED.md
+Before: pc57 218/1666/0 under leaves(); pc66 56 at df3ea96bf. Census 1,439 vs per-cell not-reached 1,648: RECONCILE_1439_1648.py (1,439 in both + 130 converge-block + 77 labelled rows + 2 multi-fork keys).
 FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A4: per-cell F4 hole cites server/services/fx5-scanner.ts:1520, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A5: per-cell F4 hole cites server/services/fx5-scanner.ts:1522, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C01_FILLED.md C2.8#3 server/services/signal-orchestrator.ts:2872 A2: per-cell F4 raw absence cites signal-orchestrator.ts:3112, not on the PATH, the site, or a taken exit
@@ -27,54 +27,32 @@ FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:312
 FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A37: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A38: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C02_FILLED.md C3.2#1 server/services/signal-orchestrator.ts:669 A2: per-cell F4 typed negative cites crypto-birth-levels.ts:154, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C3.2#1 server/services/signal-orchestrator.ts:669 A5: per-cell F19 not-reached cut: signal-orchestrator.ts:846 heads a construct that neither contains the read nor ends its arm in a terminator
-FAIL PATH_CARDS_C03_FILLED.md C4.5#2 server/core/filters/signal_quality_evaluator.ts:203 A2: per-cell F3 not-reached cut: the throw at signal_quality_evaluator.ts:205 is caught at :206 and control reaches the read
-FAIL PATH_CARDS_C03_FILLED.md C4.5#2 server/core/filters/signal_quality_evaluator.ts:203 A2: per-cell F5 not-reached cut: the throw at signal_quality_evaluator.ts:205 is caught at :206 and control reaches the read
-FAIL PATH_CARDS_C03_FILLED.md C4.5#2 server/core/filters/signal_quality_evaluator.ts:203 A2: per-cell F4 not-reached cut: the throw at signal_quality_evaluator.ts:205 is caught at :206 and control reaches the read
-FAIL PATH_CARDS_C03_FILLED.md C5.3#1 server/core/rtb/ready_to_buy_service.ts:1185 A4: not-reached cut: server/core/rtb/ready_to_buy_service.ts:1209 heads a construct that neither contains the read nor ends its arm in a terminator
-FAIL PATH_CARDS_C03_FILLED.md C5.3#1 server/core/rtb/ready_to_buy_service.ts:1185 A4: per-cell converged not-reached cut: ready_to_buy_service.ts:1209 heads a construct that neither contains the read nor ends its arm in a terminator
 FAIL PATH_CARDS_C04_FILLED.md C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891 A2: per-cell F5 raw absence cites ready_to_buy_service.ts:1905, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C04_FILLED.md C7.2#1 server/core/calculations/expectancy.ts:557 A20: per-cell F3 substituted value cites expectancy.ts:559, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C04_FILLED.md C7.2#1 server/core/calculations/expectancy.ts:557 A21: per-cell F3 substituted value cites expectancy.ts:562, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C06_FILLED.md X2.1#1 server/services/market-context-engine.ts:1311 A5: per-cell F1 substituted value cites market-context-engine.ts:1319, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C06_FILLED.md X2.1#1 server/services/market-context-engine.ts:1311 A5: per-cell F2 substituted value cites market-context-engine.ts:1319, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C07_FILLED.md X2.3#1 server/services/market-context-engine.ts:1351 A1: per-cell F1 not-reached cut: market-context-engine.ts:1351 is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit
-FAIL PATH_CARDS_C07_FILLED.md X2.3#1 server/services/market-context-engine.ts:1351 A2: per-cell F1 not-reached cut: market-context-engine.ts:1351 is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit
-FAIL PATH_CARDS_C07_FILLED.md X2.3#1 server/services/market-context-engine.ts:1351 A3: per-cell F1 not-reached cut: market-context-engine.ts:1351 is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit
-FAIL PATH_CARDS_C07_FILLED.md X2.5#1 server/asset_classes/xstock_spot/eval-cycle.ts:438 A2: per-cell F13 not-reached cut: eval-cycle.ts:1051 heads a construct that neither contains the read nor ends its arm in a terminator
 FAIL PATH_CARDS_C07_FILLED.md X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577 A1: per-cell F18 typed negative cites eval-cycle.ts:591, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A16: per-cell F5 not-reached cut: active-dispatch.ts:277 is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit
-FAIL PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A17: per-cell F5 not-reached cut: active-dispatch.ts:277 is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit
 FAIL PATH_CARDS_C08_FILLED.md X4.8#1 server/services/active-execution-engine.ts:3635 A6: per-cell F2 hole cites active-execution-engine.ts:3779, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C08_FILLED.md X4.8#1 server/services/active-execution-engine.ts:3635 A6: per-cell F3 hole cites active-execution-engine.ts:3788, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C08_FILLED.md X4.8#1 server/services/active-execution-engine.ts:3635 A6: per-cell F4 hole cites active-execution-engine.ts:3881, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A1: per-cell F12 not-reached cut: server/services/fx5-scanner.ts:782 is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A2: per-cell F12 not-reached cut: server/services/fx5-scanner.ts:782 is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A3: per-cell F12 not-reached cut: server/services/fx5-scanner.ts:782 is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A4: per-cell F12 not-reached cut: server/services/fx5-scanner.ts:782 is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A5: per-cell F12 not-reached cut: server/services/fx5-scanner.ts:782 is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A6: per-cell F12 not-reached cut: server/services/fx5-scanner.ts:782 is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A7: per-cell F12 not-reached cut: server/services/fx5-scanner.ts:782 is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A8: per-cell F12 not-reached cut: server/services/fx5-scanner.ts:782 is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit
-MECH ARRIVES FAIL: 1
 MECH ARRIVES call-throw: 13
 MECH ARRIVES guard-arm: 152
 MECH ARRIVES not-entered: 59
 MECH ARRIVES other-function: 353
-MECH ARRIVES same-line: 8
+MECH ARRIVES same-line: 9
 MECH ARRIVES terminator: 374
-MECH call-throw HYPOTHESIS (callee does not resolve to a throw at the pin): 85
+MECH call-throw HYPOTHESIS (callee does not resolve to a throw at the pin): 93
 MECH cell clauses: 2757
 MECH cell converge marker (the cells share the next clause): 143
 MECH cell dropped: no form: 17
 MECH cell hole: 87
-MECH cell not reached FAIL: 16
-MECH cell not reached call-throw: 72
-MECH cell not reached guard-arm: 307
-MECH cell not reached not-entered: 222
+MECH cell not reached call-throw: 80
+MECH cell not reached guard-arm: 304
+MECH cell not reached not-entered: 228
 MECH cell not reached off-path: 50
 MECH cell not reached other-function: 567
-MECH cell not reached same-line: 15
+MECH cell not reached same-line: 20
 MECH cell not reached terminator: 399
 MECH cell raw absence: 135
 MECH cell substituted value: 146
@@ -87,7 +65,7 @@ MECH other-function, clause states a throw (a caller catch could take it: carrie
 MECH other-function, no throw stated: 580
 MECH callees resolved: 0 of 8
 NOT-REACHED CLAUSES 2608: checked lexically at the pin 1638 · listed, NOT checked: other-function 920 (340 state a throw a caller catch could take), off-path 50 · the failure count below is of the checked set and the membership checks, not of a full pass (Langston 1585716670234759249)
-cards 218 · exits 1666 (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures 56
+cards 218 · exits 1666 (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures 36
 --- OTHERFN (cut and read in different functions; call-graph claims, not checked lexically; THROW-STATED = the load-carrying subset)
 OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3332 THROW-STATED
 OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3334 THROW-STATED
