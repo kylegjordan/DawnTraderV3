@@ -113,13 +113,26 @@ def guard_ok(loc, member=''):
     if not (re.search(r'\bthrow', member) and re.search(r'\bawait\b', st)):
         return False
     # Langston 1585639065028399186 R1 closure: an await inside a catch body (a notify or log of the error) is not the
-    # rejecting call, so the throw clause FAILS when the nearest enclosing opener above the cited line is a catch.
-    span = branch_span(loc)
-    if span is None:
-        return False
-    f, opener, _ = span
+    # rejecting call, so the throw clause FAILS when any enclosing opener above the cited line is a catch. Langston
+    # 1585644929391267973: the WHOLE opener chain, not the nearest (active-execution-engine.ts:2568 sits in a try that
+    # sits in a catch), and an optional catch binding (`} catch {`) counts.
     _, src = source(loc)
-    return not re.search(r'\bcatch\s*\(', src[opener - 1]) if 0 < opener <= len(src) else False
+    k = int(loc.rsplit(':', 1)[1]) - 1
+    if src is None or not 0 <= k < len(src):
+        return False
+    ind = len(src[k]) - len(src[k].lstrip())
+    for j in range(k - 1, -1, -1):
+        line = src[j]
+        if not line.strip():
+            continue
+        lind = len(line) - len(line.lstrip())
+        if lind < ind:
+            if re.search(r'\bcatch\s*[({]', STRIP_LIT.sub(' ', line.split('//')[0])):
+                return False
+            ind = lind
+            if ind == 0:
+                break
+    return True
 
 
 def source(loc):
@@ -345,6 +358,14 @@ SHAPE_CELL = re.compile(r'^(E\d+)\s*\(([^)]*)\)\s*\[([^\]]*)\](?:\s*\{([^}]*)\})
 
 
 CARRIES = []
+WIDE = []
+CARRY_WIDE = {}
+_cw = Path(__file__).with_name('CARRY_WIDE.tsv')
+if _cw.exists():
+    for _l in _cw.read_text(encoding='utf-8').splitlines():
+        if _l.strip() and not _l.startswith('#'):
+            _f = _l.split('\t')
+            CARRY_WIDE[(_f[0], _f[1], _f[2])] = (_f[3], _f[4])
 
 
 def carry(card, name, member, loc, field, errs):
@@ -371,10 +392,31 @@ def carry(card, name, member, loc, field, errs):
         else:
             cur = x.rsplit(':', 1)[0]
         plocs.append(x)
-    hits = [x for x in dict.fromkeys(plocs) if gates(x) and any(word(t, STRIP_LIT.sub(' ', stmt_at(x))) for t in toks)]
-    if hits:
-        errs.append(f'{name}: SHAPE-EXITS carry {member!r} ({field}) but the PATH gates on it at {hits} (R2 condition 2)')
-    CARRIES.append((name, member, loc, field, [], len(set(plocs)), len(hits)))
+    # Langston 1585644929391267973: (a) the denominator is the gates()-passing subset, printed as G of N; (b) the
+    # population widens to every gates()-passing line in the site's own file, so an empty PATH subset is not a vacuous 0.
+    names = lambda x: any(word(t, STRIP_LIT.sub(' ', stmt_at(x))) for t in toks)
+    pd = list(dict.fromkeys(plocs))
+    pg = [x for x in pd if gates(x)]
+    _, csrc = source(name.split(' ')[2])
+    fg = [f'{card_file}:{i + 1}' for i in range(len(csrc or [])) if gates(f'{card_file}:{i + 1}')]
+    phits = [x for x in pg if names(x)]
+    if phits:
+        errs.append(f'{name}: SHAPE-EXITS carry {member!r} ({field}) but the PATH gates on it at {phits} (R2 condition 2)')
+    # A file-wide hit matches by NAME, so it may be another object; each one needs a hand disposition in CARRY_WIDE.tsv.
+    cid = name.split(' ')[1]
+    whits = [x for x in fg if names(x) and x not in phits]
+    for x in whits:
+        row = CARRY_WIDE.get((cid, member, x))
+        if row is None:
+            errs.append(f'{name}: SHAPE-EXITS carry {member!r} ({field}): a gate names it at {x} and CARRY_WIDE.tsv has no disposition for it (R2(b))')
+        elif row[0] not in ('other-object', 'downstream-value', 'log-only') or source(row[1])[1] is None:
+            errs.append(f'{name}: CARRY_WIDE.tsv row for {x} has class {row[0]!r} or evidence {row[1]!r} that does not resolve')
+        else:
+            WIDE.append((cid, member, x, row[0], row[1]))
+    for (c2, m2, x2) in CARRY_WIDE:
+        if c2 == cid and m2 == member and x2 not in whits:
+            errs.append(f'{name}: CARRY_WIDE.tsv disposes of {x2}, which is not a file-wide hit for {member!r} (stale row)')
+    CARRIES.append((name, member, loc, field, [], len(pd), len(phits) + len(whits), len(pg), len(fg)))
 
 
 def shape_exits(card, name, exits, reads, errs):
@@ -603,8 +645,13 @@ def main():
         print(f'NOTE condition 3: {NOTES[k]} exit verdicts passed by route {k!r} (not by the span)')
     for c in CARRIES:
         allc = f' · all-carry cell {",".join(c[4])}: condition 2 is the whole evidence' if c[4] else ''
-        print(f'CARRY {c[0]} · {c[1]} · {c[2]} · {c[3]} · PATH gates checked over {c[5]} locs, {c[6]} name it{allc}')
-    print(f'NOTE carries: {len(CARRIES)} (R2: enumerated above)')
+        print(f'CARRY {c[0]} · {c[1]} · {c[2]} · {c[3]} · PATH {c[7]} of {c[5]} locs gating · file {c[8]} gating lines '
+              f'· {c[6]} name it{allc}')
+        if c[7] == 0:
+            print(f'NOTE carry {c[0].split(" ")[1]} {c[1]!r}: 0 gating locs on the PATH; condition 2 rests on the file-wide read')
+    for w in WIDE:
+        print(f'WIDE {w[0]} · {w[1]} · {w[2]} · {w[3]} · evidence {w[4]}')
+    print(f'NOTE carries: {len(CARRIES)} (R2: enumerated above); file-wide hits dispositioned by hand: {len(WIDE)}')
     print(f'cards {ncards} · exits {nexits} · failures {len(errs)}')
     sys.exit(1 if errs else 0)
 
