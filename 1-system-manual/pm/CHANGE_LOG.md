@@ -1589,3 +1589,5 @@
 | 2026-12-24T11:02Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | KD-266 and KD-267 open ANALYST items 3 and 7 | 1-system-manual/pm/archive/plan/2026-12.md (1afec4608) |
 | 2026-12-24T11:02Z | decision | KD-265..268: P10 today, scan stalls investigation, SEC filings for 124c, first release Dec 25 | KD-265..268 | - |
 | 2026-12-24T11:02Z | plan | ANALYST items 3 and 7 opened (KD-266, KD-267) | KD-266, KD-267 | - |
+| 2026-12-24T12:10Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | KD-269: row 124c design covers crypto and a rating method first | 1-system-manual/pm/archive/plan/2026-12.md (fbfdfed6f) |
+| 2026-12-24T12:10Z | decision | KD-269: row 124c needs one design for both classes (crypto outside sources, numeric rating, value test) before any capture; KD-267 conditional | KD-269 | - |
