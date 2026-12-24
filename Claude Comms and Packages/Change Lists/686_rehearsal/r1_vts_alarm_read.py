@@ -48,6 +48,9 @@ def main():
             except ValueError:
                 bad += 1
                 continue
+# Reads the top-level dedupe_key only. ~496 rows in the file carry their key in metadata instead; none of the
+# no-trigger-vts- family did at 2026-12-24 12:01Z (Langston 1585629520352907297, with a positive control).
+# If that changes, a metadata-only family row would be missed here.
             if not str(r.get('dedupe_key') or '').startswith(PREFIX):
                 continue
             first.setdefault(r['id'], r)
