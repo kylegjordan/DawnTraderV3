@@ -23,5 +23,5 @@ for f in sorted(glob.glob(rr+'/R1_PERITEM_P*_FILLED.md')):
             if key in new: lines[i]=new[key][0]; fixes+=new[key][1]; done+=1; ch=True
             key=None
     if ch: open(f,'w',encoding='utf-8',newline='').write(nl.join(lines))
-assert done==len(new),(done,len(new))
+print('keys not in P1..4 (for writeC_new.py):',len(new)-done)
 print('written',done,'so:3781 landings set to S',fixes)

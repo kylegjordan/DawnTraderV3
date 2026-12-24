@@ -113,3 +113,13 @@ All reads at the pin, one helper at a time.
     - Re-checked: no earlier part had an early-exit answer converted.
   - **31 items give S plus a P sub-arm for a throw before the first push.** S is kept per the ruling. The sub-arm is kept as a CC-A note: "sub-arm put to Langston". **Question for Langston:** is so:3781 written S alone, or S/P by arm? The part-1 answers via `buildSizedSignalForStrategy` (:1388, :1621) are reached from push sites at or after :3147 and stay S.
   - The fx5 :860 answers (C1.5#2, C1.6#1 item 9): the call's own `.catch` returns `[]`, so the :1806 handler is not reached. Letter P, consistent with the row.
+- **C part 5 (20 items) done; the re-pass is complete.** Fresh reader, 0 UNTRACED, 0 mismatches against the confirmed rows.
+  - 18 answers were rewritten in place.
+  - The 2 `partly` knock-on items (handler aee:7088, call :7085) had no per-item line before, so they are written to a new `R1_PERITEM_P5_FILLED.md` by `repass_tools/writeC_new.py`. That script refuses a key that already exists.
+  - **After the re-pass, `r1_repass.py` (no write) reports:**
+    - A: 10 rows (56 items);
+    - B: 18 of 66 rows;
+    - C: 211 of 532 per-item answers carry an R or S landing;
+    - **D: 0 FORM-E1 items** (12 before).
+  - **All 211 R/S answers carry the re-pass tag, and 0 R/S answers lack it.** Control: the same pattern returns 211 on the tagged lines.
+  - In total, 388 per-item answers carry the tag: 386 from the C forms plus the 2 new items.
