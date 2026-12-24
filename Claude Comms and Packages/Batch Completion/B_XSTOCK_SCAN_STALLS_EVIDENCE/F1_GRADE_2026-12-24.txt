@@ -1,0 +1,23 @@
+REACH drift lines 20012 11-24 00:01:54.000 -> 12-24 19:18:08.000 | files 31
+WINDOW 12-24 18:00:00.000 -> 12-24 19:10:00.000 | ops 665 {'mint': 284, 'log_escalation': 291, 'mark': 44, 'resolve': 46} | drift lines 127
+DOSE: largest burst 253 ops; bursts >= 100 ops: 2 ; bursts >= 10 ops: 12
+BURST start | n (kinds) | span s | blocks | drift lines | sum drift ms | residual ms | ref bound ms | est write s | density | class | F1 grade
+12-24 18:25:40.000 253 {'log_escalation': 247, 'mint': 6} 79.445 1 2 78288 1157 3000 1.36 0.02 SPARSE matches-estimate
+12-24 18:30:03.606 110 {'mint': 110} 60.424 1 4 59733 691 4000 24.92 0.41 SPARSE fits
+12-24 18:35:04.401 22 {'mint': 22} 12.773 1 2 13853 1080 2000 5.1 0.4 SPARSE fits
+12-24 18:36:03.411 39 {'mint': 38, 'log_escalation': 1} 20.754 2 2 19630 1124 2000 8.85 0.43 SPARSE fits
+12-24 18:37:04.335 21 {'mint': 20, 'log_escalation': 1} 9.647 1 1 9506 141 1000 4.7 0.49 SPARSE fits
+12-24 18:41:03.000 10 {'log_escalation': 6, 'mint': 4} 2.278 1 2 2915 637 3000 0.95 0.42 SPARSE matches-estimate
+12-24 18:43:04.000 11 {'log_escalation': 3, 'mint': 7, 'resolve': 1} 3.338 1 2 2992 346 3000 1.89 0.57 CONTIG matches-estimate
+12-24 18:47:04.124 20 {'mark': 3, 'resolve': 5, 'mint': 12} 5.75 1 2 5663 87 2000 4.75 0.83 CONTIG fits
+12-24 18:54:04.000 10 {'log_escalation': 1, 'mark': 4, 'mint': 1, 'resolve': 4} 2.246 1 2 750 1496 3000 2.14 0.95 CONTIG does-not-fit
+12-24 18:55:04.081 10 {'mark': 5, 'resolve': 5} 2.925 1 2 1497 1428 2000 2.38 0.81 CONTIG matches-estimate
+12-24 18:58:04.049 12 {'mark': 5, 'log_escalation': 1, 'mint': 1, 'resolve': 5} 3.258 1 2 1646 1612 2000 2.62 0.8 CONTIG matches-estimate
+12-24 19:08:04.000 17 {'log_escalation': 9, 'mint': 8} 4.251 1 1 3829 422 2000 1.91 0.45 SPARSE matches-estimate
+BLOCKS >= 10,000 ms with no overlapping burst (refutation arm 2):
+ISOLATED drifts 1,000-2,999 ms not in any burst >= 10 ops: 11
+BURSTS WITH NO STALL (zero drift lines in [start, end+2 s]):
+RESIDUAL ms over 12 bursts with drift: min 87 median 1080 p90 1496 max 1612
+OUT-OF-PROCESS resolves (cli / timer-script): whole file 2798 | after the category filter 1 | excluded
+F1 GRADES: {'matches-estimate': 6, 'fits': 5, 'does-not-fit': 1}
+SUMMARY bursts>=10: 12 | with drift 12 | no-stall CONTIG 0 SPARSE 0 | arm-2 blocks 0 | ref-bound pass 12 fail 0
