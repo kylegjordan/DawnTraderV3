@@ -12,10 +12,10 @@ import { DtSqlClient, csvBlocks, csvRecords, parseCsv, type DtSqlTransport } fro
 import {
   BAR_WARMUP_MS, PARTITIONED_TABLES, PASS_FIT_BAR_MS, RESTART_GAP_MIN_MS, RETRY_ALLOWANCE_DEFAULT, SAMPLE_MAX_ROWS, SAMPLE_ROW_LIMIT, STOP_BY_HEADROOM_MS,
   barCeiling, checkSampleAgainstPrediction, checkSampleSlices, fitBarMs, isoSeconds, orderSampleRecords, parseOrphans, parsePartitionBound,
-  parseSliceCounts, partitionGap, predictDraw, readCall, readPoolCheck, revisionCoverage, runExtract, snapUpToBar, sumSliceCounts, sumSliceCoverage,
+  judgePool, parseSliceCounts, partitionGap, predictDraw, readCall, readPoolRows, revisionCoverage, runExtract, snapUpToBar, sumSliceCounts, sumSliceCoverage,
   toSnapshotRows, type ExtractIo, type ExtractOptions,
 } from '../../scripts/w20c/extract';
-import { COUNT_HEADER, COVERAGE_HEADER, MAX_MARKERS_PER_SLICE, ORPHAN_HEADER, SAMPLE_HEADER, sampleSql, slicesOf, type Slice } from '../../scripts/w20c/extract-sql';
+import { CALL_STATEMENT_BUDGET_S, COUNT_HEADER, COVERAGE_HEADER, DT_SQL_CALL_TIMEOUT_S, MAX_MARKERS_PER_SLICE, ORPHAN_HEADER, SAMPLE_HEADER, sampleSql, slicesOf, type Slice } from '../../scripts/w20c/extract-sql';
 import { MAX_BARS, XSTOCK_BAR_INTERVAL_MS } from '../../scripts/w20c/bar-limits';
 
 const OK_STATUS = { code: 0, stdout: 'OK — not locked\n', stderr: '' };
@@ -485,19 +485,82 @@ describe('Step 9 r4 — the budget, the fit bar and the pool check', () => {
     expect(b.x.client.callsUsed).toBe(4);
   });
 
-  it('pool alert activity on staging stops the run before the next call; the pool check reads the GOOD shape only', async () => {
-    const { t } = scripted(happy());
-    let n = 0;
-    const x = io(t, { poolCheck: async () => (++n === 4 ? 'db-pool-wait:main at 2026-12-23T12:00:05Z' : null) });
+  // MUTATION: make a pool stop a refusal again (r4) and the completed calls are lost: --continue refuses a REFUSED run.
+  it('a pool stop PAUSES the run, keeping every completed call, and a continuation finishes it', async () => {
+    const results = happy();
+    const seen: boolean[] = [];
+    const x = io(scripted(results).t, { poolCheck: async (_s, first) => { seen.push(first); return seen.length === 4 ? 'db-pool-wait:main: a wait over 5 s' : null; } });
     const r = await runExtract(OPTS, x);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toMatch(/database-pool alert activity .* stopping before cell-count 2026-12-11T00:00:00Z: db-pool-wait:main/);
+    if (!r.ok) { expect(r.paused).toBe(true); expect(r.message).toMatch(/PAUSED ON THE POOL CONDITION before count:2026-12-11T00:00:00Z: database-pool condition on staging, before cell-count 2026-12-11T00:00:00Z: db-pool-wait:main.*report the stop to PM and Infra/); }
     expect(x.client.callsUsed).toBe(3);
-    expect(readPoolCheck('POOL-FAMILY 12\nCLEAR\n')).toBeNull();
-    expect(readPoolCheck('POOL-FAMILY 12\nSTOP: db-pool-wait:main at x\n')).toBe('db-pool-wait:main at x');
-    expect(readPoolCheck('POOL-FAMILY 0\nCLEAR\n')).toMatch(/cannot be shown able to see one/);
-    expect(readPoolCheck('')).toMatch(/no family count/);
-    expect(readPoolCheck('POOL-FAMILY 3\nCLEAR\nextra\n')).toMatch(/unexpected shape/);
+    expect(seen).toEqual([true, false, false, false]);
+    expect(fs.existsSync(out('REFUSED.txt'))).toBe(false);
+    expect(JSON.parse(fs.readFileSync(out('PAUSED.json'), 'utf8'))).toMatchObject({ nextKey: 'count:2026-12-11T00:00:00Z', reason: 'pool', completed: 3 });
+    expect(JSON.parse(fs.readFileSync(out('run.json'), 'utf8')).invocations).toMatchObject([{ n: 1, endedAs: 'paused-pool' }]);
+    // the continuation's first call is held while a pool alert is active — no dt-sql call spent, still paused
+    const held = io(scripted([]).t, { poolCheck: async (_s, first) => (first ? 'a pool alert is active, so the run does not start: db-pool-wait:main (active)' : null) });
+    const h = await runExtract({ ...OPTS, continueRun: true }, held);
+    expect(h.ok).toBe(false);
+    if (!h.ok) { expect(h.paused).toBe(true); expect(h.message).toMatch(/before slot-horizon: a pool alert is active/); }
+    expect(held.client.callsUsed).toBe(0);
+    // clear: the continuation re-reads the horizon and finishes
+    const c = io(scripted([horizon(), ...results.slice(3)]).t);
+    const done = await runExtract({ ...OPTS, continueRun: true }, c);
+    expect(done.ok).toBe(true);
+    if (done.ok) expect((done.manifest.invocations as Array<{ endedAs: string }>).map((i) => i.endedAs)).toEqual(['paused-pool', 'paused-pool', 'finished']);
+  });
+
+  it('a pool alert active at a fresh run\'s start refuses with no call spent (nothing recorded to keep)', async () => {
+    const x = io(scripted(happy()).t, { poolCheck: async () => 'a pool alert is active, so the run does not start: db-pool-wait:main (active)' });
+    const r = await runExtract(OPTS, x);
+    expect(r.ok).toBe(false);
+    if (!r.ok) { expect(r.paused).not.toBe(true); expect(r.message).toMatch(/REFUSED: database-pool condition on staging, before horizon-before: a pool alert is active.*nothing was read/); }
+    expect(x.client.callsUsed).toBe(0);
+  });
+
+  it('the pool rows are read for the GOOD shape only', () => {
+    const row = { id: 'a', key: 'db-pool-wait:main', state: 'resolved', started: 'x', last: 'y', waitsOver1s: 3, waitsOver5s: 0, maxWaitMs: 1030, maxWaitSite: 'sql:with:t' };
+    const ok = readPoolRows(`POOL-FAMILY 12\nROW ${JSON.stringify(row)}\nEND\n`);
+    expect(ok).toEqual({ family: 12, rows: [row] });
+    expect(readPoolRows('POOL-FAMILY 12\nEND\n')).toEqual({ family: 12, rows: [] });
+    expect(readPoolRows('POOL-FAMILY 0\nEND\n')).toMatch(/cannot be shown able to see one/);
+    expect(readPoolRows('')).toMatch(/no family count/);
+    expect(readPoolRows('POOL-FAMILY 3\nROW {}\n')).toMatch(/no END line/);
+    expect(readPoolRows('POOL-FAMILY 3\nextra\nEND\n')).toMatch(/unexpected line/);
+    expect(readPoolRows('POOL-FAMILY 3\nROW {bad\nEND\n')).toMatch(/unreadable row/);
+    expect(readPoolRows('POOL-FAMILY 3\nROW {"key":"k"}\nEND\n')).toMatch(/no id or key/);
+  });
+
+  // MUTATION: stop on any burst since the start (the old rule) and the short-burst case stops; drop the growth rule and the
+  // growing case runs on; drop the first-call rule and an active alert no longer holds the start.
+  it('PM\'s pool rule: an active alert holds the start; during the run only a long wait, an acquire timeout, or a burst of ours or growing stops it', () => {
+    const SINCE = Date.parse('2026-12-24T10:30:00Z');
+    const w = (o: Record<string, unknown>) => ({ id: 'w1', key: 'db-pool-wait:dawntrader_main', state: 'active', started: '2026-12-24T10:40:00Z', last: '2026-12-24T10:45:00Z',
+      waitsOver1s: 7, waitsOver5s: 0, maxWaitMs: 1030, maxWaitSite: 'sql:with:xstock_spot_ticker_snap', ...o });
+    expect(judgePool([w({ started: '2026-12-24T10:00:00Z', last: '2026-12-24T10:20:00Z' })], SINCE, true, new Map())).toMatch(/a pool alert is active, so the run does not start: db-pool-wait:dawntrader_main \(active\)/);
+    expect(judgePool([w({ state: 'resolved', started: '2026-12-24T10:00:00Z', last: '2026-12-24T10:20:00Z' })], SINCE, true, new Map())).toBeNull();
+    // the short burst the monitor raises every ~20 minutes: one second, nothing over 5 s, not ours, not growing ⇒ runs on
+    const h = new Map<string, number[]>();
+    expect(judgePool([w({})], SINCE, false, h)).toBeNull();
+    expect(judgePool([w({ waitsOver1s: 5 })], SINCE, false, h)).toBeNull();
+    expect(judgePool([w({ waitsOver1s: 9 })], SINCE, false, h)).toBeNull();
+    // growing at each of the last two checks ⇒ stop
+    const g = new Map<string, number[]>();
+    judgePool([w({ waitsOver1s: 3 })], SINCE, false, g);
+    judgePool([w({ waitsOver1s: 8 })], SINCE, false, g);
+    expect(judgePool([w({ waitsOver1s: 20 })], SINCE, false, g)).toMatch(/grows call by call \(waits over 1 s 3 → 8 → 20\)/);
+    // a burst that began BEFORE the run is not judged on growth or site
+    const pre = new Map<string, number[]>();
+    for (const n of [1, 2, 3]) expect(judgePool([w({ started: '2026-12-24T10:00:00Z', waitsOver1s: n })], SINCE, false, pre)).toBeNull();
+    expect(judgePool([w({ maxWaitMs: 5200 })], SINCE, false, new Map())).toMatch(/a wait over 5 s \(longest 5200 ms/);
+    expect(judgePool([w({ waitsOver5s: 1, maxWaitMs: 4900 })], SINCE, false, new Map())).toMatch(/a wait over 5 s/);
+    expect(judgePool([w({ maxWaitSite: 'sql:select:signal_eval_archive' })], SINCE, false, new Map())).toMatch(/names sql:select:signal_eval_archive/);
+    expect(judgePool([w({ key: 'db-pool-acquire:dawntrader_main' })], SINCE, false, new Map())).toMatch(/^db-pool-acquire:dawntrader_main at/);
+    expect(judgePool([w({ key: 'db-unreachable:main' })], SINCE, false, new Map())).toMatch(/^db-unreachable:main at/);
+    expect(judgePool([w({ waitsOver5s: null, maxWaitMs: null })], SINCE, false, new Map())).toMatch(/no readable wait size/);
+    // a resolved row whose last activity is before the run is ignored mid-run
+    expect(judgePool([w({ state: 'resolved', started: '2026-12-24T10:00:00Z', last: '2026-12-24T10:20:00Z', maxWaitMs: 9000 })], SINCE, false, new Map())).toBeNull();
   });
 
   it('a sample call that reaches its LIMIT refuses: the result may be cut', async () => {
@@ -700,6 +763,16 @@ describe('Step 9 r4 — pausing at a slot end and continuing in the next (Langst
     expect(x.client.callsUsed).toBe(0);
   });
 
+  // MUTATION: leave the bar bound out of the stamps and a continuation silently re-states it.
+  it('a continuation with a different bar bound refuses (Langston r4 minor: the bound is stamped)', async () => {
+    await pausedRun();
+    const x = io(scripted([]).t);
+    const r = await runExtract({ ...OPTS, continueRun: true, maxBarRows: 2 * 13 * 96 }, x);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/does not match the paused run on maxBarRows/);
+    expect(x.client.callsUsed).toBe(0);
+  });
+
   it('a continuation across a deploy inside the window refuses: the build boundary moved', async () => {
     await pausedRun();
     const later = `beef456 HEAD@{2026-12-15 06:00:00 +0000}: reset: moving to beef456000000000000000000000000000000000\n${REFLOG}`;
@@ -732,6 +805,21 @@ describe('Step 9 r4 — pausing at a slot end and continuing in the next (Langst
     const c = await runExtract({ ...OPTS, continueRun: true }, io(scripted([]).t, {}, 'never'));
     expect(c.ok).toBe(false);
     if (!c.ok) expect(c.message).toMatch(/holds no run.json/);
+  });
+
+  // MUTATION: judge stop-by before the gap sleep (r4) and a fourth call starts 60 s later than the check allowed.
+  it('stop-by is judged after the gap sleep, so the sleep cannot carry a call past the slot end', async () => {
+    let clock = NOW;
+    const x = io(scripted(happy()).t, { nowMs: () => clock, sleep: async (ms: number) => { clock += ms; } });
+    const r = await runExtract({ ...OPTS, gapMs: 60_000, stopByMs: NOW + STOP_BY_HEADROOM_MS + 150_000 }, x);
+    expect(r.ok).toBe(false);
+    if (!r.ok) { expect(r.paused).toBe(true); expect(r.message).toMatch(/PAUSED before count:2026-12-11T00:00:00Z/); }
+    expect(x.client.callsUsed).toBe(3);
+  });
+
+  it('the slot headroom covers dt-sql\'s whole call wall, not one statement', () => {
+    expect(STOP_BY_HEADROOM_MS).toBe(DT_SQL_CALL_TIMEOUT_S * 1000 + 15_000);
+    expect(STOP_BY_HEADROOM_MS).toBeGreaterThan(CALL_STATEMENT_BUDGET_S * 1000 + 60_000);
   });
 
   it('a stop-by that leaves no room before the first two reads refuses rather than pausing', async () => {

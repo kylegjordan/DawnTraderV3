@@ -23,11 +23,15 @@
  * call sets its own statement limit (≤ 120 s, the call's limits summing to ≤ 150 s) and the reader checks the server's
  * read-back. A heavy call whose wall time exceeds its fit bar (two thirds of its statements' own limit) ends the run
  * (shorter slices, fresh directory); its raw output is already on disk. Before every
- * call: `dt-sql --status` must be clean, and any database-pool alert activity on staging since the invocation started
- * stops the run. The run never unlocks and never sends a signal to a running call.
+ * call: `dt-sql --status` must be clean, and the pool condition (`judgePool`, PM's rule of 2026-12-24) must hold: an
+ * invocation does not start while a pool alert is active, and a later call stops on a wait over 5 s, an acquire
+ * timeout, or a burst that began during the run and names one of its tables or grows call by call. A pool stop PAUSES
+ * the run (every completed call stays valid; report it before continuing), except before the first two reads of a
+ * fresh run, where nothing is recorded and it refuses. The run never unlocks and never sends a signal to a running call.
  *
- * SLOTS (Langston condition 1). `--stop-by <ISO>` is the slot's end: no call starts unless it could run to the statement
- * ceiling before it; the run then writes PAUSED.json and stops. `--continue` resumes it in a later slot, same directory:
+ * SLOTS (Langston condition 1). `--stop-by <ISO>` is the slot's end: no call starts unless dt-sql's own call wall, plus
+ * transport, would end before it — judged after the gap sleep and the pool check, so neither is uncovered (Langston
+ * r4 advisory); the run then writes PAUSED.json and stops. `--continue` resumes it in a later slot, same directory:
  * the reflog build boundary and the window are re-derived and must match the stored stamps (build sha, window, class,
  * strategies, target, slicing, SQL fingerprint) exactly, the hot horizon is re-read and must equal the first reading, and
  * every completed call's file must still hash to its record. A REFUSED run is never continued — rerun it whole into a
@@ -474,8 +478,13 @@ export function sha256(text: string): string {
 export const RETRY_ALLOWANCE_DEFAULT = 2;
 /** The sample statement's LIMIT: the row bound plus every possible marker and unreported-first row, plus one, so a cut shows. */
 export const SAMPLE_ROW_LIMIT = SAMPLE_MAX_ROWS + 2 * MAX_MARKERS_PER_SLICE + 1;
-/** A call is not started unless it could run to the per-statement ceiling, plus slack, before the slot's stop-by time. */
-export const STOP_BY_HEADROOM_MS = STATEMENT_CEILING_S * 1000 + 30_000;
+/**
+ * A call is not started unless dt-sql's own call wall (DT_SQL_CALL_TIMEOUT_S, which bounds every statement the call
+ * runs, its `set_config` included) plus 15 s of transport would end before the slot's stop-by time. r4 used the
+ * per-statement ceiling + 30 s (150 s), which a two-statement coverage call (2 × 75 s) consumed exactly (Langston r4
+ * advisory, 1585567271735009413).
+ */
+export const STOP_BY_HEADROOM_MS = DT_SQL_CALL_TIMEOUT_S * 1000 + 15_000;
 /** The per-statement limits each heavy call sets for itself. */
 export const PASS_STATEMENT_SECONDS = { count: statementTimeoutSeconds(1), sample: statementTimeoutSeconds(1), coverage: statementTimeoutSeconds(2) } as const;
 /**
@@ -515,10 +524,12 @@ export interface ExtractIo {
   nowMs(): number;
   sleep(ms: number): Promise<void>;
   /**
-   * Before every call: database-pool alert activity on staging since `sinceMs` (PM's between-calls condition) ⇒ the reason
-   * to stop; null = clear. Must fail closed: an unreadable source is a reason, never null.
+   * Before every call (PM's pool condition, 2026-12-24, see `judgePool`): `first` is the invocation's first call, which must
+   * not start while a pool alert is active; later calls stop on a wait over 5 s, an acquire timeout, or a burst that began
+   * during the run and names one of its tables or grows call by call. Returns the reason to stop; null = clear. Must fail
+   * closed: an unreadable source is a reason, never null.
    */
-  poolCheck(sinceMs: number): Promise<string | null>;
+  poolCheck(sinceMs: number, first: boolean): Promise<string | null>;
   outDir: string;
 }
 
@@ -531,7 +542,7 @@ export type ExtractResult =
 export interface RunStamps {
   batch: string; buildSha: string; window: { fromIso: string; toIso: string }; assetClass: string; strategies: string[];
   perCellTarget: number; neuterStride: boolean; sliceHours: number; restartGapMs: number; scanWindowSeconds: number;
-  sampleRowLimit: number; sqlFingerprint: string;
+  sampleRowLimit: number; sqlFingerprint: string; maxBarRows: number | null;
 }
 
 interface CompletedCall { key: string; file: string; sha256: string; wallMs: number | null; invocation: number; atMs: number }
@@ -543,7 +554,10 @@ interface RunState {
   invocations: Array<{ n: number; startedMs: number; gitHead: string; gitDirty: boolean; stopByMs: number | null; endedAs?: string; endedMs?: number }>;
 }
 
-class PauseRun extends Error { constructor(readonly nextKey: string) { super(`paused before ${nextKey}`); } }
+/** A stop that keeps every completed call: at the slot end (`slot`) or on the pool condition (`pool`, with its reason). */
+class PauseRun extends Error {
+  constructor(readonly nextKey: string, readonly why: 'slot' | 'pool' = 'slot', readonly detail: string | null = null) { super(`paused before ${nextKey}`); }
+}
 
 function stableJson(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
@@ -633,6 +647,7 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
       batch: 'T-W20C-SCALAR-LEG', buildSha: w.buildSha, window: { fromIso: bounded.fromIso, toIso: bounded.toIso }, assetClass: bounded.assetClass,
       strategies: bounded.strategies, perCellTarget: bounded.perCellTarget, neuterStride: bounded.neuterStride === true, sliceHours: opts.sliceHours,
       restartGapMs, scanWindowSeconds: scanWindowSeconds(bounded), sampleRowLimit: SAMPLE_ROW_LIMIT, sqlFingerprint: sqlFingerprint(bounded, slices),
+      maxBarRows,
     };
 
     // The call plan, in order. Each heavy call is one slice; the sample needs the whole count first, the bars need the sample.
@@ -666,10 +681,10 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
     let callsThisInvocation = 0;
     /** One dt-sql call, timed on the client stopwatch. */
     const call = async (key: string, label: string, sql: string): Promise<{ text: string; wallMs: number | null }> => {
-      if (stopByMs !== null && io.nowMs() + STOP_BY_HEADROOM_MS > stopByMs) throw new PauseRun(key);
       if (callsThisInvocation > 0 && opts.gapMs > 0) await io.sleep(opts.gapMs);
-      const pool = await io.poolCheck(invocationStartMs);
-      if (pool !== null) throw new Error(`database-pool alert activity on staging since this invocation started — stopping before ${label}: ${pool}`);
+      const pool = await io.poolCheck(invocationStartMs, callsThisInvocation === 0);
+      if (pool !== null) throw new PauseRun(key, 'pool', `database-pool condition on staging, before ${label}: ${pool}`);
+      if (stopByMs !== null && io.nowMs() + STOP_BY_HEADROOM_MS > stopByMs) throw new PauseRun(key);
       callsThisInvocation++;
       const text = await io.client.queryCsv(label, sql);
       return { text, wallMs: io.client.lastWallMs };
@@ -853,10 +868,16 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
     return { ok: true, manifest };
   } catch (err) {
     if (err instanceof PauseRun) {
-      if (!state) return refuse(`REFUSED: the stop-by time leaves no room before ${err.nextKey}; a run pauses only after its first two reads are recorded.`);
-      writeDurable('PAUSED.json', JSON.stringify({ nextKey: err.nextKey, atMs: io.nowMs(), stopByMs, completed: state.completed.length }, null, 2));
-      endInvocation('paused');
-      return { ok: false, paused: true, message: `PAUSED before ${err.nextKey} (stop-by ${new Date(stopByMs!).toISOString()}); resume in a later slot with --continue.` };
+      if (!state) {
+        return refuse(err.why === 'pool'
+          ? `REFUSED: ${err.detail}; nothing was read (a run pauses only after its first two reads are recorded) — start again into a new directory when the pool is clear.`
+          : `REFUSED: the stop-by time leaves no room before ${err.nextKey}; a run pauses only after its first two reads are recorded.`);
+      }
+      writeDurable('PAUSED.json', JSON.stringify({ nextKey: err.nextKey, reason: err.why, detail: err.detail, atMs: io.nowMs(), stopByMs, completed: state.completed.length }, null, 2));
+      endInvocation(err.why === 'pool' ? 'paused-pool' : 'paused');
+      return err.why === 'pool'
+        ? { ok: false, paused: true, message: `PAUSED ON THE POOL CONDITION before ${err.nextKey}: ${err.detail}. Every completed call is kept; report the stop to PM and Infra, and resume only on their go with --continue.` }
+        : { ok: false, paused: true, message: `PAUSED before ${err.nextKey} (stop-by ${new Date(stopByMs!).toISOString()}); resume in a later slot with --continue.` };
     }
     const budget = err instanceof DtSqlRefusal && err.action === 'budget';
     return refuse(`REFUSED${budget ? ' (CALL BUDGET SPENT — no extract; rerun whole into a new directory)' : ''}: ${(err as Error).message}`, err instanceof DtSqlRefusal && err.code === 255);
@@ -883,11 +904,10 @@ export function sshTransport(target = STAGING): DtSqlTransport {
 }
 
 /**
- * PM's between-calls condition, read on staging (ssh only, no database): any `db-pool-wait*`, `db-pool-acquire*` or
- * `db-unreachable*` alert first raised, fired or re-folded since `since`. Stricter than PM's "a wait over 5 s": the pool
- * monitor raises its wait row at one wait over 5 s OR three over 1 s, and this stops on either. Its positive control is the
- * family's own history — the script must see at least one row of the family ever written, or it cannot be shown able to
- * see one and reports a reason.
+ * The pool rows, read on staging (ssh only, no database): every `db-pool-wait*`, `db-pool-acquire*` or `db-unreachable*`
+ * alert row that is not resolved, or that was raised, fired or re-folded since `since`, with the wait sizes its monitor
+ * wrote. Its positive control is the family's own history: the script must see at least one row of the family ever
+ * written, or it cannot be shown able to see one and the check reports a reason.
  */
 export const POOL_CHECK_PY = `import json,sys,datetime
 since=datetime.datetime.fromisoformat(sys.argv[1].replace('Z','+00:00'))
@@ -897,35 +917,92 @@ for l in open('/var/log/dawntrader/system-alerts.jsonl'):
     except Exception: continue
     k=r.get('dedupe_key') or ''
     if k.startswith(('db-pool-wait','db-pool-acquire','db-unreachable')): rows.setdefault(r.get('id'),{}).update(r)
-hits=[]
+def ts(t):
+    try: return datetime.datetime.fromisoformat(str(t).replace('Z','+00:00'))
+    except Exception: return None
+print('POOL-FAMILY %d' % len(rows))
 for r in rows.values():
     m=r.get('metadata') or {}
-    for t in (m.get('last_at'),r.get('fired_at'),r.get('created_at')):
-        if not t: continue
-        try: at=datetime.datetime.fromisoformat(str(t).replace('Z','+00:00'))
-        except Exception: continue
-        if at>=since:
-            hits.append('%s at %s' % (r.get('dedupe_key'),t)); break
-print('POOL-FAMILY %d' % len(rows))
-print(('STOP: '+'; '.join(hits)) if hits else 'CLEAR')
+    times=[x for x in (ts(m.get('last_at')),ts(r.get('fired_at')),ts(r.get('created_at'))) if x]
+    if r.get('state')=='resolved' and not any(x>=since for x in times): continue
+    print('ROW '+json.dumps({'id':r.get('id'),'key':r.get('dedupe_key'),'state':r.get('state'),
+        'started':m.get('first_at') or r.get('created_at'),'last':m.get('last_at') or r.get('fired_at') or r.get('created_at'),
+        'waitsOver1s':m.get('waitsOver1s'),'waitsOver5s':m.get('waitsOver5s'),'maxWaitMs':m.get('maxWaitMs'),'maxWaitSite':m.get('maxWaitSite')}))
+print('END')
 `;
 
-/** Reads POOL_CHECK_PY's output for the GOOD shape only; anything else is a reason to stop. */
-export function readPoolCheck(stdout: string): string | null {
+export interface PoolRow {
+  id: string; key: string; state: string | null; started: string | null; last: string | null;
+  waitsOver1s: number | null; waitsOver5s: number | null; maxWaitMs: number | null; maxWaitSite: string | null;
+}
+
+/** Reads POOL_CHECK_PY's output for the GOOD shape only: a family count above zero, ROW lines, then END. Anything else is a reason. */
+export function readPoolRows(stdout: string): { family: number; rows: PoolRow[] } | string {
   const lines = stdout.trim().split('\n');
   const fam = lines[0]?.match(/^POOL-FAMILY (\d+)$/);
   if (!fam) return `the pool check printed no family count: ${JSON.stringify(stdout.slice(0, 200))}`;
   if (Number(fam[1]) === 0) return 'the pool check saw no pool-family alert rows at all, so it cannot be shown able to see one';
-  if (lines.length === 2 && lines[1] === 'CLEAR') return null;
-  if (lines.length === 2 && lines[1].startsWith('STOP: ')) return lines[1].slice(6);
-  return `the pool check printed an unexpected shape: ${JSON.stringify(stdout.slice(0, 200))}`;
+  if (lines[lines.length - 1] !== 'END') return `the pool check printed an unexpected shape (no END line): ${JSON.stringify(stdout.slice(0, 200))}`;
+  const rows: PoolRow[] = [];
+  for (const l of lines.slice(1, -1)) {
+    if (!l.startsWith('ROW ')) return `the pool check printed an unexpected line: ${JSON.stringify(l.slice(0, 200))}`;
+    let r: Record<string, unknown>;
+    try { r = JSON.parse(l.slice(4)); } catch { return `the pool check printed an unreadable row: ${JSON.stringify(l.slice(0, 200))}`; }
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    const str = (v: unknown) => (typeof v === 'string' ? v : null);
+    if (!str(r.id) || !str(r.key)) return `the pool check printed a row with no id or key: ${JSON.stringify(l.slice(0, 200))}`;
+    rows.push({ id: str(r.id)!, key: str(r.key)!, state: str(r.state), started: str(r.started), last: str(r.last),
+      waitsOver1s: num(r.waitsOver1s), waitsOver5s: num(r.waitsOver5s), maxWaitMs: num(r.maxWaitMs), maxWaitSite: str(r.maxWaitSite) });
+  }
+  return { family: Number(fam[1]), rows };
+}
+
+/** The extract's own tables: a pool burst whose slowest wait names one of them is treated as ours. */
+export const OWN_QUERY_SITE_RX = /signal_eval_(archive|provenance)|xstock_spot_ohlc_15m_snapshot/;
+
+/**
+ * PM's pool condition (PM Claude, 2026-12-24, replacing "no new pool alert since the run started", which the pool monitor's
+ * short bursts — 37 in 24 h, none over 5 s — would trip for nothing):
+ *   - the invocation's FIRST call does not start while any pool-family alert is active (not resolved);
+ *   - a later call stops on: an acquire-timeout or unreachable row active since the run started; any wait over 5 s (its
+ *     `waitsOver5s` above zero or `maxWaitMs` over 5000); or a burst that BEGAN during the run and either names one of the
+ *     extract's tables as its slowest-wait site or grows call by call (`waitsOver1s` rising at each of the last two
+ *     checks, three readings). A wait row active since the start with neither wait size readable stops (fail closed).
+ * `history` carries each burst's `waitsOver1s` readings across checks within one invocation.
+ * Limit, stated: the extract's reads run as `dt_reader` outside the app pool, so a burst naming "our" query can only be
+ * app work on the same tables; the growth rule is the one that sees our load.
+ */
+export function judgePool(rows: PoolRow[], sinceMs: number, first: boolean, history: Map<string, number[]>): string | null {
+  const at = (t: string | null) => (t === null ? NaN : Date.parse(t));
+  if (first) {
+    const active = rows.filter((r) => r.state !== 'resolved');
+    return active.length ? `a pool alert is active, so the run does not start: ${active.map((r) => `${r.key} (${r.state})`).join('; ')}` : null;
+  }
+  const hits: string[] = [];
+  for (const r of rows) {
+    const last = Math.max(at(r.last), at(r.started));
+    if (!(last >= sinceMs)) continue;
+    if (/^db-pool-acquire|^db-unreachable/.test(r.key)) { hits.push(`${r.key} at ${r.last}`); continue; }
+    if (r.waitsOver5s === null && r.maxWaitMs === null) { hits.push(`${r.key} at ${r.last} carries no readable wait size`); continue; }
+    if ((r.waitsOver5s ?? 0) > 0 || (r.maxWaitMs ?? 0) > 5000) { hits.push(`${r.key}: a wait over 5 s (longest ${r.maxWaitMs} ms, ${r.waitsOver5s} over 5 s)`); continue; }
+    if (!(at(r.started) >= sinceMs)) continue;
+    if (r.maxWaitSite !== null && OWN_QUERY_SITE_RX.test(r.maxWaitSite)) { hits.push(`${r.key}: a burst begun during the run names ${r.maxWaitSite}`); continue; }
+    const h = history.get(r.id) ?? [];
+    if (r.waitsOver1s !== null) h.push(r.waitsOver1s);
+    history.set(r.id, h);
+    const n = h.length;
+    if (n >= 3 && h[n - 3] < h[n - 2] && h[n - 2] < h[n - 1]) hits.push(`${r.key}: a burst begun during the run grows call by call (waits over 1 s ${h.slice(-3).join(' → ')})`);
+  }
+  return hits.length ? hits.join('; ') : null;
 }
 
 function sshPoolCheck(target = STAGING) {
-  return async (sinceMs: number): Promise<string | null> => {
+  const history = new Map<string, number[]>();
+  return async (sinceMs: number, first: boolean): Promise<string | null> => {
     try {
       const out = execFileSync('ssh', ['-o', 'BatchMode=yes', target, 'python3', '-', new Date(sinceMs).toISOString()], { input: POOL_CHECK_PY, encoding: 'utf8' });
-      return readPoolCheck(out);
+      const read = readPoolRows(out);
+      return typeof read === 'string' ? read : judgePool(read.rows, sinceMs, first, history);
     } catch (e) {
       return `the pool check could not run: ${(e as Error).message.split('\n')[0]}`;
     }

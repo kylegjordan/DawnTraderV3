@@ -546,7 +546,7 @@
     {
       "path": "server/scripts/w20c/extract.ts",
       "markers": {
-        "dt_sql": 11
+        "dt_sql": 12
       }
     },
     {
@@ -781,7 +781,7 @@
     {
       "path": "server/tests/unit/t-w20c-extract.test.ts",
       "markers": {
-        "dt_sql": 5
+        "dt_sql": 7
       }
     },
     {
