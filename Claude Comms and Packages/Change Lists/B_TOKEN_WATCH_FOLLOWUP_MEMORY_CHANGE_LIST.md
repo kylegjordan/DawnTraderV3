@@ -1946,3 +1946,19 @@ killed by a B12 check. Manifest: entry 33 declared 39→42, entry 57 34→47; `m
 ⚠️ `test_p10_bound_exit` (B1), `test_p10_refile_trim`, `test_install_cap_guard`, `test_install_history` and `test_measure_followup_memory`
 also fail on the laptop **at the unchanged parent commit** — Windows-only, not this change; CI on Linux is the grade. The Linux halves
 (B1–B10, C1–C13, E5, 16 Linux-only mutants) are still unrun anywhere.
+
+#### Step 9 — P10 build, iteration 4: rulings A and B, the steady close, C-5 and the leg-1 allowlist (Infra Claude, 2026-12-24 ~16:50Z)
+
+**Code:** topic `migration/infra-p10-install` at `be76d63ac3a181c67c76ca5492815a69cf0166ad` (parent `ae1e075be9dbbb0c8326bdd6a5dd0de0dd1e3d70`, CI 4/4). Revert unit = `f8738a03e` + `ae1e075be` + `be76d63ac`. Report to Langston: Discord `1585701747178078359`.
+
+| ruling | source | built as | tests |
+|---|---|---|---|
+| A — 384 MiB, labelled judgement | Langston `1585694844720775261` | `p10_r3_grade.py` LEG3_BYTES 402,653,184 / LEG4_KIB 393,216; coverage first: `sample_errors` == 0 and `samples × SAMPLE_S ÷ run span` ≥ 0.5, else NO-RECEIPT; ratchet line on BOUND-BREACHED | A18b–A18k, A48b |
+| B — stop-post CURSOR-LOST arm | same | `measure_stoppost.py` lost / present / cannot-tell; lost ⇒ `--no-block` timer stop + LoadState/ActiveState read-back + critical page with repair; cannot-tell on a successful run ⇒ warning only, no stop (my narrower choice, offered to flip); `TimeoutStopSec=5min`; installer import check covers `ops/alert_mint` | F1–F16, B12–B13 |
+| C-4 steady | Langston `1585696809827967217` | `steady_of`: too_old 0 and buckets_read ≤ clock-hour boundaries since the previous run's observed start (journal `__REALTIME_TIMESTAMP`, earliest per invocation); run 1 and cursor-lost runs never steady; close = FIXED + counted steady PASS; steady-not-normal close carries `close_open_item` | A40–A44j, A52 |
+| C-5 | same | `prediction()` completes at the first steady run; cursor-lost voids it; `predict_catchup` publishes N as `runs_before_steady`, run 1 never steady | A42–A47 |
+| A4b leg 1 | same | allowlist `("success", "exit-code")`; else LIVENESS-FAILED naming the value | A3, A4d, A4e |
+
+**Published N** (cursor 2026-12-15T13, first run 12-25 11:05Z): p=1 → N 6, steady and normal at run 7; p=2 → N 6, steady at run 7, never normal (buckets_behind settles at 1).
+
+**Offline results (Windows):** test_p10_measure PASS 144 FAIL 0 SKIP 24; mutate_p10_measure 62 mutants, 0 not killed; mutation-anchor-check --ci 0 findings (manifest #57 declared 49 → 62); test_pipeline ALL CHECKS PASSED. ⚠️ **NOT established:** the Linux halves (B/C sections, Linux-only mutants) — they owe a staging scratch run in PM's slot before VIII; the `--no-block` ordering reason (systemd.timer(5), NOT RE-READ, not exercised on a host); the clock-hour cadence reading (NOT RE-READ — put to Langston).
