@@ -289,6 +289,11 @@ check("CONTROL: the pacer still refuses a planted host (admitting the list URL d
 import ast  # noqa: E402
 
 LOCAL_PROGRAMS = frozenset({"systemctl"})
+# ★ THE ONE PINNED EXCEPTION (B-TOKEN-WATCH-FOLLOWUP-MEMORY P10): the follow-up's measuring parent starts the
+# follow-up as its child. Accepted ONLY from that file and ONLY as this exact literal argv -- the unit's old
+# `ExecStart=` byte for byte -- so it opens no general "python may run" door: another file, another script,
+# an extra argument or a computed element is still refused (controls below).
+PINNED_ARGV = {"measured_run.py": ("/usr/bin/python3", "/opt/token-watch/follow_up.py")}
 _SP_CALLS = frozenset({"run", "Popen", "call", "check_call", "check_output"})
 _SP_SHELL = frozenset({"getoutput", "getstatusoutput"})          # these take a SHELL string
 _SPAWN_MODULES = ("pty", "asyncio", "importlib", "multiprocessing")
@@ -336,7 +341,10 @@ def _local_command_sites(text, name):
                 if (isinstance(first, (ast.List, ast.Tuple)) and first.elts
                         and isinstance(first.elts[0], ast.Constant) and isinstance(first.elts[0].value, str)):
                     prog = first.elts[0].value
-                if prog not in LOCAL_PROGRAMS:
+                pinned = (name in PINNED_ARGV and isinstance(first, (ast.List, ast.Tuple))
+                          and all(isinstance(e, ast.Constant) for e in first.elts)
+                          and tuple(e.value for e in first.elts) == PINNED_ARGV[name] and len(c.args) == 1)
+                if prog not in LOCAL_PROGRAMS and not pinned:
                     bad.append("%s program %r is not a literal in LOCAL_PROGRAMS" % (at, prog))
                 for k in c.keywords:
                     if k.arg is None:
@@ -381,6 +389,24 @@ _ok = ("import subprocess" + _NL
        + "subprocess.run(['systemctl', 'show'], capture_output=True, shell=False)" + _NL)
 check("CONTROL: a literal systemctl call is enumerated AND accepted",
       _local_command_sites(_ok, "ok.py") == (["ok.py:2"], []), str(_local_command_sites(_ok, "ok.py")))
+_pin = "import subprocess" + _NL + "subprocess.Popen(['/usr/bin/python3', '/opt/token-watch/follow_up.py'])" + _NL
+check("CONTROL: the pinned follow-up argv is accepted from measured_run.py",
+      _local_command_sites(_pin, "measured_run.py") == (["measured_run.py:2"], []),
+      str(_local_command_sites(_pin, "measured_run.py")))
+check("POSITIVE CONTROL: the walker enumerates measured_run.py's real start site",
+      any(s.startswith("measured_run.py:") for s in _local_sites), str(_local_sites))
+_pin_bad = {
+    "pinned argv from another file": ("other.py", _pin),
+    "another script from measured_run.py": ("measured_run.py", _pin.replace("follow_up.py", "birthcap.py")),
+    "an extra argument": ("measured_run.py", _pin.replace("follow_up.py'", "follow_up.py', '-c'")),
+    "a computed element": ("measured_run.py", "import subprocess" + _NL + "s = '/opt/token-watch/follow_up.py'"
+                           + _NL + "subprocess.Popen(['/usr/bin/python3', s])" + _NL),
+    "a second positional argument": ("measured_run.py", _pin.replace("follow_up.py'])", "follow_up.py'], 0)")),
+    "shell=True on the pinned argv": ("measured_run.py", _pin.replace("])", "], shell=True)")),
+}
+for _label, (_fn, _src) in _pin_bad.items():
+    _r = _local_command_sites(_src, _fn)
+    check("CONTROL: %s IS refused" % _label, bool(_r[1]), str(_r))
 
 # ⛔⛔ AND THE SUBJECT ABOVE IS THE MODULE. THE DEFECT WAS A FUNCTION.
 #    Langston, 2026-08-31 (BLOCKER-1): the pacer went into `_get`, and

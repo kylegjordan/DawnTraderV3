@@ -7,8 +7,10 @@ is reaped writes ONE receipt: the child's exit, its peak resident size from the 
 maxima of the four memory terms the grade is set on. The kernel kills the largest task in the cgroup, which is the
 child; this parent stays a few MiB.
 
-WHAT IT MUST NEVER DO: change what the follow-up does. The child gets the same interpreter, environment, working
-directory, stdin, stdout and stderr it got as the main process, and this parent exits with the child's code (or
+WHAT IT MUST NEVER DO: change what the follow-up does. The child is started with the unit's old `ExecStart=` argv,
+byte for byte (`spawn_child`), and gets the same environment, working directory, stdin, stdout and stderr it got
+as the main process (the one difference: `subprocess` closes inherited descriptors above 2, which systemd does not
+hand this unit), and this parent exits with the child's code (or
 128 + the signal that killed it), so `OnFailure=`, the pager and every exit-code reader see what they saw before.
 Any fault inside the measuring is caught and recorded in the receipt; it never stops the child or changes its exit.
 
@@ -28,6 +30,7 @@ from __future__ import annotations
 import json
 import os
 import signal
+import subprocess
 import sys
 import time
 
@@ -35,7 +38,6 @@ SAMPLE_S = 0.5            # the replay's cadence (p10_measured_replay.py), so th
 TERM_GRACE_S = 60.0       # < the unit's TimeoutStopSec=90s, leaving time to reap and write
 KEEP_RECEIPTS = 336       # 14 days of hourly runs
 FOUR_TERMS = ("anon", "slab_unreclaimable", "kernel_stack", "pagetables")
-CHILD = "follow_up.py"
 RECEIPT_TAG = "TW-MEASURE"
 
 
@@ -153,7 +155,17 @@ def write_receipt(root, invocation, rec, keep=KEEP_RECEIPTS):
     return final
 
 
-def run(argv_child, cg_finder=own_cgroup_dir, sample_s=SAMPLE_S, term_grace_s=TERM_GRACE_S,
+def spawn_child():
+    """THE PROCESS THIS PARENT STARTS: the unit's old `ExecStart=` argv, as a literal.
+
+    It is a literal, not built from `sys.executable` and this file's folder, because the package fence
+    (`tests/test_pipeline.py`, `PINNED_ARGV`) accepts exactly this argv from exactly this file and refuses
+    every other process start that is not `systemctl`. The tests start their own children by passing `spawn=`.
+    """
+    return subprocess.Popen(["/usr/bin/python3", "/opt/token-watch/follow_up.py"])
+
+
+def run(spawn=spawn_child, cg_finder=own_cgroup_dir, sample_s=SAMPLE_S, term_grace_s=TERM_GRACE_S,
         clock=time.monotonic, wall=time.time, emit=None, root=None, invocation=None):
     """Start the child, sample, reap, write the receipt. Returns the exit code for this process."""
     emit = emit or (lambda line: (sys.stdout.write(line + "\n"), sys.stdout.flush()))
@@ -168,13 +180,12 @@ def run(argv_child, cg_finder=own_cgroup_dir, sample_s=SAMPLE_S, term_grace_s=TE
 
     signal.signal(signal.SIGTERM, on_term)
     started_wall = wall()
-    pid = os.fork()
-    if pid == 0:                                             # the child: exactly the old main process
-        try:
-            signal.signal(signal.SIGTERM, signal.SIG_DFL)
-            os.execv(argv_child[0], argv_child)
-        finally:
-            os._exit(127)
+    proc = pid = None
+    try:
+        proc = spawn()       # reaped below with os.wait4, for its rusage; proc.wait() is never called
+        pid = proc.pid
+    except OSError as exc:   # exits 127, the command-not-found code (systemd's own code for a failed exec is 203)
+        faults.append("spawn: %s: %s" % (type(exc).__name__, exc))
 
     try:
         cg = cg_finder()
@@ -185,7 +196,7 @@ def run(argv_child, cg_finder=own_cgroup_dir, sample_s=SAMPLE_S, term_grace_s=TE
 
     forwarded = killed_by_parent = False
     status = rusage = None
-    while True:
+    while pid is not None:
         try:
             got, st, ru = os.wait4(pid, os.WNOHANG)
         except ChildProcessError:
@@ -213,7 +224,12 @@ def run(argv_child, cg_finder=own_cgroup_dir, sample_s=SAMPLE_S, term_grace_s=TE
             sampler.sample(now)
         time.sleep(sample_s)
 
-    how, code, exit_for_parent = child_exit(status) if status is not None else ("unknown", None, 1)
+    if proc is not None:     # reaped here, so tell the Popen object: else it queues itself to waitpid() a pid
+        proc.returncode = os.waitstatus_to_exitcode(status) if status is not None else -1   # that may be reused
+    if pid is None:
+        how, code, exit_for_parent = "not-started", None, 127
+    else:
+        how, code, exit_for_parent = child_exit(status) if status is not None else ("unknown", None, 1)
     events = parse_kv(read_text(cg, "memory.events")) if cg else None
     peak = read_text(cg, "memory.peak") if cg else None
     rec = {
@@ -246,8 +262,7 @@ def run(argv_child, cg_finder=own_cgroup_dir, sample_s=SAMPLE_S, term_grace_s=TE
 
 
 def main():
-    here = os.path.dirname(os.path.abspath(__file__))
-    return run([sys.executable, os.path.join(here, CHILD)])
+    return run()
 
 
 if __name__ == "__main__":

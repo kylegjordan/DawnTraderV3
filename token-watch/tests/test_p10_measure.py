@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -256,7 +257,7 @@ else:
         def go(argv, **kw):
             out = []
             root = kw.pop("root", os.path.join(d, "root"))
-            rc = mr.run(argv, cg_finder=kw.pop("cg_finder", lambda: cg), sample_s=0.05, emit=out.append, root=root,
+            rc = mr.run(spawn=lambda: subprocess.Popen(argv), cg_finder=kw.pop("cg_finder", lambda: cg), sample_s=0.05, emit=out.append, root=root,
                         invocation=kw.pop("invocation", INV), **kw)
             rec = json.loads(out[0].split(" ", 1)[1]) if out and out[0].startswith(mr.RECEIPT_TAG + " ") else None
             return rc, rec, out
@@ -340,6 +341,44 @@ else:
     finally:
         signal.signal(signal.SIGTERM, signal.SIG_DFL)
         shutil.rmtree(d, ignore_errors=True)
+
+print(NL + "=== D. WHAT THE PARENT STARTS, and a start that fails (portable)")
+_seen = []
+
+
+class _FakePopen:
+    pid = 4242
+
+    def __init__(self, argv, *a, **kw):
+        _seen.append((argv, a, kw))
+
+
+_real_popen = mr.subprocess.Popen
+mr.subprocess.Popen = _FakePopen
+try:
+    mr.spawn_child()
+finally:
+    mr.subprocess.Popen = _real_popen
+check("D1 the child is the unit's old ExecStart argv, byte for byte, and nothing else",
+      _seen == [(["/usr/bin/python3", "/opt/token-watch/follow_up.py"], (), {})], _seen)
+check("D2 main() starts that child (run's default spawn is spawn_child)",
+      mr.run.__defaults__[0] is mr.spawn_child, mr.run.__defaults__)
+
+
+def _no_start():
+    raise FileNotFoundError(2, "No such file or directory", "/usr/bin/python3")
+
+
+_out = []
+try:
+    _rc = mr.run(spawn=_no_start, cg_finder=lambda: None, emit=_out.append, root="", invocation=INV)
+finally:
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
+_rec = json.loads(_out[0].split(" ", 1)[1]) if _out and _out[0].startswith(mr.RECEIPT_TAG + " ") else None
+check("D3 a child that cannot start exits 127 (command not found), never 0", _rc == 127, _rc)
+check("D4 ...and still leaves a receipt naming the start fault", _rec is not None
+      and _rec["child"] == {"how": "not-started", "code": None}
+      and any(f.startswith("spawn: FileNotFoundError") for f in _rec["faults"]), _rec)
 
 print(NL + "PASS %d FAIL %d SKIP %d" % (PASS, FAIL, SKIP))
 sys.exit(1 if FAIL else 0)

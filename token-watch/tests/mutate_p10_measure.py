@@ -69,6 +69,12 @@ MUTANTS = [
     ("parent: a cgroup fault stops the child's exit passing", "measured_run.py", "        cg = None", "        return 1", True),
     ("parent: rusage not recorded", "measured_run.py", '"ru_maxrss_kib": rusage.ru_maxrss if rusage is not None else None,',
      '"ru_maxrss_kib": None,', True),
+    # what the parent starts, and a start that fails (portable: section D)
+    ("parent: a failed start exits 0", "measured_run.py", '        how, code, exit_for_parent = "not-started", None, 127',
+     '        how, code, exit_for_parent = "not-started", None, 0', False),
+    ("parent: the child is another script", "measured_run.py",
+     '    return subprocess.Popen(["/usr/bin/python3", "/opt/token-watch/follow_up.py"])',
+     '    return subprocess.Popen(["/usr/bin/python3", "/opt/token-watch/birthcap.py"])', False),
 ]
 
 failed = 0
