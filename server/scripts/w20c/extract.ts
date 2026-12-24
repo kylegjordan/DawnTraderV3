@@ -98,7 +98,8 @@ export function barCeiling(symbols: number, fromIso: string, toIso: string): Bar
 export function parsePartitionBound(expr: string): { fromMs: number; toMs: number } | 'default' {
   const e = expr.trim();
   if (e === 'DEFAULT') return 'default';
-  const m = e.match(/^FOR VALUES FROM \('([^']+)'\) TO \('([^']+)'\)$/);
+  // Postgres prints a quoted literal, or the bare keywords MINVALUE / MAXVALUE for an open end (Langston gate 2 call-out).
+  const m = e.match(/^FOR VALUES FROM \((?:'([^']+)'|(MINVALUE))\) TO \((?:'([^']+)'|(MAXVALUE))\)$/);
   if (!m) throw new Error(`partition bound is not a one-column range, refusing: ${e}`);
   const at = (v: string) => {
     const z = v.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}(?:\.\d+)?)([+-]\d{2})(?::?(\d{2}))?$/);
@@ -107,8 +108,8 @@ export function parsePartitionBound(expr: string): { fromMs: number; toMs: numbe
     if (!Number.isFinite(t)) throw new Error(`partition bound value unreadable, refusing: ${v}`);
     return t;
   };
-  const fromMs = at(m[1]);
-  const toMs = at(m[2]);
+  const fromMs = m[2] ? Number.NEGATIVE_INFINITY : at(m[1]);
+  const toMs = m[4] ? Number.POSITIVE_INFINITY : at(m[3]);
   if (!(toMs > fromMs)) throw new Error(`partition bound is empty or reversed, refusing: ${e}`);
   return { fromMs, toMs };
 }
@@ -153,7 +154,14 @@ const STAGING = 'deploy@188.245.193.8';
 type Row = Record<string, string | null>;
 
 export interface CellCount { arm: string; lane: string; n: number }
-export interface CellPrediction extends CellCount { stride: number; predicted: number }
+/**
+ * `countLegDiscriminates` (Langston gate 2, BLOCKER-1): whether this cell's ROW COUNT can catch a population that moved
+ * between the count and the sample. With the rank cap the draw is min(n, target), so for a cell at or above target the
+ * sample returns `target` rows whatever the population did — the count leg is trivially satisfied there and the
+ * discriminating control is the per-row `cell_n` equality in `checkSampleAgainstPrediction`. Recorded per cell so a
+ * now-trivial equality never reads as a passed control.
+ */
+export interface CellPrediction extends CellCount { stride: number; predicted: number; countLegDiscriminates: boolean }
 
 function whole(v: string | null, what: string): number {
   const n = Number(v);
@@ -169,16 +177,36 @@ export function parseCounts(rows: Row[]): CellCount[] {
 }
 
 /**
- * The draw per cell the sample SQL will return: it keeps rank rk where (rk − 1) % GREATEST(1, cell_n / target) = 0, and
- * Postgres integer division truncates, so the stride is max(1, floor(n / target)) and the draw is ceil(n / stride).
- * The neutered stride (the OBJ-0 control) keeps every row.
+ * The draw per cell the sample SQL will return, from the SQL's OWN TWO CLAUSES (`sampleSql`): it keeps rank rk where
+ *   (rk − 1) % stride = 0   AND   rk <= stride × target,      stride = GREATEST(1, cell_n / target)
+ * and Postgres integer division truncates, so stride = max(1, floor(n / target)). The kept ranks are the multiples-plus-one
+ * of `stride` up to min(n, stride × target), so the draw is ceil(min(n, stride × target) / stride) — which equals
+ * min(n, target) for every n and target. The neutered stride (the OBJ-0 control) keeps every row.
+ * GATE-2 FIX (Langston BLOCKER-1, `1585473386455244811`): the first version modelled the modulo clause only and
+ * predicted target + ceil(r / stride) for a cell above target, so a correct sample was refused as "the population moved".
  */
 export function predictDraw(counts: CellCount[], perCellTarget: number, neuterStride = false): CellPrediction[] {
   if (!Number.isInteger(perCellTarget) || perCellTarget <= 0) throw new Error(`per-cell target must be a positive whole number, got ${perCellTarget}`);
   return counts.map((c) => {
     const stride = neuterStride ? 1 : Math.max(1, Math.floor(c.n / perCellTarget));
-    return { ...c, stride, predicted: Math.ceil(c.n / stride) };
+    const keepUpTo = neuterStride ? c.n : Math.min(c.n, stride * perCellTarget);
+    return { ...c, stride, predicted: Math.ceil(keepUpTo / stride), countLegDiscriminates: neuterStride || c.n < perCellTarget };
   });
+}
+
+/**
+ * Gate 2 item 5: the share of bar rows that carry a first-seen time for their current revision. Only those rows can say
+ * whether a hash-mismatch is explained by revision churn (`explainMismatch`); a null is legacy and unknown. Bar rows,
+ * not sampled decisions, are the population: a decision's settled window spans many bars.
+ */
+export function revisionCoverage(bars: Row[]): { barRows: number; readObservedNonNull: number; share: number | null; population: string } {
+  const readObservedNonNull = bars.filter((r) => r.read_observed_ms !== null && r.read_observed_ms !== undefined).length;
+  return {
+    barRows: bars.length,
+    readObservedNonNull,
+    share: bars.length > 0 ? readObservedNonNull / bars.length : null,
+    population: 'bar rows read (warm-up start to window end, sampled symbols); read_observed_ms non-null',
+  };
 }
 
 /** Compare the sample's rows per cell (and each row's cell_n) with the prediction; returns the first disagreement, or null. */
@@ -357,11 +385,17 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
       spec: bounded,
       restartGap: { ms: restartGapMs, minimumMs: RESTART_GAP_MIN_MS, basis: 'one 15-minute bar period; producer warm-up on the four tables read at gate 2, none longer' },
       barCeiling: { ...ceiling, statedBound: maxBarRows, bound: barBound, observed: bars.length },
+      revisionCoverage: revisionCoverage(bars),
       partitionCoverage: { tables: PARTITIONED_TABLES, fromIso: new Date(coverFromMs).toISOString(), toIso: bounded.toIso, partitionsRead: partitions.length },
       callBudget: DT_SQL_LIMITS.maxQueryCalls, sampleMaxRows: SAMPLE_MAX_ROWS,
       build: { sha: w.buildSha, resetLine: w.resetLine, laterResetLine: w.laterResetLine },
       horizon: { tables: HORIZON_TABLES, before: { ...before, decision: guard.before }, after: { ...after, decision: guard.after } },
       counts, prediction, predictedTotal,
+      drawControl: {
+        countLegDiscriminatingCells: prediction.filter((p) => p.countLegDiscriminates).length,
+        cells: prediction.length,
+        note: 'With the rank cap the draw is min(n, target). For a cell at or above target the row-count check returns target whatever the population did, so it does NOT discriminate a move there; the discriminating leg is the per-row cell_n equality. Only the cells counted above had a row count that could catch a move.',
+      },
       sampleRows: sample.length, symbols: symbols.length, barRows: bars.length, coverage, settingsRows: snapshot.length,
       calls: io.client.callsUsed, callLog: io.client.log,
       sha256: Object.fromEntries(Object.entries(files).map(([name, text]) => [name, sha256(text)])),

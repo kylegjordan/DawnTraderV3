@@ -459,12 +459,44 @@ export async function replayRow(row: SampleRow, assembled: Extract<Assembly, { o
   return { ...base, input, replay, notReplayed: null, detail: null, agree: decisionsAgree(base.live, replay) };
 }
 
+// ──────────────────────────────────── why a hash mismatched (gate 2, item 5) ────────────────────────────────────
+
+/**
+ * The revision columns' ONE job (Langston gate 2, `1585473386455244811`): on a hash-mismatch, say whether revision churn
+ * explains it. They never enter the agreement split, which is `classifyHash`'s three arms.
+ *   revised-after-decision   a settled bar's current revision was first seen AFTER the decision: the stored content is
+ *                            not what the decision saw, so churn explains the mismatch.
+ *   revision-unknown         no settled bar was revised after the decision, but at least one carries no first-seen time
+ *                            (legacy, or absent from the bar read): churn can be neither shown nor excluded.
+ *   unexplained-by-revision  every settled bar's revision was first seen at or before the decision.
+ * ⚠️ ONE-SIDED BY CONSTRUCTION: the legacy write-back (`xstock-ohlc-cache.ts` `writeBackSnapshot`, its ON CONFLICT
+ * clause) rewrites open/high/low/close/volume and leaves read_observed_at and aggregate_revision_id untouched, so a
+ * bucket's content can change while its first-seen time still predates the decision. `unexplained-by-revision` is
+ * therefore NOT evidence the content was unchanged — only that the revision columns do not show a change.
+ */
+export type MismatchCause = 'revised-after-decision' | 'revision-unknown' | 'unexplained-by-revision';
+
+export function explainMismatch(settled: ReadonlyArray<ReplayBar>, readObservedMs: (timestamp: number) => number | null | undefined, decisionMs: number): MismatchCause {
+  let unknown = false;
+  for (const b of settled) {
+    const seen = readObservedMs(b.timestamp);
+    if (seen === null || seen === undefined) { unknown = true; continue; }
+    if (seen > decisionMs) return 'revised-after-decision';
+  }
+  return unknown ? 'revision-unknown' : 'unexplained-by-revision';
+}
+
 // ─────────────────────────────────────────────── the funnel ───────────────────────────────────────────────
 
 export interface Funnel {
   drawn: number;
   assemblyDropped: Record<AssemblyDrop, number>;
-  hashUnequal: number;
+  /**
+   * The rows `classifyHash` did not put in hash-match, its two other arms kept APART (gate 2: never blended). Only
+   * hash-match rows go on to be graded. `mismatchCause` splits the mismatch arm by `explainMismatch`, or is null when
+   * the caller supplied no causes.
+   */
+  hashExcluded: { mismatch: number; absent: number; mismatchCause: Record<MismatchCause, number> | null };
   notReplayed: Record<string, number>;
   inputExcluded: { divergent: number; unknown: number };
   settingsExcluded: { differ: number; unknown: number };
@@ -477,13 +509,17 @@ export interface Funnel {
  * The P8 funnel for one cell (one lane, one mode, no perturbation). `drops` are the rows assembly refused. Rows leave in
  * the order the header states, each counted once, and the remainder must equal n — the arithmetic is checked, not trusted.
  */
-export function funnel(drops: ReadonlyArray<AssemblyDrop>, outcomes: ReadonlyArray<RowOutcome>): Funnel {
+export function funnel(drops: ReadonlyArray<AssemblyDrop>, outcomes: ReadonlyArray<RowOutcome>, mismatchCauses?: ReadonlyMap<string, MismatchCause>): Funnel {
   const assemblyDropped: Record<AssemblyDrop, number> = { no_settled_ref: 0, look_ahead: 0, history_unavailable: 0, thin: 0 };
   for (const d of drops) assemblyDropped[d]++;
   const f: Funnel = {
     drawn: drops.length + outcomes.length,
     assemblyDropped,
-    hashUnequal: 0,
+    hashExcluded: {
+      mismatch: 0,
+      absent: 0,
+      mismatchCause: mismatchCauses ? { 'revised-after-decision': 0, 'revision-unknown': 0, 'unexplained-by-revision': 0 } : null,
+    },
     notReplayed: {},
     inputExcluded: { divergent: 0, unknown: 0 },
     settingsExcluded: { differ: 0, unknown: 0 },
@@ -492,7 +528,16 @@ export function funnel(drops: ReadonlyArray<AssemblyDrop>, outcomes: ReadonlyArr
     grade: null,
   };
   for (const o of outcomes) {
-    if (o.hash !== 'hash-match') { f.hashUnequal++; continue; }
+    if (o.hash === 'hash-absent') { f.hashExcluded.absent++; continue; }
+    if (o.hash === 'hash-mismatch') {
+      f.hashExcluded.mismatch++;
+      if (mismatchCauses) {
+        const cause = mismatchCauses.get(o.archiveId);
+        if (!cause) throw new Error(`hash-mismatch row ${o.archiveId} has no mismatch cause`);
+        f.hashExcluded.mismatchCause![cause]++;
+      }
+      continue;
+    }
     if (o.input.status === 'input-divergent') { f.inputExcluded.divergent++; continue; }
     if (o.input.status === 'input-unknown') { f.inputExcluded.unknown++; continue; }
     if (o.notReplayed !== null) { f.notReplayed[o.notReplayed] = (f.notReplayed[o.notReplayed] ?? 0) + 1; continue; }
@@ -501,10 +546,14 @@ export function funnel(drops: ReadonlyArray<AssemblyDrop>, outcomes: ReadonlyArr
     f.n++;
     if (o.agree !== true) f.k++;
   }
-  const removed = Object.values(f.assemblyDropped).reduce((a, b) => a + b, 0) + f.hashUnequal
+  const removed = Object.values(f.assemblyDropped).reduce((a, b) => a + b, 0) + f.hashExcluded.mismatch + f.hashExcluded.absent
     + f.inputExcluded.divergent + f.inputExcluded.unknown + Object.values(f.notReplayed).reduce((a, b) => a + b, 0)
     + f.settingsExcluded.differ + f.settingsExcluded.unknown;
   if (removed + f.n !== f.drawn) throw new Error(`funnel does not sum: removed ${removed} + n ${f.n} != drawn ${f.drawn}`);
+  const c = f.hashExcluded.mismatchCause;
+  if (c && c['revised-after-decision'] + c['revision-unknown'] + c['unexplained-by-revision'] !== f.hashExcluded.mismatch) {
+    throw new Error(`mismatch causes do not sum to the mismatch arm: ${JSON.stringify(c)} vs ${f.hashExcluded.mismatch}`);
+  }
   f.grade = f.n > 0 ? gradeCell(f.n, f.k) : null;
   return f;
 }

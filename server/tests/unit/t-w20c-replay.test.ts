@@ -5,8 +5,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  assembleBars, compareScan, decisionsAgree, feedScalars, funnel, parseSampleRow, perturbationMoved, replayRow,
-  roundToScale, settingsEra, type ArchivedScan, type ReplayDeps, type ReplayedScan, type RowOutcome, type SampleRow,
+  assembleBars, compareScan, decisionsAgree, explainMismatch, feedScalars, funnel, parseSampleRow, perturbationMoved, replayRow,
+  roundToScale, settingsEra, type ArchivedScan, type MismatchCause, type ReplayDeps, type ReplayedScan, type RowOutcome, type SampleRow,
 } from '../../scripts/w20c/replay';
 import type { ReplayBar } from '../../scripts/w20c/hash-leg';
 import { buildBarProvenance } from '../../services/data-archive/signal-eval-archiver';
@@ -262,9 +262,31 @@ describe('funnel (P8) and perturbationMoved (OBJ-2 control)', () => {
       outcome({ notReplayed: 'detect_error', replay: null, agree: null }),
       outcome({ era: 'settings-unknown' }),
     ]);
-    expect(f).toMatchObject({ drawn: 9, hashUnequal: 1, inputExcluded: { divergent: 1, unknown: 1 }, notReplayed: { detect_error: 1 }, settingsExcluded: { differ: 0, unknown: 1 }, n: 2, k: 1 });
+    expect(f).toMatchObject({ drawn: 9, hashExcluded: { mismatch: 1, absent: 0, mismatchCause: null }, inputExcluded: { divergent: 1, unknown: 1 }, notReplayed: { detect_error: 1 }, settingsExcluded: { differ: 0, unknown: 1 }, n: 2, k: 1 });
     expect(f.assemblyDropped).toMatchObject({ thin: 1, look_ahead: 1 });
     expect(f.grade).not.toBeNull();
+  });
+  it('keeps hash-mismatch and hash-absent apart, and splits the mismatch arm by cause (gate 2, item 5)', () => {
+    const rows = [
+      outcome({ archiveId: 'm1', hash: 'hash-mismatch' }),
+      outcome({ archiveId: 'm2', hash: 'hash-mismatch' }),
+      outcome({ archiveId: 'a1', hash: 'hash-absent' }),
+      outcome({ archiveId: 'ok' }),
+    ];
+    const causes = new Map<string, MismatchCause>([['m1', 'revised-after-decision'], ['m2', 'revision-unknown']]);
+    const f = funnel([], rows, causes);
+    expect(f.hashExcluded).toEqual({ mismatch: 2, absent: 1, mismatchCause: { 'revised-after-decision': 1, 'revision-unknown': 1, 'unexplained-by-revision': 0 } });
+    expect(f.n).toBe(1);
+    expect(() => funnel([], rows, new Map([['m1', 'revised-after-decision']]))).toThrow(/m2 has no mismatch cause/);
+  });
+  it('explainMismatch: a revision first seen after the decision explains it; a null cannot be excluded; else unexplained', () => {
+    const bar = (timestamp: number) => ({ timestamp, open: 1, high: 1, low: 1, close: 1, volume: 1 });
+    const settled = [bar(100), bar(200), bar(300)];
+    const at = (m: Record<number, number | null>) => (ts: number) => m[ts];
+    expect(explainMismatch(settled, at({ 100: 50, 200: 999, 300: null }), 500)).toBe('revised-after-decision');
+    expect(explainMismatch(settled, at({ 100: 50, 200: 60, 300: null }), 500)).toBe('revision-unknown');
+    expect(explainMismatch(settled, at({ 100: 50, 200: 60 }), 500)).toBe('revision-unknown'); // bucket absent from the read
+    expect(explainMismatch(settled, at({ 100: 50, 200: 60, 300: 500 }), 500)).toBe('unexplained-by-revision'); // at the decision = could be seen
   });
   it('an empty cell has no grade', () => {
     expect(funnel([], []).grade).toBeNull();

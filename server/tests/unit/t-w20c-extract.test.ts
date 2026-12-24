@@ -8,10 +8,11 @@ import path from 'path';
 import { DtSqlClient, type DtSqlTransport } from '../../scripts/w20c/dt-sql-client';
 import {
   BAR_WARMUP_MS, PARTITIONED_TABLES, RESTART_GAP_MIN_MS, SAMPLE_MAX_ROWS, barCeiling, checkSampleAgainstPrediction, isoSeconds,
-  parsePartitionBound, partitionGap, predictDraw, runExtract, snapUpToBar, toSnapshotRows,
+  parsePartitionBound, partitionGap, predictDraw, revisionCoverage, runExtract, snapUpToBar, toSnapshotRows,
   type ExtractIo, type ExtractOptions,
 } from '../../scripts/w20c/extract';
 import { DT_SQL_LIMITS } from '../../scripts/w20c/dt-sql-client';
+import { sampleSql } from '../../scripts/w20c/extract-sql';
 import { MAX_BARS, XSTOCK_BAR_INTERVAL_MS } from '../../scripts/w20c/bar-limits';
 
 const OK_STATUS = { code: 0, stdout: 'OK — not locked\n', stderr: '' };
@@ -44,8 +45,9 @@ function sampleFor(cells: Array<[string, string, number]>, target: number, drop 
   const rows: Array<Array<string | number>> = [];
   let id = 1;
   for (const [arm, lane, n] of cells) {
-    const stride = Math.max(1, Math.floor(n / target));
-    for (let rk = 1; rk <= n; rk++) if ((rk - 1) % stride === 0) rows.push([arm, lane, n, rk, id++, rk % 2 ? 'AAPLx' : 'MSFTx']);
+    // Both clauses of sampleSql's keep predicate (Langston gate 2 BLOCKER-1): the modulo AND the rank cap.
+    const stride = Math.max(1, Math.trunc(n / target));
+    for (let rk = 1; rk <= n; rk++) if ((rk - 1) % stride === 0 && rk <= stride * target) rows.push([arm, lane, n, rk, id++, rk % 2 ? 'AAPLx' : 'MSFTx']);
   }
   return csv(['arm', 'lane', 'cell_n', 'rk', 'archive_id', 'symbol'], rows.slice(0, rows.length - drop));
 }
@@ -89,16 +91,39 @@ function io(t: DtSqlTransport, over: Partial<ExtractIo> = {}): ExtractIo {
 const happy = (drop = 0, after = horizon(), parts = PARTS) => [horizon(), parts, counts(CELLS), sampleFor(CELLS, 40, drop), BARS, COVERAGE, SETTINGS, after];
 const out = (name: string) => path.join(dir, 'out', name);
 
-describe('the draw prediction matches the sample SQL\'s stride', () => {
-  it('ceil(n / max(1, floor(n / target))) is the count of ranks the SQL keeps, for every n and target tried', () => {
+describe('the draw prediction matches the sample SQL\'s keep predicate — both clauses', () => {
+  // The oracle is sampleSql's predicate read off the SQL TEXT, not a paraphrase of the predictor: the test fails if the
+  // SQL's strideWhere stops carrying either clause, and fails against a predictor that models the modulo clause alone
+  // (gate-2 mutation: the old predictor disagreed on 251 of these 404 pairs).
+  const sampleText = sampleSql({ fromIso: '2026-12-10T00:00:00Z', toIso: '2026-12-20T00:00:00Z', assetClass: 'xstock_spot', strategies: ['vwap_pullback'], perCellTarget: 40 });
+  it('the SQL keeps exactly the two clauses this oracle simulates', () => {
+    expect(sampleText).toContain('(rk - 1) % GREATEST(1, cell_n / 40) = 0');
+    expect(sampleText).toContain('rk <= GREATEST(1, cell_n / 40) * 40');
+  });
+  it('the prediction is the count of ranks the SQL keeps, and that count is min(n, target), for every n and target tried', () => {
+    let pairs = 0;
     for (const target of [1, 7, 40, 400]) {
       for (let n = 0; n <= 1300; n += 13) {
         const stride = Math.max(1, Math.trunc(n / target)); // Postgres integer division truncates
         let kept = 0;
-        for (let rk = 1; rk <= n; rk++) if ((rk - 1) % stride === 0) kept++;
-        expect(predictDraw([{ arm: 'a', lane: 'l', n }], target)[0].predicted).toBe(kept);
+        for (let rk = 1; rk <= n; rk++) if ((rk - 1) % stride === 0 && rk <= stride * target) kept++;
+        const p = predictDraw([{ arm: 'a', lane: 'l', n }], target)[0];
+        expect(p.predicted).toBe(kept);
+        expect(kept).toBe(Math.min(n, target));
+        expect(p.countLegDiscriminates).toBe(n < target);
+        pairs++;
       }
     }
+    expect(pairs).toBe(404);
+  });
+  it('the first cell the modulo-only predictor got wrong: n = 41, target 40 draws 40', () => {
+    expect(predictDraw([{ arm: 'a', lane: 'l', n: 41 }], 40)[0].predicted).toBe(40);
+    expect(predictDraw([{ arm: 'a', lane: 'l', n: 79 }], 40)[0].predicted).toBe(40);
+  });
+  it('revision coverage counts the bar rows that carry a first-seen time; an empty read has no share', () => {
+    const rows = [{ read_observed_ms: '1' }, { read_observed_ms: null }, { read_observed_ms: '3' }, {}];
+    expect(revisionCoverage(rows)).toMatchObject({ barRows: 4, readObservedNonNull: 2, share: 0.5 });
+    expect(revisionCoverage([]).share).toBeNull();
   });
   it('the neutered stride keeps every row; a non-positive target refuses', () => {
     expect(predictDraw([{ arm: 'a', lane: 'l', n: 999 }], 40, true)[0].predicted).toBe(999);
@@ -119,6 +144,13 @@ describe('the extract run', () => {
     if (!r.ok) return;
     expect(r.manifest.calls).toBe(8);
     expect(DT_SQL_LIMITS.maxQueryCalls).toBe(9);
+    // Both fixture cells sit at or above the target of 40 (120 and 50), so each draws exactly 40 and NEITHER cell's row
+    // count can catch a move; the manifest says so rather than reading the equality as a passed control (gate 2).
+    expect(r.manifest.predictedTotal).toBe(80);
+    // The fixture bars carry no revision columns, so none of them can explain a mismatch.
+    expect(r.manifest.revisionCoverage).toMatchObject({ barRows: 2, readObservedNonNull: 0, share: 0 });
+    expect(r.manifest.drawControl).toMatchObject({ countLegDiscriminatingCells: 0, cells: 2 });
+    expect((r.manifest.drawControl as { note: string }).note).toMatch(/per-row cell_n equality/);
     expect((r.manifest.callLog as string[]).filter((l) => l.includes(' attempt=')).map((l) => l.split(' ')[0]))
       .toEqual(['horizon-before', 'partition-coverage', 'cell-count', 'sample', 'bars', 'coverage', 'settings-snapshot', 'horizon-after']);
     for (const f of ['sample.csv', 'bars.csv', 'snapshot.json', 'counts.csv', 'coverage.csv', 'partitions.csv', 'manifest.json', 'prediction.json']) expect(fs.existsSync(out(f))).toBe(true);
@@ -313,6 +345,13 @@ describe('the bar ceiling and the partition bound', () => {
     expect(parsePartitionBound("FOR VALUES FROM ('2026-12-04 02:00:00+02') TO ('2026-12-05 02:00:00+02')"))
       .toEqual({ fromMs: Date.parse('2026-12-04T00:00:00Z'), toMs: Date.parse('2026-12-05T00:00:00Z') });
     expect(parsePartitionBound('DEFAULT')).toBe('default');
+    // Postgres prints the open ends as bare keywords; they parse as unbounded, not as a refusal (gate 2 call-out).
+    expect(parsePartitionBound('FOR VALUES FROM (MINVALUE) TO (\'2026-12-05 00:00:00+00\')'))
+      .toEqual({ fromMs: Number.NEGATIVE_INFINITY, toMs: Date.parse('2026-12-05T00:00:00Z') });
+    expect(parsePartitionBound('FOR VALUES FROM (\'2026-12-04 00:00:00+00\') TO (MAXVALUE)'))
+      .toEqual({ fromMs: Date.parse('2026-12-04T00:00:00Z'), toMs: Number.POSITIVE_INFINITY });
+    expect(partitionGap([{ parent: 'signal_eval_archive', child: 'p_all', bound: 'FOR VALUES FROM (MINVALUE) TO (MAXVALUE)' }],
+      ['signal_eval_archive'], Date.parse('2026-12-01T00:00:00Z'), Date.parse('2026-12-02T00:00:00Z'))).toBeNull();
     expect(() => parsePartitionBound("FOR VALUES FROM ('2026-12-04 00:00:00') TO ('2026-12-05 00:00:00')")).toThrow(/no time zone offset/);
     expect(() => parsePartitionBound("FOR VALUES FROM ('2026-12-05 00:00:00+00') TO ('2026-12-04 00:00:00+00')")).toThrow(/empty or reversed/);
     expect(() => parsePartitionBound("FOR VALUES IN ('a')")).toThrow(/not a one-column range/);
