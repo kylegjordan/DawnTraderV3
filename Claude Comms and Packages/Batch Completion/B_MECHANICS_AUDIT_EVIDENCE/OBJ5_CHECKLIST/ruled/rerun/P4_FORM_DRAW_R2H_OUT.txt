@@ -1,0 +1,53 @@
+round 1 rows rebuilt: 25 distinct clauses (25 rows; G0 and G1 are two forks, so distinct by fork key)
+
+STRATUM H2: census 178; less defect-shape 13; less round-1 12 (overlap 3); population 156
+  card indices [0, 2, 4, 6, 8, 10, 12, 13, 15, 17, 19, 21]
+  23 cards; k = spaced; drawn 12: ['C1.5#1', 'C2.16#2', 'C3.3#2', 'C3.10#2', 'C5.8#2', 'C6.7#1', 'C7.9#2', 'C9.2#3', 'C10.3#1', 'C10.5#2', 'X3.4#1', 'X4.8#1']
+  H2R-1 [head-contains] C1.5#1 A2 F2  PATH_CARDS_C01_FILLED.md:200  (m = 1)
+    cut  server/services/fx5-scanner.ts:1082: if (survivorAny.dbsScore === undefined && ohlcEntry && ohlcEntry.ohlcFull && ohlcEntry.ohlcFull.length >= 20) {
+    read server/services/fx5-scanner.ts:1094
+    clause: F2: not reached: server/services/fx5-scanner.ts:1082, no usable OHLC, or atr not above 0 at :1084
+  H2R-2 [head-contains] C2.16#2 A36 F3  PATH_CARDS_C02_FILLED.md:178  (m = 2)
+    cut  signal-orchestrator.ts:3610: if (orbAssetClass === 'xstock_spot') {
+    read server/services/signal-orchestrator.ts:3626
+    clause: F3: not reached: signal-orchestrator.ts:3610, the class gate if (orbAssetClass === 'xstock_spot') is false on this crypto_spot pipe (orbAssetClass = assetClass at :3609), so the block at :3610-3632 that holds this line is skipped
+  H2R-3 [head-contains] C3.3#2 A4 F3  PATH_CARDS_C02_FILLED.md:356  (m = 6)
+    cut  signal-orchestrator.ts:808: if (_decision.action === 'passthrough') {
+    read server/services/signal-orchestrator.ts:832
+    clause: F3: not reached: signal-orchestrator.ts:808, a reject decision skips the passthrough arm
+  H2R-4 [head-contains] C3.10#2 A6 F9  PATH_CARDS_C02_FILLED.md:590  (m = 1)
+    cut  signal-orchestrator.ts:1601: } else if ((fx5Data?.volume24h ?? 0) > 0) {
+    read server/services/signal-orchestrator.ts:1602
+    clause: F9: not reached: signal-orchestrator.ts:1601, 0 is not above 0
+  H2R-5 [head-contains] C5.8#2 A2 F1  PATH_CARDS_C04_FILLED.md:63  (m = 1)
+    cut  ready_to_buy_service.ts:2418: if (p.chosenNetEv != null && Number.isFinite(p.chosenNetEv) && distStop > 0) {
+    read server/core/rtb/ready_to_buy_service.ts:2419
+    clause: F1: not reached: ready_to_buy_service.ts:2418, chosenNetEv unusable or distStop not above 0, so the overwrite is skipped
+  H2R-6 [head-contains] C6.7#1 A2 F2  PATH_CARDS_C04_FILLED.md:285  (m = 3)
+    cut  active-execution-engine.ts:7652: if (aj19Diagnostic.isDryRunNoGuardrails()) {
+    read server/services/active-execution-engine.ts:7653
+    clause: F2: not reached: active-execution-engine.ts:7652, the dry-run flag is off on this cell
+  H2R-7 [head-contains] C7.9#2 A38 F24  PATH_CARDS_C04_FILLED.md:540  (m = 45)
+    cut  active-execution-engine.ts:8353: if (!(quantity > 0)) {
+    read server/services/active-execution-engine.ts:8355
+    clause: F24: not reached: active-execution-engine.ts:8353, the filled quantity is above 0
+  H2R-8 [head-contains] C9.2#3 A1 F2  PATH_CARDS_C05_FILLED.md:1018  (m = 1)
+    cut  active-execution-engine.ts:5020: if (stopLoss !== null || takeProfit !== null) {
+    read server/services/active-execution-engine.ts:5230
+    clause: F2: not reached: active-execution-engine.ts:5020, stop and target are both null so the block is skipped
+  H2R-9 [head-contains] C10.3#1 A14 F1  PATH_CARDS_C06_FILLED.md:49  (m = 11)
+    cut  active-execution-engine.ts:6094: if (_closeFill.status !== 'filled') {
+    read server/services/active-execution-engine.ts:6101
+    clause: F1: not reached: active-execution-engine.ts:6094, the reference fill is filled
+  H2R-10 [head-contains] C10.5#2 A1 F2  PATH_CARDS_C06_FILLED.md:214  (m = 1)
+    cut  active-execution-engine.ts:6087: if (rawExitFill && (_closeFill.status !== 'filled' || _closeFill.closeSplit?.branch !== 'walk'
+    read server/services/active-execution-engine.ts:6091
+    clause: F2: not reached: active-execution-engine.ts:6087, rawExitFill is null so the mismatch branch is not entered
+  H2R-11 [head-contains] X3.4#1 A2 F3  PATH_CARDS_C07_FILLED.md:351  (m = 6)
+    cut  active-dispatch.ts:238: if (!(input.strategyKey in STRATEGY_DISPLAY_NAMES)) {
+    read server/asset_classes/xstock_spot/active-dispatch.ts:239
+    clause: F3: not reached: active-dispatch.ts:238, the strategy is known
+  H2R-12 [head-contains] X4.8#1 A1 F3  PATH_CARDS_C08_FILLED.md:333  (m = 3)
+    cut  server/services/active-execution-engine.ts:3679: if (_next >= _c.hollowSkipCap) {
+    read server/services/active-execution-engine.ts:3779
+    clause: F3: not reached: :3679, below the cap the test is false and takes the else at :3785
