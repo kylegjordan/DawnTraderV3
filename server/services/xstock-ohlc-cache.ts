@@ -51,6 +51,7 @@ import {
 } from '../asset_classes/xstock_spot/availability-aggregator.js';
 import { XSTOCK_BAR_AVAILABILITY_CONTRACT } from './passive-archive/xstock-bar-availability.js';
 import { xstockSnapshotPolicy } from './xstock-snapshot-policy.js';
+import { buildCertifiedSnapshotUpsertSql, buildLegacySnapshotUpsertSql } from './xstock-snapshot-upsert.js';
 
 interface CacheEntry {
   bars: OHLCData[];
@@ -633,45 +634,9 @@ class XstockOHLCCache {
     }
     if (values.length === 0) return 0;
 
-    await db.execute(sql`
-      INSERT INTO ${sql.raw(tableName)} (
-        symbol, bucket_ts, open, high, low, close, volume, source_bar_count,
-        aggregate_revision_id, aggregate_hash, source_revision_set_hash,
-        source_max_visible_by, source_max_visible_seq, read_observed_at,
-        read_observed_seq, certificate_primary_identity,
-        availability_contract_version, eligibility_state
-      ) VALUES ${sql.raw(values.join(','))}
-      ON CONFLICT (symbol, bucket_ts) DO UPDATE SET
-        open = EXCLUDED.open,
-        high = EXCLUDED.high,
-        low = EXCLUDED.low,
-        close = EXCLUDED.close,
-        volume = EXCLUDED.volume,
-        source_bar_count = EXCLUDED.source_bar_count,
-        aggregate_revision_id = EXCLUDED.aggregate_revision_id,
-        aggregate_hash = EXCLUDED.aggregate_hash,
-        source_revision_set_hash = EXCLUDED.source_revision_set_hash,
-        source_max_visible_by = EXCLUDED.source_max_visible_by,
-        source_max_visible_seq = EXCLUDED.source_max_visible_seq,
-        read_observed_at = CASE
-          WHEN ${sql.raw(tableName)}.aggregate_revision_id = EXCLUDED.aggregate_revision_id
-            THEN ${sql.raw(tableName)}.read_observed_at
-          ELSE EXCLUDED.read_observed_at
-        END,
-        read_observed_seq = CASE
-          WHEN ${sql.raw(tableName)}.aggregate_revision_id = EXCLUDED.aggregate_revision_id
-            THEN ${sql.raw(tableName)}.read_observed_seq
-          ELSE EXCLUDED.read_observed_seq
-        END,
-        certificate_primary_identity = CASE
-          WHEN ${sql.raw(tableName)}.aggregate_revision_id = EXCLUDED.aggregate_revision_id
-            THEN ${sql.raw(tableName)}.certificate_primary_identity
-          ELSE EXCLUDED.certificate_primary_identity
-        END,
-        availability_contract_version = EXCLUDED.availability_contract_version,
-        eligibility_state = EXCLUDED.eligibility_state,
-        captured_at = NOW()
-    `);
+    // B-XSTOCK-BAR-AVAILABILITY Step 9 (#707): the statement lives in xstock-snapshot-upsert.ts so the real-
+    // PostgreSQL collision test runs exactly this text against the snapshot revision-link guard.
+    await db.execute(sql.raw(buildCertifiedSnapshotUpsertSql(tableName, values.join(','))));
     this.snapshotWriteBackCount += values.length;
     return values.length;
   }
@@ -843,18 +808,15 @@ class XstockOHLCCache {
     if (valuesLiteralParts.length === 0) return;
 
     const dbStart = Date.now();
-    await db.execute(sql`
-      INSERT INTO ${sql.raw(tableName)}
-        (symbol, bucket_ts, open, high, low, close, volume, source_bar_count)
-      VALUES ${sql.raw(valuesLiteralParts.join(','))}
-      ON CONFLICT (symbol, bucket_ts) DO UPDATE SET
-        open             = EXCLUDED.open,
-        high             = EXCLUDED.high,
-        low              = EXCLUDED.low,
-        close            = EXCLUDED.close,
-        volume           = EXCLUDED.volume,
-        captured_at      = NOW()
-    `);
+    // B-XSTOCK-BAR-AVAILABILITY Step 9 (#707): the shared legacy statement skips a row that already carries an
+    // availability certificate. The snapshot revision-link guard refuses a legacy write that disagrees with a
+    // certified row, and this is ONE statement across every symbol in the batch, so one such row would otherwise
+    // lose the whole write-back. source_bar_count stays out of the conflict update (writesSourceBarCount: false).
+    await db.execute(sql.raw(buildLegacySnapshotUpsertSql(
+      tableName,
+      valuesLiteralParts.join(','),
+      { writesSourceBarCount: false },
+    )));
     const dbMs = Date.now() - dbStart;
     this.snapshotWriteBackCount += valuesLiteralParts.length;
     console.log(
