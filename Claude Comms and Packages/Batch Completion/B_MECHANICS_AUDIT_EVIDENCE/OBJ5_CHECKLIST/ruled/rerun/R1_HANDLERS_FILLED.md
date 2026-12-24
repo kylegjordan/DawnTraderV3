@@ -231,21 +231,21 @@ Cannot see: nothing
 ## catch server/services/active-execution-engine.ts:6781
 items: 3
 LANDS: P: the outcome-feedback update is skipped, the store keeps its prior value; logs and the close continues (server/services/active-execution-engine.ts:6781-6786)
-SINK: contained (terminates at server/services/active-execution-engine.ts:6782: dropped) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
+SINK: durable: the outcome-feedback EMA store keeps no update from this close (server/services/active-execution-engine.ts:6754 updateEma not reached), read by later signal evaluation (server/core/metrics/outcome-feedback-store.ts:447) [class N mark, feedback arm: the value at its first reader is identical to a non-error outcome. R4: the store is left as a close that skips the update by design leaves it; non-error producers server/services/active-execution-engine.ts:6738 false on a learn-excluded close (the flatten fence); the missing-config arm (server/services/active-execution-engine.ts:6742) and the no-regimeAtOpen arm are not counted. Rule 24 outcome 2, by design, not a finding. Langston 1585546943885615205 R1, pass 3; CC-A at the pin] [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:6782)
 EXCEPTION: no
 
 ## catch server/services/active-execution-engine.ts:6804
 items: 1
 LANDS: P: trailing state is left in memory; logs and the close continues (server/services/active-execution-engine.ts:6804-6806)
-SINK: contained (terminates at server/services/active-execution-engine.ts:6805: dropped) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
+SINK: durable: the position's trailing state is not cleared (server/services/trailing-exit-controller.ts:1644-1661 not reached or stopped before the delete at :1657), so it stays in the persisted trailing-state map and, for a TRAILING_TAKE position, the concurrent-moonbag count can stay raised, read by the moonbag cap test server/services/trailing-exit-controller.ts:536-542 [pass 3 re-trace, Langston 1585546943885615205 R1, pass 3; failure-only value, so no mark; CC-A at the pin; was: contained (terminates at server/services/active-execution-engine.ts:6805: dropped)] [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:6805)
 EXCEPTION: no
 
 ## catch server/services/active-execution-engine.ts:6831
 items: 1
 LANDS: P: records deleteError, logs and goes on (server/services/active-execution-engine.ts:6831-6833) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: contained (terminates at server/services/aj19b-lifecycle-diagnostic.ts:242 when disabled, the default, otherwise at :255/:265: dropped)
+SINK: durable: the active_open_positions row survives (server/services/active-execution-engine.ts:6810 delete failed) after the close record was written; the next monitor cycle reads the surviving position (loop server/services/active-execution-engine.ts:3435) and its close is refused with a critical alert (server/services/active-execution-engine.ts:6212-6217, reader-traced) [pass 3 re-trace, Langston 1585546943885615205 R1, pass 3; failure-only value, so no mark; CC-A at the pin; was: contained (terminates at server/services/aj19b-lifecycle-diagnostic.ts:242 when disabled, the default, otherwise at :255/:265: dropped)]
 R6: counter + log (server/services/active-execution-engine.ts:6833; counter at server/services/aj19b-lifecycle-diagnostic.ts:255/:265 when enabled)
 EXCEPTION: no
 R4 out-of-function: the delete did not happen: the active_open_positions row survives, and slotCountAfter at server/services/active-execution-engine.ts:6837 counts it
@@ -279,7 +279,7 @@ Cannot see: nothing
 ## catch server/services/active-execution-engine.ts:7269
 items: 2
 LANDS: P: warns and promotion continues without the AMR re-check (server/services/active-execution-engine.ts:7269-7270) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: contained (terminates at server/services/active-execution-engine.ts:7270: dropped) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
+SINK: decision: the candidate goes on to the pre-claim gate and the claim server/services/active-execution-engine.ts:7399, as when the AMR gate allows it [class N mark, gate-error arm: the value at its first reader is identical to a non-error outcome. R4: the catch logs and falls through (server/services/active-execution-engine.ts:7269-7271), the same continuation as gate.allowed true (server/services/active-execution-engine.ts:7264-7268 not taken); non-error producers server/core/governance/amr-gates.ts:113-115 (flag disabled: allowed, skipped) and the shadow evaluation, allowed true by design (server/core/governance/amr-gates.ts:103). Rule 24 outcome 2, by design, not a finding. Langston 1585546943885615205 R1, pass 3; CC-A at the pin] [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:7270)
 EXCEPTION: no
 R4 out-of-function: none found: no deferred count is bumped
@@ -449,7 +449,7 @@ RE-READ: 2026-12-24 by CC-A at the pin, row re-written whole (not patched), on L
 ## catch server/services/signal-orchestrator.ts:1542
 items: 16
 LANDS: P: classifies the failure, logs, counts it under its own post-SQE reason position_cap_<why> and returns null, the same value the cap-reached arm returns, so no consumer can tell the two apart; the reason is evidence only (server/services/signal-orchestrator.ts:1542-1550; compared arm server/services/signal-orchestrator.ts:1536-1540) [re-pass C correction: a fresh reader (part 4) lettered it P under the exact-same-value test; I had confirmed R in B; confirmed at the pin by CC-A]
-SINK: contained (terminates at server/services/signal-orchestrator.ts:1549: the signal is not queued; the null return is skipped by the caller)
+SINK: decision at the caller's presence test (server/services/signal-orchestrator.ts:3148 and the sibling `if (sizedSignal)` tests in evaluateSymbol; server/services/signal-orchestrator.ts:607/616-618 pass the null up) [class N mark, refusal arm: the value at its first reader is identical to a non-error outcome. R4: the fail-closed catch returns null (server/services/signal-orchestrator.ts:1549), as the cap-reached refusal does (server/services/signal-orchestrator.ts:1540), so the caller drops the signal the same way; the reason stays distinguishable as the post-SQE funnel reason position_cap_<why> (server/services/signal-orchestrator.ts:1548; server/core/observability/active-funnel-tracker.ts:389-392, checkpointed to file). Fail-closed by design (B-SIZING-DEC-RESTORE P-9, server/services/signal-orchestrator.ts:1543-1545); non-error producers server/services/signal-orchestrator.ts:1536-1540 (the cap refusing). Rule 24 outcome 2, by design, not a finding. Langston 1585546943885615205 R1, pass 3; CC-A at the pin]
 R6: log (server/services/signal-orchestrator.ts:1547) + counter (server/services/signal-orchestrator.ts:1548)
 EXCEPTION: no
 R4 out-of-function: the funnel counter written by recordActivePostSqeReject is read by the funnel diagnostics

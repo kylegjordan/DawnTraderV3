@@ -297,21 +297,21 @@ EXCEPTION: no
 ## catch server/services/active-execution-engine.ts:6781
 items: 54
 LANDS: P: warns and continues (server/services/active-execution-engine.ts:6781-6782)
-SINK: contained (terminates at server/services/active-execution-engine.ts:6782: dropped)
+SINK: durable: the outcome-feedback EMA store keeps no update from this close (server/services/active-execution-engine.ts:6754 updateEma not reached), read by later signal evaluation (server/core/metrics/outcome-feedback-store.ts:447) [class N mark, feedback arm: the value at its first reader is identical to a non-error outcome. R4: the store is left as a close that skips the update by design leaves it; non-error producers server/services/active-execution-engine.ts:6738 false on a learn-excluded close (the flatten fence); the missing-config arm (server/services/active-execution-engine.ts:6742) and the no-regimeAtOpen arm are not counted. Rule 24 outcome 2, by design, not a finding. Langston 1585546943885615205 R1, pass 3; CC-A at the pin]
 R6: log server/services/active-execution-engine.ts:6782
 EXCEPTION: no
 
 ## catch server/services/active-execution-engine.ts:6804
 items: 18
 LANDS: P: logs and continues (server/services/active-execution-engine.ts:6804-6805)
-SINK: contained (terminates at server/services/active-execution-engine.ts:6805: dropped) [cite normalised from :6806, the closing brace, per Langston 1585512258325455081]
+SINK: durable: the position's trailing state is not cleared (server/services/trailing-exit-controller.ts:1644-1661 not reached or stopped before the delete at :1657), so it stays in the persisted trailing-state map and, for a TRAILING_TAKE position, the concurrent-moonbag count can stay raised, read by the moonbag cap test server/services/trailing-exit-controller.ts:536-542 [pass 3 re-trace, Langston 1585546943885615205 R1, pass 3; failure-only value, so no mark; CC-A at the pin; was: contained (terminates at server/services/active-execution-engine.ts:6805: dropped)] [cite normalised from :6806, the closing brace, per Langston 1585512258325455081]
 R6: log server/services/active-execution-engine.ts:6805
 EXCEPTION: no
 
 ## catch server/services/active-execution-engine.ts:6831
 items: 18
 LANDS: P: keeps deleteError and deleteSuccessful false, logs, continues (server/services/active-execution-engine.ts:6831-6833)
-SINK: contained (terminates at server/services/aj19b-lifecycle-diagnostic.ts:255: in-memory diagnostic list)
+SINK: durable: the active_open_positions row survives (server/services/active-execution-engine.ts:6810 delete failed) after the close record was written; the next monitor cycle reads the surviving position (loop server/services/active-execution-engine.ts:3435) and its close is refused with a critical alert (server/services/active-execution-engine.ts:6212-6217, reader-traced) [pass 3 re-trace, Langston 1585546943885615205 R1, pass 3; failure-only value, so no mark; CC-A at the pin; was: contained (terminates at server/services/aj19b-lifecycle-diagnostic.ts:255: in-memory diagnostic list)]
 R6: log server/services/active-execution-engine.ts:6833 + counter server/services/aj19b-lifecycle-diagnostic.ts:255/:265 (only when the diagnostic is enabled; aligned to the confirmed R1 row) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
 EXCEPTION: no
 
@@ -325,7 +325,7 @@ EXCEPTION: no
 ## catch server/services/active-execution-engine.ts:7269
 items: 1
 LANDS: P: warns, promotion continues (server/services/active-execution-engine.ts:7269-7270)
-SINK: contained (terminates at server/services/active-execution-engine.ts:7270: dropped) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
+SINK: decision: the candidate goes on to the pre-claim gate and the claim server/services/active-execution-engine.ts:7399, as when the AMR gate allows it [class N mark, gate-error arm: the value at its first reader is identical to a non-error outcome. R4: the catch logs and falls through (server/services/active-execution-engine.ts:7269-7271), the same continuation as gate.allowed true (server/services/active-execution-engine.ts:7264-7268 not taken); non-error producers server/core/governance/amr-gates.ts:113-115 (flag disabled: allowed, skipped) and the shadow evaluation, allowed true by design (server/core/governance/amr-gates.ts:103). Rule 24 outcome 2, by design, not a finding. Langston 1585546943885615205 R1, pass 3; CC-A at the pin] [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log server/services/active-execution-engine.ts:7270
 EXCEPTION: no
 
@@ -416,7 +416,7 @@ EXCEPTION: no
 ## catch server/services/active-execution-engine.ts:8936
 items: 19
 LANDS: P: logs and continues (server/services/active-execution-engine.ts:8936-8937)
-SINK: contained (terminates at server/services/active-execution-engine.ts:8937: dropped)
+SINK: durable: the losing open's closed_trades record survives with closed_at null (server/services/active-execution-engine.ts:8935 delete not done); first reader server/storage.ts:4203-4216 (findOpenTradeRecord), where it and the winner's record give status many, so a later close of that symbol is refused [pass 3 re-trace, Langston 1585546943885615205 R1, pass 3; failure-only value, so no mark; CC-A at the pin; was: contained (terminates at server/services/active-execution-engine.ts:8937: dropped)]
 R6: log server/services/active-execution-engine.ts:8937 [identical-value reading, Langston 1585512258325455081: the counter at server/services/active-execution-engine.ts:8940 and the attempt row's block_detail (server/services/active-execution-engine.ts:640-642) carry the same text whether or not the delete threw, so neither discriminates the failure; counter struck, row not added]
 R4: FINDING (folded into OBJ-5's findings list) — the recordOpenFailed reason (server/services/active-execution-engine.ts:8940) and the durable block_detail (server/services/active-execution-engine.ts:642) both say the orphaned trade record was deleted, on the one path whose premise is an orphaned record, even when deleteClosedTrade threw; the orphaned record stays
 EXCEPTION: no
@@ -550,7 +550,7 @@ EXCEPTION: no
 ## catch server/services/signal-orchestrator.ts:1542
 items: 16
 LANDS: P: classifies the failure, logs, counts it under its own post-SQE reason position_cap_<why> and returns null, the same value the cap-reached arm returns, so no consumer can tell the two apart; the reason is evidence only (server/services/signal-orchestrator.ts:1542-1550; compared arm server/services/signal-orchestrator.ts:1536-1540) [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave R; CC-A, letter-led re-pass 1585465971458576556]
-SINK: contained (terminates at server/services/signal-orchestrator.ts:1549: the signal is not queued; the null return is skipped by the caller)
+SINK: decision at the caller's presence test (server/services/signal-orchestrator.ts:3148 and the sibling `if (sizedSignal)` tests in evaluateSymbol; server/services/signal-orchestrator.ts:607/616-618 pass the null up) [class N mark, refusal arm: the value at its first reader is identical to a non-error outcome. R4: the fail-closed catch returns null (server/services/signal-orchestrator.ts:1549), as the cap-reached refusal does (server/services/signal-orchestrator.ts:1540), so the caller drops the signal the same way; the reason stays distinguishable as the post-SQE funnel reason position_cap_<why> (server/services/signal-orchestrator.ts:1548; server/core/observability/active-funnel-tracker.ts:389-392, checkpointed to file). Fail-closed by design (B-SIZING-DEC-RESTORE P-9, server/services/signal-orchestrator.ts:1543-1545); non-error producers server/services/signal-orchestrator.ts:1536-1540 (the cap refusing). Rule 24 outcome 2, by design, not a finding. Langston 1585546943885615205 R1, pass 3; CC-A at the pin]
 R6: log (server/services/signal-orchestrator.ts:1547) + counter (server/services/signal-orchestrator.ts:1548)
 EXCEPTION: E3 server/services/signal-orchestrator.ts:1546
 
