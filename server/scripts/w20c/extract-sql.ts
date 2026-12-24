@@ -165,7 +165,8 @@ export function barsSql(assetClass: string, symbols: string[], fromIso: string, 
     if (!/^[A-Za-z0-9._/-]+$/.test(s)) throw new Error(`symbol not in the plain form: ${JSON.stringify(s)}`);
     return `'${s}'`;
   }).join(', ');
-  return assertNoBackslash(`SELECT symbol, bucket_ts, open, high, low, close, volume
+  // The bar time is the bucket start in epoch ms, as the live cache maps it (`xstock-ohlc-cache.ts`, bucket_ts.getTime()).
+  return assertNoBackslash(`SELECT symbol, (extract(epoch from bucket_ts) * 1000)::bigint AS timestamp, open, high, low, close, volume
   FROM ${table}
  WHERE symbol IN (${list})
    AND bucket_ts >= ${isoLiteral(fromIso)}

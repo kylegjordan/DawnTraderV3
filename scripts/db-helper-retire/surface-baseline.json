@@ -531,6 +531,12 @@
       }
     },
     {
+      "path": "server/scripts/w20c/extract.ts",
+      "markers": {
+        "dt_sql": 5
+      }
+    },
+    {
       "path": "server/scripts/w20c/replay.w20c.ts",
       "markers": {
         "dt_sql": 1
@@ -757,6 +763,12 @@
       "path": "server/tests/unit/b-xstock-snapshot-retention.test.ts",
       "markers": {
         "database_url": 1
+      }
+    },
+    {
+      "path": "server/tests/unit/t-w20c-extract.test.ts",
+      "markers": {
+        "dt_sql": 3
       }
     },
     {

@@ -21,6 +21,7 @@
 import type { ReplayBar } from './hash-leg';
 import { classifyHash, type HashStatus } from './hash-leg';
 import { gradeCell, type CellResult } from './parity-stats';
+import { MAX_BARS, MIN_BARS } from './bar-limits';
 
 // ─────────────────────────────────────────────── the sampled row ───────────────────────────────────────────────
 
@@ -176,9 +177,8 @@ export function parseSampleRow(r: Rec): SampleRow {
 
 // ─────────────────────────────────────────────── bar assembly ───────────────────────────────────────────────
 
-/** The engine's bar cap and the pre-audit's bar floor (retired harness `MAX_BARS_15M`, `H:266`; pre-audit P8 funnel). */
-export const MAX_BARS = 240;
-export const MIN_BARS = 30;
+/** The bar cap and floor live in `bar-limits.ts`, shared with the extract's warm-up. */
+export { MAX_BARS, MIN_BARS };
 
 export type AssemblyDrop = 'no_settled_ref' | 'look_ahead' | 'history_unavailable' | 'thin';
 export type Assembly =
