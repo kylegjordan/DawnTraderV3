@@ -516,6 +516,9 @@ Built to Langston's ruling `1585564755135832106` on §11. Where each condition l
   per-(snap, sym) suppressed-leg count). The excluded set is computed by `exclusions()` and printed with value and kind
   **before** `build_group` runs; it is in the receipt as `resid_exclusions`. A product with no `resid` row refuses in
   `population_checks` (exit 4, "no residual row"), never a `.get` default and never folded into `fill:resid_gate`.
+  **Reading the census (Langston, part 1 PROCEED `1585596811911893036`):** `fill:covered` counts legs the lookup
+  covered, BEFORE the gate, so `fill:resid_gate` is a subset of it. **Priced legs = `fill:covered` minus
+  `fill:resid_gate`** (the per-(snap, sym) split is `resid_suppressed_legs`). Never read `fill:covered` as legs priced.
 - **(ii) the bar-pass control, as amended.** `bar_pass` re-reads `mod.a.bars` with P6b's parse and exchange check over
   the 989 keys plus every frozen discovery key (the widened set). `bar_control` refuses (exit 4) on any of: the
   foreign-exchange census differing from `mod.foreign_exchange`; rows outside the 989 differing from `mod.skipped`
