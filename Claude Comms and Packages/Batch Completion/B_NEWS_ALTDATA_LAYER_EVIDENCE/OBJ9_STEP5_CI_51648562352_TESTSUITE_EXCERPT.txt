@@ -1,0 +1,15 @@
+GitHub Actions run 51648562352, job 159649054794 (Test Suite), head e38706247887047ac5dc291889bddea0ca9cb42b.
+Pulled with gh run view --job 159649054794 --log on 2026-12-24 by CC-C; ANSI stripped. Full log 46,124 lines.
+
+== per-file counts for the five named files ==
+b-news-altdata-chain-refusal.test.ts: 7 passed, 0 failed, 0 skipped (counted from the verbose reporter's per-test lines in the Run tests step)
+b76-chain-final-emit.test.ts: 13 passed, 0 failed, 0 skipped (counted from the verbose reporter's per-test lines in the Run tests step)
+b-orch-bar-time-replay.test.ts: 4 passed, 0 failed, 0 skipped (counted from the verbose reporter's per-test lines in the Run tests step)
+b-tsc-baseline-fix.test.ts: 6 passed, 0 failed, 0 skipped (counted from the verbose reporter's per-test lines in the Run tests step)
+b-xstock-feed-sanity-book-state.test.ts: 62 passed, 0 failed, 0 skipped (counted from the verbose reporter's per-test lines in the Run tests step)
+
+== suite totals (Run tests step; the Enum parity step is continue-on-error and unrelated) ==
+2026-12-24T19:04:30.2176034Z  Test Files  577 passed (577)
+2026-12-24T19:04:30.2238682Z       Tests  8062 passed | 3 skipped (8065)
+Test Suite	Enum parity (advisory, not required)	2026-12-24T19:04:31.4275768Z  Test Files  1 failed (1)
+Test Suite	Enum parity (advisory, not required)	2026-12-24T19:04:31.4276383Z       Tests  1 failed | 4 passed (5)

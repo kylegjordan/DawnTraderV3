@@ -102,3 +102,16 @@ Nit 1 done: the stale `// end else-branch (_pairAssetClass !== null)` comment (o
 Nit 2 (recorded, no code): the test's two `?? 0.4` / private-clamp fences are text-exact; `?? 0.40`, a named constant or a third chain elsewhere pass them vacuously. They are not a general no-stand-in fence; the single helper is what buys that.
 Nit 3 (recorded, no code): the orchestrator's archive-null-on-refusal is not asserted the way VTS's is; the code is correct, the coverage is asymmetric.
 The `pair_scan_archive` counts in census item 4 were not re-derived by Langston this turn (staging pool in acquire-timeout); not load-bearing on C-2 — re-measure before any use that makes them load-bearing.
+
+## DELTA 2026-12-24 — P9-10 (`5d9f6f396`)
+
+DELETED from `server/core/calculations/expectancy.ts` (83 lines): `export interface ExpectancyParams`, `export function isMathematicallyProfitable(`, `export function calculateNetExpectancy(params: ExpectancyParams): number`, `export function getExpectancyBreakdown(params: ExpectancyParams)`. Nothing added; the rest of the file is unchanged (`git diff 1aecbd6ce 5d9f6f396 -- server/core/calculations/expectancy.ts` is deletions only).
+
+- Census: `code-refs.mjs` → declarations only; `git grep -n "isMathematicallyProfitable\|calculateNetExpectancy\|getExpectancyBreakdown\|ExpectancyParams" origin/migration/aws-supabase -- server shared client scripts` → empty.
+- State-write census: pure functions, no state written, so no surviving reader to check.
+- tsc baseline 313/313. The 11 vitest files that import `calculations/expectancy`: 9 pass, 2 need a local database (`b63-item12-geometry-override`, `b-orch-bar-time-replay`, 8 skipped tests) and pass in CI.
+- Rule 18 record: `DELETED_COMPONENTS_LOG.md` entry + archive `…expectancy.isMathematicallyProfitable-…20261224-B-NEWS-ALTDATA-LAYER.ts.removed`.
+
+Step 5 evidence Langston could not open (log endpoint 403): `Batch Completion/B_NEWS_ALTDATA_LAYER_EVIDENCE/OBJ9_STEP5_CI_51648562352_TESTSUITE_EXCERPT.txt` — per-file 7/13/4/6/62 passed, suite 577 files, 8,062 passed, 3 skipped.
+
+P9-9 stays open: its staging dry-run is a database read and waits for Kyle's design read.
