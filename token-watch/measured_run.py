@@ -21,7 +21,8 @@ all inside the unit's `TimeoutStopSec=` (90 s), so a slow run still leaves a rec
 systemd's control-group kill with nothing written.
 
 THE RECEIPT goes two places: one `TW-MEASURE <json>` line on stdout (the journal), and the same JSON in
-`$TOKEN_WATCH_ROOT/measure/<INVOCATION_ID>.json` (written to a temporary name, fsynced, renamed). The unit's
+`$TOKEN_WATCH_ROOT/measure/<INVOCATION_ID>.json` (written to a temporary name, fsynced, renamed). It carries the
+child's own outcome record (`child_outcome`, Langston C-1): the fields that tell a catch-up exit 1 from a real fault. The unit's
 privileged `ExecStopPost=` (`measure_stoppost.py`) reads that file, adds what systemd and the cgroup say after the
 run, and mirrors one record to the review folder Langston can read (F-4). The newest KEEP_RECEIPTS files are kept.
 """
@@ -39,6 +40,7 @@ TERM_GRACE_S = 60.0       # < the unit's TimeoutStopSec=90s, leaving time to rea
 KEEP_RECEIPTS = 336       # 14 days of hourly runs
 FOUR_TERMS = ("anon", "slab_unreclaimable", "kernel_stack", "pagetables")
 RECEIPT_TAG = "TW-MEASURE"
+OUTCOME_MAX = 16384       # the child's outcome record (follow_up.write_outcome) is a few hundred bytes
 
 
 def own_cgroup_dir():
@@ -155,6 +157,44 @@ def write_receipt(root, invocation, rec, keep=KEEP_RECEIPTS):
     return final
 
 
+def read_outcome(root, invocation, faults, max_bytes=OUTCOME_MAX):
+    """The child's outcome record (Langston C-1), then remove it; None, with a fault, if absent or unusable.
+
+    The child writes `$TOKEN_WATCH_ROOT/measure/<INVOCATION_ID>.outcome` after its last stage, so a run killed
+    before then has none -- the grade reads that as NO-RECEIPT, never as a pass. Read once and unlinked, so the
+    folder holds only receipts; the receipt (and the stop-post's mirror of it) is where the record lives from here.
+    """
+    if not root or not invocation:
+        faults.append("outcome: no %s" % ("TOKEN_WATCH_ROOT" if not root else "INVOCATION_ID"))
+        return None
+    path = os.path.join(root, "measure", invocation + ".outcome")
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read(max_bytes + 1)
+    except FileNotFoundError:
+        faults.append("outcome: absent")
+        return None
+    except OSError as exc:
+        faults.append("outcome: %s: %s" % (type(exc).__name__, exc))
+        return None
+    try:
+        os.unlink(path)
+    except OSError as exc:
+        faults.append("outcome unlink: %s: %s" % (type(exc).__name__, exc))
+    if len(data) > max_bytes:
+        faults.append("outcome: over %d bytes" % max_bytes)
+        return None
+    try:
+        rec = json.loads(data.decode("ascii"))
+    except ValueError as exc:
+        faults.append("outcome: %s: %s" % (type(exc).__name__, exc))
+        return None
+    if not isinstance(rec, dict):
+        faults.append("outcome: not a JSON object")
+        return None
+    return rec
+
+
 def spawn_child():
     """THE PROCESS THIS PARENT STARTS: the unit's old `ExecStart=` argv, as a literal.
 
@@ -230,11 +270,12 @@ def run(spawn=spawn_child, cg_finder=own_cgroup_dir, sample_s=SAMPLE_S, term_gra
         how, code, exit_for_parent = "not-started", None, 127
     else:
         how, code, exit_for_parent = child_exit(status) if status is not None else ("unknown", None, 1)
+    outcome = read_outcome(root, invocation, faults) if pid is not None else None
     events = parse_kv(read_text(cg, "memory.events")) if cg else None
     peak = read_text(cg, "memory.peak") if cg else None
     rec = {
         "tag": RECEIPT_TAG, "v": 1, "invocation": invocation, "started_at": round(started_wall, 3),
-        "ended_at": round(wall(), 3), "child": {"how": how, "code": code},
+        "ended_at": round(wall(), 3), "child": {"how": how, "code": code}, "child_outcome": outcome,
         "ru_maxrss_kib": rusage.ru_maxrss if rusage is not None else None,
         "four_term_max_bytes": sampler.four_term_max if sampler else None,
         "anon_max_bytes": sampler.anon_max if sampler else None,

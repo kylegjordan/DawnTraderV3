@@ -48,8 +48,20 @@ INV = "0123456789abcdef0123456789abcdef"
 INV2 = "fedcba9876543210fedcba9876543210"
 
 
-def receipt(inv=INV, how="exited", code=0, four=200_000_000, rss=200_000, samples=100, gap=0.6):
+def outcome(inv=INV, code=0, pages=(), behind=0, too_old=0, stage_errors=(), bad_lines=0, abandoned=0,
+            skipped=False, cursor="2026-12-25T10", **over):
+    """The child's outcome record (follow_up.write_outcome), a normal caught-up run by default."""
+    o = {"v": 1, "invocation": inv, "exit_code": code, "skipped": skipped, "pages": list(pages),
+         "stage_errors": list(stage_errors), "tombstone_bad_lines": bad_lines, "error_abandoned": abandoned,
+         "buckets_behind": behind, "buckets_skipped_too_old": too_old, "buckets_read": max(1, behind + 1),
+         "cursor_before": cursor}
+    o.update(over)
+    return o
+
+
+def receipt(inv=INV, how="exited", code=0, four=200_000_000, rss=200_000, samples=100, gap=0.6, oc="default"):
     return {"tag": "TW-MEASURE", "invocation": inv, "child": {"how": how, "code": code},
+            "child_outcome": outcome(inv, code) if oc == "default" else oc,
             "four_term_max_bytes": four, "ru_maxrss_kib": rss, "samples": samples, "longest_gap_s": gap}
 
 
@@ -71,8 +83,11 @@ check("A3 a timeout fails leg 2 and is LIVENESS-FAILED", g["outcome"] == "LIVENE
 g = gr.grade_run(INV, [stop(result="exit-code", es="1", rc=receipt(code=1))])
 check("A4 a non-zero exit is LIVENESS-FAILED", g["outcome"] == "LIVENESS-FAILED", g)
 g = gr.grade_run(INV, [stop(es="1", rc=None)])
-check("A4b a main exit 1 is LIVENESS-FAILED from systemd alone (no receipt needed)", g["outcome"] == "LIVENESS-FAILED"
-      and g["legs"][2] is False, g)
+check("A4b a main exit 1 with no parent receipt is NO-RECEIPT: its cause cannot be read (C-1), never a pass",
+      g["outcome"] == "NO-RECEIPT", g)
+g = gr.grade_run(INV, [stop(es="2", rc=receipt(code=2))])
+check("A4c an exit status other than 0 or 1 is LIVENESS-FAILED from systemd alone",
+      g["outcome"] == "LIVENESS-FAILED" and g["legs"][2] is False, g)
 g = gr.grade_run(INV, [stop(rc=receipt(code=1))])
 check("A5 a child exit 1 under a main exit 0 still fails leg 2 (the parent's receipt is read)",
       g["outcome"] == "LIVENESS-FAILED", g)
@@ -89,8 +104,9 @@ g = gr.grade_run(INV, [])
 check("A9 no stop-post record at all is NO-RECEIPT", g["outcome"] == "NO-RECEIPT", g)
 g = gr.grade_run(INV, [stop(), stop()])
 check("A10 two records for one invocation is NO-RECEIPT", g["outcome"] == "NO-RECEIPT", g)
-g = gr.grade_run(INV, [stop(rc=receipt(inv=INV2))])
-check("A11 a receipt for another invocation is NO-RECEIPT", g["outcome"] == "NO-RECEIPT", g)
+g = gr.grade_run(INV, [stop(rc=receipt(inv=INV2, oc=outcome(INV)))])
+check("A11 a receipt for another invocation is NO-RECEIPT (even when the outcome inside it names this one)",
+      g["outcome"] == "NO-RECEIPT", g)
 g = gr.grade_run(INV, [stop(rc=receipt(four=None))])
 check("A12 a missing four-term maximum is NO-RECEIPT, not a pass", g["outcome"] == "NO-RECEIPT", g)
 g = gr.grade_run(INV, [stop(rc=receipt(rss=None))])
@@ -148,6 +164,107 @@ try:
         fh.write("{torn")
     rc = gr.main(["--mirror", os.path.join(d, "m"), "--journal", os.path.join(d, "j.json")])
     check("A29 a torn mirror file refuses (exit 2)", rc == 2, rc)
+finally:
+    shutil.rmtree(d, ignore_errors=True)
+
+print(NL + "=== A'. LEG 2 READS THE CHILD'S OUTCOME: a catch-up exit 1 passes, a real fault does not (C-1, C-3)")
+BB = "buckets_behind:47"
+
+
+def g1(code=1, **kw):
+    return gr.grade_run(INV, [stop(es=str(code), rc=receipt(code=code, oc=outcome(code=code, **kw)))])
+
+
+g = g1(pages=[BB], behind=47)
+check("A30 POSITIVE CONTROL: a catch-up exit 1 whose only cause is the buckets_behind page PASSES, named catch-up",
+      g["outcome"] == "PASS" and g["legs"][2] is True and g.get("kind") == "catch-up", g)
+g = g1(pages=[BB, "deferral_rising:1/2/3", "deferral_age:1h:10801s"], behind=47)
+check("A31 the two backlog arms beside it still PASS (they never cause exit 1)", g["outcome"] == "PASS", g)
+for _lab, _kw in (("a requeue_streak page", dict(pages=[BB, "requeue_streak:3"], behind=47)),
+                  ("a requeue_ratio page", dict(pages=[BB, "requeue_ratio:9/100"], behind=47)),
+                  ("a stage error (tier)", dict(pages=[BB], behind=47, stage_errors=["tier"])),
+                  ("an unreadable tombstone line", dict(pages=[BB], behind=47, bad_lines=1)),
+                  ("an abandoned checkpoint", dict(pages=[BB], behind=47, abandoned=2)),
+                  ("a skipped cycle", dict(pages=[BB], behind=47, skipped=True)),
+                  ("backlog pages with no buckets_behind page", dict(pages=["deferral_age:1h:10801s"], behind=0)),
+                  ("no page at all", dict(pages=[], behind=0))):
+    g = g1(**_kw)
+    check("A32 an exit 1 with %s is LIVENESS-FAILED" % _lab,
+          g["outcome"] == "LIVENESS-FAILED" and g["legs"][2] is False, g)
+for _lab, _rc in (("absent", receipt(code=1, oc=None)), ("for another invocation", receipt(code=1, oc=outcome(INV2, 1, [BB], 47))),
+                  ("with another exit code", receipt(code=1, oc=outcome(INV, 0, [BB], 47))),
+                  ("with pages as a string", receipt(code=1, oc=dict(outcome(INV, 1, [BB], 47), pages=BB))),
+                  ("with a boolean count", receipt(code=1, oc=outcome(INV, 1, [BB], 47, bad_lines=True))),
+                  ("with no skipped flag", receipt(code=1, oc=outcome(INV, 1, [BB], 47, skipped=None)))):
+    g = gr.grade_run(INV, [stop(es="1", rc=_rc)])
+    check("A33 an exit 1 with the outcome record %s is NO-RECEIPT, never a pass" % _lab, g["outcome"] == "NO-RECEIPT", g)
+g = gr.grade_run(INV, [stop(rc=receipt(oc=None))])
+check("A34 an exit 0 with no outcome record is NO-RECEIPT (the cursor cannot be checked)", g["outcome"] == "NO-RECEIPT", g)
+g = g1(code=0, cursor=None)
+check("A35 C-2: exit 0, nothing behind, no cursor is CURSOR-LOST, not a pass", g["outcome"] == "CURSOR-LOST"
+      and g.get("kind") == "cursor-lost", g)
+check("A36 ...and it counts against the verdict", gr.verdict(runs("PASS", "CURSOR-LOST", "PASS"))[0] == "NOT-FIXED")
+g = g1(code=0, behind=2)
+check("A37 C-4: an exit 0 still two behind is a PASS named catch-up, not normal", g["outcome"] == "PASS"
+      and g.get("kind") == "catch-up", g)
+g = g1(code=0)
+check("A38 C-4: nothing behind on a live cursor is named normal", g.get("kind") == "normal" and g["outcome"] == "PASS", g)
+g = gr.grade_run(INV, [stop(es="1", rc=receipt(code=1, four=gr.LEG3_BYTES, oc=outcome(INV, 1, [BB], 47)))])
+check("A39 a catch-up run over the memory line is BOUND-BREACHED (legs 3-4 still apply)", g["outcome"] == "BOUND-BREACHED", g)
+
+_I = ["%032x" % i for i in range(1, 6)]
+
+
+def _mrun(i, code, **kw):
+    return stop(inv=_I[i], es=str(code), rc=receipt(inv=_I[i], code=code, oc=outcome(_I[i], code, **kw)))
+
+
+_cu = dict(code=1, pages=[BB], behind=47)
+res = gr.grade(_I[:3], {_I[i]: [_mrun(i, **_cu)] for i in range(3)}, expected_catchup=5)
+check("A40 C-4: three catch-up PASSES are FIXED for the install but NOT close-ready",
+      res["verdict"] == "FIXED" and res["close_ready"] is False and "C-4" in res["close_why"], res)
+res = gr.grade(_I[:4], dict({_I[i]: [_mrun(i, **_cu)] for i in range(3)}, **{_I[3]: [_mrun(3, 0)]}))
+check("A41 C-4: ...a normal PASS after them makes it close-ready", res["close_ready"] is True, res)
+res = gr.grade(_I[:4], dict({_I[i]: [_mrun(i, **_cu)] for i in range(3)}, **{_I[3]: [_mrun(3, 0)]}), expected_catchup=3)
+check("A42 C-2: the published count is compared, catch-up runs up to the first normal",
+      res["prediction"] == {"expected": 3, "observed": 3, "complete": True, "match": True}, res.get("prediction"))
+res = gr.grade(_I[:4], dict({_I[i]: [_mrun(i, **_cu)] for i in range(3)}, **{_I[3]: [_mrun(3, 0)]}), expected_catchup=5)
+check("A43 C-2: a wrong published count is a miss", res["prediction"]["match"] is False, res.get("prediction"))
+res = gr.grade(_I[:2], {_I[i]: [_mrun(i, **_cu)] for i in range(2)}, expected_catchup=5)
+check("A44 C-2: no normal run yet leaves the comparison open", res["prediction"]["complete"] is False
+      and res["prediction"]["match"] is None, res.get("prediction"))
+
+from datetime import datetime, timezone  # noqa: E402
+_p = gr.predict_catchup("2026-12-15T13", datetime(2026, 12, 24, 15, 5, tzinfo=timezone.utc))
+check("A45 C-2: cursor 12-15T13, first run 12-24 15:05Z: 218 unread, 5 catch-up runs, the 6th normal (Langston's sum)",
+      _p["runs"][0]["unread"] == 218 and _p["catchup_runs"] == 5 and _p["paging_runs"] == 5 and _p["first_normal_run"] == 6, _p)
+_p = gr.predict_catchup("2026-12-15T13", datetime(2026, 12, 25, 11, 5, tzinfo=timezone.utc))
+check("A46 C-2: a first run at 12-25 11:05Z needs 6 catch-up runs, 5 of them paging, the 7th normal",
+      _p["catchup_runs"] == 6 and _p["paging_runs"] == 5 and _p["first_normal_run"] == 7, _p)
+_p = gr.predict_catchup("2026-12-25T10", datetime(2026, 12, 25, 11, 5, tzinfo=timezone.utc))
+check("A47 C-2 control: a current cursor predicts no catch-up and run 1 normal",
+      _p["catchup_runs"] == 0 and _p["first_normal_run"] == 1, _p)
+import ast  # noqa: E402
+_fu = {}
+for _n in ast.parse(open(os.path.join(PKG, "follow_up.py"), encoding="utf-8").read()).body:
+    if isinstance(_n, ast.Assign) and len(_n.targets) == 1 and isinstance(_n.targets[0], ast.Name):
+        _fu[_n.targets[0].id] = _n.value
+_backlog = {e.value for e in _fu["BACKLOG_PAGES"].args[0].elts}
+check("A48 the grader's figures are follow_up.py's: the bucket bound, the page threshold, the backlog arms",
+      ast.literal_eval(_fu["CATCHUP_MAX_BUCKETS"]) == gr.CATCHUP_MAX_BUCKETS
+      and ast.literal_eval(_fu["BUCKETS_BEHIND_PAGE"]) == gr.BUCKETS_BEHIND_PAGE
+      and gr.CATCHUP_PAGES == _backlog | {gr.CATCHUP_PAGE}, (_backlog, gr.CATCHUP_PAGES))
+d = tempfile.mkdtemp(prefix="tw-p10p-")
+try:
+    with open(os.path.join(d, "c.json"), "w") as fh:
+        json.dump({"last_bucket": "2026-12-15T13", "consumed_from": "2026-11-01T00"}, fh)
+    check("A49 --predict reads the before-copy's cursor file (exit 0)",
+          gr.main(["--predict", "--cursor-file", os.path.join(d, "c.json"), "--first-run", "2026-12-24T15:05Z"]) == 0)
+    with open(os.path.join(d, "bad.json"), "w") as fh:
+        json.dump({}, fh)
+    check("A50 --predict on a cursor file with no last_bucket refuses (exit 2)",
+          gr.main(["--predict", "--cursor-file", os.path.join(d, "bad.json"), "--first-run", "2026-12-24T15:05Z"]) == 2)
+    check("A51 grading without --mirror refuses (exit 2)", gr.main(["--journal", os.path.join(d, "c.json")]) == 2)
 finally:
     shutil.rmtree(d, ignore_errors=True)
 
@@ -379,6 +496,62 @@ check("D3 a child that cannot start exits 127 (command not found), never 0", _rc
 check("D4 ...and still leaves a receipt naming the start fault", _rec is not None
       and _rec["child"] == {"how": "not-started", "code": None}
       and any(f.startswith("spawn: FileNotFoundError") for f in _rec["faults"]), _rec)
+
+print(NL + "=== E. THE PARENT READS THE CHILD'S OUTCOME RECORD INTO THE RECEIPT (C-1; portable)")
+d = tempfile.mkdtemp(prefix="tw-p10o-")
+try:
+    os.makedirs(os.path.join(d, "measure"))
+    _op = os.path.join(d, "measure", INV + ".outcome")
+
+    def _put(data):
+        with open(_op, "wb") as fh:
+            fh.write(data)
+
+    _put(json.dumps(outcome(INV, 1, ["buckets_behind:47"], 47)).encode("ascii"))
+    _f = []
+    _o = mr.read_outcome(d, INV, _f)
+    check("E1 POSITIVE CONTROL: the record is read whole and removed", _o == outcome(INV, 1, ["buckets_behind:47"], 47)
+          and not os.path.exists(_op) and _f == [], (_o, _f))
+    _f = []
+    check("E2 an absent record is None with the fault 'outcome: absent'",
+          mr.read_outcome(d, INV, _f) is None and _f == ["outcome: absent"], _f)
+    for _lab, _data in (("torn", b"{torn"), ("a list", b"[1]"), ("over the cap", b'{"a": 1}' + b" " * mr.OUTCOME_MAX),
+                        ("not ASCII", b"{\"a\": \"\xff\"}")):
+        _put(_data)
+        _f = []
+        check("E3 a record that is %s is None with a fault" % _lab, mr.read_outcome(d, INV, _f) is None and len(_f) == 1, _f)
+    _f = []
+    check("E4 no root names its own fault", mr.read_outcome("", INV, _f) is None and _f == ["outcome: no TOKEN_WATCH_ROOT"], _f)
+finally:
+    shutil.rmtree(d, ignore_errors=True)
+if not LINUX:
+    skip("E5 the receipt carries the child's record (real child)")
+else:
+    d = tempfile.mkdtemp(prefix="tw-p10oe-")
+    try:
+        _cp = os.path.join(d, "child.py")
+        with open(_cp, "w") as fh:
+            fh.write(textwrap.dedent("""
+                import json, os, sys
+                d = os.path.join(sys.argv[1], "measure")
+                os.makedirs(d, exist_ok=True)
+                with open(os.path.join(d, sys.argv[2] + ".outcome"), "w") as fh:
+                    json.dump({"v": 1, "invocation": sys.argv[2], "exit_code": 1, "pages": ["buckets_behind:47"]}, fh)
+                sys.exit(1)
+                """))
+        _out = []
+        try:
+            _rc = mr.run(spawn=lambda: subprocess.Popen([sys.executable, _cp, d, INV]), cg_finder=lambda: None,
+                         sample_s=0.05, emit=_out.append, root=d, invocation=INV)
+        finally:
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        _rec = json.loads(_out[0].split(" ", 1)[1])
+        check("E5 the receipt carries the child's record, and the exit passes through",
+              _rc == 1 and _rec["child_outcome"] == {"v": 1, "invocation": INV, "exit_code": 1,
+                                                    "pages": ["buckets_behind:47"]}
+              and not os.path.exists(os.path.join(d, "measure", INV + ".outcome")), (_rc, _rec))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 print(NL + "PASS %d FAIL %d SKIP %d" % (PASS, FAIL, SKIP))
 sys.exit(1 if FAIL else 0)

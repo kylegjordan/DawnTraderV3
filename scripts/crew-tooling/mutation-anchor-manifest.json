@@ -628,7 +628,7 @@
      "target": 0
     }
    ],
-   "declared": 39,
+   "declared": 42,
    "introduced": "e4cb4ab82",
    "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
    "ci": 230,
@@ -1008,7 +1008,7 @@
      "target": 1
     }
    ],
-   "declared": 34,
+   "declared": 47,
    "introduced": "this commit",
    "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
    "ci": null,

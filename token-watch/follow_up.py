@@ -546,6 +546,42 @@ def exit_code(stats: dict) -> int:
                  or stats.get("error_abandoned") or faults) else 0
 
 
+# ⛔ THE OUTCOME RECORD (B-TOKEN-WATCH-FOLLOWUP-MEMORY P10, Langston C-1, 1585679870808039666). A catch-up page and a
+#    real fault both exit 1, so the exit status cannot tell the R3 grade which one a run was. These fields can, and
+#    they are written as JSON once `run_hour` has returned -- after the last `stage_errors` writer (tier) -- which
+#    `follow_up_deferral` is not (it is saved before promote, summary and tier, and holds no error fields). The
+#    measuring parent reads the file after it reaps this process and copies it into the receipt the stop-post mirrors.
+#    Written only under systemd (INVOCATION_ID and TOKEN_WATCH_ROOT both set); a fault here is logged and never
+#    changes the exit code.
+OUTCOME_KEYS = ("skipped", "pages", "stage_errors", "tombstone_bad_lines", "error_abandoned",
+                "buckets_behind", "buckets_skipped_too_old", "buckets_read", "cursor_before")
+
+
+def write_outcome(stats: dict, code: int, env=None) -> str | None:
+    env = os.environ if env is None else env
+    inv, root = env.get("INVOCATION_ID"), env.get("TOKEN_WATCH_ROOT")
+    if not inv or not root:
+        return None
+    try:
+        rec = {"v": 1, "invocation": inv, "exit_code": code}
+        rec.update({k: stats.get(k) for k in OUTCOME_KEYS})
+        d = os.path.join(root, "measure")
+        os.makedirs(d, mode=0o750, exist_ok=True)
+        final = os.path.join(d, inv + ".outcome")
+        tmp = final + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o640)
+        try:
+            os.write(fd, (json.dumps(rec, sort_keys=True) + "\n").encode("ascii"))
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.replace(tmp, final)
+        return final
+    except Exception as exc:                                 # noqa: BLE001 - never change the run's exit
+        LOG.error("outcome record not written: %s: %s", type(exc).__name__, exc)
+        return None
+
+
 def run_hour(now: datetime | None = None) -> dict:
     now = now or datetime.now(UTC)
     # ⛔ THE READ IS STAMPED WHEN IT HAPPENS (P10 (c)). `now` is the run's start; a run lasts up to RUN_BUDGET_S plus
@@ -574,6 +610,9 @@ def run_hour(now: datetime | None = None) -> dict:
              "reserve_handled": 0, "deferred_by_bound": 0, "deferred_by_label": {},
              "max_overdue_s_by_label": {}, "max_deferrals_by_label": {}, "deferred_no_due_at": 0,
              "buckets_behind": 0, "tombstone_bad_lines": 0, "pages": [],
+             # the cursor this run started from ("%Y-%m-%dT%H"), or None when it had none -- the outcome record
+             # carries it so a lost cursor (buckets_behind 0, no page, exit 0) is told apart from a caught-up one
+             "cursor_before": None,
              # a stage AFTER the sweep that failed (promote, summary, tier): each exits 1 below (Langston C-2 -- the
              # fault used to be logged into its own sub-dict and exit 0; promote has no other carrier at all)
              "stage_errors": [],
@@ -630,6 +669,8 @@ def run_hour(now: datetime | None = None) -> dict:
         #   lock's staleness window. Anything older is left in place and
         #   COUNTED, so the gap is visible rather than silently skipped.
         buckets = _buckets_to_read(now)
+        _cb = _last_consumed(now)
+        stats["cursor_before"] = _cb.strftime("%Y-%m-%dT%H") if _cb is not None else None
         # ⛔ THE SIZES THE RUN READ, taken before the first read: the re-file trim rewrites a bucket only if it still
         #    holds exactly these bytes, so a bucket that changed during the run is never rewritten from a stale read.
         run_sizes = _bucket_sizes(buckets)
@@ -1036,4 +1077,6 @@ if __name__ == "__main__":
     #    hour while no spend was folded and no burn check ran. The log line was
     #    right and did not reach the exit code, which is what a supervisor
     #    actually reads. Found by a fresh reader.
-    sys.exit(exit_code(result))
+    code = exit_code(result)
+    write_outcome(result, code)
+    sys.exit(code)

@@ -86,6 +86,13 @@ MUTANTS = [
     m("the deferral record is not saved", "save_state(\"follow_up_deferral\", {", "(lambda *a: None)(\"follow_up_deferral\", {"),
     m("the summary drops the deferral record", "follow_up_deferral=load_state(\"follow_up_deferral\", {}) or None,",
       "follow_up_deferral=None,", "summary.py"),
+    # the outcome record (Langston C-1/C-2, B12)
+    m("the outcome record drops stage_errors", '"skipped", "pages", "stage_errors", "tombstone_bad_lines"',
+      '"skipped", "pages", "tombstone_bad_lines"'),
+    m("the starting cursor is never recorded", '        stats["cursor_before"] = _cb.strftime("%Y-%m-%dT%H") if _cb is not None else None',
+      "        pass"),
+    m("the outcome record is written before the exit code", "    code = exit_code(result)" + NL + "    write_outcome(result, code)",
+      "    write_outcome(result, 0)" + NL + "    code = exit_code(result)"),
 ]
 files = sorted({f for _n, _t, edits in MUTANTS for f, _a, _b in edits})
 orig = {f: open(f, encoding="utf-8").read() for f in files}
