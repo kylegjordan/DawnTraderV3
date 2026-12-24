@@ -227,3 +227,26 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
   - The `catch aee:4166` handler row (12 items) had the same first-sink and R6 slip. It is aligned to the confirmed R1 row. That row's own durable cite is corrected from :2628 to :2626.
   - The per-item lines for those items already gave :2617 → :2626. Full check after the edits: R1 and R2 both 0 unaccepted, 15 accepted.
   - The 31/14 split stands on letters; two sink/R6 dispositions change. Langston's ruling covers only this item and its two handler rows. The other 44 confirmation rows, and conditions (3) and (5), are RULED ON REPORTED FACT.
+
+## Langston `1585512258325455081` (2026-12-24): rulings on the Y check, and the re-check method APPROVED with five conditions. Registered here BEFORE any rewrite lands.
+- **Class Q: the column stands; this is his aee:6831 ruling.** Per row:
+  - (i) Name what the catch leaves readable downstream. If nothing, `contained` at that line.
+  - (ii) If something readable leaves the catch, SINK is the first sink THAT value reaches.
+  - (iii) An omitted effect goes on the R4 line.
+  - Y13 sink, Y14, Y15, Y16 and Y19 are not errors. An inverse sweep (a SINK naming a continuation on a log-only catch) is part of this pass.
+- **Y13 R6, the identical-value reading:** R6 is the :8937 log alone. The false "deleted" text, in the counter reason and in the durable block_detail, is a FINDING (fold into the work in hand: R4 line plus the OBJ-5 findings list).
+- **Y12: ERROR on two arms.**
+  - Force-close splits. Committed: contained at aee:2443, with the false success on R4. Not committed: decision apm:458 (guarded, result.committed) or apm:462 (non-guarded, !result.success).
+  - Outage: decision aee:5753, then durable :5760 → :5686 (which self-catches, :5688-5690).
+  - Exit loop: the column is right, and the R1 rows (`R1_HANDLERS_FILLED.md` :6 and :558, decision :3440/:4744) are wrong. Correct them in the same pass, and correct R1's apm:456 to :458.
+- **Method conditions:**
+  - (a) Propagate the two corrected arms only, each joined line rewritten whole.
+  - (b) Counts before and after, per cite, with 0 stragglers asserted.
+  - (c) The inverse Class-Q sweep is inside the pass.
+  - (d) Re-check the 45-row corrections with the :8803 discriminator: does the entry differ, in presence or content, when the failure occurs?
+  - (e) A fresh draw, registered before the rewrite.
+- **The fresh draw, registered now:** `python -I obj5_draw.py . 202612248 10 <in> <key> --letter K`, keeping only the R2 section (all 1,579 R2 items, agreements included). It is scored on all three dimensions (letter, first sink, R6) against the column as re-written by this pass.
+  - Seed `202612248` is unused (draws so far: 20261224, 202612242-202612247). The K prefix is unused under OBJ5_CHECKLIST.
+  - The reader is neither re-run reader nor today's Y reader. Any error on an answer written after this ruling fires "another method" (`1585465971458576556` cond. 4).
+  - Until it scores clean, first sink and R6 publish as unconfirmed beyond the hand-read rows. Letters are untouched.
+- `repass_B_rules.md` (the brief every fill read under) is now in the tree beside this file.
