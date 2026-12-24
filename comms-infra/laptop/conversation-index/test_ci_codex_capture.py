@@ -27,10 +27,11 @@
   `repaired`, not counted unchanged), after which the restore succeeds byte-equal; a run that appends nothing reports
   bytes 0, and an append reports exactly the bytes it appended. Positive control: before the repair run the restore
   REFUSES.
-10b CRASH AFTER THE RAW APPEND, INSIDE THE READABLE WRITE (C-3): the manifest is replaced last, so a crash while the
-  readable copy is being written leaves the old manifest; the next run REPAIRS (not "unchanged") and the readable copy
-  then holds the appended record. Positive control in the same arm: before the repair the manifest still describes the
-  previous copy.
+10b CRASH AFTER THE RAW APPEND, AT THE readable() CALL (C-3): the manifest is replaced last, so a crash before it
+  leaves the old manifest; the next run REPAIRS (not "unchanged") and the readable copy then holds the appended record.
+  Positive control in the same arm: after the crash the manifest still describes the previous copy.
+10c THE TRUNCATION ARM (C-3, Langston's probe): the readable file opens (truncating it to 0 bytes) and the write then
+  fails. Same outcome: old manifest, repaired on the next run, readable copy whole again.
 """
 import hashlib
 import json
@@ -305,7 +306,7 @@ def main():
         r = cap.capture(s10, a10, red())
         check(r["appended"] == 1 and r["bytes"] == len(third.encode("utf-8")) + 1,
               "10 crash: append bytes %r, want %d" % (r, len(third.encode("utf-8")) + 1))
-        # 10b crash inside the readable write, after the raw append (C-3: the manifest is the commit marker)
+        # 10b crash at the readable() call, after the raw append (C-3: the manifest is the commit marker)
         fourth = msg("assistant", "fourth-marker")
         write(f10, base + [msg("assistant", "second"), third, fourth])
         mpath = os.path.join(store10, "PM", "sess-pm-9.manifest.json")
@@ -330,6 +331,44 @@ def main():
         md = os.path.join(a10, cap.READABLE_DIR, "PM", "sess-pm-9.md")
         text = open(md, encoding="utf-8").read() if os.path.exists(md) else ""
         check("fourth-marker" in text, "10b crash: the readable copy lacks the appended record after the repair")
+        # 10c the truncation arm: the .md opens (truncated to 0 bytes), then its write fails
+        fifth = msg("user", "fifth-marker")
+        write(f10, base + [msg("assistant", "second"), third, fourth, fifth])
+        before = open(mpath, encoding="utf-8").read()
+
+        class Truncating:
+            def __init__(self, fh):
+                self.fh = fh
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                self.fh.close()
+
+            def write(self, s):
+                raise OSError("simulated crash after the readable file was truncated")
+
+        def topen(path, mode="r", *a, **k):
+            fh = open(path, mode, *a, **k)
+            return Truncating(fh) if str(path).endswith(".md") and "w" in mode else fh
+        cap.open = topen
+        try:
+            cap.capture(s10, a10, red())
+            check(False, "10c crash: the simulated truncation did not happen")
+        except OSError:
+            pass
+        finally:
+            del cap.open
+        check(os.path.exists(md) and os.path.getsize(md) == 0, "10c crash: the readable copy was not truncated")
+        check(open(mpath, encoding="utf-8").read() == before,
+              "10c crash: positive control, the manifest was committed before the readable copy")
+        r = cap.capture(s10, a10, red())
+        check(len(r["repaired"]) == 1 and r["unchanged"] == 0 and r["bytes"] == 0,
+              "10c crash: the next run did not repair after a truncated readable copy %r" % r)
+        text = open(md, encoding="utf-8").read() if os.path.exists(md) else ""
+        check("fifth-marker" in text and "fourth-marker" in text,
+              "10c crash: the readable copy is not whole after the repair")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("test_ci_codex_capture: %s (%d failure(s))" % ("PASS" if not FAILS else "FAIL", len(FAILS)))
