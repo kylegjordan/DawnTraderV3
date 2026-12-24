@@ -114,3 +114,14 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
     - the aee:6789 committed arm is unreachable (`guardedSlotCountBefore` is set at aee:6626);
     - handler-row cites corrected to the pin: the outage catch is at aee:5752-5757, the force-close log at aee:2443.
   - **Outage-arm SINK is durable aee:5760, not contained (the reader asked for a check; I read it at the pin).** The catch logs and breaks or continues (aee:5752-5757). The loop then reaches `_writeOutagePositionsFile()` at aee:5760, which writes the still-held hit to the outage copy (aee:5685-5687). That is the first sink on the path. Accepted for the 68 throwing items.
+- **Part 7 (175 items):** fresh reader, 0 UNTRACED. Raw output: `REPASS_R2_PART7_RAW.md`. Written: `R2_PERITEM_P7_FILLED.md`. The check gave 13 mismatches.
+  - **6 items at `eval-cycle.ts:1393` (`registerOpenVtsTrade`, callee row "no"), re-lettered P→R by CC-A, tagged.** The reader wrote P because the persist-failure null equals the venue-pause and duplicate refusals' null (vts-runner.ts:5266, :5273). Those are refusals, not successes. The caller tests the slot (eval-cycle.ts:1402, :1468), and the correlation record and open counters do not run. Per Langston 1585492108897161278 the test is whether a consumer can tell the value from a success value, so R.
+    - The active dispatch at eval-cycle.ts:1444 still runs, but its arguments do not read `tradeId`: a grep of eval-cycle.ts:1398-1470 finds only :1402 and :1468.
+    - **Letter question for Langston:** does "the value a normal, non-throwing outcome produces" include a REFUSAL outcome? If it does, these 6 are P.
+  - **7 items under the aee:6074 catch (expect PT, got PRT): accepted.** This is the same case accepted in R1 part 3: the R is the handler row's own caller arm (force-close returns `{success:false}`, aee:2441-2449), reached through the T rethrow.
+  - Reader points, kept:
+    - `daily-loss-budget.ts:330`: first SINK is the durable alert write (:341);
+    - aee:6655: a committed paper xStock force-close is P;
+    - T-arm SINK is given per caller (outage booking durable aee:5686; exit monitor contained aee:4723);
+    - aee:6063 T arm: no thrower in `closeOrder` other than `FeeUnpricedError` was found, so the arm is structural only;
+    - `raiseStaleFillAlert`: catch cite corrected to active-dispatch.ts:129-131.
