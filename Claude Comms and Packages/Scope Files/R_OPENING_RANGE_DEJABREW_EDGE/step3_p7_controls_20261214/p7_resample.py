@@ -22,10 +22,18 @@ THE PIECES
 THE ESTIMANDS
   absolute      mean per filled trade of one arm.
   paired (D3)   one trade per paired opportunity, its value = look-ahead return minus honest return.
-  incremental   (4a and the placebo's own comparator) the rule-trade-count-weighted mean of per-morning differences
-                (rule morning mean - control morning mean). NOT the difference of pooled means. A morning where the rule
-                filled and the control has no covered entry is DROPPED from numerator and denominator, and counted.
-                As sums: morning i contributes rule_sum_i - rule_cnt_i * (ctl_sum_i / ctl_cnt_i) over rule_cnt_i.
+  incremental   (4a and the placebo's own comparator; Langston 1585513414078373969, §9.1) matched on the CELL
+                c = (product, entry offset), never on the morning: a control entry is by definition on a no-break
+                morning of its product, so it is never on the rule's own morning. Point (undrawn calendar):
+                sum_c w_c * (rule mean_c - control mean_c), w_c = the rule's filled-trade share in cell c, fixed from the
+                rule side before any control is priced. In draw d the weights are the DRAWN rule composition (plug-in):
+                w_c(d) = rule fills of c in the draw / all rule fills in the draw, control cell means over the drawn
+                mornings with multiplicity. A cell with rule fills and no covered control entry in the whole population
+                is dropped from both sides and counted (weights renormalised once, before the run). A draw where some
+                cell with w_c(d) > 0 has no drawn control fill has NO statistic (empty, all-or-nothing; it feeds the 5%
+                rule). 4a is NOT paired: the shared index lists give a common calendar and blocks, not a pairing.
+  4a absolute   the control arm weighted to the rule's composition: sum_c w_c * control mean_c (graded by
+                classify_timing). The unweighted control mean is printed beside it, ungraded.
 """
 import math
 import random
@@ -93,7 +101,7 @@ def arm_table(trades, cal):
     for d, v in trades:
         if d not in pos:
             raise ValueError("trade on %s is not on the group calendar" % d)
-        if v is None:
+        if v is None:  # uncovered (R2(a))
             uncovered += 1
             continue
         sums[pos[d]] += v
@@ -102,24 +110,201 @@ def arm_table(trades, cal):
     return {"sums": sums, "cnts": cnts, "covered": covered, "uncovered": uncovered}
 
 
-def incremental_table(rule, ctl):
-    """4a (R2(b)): per morning rule_sum - rule_cnt * control_mean over rule_cnt; a morning where the rule filled and
-    the control has no covered entry is dropped from both, and counted. Both tables must share one calendar."""
-    if len(rule["sums"]) != len(ctl["sums"]):
-        raise ValueError("rule and control are on different calendars")
-    sums, cnts, dropped = [], [], 0
-    for rs, rc, cs, cc in zip(rule["sums"], rule["cnts"], ctl["sums"], ctl["cnts"]):
-        if rc > 0 and cc == 0:
-            dropped += 1
-            sums.append(0.0)
-            cnts.append(0)
-        elif rc > 0:
-            sums.append(rs - rc * (cs / cc))
-            cnts.append(rc)
+def cell_tables(trades, cal):
+    """4a and the placebo's comparator: per CELL, per-morning (sums, counts) of FILLED returns on cal. A trade is
+    (date, cell, value_or_None); a cell is (product, entry offset). Uncovered (None) is counted, never entered as 0."""
+    pos = {d: i for i, d in enumerate(cal)}
+    n = len(cal)
+    cells = {}
+    covered = uncovered = 0
+    for d, cell, v in trades:
+        if d not in pos:
+            raise ValueError("trade on %s is not on the group calendar" % d)
+        t = cells.setdefault(cell, {"sums": [0.0] * n, "cnts": [0] * n})
+        if v is None:  # uncovered: counted beside the table, never entered as 0 (R2(a))
+            uncovered += 1
+            continue
+        t["sums"][pos[d]] += v
+        t["cnts"][pos[d]] += 1
+        covered += 1
+    return {"cells": cells, "covered": covered, "uncovered": uncovered, "n": n}
+
+
+def match_cells(rule, ctl):
+    """Cells with >= 1 rule fill. Matched = also >= 1 covered control entry in the whole population; the others are
+    dropped from both sides and counted. Weights over the matched cells from the rule side only, renormalised once."""
+    rule_fill = {c: sum(t["cnts"]) for c, t in rule["cells"].items() if sum(t["cnts"]) > 0}
+    ctl_fill = {c: sum(t["cnts"]) for c, t in ctl["cells"].items()}
+    matched = sorted(c for c in rule_fill if ctl_fill.get(c, 0) > 0)
+    dropped = sorted(c for c in rule_fill if c not in matched)
+    tot_all = sum(rule_fill.values())
+    tot = sum(rule_fill[c] for c in matched)
+    km = [sum(1 for x in ctl["cells"][c]["cnts"] if x > 0) for c in matched]
+    km_sorted = sorted(km)
+    return {"matched": matched, "dropped": dropped,
+            "weights": {c: rule_fill[c] / tot for c in matched} if tot else {},
+            "dropped_rule_fill_share": (tot_all - tot) / tot_all if tot_all else 0.0,
+            "ctl_mornings_per_cell": {"min": km_sorted[0], "median": quantile(km_sorted, 0.5),
+                                      "max": km_sorted[-1]} if km else None}
+
+
+def _nz(table):
+    return [(i, k, s) for i, (k, s) in enumerate(zip(table["cnts"], table["sums"])) if k > 0]
+
+
+def _mult(idx, n):
+    mult = [0] * n
+    for i in idx:
+        mult[i] += 1
+    return mult
+
+
+def empty_mask(rule, ctl, m, draw_lists):
+    """The 4a feasibility read, from COUNTS only (no return is read): per draw, True when it will have no statistic -
+    no drawn rule fill in a matched cell, or a matched cell with drawn rule fills and no drawn control fill."""
+    n = rule["n"]
+    nz = [([(i, k) for i, k, _ in _nz(rule["cells"][c])], [(i, k) for i, k, _ in _nz(ctl["cells"][c])])
+          for c in m["matched"]]
+    out = []
+    for idx in draw_lists:
+        mult = _mult(idx, n)
+        tot, empty = 0, False
+        for rnz, cnz in nz:
+            rc = sum(mult[i] * k for i, k in rnz)
+            if rc == 0:
+                continue
+            tot += rc
+            if sum(mult[i] * k for i, k in cnz) == 0:
+                empty = True
+                break
+        out.append(empty or tot == 0)
+    return out
+
+
+def weighted_draws(rule, ctl, m, draw_lists):
+    """Per draw (incremental, weighted control absolute), None for an empty draw (ruling 1 plug-in weights; ruling 4
+    all-or-nothing). Called with the single undrawn list range(n) it gives the point estimates."""
+    n = rule["n"]
+    nz = [(_nz(rule["cells"][c]), _nz(ctl["cells"][c])) for c in m["matched"]]
+    inc, cab = [], []
+    for idx in draw_lists:
+        mult = _mult(idx, n)
+        tot, rsum, ctl_w, empty = 0, 0.0, 0.0, False
+        for rnz, cnz in nz:
+            rc = rs = 0
+            for i, k, s in rnz:
+                rc += mult[i] * k
+                rs += mult[i] * s
+            if rc == 0:
+                continue
+            cc, cs = 0, 0.0
+            for i, k, s in cnz:
+                cc += mult[i] * k
+                cs += mult[i] * s
+            if cc == 0:
+                empty = True   # all-or-nothing (ruling 4): never renormalise over the surviving cells
+                break
+            tot += rc
+            rsum += rs
+            ctl_w += rc * cs / cc
+        if empty or tot == 0:
+            inc.append(None)
+            cab.append(None)
         else:
-            sums.append(0.0)
-            cnts.append(0)
-    return {"sums": sums, "cnts": cnts, "dropped_no_control": dropped}
+            inc.append((rsum - ctl_w) / tot)
+            cab.append(ctl_w / tot)
+    return inc, cab
+
+
+def _firing(tables, cells):
+    n = len(next(iter(tables.values()))["cnts"]) if tables else 0
+    return sum(1 for i in range(n) if any(tables[c]["cnts"][i] > 0 for c in cells))
+
+
+def _pooled_mean(tables, cells):
+    s = sum(sum(tables[c]["sums"]) for c in cells)
+    k = sum(sum(tables[c]["cnts"]) for c in cells)
+    return s / k if k else None
+
+
+def grade_4a(rule, ctl, draw_lists, conf=CONF):
+    """4a, or the placebo's comparator: floor per arm on its own mornings, the feasibility read from counts, then the
+    incremental bound and the weighted control absolute (graded by classify_timing). Descriptive, ungraded: the
+    unweighted control mean, and the rule's absolute restricted to the matched cells beside the unrestricted one."""
+    m = match_cells(rule, ctl)
+    allr = sorted(c for c, t in rule["cells"].items() if sum(t["cnts"]) > 0)
+    res = {"paired": False, "matched_cells": len(m["matched"]), "dropped_cells": len(m["dropped"]),
+           "dropped_rule_fill_share": m["dropped_rule_fill_share"],
+           "ctl_mornings_per_cell": m["ctl_mornings_per_cell"],
+           "rule": {"covered": rule["covered"], "uncovered": rule["uncovered"]},
+           "control": {"covered": ctl["covered"], "uncovered": ctl["uncovered"]},
+           "descriptive": {"rule_abs_all_cells": _pooled_mean(rule["cells"], allr),
+                           "rule_abs_matched_cells": _pooled_mean(rule["cells"], m["matched"]),
+                           "control_abs_unweighted": _pooled_mean(ctl["cells"], m["matched"])}}
+    rf = _firing(rule["cells"], m["matched"])
+    cf = _firing(ctl["cells"], m["matched"])
+    res.update({"rule_firing_mornings": rf, "control_firing_mornings": cf})
+    if rf < FLOOR or cf < FLOOR:
+        res.update({"status": "ungradeable", "reason": "firing mornings rule %d, control %d; floor %d" % (rf, cf, FLOOR)})
+        return res
+    mask = empty_mask(rule, ctl, m, draw_lists)
+    pshare = sum(mask) / len(mask)
+    res["feasibility"] = {"predicted_empty_draws": sum(mask), "predicted_empty_share": pshare}
+    if pshare >= EMPTY_LIMIT:
+        res.update({"status": "ungradeable", "reason": "feasibility: predicted empty-draw share %.4f >= %.2f" % (
+            pshare, EMPTY_LIMIT)})
+        return res
+    (pi,), (pc,) = weighted_draws(rule, ctl, m, [list(range(rule["n"]))])
+    inc, cab = weighted_draws(rule, ctl, m, draw_lists)
+    res.update({"status": "graded", "incremental": bound_from_stats(inc, pi, conf),
+                "control_weighted": bound_from_stats(cab, pc, conf), "_stats": (inc, cab), "_match": m})
+    return res
+
+
+def check_plant_4a(before, after, rule, product, draw_lists, plant=PLANT, tol=TOL):
+    """The planted edge through 4a (ruling 7). The incremental's shift in draw d is plant * sum over the product's cells
+    of w_c(d) (drawn rule composition); the point's is plant * sum of the product's w_c, stated before the run; lo/hi
+    move inside [m, M] of the per-draw shifts. The CONTROL side moves by exactly 0, per draw and in every reported
+    number. `product` = the planted product's name, the first element of a cell. Returns the failures."""
+    bad = []
+    m = before["_match"]
+    n = rule["n"]
+    pred = plant * sum(w for c, w in m["weights"].items() if c[0] == product)
+    bi, bc = before["_stats"]
+    ai, ac = after["_stats"]
+    if abs((after["incremental"]["point"] - before["incremental"]["point"]) - pred) > tol:
+        bad.append("incremental point moved %r, predicted %r" % (
+            after["incremental"]["point"] - before["incremental"]["point"], pred))
+    for ckey in ("point", "lo", "hi", "basic_lo", "basic_hi"):  # the control side: must not move
+        if abs(after["control_weighted"][ckey] - before["control_weighted"][ckey]) > tol:
+            bad.append("control %s moved %r, must not move" % (ckey, after["control_weighted"][ckey]
+                                                                - before["control_weighted"][ckey]))
+    nzr = [(c, _nz(rule["cells"][c])) for c in m["matched"]]
+    failed, shifts = [], []
+    for k, idx in enumerate(draw_lists):
+        if (bi[k] is None) != (ai[k] is None) or (bc[k] is None) != (ac[k] is None):
+            failed.append("draw %d: emptiness changed" % k)
+            continue
+        if bi[k] is None:
+            continue
+        mult = _mult(idx, n)
+        rc = {c: sum(mult[i] * q for i, q, _ in nz) for c, nz in nzr}
+        tot = sum(rc.values())
+        want = plant * sum(v for c, v in rc.items() if c[0] == product) / tot
+        shifts.append(want)
+        if abs((ai[k] - bi[k]) - want) > tol:
+            failed.append("draw %d incremental moved %r, expected %r" % (k, ai[k] - bi[k], want))
+        if abs(ac[k] - bc[k]) > tol:
+            failed.append("draw %d control moved %r, must not move" % (k, ac[k] - bc[k]))
+    if failed:
+        bad.append("%d of %d draws failed (first 5: %s)" % (len(failed), len(draw_lists), "; ".join(failed[:5])))
+    if shifts:
+        lo_b, hi_b = min(shifts), max(shifts)
+        for key in ("lo", "hi"):
+            d = after["incremental"][key] - before["incremental"][key]
+            if not (lo_b - tol <= d <= hi_b + tol):
+                bad.append("incremental %s moved %r, outside [%r, %r]" % (key, d, lo_b, hi_b))
+    return bad
 
 
 def boot_stats(table, draw_lists):

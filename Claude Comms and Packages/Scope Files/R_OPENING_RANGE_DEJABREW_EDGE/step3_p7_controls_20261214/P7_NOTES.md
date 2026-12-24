@@ -72,8 +72,10 @@ would split the check). Run with the **same bootstrap seed** as the unplanted ru
 
 **(4a) Timing-matched control** — for each rule long (product p, entry offset m minutes from the open): every no-break
 discovery morning of p, a long entered at the open of bar m, same A and B rules (B's stop = that morning's range low,
-which is below the entry by construction). Per morning, incremental = mean rule rung-2 return − mean control rung-2
-return at the same offsets. Counts after the basis filter (`p7_counts.py <scope-folder>`; no-break mornings / distinct entry offsets, offsets taken per product):
+which is below the entry by construction). The control is matched to the rule on the **cell (p, m)**, never on the
+morning: a control entry is on a no-break morning of p, so it is never on the rule's own morning. Incremental =
+Σ over cells of w_c × (rule mean − control mean), w_c = the rule's filled-trade share in cell c (§9.1, 4a). **4a is
+not paired**: the shared draws give a common calendar and blocks, not a pairing. Counts after the basis filter (`p7_counts.py <scope-folder>`; no-break mornings / distinct entry offsets, offsets taken per product):
 crypto perp 8 / 24, crypto spot 22 / 28, xStock perp 189 / 45, xStock spot 144 / 44 ⇒ **9,520** candidate control
 entries (Σ over products of that product's offsets × its no-break mornings: cp 123, cs 469, xp 5,103, xs 3,825) before
 rung-2 coverage. *(An earlier working count of 9,616 used the 1,001 population; the 96 extra were all crypto perp.)*
@@ -90,8 +92,8 @@ crypto spot 246/313, crypto perp 86/166 product-days; a day without them is a da
 |---|---|---|
 | (1) look-ahead | look-ahead minus honest, rung 1 and rung 2, has a block-bootstrap lower bound > 0 in at least the group(s) D3 names | read-out stops until explained |
 | (2) planted edge | on PF_QQQXUSD every reported A estimate and bound moves by **+0.10% ± 1e-9**, and on **every other product by 0 ± 1e-9** (same seed) | read-out stops until explained |
-| (4a) timing control | its own rung-2 absolute lower bound is **≤ H** in every pooled group | the rule's absolute result is reported as explained by drift at that clock time, and only the incremental result is read |
-| (4b) placebo | it does **not** meet the rung-2 effect condition (absolute lower bound > 0 **and** incremental lower bound > H against its own timing-matched control) in any pooled group | the read-out says the effect is not specific to the opening range |
+| (4a) timing control | the control arm's rung-2 absolute, **weighted to the rule's cell composition** (§9.1, 4a), has upper bound **< H** in every pooled group (D4); a bound touching or spanning H is UNINFORMATIVE, not PASS; a group failing the floor or the feasibility read is UNGRADEABLE with its n, not PASS. The unweighted control mean is printed beside it, ungraded | lower bound **> H** (DRIFT): the rule's absolute result is reported as explained by drift at that clock time, and only the incremental result is read |
+| (4b) placebo | it does **not** meet the rung-2 effect condition (absolute lower bound > 0 **and** incremental lower bound > H against its own cell-weighted comparator: cells from the placebo's own entry offsets, controls on placebo no-break mornings, weights from the placebo's own rule side) in any pooled group. PASS needs absolute upper bound ≤ 0 or incremental upper bound < H, and names the leg that carried it; anything between is UNINFORMATIVE | the read-out says the effect is not specific to the opening range |
 
 ## 4. Rulings asked (one each)
 
@@ -285,13 +287,36 @@ and this list differ, this list governs.
   blocks put the first and last four mornings in 1-4 blocks against 5 for the interior (8 mornings at every n; weights
   1,2,3,4,5,5,4,3,2,1 at n = 10). The rest of R1 stands: calendar = sorted distinct mornings, ceil(n/5) starts per
   draw, truncate to n. Receipt per group: n, block-start count, morning count before and on/after 2026-11-01.
-- **Floor per arm (R1 x R4):** n >= 10 counts each arm's mornings carrying >= 1 FILLED trade (for 4a, >= 1 on both
-  arms), never the union calendar's length.
-- **R2 AGREED, with two specifications:** (a) the denominator is filled trades only; an uncovered rung-2 trade never
-  enters as 0; covered and uncovered are printed per arm per group. (b) 4a: a morning where the rule filled but the
-  matched control has no covered entry is dropped from numerator and denominator, and counted. Estimand, named: 4a is
-  the rule-trade-count-weighted mean of per-morning differences (rule mean minus control mean), which is not the
-  difference of pooled means; §3's "incremental lower bound > H" is read against this formula.
+- **Floor per arm (R1 x R4):** n >= 10 counts each arm's mornings carrying >= 1 FILLED trade, on that arm's own
+  mornings, never the union calendar's length. For 4a, the rule arm and the control arm each need 10 of their own
+  (they are on disjoint mornings by construction).
+- **R2 AGREED:** the denominator is filled trades only; an uncovered rung-2 trade never enters as 0; covered and
+  uncovered are printed per arm per group.
+- **4a estimand (ruled 1585513414078373969, replacing the same-morning unit; MISTAKE: wrong-object, the control's
+  defining predicate puts it on a different morning from every rule trade):** the matching key is the **cell
+  c = (product, entry offset)**, never the morning.
+  1. Point (undrawn calendar): Σ_c w_c × (rule mean_c − control mean_c), w_c = rule fills of c / all rule fills, from
+     the rule side, fixed before any control is priced. In draw d the weights are the **drawn rule composition**
+     (plug-in): w_c(d) = rule fills of c among the drawn mornings / all drawn rule fills; control cell means over the
+     drawn mornings with multiplicity; a drawn control fill is required only for cells with w_c(d) > 0. (Frozen weights
+     against a drawn rule mean leave a draw-varying composition term; frozen weights on both sides need a drawn rule
+     fill in every cell, absent from about 37% of draws for a one-morning cell.)
+  2. The 4a absolute is the control arm weighted the same way, Σ_c w_c × control mean_c, graded by D4; the unweighted
+     control mean is printed beside it, ungraded (a wide gap is itself the diagnostic).
+  3. A cell with rule fills and no covered control entry in the whole population is dropped from both sides and
+     counted; weights are renormalised once, before the run. Printed: the dropped cells' share of rule fills, and the
+     rule's absolute restricted to the matched cells beside the unrestricted one.
+  4. Empty draws are all-or-nothing (no per-draw renormalisation over surviving cells) and feed the 5% rule.
+  5. Receipt: matched-cell count, min / median / max control mornings per cell.
+  6. **Feasibility, before pricing, from counts only:** the predicted empty-draw share is computed on the group's own
+     draw lists from the cell counts (no return is read; it is exact for those lists, not the e^-k approximation). A
+     share >= 5% makes the group UNGRADEABLE before the run, stated with its n. **No coarsening ladder is declared**, so a
+     thin group is ungradeable. (Langston's expectation, not measured: crypto perp is where this bites.)
+  7. Planted edge through 4a: the incremental moves by plant × Σ over the product's cells of w_c(d) in each draw, the
+     point by plant × Σ of the product's w_c (stated before the run), lo/hi inside [m, M]; **the control side moves by
+     exactly 0**, per draw and in every reported number, to 1e-9.
+  8. 4a is NOT paired (see §2). D3 is paired and unaffected.
+  9. The placebo's comparator is built the same way from its own cells, controls and rule side.
 - **R3 AGREED, plus:** a negative control (4a, 4b) whose bound is too wide to have excluded H is **UNINFORMATIVE, not
   PASS**, with its width and n printed. The basic (reverse-percentile) bound is printed beside the percentile bound as
   an ungraded sensitivity; any PASS where the two disagree on sign is flagged. No Bonferroni: four controls raise the
@@ -328,5 +353,9 @@ He re-derived the suite on his side (14/14 reproduced; `af206b081` was off-branc
    draws empty, independently counted, graded-conditional) that reaches the empty-draw path; product basic bounds checked;
    the failure count compared with an independent count. Mutants M15-M25, 25/25 killed.
 
-The 4a estimand (same-morning pairing is the wrong object for 4a) is a separate dispatch, 1585510407953453109, unruled.
-`incremental_table` and test section 4 stay until it is ruled.
+4. **The 4a estimand** was ruled separately (1585513414078373969) and is written into §9.1 above. `incremental_table`
+   is removed: the 4a path is new cell-keyed code (`cell_tables`, `match_cells`, `empty_mask`, `weighted_draws`,
+   `grade_4a`, `check_plant_4a`); `arm_table` stays for the absolute and paired arms. Test section 4 is rewritten with a
+   disjoint-arms fixture and a cross-product fixture as first-class cases. The old behaviour, pairing on the morning,
+   is mutant M4 and is killed. 34/34 killed. (He asked for that mutant on manifest #56; #56 is the p6b_price import
+   harness, so it sits on #57, the resampling harness it mutates.)

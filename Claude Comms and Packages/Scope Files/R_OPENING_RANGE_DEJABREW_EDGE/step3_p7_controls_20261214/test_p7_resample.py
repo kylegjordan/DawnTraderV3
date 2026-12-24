@@ -6,8 +6,13 @@ Run: python test_p7_resample.py [path/to/p7_resample.py]   (the path lets the mu
    count under moving blocks (starts 0..n-5, no wrap) gives the edge mornings 1..4. A draw has length n.
  2 DERIVED SEEDS: two groups with the same n get different draws; one group reproduces; the seed string is "base:group".
  3 UNCOVERED NEVER ENTERS AS 0: an uncovered trade changes neither sums nor counts, and is counted.
- 4 INCREMENTAL: hand-computed weighted mean of per-morning differences; a morning with no control entry is dropped
-   and counted (positive control: scoring it against 0 would give a different number).
+ 4 4a INCREMENTAL, matched on the cell (product, offset): a disjoint-arms fixture (one product, 15 break vs 20
+   no-break mornings) is graded with the hand point; a cross-product fixture gives sum_c w_c (rule - control) and not
+   the pooled difference; plug-in weights in a hand draw (not the frozen weights); an unmatched cell is dropped,
+   counted and the weights renormalised, with the restricted and unrestricted rule absolutes printed; the feasibility
+   read is from counts only, matches weighted_draws' empty draws, and declares a thin cell ungradeable before the run;
+   the floor binds the control arm on its own mornings; the plant moves the incremental by plant*w_A(d) per draw and
+   the control by exactly 0 (positive controls: a moved control, the wrong product, a moved control point or draw).
  5 FLOOR PER ARM: an arm filling on 9 mornings of a 40-morning union calendar is ungradeable; 10 is graded.
  6 EMPTY-DRAW RULE: 4.99% empty draws -> graded + conditional; exactly 5% -> ungradeable.
  7 QUANTILE: type-7 on a hand list.
@@ -111,20 +116,125 @@ try:
 except ValueError:
     pass
 
-# 4 incremental
-rule = R.arm_table([("d1", 0.010), ("d1", 0.020), ("d2", 0.005), ("d3", 0.030)], cal)
-ctl = R.arm_table([("d1", 0.004), ("d1", 0.006), ("d2", 0.001), ("d3", None)], cal)
-# d1: rule mean .015, ctl mean .005, w 2 -> 2*.010 ; d2: .005-.001=.004, w 1 ; d3 dropped (control has no covered entry)
-exp = (2 * 0.010 + 1 * 0.004) / 3
-try:
-    inc = R.incremental_table(rule, ctl)
-    got = sum(inc["sums"]) / sum(inc["cnts"])
-except Exception as e:
-    inc, got = {"dropped_no_control": None}, repr(e)
-check(isinstance(got, float) and abs(got - exp) < 1e-12, "4 incremental: weighted mean %r != %r" % (got, exp))
-check(inc["dropped_no_control"] == 1, "4 incremental: the no-control morning was not counted as dropped")
-wrong = (2 * 0.010 + 1 * 0.004 + 1 * 0.030) / 4
-check(not isinstance(got, float) or abs(got - wrong) > 1e-6, "4 incremental: positive control, dropping made no difference to the fixture")
+# 4 incremental, 4a (Langston 1585513414078373969): matched on the cell (product, offset), never on the morning
+def guard(label, fn):
+    try:
+        return fn()
+    except Exception as e:  # a crash in one case is a failure of that case, not of the whole run
+        check(False, "%s: crashed %r" % (label, e))
+        return None
+
+
+C35 = days(35)
+D35 = R.circular_draws(35, R.group_rng("4a"), draws=2000)
+# 4.0 cell tables: an uncovered entry changes no sum or count, and is counted
+ct0 = guard("4 cells: an uncovered entry entered the cell table", lambda: R.cell_tables(
+    [(C35[0], ("P", 20), 0.01), (C35[0], ("P", 20), None), (C35[1], ("Q", 5), None)], C35)) or {}
+check(ct0.get("covered") == 1 and ct0.get("uncovered") == 2
+      and guard("4 cells: an uncovered entry entered the cell table",
+                lambda: ct0["cells"][("P", 20)]["cnts"][0] == 1 and ct0["cells"][("P", 20)]["sums"][0] == 0.01
+                and sum(ct0["cells"][("Q", 5)]["cnts"]) == 0),
+      "4 cells: an uncovered entry entered the cell table")
+# 4.1 disjoint arms, one product: 15 break mornings, 20 no-break mornings (a control is never on a rule morning)
+r1 = R.cell_tables([(C35[i], ("P", 20), 0.004 + 0.004 * (i % 2)) for i in range(15)], C35)   # mean .0058667
+c1 = R.cell_tables([(C35[i], ("P", 20), 0.001 + 0.002 * (i % 2)) for i in range(15, 35)], C35)  # mean .002
+g1 = guard("4 disjoint", lambda: R.grade_4a(r1, c1, D35)) or {}
+rm1 = (8 * 0.004 + 7 * 0.008) / 15
+check(g1.get("status") == "graded" and g1.get("incremental", {}).get("status") == "graded",
+      "4 disjoint: graded %r" % (g1.get("reason") or g1.get("incremental", {}).get("reason")))
+check(abs(g1.get("incremental", {}).get("point", 9) - (rm1 - 0.002)) < 1e-12, "4 disjoint: incremental point")
+check(abs(g1.get("control_weighted", {}).get("point", 9) - 0.002) < 1e-12, "4 disjoint: weighted control point")
+check(g1.get("paired") is False, "4 disjoint: 4a must be marked not paired")
+
+# 4.2 cross-product: A breaks on days 0-11, B on 12-15; each product's controls on its own no-break mornings
+C40 = days(40)
+D40 = R.circular_draws(40, R.group_rng("4a-x"), draws=2000)
+rx = [(C40[i], ("A", 20), 0.010) for i in range(12)] + [(C40[i], ("B", 30), 0.002) for i in range(12, 16)]
+cx = [(C40[i], ("A", 20), 0.004) for i in range(12, 40)] + \
+     [(C40[i], ("B", 30), 0.0) for i in list(range(12)) + list(range(16, 40))]
+r2, c2 = R.cell_tables(rx, C40), R.cell_tables(cx, C40)
+g2 = guard("4 cross-product", lambda: R.grade_4a(r2, c2, D40)) or {}
+# w_A = 12/16, w_B = 4/16: incremental = .75 * (.010 - .004) + .25 * (.002 - 0) = .005; weighted control = .75 * .004
+check(abs(g2.get("incremental", {}).get("point", 9) - 0.005) < 1e-12,
+      "4 cross-product: point %r != 0.005" % g2.get("incremental", {}).get("point"))
+check(abs(g2.get("control_weighted", {}).get("point", 9) - 0.003) < 1e-12, "4 cross-product: weighted control point")
+check(abs(g2.get("descriptive", {}).get("control_abs_unweighted", 9) - 0.004 * 28 / 64) < 1e-12,
+      "4 cross-product: unweighted control descriptive")
+check(abs(0.008 - 0.004 * 28 / 64 - 0.005) > 1e-4, "4 cross-product: positive control, pooling the cells gives the same")
+
+# 4.3 plug-in weights in a draw, by hand: draw [0, 1, 12, 20, 20] -> A rule 2 fills, B rule 1; A ctl days 12, 20, 20
+# (mean .004), B ctl days 0, 1, 20, 20 (mean 0); w_A(d) = 2/3, w_B(d) = 1/3
+m2 = R.match_cells(r2, c2)
+wd = guard("4 plug-in", lambda: R.weighted_draws(r2, c2, m2, [[0, 1, 12, 20, 20], [0, 1, 2], [20, 21]])) or ([], [])
+exp_i = 2 / 3 * 0.006 + 1 / 3 * 0.002
+check(len(wd[0]) == 3 and wd[0][0] is not None and abs(wd[0][0] - exp_i) < 1e-12,
+      "4 plug-in: drawn-composition incremental %r != %r" % (wd[0][:1], exp_i))
+check(len(wd[1]) == 3 and wd[1][0] is not None and abs(wd[1][0] - 2 / 3 * 0.004) < 1e-12, "4 plug-in: drawn control")
+check(abs(exp_i - 0.005) > 1e-4, "4 plug-in: positive control, frozen weights give the same number")
+check(wd[0][1:] == [None, None], "4 plug-in: a draw with an unmatched drawn rule cell, or no rule fill, was not empty")
+
+# 4.4 an unmatched cell is dropped from both sides, counted, and the weights renormalised once
+r3 = R.cell_tables(rx + [(C40[5], ("C", 40), 0.05)], C40)
+c3 = R.cell_tables(cx, C40)
+g3 = guard("4 unmatched", lambda: R.grade_4a(r3, c3, D40)) or {}
+check(g3.get("dropped_cells") == 1 and abs(g3.get("dropped_rule_fill_share", 9) - 1 / 17) < 1e-12,
+      "4 unmatched: an unmatched cell was not dropped and counted %r" % g3.get("dropped_cells"))
+check(abs(g3.get("incremental", {}).get("point", 9) - 0.005) < 1e-12, "4 unmatched: the renormalised point moved")
+dsc = g3.get("descriptive", {})
+check(abs(dsc.get("rule_abs_matched_cells", 9) - 0.008) < 1e-12 and
+      abs(dsc.get("rule_abs_all_cells", 9) - (0.128 + 0.05) / 17) < 1e-12,
+      "4 unmatched: the restricted and unrestricted rule absolutes are not both printed")
+
+# 4.5 feasibility from counts: a cell whose rule fills once and whose control sits on one morning empties ~1 draw in 4
+rf = [(C40[i], ("X", 20), 0.003) for i in range(12)] + [(C40[30], ("Y", 25), 0.003)]
+cf = [(C40[i], ("X", 20), 0.001) for i in range(12, 32)] + [(C40[35], ("Y", 25), 0.001)]
+r5, c5 = R.cell_tables(rf, C40), R.cell_tables(cf, C40)
+g5 = guard("4 feasibility", lambda: R.grade_4a(r5, c5, D40)) or {}
+check(g5.get("status") == "ungradeable" and str(g5.get("reason", "")).startswith("feasibility"),
+      "4 feasibility: a thin cell was not declared ungradeable before the run %r" % g5.get("reason"))
+m5 = R.match_cells(r5, c5)
+mask = guard("4 feasibility", lambda: R.empty_mask(r5, c5, m5, D40)) or []
+wd5 = guard("4 feasibility", lambda: R.weighted_draws(r5, c5, m5, D40)) or ([], [])
+check(mask and [x is None for x in wd5[0]] == mask,
+      "4 feasibility: weighted_draws' empty draws differ from the feasibility mask")
+junk = {"cells": {c: {"sums": [7.0] * 40, "cnts": t_["cnts"]} for c, t_ in r5["cells"].items()}, "n": 40}
+junkc = {"cells": {c: {"sums": [-3.0] * 40, "cnts": t_["cnts"]} for c, t_ in c5["cells"].items()}, "n": 40}
+check(R.empty_mask(junk, junkc, m5, D40) == mask, "4 feasibility: the mask read a return, not only counts")
+
+# 4.6 floor per arm, on the arm's own mornings: a control on 9 mornings is ungradeable
+c6 = R.cell_tables([(C40[i], ("A", 20), 0.004) for i in range(12, 39, 3)], C40)   # 9 mornings, spread out
+r6 = R.cell_tables([(C40[i], ("A", 20), 0.010) for i in range(12)], C40)
+g6 = guard("4 floor", lambda: R.grade_4a(r6, c6, D40)) or {}
+check(g6.get("status") == "ungradeable" and g6.get("control_firing_mornings") == 9
+      and str(g6.get("reason", "")).startswith("firing mornings"), "4 floor: a control on 9 mornings was graded %r"
+      % g6.get("reason"))
+c6b = R.cell_tables([(C40[i], ("A", 20), 0.004) for i in range(12, 39, 3)] + [(C40[39], ("A", 20), 0.004)], C40)
+g6b = guard("4 floor", lambda: R.grade_4a(r6, c6b, D40)) or {}
+check(g6b.get("status") == "graded", "4 floor: positive control, a control on 10 mornings was not graded %r"
+      % g6b.get("reason"))
+
+# 4.7 the planted edge through 4a: +0.001 on product A's rule fills moves the incremental by plant * w_A(d) per draw,
+# the point by plant * w_A, and the control side by exactly 0
+r7 = R.cell_tables([(d, c, v + (R.PLANT if c[0] == "A" else 0.0)) for d, c, v in rx], C40)
+g7 = guard("4 plant", lambda: R.grade_4a(r7, c2, D40)) or {}
+p4 = guard("4 plant", lambda: R.check_plant_4a(g2, g7, r2, "A", D40))
+check(p4 == [], "4 plant: the A-rule plant failed check_plant_4a %r" % (p4 or [None])[:2])
+check(abs((g7["incremental"]["point"] - g2["incremental"]["point"]) - 0.00075) < 1e-12,
+      "4 plant: point did not move by plant * w_A = 0.00075")
+c7 = R.cell_tables([(d, c, v + (R.PLANT if c[0] == "A" else 0.0)) for d, c, v in cx], C40)
+g7c = guard("4 plant", lambda: R.grade_4a(r7, c7, D40)) or {}
+check(any("control" in x for x in R.check_plant_4a(g2, g7c, r2, "A", D40)),
+      "4 plant: positive control, a plant that also moved the control passed")
+check(R.check_plant_4a(g2, g7, r2, "B", D40) != [], "4 plant: positive control, the wrong product passed")
+fake = dict(g7, control_weighted=dict(g7["control_weighted"], point=g7["control_weighted"]["point"] + 0.01))
+check(any(x.startswith("control point") for x in R.check_plant_4a(g2, fake, r2, "A", D40)),
+      "4 plant: a moved control point passed")
+k0 = next(k for k, s in enumerate(g7["_stats"][1]) if s is not None)
+cab = list(g7["_stats"][1])
+cab[k0] += 1e-6
+fake = dict(g7, _stats=(g7["_stats"][0], cab))
+check(any("control moved" in x for x in R.check_plant_4a(g2, fake, r2, "A", D40)),
+      "4 plant: a control draw that moved passed")
 
 # 5 floor per arm
 cal40 = days(40)
