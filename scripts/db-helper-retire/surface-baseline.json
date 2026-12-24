@@ -329,6 +329,12 @@
       }
     },
     {
+      "path": "scripts/kd183/entry-gate-preflight.sh",
+      "markers": {
+        "database_url": 1
+      }
+    },
+    {
       "path": "scripts/measure-gate/test-guard-result-shape.mjs",
       "markers": {
         "direct_psql": 4
