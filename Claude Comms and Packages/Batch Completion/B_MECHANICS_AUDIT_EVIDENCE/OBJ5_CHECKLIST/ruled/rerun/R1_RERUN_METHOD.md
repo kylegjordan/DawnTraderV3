@@ -72,3 +72,16 @@ All reads at the pin, one helper at a time.
 - **Drawn after the re-pass is confirmed**, so the drawn ids cannot steer the re-pass. Read by a fresh reader who is neither re-run reader nor any re-pass reader.
 - **Scored on letters, agreements included,** against the re-passed column, U01-U10 together with Z01-Z10 (20 items).
 - **Consequence:** any error on an answer written after 00:01Z fires "another method". The claim stays bounded until the widen lands.
+
+### Re-pass progress
+- **A done (2026-12-24).** One fresh reader (raw answers in `REPASS_A_CALLEES_FILLED.md`): yes 1 / no 13 / partly 4 / UNTRACED 0. 13 rows changed letter or form; CC-A confirmed each at the pin before writing:
+  - **R to P:** the 3 config resolvers Langston found (fill-safety, close-fill-contract, depth-gate) and `_park`. Each catch returns exactly what a non-throwing arm returns.
+  - **S to P:** `evaluateXstockFamilyIMF`, the catch's `continue` = `if (!row) continue`; `cascadingScan`, the omitted symbol = the empty-OHLC `continue`; `marketVolumeCache.getVolume`, `refuse()` and `setVolume(key,0)` = the wrong-class and Kraken-error arms.
+  - **S to S+P:** `getSQEThresholdsFromConfig`. The static mirror is a substitute (S); the screener-read catch falls to the no-row return (P).
+  - **`livePricingAdapter.getPriceWithFallback`, no R to partly P.** `assetSymbolKey` throws a designed refusal outside any try (live-pricing-adapter.ts:1445, asset-symbol-key.ts:53-68). The fetch catch reaches the same stale-reserve-or-null tail as a successful fetch with no update.
+  - **`this._evaluateOpenDepthGate`, SR to PPRR.** Config and depth-source nulls match their no-row arms (P). `knobs_missing` and `read_failed` are typed, distinct from `disabled` and `under_window` (R).
+  - **`validatePaperOrderWithVenue`, partly to no.** A map lookup and in-range `toFixed` do not throw.
+  - **fx5 `Promise.race`, partly to yes.** The race rejects; any catch belongs to the handler.
+  - **Not accepted:** the reader's `P` on `this.evaluateSymbol`. so:3781 stays `S` (Langston draw 3, re-affirmed in `1585465971458576556`): a throw after some strategies have pushed returns a partial list that no non-throwing arm returns.
+- All 18 rows re-written whole in `R1_CALLEES_FILLED.md`, tagged `[re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]`.
+- **Knock-on, recorded now:** three callees changed reach (`Promise.race` is now yes, `getPriceWithFallback` is now partly, `validatePaperOrderWithVenue` is now no). That moves which items are E1, so `r1_repass.py` is re-run against the re-passed callee table after B, and C and D are re-derived from it before the item reads. The registered widen is unchanged.
