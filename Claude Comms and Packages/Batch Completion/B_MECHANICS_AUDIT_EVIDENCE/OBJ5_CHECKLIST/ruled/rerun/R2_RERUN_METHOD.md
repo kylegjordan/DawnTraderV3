@@ -58,3 +58,13 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
   - The forms are in 8 parts: 118 / 178 / 124 / 112 / 150 / 194 / 175 / 10. Part 6 exceeds 180 because one handler group is not split.
   - The callee answer shown on each item has its bracketed provenance tags stripped. The forms hold 0 tags, against 90 in the source table.
 - The R2 handler table was read at 01:24Z, after the 00:01Z letter test.
+- **R2 handler rows aligned to the re-passed R1 rows: 10 of the 60 shared handlers.**
+  - Their R2 letters differed from the R1 row for the same catch or boundary, which fresh readers had re-passed and I had confirmed at the pin. Examples: fx5:1806 R, so:1542 R, fx5:693 S, aee:6074 R, aee:3328 R on the no-list arm, and so:3781 P.
+  - Each was rewritten whole, LANDS, SINK and R6 from the R1 row (letter-led, condition (2)), keeping the R2 EXCEPTION. Tagged with the letter the R2 reader gave. Script: `repass_tools/r2_handler_align.py`; it reports 0 to align afterwards.
+  - The 31 R2-only handlers have no R1 row to compare. Their letters stand as read (at 01:24Z, under the letter test) and meet the diff.
+- **Forms 2-8 rebuilt** against the aligned rows. Form 1 was already read and is kept as the reader saw it.
+  - `r1_peritem.py` now strips provenance tags from the handler-row context as well. Forms 2-8 contain 0 tags.
+- **Part 1 (118 items):** fresh reader, 0 UNTRACED. Raw output: `REPASS_R2_PART1_RAW.md`. Written: `R2_PERITEM_P1_FILLED.md`.
+  - `consC.py` (class argument R2) gives 0 mismatches after two notes:
+    - 7 `evaluateSymbol` answers have a pre-push P sub-arm. Kept as a note; it is the so:3781 question already with Langston.
+    - 6 fx5:860 answers were lettered S, where the call's own `.catch` puts `[]`. Written P: a successful read with no trades returns the same `[]`, and the R1 re-pass letters the same items P. The reader itself flagged this as a judgement on whether a non-throw "arm" must be an explicit branch. **Put to Langston.**

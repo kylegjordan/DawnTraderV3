@@ -30,9 +30,9 @@ EXCEPTION: no
 
 ## boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639
 items: 27
-LANDS: T → R3 | P: xStock dispatch catch counts, logs, returns void (server/asset_classes/xstock_spot/active-dispatch.ts:298-301, via server/services/signal-orchestrator.ts:607 from server/asset_classes/xstock_spot/active-dispatch.ts:296) · P: pattern per-symbol catch counts and logs, next symbol (server/services/signal-orchestrator.ts:2746-2755, via buildObservedSizedSignal server/services/signal-orchestrator.ts:2724) · P: evaluateSymbol catch logs and returns the partial signals list (server/services/signal-orchestrator.ts:3781-3791, via server/services/signal-orchestrator.ts:3147-3709)
-SINK: crypto evaluateSymbol path: decision server/services/signal-orchestrator.ts:2458 (validateStrategySignal over the partial list); dispatch and pattern paths contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301 / server/services/signal-orchestrator.ts:2755: dropped)
-R6: counter server/asset_classes/xstock_spot/active-dispatch.ts:300 + log server/asset_classes/xstock_spot/active-dispatch.ts:301; log server/services/signal-orchestrator.ts:2755 + counter server/services/signal-orchestrator.ts:2754; log server/services/signal-orchestrator.ts:3790
+LANDS: T → R3 | P: xStock dispatch catch counts _dispatchErrors, logs CRITICAL, returns void (server/asset_classes/xstock_spot/active-dispatch.ts:298-301, reached through server/services/signal-orchestrator.ts:601-607 from server/asset_classes/xstock_spot/active-dispatch.ts:296) | S: evaluateSymbol catch records entry-gate evidence and logs, returns the partial signals array (server/services/signal-orchestrator.ts:3781-3793; buildObservedSizedSignal observes and rethrows at server/services/signal-orchestrator.ts:623-625) | P: pattern-loop catch records evidence, counts patternEvalErrors, logs (server/services/signal-orchestrator.ts:2746-2755) [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave P; CC-A, letter-led re-pass 1585465971458576556]
+SINK: evaluateSymbol path: decision server/services/signal-orchestrator.ts:2459 (validation of the signals already returned) · pattern path: decision server/services/signal-orchestrator.ts:2557 (next pattern symbol's OHLC test) · xStock path: contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301: dropped; the call is void-ed at server/asset_classes/xstock_spot/eval-cycle.ts:1444)
+R6: log (server/services/signal-orchestrator.ts:3790, server/services/signal-orchestrator.ts:2755, server/asset_classes/xstock_spot/active-dispatch.ts:301) + counter (server/services/signal-orchestrator.ts:2754 patternEvalErrors, server/asset_classes/xstock_spot/active-dispatch.ts:300 _dispatchErrors)
 EXCEPTION: E4 server/services/signal-orchestrator.ts:2454
 
 ## boundary checkExitConditions @ server/services/active-execution-engine.ts:4966
@@ -51,9 +51,9 @@ EXCEPTION: E2 server/services/active-execution-engine.ts:4583
 
 ## boundary computeContext @ server/services/market-context-engine.ts:1243
 items: 27
-LANDS: T → R3 | P: xStock eval inner catch counts, logs, returns void (server/asset_classes/xstock_spot/eval-cycle.ts:417-420, call server/asset_classes/xstock_spot/eval-cycle.ts:416) · P: pattern per-symbol catch counts and logs (server/services/signal-orchestrator.ts:2746-2755, call server/services/signal-orchestrator.ts:2585) · P: evaluateSymbol catch logs, returns the signals built so far, none at this point (server/services/signal-orchestrator.ts:3781-3791, call server/services/signal-orchestrator.ts:2889) · P: VTS cycle per-pair catch warns, next pair (server/services/vts-runner.ts:6394-6395, calls vts-runner.ts:1680 via :6121, and :5875)
-SINK: contained (terminates at server/asset_classes/xstock_spot/eval-cycle.ts:420, server/services/signal-orchestrator.ts:2755, server/services/signal-orchestrator.ts:2458 empty list, vts-runner.ts:6395: dropped)
-R6: log server/asset_classes/xstock_spot/eval-cycle.ts:419 + counter server/asset_classes/xstock_spot/eval-cycle.ts:418; log server/services/signal-orchestrator.ts:2755 + counter server/services/signal-orchestrator.ts:2754; log server/services/signal-orchestrator.ts:3790; log server/services/vts-runner.ts:6395
+LANDS: T → R3 | P: eval-cycle catch counts counters.errors, warns, returns void (server/asset_classes/xstock_spot/eval-cycle.ts:417-420) | P: pattern-loop catch (server/services/signal-orchestrator.ts:2746-2755, call at server/services/signal-orchestrator.ts:2585) | S: evaluateSymbol catch (server/services/signal-orchestrator.ts:3781-3791, call at server/services/signal-orchestrator.ts:2889) | P: vts-runner per-pair catch warns and continues (server/services/vts-runner.ts:6394-6395; calls at :1680 via :6121, and :5875) [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave P; CC-A, letter-led re-pass 1585465971458576556]
+SINK: eval-cycle: contained (terminates at server/asset_classes/xstock_spot/eval-cycle.ts:420: dropped) · pattern loop: decision server/services/signal-orchestrator.ts:2557 (next symbol) · evaluateSymbol: decision server/services/signal-orchestrator.ts:2459 (signals returned) · vts-runner: contained (terminates at server/services/vts-runner.ts:6395: dropped; next pair)
+R6: log (server/asset_classes/xstock_spot/eval-cycle.ts:419, server/services/signal-orchestrator.ts:2755, server/services/signal-orchestrator.ts:3790, server/services/vts-runner.ts:6395) + counter (server/asset_classes/xstock_spot/eval-cycle.ts:418, server/services/signal-orchestrator.ts:2754)
 EXCEPTION: no
 
 ## boundary computeDailyLossVerdict @ server/services/daily-loss-budget.ts:167
@@ -65,9 +65,9 @@ EXCEPTION: no
 
 ## boundary evaluateSignalQuality @ server/core/filters/signal_quality_evaluator.ts:399
 items: 7
-LANDS: T → R3 | R: RTB refresh catch logs, counts and deletes the signal (server/core/rtb/ready_to_buy_service.ts:1408-1420, via server/core/rtb/ready_to_buy_service.ts:1291) · P: the sizing path through server/services/signal-orchestrator.ts:1388 lands in buildSizedSignalForStrategy callers, logged and continued (server/asset_classes/xstock_spot/active-dispatch.ts:298, server/services/signal-orchestrator.ts:2746, server/services/signal-orchestrator.ts:3781) · T: evaluateSignalBatch (server/core/filters/signal_quality_evaluator.ts:805) has no external caller found
-SINK: refresh path: durable server/core/rtb/ready_to_buy_service.ts:1439; sizing path: decision server/services/signal-orchestrator.ts:2458 (partial list) on the evaluateSymbol route, otherwise contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301 / server/services/signal-orchestrator.ts:2755)
-R6: log server/core/rtb/ready_to_buy_service.ts:1412 + counter server/core/rtb/ready_to_buy_service.ts:1418; log server/asset_classes/xstock_spot/active-dispatch.ts:301 + counter server/asset_classes/xstock_spot/active-dispatch.ts:300; log server/services/signal-orchestrator.ts:2755; log server/services/signal-orchestrator.ts:3790
+LANDS: T → R3 | R: RTB batch refresh catch drops the row (bulkDeletes, droppedError counter) (server/core/rtb/ready_to_buy_service.ts:1408-1420, call at server/core/rtb/ready_to_buy_service.ts:1291) | S: evaluateSymbol catch (server/services/signal-orchestrator.ts:3781-3791, via server/services/signal-orchestrator.ts:1388) | P: pattern-loop catch (server/services/signal-orchestrator.ts:2746-2755) | P: xStock dispatch catch (server/asset_classes/xstock_spot/active-dispatch.ts:298-301) [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave PR; CC-A, letter-led re-pass 1585465971458576556]
+SINK: refresh: decision server/core/rtb/ready_to_buy_service.ts:1429, then durable write server/core/rtb/ready_to_buy_service.ts:1439 · evaluateSymbol: decision server/services/signal-orchestrator.ts:2459 · pattern: decision server/services/signal-orchestrator.ts:2557 · xStock: contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301: dropped)
+R6: log (server/core/rtb/ready_to_buy_service.ts:1412, server/services/signal-orchestrator.ts:3790, server/services/signal-orchestrator.ts:2755, server/asset_classes/xstock_spot/active-dispatch.ts:301) + counter (server/core/rtb/ready_to_buy_service.ts:1418, server/services/signal-orchestrator.ts:2754, server/asset_classes/xstock_spot/active-dispatch.ts:300)
 EXCEPTION: E2 server/core/filters/signal_quality_evaluator.ts:517; E4 server/services/signal-orchestrator.ts:2454
 
 ## boundary evaluateTradeExpectancy @ server/core/calculations/expectancy.ts:553
@@ -100,9 +100,9 @@ EXCEPTION: no
 
 ## boundary refreshTECConfigForClass @ server/services/trailing-exit-controller.ts:419
 items: 1
-LANDS: T → R3 | P: background refresh .catch counts and logs, cache left as it was (server/services/trailing-exit-controller.ts:317-328, call :314) · T: boot prime rethrows after retries (trailing-exit-controller.ts:1476) to primeTECConfig and server/index.ts:356-359, which exits the process
-SINK: background path contained (terminates at trailing-exit-controller.ts:319: diagnostic fail count); boot path ends at server/index.ts:359 (process exit)
-R6: counter trailing-exit-controller.ts:319 + log :323; log server/index.ts:357
+LANDS: T → R3 | P: background refresh .catch increments tecRefreshFailCount and logs; stale cache stays (server/services/trailing-exit-controller.ts:316-330, call at server/services/trailing-exit-controller.ts:314) | P: primeOneAssetClass retries a transient error (server/services/trailing-exit-controller.ts:1471-1483) | T: non-transient or exhausted is rethrown (server/services/trailing-exit-controller.ts:1475-1478) | R: primeTECConfig records ready:false and pushes a failure, then throws the aggregate (server/services/trailing-exit-controller.ts:1548-1558, server/services/trailing-exit-controller.ts:1561-1570); server/index.ts:355-358 exits the process [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave P; CC-A, letter-led re-pass 1585465971458576556]
+SINK: background: decision server/services/trailing-exit-controller.ts:354 (staleness ceiling on the next consult, since lastSuccessAt did not advance) · boot: decision server/services/trailing-exit-controller.ts:1561 (failures.length), then process.exit at server/index.ts:358
+R6: log (server/services/trailing-exit-controller.ts:325, server/services/trailing-exit-controller.ts:1479, server/services/trailing-exit-controller.ts:1569, server/index.ts:356-357) + counter (server/services/trailing-exit-controller.ts:319)
 EXCEPTION: E3 server/services/trailing-exit-controller.ts:1473
 
 ## boundary selectExitTrigger @ server/core/trading/exit-trigger.ts:69
@@ -240,9 +240,9 @@ EXCEPTION: no
 
 ## catch server/services/active-execution-engine.ts:3328
 items: 1
-LANDS: S: on a connection-class error with an earlier good list, substitutes it and marks the read failed (server/services/active-execution-engine.ts:3328-3332) · R: with no earlier list, returns and skips the cycle (server/services/active-execution-engine.ts:3330) · T: any other error rethrows (server/services/active-execution-engine.ts:3271) to monitoringCycle catch server/services/active-execution-engine.ts:2561
-SINK: decision server/services/active-execution-engine.ts:3335 (_outageCycleTransition on the substituted list)
-R6: log server/services/active-execution-engine.ts:3273; on rethrow log server/services/active-execution-engine.ts:2561-2567 + row server/services/active-execution-engine.ts:2568
+LANDS: S: the last good position list is put into openPositions as if read, with positionsReadFailed=true (server/services/active-execution-engine.ts:3331-3332) | P: returns void when there is no good list yet (server/services/active-execution-engine.ts:3330) | T: a non-outage error is rethrown (server/services/active-execution-engine.ts:3270) to monitoringCycle's catch, P (server/services/active-execution-engine.ts:2561-2580) [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave RS; CC-A, letter-led re-pass 1585465971458576556]
+SINK: S arm: decision server/services/active-execution-engine.ts:3297 (if outage), then durable write server/services/active-execution-engine.ts:3302 (_writeOutagePositionsFile) on the first outage cycle · P arm: contained (terminates at server/services/active-execution-engine.ts:3330: out of scope) · T arm: durable write server/services/active-execution-engine.ts:2568
+R6: log (server/services/active-execution-engine.ts:3285 or server/services/active-execution-engine.ts:3301; thrown arm server/services/active-execution-engine.ts:2562) + row (server/services/active-execution-engine.ts:2568 on the thrown arm)
 EXCEPTION: E3 server/services/active-execution-engine.ts:3271; E4 server/services/active-execution-engine.ts:2568
 
 ## catch server/services/active-execution-engine.ts:3730
@@ -282,9 +282,9 @@ EXCEPTION: no
 
 ## catch server/services/active-execution-engine.ts:6074
 items: 7
-LANDS: R: FeeUnpricedError logs, counts a close refusal and returns, position left open (server/services/active-execution-engine.ts:6076-6078) · T: other errors rethrow (server/services/active-execution-engine.ts:6075) to closePosition callers (server/services/active-execution-engine.ts:2439, server/services/active-execution-engine.ts:4722, server/services/active-execution-engine.ts:5758)
-SINK: decision server/services/active-execution-engine.ts:5595 (close-refusal streak, alert test on streak 1)
-R6: log server/services/active-execution-engine.ts:6076 + counter server/services/active-execution-engine.ts:5596
+LANDS: P: on FeeUnpricedError it logs, counts the close refusal and returns void (server/services/active-execution-engine.ts:6076-6078) | T: anything else is rethrown (server/services/active-execution-engine.ts:6075) out of _closePositionBody, to its callers: R (server/services/active-execution-engine.ts:2447-2449), P (server/services/active-execution-engine.ts:4722-4723), P (server/services/active-execution-engine.ts:5752-5758) [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave R; CC-A, letter-led re-pass 1585465971458576556]
+SINK: FeeUnpriced arm: decision server/services/active-execution-engine.ts:5601 (flatten or first streak), then durable write server/services/active-execution-engine.ts:5604 (alert) · thrown arm: as section 1
+R6: log (server/services/active-execution-engine.ts:6076) + counter (server/services/active-execution-engine.ts:5596 _closeRefusalStreak) + row (server/services/active-execution-engine.ts:5604 alert)
 EXCEPTION: E3 server/services/active-execution-engine.ts:6075
 
 ## catch server/services/active-execution-engine.ts:6413
@@ -499,16 +499,16 @@ EXCEPTION: E2 server/services/daily-loss-budget.ts:362
 
 ## catch server/services/fx5-scanner.ts:1806
 items: 48
-LANDS: R: logs and returns null to callers that discard it (server/services/fx5-scanner.ts:1806-1807; server/services/fx5-scanner.ts:581, server/services/fx5-scanner.ts:586, server/services/fx5-scanner.ts:621)
-SINK: contained (terminates at server/services/fx5-scanner.ts:621: dropped)
-R6: log server/services/fx5-scanner.ts:1807
+LANDS: P: logs and returns null, the same value the no-filters arm returns (server/services/fx5-scanner.ts:1806-1808; normal arm server/services/fx5-scanner.ts:661) [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave R; CC-A, letter-led re-pass 1585465971458576556]
+SINK: contained (terminates at server/services/fx5-scanner.ts:591: the scan promise's value is discarded; the initial call at server/services/fx5-scanner.ts:621 ignores it too)
+R6: log (server/services/fx5-scanner.ts:1807)
 EXCEPTION: E2 server/services/fx5-scanner.ts:1408
 
 ## catch server/services/fx5-scanner.ts:693
 items: 2
-LANDS: S: marks the context failed, passive-learning flag takes false (server/services/fx5-scanner.ts:693-700)
-SINK: decision server/services/fx5-scanner.ts:704
-R6: log server/services/fx5-scanner.ts:694
+LANDS: P: logs, sets contextFailed=true and leaves earlyContext null; isPassiveLearningMode becomes false, the same value the engine-active arm gives (server/services/fx5-scanner.ts:693-700) [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave S; CC-A, letter-led re-pass 1585465971458576556]
+SINK: decision server/services/fx5-scanner.ts:706 (if isPassiveLearningMode)
+R6: log (server/services/fx5-scanner.ts:694, server/services/fx5-scanner.ts:701)
 EXCEPTION: no
 
 ## catch server/services/fx5-scanner.ts:917
@@ -548,9 +548,9 @@ EXCEPTION: no
 
 ## catch server/services/signal-orchestrator.ts:1542
 items: 16
-LANDS: R: classifies, logs, records a post-SQE reject, returns null (server/services/signal-orchestrator.ts:1542-1549)
-SINK: decision server/services/signal-orchestrator.ts:3148 (sized signal presence test)
-R6: log server/services/signal-orchestrator.ts:1547 + counter server/services/signal-orchestrator.ts:1548
+LANDS: P: classifies the failure, logs, counts it under its own post-SQE reason position_cap_<why> and returns null, the same value the cap-reached arm returns, so no consumer can tell the two apart; the reason is evidence only (server/services/signal-orchestrator.ts:1542-1550; compared arm server/services/signal-orchestrator.ts:1536-1540) [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave R; CC-A, letter-led re-pass 1585465971458576556]
+SINK: contained (terminates at server/services/signal-orchestrator.ts:1549: the signal is not queued; the null return is skipped by the caller)
+R6: log (server/services/signal-orchestrator.ts:1547) + counter (server/services/signal-orchestrator.ts:1548)
 EXCEPTION: E3 server/services/signal-orchestrator.ts:1546
 
 ## catch server/services/signal-orchestrator.ts:2020
@@ -611,9 +611,9 @@ EXCEPTION: no
 
 ## catch server/services/signal-orchestrator.ts:3781
 items: 144
-LANDS: P: observes evidence, logs, returns the signals built so far to the caller (server/services/signal-orchestrator.ts:3781-3791)
-SINK: decision server/services/signal-orchestrator.ts:2458 (validateStrategySignal over the partial list)
-R6: log server/services/signal-orchestrator.ts:3782 + log server/services/signal-orchestrator.ts:3790
+LANDS: S: records entry-gate evidence, logs and returns the partial signals array as the result (server/services/signal-orchestrator.ts:3781-3793) [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave P; CC-A, letter-led re-pass 1585465971458576556]
+SINK: decision server/services/signal-orchestrator.ts:2459 (validation of the returned signals)
+R6: evidence lines (server/services/signal-orchestrator.ts:3782-3789) + log (server/services/signal-orchestrator.ts:3790)
 EXCEPTION: E2 server/services/signal-orchestrator.ts:3147; E4 server/services/signal-orchestrator.ts:2454
 
 ## catch server/services/trade-safety.ts:333

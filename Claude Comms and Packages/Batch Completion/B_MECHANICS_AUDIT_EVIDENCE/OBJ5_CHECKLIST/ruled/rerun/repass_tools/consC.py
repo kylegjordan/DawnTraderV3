@@ -1,5 +1,6 @@
 import sys,re,csv
 new_f,rr=sys.argv[1],sys.argv[2]
+CLS=sys.argv[3] if len(sys.argv)>3 else 'R1'
 LET=re.compile(r'(?<![\w/.\-])([PSRT]):\s')
 LETW=re.compile(r'letter\s+([PSR])\b')
 def lset(t): return set(LET.findall(t))|set(LETW.findall(t))
@@ -9,8 +10,8 @@ def sections(path, keys):
         if line.startswith('## '): cur=line[3:].strip(); out[cur]={}
         elif cur and ':' in line and line.split(':',1)[0] in keys: out[cur][line.split(':',1)[0]]=line.split(':',1)[1].strip()
     return out
-cal=sections(rr+'/R1_CALLEES_FILLED.md',{'REACHES THE CALL'}); han=sections(rr+'/R1_HANDLERS_FILLED.md',{'LANDS'})
-items={ (r['chunk'],r['anchor'],int(r['item'])):r for r in csv.DictReader(open(rr+'/R1_ITEMS.tsv',encoding='utf-8'),delimiter='\t')}
+cal=sections(rr+'/'+CLS+'_CALLEES_FILLED.md',{'REACHES THE CALL'}); han=sections(rr+'/'+CLS+'_HANDLERS_FILLED.md',{'LANDS'})
+items={ (r['chunk'],r['anchor'],int(r['item'])):r for r in csv.DictReader(open(rr+'/'+CLS+'_ITEMS.tsv',encoding='utf-8'),delimiter='\t')}
 key=None; bad=0; tot=0
 FIX=re.compile(r'(?<![\w/.\-])P: (?=[^|·]*?signal-orchestrator\.ts:3781)')
 for line in open(new_f,encoding='utf-8').read().split('\n'):

@@ -28,7 +28,7 @@ def secs(text, fields):
     return d
 
 
-TAG = re.compile(r'\s*\[(?:re-pass|carried|CC-A)[^\]]*\]')
+TAG = re.compile(r'\s*\[(?:re-pass|carried|CC-A|R2 row)[^\]]*\]')
 
 
 def strip(s):
@@ -61,12 +61,12 @@ def main():
         out = [f'# {cls} per-item reads · part {n} of {len(parts)} · {sum(len(g) for _, g in part)} items\n']
         for h, its in part:
             v = hand[h]
-            out.append(f'\n## {h}\nhandler row: LANDS {v["LANDS"]} · SINK {v["SINK"]} · R6 {v["R6"]} · EXCEPTION {v["EXCEPTION"]}\n')
+            out.append(f'\n## {h}\nhandler row: LANDS {strip(v["LANDS"])} · SINK {strip(v["SINK"])} · R6 {strip(v["R6"])} · EXCEPTION {v["EXCEPTION"]}\n')
             for i in its:
                 out.append(f'### {i["chunk"]} {i["anchor"]} · item {i["item"]}\ncall: {i["call"]} · callee {i["callee"]}: '
                            f'{strip(call[i["callee"]]["REACHES THE CALL"])}\nLANDS: ___ · SINK: ___ · R6: ___\n')
         dst = r / f'{cls}_PERITEM_P{n}.md'
-        assert cls == 'R1' or not dst.exists(), dst
+        assert cls == 'R1' or '--force' in sys.argv or not dst.exists(), dst
         dst.write_text(''.join(out), encoding='utf-8', newline='\n')
     print(f'items {len(items)} · individual {len(per)} (exception handlers {len(exh)}, non-yes callees {len(nyc)}) · '
           f'take the handler answer {len(items) - len(per)} · parts {len(parts)} '
