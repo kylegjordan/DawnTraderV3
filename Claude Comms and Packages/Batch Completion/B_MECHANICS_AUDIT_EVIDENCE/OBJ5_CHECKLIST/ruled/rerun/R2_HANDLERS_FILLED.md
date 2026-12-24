@@ -1,0 +1,639 @@
+# R2 handler table, FILLED (one fresh reader, 2026-12-24; file abbreviations expanded by CC-A, map in R2_RERUN_METHOD.md) · 91 landing places over 1579 items
+
+## boundary _closePositionBody @ server/services/active-execution-engine.ts:5812
+items: 194
+LANDS: T → R3 | R: forceClosePosition returns {success:false}, or {success:true, committed:true} if the close had committed (server/services/active-execution-engine.ts:2439-2449) · P: per-position loop catch logs, next position, for the calls at server/services/active-execution-engine.ts:4583 and server/services/active-execution-engine.ts:4706 (server/services/active-execution-engine.ts:4722-4723) · P: _bookOutageHits catch warns and breaks on a connection-class error, else logs and continues (server/services/active-execution-engine.ts:5758-5764, call server/services/active-execution-engine.ts:5714)
+SINK: decision server/services/active-execution-engine.ts:2447 (committedReason chooses the returned result) on the force-close path; the monitor and outage-booking paths are contained (terminates at server/services/active-execution-engine.ts:4723 / server/services/active-execution-engine.ts:5764: dropped)
+R6: log server/services/active-execution-engine.ts:2441; log server/services/active-execution-engine.ts:4723; log server/services/active-execution-engine.ts:5764
+EXCEPTION: E2 server/services/active-execution-engine.ts:6638; E3 server/services/active-execution-engine.ts:5759; E4 server/services/active-execution-engine.ts:2447
+
+## boundary _evaluateOpenDepthGate @ server/services/active-execution-engine.ts:1172
+items: 2
+LANDS: T → R3 | R: processSignal catch logs, records the open failure and returns {opened:false} (server/services/active-execution-engine.ts:9509-9515; only caller server/services/active-execution-engine.ts:8054, inside executeSimulatedTrade from server/services/active-execution-engine.ts:9506)
+SINK: decision server/services/active-execution-engine.ts:7422 (classifyOpenOutcome on the returned outcome)
+R6: log server/services/active-execution-engine.ts:9510 + counter server/services/active-execution-engine.ts:9514
+EXCEPTION: no
+
+## boundary _recordPriceSkip @ server/services/active-execution-engine.ts:1450
+items: 1
+LANDS: T → R3 | P: per-position loop catch logs, next position (server/services/active-execution-engine.ts:4722-4723; calls server/services/active-execution-engine.ts:3507-3939, server/services/active-execution-engine.ts:4174, and server/services/active-execution-engine.ts:5094 via checkExitConditions) · P: the call at server/services/active-execution-engine.ts:4119 lands in the REST-fallback catch, which counts, calls _recordPriceSkip again and continues (server/services/active-execution-engine.ts:4166-4174)
+SINK: contained (terminates at server/services/active-execution-engine.ts:4723: dropped)
+R6: log server/services/active-execution-engine.ts:4723; log server/services/active-execution-engine.ts:4171 + counter server/services/active-execution-engine.ts:4170
+EXCEPTION: E2 server/services/active-execution-engine.ts:1452
+
+## boundary acquireRefreshedInputs @ server/core/rtb/ready_to_buy_service.ts:720
+items: 1
+LANDS: T → R3 | R: refresh catch logs, counts a dropped signal and queues it for deletion (server/core/rtb/ready_to_buy_service.ts:1408-1420; only caller server/core/rtb/ready_to_buy_service.ts:1111)
+SINK: durable server/core/rtb/ready_to_buy_service.ts:1439 (deleteRtbSignalsByIds)
+R6: log server/core/rtb/ready_to_buy_service.ts:1412 + counter server/core/rtb/ready_to_buy_service.ts:1418
+EXCEPTION: no
+
+## boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639
+items: 27
+LANDS: T → R3 | P: xStock dispatch catch counts, logs, returns void (server/asset_classes/xstock_spot/active-dispatch.ts:298-301, via server/services/signal-orchestrator.ts:607 from server/asset_classes/xstock_spot/active-dispatch.ts:296) · P: pattern per-symbol catch counts and logs, next symbol (server/services/signal-orchestrator.ts:2746-2755, via buildObservedSizedSignal server/services/signal-orchestrator.ts:2724) · P: evaluateSymbol catch logs and returns the partial signals list (server/services/signal-orchestrator.ts:3781-3791, via server/services/signal-orchestrator.ts:3147-3709)
+SINK: crypto evaluateSymbol path: decision server/services/signal-orchestrator.ts:2458 (validateStrategySignal over the partial list); dispatch and pattern paths contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301 / server/services/signal-orchestrator.ts:2755: dropped)
+R6: counter server/asset_classes/xstock_spot/active-dispatch.ts:300 + log server/asset_classes/xstock_spot/active-dispatch.ts:301; log server/services/signal-orchestrator.ts:2755 + counter server/services/signal-orchestrator.ts:2754; log server/services/signal-orchestrator.ts:3790
+EXCEPTION: E4 server/services/signal-orchestrator.ts:2454
+
+## boundary checkExitConditions @ server/services/active-execution-engine.ts:4966
+items: 16
+LANDS: T → R3 | P: per-position loop catch logs, next position (server/services/active-execution-engine.ts:4722-4723; only caller server/services/active-execution-engine.ts:4445)
+SINK: contained (terminates at server/services/active-execution-engine.ts:4723: dropped)
+R6: log server/services/active-execution-engine.ts:4723
+EXCEPTION: E2 server/services/active-execution-engine.ts:5330
+
+## boundary checkOpenPositions @ server/services/active-execution-engine.ts:3317
+items: 1
+LANDS: T → R3 | P: monitoringCycle catch logs and writes an error row, then finally releases isCycleRunning (server/services/active-execution-engine.ts:2561-2583; caller server/services/active-execution-engine.ts:2557)
+SINK: durable server/services/active-execution-engine.ts:2568 (createActiveTradeLog)
+R6: log server/services/active-execution-engine.ts:2561-2567 + row server/services/active-execution-engine.ts:2568
+EXCEPTION: E2 server/services/active-execution-engine.ts:4583
+
+## boundary computeContext @ server/services/market-context-engine.ts:1243
+items: 27
+LANDS: T → R3 | P: xStock eval inner catch counts, logs, returns void (server/asset_classes/xstock_spot/eval-cycle.ts:417-420, call server/asset_classes/xstock_spot/eval-cycle.ts:416) · P: pattern per-symbol catch counts and logs (server/services/signal-orchestrator.ts:2746-2755, call server/services/signal-orchestrator.ts:2585) · P: evaluateSymbol catch logs, returns the signals built so far, none at this point (server/services/signal-orchestrator.ts:3781-3791, call server/services/signal-orchestrator.ts:2889) · P: VTS cycle per-pair catch warns, next pair (server/services/vts-runner.ts:6394-6395, calls vts-runner.ts:1680 via :6121, and :5875)
+SINK: contained (terminates at server/asset_classes/xstock_spot/eval-cycle.ts:420, server/services/signal-orchestrator.ts:2755, server/services/signal-orchestrator.ts:2458 empty list, vts-runner.ts:6395: dropped)
+R6: log server/asset_classes/xstock_spot/eval-cycle.ts:419 + counter server/asset_classes/xstock_spot/eval-cycle.ts:418; log server/services/signal-orchestrator.ts:2755 + counter server/services/signal-orchestrator.ts:2754; log server/services/signal-orchestrator.ts:3790; log server/services/vts-runner.ts:6395
+EXCEPTION: no
+
+## boundary computeDailyLossVerdict @ server/services/daily-loss-budget.ts:167
+items: 1
+LANDS: T → R3 | P: evaluateDailyLossBudgetOnClose catch counts and logs (server/services/daily-loss-budget.ts:382-383; only caller server/services/daily-loss-budget.ts:315)
+SINK: contained (terminates at server/services/daily-loss-budget.ts:383: dropped)
+R6: counter server/services/daily-loss-budget.ts:234 + log server/services/daily-loss-budget.ts:235
+EXCEPTION: no
+
+## boundary evaluateSignalQuality @ server/core/filters/signal_quality_evaluator.ts:399
+items: 7
+LANDS: T → R3 | R: RTB refresh catch logs, counts and deletes the signal (server/core/rtb/ready_to_buy_service.ts:1408-1420, via server/core/rtb/ready_to_buy_service.ts:1291) · P: the sizing path through server/services/signal-orchestrator.ts:1388 lands in buildSizedSignalForStrategy callers, logged and continued (server/asset_classes/xstock_spot/active-dispatch.ts:298, server/services/signal-orchestrator.ts:2746, server/services/signal-orchestrator.ts:3781) · T: evaluateSignalBatch (server/core/filters/signal_quality_evaluator.ts:805) has no external caller found
+SINK: refresh path: durable server/core/rtb/ready_to_buy_service.ts:1439; sizing path: decision server/services/signal-orchestrator.ts:2458 (partial list) on the evaluateSymbol route, otherwise contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301 / server/services/signal-orchestrator.ts:2755)
+R6: log server/core/rtb/ready_to_buy_service.ts:1412 + counter server/core/rtb/ready_to_buy_service.ts:1418; log server/asset_classes/xstock_spot/active-dispatch.ts:301 + counter server/asset_classes/xstock_spot/active-dispatch.ts:300; log server/services/signal-orchestrator.ts:2755; log server/services/signal-orchestrator.ts:3790
+EXCEPTION: E2 server/core/filters/signal_quality_evaluator.ts:517; E4 server/services/signal-orchestrator.ts:2454
+
+## boundary evaluateTradeExpectancy @ server/core/calculations/expectancy.ts:553
+items: 1
+LANDS: T → R3 | R: executeSimulatedTrade path, processSignal catch returns {opened:false} (server/services/active-execution-engine.ts:9509-9515, call server/services/active-execution-engine.ts:7844) · P: via signalRMultiple and getRankedSignals to the promotion-check catch, logged (server/services/active-execution-engine.ts:7488-7489, call server/services/active-execution-engine.ts:7111) · P: via captureShadowPool own catch (server/core/rtb/ready_to_buy_service.ts:2525, call server/core/rtb/ready_to_buy_service.ts:2608) · P: rank stamp via getDisplayRankKey, warns and the open proceeds (server/services/active-execution-engine.ts:7391-7392, call server/services/active-execution-engine.ts:7386) · R: display route returns 500 (server/routes.ts:4780-4782, call routes.ts:4740)
+SINK: open path: decision server/services/active-execution-engine.ts:7422; promotion path: decision server/services/active-execution-engine.ts:7493 (latch release and rerun); shadow, rank-stamp and route paths contained (terminates at server/core/rtb/ready_to_buy_service.ts:2525, server/services/active-execution-engine.ts:7392, routes.ts:4782)
+R6: log server/services/active-execution-engine.ts:9510 + counter server/services/active-execution-engine.ts:9514; log server/services/active-execution-engine.ts:7489; log server/services/active-execution-engine.ts:7392; log routes.ts:4781
+EXCEPTION: E4 server/services/active-execution-engine.ts:9514
+
+## boundary executeSimulatedTrade @ server/services/active-execution-engine.ts:7618
+items: 68
+LANDS: T → R3 | R: processSignal catch logs, records the open failure and returns {opened:false} (server/services/active-execution-engine.ts:9509-9515; only caller server/services/active-execution-engine.ts:9506)
+SINK: decision server/services/active-execution-engine.ts:7422 (classifyOpenOutcome)
+R6: log server/services/active-execution-engine.ts:9510 + counter server/services/active-execution-engine.ts:9514 + row server/services/active-execution-engine.ts:7437
+EXCEPTION: E2 server/services/active-execution-engine.ts:8422; E4 server/services/active-execution-engine.ts:9514
+
+## boundary getFrictionForAssetClass @ server/core/math/cost-model.ts:72
+items: 2
+LANDS: T → R3 | P: xStock eval-pair catch counts and logs (server/asset_classes/xstock_spot/eval-cycle.ts:1496-1498, call server/asset_classes/xstock_spot/eval-cycle.ts:856) · P: RTB maker/taker re-run warns, keeps snapshot (server/core/rtb/ready_to_buy_service.ts:894-895, call server/core/rtb/ready_to_buy_service.ts:850) · R: SQE/fill-econ callers in refresh drop the signal (server/core/rtb/ready_to_buy_service.ts:1408, calls server/core/filters/signal_quality_evaluator.ts:543, server/core/rtb/ready_to_buy_service.ts:1222) · R: open path returns {opened:false} (server/services/active-execution-engine.ts:9509, calls server/services/active-execution-engine.ts:8259, server/services/active-execution-engine.ts:8645) · R: close maker leg leaves the position open (server/services/active-execution-engine.ts:5987-5991) · T: feePercentFor rethrows FeeUnpricedError (server/services/active-execution-engine.ts:1160-1161) · P: stop-cleanup catch keeps NaN fee and refuses later (server/services/active-engine-service.ts:499-501) · S: cost-environment writer records FEE_READ_FAILED (server/services/cost-environment-writer.ts:181-183) · S: global friction returns cached score (server/services/market-indicators.ts:380-383) · P: refusal-outcome resolver logs (server/services/data-archive/refusal-outcome-resolver.ts:790-791) · R: pre-execution validator returns canExecute:false (server/services/pre-execution-validator.ts:289-292) · P: sizing path via server/services/signal-orchestrator.ts:1210 (server/asset_classes/xstock_spot/active-dispatch.ts:298, server/services/signal-orchestrator.ts:2746, server/services/signal-orchestrator.ts:3781) · R: diagnostics routes return 500 (server/routes.ts:8489-8491, 8526-8528, 12102-12104); wrapper chains via cost-model.ts:132 and :234, slippage-fee-model.ts:182, telemetry-aggregator.ts:1034 UNTRACED
+SINK: first sink depends on the caller: refresh durable server/core/rtb/ready_to_buy_service.ts:1439; open path decision server/services/active-execution-engine.ts:7422; close maker leg decision server/services/active-execution-engine.ts:5990 (refusal streak); wrapper chains UNTRACED beyond server/core/math/cost-model.ts:132
+R6: log at each catch (server/asset_classes/xstock_spot/eval-cycle.ts:1498, server/core/rtb/ready_to_buy_service.ts:895, server/core/rtb/ready_to_buy_service.ts:1412, server/services/active-execution-engine.ts:9510, server/services/active-execution-engine.ts:5989, market-indicators.ts:381) + counter (server/asset_classes/xstock_spot/eval-cycle.ts:1497, server/core/rtb/ready_to_buy_service.ts:1418, server/services/active-execution-engine.ts:9514)
+EXCEPTION: E3 server/services/active-execution-engine.ts:5990
+
+## boundary queueSQESignal @ server/core/rtb/ready_to_buy_service.ts:2738
+items: 7
+LANDS: T → R3 | P: caller .catch observes rtb_error and records the queue failure (server/services/signal-orchestrator.ts:1793-1795; only caller)
+SINK: contained (terminates at server/core/rtb/ready_to_buy_service.ts:589-596: in-memory failure count, signal not written)
+R6: counter server/core/rtb/ready_to_buy_service.ts:589 + log server/core/rtb/ready_to_buy_service.ts:596
+EXCEPTION: no
+
+## boundary refreshTECConfigForClass @ server/services/trailing-exit-controller.ts:419
+items: 1
+LANDS: T → R3 | P: background refresh .catch counts and logs, cache left as it was (server/services/trailing-exit-controller.ts:317-328, call :314) · T: boot prime rethrows after retries (trailing-exit-controller.ts:1476) to primeTECConfig and server/index.ts:356-359, which exits the process
+SINK: background path contained (terminates at trailing-exit-controller.ts:319: diagnostic fail count); boot path ends at server/index.ts:359 (process exit)
+R6: counter trailing-exit-controller.ts:319 + log :323; log server/index.ts:357
+EXCEPTION: E3 server/services/trailing-exit-controller.ts:1473
+
+## boundary selectExitTrigger @ server/core/trading/exit-trigger.ts:69
+items: 1
+LANDS: T → R3 | P: monitor per-position catch logs, next position (server/services/active-execution-engine.ts:4722-4723, call server/services/active-execution-engine.ts:5058) · P: VTS open-trade resolve is not in a try and rejects the cycle, caught at vts-runner.ts:6488 / :6513 (call server/services/vts-runner.ts:4115) · P: shadow resolve catch logs (vts-runner.ts:5623 catch, call :4921)
+SINK: contained (terminates at server/services/active-execution-engine.ts:4723 / server/services/vts-runner.ts:6513: dropped)
+R6: log server/services/active-execution-engine.ts:4723; log server/services/vts-runner.ts (catch at :6488, :6513 and after :5623)
+EXCEPTION: no
+
+## catch server/asset_classes/xstock_spot/active-dispatch.ts:278
+items: 6
+LANDS: P: MoneyHeldUnavailable warns and returns void (server/asset_classes/xstock_spot/active-dispatch.ts:279-281); any other error rethrows to the outer catch (T)
+SINK: contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:281: dropped)
+R6: log server/asset_classes/xstock_spot/active-dispatch.ts:280
+EXCEPTION: E3 server/asset_classes/xstock_spot/active-dispatch.ts:279
+
+## catch server/asset_classes/xstock_spot/active-dispatch.ts:298
+items: 39
+LANDS: P: counts _dispatchErrors, logs, returns void (server/asset_classes/xstock_spot/active-dispatch.ts:298-301)
+SINK: contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301: diagnostic count only)
+R6: counter server/asset_classes/xstock_spot/active-dispatch.ts:300 + log server/asset_classes/xstock_spot/active-dispatch.ts:301
+EXCEPTION: no
+
+## catch server/asset_classes/xstock_spot/eval-cycle.ts:1435
+items: 6
+LANDS: P: warns and continues to dispatch (server/asset_classes/xstock_spot/eval-cycle.ts:1435-1436)
+SINK: contained (terminates at server/asset_classes/xstock_spot/eval-cycle.ts:1436: dropped)
+R6: log server/asset_classes/xstock_spot/eval-cycle.ts:1436
+EXCEPTION: no
+
+## catch server/asset_classes/xstock_spot/eval-cycle.ts:1496
+items: 15
+LANDS: P: counts errors, logs, pair evaluation returns void (server/asset_classes/xstock_spot/eval-cycle.ts:1496-1498)
+SINK: contained (terminates at server/asset_classes/xstock_spot/eval-cycle.ts:1498: diagnostic count only)
+R6: counter server/asset_classes/xstock_spot/eval-cycle.ts:1497 + log server/asset_classes/xstock_spot/eval-cycle.ts:1498
+EXCEPTION: E2 server/asset_classes/xstock_spot/eval-cycle.ts:1393
+
+## catch server/asset_classes/xstock_spot/eval-cycle.ts:670
+items: 3
+LANDS: P: counts archiveFailures and continues (server/asset_classes/xstock_spot/eval-cycle.ts:670)
+SINK: contained (terminates at server/asset_classes/xstock_spot/eval-cycle.ts:670: cycle diagnostic only)
+R6: counter server/asset_classes/xstock_spot/eval-cycle.ts:670
+EXCEPTION: no
+
+## catch server/asset_classes/xstock_spot/scanner.ts:1156
+items: 10
+LANDS: P: records lastError and errorCount, logs; finally resets isScanning (server/asset_classes/xstock_spot/scanner.ts:1156-1164)
+SINK: contained (terminates at server/asset_classes/xstock_spot/scanner.ts:1161: diagnostics only)
+R6: counter server/asset_classes/xstock_spot/scanner.ts:1160 + log server/asset_classes/xstock_spot/scanner.ts:1161
+EXCEPTION: E2 server/asset_classes/xstock_spot/scanner.ts:729
+
+## catch server/core/filters/signal_quality_evaluator.ts:240
+items: 1
+LANDS: S: logs and returns module-constant default thresholds (server/core/filters/signal_quality_evaluator.ts:240-247)
+SINK: decision server/core/filters/signal_quality_evaluator.ts:513 (finalScore against the substituted minimum)
+R6: log server/core/filters/signal_quality_evaluator.ts:241
+EXCEPTION: no
+
+## catch server/core/rtb/ready_to_buy_service.ts:1241
+items: 2
+LANDS: P: logs, refreshed price inputs stay null (server/core/rtb/ready_to_buy_service.ts:1241-1243)
+SINK: decision server/core/rtb/ready_to_buy_service.ts:1279 (chosenNetEv into the SQE input)
+R6: log server/core/rtb/ready_to_buy_service.ts:1242
+EXCEPTION: no
+
+## catch server/core/rtb/ready_to_buy_service.ts:1408
+items: 2
+LANDS: R: logs, counts the dropped signal, queues it for delete (server/core/rtb/ready_to_buy_service.ts:1408-1420)
+SINK: durable server/core/rtb/ready_to_buy_service.ts:1439
+R6: log server/core/rtb/ready_to_buy_service.ts:1412 + counter server/core/rtb/ready_to_buy_service.ts:1418
+EXCEPTION: E2 server/core/rtb/ready_to_buy_service.ts:1209
+
+## catch server/core/rtb/ready_to_buy_service.ts:2825
+items: 1
+LANDS: P: silent catch flags the lookup failed and continues (server/core/rtb/ready_to_buy_service.ts:2825)
+SINK: durable server/core/rtb/ready_to_buy_service.ts:2834 (archiveSignalEval with holdingStrategy null)
+R6: nothing server/core/rtb/ready_to_buy_service.ts:2825
+EXCEPTION: no
+
+## catch server/core/rtb/ready_to_buy_service.ts:2849
+items: 1
+LANDS: P: warns and continues (server/core/rtb/ready_to_buy_service.ts:2849-2850)
+SINK: contained (terminates at server/core/rtb/ready_to_buy_service.ts:2850: archive row dropped)
+R6: log server/core/rtb/ready_to_buy_service.ts:2850
+EXCEPTION: no
+
+## catch server/core/rtb/ready_to_buy_service.ts:2946
+items: 4
+LANDS: P: warns, queueing proceeds fail-open (server/core/rtb/ready_to_buy_service.ts:2946-2947)
+SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 (upsertRtbSignal)
+R6: log server/core/rtb/ready_to_buy_service.ts:2947
+EXCEPTION: no
+
+## catch server/core/rtb/ready_to_buy_service.ts:3049
+items: 2
+LANDS: T: observes upsert_failed and rethrows (server/core/rtb/ready_to_buy_service.ts:3049-3054) to the caller .catch server/services/signal-orchestrator.ts:1793-1795, which records the failure (P)
+SINK: contained (terminates at server/core/rtb/ready_to_buy_service.ts:589-596: in-memory failure count, upsert not written)
+R6: log server/core/rtb/ready_to_buy_service.ts:3052 + counter server/core/rtb/ready_to_buy_service.ts:589 + log server/core/rtb/ready_to_buy_service.ts:596
+EXCEPTION: E3 server/core/rtb/ready_to_buy_service.ts:3051
+
+## catch server/core/rtb/ready_to_buy_service.ts:3088
+items: 2
+LANDS: P: warns, symbol left unsubscribed (server/core/rtb/ready_to_buy_service.ts:3088-3089)
+SINK: contained (terminates at server/core/rtb/ready_to_buy_service.ts:3089: dropped)
+R6: log server/core/rtb/ready_to_buy_service.ts:3089
+EXCEPTION: no
+
+## catch server/core/rtb/ready_to_buy_service.ts:894
+items: 1
+LANDS: P: warns, keeps the generation-time snapshot (server/core/rtb/ready_to_buy_service.ts:894-895)
+SINK: decision server/core/rtb/ready_to_buy_service.ts:1118 (policyRejection test)
+R6: log server/core/rtb/ready_to_buy_service.ts:895
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:1478
+items: 2
+LANDS: P: logs and returns; the escalation is already marked (server/services/active-execution-engine.ts:1478-1479)
+SINK: contained (terminates at server/services/active-execution-engine.ts:1479: dropped)
+R6: log server/services/active-execution-engine.ts:1479
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:1504
+items: 2
+LANDS: P: silent catch, escalation continues (server/services/active-execution-engine.ts:1504)
+SINK: contained (terminates at server/services/active-execution-engine.ts:1504: dropped)
+R6: nothing server/services/active-execution-engine.ts:1504
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:1553
+items: 2
+LANDS: P: logs and continues (server/services/active-execution-engine.ts:1553-1554)
+SINK: contained (terminates at server/services/active-execution-engine.ts:1554: dropped)
+R6: log server/services/active-execution-engine.ts:1554
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:3328
+items: 1
+LANDS: S: on a connection-class error with an earlier good list, substitutes it and marks the read failed (server/services/active-execution-engine.ts:3328-3332) · R: with no earlier list, returns and skips the cycle (server/services/active-execution-engine.ts:3330) · T: any other error rethrows (server/services/active-execution-engine.ts:3271) to monitoringCycle catch server/services/active-execution-engine.ts:2561
+SINK: decision server/services/active-execution-engine.ts:3335 (_outageCycleTransition on the substituted list)
+R6: log server/services/active-execution-engine.ts:3273; on rethrow log server/services/active-execution-engine.ts:2561-2567 + row server/services/active-execution-engine.ts:2568
+EXCEPTION: E3 server/services/active-execution-engine.ts:3271; E4 server/services/active-execution-engine.ts:2568
+
+## catch server/services/active-execution-engine.ts:3730
+items: 10
+LANDS: P: logs that the alert raise failed, continues (server/services/active-execution-engine.ts:3730-3731)
+SINK: contained (terminates at server/services/active-execution-engine.ts:3731: dropped)
+R6: log server/services/active-execution-engine.ts:3731
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:4166
+items: 12
+LANDS: P: classifies the failure, counts withoutPrice, records the skip, next position (server/services/active-execution-engine.ts:4166-4174)
+SINK: decision server/services/active-execution-engine.ts:1510 (price-skip streak against its threshold, after observePendingMaker server/services/active-execution-engine.ts:4173 which may first write refusal evidence at server/services/active-execution-engine.ts:2626)
+R6: log server/services/active-execution-engine.ts:4171 + counter server/services/active-execution-engine.ts:4170
+EXCEPTION: E2 server/services/active-execution-engine.ts:4118; E3 server/services/active-execution-engine.ts:4169
+
+## catch server/services/active-execution-engine.ts:4382
+items: 7
+LANDS: P: counts ladderErrors, logs, exit evaluation continues (server/services/active-execution-engine.ts:4383-4387)
+SINK: contained (terminates at server/services/active-execution-engine.ts:4387: dropped)
+R6: counter server/services/active-execution-engine.ts:4386 + log server/services/active-execution-engine.ts:4387
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:4722
+items: 113
+LANDS: P: logs and moves to the next position (server/services/active-execution-engine.ts:4722-4723)
+SINK: contained (terminates at server/services/active-execution-engine.ts:4723: dropped)
+R6: log server/services/active-execution-engine.ts:4723
+EXCEPTION: E2 server/services/active-execution-engine.ts:4583
+
+## catch server/services/active-execution-engine.ts:5425
+items: 6
+LANDS: P: logs the failed alert raise (server/services/active-execution-engine.ts:5425-5426)
+SINK: contained (terminates at server/services/active-execution-engine.ts:5426: dropped)
+R6: log server/services/active-execution-engine.ts:5426
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:6074
+items: 7
+LANDS: R: FeeUnpricedError logs, counts a close refusal and returns, position left open (server/services/active-execution-engine.ts:6076-6078) · T: other errors rethrow (server/services/active-execution-engine.ts:6075) to closePosition callers (server/services/active-execution-engine.ts:2439, server/services/active-execution-engine.ts:4722, server/services/active-execution-engine.ts:5758)
+SINK: decision server/services/active-execution-engine.ts:5595 (close-refusal streak, alert test on streak 1)
+R6: log server/services/active-execution-engine.ts:6076 + counter server/services/active-execution-engine.ts:5596
+EXCEPTION: E3 server/services/active-execution-engine.ts:6075
+
+## catch server/services/active-execution-engine.ts:6413
+items: 1
+LANDS: P: logs and continues (server/services/active-execution-engine.ts:6413-6414)
+SINK: contained (terminates at server/services/active-execution-engine.ts:6414: dropped)
+R6: log server/services/active-execution-engine.ts:6414
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:6781
+items: 54
+LANDS: P: warns and continues (server/services/active-execution-engine.ts:6781-6782)
+SINK: contained (terminates at server/services/active-execution-engine.ts:6782: dropped)
+R6: log server/services/active-execution-engine.ts:6782
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:6804
+items: 18
+LANDS: P: logs and continues (server/services/active-execution-engine.ts:6804-6805)
+SINK: contained (terminates at server/services/active-execution-engine.ts:6806: dropped)
+R6: log server/services/active-execution-engine.ts:6805
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:6831
+items: 18
+LANDS: P: keeps deleteError and deleteSuccessful false, logs, continues (server/services/active-execution-engine.ts:6831-6833)
+SINK: contained (terminates at server/services/aj19b-lifecycle-diagnostic.ts:255: in-memory diagnostic list)
+R6: log server/services/active-execution-engine.ts:6833
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:6871
+items: 18
+LANDS: P: logs and continues (server/services/active-execution-engine.ts:6871-6872)
+SINK: contained (terminates at server/services/active-execution-engine.ts:6872: dropped)
+R6: log server/services/active-execution-engine.ts:6872
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:7269
+items: 1
+LANDS: P: warns, promotion continues (server/services/active-execution-engine.ts:7269-7270)
+SINK: decision server/services/active-execution-engine.ts:7321 (next pre-claim gate)
+R6: log server/services/active-execution-engine.ts:7270
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:7336
+items: 3
+LANDS: R: notes the global cause, marks the pass fault-stopped and breaks (server/services/active-execution-engine.ts:7336-7339)
+SINK: decision server/services/active-execution-engine.ts:7486 (settlePromotionGlobalStreaks)
+R6: log server/services/active-execution-engine.ts:7034
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:7423
+items: 4
+LANDS: P: keeps the error, logs; verdict stays restore-cheap and finalize runs (server/services/active-execution-engine.ts:7423-7425)
+SINK: decision server/core/rtb/ready_to_buy_service.ts:1999 (finalizePromotion verdict test)
+R6: log server/services/active-execution-engine.ts:7425 + row server/services/active-execution-engine.ts:7437
+EXCEPTION: E2 server/services/active-execution-engine.ts:8682
+
+## catch server/services/active-execution-engine.ts:7431
+items: 4
+LANDS: P: logs, finalizeResult stays null (server/services/active-execution-engine.ts:7431-7432)
+SINK: durable server/services/active-execution-engine.ts:7437 (promotion attempt row)
+R6: log server/services/active-execution-engine.ts:7432 + row server/services/active-execution-engine.ts:7437
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:7488
+items: 13
+LANDS: P: logs; finally releases the latch and may rerun (server/services/active-execution-engine.ts:7488-7499)
+SINK: decision server/services/active-execution-engine.ts:7493 (promotionInProgress release)
+R6: log server/services/active-execution-engine.ts:7489
+EXCEPTION: E2 server/services/active-execution-engine.ts:7421
+
+## catch server/services/active-execution-engine.ts:7599
+items: 1
+LANDS: R: returns {opened:false, stage OTHER, promoted_signal_exception} (server/services/active-execution-engine.ts:7599-7605)
+SINK: decision server/services/active-execution-engine.ts:7422 (classifyOpenOutcome)
+R6: row server/services/active-execution-engine.ts:7437
+EXCEPTION: E4 server/services/active-execution-engine.ts:7605
+
+## catch server/services/active-execution-engine.ts:7755
+items: 2
+LANDS: P: logs and continues (server/services/active-execution-engine.ts:7755-7756)
+SINK: contained (terminates at server/services/active-execution-engine.ts:7756: dropped)
+R6: log server/services/active-execution-engine.ts:7756
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:8326
+items: 6
+LANDS: R: FeeUnpricedError records the open failure and returns {opened:false, FEE_UNPRICED} (server/services/active-execution-engine.ts:8328-8331) · T: other errors rethrow (server/services/active-execution-engine.ts:8327) to processSignal catch server/services/active-execution-engine.ts:9509 (R)
+SINK: decision server/services/active-execution-engine.ts:7422 (classifyOpenOutcome)
+R6: log server/services/active-execution-engine.ts:8329 + counter server/services/active-execution-engine.ts:8330
+EXCEPTION: E3 server/services/active-execution-engine.ts:8327
+
+## catch server/services/active-execution-engine.ts:8454
+items: 10
+LANDS: P: logs and continues (server/services/active-execution-engine.ts:8454-8456)
+SINK: contained (terminates at server/services/active-execution-engine.ts:8456: dropped)
+R6: log server/services/active-execution-engine.ts:8456
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:8475
+items: 10
+LANDS: P: logs and continues (server/services/active-execution-engine.ts:8475-8476)
+SINK: contained (terminates at server/services/active-execution-engine.ts:8476: dropped)
+R6: log server/services/active-execution-engine.ts:8476
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:8559
+items: 10
+LANDS: P: logs and continues (server/services/active-execution-engine.ts:8559-8560)
+SINK: contained (terminates at server/services/active-execution-engine.ts:8560: dropped)
+R6: log server/services/active-execution-engine.ts:8560
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:8670
+items: 24
+LANDS: P: logs, the stamp stays null (server/services/active-execution-engine.ts:8670-8671)
+SINK: durable server/services/active-execution-engine.ts:8682 (createClosedTrade)
+R6: log server/services/active-execution-engine.ts:8671
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:8803
+items: 14
+LANDS: P: warns, volume24h keeps its default (server/services/active-execution-engine.ts:8803-8804)
+SINK: durable server/services/active-execution-engine.ts:8811 (createActiveOpenPosition)
+R6: log server/services/active-execution-engine.ts:8804
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:8936
+items: 19
+LANDS: P: logs and continues (server/services/active-execution-engine.ts:8936-8937)
+SINK: contained (terminates at server/services/active-execution-engine.ts:8937: dropped)
+R6: log server/services/active-execution-engine.ts:8937
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:9005
+items: 38
+LANDS: P: logs and continues (server/services/active-execution-engine.ts:9005-9006)
+SINK: contained (terminates at server/services/active-execution-engine.ts:9006: dropped)
+R6: log server/services/active-execution-engine.ts:9006
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:9041
+items: 38
+LANDS: P: logs and continues (server/services/active-execution-engine.ts:9041-9042)
+SINK: contained (terminates at server/services/active-execution-engine.ts:9042: dropped)
+R6: log server/services/active-execution-engine.ts:9042
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:9072
+items: 19
+LANDS: P: logs and continues (server/services/active-execution-engine.ts:9072-9073)
+SINK: contained (terminates at server/services/active-execution-engine.ts:9073: dropped)
+R6: log server/services/active-execution-engine.ts:9073
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:9135
+items: 19
+LANDS: P: MoneyHeldUnavailable warns and leaves portfolioValue null in the audit (server/services/active-execution-engine.ts:9135-9137) · T: other errors rethrow (server/services/active-execution-engine.ts:9136) to the post-open catch server/services/active-execution-engine.ts:9161
+SINK: durable server/services/active-execution-engine.ts:7437 (promotion attempt row carries the audit)
+R6: log server/services/active-execution-engine.ts:9137
+EXCEPTION: E3 server/services/active-execution-engine.ts:9136
+
+## catch server/services/active-execution-engine.ts:9161
+items: 64
+LANDS: P: if the trade already opened, logs and returns {opened:true, postOpenError} (server/services/active-execution-engine.ts:9162-9165) · R: otherwise logs, records TRADE_INSERT_ERROR and returns {opened:false} (server/services/active-execution-engine.ts:9168-9173); finally settles the paper entry (server/services/active-execution-engine.ts:9174-9176)
+SINK: decision server/services/active-execution-engine.ts:7422 (classifyOpenOutcome)
+R6: log server/services/active-execution-engine.ts:9164 / server/services/active-execution-engine.ts:9168 + counter server/services/active-execution-engine.ts:9172
+EXCEPTION: E2 server/services/active-execution-engine.ts:8682; E4 server/services/active-execution-engine.ts:9162
+
+## catch server/services/active-execution-engine.ts:9365
+items: 2
+LANDS: P: warns, strategyMode and overlay keep defaults (server/services/active-execution-engine.ts:9365-9366)
+SINK: decision server/services/active-execution-engine.ts:9431 (mode overlay multiplier on the stop)
+R6: log server/services/active-execution-engine.ts:9366
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:9381
+items: 2
+LANDS: P: warns, same-class count stays undefined (server/services/active-execution-engine.ts:9381-9382)
+SINK: decision server/services/active-execution-engine.ts:9391 (evaluateAmrGates)
+R6: log server/services/active-execution-engine.ts:9382
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:9483
+items: 8
+LANDS: P: logs and continues (server/services/active-execution-engine.ts:9483-9484)
+SINK: contained (terminates at server/services/active-execution-engine.ts:9484: dropped)
+R6: log server/services/active-execution-engine.ts:9484
+EXCEPTION: no
+
+## catch server/services/active-execution-engine.ts:9509
+items: 10
+LANDS: R: logs, records the open failure if attempted, returns {opened:false} (server/services/active-execution-engine.ts:9509-9515)
+SINK: decision server/services/active-execution-engine.ts:7422 (classifyOpenOutcome)
+R6: log server/services/active-execution-engine.ts:9510 + counter server/services/active-execution-engine.ts:9514
+EXCEPTION: E2 server/services/active-execution-engine.ts:8682; E4 server/services/active-execution-engine.ts:9514
+
+## catch server/services/daily-loss-budget.ts:331
+items: 1
+LANDS: P: rolls the kill latch back, counts, fires a critical alert, returns (server/services/daily-loss-budget.ts:331-347)
+SINK: decision server/services/daily-loss-budget.ts:306 (killInProgress pre-guard read on the next close)
+R6: counter server/services/daily-loss-budget.ts:234 + log server/services/daily-loss-budget.ts:235 + row server/services/daily-loss-budget.ts:341
+EXCEPTION: E2 server/services/daily-loss-budget.ts:396
+
+## catch server/services/daily-loss-budget.ts:382
+items: 4
+LANDS: P: counts and logs, returns void (server/services/daily-loss-budget.ts:382-383)
+SINK: contained (terminates at server/services/daily-loss-budget.ts:383: diagnostic count only)
+R6: counter server/services/daily-loss-budget.ts:234 + log server/services/daily-loss-budget.ts:235
+EXCEPTION: E2 server/services/daily-loss-budget.ts:362
+
+## catch server/services/fx5-scanner.ts:1806
+items: 48
+LANDS: R: logs and returns null to callers that discard it (server/services/fx5-scanner.ts:1806-1807; server/services/fx5-scanner.ts:581, server/services/fx5-scanner.ts:586, server/services/fx5-scanner.ts:621)
+SINK: contained (terminates at server/services/fx5-scanner.ts:621: dropped)
+R6: log server/services/fx5-scanner.ts:1807
+EXCEPTION: E2 server/services/fx5-scanner.ts:1408
+
+## catch server/services/fx5-scanner.ts:693
+items: 2
+LANDS: S: marks the context failed, passive-learning flag takes false (server/services/fx5-scanner.ts:693-700)
+SINK: decision server/services/fx5-scanner.ts:704
+R6: log server/services/fx5-scanner.ts:694
+EXCEPTION: no
+
+## catch server/services/fx5-scanner.ts:917
+items: 7
+LANDS: P: silent catch, falls back to ticker data (server/services/fx5-scanner.ts:917)
+SINK: decision server/services/fx5-scanner.ts:1043 (ohlcDataMap lookup finds nothing)
+R6: nothing server/services/fx5-scanner.ts:917
+EXCEPTION: no
+
+## catch server/services/fx5-scanner.ts:956
+items: 7
+LANDS: P: silent catch, falls back to ticker data (server/services/fx5-scanner.ts:956)
+SINK: decision server/services/fx5-scanner.ts:1190 (OHLC lookup finds nothing)
+R6: nothing server/services/fx5-scanner.ts:956
+EXCEPTION: no
+
+## catch server/services/rtb-retirement-ask.ts:88
+items: 2
+LANDS: R: returns {ok:false, reason read_error} (server/services/rtb-retirement-ask.ts:88-90)
+SINK: decision server/core/rtb/rtb-price-retirement.ts:56
+R6: nothing server/services/rtb-retirement-ask.ts:88; log server/services/rtb-refresh-service.ts:549
+EXCEPTION: no
+
+## catch server/services/signal-orchestrator.ts:1138
+items: 5
+LANDS: P: silent catch, regime stability stays undefined (server/services/signal-orchestrator.ts:1138)
+SINK: decision server/core/filters/signal_quality_evaluator.ts:609
+R6: nothing server/services/signal-orchestrator.ts:1138
+EXCEPTION: no
+
+## catch server/services/signal-orchestrator.ts:1424
+items: 16
+LANDS: P: warns and falls through to the reject path (server/services/signal-orchestrator.ts:1424-1425)
+SINK: decision server/services/signal-orchestrator.ts:1429 (pass-or-exploratory test)
+R6: log server/services/signal-orchestrator.ts:1425
+EXCEPTION: no
+
+## catch server/services/signal-orchestrator.ts:1542
+items: 16
+LANDS: R: classifies, logs, records a post-SQE reject, returns null (server/services/signal-orchestrator.ts:1542-1549)
+SINK: decision server/services/signal-orchestrator.ts:3148 (sized signal presence test)
+R6: log server/services/signal-orchestrator.ts:1547 + counter server/services/signal-orchestrator.ts:1548
+EXCEPTION: E3 server/services/signal-orchestrator.ts:1546
+
+## catch server/services/signal-orchestrator.ts:2020
+items: 19
+LANDS: P: logs, the factor is not applied (server/services/signal-orchestrator.ts:2020-2021)
+SINK: decision server/services/signal-orchestrator.ts:2134 (floor clamp of the modulated confidence chain)
+R6: log server/services/signal-orchestrator.ts:2021
+EXCEPTION: no
+
+## catch server/services/signal-orchestrator.ts:2088
+items: 38
+LANDS: P: logs, the factor is not applied (server/services/signal-orchestrator.ts:2088-2089)
+SINK: decision server/services/signal-orchestrator.ts:2134 (floor clamp of the modulated confidence chain)
+R6: log server/services/signal-orchestrator.ts:2089
+EXCEPTION: no
+
+## catch server/services/signal-orchestrator.ts:2222
+items: 19
+LANDS: P: warns, archive row lost (server/services/signal-orchestrator.ts:2222-2223)
+SINK: contained (terminates at server/services/signal-orchestrator.ts:2223: dropped)
+R6: log server/services/signal-orchestrator.ts:2223
+EXCEPTION: no
+
+## catch server/services/signal-orchestrator.ts:2406
+items: 6
+LANDS: P: MoneyHeldUnavailable sets the scan outcome, logs, returns; finally ends the gate scan (server/services/signal-orchestrator.ts:2406-2409) · T: other errors rethrow to the scan catch server/services/signal-orchestrator.ts:2777
+SINK: contained (terminates at server/services/signal-orchestrator.ts:2781: entry-gate log only)
+R6: log server/services/signal-orchestrator.ts:2409
+EXCEPTION: E3 server/services/signal-orchestrator.ts:2407
+
+## catch server/services/signal-orchestrator.ts:2525
+items: 23
+LANDS: P: logs and goes to the next symbol (server/services/signal-orchestrator.ts:2525-2526)
+SINK: contained (terminates at server/services/signal-orchestrator.ts:2526: dropped)
+R6: log server/services/signal-orchestrator.ts:2526
+EXCEPTION: E2 server/services/signal-orchestrator.ts:2484
+
+## catch server/services/signal-orchestrator.ts:2746
+items: 22
+LANDS: P: observes evidence, counts patternEvalErrors, logs, next symbol (server/services/signal-orchestrator.ts:2746-2755)
+SINK: contained (terminates at server/services/signal-orchestrator.ts:2761: cycle log count)
+R6: log server/services/signal-orchestrator.ts:2747 + counter server/services/signal-orchestrator.ts:2754 + log server/services/signal-orchestrator.ts:2755
+EXCEPTION: E2 server/services/signal-orchestrator.ts:2734
+
+## catch server/services/signal-orchestrator.ts:2777
+items: 19
+LANDS: P: sets scan outcome error and logs; finally ends the gate scan (server/services/signal-orchestrator.ts:2777-2781)
+SINK: contained (terminates at server/services/signal-orchestrator.ts:2779: dropped)
+R6: log server/services/signal-orchestrator.ts:2779
+EXCEPTION: E2 server/services/signal-orchestrator.ts:2484
+
+## catch server/services/signal-orchestrator.ts:3351
+items: 7
+LANDS: P: logs, the 1H patterns are kept (server/services/signal-orchestrator.ts:3351-3352)
+SINK: decision server/services/signal-orchestrator.ts:3381 (pattern signals filtered into strategy input)
+R6: log server/services/signal-orchestrator.ts:3352
+EXCEPTION: no
+
+## catch server/services/signal-orchestrator.ts:3781
+items: 144
+LANDS: P: observes evidence, logs, returns the signals built so far to the caller (server/services/signal-orchestrator.ts:3781-3791)
+SINK: decision server/services/signal-orchestrator.ts:2458 (validateStrategySignal over the partial list)
+R6: log server/services/signal-orchestrator.ts:3782 + log server/services/signal-orchestrator.ts:3790
+EXCEPTION: E2 server/services/signal-orchestrator.ts:3147; E4 server/services/signal-orchestrator.ts:2454
+
+## catch server/services/trade-safety.ts:333
+items: 2
+LANDS: R: returns {ok:false, code GUARDRAIL_READ_FAIL} (server/services/trade-safety.ts:333-344)
+SINK: decision server/services/trade-safety.ts:938 (cooldown check refusal)
+R6: log server/services/trade-safety.ts:339 + log server/services/trade-safety.ts:939
+EXCEPTION: no
+
+## finally of try server/core/rtb/ready_to_buy_service.ts:1858, then boundary promoteSignal @ server/core/rtb/ready_to_buy_service.ts:1844
+items: 1
+LANDS: finally deletes the claimed row id when not held, then T → R3 | P: promotion-check catch logs (server/core/rtb/ready_to_buy_service.ts:1970-1972; server/services/active-execution-engine.ts:7488-7489; only caller server/services/active-execution-engine.ts:7399)
+SINK: decision server/core/rtb/ready_to_buy_service.ts:1971 (claimedRows release)
+R6: log server/services/active-execution-engine.ts:7489
+EXCEPTION: no
+
+## finally of try server/services/active-execution-engine.ts:6442, then boundary _closePositionBody @ server/services/active-execution-engine.ts:5812
+items: 127
+LANDS: finally evicts the ladder shadow, miss, tally and cold-mark maps and flushes skips, then T → R3 | R: force-close returns failure or committed (server/services/active-execution-engine.ts:2439-2449) · P: per-position catch (server/services/active-execution-engine.ts:4722) · P: outage-booking catch (server/services/active-execution-engine.ts:5758-5764)
+SINK: contained (terminates at server/services/active-execution-engine.ts:6721: in-memory entries evicted); then on the force-close path decision server/services/active-execution-engine.ts:2447
+R6: log server/services/active-execution-engine.ts:2441; log server/services/active-execution-engine.ts:4723; log server/services/active-execution-engine.ts:5764
+EXCEPTION: E2 server/services/active-execution-engine.ts:6638; E3 server/services/active-execution-engine.ts:5759; E4 server/services/active-execution-engine.ts:2447
+
