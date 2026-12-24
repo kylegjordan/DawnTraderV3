@@ -40,6 +40,7 @@
     { "path": "scripts/db-map/tests/connection-control.mjs", "type": "test_fixture", "reason": "creates a fake dt-sql executable and verifies one catalog-tool call" },
     { "path": "scripts/test-dt-deploy-windows.py", "type": "test_fixture", "reason": "a tripwire fake named dt-sql proves the retired 8c deploy gate never calls the read tool; opens no login" },
 
+    { "path": "comms-infra/laptop/conversation-index/ci_gate.py", "type": "test_fixture", "reason": "planted-secret gate: a fake url-credential value with a .invalid host is planted and must not survive; opens no login" },
     { "path": "comms-infra/laptop/transcript-archive/test_dt_secret_hashes.py", "type": "test_fixture", "reason": "secret-marker fixture" },
     { "path": "comms-infra/laptop/transcript-archive/test_dt_transcript.py", "type": "test_fixture", "reason": "transcript-marker fixture" },
     { "path": "comms-infra/staging/tests/fakepsql_outcomes.py", "type": "test_fixture", "reason": "isolated fake psql outcome player" },

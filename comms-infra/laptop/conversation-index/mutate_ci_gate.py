@@ -17,6 +17,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TA = os.path.join(os.path.dirname(HERE), "transcript-archive")
 CI, TR = "conversation-index", "transcript-archive"
 
+GATE = ("ci_gate.py", "--selftest")
+PUBLISH = ("test_ci_publish.py",)
+
+# (name, pkg, file, old line, new line, expected text[, runner]); a 7th element names the runner, else the gate self-test.
 MUTANTS = [
     ("M1 redactor layer (b) disabled", TR, "dt_transcript.py",
      "        text = NAMES.sub(self._named, text)          # names FIRST (C-4): the whole named value goes, markers stay intact",
@@ -37,6 +41,11 @@ MUTANTS = [
      "            k.text = c.form", "canary NOT found"),
     ("M8 P2b generic-name rule removed", CI, "ci_redact.py", '    text = GENERIC.sub(named, text or "")',
      '    text = text or ""', 'P2 generic "api_key"'),
+    ("P1 publish builds without running G0", CI, "ci_gate.py", '    if not g["pass"]:', "    if False:",
+     "2 G0 fails", PUBLISH),
+    ("P2 publish ignores a G2 finding", CI, "ci_gate.py", "        if found:", "        if False:", "3 G2", PUBLISH),
+    ("P3 publish swallows an interrupt", CI, "ci_gate.py", "        if not isinstance(e, Exception):",
+     "        if False:", "5 interrupt: swallowed", PUBLISH),
 ]
 
 
@@ -62,18 +71,6 @@ def apply(tree, pkg, fname, old, new):
     return idx[0] + 1
 
 
-GATE = ("ci_gate.py", "--selftest")
-PUBLISH = ("test_ci_publish.py",)
-# Publish-path mutants: (name, pkg, file, old line, new line, expected text), judged by test_ci_publish.py.
-PUBLISH_MUTANTS = [
-    ("P1 publish builds without running G0", CI, "ci_gate.py", '    if not g["pass"]:', "    if False:",
-     "2 G0 fails"),
-    ("P2 publish ignores a G2 finding", CI, "ci_gate.py", "        if found:", "        if False:", "3 G2"),
-    ("P3 publish swallows an interrupt", CI, "ci_gate.py", "        if not isinstance(e, Exception):",
-     "        if False:", "5 interrupt: swallowed"),
-]
-
-
 def run_in(tree, script=GATE):
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     p = subprocess.run([sys.executable, "-I"] + list(script), cwd=os.path.join(tree, CI),
@@ -93,7 +90,7 @@ def main():
         finally:
             shutil.rmtree(t, ignore_errors=True)
     bad = 0
-    every = [m + (GATE,) for m in MUTANTS] + [m + (PUBLISH,) for m in PUBLISH_MUTANTS]
+    every = [m if len(m) == 7 else m + (GATE,) for m in MUTANTS]
     for name, pkg, fname, old, new, expect, script in every:
         t = fresh()
         try:

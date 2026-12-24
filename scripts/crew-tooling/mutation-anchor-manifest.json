@@ -899,6 +899,85 @@
    "batch": "B-ORCH-BAR-TIME",
    "ci": null,
    "target": "server/services/ohlc-bars.ts"
+  },
+  {
+   "id": 52,
+   "harness": "comms-infra/laptop/conversation-index/mutate_ci_class6.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 21,
+   "forms": [
+    {
+     "find": 2,
+     "target": 1
+    }
+   ],
+   "declared": 6,
+   "introduced": "020da29a1",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "base": "comms-infra/laptop/conversation-index"
+  },
+  {
+   "id": 53,
+   "harness": "comms-infra/laptop/conversation-index/mutate_ci_gate.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 24,
+   "forms": [
+    {
+     "find": 3,
+     "target": 2
+    }
+   ],
+   "declared": 11,
+   "introduced": "2799677bf",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "base": "comms-infra/laptop/conversation-index",
+   "targets": {
+    "dt_transcript.py": "comms-infra/laptop/transcript-archive/dt_transcript.py"
+   }
+  },
+  {
+   "id": 54,
+   "harness": "comms-infra/laptop/conversation-index/mutate_ci_codex_capture.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 21,
+   "forms": [
+    {
+     "find": 3,
+     "target": 2
+    }
+   ],
+   "declared": 9,
+   "introduced": "dc412e05a",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "base": "comms-infra/laptop/conversation-index",
+   "targets": {
+    "dt_index.py": "comms-infra/laptop/transcript-archive/dt_index.py",
+    "dt_archive.py": "comms-infra/laptop/transcript-archive/dt_archive.py"
+   }
+  },
+  {
+   "id": 55,
+   "harness": "comms-infra/laptop/conversation-index/mutate_ci_reconcile.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 22,
+   "forms": [
+    {
+     "find": 3,
+     "target": 2
+    }
+   ],
+   "declared": 11,
+   "introduced": "dc412e05a",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "base": "comms-infra/laptop/conversation-index"
   }
  ],
  "not_harnesses": [
