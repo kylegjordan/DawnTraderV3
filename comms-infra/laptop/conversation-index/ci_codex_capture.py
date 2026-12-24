@@ -90,7 +90,7 @@ def capture(sessions_root, archive_root, redact, dry=False):
     so an unchanged copy whose manifest disagrees with it in content is REWRITTEN and named under `repaired`, never
     counted unchanged; otherwise the restore would refuse the whole role forever, reading a crash as damage."""
     rec = {"units": 0, "new": 0, "appended": 0, "unchanged": 0, "repaired": [], "bytes": 0, "headerless": [],
-           "unmapped": [], "refused": [], "files": 0}
+           "unmapped": [], "refused": [], "files": 0, "checked": []}
     for path in sorted(glob.glob(os.path.join(sessions_root, "**", "*.jsonl"), recursive=True)):
         rec["files"] += 1
         rel = os.path.relpath(path, sessions_root).replace(os.sep, "/")
@@ -117,7 +117,14 @@ def capture(sessions_root, archive_root, redact, dry=False):
                     have = fh.read()
             if have == data:
                 if _manifest_matches(rdir, sid, u):
-                    rec["unchanged"] += 1
+                    rec["checked"].append(sid)
+                    why, text = _readable_state(archive_root, rdir, sid, u, redact)
+                    if why is None:
+                        rec["unchanged"] += 1
+                        continue
+                    rec["repaired"].append("%s/%s: %s; rewritten" % (u["role"], sid, why))
+                    if not dry:
+                        _write_meta(archive_root, rdir, sid, u, rel, redact, text=text)
                     continue
                 rec["repaired"].append("%s/%s: manifest did not describe the stored copy; rewritten" % (u["role"], sid))
                 if not dry:
@@ -126,6 +133,8 @@ def capture(sessions_root, archive_root, redact, dry=False):
             if have and not data.startswith(have):
                 rec["refused"].append("%s: stored copy is not a prefix of the session (rewritten in place?)" % sid)
                 continue
+            if have:
+                rec["checked"].append(sid)
             rec["appended" if have else "new"] += 1
             rec["bytes"] += len(data) - len(have)
             if dry:
@@ -134,12 +143,55 @@ def capture(sessions_root, archive_root, redact, dry=False):
             with open(dest, "ab") as fh:
                 fh.write(data[len(have):])
                 fh.flush()
-                os.fsync(fh.fileno())
+                os.fsync(fh.fileno())   # the raw append
             _write_meta(archive_root, rdir, sid, u, rel, redact)
     return rec
 
 
 MANIFEST_CONTENT_KEYS = ("session_id", "role", "days", "records", "bytes", "sha256", "per_record")
+
+
+def _sha(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _readable_state(archive_root, rdir, sid, unit, redact):
+    """For a unit whose raw copy and manifest already match: (None, None) if the readable copy is current, else
+    (reason, the fresh render). The render is re-done every run (r2 L54-55), so a change in the redaction lists or the
+    renderer that alters this unit's output is caught and rewritten, and one that alters no unit rewrites nothing.
+    Reasons: `readable missing` (no .md), `readable damaged` (the .md differs from the sha its manifest recorded),
+    `render changed` (today's render differs from that sha), `readable unrecorded` (a manifest written before
+    readable_sha256 existed: recorded once, never reported as damage)."""
+    text = readable(unit, redact)   # today's render
+    try:
+        with open(os.path.join(rdir, sid + ".manifest.json"), encoding="utf-8") as fh:
+            recorded = json.load(fh).get("readable_sha256")
+    except (OSError, ValueError):
+        recorded = None
+    try:
+        with open(os.path.join(archive_root, READABLE_DIR, unit["role"], sid + ".md"), encoding="utf-8",
+                  newline="") as fh:
+            stored = fh.read()
+    except FileNotFoundError:
+        return "readable missing", text
+    if recorded is None:
+        return ("readable unrecorded" if stored == text else "render changed"), text
+    if _sha(stored) != recorded:
+        return "readable damaged", text
+    if _sha(text) != recorded:
+        return "render changed", text
+    return None, None
+
+
+def _fsync_dir(path):
+    """POSIX only: make a rename in `path` durable. Windows has no directory handle to sync (r1 L17-22)."""
+    if os.name != "posix":
+        return
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def _manifest_matches(rdir, sid, unit):
@@ -153,20 +205,29 @@ def _manifest_matches(rdir, sid, unit):
     return all(cur.get(k) == want[k] for k in MANIFEST_CONTENT_KEYS)
 
 
-def _write_meta(archive_root, rdir, sid, unit, rel, redact):
+def _write_meta(archive_root, rdir, sid, unit, rel, redact, text=None):
     """The readable copy, then the manifest, both derived from the unit alone. The manifest is replaced LAST, so it is
     the commit marker for the pair (C-3): a crash anywhere before that replace leaves a manifest that does not describe
     the stored copy, and the next run's repair branch rewrites both. Replacing it first left a window in which the
     manifest matched, the readable copy was missing, and every later run reported the unit unchanged."""
-    tmp = os.path.join(rdir, sid + ".manifest.json.tmp")
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(_manifest(unit, rel), fh)
     hdir = os.path.join(archive_root, READABLE_DIR, unit["role"])
     os.makedirs(hdir, exist_ok=True)
-    text = readable(unit, redact)
-    with open(os.path.join(hdir, sid + ".md"), "w", encoding="utf-8", newline="\n") as fh:
+    text = readable(unit, redact) if text is None else text
+    md = os.path.join(hdir, sid + ".md")
+    with open(md + ".tmp", "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
+        fh.flush()
+        os.fsync(fh.fileno())   # the readable copy's temp file
+    os.replace(md + ".tmp", md)
+    man = dict(_manifest(unit, rel), readable_sha256=_sha(text))
+    tmp = os.path.join(rdir, sid + ".manifest.json.tmp")
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(man, fh)
+        fh.flush()
+        os.fsync(fh.fileno())   # the staged manifest
+    _fsync_dir(hdir)                                              # the readable copy's rename is durable first
     os.replace(tmp, os.path.join(rdir, sid + ".manifest.json"))   # LAST: the commit marker for the pair (C-3)
+    _fsync_dir(rdir)
 
 
 def restore(store, role, dest):

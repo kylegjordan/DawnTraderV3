@@ -96,6 +96,10 @@ def main():
         rec = cap.capture(sess, arch, red())
         check(rec["units"] == 2 and rec["new"] == 2, "1 split: expected 2 new units, got %r" % rec)
         check(len(rec["headerless"]) == 1 and len(rec["unmapped"]) == 1, "1 selector: headerless/unmapped not reported")
+        # the write path redacts on its own: a later run's re-render check would heal an unredacted copy, which must
+        # not be what keeps a planted value out of the readable copy
+        hum1 = open(os.path.join(arch, "codex-readable", "INFRA", "sess-infra-1.md"), encoding="utf-8").read()
+        check(SECRET not in hum1 and "[REDACTED" in hum1, "1 readable: the first write left a planted value visible")
         p_inf = os.path.join(arch, "codex-raw", "INFRA", "sess-infra-1.jsonl")
         p_pm = os.path.join(arch, "codex-raw", "PM", "sess-pm-1.jsonl")
         check(os.path.exists(p_inf) and os.path.exists(p_pm), "1 split: a raw copy is missing")
@@ -292,7 +296,8 @@ def main():
         except cap.CaptureRefused:
             pass
         r = cap.capture(s10, a10, red())
-        check(len(r["repaired"]) == 1 and r["unchanged"] == 0 and r["bytes"] == 0,
+        check(len(r["repaired"]) == 1 and r["unchanged"] == 0 and r["bytes"] == 0
+              and "manifest did not describe the stored copy" in r["repaired"][0],
               "10 crash: the next run did not repair the manifest %r" % r)
         try:
             got10 = cap.restore(store10, "PM", os.path.join(tmp, "d10b"))
@@ -331,10 +336,12 @@ def main():
         md = os.path.join(a10, cap.READABLE_DIR, "PM", "sess-pm-9.md")
         text = open(md, encoding="utf-8").read() if os.path.exists(md) else ""
         check("fourth-marker" in text, "10b crash: the readable copy lacks the appended record after the repair")
-        # 10c the truncation arm: the .md opens (truncated to 0 bytes), then its write fails
+        # 10c the truncation arm: the readable copy's temp file opens (truncated to 0 bytes), then its write fails.
+        # Since r1 C-3 the .md is written to a temp file and renamed, so the stored .md must survive whole.
         fifth = msg("user", "fifth-marker")
         write(f10, base + [msg("assistant", "second"), third, fourth, fifth])
         before = open(mpath, encoding="utf-8").read()
+        md_before = open(md, encoding="utf-8").read()
 
         class Truncating:
             def __init__(self, fh):
@@ -351,7 +358,7 @@ def main():
 
         def topen(path, mode="r", *a, **k):
             fh = open(path, mode, *a, **k)
-            return Truncating(fh) if str(path).endswith(".md") and "w" in mode else fh
+            return Truncating(fh) if str(path).endswith(".md.tmp") and "w" in mode else fh
         cap.open = topen
         try:
             cap.capture(s10, a10, red())
@@ -360,7 +367,10 @@ def main():
             pass
         finally:
             del cap.open
-        check(os.path.exists(md) and os.path.getsize(md) == 0, "10c crash: the readable copy was not truncated")
+        check(os.path.exists(md + ".tmp") and os.path.getsize(md + ".tmp") == 0,
+              "10c crash: positive control, the readable copy's temp file was not truncated")
+        check(open(md, encoding="utf-8").read() == md_before and "fourth-marker" in md_before,
+              "10c crash: the stored readable copy did not survive a crash in its write")
         check(open(mpath, encoding="utf-8").read() == before,
               "10c crash: positive control, the manifest was committed before the readable copy")
         r = cap.capture(s10, a10, red())
@@ -369,6 +379,55 @@ def main():
         text = open(md, encoding="utf-8").read() if os.path.exists(md) else ""
         check("fifth-marker" in text and "fourth-marker" in text,
               "10c crash: the readable copy is not whole after the repair")
+        # 11 the readable check (r2 L54-55, r3 L94-97): each reason, its repair, and a clean run after it
+        s11, a11 = os.path.join(tmp, "s11"), os.path.join(tmp, "a11")
+        write(os.path.join(s11, "2026", "12", "21", "r11.jsonl"),
+              [meta("sess-pm-11", "/c/DawnTraderV3-pm"), msg("user", "eleven " + SECRET)])
+        calls = []
+        real_fsync = cap.os.fsync
+        cap.os.fsync = lambda fd: (calls.append(fd), real_fsync(fd))[1]
+        try:
+            r = cap.capture(s11, a11, red())
+        finally:
+            cap.os.fsync = real_fsync
+        dirs = 2 if os.name == "posix" else 0
+        check(r["new"] == 1 and len(calls) == 3 + dirs,
+              "11 durability: expected 3 file syncs%s on a new unit, saw %d" % (" + 2 folder syncs" if dirs else "",
+                                                                              len(calls)))
+        md11 = os.path.join(a11, cap.READABLE_DIR, "PM", "sess-pm-11.md")
+        man11 = os.path.join(a11, cap.RAW_DIR, "PM", "sess-pm-11.manifest.json")
+        good = open(md11, encoding="utf-8", newline="").read()
+        check(json.load(open(man11, encoding="utf-8")).get("readable_sha256")
+              == hashlib.sha256(good.encode("utf-8")).hexdigest(), "11 manifest: readable_sha256 not recorded")
+        r = cap.capture(s11, a11, red())
+        check(r["unchanged"] == 1 and r["repaired"] == [] and r["checked"] == ["sess-pm-11"],
+              "11 clean: positive control, a current copy was not left alone %r" % r)
+
+        def reason(label):
+            rr = cap.capture(s11, a11, red())
+            ok = len(rr["repaired"]) == 1 and label in rr["repaired"][0] and rr["unchanged"] == 0
+            check(ok and open(md11, encoding="utf-8", newline="").read() == good,
+                  "11 %s: not repaired under that reason %r" % (label, rr))
+            again = cap.capture(s11, a11, red())
+            check(again["unchanged"] == 1 and again["repaired"] == [], "11 %s: the run after the repair %r"
+                  % (label, again))
+        os.remove(md11)
+        reason("readable missing")
+        open(md11, "w", encoding="utf-8").write(good + "tampered")
+        reason("readable damaged")
+        m = json.load(open(man11, encoding="utf-8"))
+        del m["readable_sha256"]
+        json.dump(m, open(man11, "w", encoding="utf-8"))
+        reason("readable unrecorded")
+        real_readable = cap.readable
+        cap.readable = lambda unit, redact: real_readable(unit, redact) + "\nrenderer v2"
+        try:
+            rr = cap.capture(s11, a11, red())
+        finally:
+            cap.readable = real_readable
+        check(len(rr["repaired"]) == 1 and "render changed" in rr["repaired"][0]
+              and "manifest did not describe" not in rr["repaired"][0],
+              "11 render changed: a matching manifest with a new render was not reported as such %r" % rr)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("test_ci_codex_capture: %s (%d failure(s))" % ("PASS" if not FAILS else "FAIL", len(FAILS)))
