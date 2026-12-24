@@ -13,3 +13,8 @@
 (d) real terminator: :4120 continue, read :4207
    cut server/services/active-execution-engine.ts:4120 read server/services/active-execution-engine.ts:4207 -> mechanism=terminator problem=''
    catches crossed=[]  [holds]
+(e) one-line arm split, synthetic lines through _oneline_arm and _arm_terminator:
+   'if (a) { if (b) return; log(); }': _oneline_arm='' _arm_terminator=None  [no top-level terminator -> must NOT count]
+   'if (lq < x) { failedLQ++; if (isEngineActive) capture({ a: 1 }); continue; }': _oneline_arm='continue' _arm_terminator=0  [top-level continue -> counts]
+   'if (a) return;': _oneline_arm='return' _arm_terminator=0  [bare one-line guard -> counts]
+   'if (a) { log(); }': _oneline_arm='' _arm_terminator=None  [no terminator -> must NOT count]

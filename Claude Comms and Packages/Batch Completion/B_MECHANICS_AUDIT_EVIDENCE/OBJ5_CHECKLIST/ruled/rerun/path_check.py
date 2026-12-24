@@ -597,7 +597,9 @@ def nr_mech(cut, readloc, said_throw, card_fn=None):
         return None, f'{cut} comes after the read :{r + 1} in the same function'
     if r is not None and r != k and enclosing_fn(src, k + 1) != enclosing_fn(src, r + 1):
         _note('other-function cut (read in another function: call-graph claim, not checked lexically)')
-        OTHERFN.append((cut, readloc))
+        _note('other-function, clause states a throw (a caller catch could take it: carries the load)' if said_throw
+              else 'other-function, no throw stated')
+        OTHERFN.append((cut, readloc, bool(said_throw)))
         return 'other-function', ''
     stmt = STRIP_LIT.sub(' ', stmt_at(cut))
     if r is not None and r == k and re.search(r'\?|&&|\|\|', stmt):
@@ -1043,7 +1045,7 @@ def check(card, name, site=None):
                 _note('cell clauses')
                 if re.match(r'converge at ', cl):
                     _note('cell converge marker (the cells share the next clause)'); continue
-                km = re.match(r'(F\d+(?:,F\d+)*(?:/F\d+)*(?: \([^)]*\))?):\s*(.*)', cl)
+                km = re.match(r'((?:F\d+|PS)(?:,F\d+)*(?:/F\d+)*(?: \([^)]*\))?):\s*(.*)', cl)
                 if km:
                     key, body = km.group(1), re.sub(r'^fill state \([a-z]\):\s*', '', km.group(2))
                 elif any(cl.startswith(f) for f in FORMS):
@@ -1167,9 +1169,16 @@ def main():
           f'INFERRED {sum(p[6] == "INFERRED" for p in PRESITE)} (R3: INFERRED is not stamped verified)')
     for k in sorted(MECH_NOTES):
         print(f'MECH {k}: {MECH_NOTES[k]}')
-    for c_, r_ in sorted(set(OTHERFN)):
-        print(f'OTHERFN cut {c_} read {r_}')
+    for c_, r_, th_ in sorted(set(OTHERFN)):
+        print(f'OTHERFN cut {c_} read {r_}' + (' THROW-STATED' if th_ else ''))
     print(f'MECH callees resolved: {sum(v is not None for v in CALLEE_THROWS.values())} of {len(CALLEE_THROWS)}')
+    _nr = {k: v for k, v in MECH_NOTES.items() if k.startswith(('ARRIVES ', 'cell not reached '))}
+    _of = sum(v for k, v in _nr.items() if k.endswith(' other-function'))
+    _op = sum(v for k, v in _nr.items() if k.endswith(' off-path'))
+    _th = MECH_NOTES.get('other-function, clause states a throw (a caller catch could take it: carries the load)', 0)
+    print(f'NOT-REACHED CLAUSES {sum(_nr.values())}: checked lexically at the pin {sum(_nr.values()) - _of - _op} · '
+          f'listed, NOT checked: other-function {_of} ({_th} state a throw a caller catch could take), off-path {_op} · '
+          f'the failure count below is of the checked set and the membership checks, not of a full pass (Langston 1585716670234759249)')
     print(f'cards {ncards} · exits {nexits} (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures {len(errs)}')
     sys.exit(1 if errs else 0)
 

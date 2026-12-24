@@ -1,4 +1,5 @@
-PATH_CHECK RUN pc64, 2026-12-24, pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded, mechanism test + per-cell check (before: pc57 218/1666/0 under leaves())
+PATH_CHECK RUN pc66, 2026-12-24, pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded. Re-derive: git archive 8c8b46bf6 | tar -x -C <dir>; then from this folder: python3 path_check.py --pin <dir> --shape-scope SHAPE_SCOPE.tsv PATH_CARDS_C0*_FILLED.md
+Before: pc57 218/1666/0 under leaves(). Census 1,439 vs per-cell not-reached 1,648: RECONCILE_1439_1648.py (1,439 in both + 130 converge-block + 77 labelled rows + 2 multi-fork keys).
 FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A4: per-cell F4 hole cites server/services/fx5-scanner.ts:1520, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A5: per-cell F4 hole cites server/services/fx5-scanner.ts:1522, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C01_FILLED.md C2.8#3 server/services/signal-orchestrator.ts:2872 A2: per-cell F4 raw absence cites signal-orchestrator.ts:3112, not on the PATH, the site, or a taken exit
@@ -65,7 +66,6 @@ MECH ARRIVES terminator: 374
 MECH call-throw HYPOTHESIS (callee does not resolve to a throw at the pin): 85
 MECH cell clauses: 2757
 MECH cell converge marker (the cells share the next clause): 143
-MECH cell dropped: no fork key: 15
 MECH cell dropped: no form: 17
 MECH cell hole: 87
 MECH cell not reached FAIL: 16
@@ -73,23 +73,26 @@ MECH cell not reached call-throw: 72
 MECH cell not reached guard-arm: 307
 MECH cell not reached not-entered: 222
 MECH cell not reached off-path: 50
-MECH cell not reached other-function: 565
+MECH cell not reached other-function: 567
 MECH cell not reached same-line: 15
-MECH cell not reached terminator: 386
+MECH cell not reached terminator: 399
 MECH cell raw absence: 135
 MECH cell substituted value: 146
 MECH cell throw: 12
 MECH cell typed negative: 85
 MECH cell unaffected: 484
 MECH interposition not checked: cross-file: 6
-MECH other-function cut (read in another function: call-graph claim, not checked lexically): 918
+MECH other-function cut (read in another function: call-graph claim, not checked lexically): 920
+MECH other-function, clause states a throw (a caller catch could take it: carries the load): 340
+MECH other-function, no throw stated: 580
 MECH callees resolved: 0 of 8
+NOT-REACHED CLAUSES 2608: checked lexically at the pin 1638 · listed, NOT checked: other-function 920 (340 state a throw a caller catch could take), off-path 50 · the failure count below is of the checked set and the membership checks, not of a full pass (Langston 1585716670234759249)
 cards 218 · exits 1666 (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures 56
---- OTHERFN (cut and read in different functions; call-graph claims, not checked lexically)
-OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3332
-OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3334
-OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3339
-OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3346
+--- OTHERFN (cut and read in different functions; call-graph claims, not checked lexically; THROW-STATED = the load-carrying subset)
+OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3332 THROW-STATED
+OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3334 THROW-STATED
+OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3339 THROW-STATED
+OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3346 THROW-STATED
 OTHERFN cut active-execution-engine.ts:3508 read server/services/active-execution-engine.ts:4006
 OTHERFN cut active-execution-engine.ts:3508 read server/services/active-execution-engine.ts:4011
 OTHERFN cut active-execution-engine.ts:3508 read server/services/active-execution-engine.ts:4164
@@ -108,14 +111,14 @@ OTHERFN cut active-execution-engine.ts:3631 read server/services/active-executio
 OTHERFN cut active-execution-engine.ts:3637 read server/services/active-execution-engine.ts:3881
 OTHERFN cut active-execution-engine.ts:3637 read server/services/active-execution-engine.ts:4117
 OTHERFN cut active-execution-engine.ts:3637 read server/services/active-execution-engine.ts:4172
-OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1451
-OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1452
-OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1453
-OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1455
-OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1466
-OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1467
-OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1511
-OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1512
+OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1451 THROW-STATED
+OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1452 THROW-STATED
+OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1453 THROW-STATED
+OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1455 THROW-STATED
+OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1466 THROW-STATED
+OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1467 THROW-STATED
+OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1511 THROW-STATED
+OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1512 THROW-STATED
 OTHERFN cut active-execution-engine.ts:4504 read server/services/active-execution-engine.ts:6710
 OTHERFN cut active-execution-engine.ts:4504 read server/services/active-execution-engine.ts:6719
 OTHERFN cut active-execution-engine.ts:4504 read server/services/active-execution-engine.ts:6720
@@ -179,10 +182,12 @@ OTHERFN cut active-execution-engine.ts:6092 read server/services/active-executio
 OTHERFN cut active-execution-engine.ts:6092 read server/services/active-execution-engine.ts:6876
 OTHERFN cut active-execution-engine.ts:6092 read server/services/active-execution-engine.ts:6916
 OTHERFN cut active-execution-engine.ts:6092 read server/services/active-execution-engine.ts:6952
+OTHERFN cut active-execution-engine.ts:6102 read server/services/active-execution-engine.ts:6576
 OTHERFN cut active-execution-engine.ts:6102 read server/services/active-execution-engine.ts:6643
 OTHERFN cut active-execution-engine.ts:6102 read server/services/active-execution-engine.ts:6693
 OTHERFN cut active-execution-engine.ts:6102 read server/services/active-execution-engine.ts:6695
 OTHERFN cut active-execution-engine.ts:6102 read server/services/active-execution-engine.ts:6712
+OTHERFN cut active-execution-engine.ts:6102 read server/services/active-execution-engine.ts:6738
 OTHERFN cut active-execution-engine.ts:6102 read server/services/active-execution-engine.ts:6777
 OTHERFN cut active-execution-engine.ts:6102 read server/services/active-execution-engine.ts:6782
 OTHERFN cut active-execution-engine.ts:6102 read server/services/active-execution-engine.ts:6805
@@ -288,61 +293,61 @@ OTHERFN cut active-execution-engine.ts:8055 read server/services/active-executio
 OTHERFN cut active-execution-engine.ts:8055 read server/services/active-execution-engine.ts:9164
 OTHERFN cut active-execution-engine.ts:8055 read server/services/active-execution-engine.ts:9168
 OTHERFN cut active-execution-engine.ts:8055 read server/services/active-execution-engine.ts:9172
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8449
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8456
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8462
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8465
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8466
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8470
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8476
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8483
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8487
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8491
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8496
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8497
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8500
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8532
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8557
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8560
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8562
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8568
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8590
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8630
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8631
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8671
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8678
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8766
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8787
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8795
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8802
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8804
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8863
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8933
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8937
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8940
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8946
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8948
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8950
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9006
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9016
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9017
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9019
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9020
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9025
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9042
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9064
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9070
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9073
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9077
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9091
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9112
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9137
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9146
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9147
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9158
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9164
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9168
-OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9172
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8449 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8456 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8462 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8465 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8466 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8470 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8476 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8483 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8487 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8491 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8496 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8497 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8500 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8532 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8557 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8560 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8562 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8568 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8590 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8630 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8631 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8671 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8678 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8766 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8787 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8795 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8802 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8804 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8863 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8933 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8937 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8940 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8946 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8948 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8950 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9006 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9016 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9017 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9019 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9020 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9025 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9042 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9064 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9070 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9073 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9077 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9091 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9112 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9137 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9146 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9147 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9158 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9164 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9168 THROW-STATED
+OTHERFN cut active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9172 THROW-STATED
 OTHERFN cut active-execution-engine.ts:8331 read server/services/active-execution-engine.ts:8456
 OTHERFN cut active-execution-engine.ts:8331 read server/services/active-execution-engine.ts:8462
 OTHERFN cut active-execution-engine.ts:8331 read server/services/active-execution-engine.ts:8465
@@ -525,61 +530,61 @@ OTHERFN cut server/services/active-execution-engine.ts:8055 read server/services
 OTHERFN cut server/services/active-execution-engine.ts:8055 read server/services/active-execution-engine.ts:9164
 OTHERFN cut server/services/active-execution-engine.ts:8055 read server/services/active-execution-engine.ts:9168
 OTHERFN cut server/services/active-execution-engine.ts:8055 read server/services/active-execution-engine.ts:9172
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8449
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8456
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8462
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8465
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8466
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8470
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8476
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8483
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8487
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8491
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8496
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8497
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8500
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8532
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8557
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8560
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8562
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8568
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8590
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8630
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8631
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8671
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8678
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8766
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8787
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8795
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8802
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8804
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8863
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8933
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8937
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8940
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8946
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8948
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8950
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9006
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9016
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9017
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9019
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9020
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9025
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9042
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9064
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9070
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9073
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9077
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9091
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9112
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9137
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9146
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9147
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9158
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9164
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9168
-OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9172
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8449 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8456 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8462 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8465 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8466 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8470 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8476 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8483 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8487 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8491 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8496 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8497 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8500 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8532 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8557 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8560 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8562 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8568 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8590 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8630 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8631 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8671 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8678 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8766 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8787 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8795 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8802 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8804 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8863 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8933 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8937 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8940 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8946 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8948 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:8950 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9006 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9016 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9017 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9019 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9020 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9025 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9042 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9064 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9070 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9073 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9077 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9091 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9112 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9137 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9146 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9147 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9158 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9164 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9168 THROW-STATED
+OTHERFN cut server/services/active-execution-engine.ts:8086 read server/services/active-execution-engine.ts:9172 THROW-STATED
 OTHERFN cut server/services/active-execution-engine.ts:8255 read server/services/active-execution-engine.ts:8466
 OTHERFN cut server/services/active-execution-engine.ts:8255 read server/services/active-execution-engine.ts:8562
 OTHERFN cut server/services/active-execution-engine.ts:8255 read server/services/active-execution-engine.ts:8631
@@ -587,35 +592,35 @@ OTHERFN cut server/services/active-execution-engine.ts:8255 read server/services
 OTHERFN cut server/services/active-execution-engine.ts:8255 read server/services/active-execution-engine.ts:8940
 OTHERFN cut server/services/active-execution-engine.ts:8255 read server/services/active-execution-engine.ts:9091
 OTHERFN cut server/services/active-execution-engine.ts:8255 read server/services/active-execution-engine.ts:9172
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1557
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1603
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1627
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1650
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1667
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1673
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1681
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1768
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1769
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1770
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1771
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1772
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1773
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1774
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1775
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1776
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1777
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1778
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1779
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1780
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1781
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1782
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1783
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1784
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1785
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1786
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1789
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1794
-OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1798
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1557 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1603 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1627 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1650 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1667 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1673 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1681 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1768 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1769 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1770 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1771 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1772 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1773 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1774 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1775 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1776 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1777 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1778 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1779 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1780 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1781 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1782 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1783 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1784 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1785 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1786 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1789 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1794 THROW-STATED
+OTHERFN cut server/services/fx5-scanner.ts:707 read server/services/fx5-scanner.ts:1798 THROW-STATED
 OTHERFN cut server/services/fx5-scanner.ts:967 read server/services/fx5-scanner.ts:1557
 OTHERFN cut server/services/fx5-scanner.ts:967 read server/services/fx5-scanner.ts:1603
 OTHERFN cut server/services/fx5-scanner.ts:967 read server/services/fx5-scanner.ts:1627
@@ -646,50 +651,50 @@ OTHERFN cut server/services/fx5-scanner.ts:967 read server/services/fx5-scanner.
 OTHERFN cut server/services/fx5-scanner.ts:967 read server/services/fx5-scanner.ts:1794
 OTHERFN cut server/services/fx5-scanner.ts:967 read server/services/fx5-scanner.ts:1798
 OTHERFN cut server/services/fx5-scanner.ts:967 read server/services/fx5-scanner.ts:1807
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1219
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1262
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1286
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1314
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1319
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1419
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1421
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1425
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1430
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1447
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1481
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1508
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1513
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1535
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1547
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1607
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1649
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1658
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1660
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1785
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1786
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1846
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1878
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1900
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1919
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1923
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1941
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1960
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1966
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1973
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1999
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2014
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2021
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2029
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2033
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2036
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2041
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2083
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2089
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2096
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2119
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2223
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2249
-OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2275
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1219 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1262 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1286 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1314 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1319 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1419 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1421 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1425 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1430 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1447 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1481 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1508 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1513 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1535 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1547 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1607 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1649 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1658 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1660 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1785 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1786 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1846 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1878 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1900 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1919 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1923 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1941 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1960 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1966 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1973 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1999 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2014 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2021 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2029 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2033 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2036 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2041 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2083 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2089 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2096 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2119 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2223 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2249 THROW-STATED
+OTHERFN cut server/services/signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2275 THROW-STATED
 OTHERFN cut server/services/signal-orchestrator.ts:917 read server/services/signal-orchestrator.ts:1155
 OTHERFN cut server/services/signal-orchestrator.ts:984 read server/services/signal-orchestrator.ts:1220
 OTHERFN cut server/services/signal-orchestrator.ts:984 read server/services/signal-orchestrator.ts:1315
@@ -709,11 +714,11 @@ OTHERFN cut signal-orchestrator.ts:2860 read server/services/signal-orchestrator
 OTHERFN cut signal-orchestrator.ts:2860 read server/services/signal-orchestrator.ts:3728
 OTHERFN cut signal-orchestrator.ts:2860 read server/services/signal-orchestrator.ts:3775
 OTHERFN cut signal-orchestrator.ts:2860 read server/services/signal-orchestrator.ts:3790
-OTHERFN cut signal-orchestrator.ts:2889 read server/services/signal-orchestrator.ts:3112
-OTHERFN cut signal-orchestrator.ts:2889 read server/services/signal-orchestrator.ts:3113
-OTHERFN cut signal-orchestrator.ts:2889 read server/services/signal-orchestrator.ts:3114
-OTHERFN cut signal-orchestrator.ts:2889 read server/services/signal-orchestrator.ts:3129
-OTHERFN cut signal-orchestrator.ts:2889 read server/services/signal-orchestrator.ts:3130
+OTHERFN cut signal-orchestrator.ts:2889 read server/services/signal-orchestrator.ts:3112 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:2889 read server/services/signal-orchestrator.ts:3113 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:2889 read server/services/signal-orchestrator.ts:3114 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:2889 read server/services/signal-orchestrator.ts:3129 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:2889 read server/services/signal-orchestrator.ts:3130 THROW-STATED
 OTHERFN cut signal-orchestrator.ts:2944 read server/services/signal-orchestrator.ts:3348
 OTHERFN cut signal-orchestrator.ts:2944 read server/services/signal-orchestrator.ts:3352
 OTHERFN cut signal-orchestrator.ts:2944 read server/services/signal-orchestrator.ts:3635
@@ -764,50 +769,50 @@ OTHERFN cut signal-orchestrator.ts:676 read server/services/signal-orchestrator.
 OTHERFN cut signal-orchestrator.ts:676 read server/services/signal-orchestrator.ts:2223
 OTHERFN cut signal-orchestrator.ts:676 read server/services/signal-orchestrator.ts:2249
 OTHERFN cut signal-orchestrator.ts:676 read server/services/signal-orchestrator.ts:2275
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1219
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1262
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1286
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1314
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1319
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1419
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1421
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1425
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1430
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1447
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1481
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1508
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1513
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1535
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1547
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1607
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1649
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1658
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1660
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1785
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1786
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1846
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1878
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1900
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1919
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1923
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1941
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1960
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1966
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1973
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1999
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2014
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2021
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2029
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2033
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2036
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2041
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2083
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2089
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2096
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2119
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2223
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2249
-OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2275
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1219 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1262 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1286 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1314 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1319 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1419 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1421 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1425 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1430 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1447 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1481 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1508 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1513 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1535 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1547 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1607 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1649 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1658 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1660 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1785 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1786 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1846 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1878 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1900 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1919 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1923 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1941 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1960 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1966 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1973 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:1999 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2014 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2021 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2029 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2033 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2036 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2041 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2083 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2089 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2096 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2119 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2223 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2249 THROW-STATED
+OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2275 THROW-STATED
 --- WARN and NOTE lines
 WARN PATH_CARDS_C01_FILLED.md C2.9#1 server/services/market-context-engine.ts:1332 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/services/signal-orchestrator.ts:3790)'
 WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'

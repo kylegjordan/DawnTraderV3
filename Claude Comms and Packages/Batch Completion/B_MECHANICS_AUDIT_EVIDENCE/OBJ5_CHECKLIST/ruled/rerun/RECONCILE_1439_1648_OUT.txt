@@ -1,0 +1,5 @@
+ 1439  in both
+  130  trial dropped: keyless clause after a converge marker
+   77  trial skipped the row: read loc follows a label (B-row field name), old row regex missed it
+    2  trial dropped: multi-fork key (F1,F2 ...)
+ 1648  path_check per-cell not-reached total
