@@ -1792,3 +1792,44 @@ One run, under KD-265 (Kyle's yes via PM; KD-261/KD-263 limits). Driver `/root/i
 - Nothing installed; no database read; no deploy blocked or crossed. The window's close row is `e9a5123b8`; the finish line to PM is `1585632428553146410`.
 
 **Next:** Langston's readout of this table against the Dec 23 pre-registrations (21:05Z section and its 21:40Z re-pin); then the P10 disposition in this batch's Step 9, and the scratch removal at close (`/root/ic_p10m`, `/root/ic_p10st`, `/root/ic_p10`, `/home/deploy/ic19c_p10sel`).
+
+## Step 9 — P10: the arm B and C receipts lifted, and the install plan for KD-271 (Infra Claude, 2026-12-24 ~14:4xZ)
+
+**KD-271 (PM `1585659522175729675`, Kyle's yes ~14:03Z, ACK `1585659721581330503`):** one install of the reviewed fix on staging plus the state copy taken before it; this batch only; after PM's release-done post and my two release follow-ups, in the slot PM gives then. Nothing below runs or installs before that.
+
+### The arm receipts, lifted before `/root/ic_p10m` is swept (Langston `1585656555779391650`)
+Object: `/root/ic_p10m/receipts/run-{a,b,c}-*.json` on staging, read as root 2026-12-24 ~14:2xZ; launcher `4afebddc…` (its `tool_sha256`). Unit cap for every arm: `memory_max` 536,870,912 B (512 MiB), swap max 0.
+
+| field | arm A (installed) | arm B (installed) | arm C (candidate `store.candidate.py`) |
+|---|---|---|---|
+| result / main | `oom-kill` | `success`, `code=exited/status=0` | `success`, `code=exited/status=0` |
+| marks reached / last | 10 / `pack:enter` | 15 / `stop-before-due` | 15 / `stop-before-due` |
+| `memory.peak` (stop-post) | 536,870,912 | 536,870,912 | 536,870,912 |
+| `memory.events` max / oom / oom_kill | — / — / 1 (slice delta) | 1,420 / 0 / 0 | 3,330 / 0 / 0 |
+| slice `pgmajfault` / `workingset_refault_anon` | — | 8 / 0 | 0 / 0 |
+| samples | — | 17 | 20 |
+| `last_rss_kib` | — | `null` | `null` |
+| `live_moved` / `live_grown` | `[]` / spend journal | `[]` / spend journal | `[]` / spend journal |
+
+**What these do not carry:** no anon, no four-term, and no RSS figure on any arm (`last_rss_kib` is `null` by construction: the launcher read the last row, which is a sample or end row; mark rows carry the RSS). `memory.peak` equals the cap on all three, so it says the cap was reached, not by how much demand exceeded it. **The headroom of C over B is not in these receipts.** The launcher fix for future runs is topic `87c21303c9f55e0e52224c33707fc70704e5975c` (max over mark rows, anon and four-term maxima, absent = `None`); it changes no grade and was not used by this run.
+
+### The install plan (for Langston's review; nothing is built past this text yet)
+**I. What installs.** `token-watch/store.py` becomes exactly the arm C bytes (`store.candidate.py`, sha256 `45c995f9…`, blob `5dda3764`): the `DeadSet` pack consumes the sorted keys into one growing buffer instead of a list plus a join. Plus the measurement in II and the bound in III. **No other installed file changes:** `git diff --stat d9cb93d1d..b0b5c84e2` over every file `install_storage.sh` installs (OPS, PINNED, CORE, TOOLS, `systemd/`, `deploy/`) is empty today, so an install from a sha that adds only these pieces carries nothing else. That has to be re-checked at the install sha, because anything landed on those paths in between would ride along, against KD-271's "this fix only".
+
+**II. Measuring a natural run (Langston `1585662964642349239` items 1–3).**
+- *Today the kill lands on the unit's main process* (`ExecMainCode=2`, `ExecMainStatus=9`, his read 14:00:56→14:01:14Z), so nothing survives to read anything. **Proposed:** `ExecStart` runs a small measuring parent (`token-watch/measured_run.py`, new, in `CORE`) that starts `follow_up.py` as its child, samples the unit's own `memory.stat` every 0.5 s (the replay's cadence) for the four-term running maximum, and after `wait4()` writes one receipt line to the journal: `TW-MEASURE {invocation, child status, ru_maxrss_kib, four_term_max, anon_max, memory.peak, memory.events, samples, longest gap}`. The kernel chooses the largest task in the cgroup, which is the child; the parent stays a few MiB.
+- *`OOMPolicy=stop` stays as it is.* Changing it to `continue` changes how the unit fails and what the `token-watch-failed@` page keys on, so it is not proposed. Under `stop`, systemd stops the unit after the kill, which sends the parent SIGTERM; the parent catches it, finishes `wait4()` (the child is already dead) and writes the line before it exits; `TimeoutStopSec` is 90 s live. **NOT RE-READ, and it is the claim the self-test must prove:** that the parent reaps and writes before the stop completes, and that `Result=oom-kill` is still what systemd records.
+- *A second reader that does not depend on the parent:* `ExecStopPost=` runs a one-shot that logs `memory.peak` and `memory.events` while the unit's cgroup still exists (Langston's candidate, unverified). It cannot give the four-term or the RSS (both need the live process), so it is a cross-check on leg 1 and the peak, not a substitute.
+- *No receipt grades FAILURE* (his item 3): the grader matches exactly one `TW-MEASURE` line to each run's `INVOCATION_ID`; zero lines, two lines, or an unparseable line all grade that run FAILED, never ungraded.
+
+**III. Bound the run (his item 5).** `TimeoutStartUSec=infinity` today. The last measured full runs took 94.9–105.2 min (35 of 35, 12-05→12-07, §"runs back to back" above). Proposed `TimeoutStartSec=4h` (2.3× the longest): a run that becomes slow instead of dead then ends as `Result=timeout`, `OnFailure=` pages, and the timer re-arms.
+
+**IV. The grade, per natural run, `token-watch-followup.service`, cap 512 MiB (his item 4).** All four, coded, each a named leg in the grader's output: (1) `Result` ≠ `oom-kill`; (2) exit 0; (3) four-term sampled maximum < 268,435,456 B (256 MiB, half the follow-up unit's 512 MiB cap); (4) `ru_maxrss_kib` < 262,144. Missing receipt = FAILED. The first three natural runs after the install are graded; it is not fixed until all three pass. (The 384 MiB figure in my 13:26Z post `1585649850173620235` was the summary unit's cap, not this one's: withdrawn.)
+
+**V. Before the first run (KD-271 term 2).** sha256 and size of every file the job writes in its due phase, and a copy of `state/` only, to a root-only scratch folder on staging, old version kept beside the new (`INSTALLED.history` keeps it). **PREVIOUSLY STATED: about 140 MB. NOW: 319,148,556 B (`du -sb /var/lib/token-watch/state` as root, 23 entries, 2026-12-24 ~14:3xZ). REASON: the 140 was not a measurement.** Free space is read at the slot against that size; the copy is deleted at close and the deletion proved.
+
+**VI. Restore (KD-271 term 4).** A failed run reinstalls the previous sha with `install_storage.sh` (live install `d9cb93d1d`, 2026-12-11), which also puts back the unit file. Restoring the study's records is a separate step, PM told first unless records are being damaged. **Open question for Kyle via PM:** a run that exits 0 without a kill but fails leg 3 or 4 is "not fixed"; restoring then would put back a version that is killed every run (~19 s, since 12-15, alert `1ab8d08e`). My recommendation is to restore on legs 1–2 and to report a leg 3–4 failure as not fixed while keeping the new version; it is his term, so he decides.
+
+**VII. Riding along, already owed to the next reviewed install:** `systemctl reset-failed token-watch-failed@token-watch-store-watch.service.service` (stale since 2026-12-01 06:00:09Z, the pager's own mint failing on the alert-file lock; recorded at :1323 above). That is Langston's 14:2xZ observation: same page plumbing, **DISPOSITION: folded into this install.**
+
+**VIII. The self-test, before the install, in PM's slot:** a transient unit on staging, `MemoryMax` small, `OOMPolicy=stop`, the measuring parent running a child that allocates until killed, in a scratch folder with no access to the live store. It must show: the receipt line written with the child's kill status and `ru_maxrss`; `Result=oom-kill`; the `ExecStopPost` line present; and, as a control, a child that exits 0 under the cap giving a passing receipt. Plus the offline tests and mutants for the parent and the grader.
