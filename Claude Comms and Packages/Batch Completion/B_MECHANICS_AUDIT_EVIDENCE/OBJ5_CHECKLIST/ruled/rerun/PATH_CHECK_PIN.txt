@@ -1,5 +1,3 @@
-# path_check.py --pin over the 218 filled cards · every path:line at the pin `8c8b46bf6` · generated 2026-12-24 (condition 3 per Langston 1585608070942425122 + 1585610696329138237)
-
 WARN PATH_CARDS_C01_FILLED.md C2.9#1 server/services/market-context-engine.ts:1332 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/services/signal-orchestrator.ts:3790)'
 WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
 WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A2: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
@@ -234,4 +232,26 @@ WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts
 WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A22: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
 NOTE condition 3: 6 exit verdicts passed by route 'after' (not by the span)
 NOTE condition 3: 14 exit verdicts passed by route 'routed' (not by the span)
+CARRY PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716 · IMF field nullish · server/services/fx5-scanner.ts:769 · lqMin/LQ_MIN/vnMax/diMin · PATH 4 of 23 locs gating · file 168 gating lines · 4 name it · all-carry cell E4: condition 2 is the whole evidence
+CARRY PATH_CARDS_C01_FILLED.md C1.8#1 server/services/active-filter-pool.ts:346 · dbs fields undefined · server/services/active-filter-pool.ts:384 · dbsScore/dbsCategory/dbsSlope · PATH 0 of 4 locs gating · file 61 gating lines · 0 name it · all-carry cell E1: condition 2 is the whole evidence
+NOTE carry C1.8#1 'dbs fields undefined': 0 gating locs on the PATH; condition 2 rests on the file-wide read
+CARRY PATH_CARDS_C01_FILLED.md C1.8#1 server/services/active-filter-pool.ts:346 · DI undefined · server/services/active-filter-pool.ts:388 · DI · PATH 0 of 4 locs gating · file 61 gating lines · 0 name it · all-carry cell E1: condition 2 is the whole evidence
+NOTE carry C1.8#1 'DI undefined': 0 gating locs on the PATH; condition 2 rests on the file-wide read
+CARRY PATH_CARDS_C01_FILLED.md C2.8#2 server/services/signal-orchestrator.ts:2569 · slope undefined · server/services/signal-orchestrator.ts:2570 · dbsSlope · PATH 0 of 3 locs gating · file 365 gating lines · 0 name it
+NOTE carry C2.8#2 'slope undefined': 0 gating locs on the PATH; condition 2 rests on the file-wide read
+CARRY PATH_CARDS_C01_FILLED.md C2.8#3 server/services/signal-orchestrator.ts:2872 · slope undefined · server/services/signal-orchestrator.ts:2873 · dbsSlope · PATH 0 of 4 locs gating · file 365 gating lines · 0 name it
+NOTE carry C2.8#3 'slope undefined': 0 gating locs on the PATH; condition 2 rests on the file-wide read
+CARRY PATH_CARDS_C01_FILLED.md C2.10#1 server/services/signal-orchestrator.ts:2391 · smaLength not supplied · server/services/signal-orchestrator.ts:2391 · smaLength · PATH 0 of 3 locs gating · file 365 gating lines · 0 name it · all-carry cell E11: condition 2 is the whole evidence
+NOTE carry C2.10#1 'smaLength not supplied': 0 gating locs on the PATH; condition 2 rests on the file-wide read
+CARRY PATH_CARDS_C04_FILLED.md C6.7#1 server/services/active-execution-engine.ts:7647 · estimatedValue nullish · server/services/active-execution-engine.ts:7646 · estimatedValue · PATH 7 of 12 locs gating · file 904 gating lines · 1 name it · all-carry cell E33: condition 2 is the whole evidence
+WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:965 · other-object · evidence server/services/fx5-scanner.ts:658
+WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:1298 · downstream-value · evidence server/services/fx5-scanner.ts:1245
+WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:1342 · other-object · evidence server/services/fx5-scanner.ts:1311
+WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:1344 · other-object · evidence server/services/fx5-scanner.ts:1311
+WIDE C6.7#1 · estimatedValue nullish · server/services/active-execution-engine.ts:9270 · log-only · evidence server/services/active-execution-engine.ts:9279
+NOTE carries: 7 (R2: enumerated above); file-wide hits dispositioned by hand: 5
+PRESITE PATH_CARDS_C01_FILLED.md C2.8#1 server/services/market-context-engine.ts:1381 · PS [propagatedDbs absent] · guard server/services/market-context-engine.ts:1299 · exit server/services/market-context-engine.ts:1300 · INFERRED (guard depth 6 deeper than site depth 4)
+PRESITE PATH_CARDS_C06_FILLED.md C10.3#2 server/services/active-execution-engine.ts:6140 · PS [snapshot null; bids empty] · guard server/services/active-execution-engine.ts:6094 · exit server/services/active-execution-engine.ts:6102 via server/services/execution/order-placer.ts:146 · INFERRED (predicate names none of ['_closeSnap', 'bids', 'rawExitFill']; guard depth 6 deeper than site depth 4; the refusal is implemented in the callee server/services/execution/order-placer.ts:146)
+PRESITE PATH_CARDS_C06_FILLED.md C10.3#3 server/services/active-execution-engine.ts:6146 · PS [snapshot null; bids empty] · guard server/services/active-execution-engine.ts:6094 · exit server/services/active-execution-engine.ts:6102 via server/services/execution/order-placer.ts:146 · INFERRED (predicate names none of ['_closeSnap', 'bids', 'rawExitFill']; the guard block is left at :6108 before the site; the refusal is implemented in the callee server/services/execution/order-placer.ts:146)
+NOTE pre-site cells: 3, VERIFIED 0, INFERRED 3 (R3: INFERRED is not stamped verified)
 cards 218 · exits 1666 · failures 0

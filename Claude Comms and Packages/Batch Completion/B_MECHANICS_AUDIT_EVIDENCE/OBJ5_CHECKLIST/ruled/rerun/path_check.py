@@ -355,6 +355,13 @@ def unlisted(card, name):
 
 
 SHAPE_CELL = re.compile(r'^(E\d+)\s*\(([^)]*)\)\s*\[([^\]]*)\](?:\s*\{([^}]*)\})?$')
+# Langston 1585641377415561257 R3 form (b): a shape that leaves BEFORE the site keeps its cell, with exit class
+# pre-site and three fields. PRE-SITE (PS<n>) [member · condition; ...] {guard: <loc> `<predicate verbatim>` ·
+# exit: <loc> <throw|return>[ via <callee loc>] · entails: <one line>}
+PRE_CELL = re.compile(r'^PRE-SITE\s*\((PS\d*)\)\s*\[([^\]]*)\]\s*\{guard:\s*(\S+:\d+)\s+`([^`]+)`\s*·\s*'
+                      r'exit:\s*(\S+:\d+)\s+(throw|return)(?:\s+via\s+(\S+:\d+))?\s*·\s*entails:\s*([^}]+)\}$')
+PRESITE = []
+JS_WORDS = {'or', 'and', 'not', 'this', 'null', 'undefined', 'true', 'false', 'length', 'typeof', 'new', 'return', 'throw'}
 
 
 CARRIES = []
@@ -419,6 +426,70 @@ def carry(card, name, member, loc, field, errs):
     CARRIES.append((name, member, loc, field, [], len(pd), len(phits) + len(whits), len(pg), len(fg)))
 
 
+def _ind(line):
+    return len(line) - len(line.lstrip())
+
+
+def presite(card, name, label, members_txt, guard, pred, exit_loc, verb, via, entails, prop_tokens, errs):
+    """R3 (Langston 1585641377415561257). FAILS: the guard line does not resolve to one pin file in the site's file or its
+    statement does not contain the predicate text verbatim; the exit line is not a throw/return of the stated verb; the
+    callee line (when given) is not a throw/return; guard or exit is not textually before the site. Textual precedence
+    is necessary, not sufficient, so the cell is stamped VERIFIED only when (i) the predicate names the member's own
+    property (an identifier from the member's guard text in the members list) and (ii) the guard sits at the site's
+    block depth or shallower, with no line between them at a depth below the guard's (its block was not left) and no
+    block-opening line between them at a depth below the site's (no intervening branch). Anything else is INFERRED,
+    which is not a failure: the entails line then carries the link, and it is not stamped verified."""
+    site = name.split(' ')[2]
+    sfile, sline = site.rsplit(':', 1)[0], int(site.rsplit(':', 1)[1])
+
+    def full(loc):
+        f = loc.rsplit(':', 1)[0]
+        return sfile + ':' + loc.rsplit(':', 1)[1] if (sfile == f or sfile.endswith('/' + f)) else loc
+    g, x = full(guard), full(exit_loc)
+    norm_ws = lambda t: re.sub(r'\s+', ' ', t).strip()
+    if source(g)[1] is None or g.rsplit(':', 1)[0] != sfile or norm_ws(pred) not in norm_ws(stmt_at(g)):
+        errs.append(f'{name}: PRE-SITE {label} guard {g} is not in the site file at the pin or its statement does not '
+                    f'contain the predicate verbatim ({pred!r}) (R3 field 1)')
+        return
+    if source(x)[1] is None or x.rsplit(':', 1)[0] != sfile or not stmt_at(x).lstrip().startswith(verb):
+        errs.append(f'{name}: PRE-SITE {label} exit {x} is not a {verb} in the site file at the pin (R3 field 2)')
+        return
+    if via is not None and not re.match(r'\s*(return|throw)\b', stmt_at(via) or ''):
+        errs.append(f'{name}: PRE-SITE {label} callee line {via} is not a return or throw at the pin (R3 field 2)')
+        return
+    gl, xl = int(g.rsplit(':', 1)[1]), int(x.rsplit(':', 1)[1])
+    if not gl <= xl < sline:
+        errs.append(f'{name}: PRE-SITE {label} guard {gl} and exit {xl} are not before the site {sline} in that order')
+        return
+    if not entails.strip():
+        errs.append(f'{name}: PRE-SITE {label} entails is empty (R3 field 3)')
+        return
+    src = source(g)[1]
+    why = []
+    word = lambda t: re.search(r'(?<![\w$])' + re.escape(t) + r'(?![\w$])', STRIP_LIT.sub(' ', pred))
+    named = sorted(t for t in prop_tokens if word(t))
+    if not named:
+        why.append(f'predicate names none of {sorted(prop_tokens)}')
+    gi, si = _ind(src[gl - 1]), _ind(src[sline - 1])
+    if gi > si:
+        why.append(f'guard depth {gi} deeper than site depth {si}')
+    else:
+        for k in range(gl, sline - 1):
+            t = src[k].split('//')[0]
+            if not t.strip() or t.lstrip().startswith(('*', '/*')):
+                continue
+            if _ind(t) < gi:
+                why.append(f'the guard block is left at :{k + 1} before the site')
+                break
+            if _ind(t) < si and _ind(t) > gi - 1 and (t.rstrip().endswith('{') or re.match(r'\s*(\}\s*)?(else|case|catch)\b', t)) \
+                    and k + 1 != gl:
+                why.append(f'intervening branch at :{k + 1}')
+                break
+    if via is not None:
+        why.append(f'the refusal is implemented in the callee {via}')
+    PRESITE.append((name, label, members_txt, g, x, via, 'INFERRED' if why else 'VERIFIED', '; '.join(why) or named))
+
+
 def shape_exits(card, name, exits, reads, errs):
     """Condition 1 (Langston 1585597293019529228; form approved 1585602804150575227 with three amendments).
     SHAPE-EXITS: E<k> (F<n>[,F<m>]) [member · condition; member · condition] | ... · members: <name> (<loc> <guard>), ...
@@ -426,7 +497,9 @@ def shape_exits(card, name, exits, reads, errs):
     Checks: every cell names an exit on the card's table (an exit not in the table is UNLISTED and refused); every
     member is stated with the code line that distinguishes it (amendment 1: members come from the guard, not the
     prose); the members named in the cells equal the members list; total is yes; and with two or more cells, every
-    read carries one clause per cell, by fork label, or names where the shapes converge (amendment 3)."""
+    read carries one clause per cell, by fork label, or names where the shapes converge (amendment 3). A cell
+    `PRE-SITE (PS<n>) [..] {guard: .. · exit: .. · entails: ..}` holds a shape that leaves before the site; presite()
+    checks it (R3) and its fork label for amendment 3 is PS<n>."""
     line = next((l[len('SHAPE-EXITS: '):] for l in card if l.startswith('SHAPE-EXITS: ')), None)
     if line is None:
         return None
@@ -438,7 +511,21 @@ def shape_exits(card, name, exits, reads, errs):
     mem_txt, total = rest.rsplit(' · total: ', 1)
     ids = {e for e, _, _, _ in exits}
     cells, named, cell_members = [], set(), []
+    pre = []
     for c in [x.strip() for x in cells_txt.split(' | ')]:
+        pm = PRE_CELL.match(c)
+        if pm:
+            label, body = pm.group(1), pm.group(2)
+            bm = {ent.split(' · ', 1)[0].strip() for ent in [x.strip() for x in body.split(';') if x.strip()]}
+            named |= bm
+            cell_members.append(('pre-site', bm))
+            cells.append(('pre-site', [label]))
+            pre.append(pm.groups())
+            continue
+        if c.startswith('PRE-SITE'):
+            errs.append(f'{name}: SHAPE-EXITS cell {c[:60]!r} is not "PRE-SITE (PS<n>) [..] {{guard: <loc> `<predicate>` · '
+                        f'exit: <loc> <throw|return>[ via <loc>] · entails: <line>}}" (R3)')
+            continue
         m = SHAPE_CELL.match(c)
         if not m:
             errs.append(f'{name}: SHAPE-EXITS cell {c[:50]!r} is not "E<k> (F..) [member · condition; ...]"')
@@ -474,6 +561,14 @@ def shape_exits(card, name, exits, reads, errs):
             if not guard_ok(gl, mm.group(1)):
                 errs.append(f'{name}: SHAPE-EXITS member {mm.group(1).strip()!r} cites {gl}, which is not a guard line '
                             f'at the pin (no single file, no code line, or nothing that diverts or defaults)')
+    for label, body, guard, pred, exit_loc, verb, via, entails in pre:
+        bm = [ent.split(' · ', 1)[0].strip() for ent in [x.strip() for x in body.split(';') if x.strip()]]
+        toks = set()
+        for mname in bm:
+            gtxt = re.sub(r'^\S+:\d+\s*', '', members.get(mname, ''))
+            toks |= set(re.findall(r'[A-Za-z_$][\w$]*', gtxt)) - JS_WORDS
+        if PIN:
+            presite(card, name, label, '; '.join(bm), guard, pred, exit_loc, verb, via, entails, toks, errs)
     for e, body_members in cell_members:
         if body_members and body_members <= carried:
             for c in CARRIES:
@@ -490,6 +585,11 @@ def shape_exits(card, name, exits, reads, errs):
             if cells_r[0].startswith('unaffected') or re.search(r'converge[sd]? at \S+:\d+|converge[sd]? at :\d+', txt):
                 continue
             missing = [fs for fs in labels if not any(re.search(r'\b' + re.escape(f) + r'\b', txt) for f in fs)]
+            for e2, fs in cells:
+                if e2 == 'pre-site':
+                    pc = re.search(r'\b' + re.escape(fs[0]) + r':\s*([^·\]]*)', txt)
+                    if pc and not pc.group(1).strip().startswith('not reached'):
+                        errs.append(f'{name} {r}: clause for pre-site cell {fs[0]} does not say "not reached" (R3)')
             if missing:
                 errs.append(f'{name} {r}: {len(cells)} shape cells and this read has no clause for '
                             f'{["/".join(fs) for fs in missing]} and names no convergence (amendment 3)')
@@ -652,6 +752,10 @@ def main():
     for w in WIDE:
         print(f'WIDE {w[0]} · {w[1]} · {w[2]} · {w[3]} · evidence {w[4]}')
     print(f'NOTE carries: {len(CARRIES)} (R2: enumerated above); file-wide hits dispositioned by hand: {len(WIDE)}')
+    for p in PRESITE:
+        print(f'PRESITE {p[0]} · {p[1]} [{p[2]}] · guard {p[3]} · exit {p[4]}{" via " + p[5] if p[5] else ""} · {p[6]} ({p[7]})')
+    print(f'NOTE pre-site cells: {len(PRESITE)}, VERIFIED {sum(p[6] == "VERIFIED" for p in PRESITE)}, '
+          f'INFERRED {sum(p[6] == "INFERRED" for p in PRESITE)} (R3: INFERRED is not stamped verified)')
     print(f'cards {ncards} · exits {nexits} · failures {len(errs)}')
     sys.exit(1 if errs else 0)
 

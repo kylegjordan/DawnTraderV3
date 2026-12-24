@@ -29,6 +29,20 @@ For each card:
    - **`ARM:`**, **`SINK:`**, **`R6:`** in the brief's form, with the draw-1 form rules. `unaffected` goes with `ARM: none: <why>` and `SINK: n/a (arm none) · R6: n/a (arm none)`, and only with them.
    - For a **B** row (this-field use outside the function), follow the field: what the site writes to it when the input is absent, then what this use reads.
 
+## Step 2b — the SHAPE-EXITS line (condition 1; amendments 1-3; R2 carries; R3 pre-site)
+*(Added 2026-12-24. Until now the line's rules lived only in `path_check.py` and Langston's rulings: `1585597293019529228` condition 1, `1585602804150575227` the form and amendments 1-3, `1585639065028399186` R2, `1585644929391267973` the file-wide carry read, `1585641377415561257` R3.)*
+
+A card in the shape scope (`SHAPE_SCOPE.tsv`) carries one line:
+`SHAPE-EXITS: <cell> | <cell> | ... · members: <name> (<loc> <guard text>), ... · total: yes`
+
+- **A cell** is `E<k> (F<n>[,F<m>]) [member · condition; member · condition]`: the members whose shape takes exit E<k>, by the fork(s) named. E<k> must be in the card's exit table (an exit not in the table is UNLISTED and refused).
+- **A pre-site cell** (R3) is for a shape that leaves BEFORE the site, so no exit on the card can hold it:
+  `PRE-SITE (PS<n>) [member · condition; ...] {guard: <loc> `<predicate, verbatim>` · exit: <loc> <throw|return>[ via <callee loc>] · entails: <one line>}`.
+  The check FAILS when the guard is not in the site's file, or its statement does not contain the predicate verbatim; when the exit line is not a throw or return of the stated verb; when the callee line is not a return or throw; or when the guard and the exit are not before the site in that order. Textual order is necessary, not sufficient (line order is not path dominance), so the cell is printed `VERIFIED` only when the predicate names the member's own property (an identifier from that member's guard text in the members list) **and** the guard sits at the site's block depth or shallower, its block is not left before the site, and no block opens between them at a depth below the site's. Anything else prints `INFERRED`: not a failure, but not stamped verified, and the `entails` line carries the link. A read's clause for a pre-site cell says `not reached`.
+- **Members** come from the guard, not the prose (amendment 1): each names the code line that distinguishes it, and that line must be a guard at the pin. A member no line distinguishes is written `carry <loc> <field>` (R2) and fails if any gating line on the card's PATH names the field; a gating line elsewhere in the site's file that names it needs a hand disposition in `CARRY_WIDE.tsv` (other-object, downstream-value or log-only, with an evidence line). Every carry and every disposition is printed.
+- The members named in the cells must equal the members list, and `total` must be `yes`.
+- **Per-cell clauses (amendment 3).** With two or more cells, every read carries one clause per cell, by fork label (`PS` for a pre-site cell), inside its ARRIVES field as `[per-cell: F1: ... · F2: ... · PS: not reached: ...]`, or names where the shapes converge (`converges at <loc>`). The check at this ref exempts a read whose ARRIVES is `unaffected`; Langston ruled that exemption out (`1585660563525206130` R1) and it is removed in the next change, here, in the docstring and in the code together.
+
 ## Step 3 — the mechanical check (`r5_check.py`), conditions R5-a and R5-b
 The script refuses a card unless:
 - no blank is left;
