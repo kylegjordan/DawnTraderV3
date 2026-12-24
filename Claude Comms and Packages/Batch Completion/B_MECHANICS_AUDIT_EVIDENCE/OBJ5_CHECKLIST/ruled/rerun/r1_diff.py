@@ -1,6 +1,7 @@
 """OBJ-5 R1 re-run, step 4: lay each R1 item's re-run answer beside its fill answer and list every difference.
 
-Usage: python -I r1_diff.py <OBJ5_CHECKLIST dir> <pin checkout> [--partial]
+Usage: python -I r1_diff.py <OBJ5_CHECKLIST dir> <pin checkout> [R1|R2] [--partial] [--out <file>]
+The class argument (default R1) picks the R1_* or R2_* inputs and the fill class; --out writes the diff elsewhere than <CLS>_DIFF.md.
 
 Re-run answer per item: its per-item read (R1_PERITEM_P*_FILLED.md, when the item was sent there) or else
 its handler's row in R1_HANDLERS_FILLED.md. Fill answer: the item's line in ruled/fill/C0x_FILLED.md, found by
@@ -41,6 +42,7 @@ def r6kinds(r6):
 def main():
     root, pin = Path(sys.argv[1]), Path(sys.argv[2])
     partial = '--partial' in sys.argv
+    CLS = next((a for a in sys.argv[3:] if a in ('R1', 'R2')), 'R1')
     rr = root / 'ruled' / 'rerun'
     fncache = {}
 
@@ -87,7 +89,7 @@ def main():
         return m.groups() if m else None
 
     hand, cur = {}, None
-    for line in (rr / 'R1_HANDLERS_FILLED.md').read_text(encoding='utf-8').split('\n'):
+    for line in (rr / f'{CLS}_HANDLERS_FILLED.md').read_text(encoding='utf-8').split('\n'):
         if line.startswith('## '):
             cur = line[3:].strip()
             hand[cur] = {}
@@ -95,7 +97,7 @@ def main():
             k, v = line.split(':', 1)
             hand[cur][k] = v.strip()
     per = {}
-    for f in sorted(rr.glob('R1_PERITEM_P*_FILLED.md')):
+    for f in sorted(rr.glob(f'{CLS}_PERITEM_P*_FILLED.md')):
         key = None
         for line in f.read_text(encoding='utf-8').split('\n'):
             m = re.match(r'^### (C0\d) (.+) · item (\d+)$', line)
@@ -105,7 +107,7 @@ def main():
                 per[key] = line
                 key = None
     sent = set()
-    for f in sorted(rr.glob('R1_PERITEM_P*.md')):
+    for f in sorted(rr.glob(f'{CLS}_PERITEM_P*.md')):
         if f.name.endswith('_FILLED.md'):
             continue
         for line in f.read_text(encoding='utf-8').split('\n'):
@@ -127,12 +129,12 @@ def main():
             if line.startswith('**'):
                 cls = None
                 continue
-            if cls == 'R1' and line.startswith('  - ') and not line.startswith('  - enumerated:'):
+            if cls == CLS and line.startswith('  - ') and not line.startswith('  - enumerated:'):
                 n += 1
                 fill[(ch, anc, n)] = line
-    items = list(csv.DictReader(open(rr / 'R1_ITEMS.tsv', encoding='utf-8'), delimiter='\t'))
+    items = list(csv.DictReader(open(rr / f'{CLS}_ITEMS.tsv', encoding='utf-8'), delimiter='\t'))
     callee_ans, cur = {}, None
-    for line in (rr / 'R1_CALLEES_FILLED.md').read_text(encoding='utf-8').split('\n'):
+    for line in (rr / f'{CLS}_CALLEES_FILLED.md').read_text(encoding='utf-8').split('\n'):
         if line.startswith('## '):
             cur = line[3:].strip()
         elif cur and line.startswith('REACHES THE CALL:'):
@@ -201,7 +203,7 @@ def main():
         Path(sys.argv[sys.argv.index('--units-json') + 1]).write_text(json.dumps(dump, indent=1), encoding='utf-8')
         print('dumped', len(dump))
         return
-    head = (f'# R1 re-run vs fill · {len(items) - skipped} compared · {ndiff} differ (letter {counts["letter"]}, '
+    head = (f'# {CLS} re-run vs fill · {len(items) - skipped} compared · {ndiff} differ (letter {counts["letter"]}, '
             f'first sink {counts["sink"]}, R6 {counts["r6"]})' + (f' · {skipped} per-item answers not yet read' if skipped else '')
             + '\nEach difference is a lead, confirmed at the pin before any fill line changes.\n')
     summ = ['\n## Groups: one handler, one re-run source, one difference signature (confirm once per group, at the pin)\n']
@@ -217,7 +219,8 @@ def main():
     for (k, u), ks in sorted(units.items(), key=lambda kv: (kv[0][0], -len(kv[1]))):
         ulines.append(f'- [{k}] {u} · {len(ks)} items · confirmed: ___\n')
     summ = ulines + summ
-    (rr / 'R1_DIFF.md').write_text(head + ''.join(summ) + '\n## Items\n' + ''.join(out), encoding='utf-8', newline='\n')
+    outp = Path(sys.argv[sys.argv.index('--out') + 1]) if '--out' in sys.argv else rr / f'{CLS}_DIFF.md'
+    outp.write_text(head + ''.join(summ) + '\n## Items\n' + ''.join(out), encoding='utf-8', newline='\n')
     print(head.split('\n')[0])
 
 
