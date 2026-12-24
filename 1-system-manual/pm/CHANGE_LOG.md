@@ -1586,3 +1586,6 @@
 | 2026-12-24T10:45Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | KD-264 checker cleanup fix | 1-system-manual/pm/archive/plan/2026-12.md (de3f09619) |
 | 2026-12-24T10:45Z | decision | KD-264: fix the governance checker's cut-off cleanup first; leftover files decided later | KD-264 | - |
 | 2026-12-24T10:45Z | plan | Row 1j2 B-CHECKER-REPACK-KILL added for CC-INFRA, master plan item 7b | KD-264 | - |
+| 2026-12-24T11:02Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | KD-266 and KD-267 open ANALYST items 3 and 7 | 1-system-manual/pm/archive/plan/2026-12.md (1afec4608) |
+| 2026-12-24T11:02Z | decision | KD-265..268: P10 today, scan stalls investigation, SEC filings for 124c, first release Dec 25 | KD-265..268 | - |
+| 2026-12-24T11:02Z | plan | ANALYST items 3 and 7 opened (KD-266, KD-267) | KD-266, KD-267 | - |
