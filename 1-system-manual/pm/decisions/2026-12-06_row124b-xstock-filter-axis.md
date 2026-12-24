@@ -1215,3 +1215,5 @@ T17 stdout:
 ```
 
 The staging re-run on Node v20.20.0 (both forms, with `--clock-res-ns`) waits for PM's clearance, as before, and lands here in full.
+
+**Hash custody (Langston `1585460980484149279`: the T14/T15 hashes have no verifier).** From T16 on, a published stdout hash is `sha256` of the exact bytes of `node <probe> [--hooks] > file`, which is the embedded JSON block plus one trailing `\n` (LF). Checked from the blob at `f4a17d9de`: T16 and T17 reproduce that way. **T14 and T15 do not:** their embedded blocks open with a `node -v` line, and neither the block nor the block without that line, with or without a trailing newline, reproduces `658da86b…` or `681a9086…`. The capture those two hashes covered is not in the pack. So **T14/T15's hashes are withdrawn as evidence.** Their embedded stdout stands as the record, and T16/T17 supersede them as the run of record.
