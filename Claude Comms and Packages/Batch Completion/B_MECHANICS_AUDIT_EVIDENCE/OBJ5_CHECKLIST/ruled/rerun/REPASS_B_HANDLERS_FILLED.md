@@ -30,7 +30,7 @@ Cannot see: which of the 23 items can actually reject at run time
 ## boundary checkExitConditions @ server/services/active-execution-engine.ts:4966
 items: 13
 LANDS: T → R3 | P: the per-position catch in checkOpenPositions logs and the loop goes on to the next position (server/services/active-execution-engine.ts:4722-4723)
-SINK: decision server/services/active-execution-engine.ts:3440 (next position's outageHits gate), or server/services/active-execution-engine.ts:4744 (residual test) when it was the last position
+SINK: decision server/services/active-execution-engine.ts:3440 (next position's outageHits gate), or, when it was the last position, contained (terminates at server/services/active-execution-engine.ts:4745: console.error, the :4744 residual test gates only that log)
 R6: log (server/services/active-execution-engine.ts:4723)
 EXCEPTION: E2 server/services/active-execution-engine.ts:5330 · E2 server/services/active-execution-engine.ts:5444 (updateActiveOpenPosition durable writes before later awaited calls)
 R4 out-of-function: the exit-evaluation partition counters tested at server/services/active-execution-engine.ts:4743-4746 can be left unbalanced by a throw inside the evaluation
@@ -192,7 +192,7 @@ Cannot see: nothing
 ## catch server/services/active-execution-engine.ts:4722
 items: 16
 LANDS: P: logs and the loop continues with the next position (server/services/active-execution-engine.ts:4722-4723)
-SINK: decision server/services/active-execution-engine.ts:3440 (next position), or server/services/active-execution-engine.ts:4744 when it was the last position
+SINK: decision server/services/active-execution-engine.ts:3440 (next position), or, when it was the last position, contained (terminates at server/services/active-execution-engine.ts:4745: console.error, the :4744 residual test gates only that log)
 R6: log (server/services/active-execution-engine.ts:4723)
 EXCEPTION: E2 server/services/active-execution-engine.ts:5330 (durable writes from checkExitConditions and the close can precede the throwing call)
 R4 out-of-function: the exit-evaluation partition test at server/services/active-execution-engine.ts:4743-4746 can flag the unbalanced counts

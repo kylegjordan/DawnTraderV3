@@ -16,6 +16,9 @@ Per card, refuses (exit 1, every failure printed) unless:
     cell), `not reached`, or `unaffected`; every form but `unaffected` cites the path:line that sets it, and
     that line is on the PATH, is the site, or is a taken exit (the form is derived from the card);
   - `unaffected` if and only if `ARM: none:`, and `ARM: none:` carries `SINK: n/a (arm none) · R6: n/a (arm none)`;
+  - every fork named in any SHAPE-EXITS cell gets a clause in every read that answers the cells (a shared-fork
+    cell is otherwise answered through a fork it shares: Langston 1585686392963596370 overlap; chosen over a
+    composite-key rule, which would ask for 70 restated segments where each fork is already answered).
   - with --pin: a `SINK: log (<path:line>)` cites a line whose text holds a console call (Langston 1585683906525528136
     R3 rider 1: the log sink kind is declared, and checked so it cannot become a catch-all).
   - a `hole` never carries `ARM: none:` (W14's shape). A `hole` lettered other than P is listed as a WARN for
@@ -636,6 +639,11 @@ def shape_exits(card, name, exits, reads, errs):
                     pc = re.search(r'\b' + re.escape(fs[0]) + r':\s*([^·\]]*)', txt)
                     if pc and not pc.group(1).strip().startswith('not reached'):
                         errs.append(f'{name} {r}: clause for pre-site cell {fs[0]} does not say "not reached" (R3)')
+            if not missing:
+                allf = sorted({f for fs in labels for f in fs if not fs[0] == 'pre-site'})
+                unnamed = [f for f in allf if not re.search(r'\b' + re.escape(f) + r'\b', txt)]
+                if unnamed:
+                    errs.append(f'{name} {r}: fork(s) {unnamed} of a shape cell get no clause in this read, though every cell has one (overlap: a cell answered only through a fork it shares)')
             if missing:
                 errs.append(f'{name} {r}: {len(cells)} shape cells and this read has no clause for '
                             f'{["/".join(fs) for fs in missing]} and names no convergence (amendment 3)')
