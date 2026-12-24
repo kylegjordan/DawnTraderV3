@@ -1580,3 +1580,6 @@
 | 2026-12-23T21:19Z | plan | INFRA next offline item: B-CONVERSATION-INDEX Step 2 (row 5b, return point cleared by 5h1); row 1m closed, delivered by row 1w1 | KD-88, KD-102, KD-229; Langston 1585403411329712180 | - |
 | 2026-12-23T21:19Z | batch-close | Row 108 (#515) closed, no work; dropped from NEW's queue | Langston 1585404769973833800; 3802f7aaa | - |
 | 2026-12-23T21:52Z | plan | B-ENTRY-GATE increment E (stale-ask re-price in RTB refresh) added; NEW Step 2 offline after 107 Step 3, before 107a | Langston 1585413437242998846; KD-125; slot-check 20261223T215128Z_CC-B | - |
+| 2026-12-24T00:23Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | slot-check 20261224T002127Z_CC-C | 1-system-manual/pm/archive/plan/2026-12.md (f0d7921dd) |
+| 2026-12-24T00:23Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | slot-check 20261224T002127Z_CC-C | 1-system-manual/pm/archive/plan/2026-12.md (f0d7921dd) |
+| 2026-12-24T00:23Z | plan | Row 107a B-FEE-BASIS-STAMP moved from NEW to ANALYST at Step 2, offline wait-fill while row 124b waits | ANALYST 1585451961677906033; KD-215; slot-check 20261224T002127Z_CC-C | - |
