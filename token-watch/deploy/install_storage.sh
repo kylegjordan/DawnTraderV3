@@ -73,7 +73,7 @@ swap_in() {   # $1 = the staged file, $2 = the live target
 g fetch -q origin migration/aws-supabase
 g merge-base --is-ancestor "$SHA" origin/migration/aws-supabase || fail "$SHA is not on origin/migration/aws-supabase"
 
-OPS="ops/alert_mint.py ops/birthcap_mint.py ops/cold_offbox.py ops/feed_watch.py ops/store_watch.py ops/unit_failed.py"
+OPS="ops/alert_mint.py ops/birthcap_mint.py ops/cold_offbox.py ops/feed_watch.py ops/followup_cursor_guard.py ops/store_watch.py ops/unit_failed.py"
 PINNED="config.py liveness.py provenance.py store.py tier.py"
 # P12 (B-TOKEN-WATCH-FOLLOWUP-MEMORY): the plan row named summary.py + budget.py; promote.py (P2b-2 F-f, streamed
 # read) and obs_fold.py (P7, new; summary imports it) are imported by follow_up/summary too, so all five are installed
@@ -81,8 +81,7 @@ PINNED="config.py liveness.py provenance.py store.py tier.py"
 # B-TOKEN-WATCH-BIRTH-CAP: birthcap.py (new) and providers.py (its vendor calls go through the one egress). providers.py
 # was last placed by hand on 2026-09-02 and equals its blob at 953ce3af5, so the box-edit guard passes it.
 # B-TOKEN-WATCH-FOLLOWUP-MEMORY P10 (KD-271): measured_run.py is the follow-up unit's ExecStart (it runs follow_up.py
-# as its child) and measure_stoppost.py its privileged ExecStopPost. measured_run imports no token-watch module;
-# measure_stoppost imports ops/alert_mint for its cursor-lost page (import check below).
+# as its child) and measure_stoppost.py its privileged ExecStopPost. Neither imports a token-watch module.
 CORE="follow_up.py summary.py budget.py promote.py obs_fold.py providers.py birthcap.py measured_run.py measure_stoppost.py"
 # B-TOKEN-WATCH-FOLLOWUP-MEMORY added four of these six tools (its docstrings tell the operator to run them from
 # /opt/token-watch/tools)
@@ -265,10 +264,10 @@ for f in $ALL; do python3 -m py_compile "$stage/$f" || fail "$f does not compile
 #    unit's WorkingDirectory adds nothing. python3 -c run from ops/ puts exactly ops/ first, so it fails if that line goes.
 ( cd "$stage/ops" && env -u PYTHONPATH TOKEN_WATCH_ROOT="$stage/importcheck" python3 -c "import birthcap_mint" ) \
   || fail "ops/birthcap_mint.py does not import the way its unit runs it (from ops/, tree root not on the path)"
-# measure_stoppost.py is run by the unit as a SCRIPT from the tree root, and adds ops/ to its own path for alert_mint.
-#    Import it standing exactly there, with no ops/ supplied from outside, so the check fails if its own insert goes.
-( cd "$stage" && env -u PYTHONPATH TOKEN_WATCH_ROOT="$stage/importcheck" python3 -c "import measure_stoppost" ) \
-  || fail "measure_stoppost.py does not import the way its unit runs it (ops/alert_mint must come from its own path line)"
+# B-TOKEN-WATCH-FOLLOWUP-MEMORY P10: ops/followup_cursor_guard.py, the follow-up unit's second ExecStopPost, is run the
+#    same way (a script from ops/, alert_mint a sibling), so it is checked the same way.
+( cd -- "$stage/ops" && env -u PYTHONPATH TOKEN_WATCH_ROOT="$stage/importcheck" python3 -c "import followup_cursor_guard" ) \
+  || fail "ops/followup_cursor_guard.py does not import the way its unit runs it (from ops/, tree root not on the path)"
 # ── 3. install ──────────────────────────────────────────────────────────────
 install -d -o root -g root -m 0755 "$DEST/ops" "$DEST/tools"
 for f in $ALL; do swap_in "$stage/$f" "$DEST/$f"; done

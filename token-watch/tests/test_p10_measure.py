@@ -21,6 +21,8 @@ sys.path.insert(0, PKG)
 sys.path.insert(0, os.path.join(PKG, "tools"))
 import measured_run as mr          # noqa: E402
 import measure_stoppost as sp      # noqa: E402
+sys.path.insert(0, os.path.join(PKG, "ops"))
+import followup_cursor_guard as fg  # noqa: E402
 import p10_r3_grade as gr          # noqa: E402
 
 NL = chr(10)
@@ -497,22 +499,17 @@ try:
           rec["invocation"] is None and rec["receipt"] is None, rec)
     out = []
     mirror = os.path.join(d, "mirror")
-    _mints = []
-    rc = sp.main(env=dict(env), emit=out.append, mirror=mirror, cg_finder=lambda: cg, uid_of=lambda: uid,
-                 mint=lambda **k: _mints.append(k) or True)
+    rc = sp.main(env=dict(env), emit=out.append, mirror=mirror, cg_finder=lambda: cg, uid_of=lambda: uid)
     files = os.listdir(mirror) if os.path.isdir(mirror) else []
-    check("B12 main writes ONE mirror record, the record line THEN the cursor line, and exits 0", rc == 0
-          and len(files) == 1 and len(out) == 2 and out[0].startswith(sp.TAG + " ")
-          and out[1].startswith(sp.TAG + "-CURSOR ") and files[0].endswith("-%s.json" % INV)
-          and _mints == [], (rc, files, out, _mints))
-    rc = sp.main(env={}, emit=out.append, mirror=os.path.join(d, "nope", "\0bad"), cg_finder=lambda: 1 / 0,
-                 mint=lambda **k: _mints.append(k) or True)
+    check("B12 main writes ONE mirror record and ONE journal line, and exits 0", rc == 0 and len(files) == 1
+          and len(out) == 1 and out[0].startswith(sp.TAG + " ") and files[0].endswith("-%s.json" % INV), (rc, files, out))
+    rc = sp.main(env={}, emit=out.append, mirror=os.path.join(d, "nope", "\0bad"), cg_finder=lambda: 1 / 0)
     check("B13 every fault is recorded and it still exits 0 (the unit is never failed by its reader)", rc == 0
-          and "mirror" in out[-2] and _mints == [], out[-2][:300])
+          and "mirror" in out[-1], out[-1][:300])
 finally:
     shutil.rmtree(d, ignore_errors=True)
 
-print(NL + "=== F. THE CURSOR-LOST ARM: three states, a stop that is read back, a page that names which (ruling B)")
+print(NL + "=== F. THE CURSOR-LOST GUARD (ops/followup_cursor_guard.py): three states, a stop that is read back, a page that names which (ruling B)")
 
 
 def _sprec(cb="2026-12-25T10", inv=INV, rc_inv=None, oc_inv=None, oc="default", rc="default", key=True):
@@ -523,14 +520,14 @@ def _sprec(cb="2026-12-25T10", inv=INV, rc_inv=None, oc_inv=None, oc="default", 
     return {"invocation": inv, "receipt": r if rc == "default" else rc, "faults": ["receipt: absent"] if rc is None else []}
 
 
-check("F1 POSITIVE CONTROL: receipt + outcome + JSON null cursor is LOST", sp.cursor_state(_sprec(cb=None))[0] == "lost")
-check("F2 a bucket is PRESENT", sp.cursor_state(_sprec()) == ("present", "2026-12-25T10"))
+check("F1 POSITIVE CONTROL: receipt + outcome + JSON null cursor is LOST", fg.cursor_state(_sprec(cb=None))[0] == "lost")
+check("F2 a bucket is PRESENT", fg.cursor_state(_sprec()) == ("present", "2026-12-25T10"))
 for _lab, _r in (("no receipt", _sprec(rc=None)), ("receipt invocation mismatch", _sprec(cb=None, rc_inv=INV2)),
                  ("no outcome", _sprec(oc=None)), ("outcome invocation mismatch", _sprec(cb=None, oc_inv=INV2)),
                  ("no cursor_before key", _sprec(key=False)), ("a non-bucket string", _sprec(cb="yesterday")),
                  ("a number", _sprec(cb=0)), ("no invocation id", dict(_sprec(cb=None), invocation=None))):
-    check("F3 %s is CANNOT-TELL, never lost" % _lab, sp.cursor_state(_r)[0] == "cannot-tell", sp.cursor_state(_r))
-check("F3b a missing receipt names the stop-post's own fault", "receipt: absent" in sp.cursor_state(_sprec(rc=None))[1])
+    check("F3 %s is CANNOT-TELL, never lost" % _lab, fg.cursor_state(_r)[0] == "cannot-tell", fg.cursor_state(_r))
+check("F3b a missing receipt names the stop-post's own fault", "receipt: absent" in fg.cursor_state(_sprec(rc=None))[1])
 
 
 class _R:
@@ -551,58 +548,58 @@ class _Fake:
         return a
 
 
-_real_sp_subprocess = sp.subprocess
+_real_fg_subprocess = fg.subprocess
 _ok = "LoadState=loaded\nActiveState=inactive\n"
 try:
     _f = _Fake([_R(0), _R(0, _ok)])
-    sp.subprocess = _f
-    _c, _d = sp.stop_timer(sleep=lambda s: None)
+    fg.subprocess = _f
+    _c, _d = fg.stop_timer(sleep=lambda s: None)
     check("F4 POSITIVE CONTROL: --no-block stop, then a read-back of loaded+inactive, is CONFIRMED", _c is True
-          and _f.calls == [["systemctl", "--no-block", "stop", sp.TIMER],
-                           ["systemctl", "show", "--property=LoadState,ActiveState", sp.TIMER]], (_c, _d, _f.calls))
+          and _f.calls == [["systemctl", "--no-block", "stop", fg.TIMER],
+                           ["systemctl", "show", "--property=LoadState,ActiveState", fg.TIMER]], (_c, _d, _f.calls))
     _f = _Fake([_R(0)] + [_R(0, "LoadState=not-found\nActiveState=inactive\n")] * 3)
-    sp.subprocess = _f
-    _c, _d = sp.stop_timer(sleep=lambda s: None, tries=3)
+    fg.subprocess = _f
+    _c, _d = fg.stop_timer(sleep=lambda s: None, tries=3)
     check("F5 a unit that does not exist reads inactive at exit 0 -- and is NOT a confirmed stop", _c is False
           and len(_f.calls) == 4, (_c, _d))
     _f = _Fake([_R(0)] + [_R(0, "LoadState=loaded\nActiveState=active\n")] * 3)
-    sp.subprocess = _f
+    fg.subprocess = _f
     _naps = []
-    _c, _d = sp.stop_timer(sleep=_naps.append, tries=3, pause=0.25)
+    _c, _d = fg.stop_timer(sleep=_naps.append, tries=3, pause=0.25)
     check("F6 a timer still active after the tries is NOT confirmed, and the read-back paused between tries",
           _c is False and _naps == [0.25] * 3, (_c, _d, _naps))
     _f = _Fake([_R(5, err="Failed to stop")])
-    sp.subprocess = _f
-    _c, _d = sp.stop_timer(sleep=lambda s: None)
+    fg.subprocess = _f
+    _c, _d = fg.stop_timer(sleep=lambda s: None)
     check("F7 a failed systemctl stop is NOT confirmed and is not read back as if it worked",
           _c is False and "exited 5" in _d and len(_f.calls) == 1, (_c, _d))
     _f = _Fake([OSError("no systemctl")])
-    sp.subprocess = _f
-    _c, _d = sp.stop_timer(sleep=lambda s: None)
+    fg.subprocess = _f
+    _c, _d = fg.stop_timer(sleep=lambda s: None)
     check("F8 a stop that cannot run is NOT confirmed", _c is False and "could not run" in _d, _d)
     _f = _Fake([_R(0), _R(1, _ok), _R(0, _ok)])
-    sp.subprocess = _f
-    _c, _d = sp.stop_timer(sleep=lambda s: None, tries=3)
+    fg.subprocess = _f
+    _c, _d = fg.stop_timer(sleep=lambda s: None, tries=3)
     check("F9 a read-back that exits non-zero does not count even with the right text; the next one does",
           _c is True and len(_f.calls) == 3, (_c, _f.calls))
-    _src = open(os.path.join(PKG, "measure_stoppost.py"), encoding="utf-8").read()
+    _src = open(os.path.join(PKG, "ops", "followup_cursor_guard.py"), encoding="utf-8").read()
     check("F10 the literal timer name in both argvs is TIMER (the fence needs literals; this keeps them one name)",
-          _src.count('"%s"' % sp.TIMER) == 3, _src.count('"%s"' % sp.TIMER))
+          _src.count('"%s"' % fg.TIMER) == 3, _src.count('"%s"' % fg.TIMER))
 
     _mints = []
     _f = _Fake([_R(0), _R(0, _ok)])
-    sp.subprocess = _f
-    _did = sp.act(_sprec(cb=None), {"SERVICE_RESULT": "success"}, mint=lambda **k: _mints.append(k) or True,
+    fg.subprocess = _f
+    _did = fg.act(_sprec(cb=None), {"SERVICE_RESULT": "success"}, mint=lambda **k: _mints.append(k) or True,
                   sleep=lambda s: None)
     check("F11 LOST: the timer is stopped and confirmed, and ONE critical page carries the repair steps",
           _did["state"] == "lost" and _did["timer_stopped"] is True and _did["paged"] is True and len(_mints) == 1
-          and _mints[0]["severity"] == "critical" and _mints[0]["dedupe_key"] == sp.LOST_KEY
+          and _mints[0]["severity"] == "critical" and _mints[0]["dedupe_key"] == fg.LOST_KEY
           and "CONFIRMED" in _mints[0]["body"] and "tell PM BEFORE the write" in _mints[0]["body"]
           and "per re-read hour" in _mints[0]["body"] and "NOT DURABLE" in _mints[0]["body"]
           and "next reboot" in _mints[0]["body"], (_did, _mints))
     _mints = []
-    sp.subprocess = _Fake([_R(5, err="nope")])
-    _did = sp.act(_sprec(cb=None), {"SERVICE_RESULT": "exit-code"}, mint=lambda **k: _mints.append(k) or True,
+    fg.subprocess = _Fake([_R(5, err="nope")])
+    _did = fg.act(_sprec(cb=None), {"SERVICE_RESULT": "exit-code"}, mint=lambda **k: _mints.append(k) or True,
                   sleep=lambda s: None)
     check("F12 LOST with an unconfirmed stop still pages, and says to stop it by hand",
           _did["timer_stopped"] is False and len(_mints) == 1 and "NOT CONFIRMED" in _mints[0]["body"]
@@ -610,26 +607,80 @@ try:
     for _res, _want in (("success", 1), ("exit-code", 1), ("oom-kill", 0), ("timeout", 0), (None, 0)):
         _mints = []
         _f = _Fake([])
-        sp.subprocess = _f
-        _did = sp.act(_sprec(rc=None), {"SERVICE_RESULT": _res}, mint=lambda **k: _mints.append(k) or True,
+        fg.subprocess = _f
+        _did = fg.act(_sprec(rc=None), {"SERVICE_RESULT": _res}, mint=lambda **k: _mints.append(k) or True,
                       sleep=lambda s: None)
         check("F13 CANNOT-TELL on result %s: the timer is NEVER touched; only a healthy result (success or the"
               " catch-up exit-code) pages (%d)"
               % (_res, _want), _did["state"] == "cannot-tell" and _f.calls == [] and len(_mints) == _want
-              and all(m["severity"] == "warning" and m["dedupe_key"] == sp.UNREAD_KEY
+              and all(m["severity"] == "warning" and m["dedupe_key"] == fg.UNREAD_KEY
                       and "does NOT apply" in m["body"] for m in _mints), (_did, _mints))
     _mints = []
     _f = _Fake([])
-    sp.subprocess = _f
-    _did = sp.act(_sprec(), {"SERVICE_RESULT": "success"}, mint=lambda **k: _mints.append(k) or True)
+    fg.subprocess = _f
+    _did = fg.act(_sprec(), {"SERVICE_RESULT": "success"}, mint=lambda **k: _mints.append(k) or True)
     check("F14 PRESENT: nothing is stopped and nothing pages", _did["state"] == "present" and _f.calls == []
           and _mints == [], _did)
-    sp.subprocess = _Fake([_R(0), _R(0, _ok)])
-    _did = sp.act(_sprec(cb=None), {}, mint=lambda **k: 1 / 0, sleep=lambda s: None)
+    fg.subprocess = _Fake([_R(0), _R(0, _ok)])
+    _did = fg.act(_sprec(cb=None), {}, mint=lambda **k: 1 / 0, sleep=lambda s: None)
     check("F15 a page that raises is recorded as a fault, never raised", "fault" in _did, _did)
 finally:
-    sp.subprocess = _real_sp_subprocess
-check("F16 the real subprocess module is restored", sp.subprocess is subprocess)
+    fg.subprocess = _real_fg_subprocess
+check("F16 the real subprocess module is restored", fg.subprocess is subprocess)
+
+
+# the guard's own entry: it reads only the record measure_stoppost mirrored for this invocation
+check("F17 the guard reads the same review folder measure_stoppost mirrors to", fg.MIRROR == sp.MIRROR)
+_unit = open(os.path.join(PKG, "systemd", "token-watch-followup.service"), encoding="utf-8").read().splitlines()
+_posts = [ln for ln in _unit if ln.startswith("ExecStopPost=")]
+check("F18 the unit runs the stop-post FIRST and the guard SECOND, both as root and never as a failure (-+)",
+      _posts == ["ExecStopPost=-+/usr/bin/python3 /opt/token-watch/measure_stoppost.py",
+                 "ExecStopPost=-+/usr/bin/python3 /opt/token-watch/ops/followup_cursor_guard.py"], _posts)
+d = tempfile.mkdtemp(prefix="tw-p10cg-")
+try:
+    _m = os.path.join(d, "mirror")
+    _w = iter([1000.0, 2000.0, 3000.0, 4000.0])
+    sp.write_mirror(dict(_sprec(), invocation=INV), _m, wall=lambda: next(_w))          # older: cursor present
+    sp.write_mirror(dict(_sprec(cb=None), invocation=INV), _m, wall=lambda: next(_w))   # newest: cursor lost
+    sp.write_mirror(dict(_sprec(inv=INV2)), _m, wall=lambda: next(_w))                 # another run
+    try:
+        fg.subprocess = _Fake([_R(0), _R(0, _ok)])
+        _lines, _mints = [], []
+        _rc = fg.main(env={"INVOCATION_ID": INV, "SERVICE_RESULT": "success"}, emit=_lines.append, mirror=_m,
+                      mint=lambda **k: _mints.append(k) or True, sleep=lambda s: None)
+        _did = json.loads(_lines[0].split(" ", 1)[1]) if _lines else {}
+        check("F19 END TO END: the guard reads the NEWEST record measure_stoppost.write_mirror left for this run, finds"
+              " the cursor lost, stops the timer and pages once; exit 0", _rc == 0 and len(_lines) == 1
+              and _lines[0].startswith(fg.TAG + " ") and _did.get("state") == "lost" and _did.get("timer_stopped") is True
+              and len(_mints) == 1 and _did.get("record", "").endswith("-%s.json" % INV), (_rc, _lines, _mints))
+        for _lab, _env, _want in (("no record for this run", {"INVOCATION_ID": "f" * 32}, "mirrored no record"),
+                                  ("a bad INVOCATION_ID", {"INVOCATION_ID": "../x"}, "no valid INVOCATION_ID"),
+                                  ("an unlistable folder", {"INVOCATION_ID": INV}, "cannot be listed")):
+            fg.subprocess = _Fake([])
+            _lines, _mints = [], []
+            _mm = os.path.join(d, "absent") if _lab == "an unlistable folder" else _m
+            fg.main(env=dict(_env, SERVICE_RESULT="exit-code"), emit=_lines.append, mirror=_mm,
+                    mint=lambda **k: _mints.append(k) or True, sleep=lambda s: None)
+            _did = json.loads(_lines[0].split(" ", 1)[1])
+            check("F20 %s is CANNOT-TELL naming why; the timer is untouched; a healthy result pages a warning" % _lab,
+                  _did["state"] == "cannot-tell" and _want in _did["reason"] + _did["record"] and fg.subprocess.calls == []
+                  and len(_mints) == 1 and _mints[0]["severity"] == "warning", (_did, _mints))
+        with open(os.path.join(_m, "99999999T000000Z-%s.json" % INV), "w") as fh:
+            fh.write(" " * (fg.RECORD_MAX + 1))
+        _r, _why = fg.load_record(INV, _m)
+        check("F21 a record over the size cap is refused, not parsed", _r is None and "over" in _why, _why)
+        os.remove(os.path.join(_m, "99999999T000000Z-%s.json" % INV))
+        with open(os.path.join(_m, "99999999T000000Z-%s.json" % INV), "w") as fh:
+            json.dump(dict(_sprec(cb=None), invocation=INV2), fh)
+        _r, _why = fg.load_record(INV, _m)
+        check("F22 a record whose body names another invocation is refused", _r is None and "does not name" in _why, _why)
+        _lines = []
+        fg.main(env={"INVOCATION_ID": INV}, emit=_lines.append, mirror=_m, mint=lambda **k: 1 / 0)
+        check("F23 a fault anywhere is one journal line and exit 0, never raised", len(_lines) == 1, _lines)
+    finally:
+        fg.subprocess = _real_fg_subprocess
+finally:
+    shutil.rmtree(d, ignore_errors=True)
 
 print(NL + "=== C. THE MEASURING PARENT: same child, exit passed through, receipt after any ending (F-2)")
 if not LINUX:

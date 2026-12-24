@@ -17,10 +17,13 @@ ExecStart=/usr/bin/python3 /opt/token-watch/measured_run.py
 # Runs as root (+) in this unit's cgroup after EVERY run, killed or not, and never fails the unit (-): systemd's own
 # verdict, memory.peak/events, the tombstone size, and the parent's receipt, mirrored to the review folder (F-1/F-4).
 ExecStopPost=-+/usr/bin/python3 /opt/token-watch/measure_stoppost.py
+# The cursor-lost guard (Langston ruling B) runs SECOND, as root, from ops/ (it pages through ops/alert_mint, which no
+# collector module may import -- the #1269 shape). It reads only the record the line above mirrored. "-": never a failure.
+ExecStopPost=-+/usr/bin/python3 /opt/token-watch/ops/followup_cursor_guard.py
 # A run that becomes slow instead of dead ends as Result=timeout and pages (was infinity). Full runs measured
 # 94.9-105.2 min (35 of 35, 2026-12-05..07); 4h is 2.3x the longest. Guarded by install_storage.sh like MemoryMax.
 TimeoutStartSec=4h
-# The stop-post can page (its cursor-lost arm, Langston ruling B) through the alert command, whose own limit is 120 s
+# The cursor-lost guard can page through the alert command, whose own limit is 120 s
 # (ops/alert_mint.py); ExecStopPost= runs under TimeoutStopSec=, which defaults to 90 s and would cut that page off.
 TimeoutStopSec=5min
 CPUQuota=40%
