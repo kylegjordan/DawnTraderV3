@@ -72,6 +72,7 @@
     { "path": "server/tests/unit/b-disk-file-tiering.test.ts", "type": "test_fixture", "reason": "script-source fixture" },
     { "path": "server/tests/unit/b-xstock-paper-reset-routes.test.ts", "type": "test_fixture", "reason": "#961 signed reset and restore fixtures use a private schema on the isolated test database" },
     { "path": "server/tests/unit/b-xstock-snapshot-retention.test.ts", "type": "test_fixture", "reason": "isolated database test" },
+    { "path": "server/tests/integration/b-xstock-snapshot-upsert-collision-db.test.ts", "type": "test_fixture", "reason": "#707 snapshot writer collision test; one pg Client on the isolated localhost test database, every case rolled back" },
     { "path": "vitest.config.ts", "type": "test_fixture", "reason": "sets an isolated localhost test URL for test processes" }
   ]
 }
