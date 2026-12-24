@@ -93,7 +93,7 @@ Cannot see: E1 status of the other callees (no step-2 rows); which of the 118 it
 ## boundary refreshTECConfigForClass @ server/services/trailing-exit-controller.ts:419
 items: 1
 LANDS: T → R3 | P: background refresh .catch increments tecRefreshFailCount and logs; stale cache stays (server/services/trailing-exit-controller.ts:316-330, call at server/services/trailing-exit-controller.ts:314) | P: primeOneAssetClass retries a transient error (server/services/trailing-exit-controller.ts:1471-1483) | T: non-transient or exhausted is rethrown (server/services/trailing-exit-controller.ts:1475-1478) | R: primeTECConfig records ready:false and pushes a failure, then throws the aggregate (server/services/trailing-exit-controller.ts:1548-1558, server/services/trailing-exit-controller.ts:1561-1570); server/index.ts:355-358 exits the process [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: background: contained (terminates at server/services/trailing-exit-controller.ts:323: dropped; nothing awaits the raced promise: server/services/trailing-exit-controller.ts:296 tests .has() only, :333 deletes, :636 clears; R4: repeated failure leaves lastSuccessAt unwritten (written only at server/services/trailing-exit-controller.ts:490), so the staleness ceiling at server/services/trailing-exit-controller.ts:355 later fails the consult closed at server/services/trailing-exit-controller.ts:357-362, an absent write and not the catch's contents) [Langston 1585518742085963777] · boot: decision server/services/trailing-exit-controller.ts:1561 (failures.length), then process.exit at server/index.ts:358
+SINK: background: contained (terminates at server/services/trailing-exit-controller.ts:323: dropped; nothing awaits the raced promise: server/services/trailing-exit-controller.ts:296 tests .has() only, :333 deletes, :636 clears; R4: repeated failure leaves lastSuccessAt unwritten (written only at server/services/trailing-exit-controller.ts:490), so, for a class that has succeeded at least once (the lastSuccess > 0 guard), the staleness ceiling predicate at server/services/trailing-exit-controller.ts:354 later fails the consult closed at server/services/trailing-exit-controller.ts:357-362; a never-primed class is never refreshed (server/services/trailing-exit-controller.ts:294) and fails closed at [TEC_CACHE_MISS_FATAL] instead; an absent write and not the catch's contents) [Langston 1585518742085963777, cites per 1585522800947626026] · boot: decision server/services/trailing-exit-controller.ts:1561 (failures.length), then process.exit at server/index.ts:358
 R6: log (server/services/trailing-exit-controller.ts:323, carrying the fail count; server/services/trailing-exit-controller.ts:1479, server/services/trailing-exit-controller.ts:1569, server/index.ts:356-357)
 EXCEPTION: E3 server/services/trailing-exit-controller.ts:1474 (retry depends on isTransientError)
 R4 out-of-function: tecConfigCache/ExpiresAt are not updated; resolveTECConfig fails closed once older than CONFIG_MAX_STALENESS_MS
@@ -154,7 +154,7 @@ Cannot see: which item of the 49 throws after which write
 ## catch server/asset_classes/xstock_spot/scanner.ts:716
 items: 8
 LANDS: P: depth map stays empty, so every pair carries the -1 no-depth marker; cycle continues (server/asset_classes/xstock_spot/scanner.ts:716-721)
-SINK: decision server/asset_classes/xstock_spot/scanner.ts:729 (friction samples recorded with -1 depth)
+SINK: contained (terminates at server/asset_classes/xstock_spot/scanner.ts:720: the depth map stays empty or partial, so the -1 sentinel; R4: the failure is conflated with the non-error outcome, whose producers are server/asset_classes/xstock_spot/scanner.ts:701-706 (no row for a symbol) and server/asset_classes/xstock_spot/scanner.ts:712-713 (no usable depth, stored as -1); rule 24 outcome 2, by design, not a finding) [class N: identical to a non-error outcome at its first reader, so contained; Langston 1585522800947626026; CC-A at the pin]
 R6: log (server/asset_classes/xstock_spot/scanner.ts:720)
 EXCEPTION: no
 
@@ -297,7 +297,7 @@ Cannot see: nothing
 ## catch server/services/active-execution-engine.ts:7488
 items: 5
 LANDS: P: logs; finally releases the latch and may re-run (server/services/active-execution-engine.ts:7488-7499) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: decision server/services/active-execution-engine.ts:7492 (admittingRun === this.paperEntryRun)
+SINK: contained (terminates at server/services/active-execution-engine.ts:7489: only logs; the run and the latch are untouched; R4: the failure is conflated with the non-error outcome, whose producers are normal completion after server/services/active-execution-engine.ts:7487 and the early returns server/services/active-execution-engine.ts:7068, server/services/active-execution-engine.ts:7105, server/services/active-execution-engine.ts:7115; rule 24 outcome 2, by design, not a finding) [class N: identical to a non-error outcome at its first reader, so contained; Langston 1585522800947626026; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:7489)
 EXCEPTION: E2 server/services/active-execution-engine.ts:7437 (durable promotion rows and parks happen per candidate before later awaited calls)
 R4 out-of-function: settlePromotionGlobalStreaks (server/services/active-execution-engine.ts:7486) and the summary line are skipped
@@ -306,7 +306,7 @@ Cannot see: which of the 5 items throws after which write
 ## catch server/services/active-execution-engine.ts:7755
 items: 14
 LANDS: P: the rejection log row is missing; logs and returns the same GUARDRAIL_BLOCK refusal (server/services/active-execution-engine.ts:7755-7764)
-SINK: decision server/services/active-execution-engine.ts:7422
+SINK: contained (terminates at the catch at server/services/active-execution-engine.ts:7755: only logs; the same outcome is returned as when the write succeeds; R4: the failure is conflated with the non-error outcome, whose producers are the successful write, then the same return; rule 24 outcome 2, by design, not a finding) [class N: identical to a non-error outcome at its first reader, so contained; Langston 1585522800947626026; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:7756)
 EXCEPTION: no
 
@@ -322,21 +322,21 @@ Cannot see: nothing
 ## catch server/services/active-execution-engine.ts:8454
 items: 7
 LANDS: P: the reject-archive record is missing; logs and returns the same ENTRY_GEOMETRY refusal (server/services/active-execution-engine.ts:8454-8458)
-SINK: decision server/services/active-execution-engine.ts:7422
+SINK: contained (terminates at the catch at server/services/active-execution-engine.ts:8454: only logs; the same outcome is returned as when the write succeeds; R4: the failure is conflated with the non-error outcome, whose producers are the successful write, then the same return; rule 24 outcome 2, by design, not a finding) [class N: identical to a non-error outcome at its first reader, so contained; Langston 1585522800947626026; CC-A at the pin]
 R6: log + counter (server/services/active-execution-engine.ts:8456, server/services/active-execution-engine.ts:8445)
 EXCEPTION: no
 
 ## catch server/services/active-execution-engine.ts:8475
 items: 7
 LANDS: P: the reject-archive record is missing; logs and returns the same ENTRY_WINDOW refusal (server/services/active-execution-engine.ts:8475-8478)
-SINK: decision server/services/active-execution-engine.ts:7422
+SINK: contained (terminates at the catch at server/services/active-execution-engine.ts:8475: only logs; the same outcome is returned as when the write succeeds; R4: the failure is conflated with the non-error outcome, whose producers are the successful write, then the same return; rule 24 outcome 2, by design, not a finding) [class N: identical to a non-error outcome at its first reader, so contained; Langston 1585522800947626026; CC-A at the pin]
 R6: log + counter (server/services/active-execution-engine.ts:8476, server/services/active-execution-engine.ts:8466)
 EXCEPTION: no
 
 ## catch server/services/active-execution-engine.ts:8559
 items: 7
 LANDS: P: the reject-archive record is missing; warns, then records open-failed and returns DUP_POSITION (server/services/active-execution-engine.ts:8559-8563)
-SINK: decision server/services/active-execution-engine.ts:7422
+SINK: contained (terminates at the catch at server/services/active-execution-engine.ts:8559: only logs; the same outcome is returned as when the write succeeds; R4: the failure is conflated with the non-error outcome, whose producers are the successful write, then the same return; rule 24 outcome 2, by design, not a finding) [class N: identical to a non-error outcome at its first reader, so contained; Langston 1585522800947626026; CC-A at the pin]
 R6: log + counter (server/services/active-execution-engine.ts:8560, server/services/active-execution-engine.ts:8562)
 EXCEPTION: no
 
@@ -368,7 +368,7 @@ Cannot see: nothing
 ## catch server/services/active-execution-engine.ts:9365
 items: 2
 LANDS: P: warns; strategyMode and modeOverlay keep their interim values (a throw in getModeOverlayForClass would leave strategyMode set and the overlay null) (server/services/active-execution-engine.ts:9365-9367) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: decision server/services/active-execution-engine.ts:9393 (AMR execution-entry gate); the posture value itself first reaches the stop/target multipliers at server/services/active-execution-engine.ts:9425 and then decision server/services/active-execution-engine.ts:7700
+SINK: throw before the overlay read: contained (terminates at server/services/active-execution-engine.ts:9366: strategyMode and modeOverlay keep the no-posture values; R4: the failure is conflated with the non-error outcome, whose producers are server/services/active-execution-engine.ts:9360 (getActiveModeForClass returns null); rule 24 outcome 2, by design, not a finding) · throw inside getModeOverlayForClass after strategyMode is set (server/services/active-execution-engine.ts:9361-9362): decision server/services/active-execution-engine.ts:9412 (a posture with a null overlay, which no success path produces; stamped at server/services/active-execution-engine.ts:9442) [class N: identical to a non-error outcome at its first reader, so contained; Langston 1585522800947626026; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:9366)
 EXCEPTION: no
 R4 out-of-function: recordModeExecutionForClass at server/services/active-execution-engine.ts:9500 counts the interim or partial strategyMode
@@ -420,14 +420,14 @@ Cannot see: nothing
 ## catch server/services/fx5-scanner.ts:917
 items: 2
 LANDS: P: the symbol gets no entry in the OHLC map; loop continues silently (server/services/fx5-scanner.ts:917-919)
-SINK: decision server/services/fx5-scanner.ts:1043
+SINK: contained (terminates at server/services/fx5-scanner.ts:917-919: no OHLC entry for the symbol; R4: the failure is conflated with the non-error outcome, whose producers are server/services/fx5-scanner.ts:892 (skipped for missing metrics) and server/services/fx5-scanner.ts:896 (OHLC absent or under 10 bars); rule 24 outcome 2, by design, not a finding) [class N: identical to a non-error outcome at its first reader, so contained; Langston 1585522800947626026; CC-A at the pin]
 R6: log (server/services/fx5-scanner.ts:921, count only)
 EXCEPTION: no
 
 ## catch server/services/fx5-scanner.ts:956
 items: 2
 LANDS: P: the pattern-only symbol gets no entry in the OHLC map; loop continues silently (server/services/fx5-scanner.ts:956-958)
-SINK: decision server/services/fx5-scanner.ts:1190
+SINK: contained (terminates at server/services/fx5-scanner.ts:956-958: no OHLC entry; R4: the failure is conflated with the non-error outcome, whose producers are server/services/fx5-scanner.ts:936 (OHLC absent or under 10 bars); rule 24 outcome 2, by design, not a finding) [class N: identical to a non-error outcome at its first reader, so contained; Langston 1585522800947626026; CC-A at the pin]
 R6: log (server/services/fx5-scanner.ts:960, count only)
 EXCEPTION: no
 
@@ -441,7 +441,7 @@ EXCEPTION: no
 ## catch server/services/signal-orchestrator.ts:1424
 items: 16
 LANDS: P: the lane throw writes nothing; _exploAdmit stays at its null initialiser (server/services/signal-orchestrator.ts:1407; it is written only on d.admit at :1418), and the consumer's presence test !_exploAdmit at :1429 takes the reject branch that !sqeResult.passed already entailed before the try (server/services/signal-orchestrator.ts:1408, :1424-1429)
-SINK: decision server/services/signal-orchestrator.ts:1429
+SINK: contained (terminates at server/services/signal-orchestrator.ts:1425: _exploAdmit stays at its initial null (so:1407); R4: the failure is conflated with the non-error outcome, whose producers are server/services/signal-orchestrator.ts:1408 (not paper), server/services/signal-orchestrator.ts:1411 (not NetEV-only), server/services/signal-orchestrator.ts:1420-1421 (the lane declines); rule 24 outcome 2, by design, not a finding) [class N: identical to a non-error outcome at its first reader, so contained; Langston 1585522800947626026; CC-A at the pin]
 R6: log (server/services/signal-orchestrator.ts:1425 the lane-error warn; server/services/signal-orchestrator.ts:1430 the ordinary SQE reject line)
 EXCEPTION: no
 RE-READ: 2026-12-24 by CC-A at the pin, row re-written whole (not patched), on Langston 1585447378729701519 Q1-C: both the fill (S) and the first re-run row (R) lettered this wrong.
@@ -476,7 +476,7 @@ Cannot see: whether ohlcCache.getOHLCData can reject for every failure mode
 ## catch server/services/signal-orchestrator.ts:2222
 items: 1
 LANDS: P: the admitted signal-eval archive record is missing; warns and continues (server/services/signal-orchestrator.ts:2222-2227)
-SINK: decision server/services/signal-orchestrator.ts:2296 (sized signal returned)
+SINK: contained (terminates at server/services/signal-orchestrator.ts:2222-2226: only logs; the sized signal is built afterwards; R4: the failure is conflated with the non-error outcome, whose producers are a successful archive enqueue; rule 24 outcome 2, by design, not a finding) [class N: identical to a non-error outcome at its first reader, so contained; Langston 1585522800947626026; CC-A at the pin]
 R6: log (server/services/signal-orchestrator.ts:2223)
 EXCEPTION: no
 
@@ -519,7 +519,7 @@ Cannot see: which of the 48 items fall before the first queued signal
 ## catch server/services/signal-orchestrator.ts:3351
 items: 2
 LANDS: P: logs; patternSignals keeps the 1H patterns, the same as when the cascade finds nothing (server/services/signal-orchestrator.ts:3351-3352) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: decision server/services/signal-orchestrator.ts:3380 (patternSignals filtered by expected pattern)
+SINK: contained (terminates at server/services/signal-orchestrator.ts:3351: patternSignals keeps the 1H set; R4: the failure is conflated with the non-error outcome, whose producers are server/services/signal-orchestrator.ts:3347 false (the cascade finds nothing) and server/services/signal-orchestrator.ts:3323 (cascade disabled); rule 24 outcome 2, by design, not a finding) [class N: identical to a non-error outcome at its first reader, so contained; Langston 1585522800947626026; CC-A at the pin]
 R6: log (server/services/signal-orchestrator.ts:3352)
 EXCEPTION: no
 R4 out-of-function: patternSignals is read again at server/services/signal-orchestrator.ts:3408 and server/services/signal-orchestrator.ts:3668
