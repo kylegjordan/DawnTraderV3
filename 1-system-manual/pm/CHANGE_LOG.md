@@ -1583,3 +1583,6 @@
 | 2026-12-24T00:23Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | slot-check 20261224T002127Z_CC-C | 1-system-manual/pm/archive/plan/2026-12.md (f0d7921dd) |
 | 2026-12-24T00:23Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | slot-check 20261224T002127Z_CC-C | 1-system-manual/pm/archive/plan/2026-12.md (f0d7921dd) |
 | 2026-12-24T00:23Z | plan | Row 107a B-FEE-BASIS-STAMP moved from NEW to ANALYST at Step 2, offline wait-fill while row 124b waits | ANALYST 1585451961677906033; KD-215; slot-check 20261224T002127Z_CC-C | - |
+| 2026-12-24T10:45Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | KD-264 checker cleanup fix | 1-system-manual/pm/archive/plan/2026-12.md (de3f09619) |
+| 2026-12-24T10:45Z | decision | KD-264: fix the governance checker's cut-off cleanup first; leftover files decided later | KD-264 | - |
+| 2026-12-24T10:45Z | plan | Row 1j2 B-CHECKER-REPACK-KILL added for CC-INFRA, master plan item 7b | KD-264 | - |
