@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""P10 install mutants (KD-271): the measuring parent, the stop-post reader, the R3 grader. Run from anywhere:
+    python3 token-watch/tests/mutate_p10_measure.py
+It mutates a SCRATCH COPY of token-watch/ in a temp directory, never the checkout.
+exit 0 = every mutant killed (its test file exits non-zero WITH a FAIL line). NOT-APPLIED counts as a failure.
+Mutants marked LINUX are killed only where the test's Linux sections run (CI, staging); elsewhere they are reported
+as SKIPPED-OFF-LINUX and do not count either way, so a laptop run proves only the portable half."""
+import os, shutil, subprocess, sys, tempfile
+
+PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRATCH = tempfile.mkdtemp(prefix="tw-mut-p10m-", dir=os.path.expanduser("~"))
+WORK = os.path.join(SCRATCH, "token-watch")
+shutil.copytree(PKG, WORK, ignore=shutil.ignore_patterns("__pycache__"))
+os.chdir(WORK)
+
+NL = chr(10)
+T = "tests/test_p10_measure.py"
+LINUX = sys.platform.startswith("linux")
+
+MUTANTS = [
+    # the grader (portable)
+    ("grader: leg 1 ignores a memory kill", "tools/p10_r3_grade.py", 'g["legs"][1] = sp.get("service_result") != "oom-kill"',
+     'g["legs"][1] = True', False),
+    ("grader: leg 2 ignores the exit status", "tools/p10_r3_grade.py", 'sp.get("exit_code") == "exited" and sp.get("exit_status") == "0"',
+     'sp.get("exit_code") == "exited"', False),
+    ("grader: leg 2 ignores the child's exit", "tools/p10_r3_grade.py", 'leg2 = leg2 and child.get("how") == "exited" and child.get("code") == 0',
+     'leg2 = leg2', False),
+    ("grader: leg 3 is <=", "tools/p10_r3_grade.py", 'g["legs"][3] = four < LEG3_BYTES', 'g["legs"][3] = four <= LEG3_BYTES', False),
+    ("grader: leg 4 is <=", "tools/p10_r3_grade.py", 'g["legs"][4] = rss < LEG4_KIB', 'g["legs"][4] = rss <= LEG4_KIB', False),
+    ("grader: no receipt reaches the restore (F-1)", "tools/p10_r3_grade.py",
+     'g["why"].append("no parent receipt (%s)"', 'g["outcome"] = "LIVENESS-FAILED"; g["why"].append("no parent receipt (%s)"', False),
+    ("grader: no stop-post record PASSES", "tools/p10_r3_grade.py", 'g["outcome"], g["why"] = "NO-RECEIPT", ["no stop-post record',
+     'g["outcome"], g["why"] = "PASS", ["no stop-post record', False),
+    ("grader: duplicates are graded", "tools/p10_r3_grade.py", "    if len(recs) > 1:", "    if False:", False),
+    ("grader: a mismatched invocation is graded", "tools/p10_r3_grade.py", '    if rc.get("invocation") != inv:', '    if False:', False),
+    ("grader: thin sampling is graded", "tools/p10_r3_grade.py", "    if samples < MIN_SAMPLES:", "    if False:", False),
+    ("grader: a long gap is graded", "tools/p10_r3_grade.py", "    if gap is None or gap > MAX_GAP_S:", "    if gap is None:", False),
+    ("grader: NO-RECEIPT counts toward the verdict", "tools/p10_r3_grade.py", 'COUNTED = ("PASS", "BOUND-BREACHED", "LIVENESS-FAILED")',
+     'COUNTED = ("PASS", "BOUND-BREACHED", "LIVENESS-FAILED", "NO-RECEIPT")', False),
+    ("grader: the verdict reads all runs, not the first three", "tools/p10_r3_grade.py", "for i, g in enumerate(counted[:deciding], 1):",
+     "for i, g in enumerate(counted, 1):", False),
+    ("grader: journal keeps other units", "tools/p10_r3_grade.py", 'if e.get("_SYSTEMD_UNIT") != unit and e.get("UNIT") != unit:',
+     'if False:', False),
+    ("grader: journal runs with no record are dropped", "tools/p10_r3_grade.py",
+     "grades = [grade_run(inv, mirror.get(inv, [])) for inv in invocations]",
+     "grades = [grade_run(inv, mirror.get(inv, [])) for inv in invocations if inv in mirror]", False),
+    # the stop-post reader
+    ("stoppost: invocation not validated", "measure_stoppost.py", "    if not INV_RE.match(inv):", "    if not inv:", False),
+    ("stoppost: owner not checked", "measure_stoppost.py", "if not stat.S_ISREG(st.st_mode) or st.st_uid != uid:",
+     "if not stat.S_ISREG(st.st_mode):", True),
+    ("stoppost: symlinks followed", "measure_stoppost.py", 'NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)', "NOFOLLOW = 0", True),
+    ("stoppost: no size cap", "measure_stoppost.py", "    if len(data) > RECEIPT_MAX:", "    if False:", True),
+    ("stoppost: a list receipt accepted", "measure_stoppost.py", "    if not isinstance(rec, dict):", "    if False:", True),
+    ("stoppost: tombstone lines not counted", "measure_stoppost.py", 'n += b.count(b"\\n")', "n += 0", True),
+    ("stoppost: a mirror fault fails the unit", "measure_stoppost.py", "rec.setdefault(\"faults\", []).append(\"mirror: %s: %s\"",
+     "return 1; rec.setdefault(\"faults\", []).append(\"mirror: %s: %s\"", False),
+    # the measuring parent (fork/wait4/signals: Linux)
+    ("parent: exit not passed through", "measured_run.py", "        return \"exited\", c, c", "        return \"exited\", c, 0", True),
+    ("parent: signal exit not 128+s", "measured_run.py", "        return \"killed\", s, 128 + s", "        return \"killed\", s, 1", True),
+    ("parent: 'file' counted in the four terms", "measured_run.py", 'FOUR_TERMS = ("anon", "slab_unreclaimable", "kernel_stack", "pagetables")',
+     'FOUR_TERMS = ("anon", "file", "slab_unreclaimable", "kernel_stack", "pagetables")', True),
+    ("parent: last sample, not the maximum", "measured_run.py",
+     "self.anon_max = anon if self.anon_max is None else max(self.anon_max, anon)", "self.anon_max = anon", True),
+    ("parent: a missing term reads as zero", "measured_run.py", "four = sum(st[k] for k in FOUR_TERMS)",
+     "four = sum(st.get(k, 0) for k in FOUR_TERMS)", True),
+    ("parent: TERM never forwarded (F-2)", "measured_run.py", "                os.kill(pid, signal.SIGTERM)", "                pass", True),
+    ("parent: no SIGKILL after the grace (F-2)", "measured_run.py", "                os.kill(pid, signal.SIGKILL)", "                pass", True),
+    ("parent: receipts never pruned", "measured_run.py", "    for e in files[keep:]:", "    for e in files[len(files):]:", True),
+    ("parent: a cgroup fault stops the child's exit passing", "measured_run.py", "        cg = None", "        return 1", True),
+    ("parent: rusage not recorded", "measured_run.py", '"ru_maxrss_kib": rusage.ru_maxrss if rusage is not None else None,',
+     '"ru_maxrss_kib": None,', True),
+]
+
+failed = 0
+for name, f, old, new, linux_only in MUTANTS:
+    if linux_only and not LINUX:
+        print("SKIPPED-OFF-LINUX  %s" % name)
+        continue
+    path = os.path.join(WORK, f)
+    orig = open(path, encoding="utf-8", newline="").read()
+    if orig.count(old) != 1:
+        print("NOT-APPLIED (%d matches)  %s" % (orig.count(old), name))
+        failed += 1
+        continue
+    open(path, "w", encoding="utf-8", newline="").write(orig.replace(old, new))
+    try:
+        r = subprocess.run([sys.executable, T], capture_output=True, text=True, timeout=300)
+        killed = r.returncode != 0 and "FAIL" in r.stdout
+    except subprocess.TimeoutExpired:
+        killed = True
+    finally:
+        open(path, "w", encoding="utf-8", newline="").write(orig)
+    print("%s  %s" % ("KILLED  " if killed else "SURVIVED", name))
+    failed += 0 if killed else 1
+
+shutil.rmtree(SCRATCH, ignore_errors=True)
+print("%d mutants, %d not killed%s" % (len(MUTANTS), failed, "" if LINUX else " (Linux-only mutants skipped)"))
+sys.exit(1 if failed else 0)

@@ -137,6 +137,16 @@ r = run_guard(base, ["follow_up.py", "birthcap.py"], raw={"x.service": "[Service
 check("T2 POSITIVE CONTROL: the same TasksMax with its script in this run passes", r.returncode == 0
       and "GUARD-PASSED" in r.stdout, (r.returncode, r.stderr[-300:]))
 
+print(NL + "=== TimeoutStartSec IS A GUARDED CAP TOO (B-TOKEN-WATCH-FOLLOWUP-MEMORY P10, Langston F-5)")
+r = run_guard(base, ["follow_up.py"], raw={"x.service": "[Service]" + NL +
+              "ExecStart=/usr/bin/python3 /opt/token-watch/measured_run.py" + NL + "TimeoutStartSec=4h" + NL})
+check("T3 a NEW TimeoutStartSec on a script this run does not place REFUSES", r.returncode != 0
+      and "TimeoutStartSec" in r.stderr and "measured_run.py" in r.stderr, (r.returncode, r.stderr[-300:]))
+r = run_guard(base, ["follow_up.py", "measured_run.py"], raw={"x.service": "[Service]" + NL +
+              "ExecStart=/usr/bin/python3 /opt/token-watch/measured_run.py" + NL + "TimeoutStartSec=4h" + NL})
+check("T4 POSITIVE CONTROL: the same TimeoutStartSec with its script in this run passes", r.returncode == 0
+      and "GUARD-PASSED" in r.stdout, (r.returncode, r.stderr[-300:]))
+
 print(NL + "=== THE SHIPPED UNIT FILES PASS THE GUARD AS THEY STAND")
 units_dir = os.path.join(PKG, "systemd")
 summary_unit = open(os.path.join(units_dir, "token-watch-summary.service"), encoding="utf-8").read()

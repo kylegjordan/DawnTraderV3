@@ -10,7 +10,16 @@ Group=tokenwatch
 WorkingDirectory=/opt/token-watch
 Environment=TOKEN_WATCH_ROOT=/var/lib/token-watch
 Environment=PYTHONUNBUFFERED=1
-ExecStart=/usr/bin/python3 /opt/token-watch/follow_up.py
+# B-TOKEN-WATCH-FOLLOWUP-MEMORY P10 (KD-271): a measuring parent runs follow_up.py as its child, so a memory kill
+# lands on the child and a receipt survives it (measured_run.py's docstring). The parent passes the child's exit
+# straight through, so OnFailure= and the pager see what they saw before.
+ExecStart=/usr/bin/python3 /opt/token-watch/measured_run.py
+# Runs as root (+) in this unit's cgroup after EVERY run, killed or not, and never fails the unit (-): systemd's own
+# verdict, memory.peak/events, the tombstone size, and the parent's receipt, mirrored to the review folder (F-1/F-4).
+ExecStopPost=-+/usr/bin/python3 /opt/token-watch/measure_stoppost.py
+# A run that becomes slow instead of dead ends as Result=timeout and pages (was infinity). Full runs measured
+# 94.9-105.2 min (35 of 35, 2026-12-05..07); 4h is 2.3x the longest. Guarded by install_storage.sh like MemoryMax.
+TimeoutStartSec=4h
 CPUQuota=40%
 # ⚠️ RETRACTED JUSTIFICATION, KEPT AT 512M ON A DIFFERENT AND NARROWER ONE.
 # This previously cited "~376,000 mints x ~195 bytes = ~73 MB resident" as a

@@ -995,6 +995,24 @@
    "batch": "R-OPENING-RANGE-DEJABREW-EDGE",
    "ci": null,
    "target": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p6b_pricing_20261214/p6b_price.py"
+  },
+  {
+   "id": 57,
+   "harness": "token-watch/tests/mutate_p10_measure.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 20,
+   "forms": [
+    {
+     "find": 2,
+     "target": 1
+    }
+   ],
+   "declared": 32,
+   "introduced": "this commit",
+   "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
+   "ci": null,
+   "base": "token-watch"
   }
  ],
  "not_harnesses": [

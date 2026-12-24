@@ -1005,7 +1005,9 @@ class DeadSet:
     __slots__ = ("_buf", "_n", "_extra")
 
     def __init__(self):
-        self._buf = b""          # n sorted, de-duplicated 44-byte keys, concatenated
+        # n sorted, de-duplicated 44-byte keys packed end to end. A bytearray on BOTH paths (Langston, P10 KD-271
+        # install review): from_mints builds one, so an empty set must be the same type for any later consumer.
+        self._buf = bytearray()
         self._n = 0
         self._extra = set()      # mints that cannot take the stride, and every in-run death
 
@@ -1020,15 +1022,18 @@ class DeadSet:
                     ds._extra.add(m)
             else:
                 keys.append(k)
-        keys.sort()
-        out, last = [], None
-        for k in keys:
+        # Consume keys in ascending order while releasing their individual
+        # allocations as the packed buffer grows.
+        keys.sort(reverse=True)
+        packed = bytearray()
+        last = None
+        while keys:
+            k = keys.pop()
             if k != last:
-                out.append(k)
+                packed.extend(k)
                 last = k
-        del keys
-        ds._buf = b"".join(out)
-        ds._n = len(out)
+        ds._buf = packed
+        ds._n = len(packed) // _STRIDE
         return ds
 
     def __contains__(self, mint):
