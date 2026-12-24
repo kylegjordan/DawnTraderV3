@@ -4,37 +4,38 @@ Groups: 102
 Confirmation units (kind: units / items): E1 callee: 31 / 192 · T-bare: 12 / 118 · letter: 61 / 139 · sink/R6 only: 64 / 110
 
 ## Confirmation units: one read at the pin per unit
-- [E1 callee no] callee server/services/active-execution-engine.ts this._countCloseRefusal · 32 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts this._archiveFrictionCoverageShadow · 14 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts this._refuseFillEconomics · 14 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts this._recordPriceSkip · 14 items · confirmed: ___
-- [E1 callee no] callee server/services/signal-orchestrator.ts this.onSignalCallback · 12 items · confirmed: ___
-- [E1 callee no] callee server/asset_classes/xstock_spot/scanner.ts _yield46b.maybeYield · 10 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts resolveFillDepthGateConfig · 8 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts resolveCloseFillContractConfig · 8 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts getDepthSnapshot · 8 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts this._refuseLevelAtFill · 7 items · confirmed: ___
-- [E1 callee no] callee server/services/signal-orchestrator.ts this.evaluateSymbol · 6 items · confirmed: ___
-- [E1 callee no] callee server/asset_classes/xstock_spot/eval-cycle.ts evaluateXstockFamilyIMF · 6 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts this._outageCycleTransition · 5 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts getTickerWitness · 5 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts this._refuseUnresolvedRecord · 5 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts this._refuseMissingEntryCost · 5 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts emitCloseLearningAndArchive · 4 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts this._evaluateOpenDepthGate · 3 items · confirmed: ___
-- [E1 callee no] callee server/core/filters/signal_quality_evaluator.ts getSQEThresholdsFromConfig · 2 items · confirmed: ___
-- [E1 callee no] callee server/services/signal-orchestrator.ts this._birthPriced · 2 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts this._warnEntryCostFromRecord · 2 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts this._recordBookStateEvent · 2 items · confirmed: ___
-- [E1 callee no] callee server/asset_classes/xstock_spot/scanner.ts loadXstockFilterConfigs · 1 items · confirmed: ___
-- [E1 callee no] callee server/asset_classes/xstock_spot/active-dispatch.ts resolveXstockFillSafetyConfig · 1 items · confirmed: ___
-- [E1 callee no] callee server/asset_classes/xstock_spot/active-dispatch.ts raiseColdTickFillAlert · 1 items · confirmed: ___
-- [E1 callee no] callee server/asset_classes/xstock_spot/active-dispatch.ts raiseStaleFillAlert · 1 items · confirmed: ___
-- [E1 callee no] callee server/services/signal-orchestrator.ts cascadingScan · 1 items · confirmed: ___
-- [E1 callee no] callee server/services/active-execution-engine.ts evaluateXstockPriceLiveness · 1 items · confirmed: ___
-- [E1 callee partly] callee server/asset_classes/xstock_spot/eval-cycle.ts evaluateXstockGlobalFilter · 6 items · confirmed: ___
-- [E1 callee partly] callee server/asset_classes/xstock_spot/eval-cycle.ts evaluateXstockPatternFilter · 5 items · confirmed: ___
-- [E1 callee partly] callee server/services/active-execution-engine.ts validatePaperOrderWithVenue · 1 items · confirmed: ___
+E1 callee units confirmed 2026-12-24 by CC-A at pin 8c8b46bf6 with ruled/rerun/outside.py (usage: python -I outside.py <file at the pin> <declaration line>) (prints a function's lines outside try blocks; positive control: it finds the known top-level throws in module-constants-service.ts at :316 and :388, 1 each). Result: 30 of 31 hold as stated (28 no, 2 partly); 1 (validatePaperOrderWithVenue, partly) reads as no. onSignalCallback holds on the live paper path only.
+- [E1 callee no] callee server/services/active-execution-engine.ts this._countCloseRefusal · 32 items · confirmed: YES: no throw or unguarded await outside the two addAlert try/catch blocks (log only); pre-try :5594-5596 is Map arithmetic; returns false/true (server/services/active-execution-engine.ts:5587-5668)
+- [E1 callee no] callee server/services/active-execution-engine.ts this._archiveFrictionCoverageShadow · 14 items · confirmed: YES: whole body in one try/catch (server/services/active-execution-engine.ts:2939-2967)
+- [E1 callee no] callee server/services/active-execution-engine.ts this._refuseFillEconomics · 14 items · confirmed: YES: outside the try only console.error and rtbMetricsService.recordOpenFailed (sync counters + log, rtb-metrics-service.ts:244-261); returns the refusal (server/services/active-execution-engine.ts:2989-3005)
+- [E1 callee no] callee server/services/active-execution-engine.ts this._recordPriceSkip · 14 items · confirmed: YES: no throw or unguarded await outside try blocks; the classVerdict read self-catches (:1530); its awaited _joinVenueQuietStanding is one try/catch (server/services/active-execution-engine.ts:1565-1603); escalation write in try (server/services/active-execution-engine.ts:1450-1557)
+- [E1 callee no] callee server/services/signal-orchestrator.ts this.onSignalCallback · 12 items · confirmed: YES ON THE LIVE PATH, with a condition: invoked awaited at signal-orchestrator.ts:2484 and :2518; the paper callback registered by active-portfolio-manager.ts:236-240 only logs. The legacy TradingEngine callback (trading-engine.ts:68-70 -> processSignal) CAN reject through the unguarded await in its catch (trading-engine.ts:293), but that engine is never started in paper (#578)
+- [E1 callee no] callee server/asset_classes/xstock_spot/scanner.ts _yield46b.maybeYield · 10 items · confirmed: YES: setImmediate promise, performance.now, recordYield (sync, scan-stall-instrument.ts:232); no throw (scan-yield.ts:61-67)
+- [E1 callee no] callee server/services/active-execution-engine.ts resolveFillDepthGateConfig · 8 items · confirmed: YES: cache read, then the DB read in try; returns value or null (depth-gate-config.ts:59-96)
+- [E1 callee no] callee server/services/active-execution-engine.ts resolveCloseFillContractConfig · 8 items · confirmed: YES: cache read, then the DB read in try; returns value or null (close-fill-contract-config.ts:65-103)
+- [E1 callee no] callee server/services/active-execution-engine.ts getDepthSnapshot · 8 items · confirmed: YES: crypto branch is a sync book getter with no throw (kraken-websocket-adapter.ts:4117); xstock branch in try; else null (depth-source.ts:115-214)
+- [E1 callee no] callee server/services/active-execution-engine.ts this._refuseLevelAtFill · 7 items · confirmed: YES: outside the try only console.error and recordOpenFailed; returns the refusal (server/services/active-execution-engine.ts:2971-2987)
+- [E1 callee no] callee server/services/signal-orchestrator.ts this.evaluateSymbol · 6 items · confirmed: YES: whole body after local declarations in one try; the catch observes and logs, then returns the signals so far (signal-orchestrator.ts:2805-3794)
+- [E1 callee no] callee server/asset_classes/xstock_spot/eval-cycle.ts evaluateXstockFamilyIMF · 6 items · confirmed: YES: no throw or unguarded await outside the try; the fallback DB read is try/catch continue (imf-evaluator.ts:126-138); the rest is arithmetic on the passed arrays (:84-140)
+- [E1 callee no] callee server/services/active-execution-engine.ts this._outageCycleTransition · 5 items · confirmed: YES: no throw outside try blocks; awaited _bookOutageHits runs each hit in try and its _writeOutagePositionsFile is try-wrapped (server/services/active-execution-engine.ts:3284-3312, :5677-5691, :5702-5762)
+- [E1 callee no] callee server/services/active-execution-engine.ts getTickerWitness · 5 items · confirmed: YES: table select by class, then try (depth-source.ts:245-276)
+- [E1 callee no] callee server/services/active-execution-engine.ts this._refuseUnresolvedRecord · 5 items · confirmed: YES: console.error then one try/catch (server/services/active-execution-engine.ts:3104-3125)
+- [E1 callee no] callee server/services/active-execution-engine.ts this._refuseMissingEntryCost · 5 items · confirmed: YES: console.error then one try/catch (server/services/active-execution-engine.ts:3080-3101)
+- [E1 callee no] callee server/services/active-execution-engine.ts emitCloseLearningAndArchive · 4 items · confirmed: YES: dataAggregator.capture is .catch(() => {}) (server/services/active-execution-engine.ts:6328-6340); the archive enqueue is try/catch log (server/services/active-execution-engine.ts:6345-6418)
+- [E1 callee no] callee server/services/active-execution-engine.ts this._evaluateOpenDepthGate · 3 items · confirmed: YES: its awaited calls are resolveFillDepthGateConfig, getDepthSnapshot, resolveEntryYardstick (each self-catching: entry-spread-plausibility.ts:41-63) and no throw statement (server/services/active-execution-engine.ts:1172-1315)
+- [E1 callee no] callee server/core/filters/signal_quality_evaluator.ts getSQEThresholdsFromConfig · 2 items · confirmed: YES: module-defaults read in try/catch, screener read in try/catch, then returns (signal_quality_evaluator.ts:198-247)
+- [E1 callee no] callee server/services/signal-orchestrator.ts this._birthPriced · 2 items · confirmed: YES: one try/catch returning ok:false (signal-orchestrator.ts:398-405)
+- [E1 callee no] callee server/services/active-execution-engine.ts this._warnEntryCostFromRecord · 2 items · confirmed: YES: console.warn then one try/catch (server/services/active-execution-engine.ts:3054-3072)
+- [E1 callee no] callee server/services/active-execution-engine.ts this._recordBookStateEvent · 2 items · confirmed: YES: one try/catch (server/services/active-execution-engine.ts:1703-1721)
+- [E1 callee no] callee server/asset_classes/xstock_spot/scanner.ts loadXstockFilterConfigs · 1 items · confirmed: YES: each storage read is .catch(() => null) (eval-cycle.ts:147-156)
+- [E1 callee no] callee server/asset_classes/xstock_spot/active-dispatch.ts resolveXstockFillSafetyConfig · 1 items · confirmed: YES: cache read, then try; returns value or null (fill-safety-config.ts:74-106)
+- [E1 callee no] callee server/asset_classes/xstock_spot/active-dispatch.ts raiseColdTickFillAlert · 1 items · confirmed: YES: one try/catch (active-dispatch.ts:103-115)
+- [E1 callee no] callee server/asset_classes/xstock_spot/active-dispatch.ts raiseStaleFillAlert · 1 items · confirmed: YES: one try/catch (active-dispatch.ts:119-132)
+- [E1 callee no] callee server/services/signal-orchestrator.ts cascadingScan · 1 items · confirmed: YES: scanTimeframe holds each pair read in try (multi-timeframe-scanner.ts:141-163); waitForToken has no throw (:86-98); the rest is filtering (:208-243)
+- [E1 callee no] callee server/services/active-execution-engine.ts evaluateXstockPriceLiveness · 1 items · confirmed: YES: body in try after the parameter list (price-liveness.ts:217-245)
+- [E1 callee partly] callee server/asset_classes/xstock_spot/eval-cycle.ts evaluateXstockGlobalFilter · 6 items · confirmed: YES, PARTLY: getConstant is awaited outside any try (global-filter.ts:165); on a cache miss it reads the database with no catch (module-constants-service.ts:123-126 via :184), so a database failure rejects out
+- [E1 callee partly] callee server/asset_classes/xstock_spot/eval-cycle.ts evaluateXstockPatternFilter · 5 items · confirmed: YES, PARTLY: same unguarded getConstant (pattern-filter.ts:247; module-constants-service.ts:123-126)
+- [E1 callee partly] callee server/services/active-execution-engine.ts validatePaperOrderWithVenue · 1 items · confirmed: NOT CONFIRMED AS PARTLY: the lines before the try (:146) are sync lookups with no throw statement (resolveByInternal kraken-asset-pairs-service.ts:560, formatToDecimals venue-validate.ts:98); reads as no
 - [T-bare fill vs landing letter P] handler catch server/asset_classes/xstock_spot/eval-cycle.ts:670 · 3 items · confirmed: ___
 - [T-bare fill vs landing letter R] handler catch server/asset_classes/xstock_spot/scanner.ts:1156 · 34 items · confirmed: ___
 - [T-bare fill vs landing letter R] handler boundary _closePositionBody @ server/services/active-execution-engine.ts:5812 · 32 items · confirmed: ___
