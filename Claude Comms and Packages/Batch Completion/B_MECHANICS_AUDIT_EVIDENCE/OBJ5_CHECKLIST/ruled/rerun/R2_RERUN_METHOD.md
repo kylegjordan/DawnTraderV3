@@ -216,3 +216,9 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
   - Of the 10, 9 fall among the 1,491 differing items and 1 (Y20) among the 88 agreements. That is close to the population split (94% differ).
   - Control: the same key match over `u_R2.json` finds both classes, so it is not matching everything or nothing.
   - One fresh reader is filling it from the pin alone (none of the earlier OBJ-5 readers). It is scored against the corrected R2 column by the discriminator, and §3.2 is unchanged.
+- **Correction to the 45-row disposition above:** "every difference read and dispositioned" was not true. The `_closePositionBody` boundary row also differed on its first sink: the blind reader gave apm:462 and aee:5753 → 5760, the same as the confirmed R1 row. That difference was left unrecorded because only the row's letter was settled. Y12 in the item check found the same thing. See `R2_ITEMDRAW_SCORING.md`.
+- **Y check scored (`R2_ITEMDRAW_SCORING.md`): 2 errors in the corrected column.**
+  - Y12: the `_closePositionBody` sink, two arms, 321 joined items.
+  - Y13: the aee:8936 R6, made by the 45-row correction.
+  - Class Q (5 items): the first sink after a catch that logs and continues is put to Langston.
+  - All 10 letters agree. Under §3.2 two errors means a re-run by another method; a method is proposed there, and the item check waits on Langston's ruling.
