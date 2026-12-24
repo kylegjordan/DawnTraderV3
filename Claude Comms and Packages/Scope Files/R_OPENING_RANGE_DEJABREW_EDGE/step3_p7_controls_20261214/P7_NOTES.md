@@ -408,15 +408,26 @@ tied to the resolved entry. Now plumbed. `instants` is injected like `fill`: `en
 `measured_instants(visible_by)` (ask at the entry bar's first visible_by, bid 10 min later, a missing arrival uncovered
 and never moved to a label); `assumed_instants(904.5)` and `assumed_instants(986)` (label + the p50 lag, and the one bound;
 no lag resampling, PRICING_NOTES §10 Q3). Controls and the placebo are priced by the same rule as the rule arm.
-**Open design question, for Langston: D3's rung-2 plant under an availability arm.** What "buy at the signal bar's open"
-means when entry waits for a visible_by is not settled. So it is reported NOT_DEFINED there (rung 1 still graded), and
-the primary group (xStock perp, end of minute) refuses any other arm. Riders (a)-(e) (§5) are now carried verbatim into
-every graded group's receipt.
+**D3 under an availability arm: RULED (1585529130634448978), "define it".** The plant is the signal bar's own instant
+in the arm's own clock, and the exit stays the honest leg's A exit. So D3 stays the same pure entry-price statistic,
+x * (1/e_plant - 1/e_honest), in every arm. Measured: the signal bar's first visible_by. Assumed: label(signal) + lag.
+Planting at label(signal bar) while the honest leg waits would be a ~964 s head start on a 10-minute hold
+(P5_NOTES:107). That measures the removal of the lag, not look-ahead, and would give the column two estimands across
+arms; a lag-cost read would need its own name. His four conditions are built:
+(i) a plant landing after the honest entry is uncovered and censused (`d3_r2:plant_after_honest`), never 0; the
+measured feed has 11 ordering violations, to -9,641.7 s (P5_NOTES:81), and an inverted-pair fixture pins it;
+(ii) capability, not identity: an arm declares `signal_plant`, and one without it reports NOT_DEFINED;
+(iii) the gate stays put: the primary group refuses any arm not marked `gate` (end of minute only), and a D3 under an
+availability arm is flagged `diagnostic`;
+(iv) no signal-bar arrival is uncovered, never a label fallback.
+Riders (a)-(e) (§5) are carried verbatim into every graded group's receipt.
 
 Tests (`test_p7_controls.py`, synthetic bars and a quote map, 3 products x 40 mornings plus one product that never
 breaks): offsets frozen from the rule side, controls only on no-break mornings, the exact instants requested, a hand
 rung-2 value and D3 difference, uncovered counted, placebo offsets and comparator mornings, the plant with two positive
 controls, and end to end, including a zero-gain plant that must stop the read-out and a non-primary group that must not.
 Section 8 adds the availability arms: the exact instants requested, a missing arrival uncovered, controls priced at
-their own visible_by, D3 rung 2 NOT_DEFINED, the primary refusal, and riders. `mutate_p7_controls.py`: 25/25 killed
-(manifest row 59).
+their own visible_by, the primary refusal, and riders. Then the D3 ruling: the measured plant at the signal bar's
+visible_by with the hand value on a common exit, an inverted pair refused and censused, a missing signal arrival
+uncovered, the assumed plant at label + lag, and a bare rule without `signal_plant` (NOT_DEFINED, no gate).
+`mutate_p7_controls.py`: 32/32 killed (manifest row 59).

@@ -20,12 +20,22 @@ controls and the placebo alike (None = this arm has no instant for the leg: unco
                            entry, never to a label).
   assumed_instants(lag)    the ASSUMED arm: every first `visible_by` replaced by label + lag (904.5 s p50; 986 s bound,
                            one bound, no lag resampling, §10 Q3); exit = entry + 10 min.
-D3's plant asks at label(signal bar) with the end-of-minute A exit. That instant IS the P4 label row for xStock spot: the
-label column is never graded AS TRADABLE, but D3's plant is graded, which is the whole point of the control. Under an
-availability arm D3's rung-2 plant is NOT DEFINED here (what "the signal bar's open" means when entry waits for a
-visible_by is an open design question), so it is reported NOT_DEFINED, and the primary group (xStock perp, end of minute)
-refuses any other arm. The frozen close plant coincides with the honest entry at rung 2 (AMD-6 D3), so it is reported
-only as the rung-1 gap diagnostic.
+D3's rung-2 plant (Langston 1585529130634448978): the SIGNAL bar's own instant in the arm's own clock, with the exit
+held at the honest leg's A exit, so D3 stays a pure entry-price statistic, x * (1/e_plant - 1/e_honest), in every arm.
+An arm declares it as a capability, `instants.signal_plant(key, signal_t, honest) -> (entry_us, exit_us) or None`;
+an arm without one reports D3 rung 2 NOT_DEFINED (no identity test on a function object).
+  end_of_minute       label(signal bar). For xStock spot that IS the P4 label row: the label column is never graded AS
+                      TRADABLE, but D3's plant is graded, which is the point of the control.
+  measured            the signal bar's first visible_by; None = uncovered, never a label fallback.
+  assumed             label(signal bar) + the same lag.
+  never               label(signal bar) under an availability arm: a ~964 s head start on a 10-minute hold measures the
+                      lag's removal, not look-ahead (P5_NOTES:107), and would give D3 two estimands across arms.
+A plant that lands AFTER the honest entry (measured visible_by is not monotone: 11 ordering violations, to -9,641.7 s,
+P5_NOTES:81) is uncovered and censused (`d3_r2:plant_after_honest`), never 0: otherwise D3 reads safer than it is.
+THE GATE STAYS WHERE IT IS: the read-out stop is the primary group (xStock perp) at end of minute only, and grade_group
+refuses any arm not marked `gate` for that group. A graded D3 under an availability arm is a DIAGNOSTIC
+(`d3["diagnostic"]`), never the release gate. The frozen close plant coincides with the honest entry at rung 2
+(AMD-6 D3), so it is reported only as the rung-1 gap diagnostic.
 
 The arms (all A, the graded leg)
   rule      walk19a longs; cell = (product, entry offset in minutes from o).
@@ -56,7 +66,7 @@ RIDERS = {
     "d": "crypto perp: 10.154 s cadence against a 10 s window, n = 46; never pooled with xStock spot, n beside every figure",
     "e": "perp rung 3 stays PROVISIONAL until Kraken's futures fee schedule is re-read with URL and date",
 }
-D3_AVAIL = "D3 rung-2 plant not defined under an availability arm (open design question, P7_NOTES §10)"
+D3_AVAIL = "this instant rule declares no signal_plant, so D3's rung-2 plant is not defined for it"
 
 
 def _load(name):
@@ -83,7 +93,13 @@ def end_of_minute(key, entry_t, a_exit_t):
     return dt_us(entry_t), dt_us(a_exit_t) + MIN_US
 
 
+def _eom_plant(key, signal_t, honest):
+    return dt_us(signal_t), honest[1]  # D3 plant: label(signal bar), the honest A exit
+
+
 end_of_minute.arm = "end of minute (19a-matched)"
+end_of_minute.signal_plant = _eom_plant
+end_of_minute.gate = True   # the only arm that may carry the primary D3 read-out gate
 
 
 def measured_instants(visible_by):
@@ -94,7 +110,14 @@ def measured_instants(visible_by):
         if e is None:
             return None  # no measured arrival: uncovered, never a label fallback
         return e, e + A_HOLD_US  # exit tied to the resolved entry
+
+    def signal_plant(key, signal_t, honest):
+        s = visible_by(key, signal_t)
+        if s is None:
+            return None  # (iv) no measured arrival for the signal bar: uncovered, never a label fallback
+        return s, honest[1]  # measured plant exits at the honest A exit
     instants.arm = "availability MEASURED"
+    instants.signal_plant = signal_plant
     return instants
 
 
@@ -105,7 +128,11 @@ def assumed_instants(lag_s):
     def instants(key, entry_t, a_exit_t):
         e = dt_us(entry_t) + lag_us
         return e, e + A_HOLD_US
+
+    def signal_plant(key, signal_t, honest):
+        return dt_us(signal_t) + lag_us, honest[1]  # assumed plant: the signal bar's label + the same lag
     instants.arm = "availability ASSUMED +%g s" % lag_s
+    instants.signal_plant = signal_plant
     return instants
 
 
@@ -125,6 +152,7 @@ def build_group(days, fill, instants=end_of_minute):
     controls on the no-break mornings, priced at those frozen offsets only."""
     a = {k: [] for k in ("rule", "rule_r1", "ctl", "plc", "plc_ctl", "d3_r1", "d3_r2", "gap")}
     census = Counter()
+    plant = getattr(instants, "signal_plant", None)
     offsets, plc_offsets = defaultdict(set), defaultdict(set)
     nobreak, plc_nobreak = [], []
     for d in days:
@@ -140,14 +168,19 @@ def build_group(days, fill, instants=end_of_minute):
             mm = offset_min(w["entry_t"], o)
             offsets[p].add(mm)
             cell = (p, mm)
-            r2 = price_a(fill, k, instants(k, w["entry_t"], w["a_exit_t"]))
+            hi = instants(k, w["entry_t"], w["a_exit_t"])
+            r2 = price_a(fill, k, hi)
             a["rule"].append((ds, cell, r2))
             a["rule_r1"].append((ds, cell, w["a_gross"]))
             la = B.lookahead(m, o)
             a["d3_r1"].append((ds, la["paired_open_minus_honest"]))
             a["gap"].append((ds, la["gap_close_to_next_open"]))
-            if instants is end_of_minute:
-                r2_open = price_a(fill, k, (dt_us(w["signal_t"]), dt_us(w["a_exit_t"]) + MIN_US))
+            if plant is not None:
+                pi = None if hi is None else plant(k, w["signal_t"], hi)
+                if pi is not None and pi[0] > hi[0]:
+                    census["d3_r2:plant_after_honest"] += 1
+                    pi = None  # (i) a plant after the honest entry reads safer than it is: uncovered, censused, never 0
+                r2_open = price_a(fill, k, pi)
                 a["d3_r2"].append((ds, None if r2 is None or r2_open is None else r2_open - r2))
         pw = B.placebo(m, o)
         pst = pw.get("status")
@@ -172,7 +205,8 @@ def build_group(days, fill, instants=end_of_minute):
                                price_a(fill, d["key"], instants(d["key"], c["entry_t"], c["a_exit_t"]))))
     a["census"] = census
     a["arm"] = getattr(instants, "arm", "unnamed")
-    a["d3_r2_defined"] = instants is end_of_minute
+    a["d3_r2_defined"] = plant is not None
+    a["gate_arm"] = getattr(instants, "gate", False) is True
     a["offsets"] = {p: sorted(v) for p, v in offsets.items()}
     a["placebo_offsets"] = {p: sorted(v) for p, v in plc_offsets.items()}
     return a
@@ -224,7 +258,7 @@ def _plant_checks(rule, cal, dl):
 
 def grade_group(group, a, draws=R.DRAWS):
     """The §3 table for one group, on one calendar and one draw set shared by every arm."""
-    if group == PRIMARY_GROUP and not a["d3_r2_defined"]:
+    if group == PRIMARY_GROUP and not a["gate_arm"]:
         raise ValueError("the primary D3 gate (%s) is defined at the end-of-minute instants only, not %r"
                          % (PRIMARY_GROUP, a["arm"]))
     arms = [flat(a[k]) for k in ("rule", "ctl", "plc", "plc_ctl")] + [a["d3_r1"], a["d3_r2"]]
@@ -245,6 +279,7 @@ def grade_group(group, a, draws=R.DRAWS):
         d3[rung] = dict(R.classify_positive(g) if g.get("status") == "graded" else
                         {"verdict": "UNGRADEABLE", "flag": None}, bound=g)
     d3["primary"] = group == PRIMARY_GROUP
+    d3["diagnostic"] = not a["gate_arm"]  # (iii) a D3 under an availability arm is never the release gate
     d3["readout_stops"] = d3["primary"] and not (d3["rung1"]["verdict"] == d3["rung2"]["verdict"] == "PASS")
     res["d3"] = d3
     res["plant"] = _plant_checks(a["rule"], cal, dl)

@@ -256,10 +256,73 @@ check((d1b["key"], e1, "ask") in calls_m and (d1b["key"], e1 + 10 * C.MIN_US, "b
 f1 = next(d for d in DAYS if d["product"] == "PF_QQQXUSD" and d["kind"] == "flat")
 check((f1["key"], C.dt_us(f1["o"] + 21 * MIN) + VB, "ask") in calls_m,
       "8 measured: a control was not priced at its own first visible_by")
-check(AM["arm"] == "availability MEASURED" and AM["d3_r2"] == [], "8 measured: arm %r, d3_r2 %d" % (AM["arm"], len(AM["d3_r2"])))
+check(AM["arm"] == "availability MEASURED" and len(AM["d3_r2"]) == len(AM["rule"]),
+      "8 measured: arm %r, d3_r2 %d" % (AM["arm"], len(AM["d3_r2"])))
 GA = C.grade_group("xStock spot", AM, draws=500)
-check(GA["d3"]["rung2"]["verdict"] == "NOT_DEFINED" and not GA["d3"]["readout_stops"],
+check(GA["d3"]["rung2"]["verdict"] not in ("NOT_DEFINED", "UNGRADEABLE") and GA["d3"]["diagnostic"]
+      and not GA["d3"]["readout_stops"],
       "8 measured: D3 rung 2 under an availability arm %r" % GA["d3"]["rung2"]["verdict"])
+check(G["d3"]["diagnostic"] is False, "8 diagnostic: the end-of-minute D3 is marked diagnostic")
+# D3 under the measured arm (Langston 1585529130634448978): plant at the SIGNAL bar's first visible_by, exit at the
+# honest A exit; the hand value is the entry-price difference on a common exit
+s1 = C.dt_us(d1b["o"] + 20 * MIN) + VB
+check((d1b["key"], s1, "ask") in calls_m and (d1b["key"], C.dt_us(d1b["o"] + 20 * MIN), "ask") not in calls_m,
+      "8 measured D3: plant not at the signal bar's first visible_by")
+hand_m = []
+for _prod in PRODS:   # DAYS is product-major, so one date's D3 values arrive in PRODS order
+    _p = path("break", PRODS[_prod])
+    hand_m.append((_p[31] - H) / (100.0 + H) - (_p[31] - H) / (_p[21] + H))
+got_m = [v for d, v in AM["d3_r2"] if d == d1b["date"]]
+check(len(got_m) == 3 and all(v is not None and abs(v - h) < 1e-12 for v, h in zip(got_m, hand_m)),
+      "8 measured D3: paired value %r != hand %r" % (got_m, hand_m))
+check(sum(1 for d, v in AM["d3_r2"] if d == d0["date"] and v is None) == 1,
+      "8 measured D3: the missing honest arrival did not leave its D3 uncovered")
+check(AM["census"].get("d3_r2:plant_after_honest", 0) == 0, "8 order: positive control, a monotone feed refused a plant")
+# (i) an inverted pair: the signal bar's visible_by lands AFTER the entry bar's -> uncovered, censused, never 0
+INV = (d1b["key"], C.dt_us(d1b["o"] + 20 * MIN))
+
+
+def vb_inverted(key, t):
+    u = C.dt_us(t)
+    return C.dt_us(t + MIN) + VB + 1 if (key, u) == INV else u + VB
+
+
+AI = C.build_group(DAYS, fill_floor, C.measured_instants(vb_inverted))
+inv = [v for d, v in AI["d3_r2"] if d == d1b["date"]]
+check(AI["census"].get("d3_r2:plant_after_honest") == 1 and sum(1 for v in inv if v is None) == 1,
+      "8 order: a plant after the honest entry was graded (census %r, d1b %r)"
+      % (AI["census"].get("d3_r2:plant_after_honest"), inv))
+# (iv) no arrival for the signal bar -> uncovered, never the label
+NOSIG = INV
+
+
+def vb_nosig(key, t):
+    return None if (key, C.dt_us(t)) == NOSIG else C.dt_us(t) + VB
+
+
+CALLS.clear()
+AN = C.build_group(DAYS, fill_floor, C.measured_instants(vb_nosig))
+nos = [v for d, v in AN["d3_r2"] if d == d1b["date"]]
+check(sum(1 for v in nos if v is None) == 1 and (d1b["key"], C.dt_us(d1b["o"] + 20 * MIN), "ask") not in set(CALLS),
+      "8 measured D3: a missing signal-bar arrival fell back to the label (d1b %r)" % (nos,))
+# (ii) capability, not identity: an instant rule without signal_plant reports NOT_DEFINED and cannot carry the gate
+
+
+def bare(key, entry_t, a_exit_t):
+    return C.end_of_minute(key, entry_t, a_exit_t)
+
+
+bare.arm = "bare wrapper"
+AB = C.build_group(DAYS, fill, bare)
+GB = C.grade_group("xStock spot", AB, draws=500)
+check(GB["d3"]["rung2"]["verdict"] == "NOT_DEFINED" and AB["d3_r2"] == [],
+      "8 capability: bare: D3 rung 2 %r" % GB["d3"]["rung2"]["verdict"])
+try:
+    C.grade_group("xStock perp", AB, draws=500)
+    bare_ok = False
+except ValueError:
+    bare_ok = True
+check(bare_ok, "8 capability: the primary group graded an arm not marked as the gate arm")
 try:
     C.grade_group("xStock perp", AM, draws=500)
     primary_ok = False
@@ -273,6 +336,8 @@ AS = C.build_group(DAYS, fill_floor, C.assumed_instants(904.5))
 e0 = C.dt_us(o + 21 * MIN) + 904_500_000
 check((k0, e0, "ask") in CALLS and (k0, e0 + 10 * C.MIN_US, "bid") in CALLS and AS["arm"].startswith("availability ASSUMED"),
       "8 assumed: rule not priced at label + 904.5 s and that instant + 10 min")
+check((k0, C.dt_us(o + 20 * MIN) + 904_500_000, "ask") in CALLS and len(AS["d3_r2"]) == len(AS["rule"]),
+      "8 assumed D3: plant not at the signal bar's label + 904.5 s")
 
 for f in FAILS:
     print("FAIL " + f)
