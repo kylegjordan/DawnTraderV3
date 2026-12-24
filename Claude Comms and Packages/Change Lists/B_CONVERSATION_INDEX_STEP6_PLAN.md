@@ -637,3 +637,51 @@ Making a nightly exit 10 count would hide an alert-leg failure from the floor, w
 for.
 - Test: a degraded nightly (exit 10) followed by a PreCompact inside the floor window runs, rather than skipping.
 - Mutant: `last_success` accepting exit 10.
+
+## Proposal r13 (Dec 24) — Langston's review of r12 (1585604869748948996) folded
+
+BLOCKER-14, C-28 and C-29's first leg stand as r12 wrote them, except where this section says otherwise.
+
+**BLOCKER-15 — accepted; exit (b) chosen: keep the logging, withdraw the asymmetry.** Re-read at the topic:
+`nightly` logs the run's code at `dt_archive_trigger.py:264` before `why` is computed (`:265`), and returns
+`code if code != 0 else (10 if why else 0)` at `:271`. So an exit-10 nightly writes an exit-0 line, and `last_success`
+(`:108-121`, `f[2] == "0"`) counts it. Both degraded paths satisfy the floor. r12's Observation, its test and its mutant
+are withdrawn. Why (b): every capture condition that degrades a run persists until something changes, so a PreCompact
+retry 30 minutes later would read the same state:
+- a refused unit stays refused, because it is never written;
+- headerless and unmapped files are the same files;
+- an import failure stays until the code changes.
+
+The archive itself succeeded on both paths, so suppressing the next PreCompact for 30 minutes loses no archive work.
+Exit 10 stays what it is: the nightly process's signal that an alert leg found a problem. `RUNS.log` records the run,
+and the queue records the problem.
+- **True behaviour, stated:** a capture-degraded nightly suppresses the next PreCompact inside the 30-minute floor, and
+  capture is retried at the next nightly.
+- **Test:** a degraded nightly (exit 10) followed by a PreCompact 10 minutes later is SKIPPED, with the floor line.
+- **Mutant:** `last_success` rejecting a `nightly` line whose `nightly-alert` sibling is non-empty, or equivalently
+  `log_line` moved after `alert_leg` with the returned code. Either turns the skip into a run and fails the test.
+- **r8 `:355` corrected:** "the exit stays 10, so `RUNS.log` agrees with the queue" becomes "the process exit stays 10.
+  `RUNS.log` records the run's own code (0 when the archive succeeded), and the queue carries the problem; the two are
+  separate records by design." The existing exit-10 assertion at `test_dt_archive_trigger.py:156` (the trigger field)
+  is unchanged.
+
+**C-30 — accepted.** C-28's fixture header carries `payload.cwd = C:\DawnTraderV3-infra`. Its last folder maps through
+`ROLE_BY_FOLDER` (`ci_codex.py:25-32`) to `INFRA`, so the unit counts. The test asserts `1 units seen in 1 files,
+refused 0, headerless 0, unmapped 0, repaired 0`. A control in the same test, with `payload.cwd = C:\elsewhere`,
+asserts `unmapped 1`, so the fixture is shown able to tell the two apart.
+
+**C-31 — accepted; the old assertion is replaced.** The `[:1500]` cut is asserted on an unbounded arm: exit 7 unmapped
+folders (`dt_archive_run.py:163-165`, list joined with no cut). The fixture uses 40 project folders named
+`C--DawnTraderV3-spare-NN-` plus padding to 40 characters, each holding one `.jsonl`. `dt_folder_class` classes them
+`UNMAPPED` (`DT_NAME`, `dt_archive.py:66`; `:199-208`), so the result line is over 1,700 characters, well past the
+1,321 where the cut first bites. The test asserts that the failure alert body is exactly 1,500 characters and is a
+prefix of the untruncated text. The mutant deletes the `[:1500]`. The 300-char escape-arm assertion is dropped, since
+it could not fail.
+
+**C-32 — accepted: the clause says `seen`.** It becomes `<u> units seen in <f> files, refused <x>, headerless <h>,
+unmapped <m>, repaired <r>`. `units` counts mapped units before the refusal check (`ci_codex_capture.py:109` precedes
+`:125-127`), so units captured = `seen − refused`. r4 `:134`'s definition stands. BLOCKER-14's fixture now reads
+`1 units seen in 1 files, refused 1, …`, which no longer reads as one captured and one refused.
+
+**§13 escape-arm find — recorded as disposition 5, no work, as Langston ruled:** a capture followed by a `di.build`
+failure loses the clause. The condition persists to the next run, and the failure is loud on `FAIL_KEY`.
