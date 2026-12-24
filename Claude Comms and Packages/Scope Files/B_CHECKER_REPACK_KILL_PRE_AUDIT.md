@@ -1,7 +1,7 @@
 # B-CHECKER-REPACK-KILL — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 change-class: non_architecture (as declared in the scope, `45abe5861`)
-Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **DRAFT r2 — the reproduction (A9) has run; A6–A8 and the A10 live read are owed; P4 needs a ruling. Not yet for
+Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **DRAFT r2 — the reproduction (A9) has run; A10's live read is owed; P4 needs a ruling. Not yet for
 Langston's PROCEED.**
 
 **DEPLOY_WINDOWS row: OWED.** PM froze new `open` rows from 20:00Z Dec 24 until the release-done post (1585641629174202401).
@@ -95,7 +95,36 @@ recursive pass found it.
   checker's lock. → P5.
 - The app repo: 35 packs, 0 tmp files, no gc.log or gc.pid, garbage 0 (13:2xZ). Below the 50 default.
 
-### A6–A8 (owed): skipped-tick catch-up · why now (the Dec 23 burst) · SIM read
+### A6. A skipped tick — what is lost and what pages (scope C-2)
+- A tick the gc lock skips never starts the poller, so it writes nothing: `lastTick`, `openAlerts` and the fetch-fail streak all
+  keep the last real tick's values. Each tick grades from scratch at the fetched ref (`poller.mjs`: `decideAlerts` over the
+  enforceable set at `gradedRefSha`), so the next real tick 30 min later raises or resolves whatever the skipped one would have,
+  one tick late. **Nothing accumulates that a later tick must catch up.** NOT RE-READ.
+- **What pages:** the heartbeat raises `governance-checker-silent` when `lastTick` is older than `TICK_MINUTES × HEARTBEAT_MISS_LIMIT`
+  = 30 × 2 = **60 min** (`config.mjs:235-236`, `heartbeat-check.mjs:54-59`, strictly greater). One skip leaves the gap at ~60 min
+  plus the tick's drift, so a single skip can page at the boundary and two in a row always do. ⇒ the plan treats one skip as
+  normal and a page as the signal; no new alert condition.
+- **How often a skip can happen:** only if a gc is still running when a tick has waited its 90 s. The measured gc is 9–10 s (A9),
+  so a skip needs a gc nine times slower than measured. That is the limit stated, not a prediction.
+
+### A7. Why it started on Dec 23 — INFERRED, not measured
+- Before Dec 23 the journal shows three single kills (Dec 4, 7, 21; A2), each followed by a tick whose cleanup finished. On Dec 23
+  every tick from 16:39 to 23:09Z started a cleanup and lost it (15 in a row), and the 23:39Z one finished.
+- Read: the cleanup starts when git's own count crosses its line (`gc.autoPackLimit` 50 packs, or 6,700 loose objects; A2), and
+  once over the line **every** tick starts one until one finishes. At the measured refill rate (1 → 20 packs in 13.5 h, ~1.46 an
+  hour, A2) a clone that last finished a cleanup ~Dec 21 11:37Z would reach 50 packs about 34 h later — Dec 22 late to Dec 23,
+  which fits the burst. ⚠️ **Which line it crossed, and when, is not in any log I can read; this is inference from the rate.**
+- **The same arithmetic is why the release window is at risk:** from 1 pack at 23:39Z Dec 23, 50 packs falls around 09:40Z Dec 25
+  — inside the 09:00–10:00Z release hour. That is what the pause plan (`e0b551d86`) covers.
+
+### A8. System Impact Map and System Manual — read at `origin/migration/aws-supabase`
+- The System Impact Map covers the checker as an alert writer (B-GOV, ~:1111), its state contract with the heartbeat (`#637`,
+  ~:4088) and its Monday gate (~:1322). **It says nothing about the clone's own git upkeep:** `repack`, `git gc`, `gc --auto` and
+  `autoPackLimit` return 0 lines of 4,336, with the same search returning `/opt/governance-checker` (~:1326) as its positive
+  control. ⇒ **a governance gap**: the clone is a component with a background writer (git's own cleanup), shared state (the
+  pack files the tick and the gc both touch) and a blast radius (the staging disk and memory, A10). Plan item P7 adds it.
+- The System Manual's scope (§9 rule 4) is trading architecture and maths; a crew-tooling clone is System Impact Map scope only.
+  Judged N/A for the System Manual, stated so it can be challenged.
 
 ### A9. The reproduction — RAN Dec 24 14:41:02–14:43:44Z, rc 0 (receipts: start 1585667586631274506, finish 1585670027196239878; PM accepted it as a report, 1585670149627846667)
 Five scratch copies of the live clone under `/root/ic_1j2/` (HEAD `3d8ca6835`, 21 packs, 0 tmp each), each run as a transient unit
@@ -164,4 +193,6 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   birth cap's heaviest second, and every fixed-hour job above — and only in hours outside 02:00–03:15Z and 08:00–10:30Z. The
   timer choice is checked against the live timer list at the read A10 owes; if the app's resident size leaves under 1 GiB of
   headroom at :40, the plan comes back before Step 3.
+- **P7 ← A8.** System Impact Map: a "checker clone upkeep" entry beside the B-GOV block — the two units, the shared lock, what
+  each writes, the gc's memory and timer, and the alert that sees a failure.
 - **UNAUDITED:** the scope's objective-3 alert controls; the `dt-deploy` ssh-logout question (A5) — read, not folded.
