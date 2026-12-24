@@ -18,6 +18,7 @@
     { "path": "scripts/analysis/kd121_replay_extract.py", "type": "governed_dt_sql_consumer", "reason": "KD-121 read-only staging read; one dt-sql call, no credential fallback" },
     { "path": "server/scripts/w20c/dt-sql-client.ts", "type": "governed_dt_sql_consumer", "reason": "row 107 (#206) T-W20C-SCALAR-LEG replay harness read path; dt-sql --csv as deploy with SQL on stdin, status precheck, never unlocks, no credential fallback, no pg client" },
     { "path": "server/tests/unit/t-w20c-scalar-leg-harness-lib.test.ts", "type": "test_fixture", "reason": "row 107 harness read-path fixture; a fake dt-sql transport, no database" },
+    { "path": "server/scripts/w20c/replay.w20c.ts", "type": "test_fixture", "reason": "row 107 replay suite under vitest.w20c.config.ts (throwing database); imports only the CSV parser from the dt-sql client file and reads extract files from disk, runs no dt-sql" },
 
     { "path": "drizzle.config.ts", "type": "delegated_tool_config", "reason": "supplies the application URL to the governed Drizzle migration tool; opens no connection itself" },
 

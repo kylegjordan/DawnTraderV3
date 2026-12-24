@@ -11,6 +11,7 @@
  * parameters, so each bound is validated to the strict ISO-8601 UTC form before it is written into the text; anything
  * else refuses. The generated SQL contains no backslash (dt-sql refuses one at the login step).
  */
+import { DEFAULT_MCE_CONFIG } from '../../types/market-context';
 
 /** The decision arms, from the base row's reject stage: the strategy declined (no-fire) vs everything past it. */
 export const ARM_SQL = `CASE WHEN b.reject_stage = 'strategy_internal' THEN 'no_fire' ELSE 'fired' END`;
@@ -50,6 +51,15 @@ export interface ExtractSpec {
   perCellTarget: number;
   /** OBJ-0 mutation control: neuter the stride to `WHERE true` (pre-registered: the day histogram moves toward the densest days). */
   neuterStride?: boolean;
+  /** P6 join window in milliseconds; defaults to the MCE's own context-cache window (`DEFAULT_MCE_CONFIG.cacheTTLMs`). */
+  scanWindowMs?: number;
+}
+
+/** The P6 join window in whole seconds; refuses anything that is not a positive whole number of seconds. */
+export function scanWindowSeconds(spec: Pick<ExtractSpec, 'scanWindowMs'>): number {
+  const ms = spec.scanWindowMs ?? DEFAULT_MCE_CONFIG.cacheTTLMs;
+  if (!Number.isInteger(ms) || ms <= 0 || ms % 1000 !== 0) throw new Error(`scan window must be a positive whole number of seconds in ms, got ${ms}`);
+  return ms / 1000;
 }
 
 function scopeWhere(spec: ExtractSpec, alias: 'b' | 'p'): string {
@@ -66,7 +76,7 @@ function scopeWhere(spec: ExtractSpec, alias: 'b' | 'p'): string {
 function dedupCte(spec: ExtractSpec): string {
   return `dedup AS (
   SELECT DISTINCT ON (p.symbol, p.strategy, date_trunc('minute', p.captured_at))
-         p.*, b.reject_stage, b.source, b.mode,
+         p.*, b.reject_stage, b.source, b.mode, b.regime_label, b.features->>'sourcePool' AS source_pool,
          COALESCE(b.gate_decision->>'reason', b.features->>'detailReason') AS reason,
          ${ARM_SQL} AS arm,
          ${LANE_SQL} AS lane
@@ -90,14 +100,32 @@ ranked AS (
          count(*) OVER (PARTITION BY arm, lane) AS cell_n
     FROM dedup d
 )
-SELECT arm, lane, cell_n, rk, archive_id, captured_at, symbol, strategy, asset_class, reject_stage, source, mode, reason,
-       forming_open, forming_high, forming_low, forming_close, forming_volume, forming_bar_ts,
-       settled_bucket_ts, settled_bar_count, bar_interval_sec, constants_hash,
-       resolved_stop_price, resolved_target_price,
-       ind_vwap, ind_atr, ind_sma, ind_high24h, ind_low24h, ind_current_volume, settled_window_hash
-  FROM ranked
+SELECT r.arm, r.lane, r.cell_n, r.rk, r.archive_id, r.captured_at, r.symbol, r.strategy, r.asset_class, r.reject_stage, r.source,
+       r.mode, r.reason, r.regime_label, r.source_pool,
+       r.forming_open, r.forming_high, r.forming_low, r.forming_close, r.forming_volume, r.forming_bar_ts,
+       r.settled_bucket_ts, r.settled_bar_count, r.bar_interval_sec, r.constants_hash,
+       r.resolved_stop_price, r.resolved_target_price,
+       r.ind_vwap, r.ind_atr, r.ind_sma, r.ind_high24h, r.ind_low24h, r.ind_current_volume, r.settled_window_hash,
+       s.scan_captured_at, s.scan_regime_label, s.scan_regime_confidence, s.scan_dbs_score, s.scan_dbs_category, s.scan_atr_pct,
+       s.scan_features, s.scan_modulators
+  FROM ranked r
+  LEFT JOIN LATERAL (
+    -- P6: the context in force at the decision. The MCE writes a pair_scan_archive row only when it recomputes, and
+    -- reuses a context for its cache window, so the row in force is the newest one for this (symbol, class) inside the
+    -- window that ends at the decision. None in the window means every scan column is null (input-unknown).
+    SELECT ps.captured_at AS scan_captured_at, ps.regime_label AS scan_regime_label,
+           ps.regime_confidence AS scan_regime_confidence, ps.dbs_score AS scan_dbs_score,
+           ps.dbs_category AS scan_dbs_category, ps.atr_pct AS scan_atr_pct,
+           ps.features::text AS scan_features, ps.modulators::text AS scan_modulators
+      FROM pair_scan_archive ps
+     WHERE ps.symbol = r.symbol AND ps.asset_class = r.asset_class
+       AND ps.captured_at <= r.captured_at
+       AND ps.captured_at > r.captured_at - interval '${scanWindowSeconds(spec)} seconds'
+     ORDER BY ps.captured_at DESC, ps.id DESC
+     LIMIT 1
+  ) s ON true
  WHERE ${strideWhere}
- ORDER BY arm, lane, captured_at, archive_id;
+ ORDER BY r.arm, r.lane, r.captured_at, r.archive_id;
 `);
 }
 

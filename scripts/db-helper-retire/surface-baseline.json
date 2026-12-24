@@ -531,6 +531,12 @@
       }
     },
     {
+      "path": "server/scripts/w20c/replay.w20c.ts",
+      "markers": {
+        "dt_sql": 1
+      }
+    },
+    {
       "path": "server/services/crew-coordination.ts",
       "markers": {
         "database_url": 2,

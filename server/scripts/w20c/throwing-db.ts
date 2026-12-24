@@ -6,7 +6,18 @@
  */
 export const W20C_DB_TOUCHED = 'W20C: database touched';
 
+let touchCount = 0;
+
+/**
+ * How many times any handle was touched. A caller may catch the throw and carry on with a default (the system-config
+ * read does), so the throw alone cannot stop a replay: the run compares this count around every row and refuses if it moved.
+ */
+export function w20cDbTouchCount(): number {
+  return touchCount;
+}
+
 function touched(what: string): never {
+  touchCount++;
   const err = new Error(`${W20C_DB_TOUCHED} (${what})`);
   throw new Error(`${err.message} at ${err.stack ?? '(no stack)'}`);
 }

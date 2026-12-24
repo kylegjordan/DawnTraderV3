@@ -269,6 +269,19 @@ describe('extract SQL (OBJ-0 sampler, P1 bounds)', () => {
     expect(sql).not.toContain('\\');
   });
 
+  it('P6: each sampled row joins the newest scan row for its (symbol, class) inside the MCE cache window ending at the decision', () => {
+    const sql = sampleSql(spec);
+    expect(sql).toMatch(/LEFT JOIN LATERAL \(/);
+    expect(sql).toContain('ps.symbol = r.symbol AND ps.asset_class = r.asset_class');
+    expect(sql).toContain('ps.captured_at <= r.captured_at');
+    expect(sql).toContain("ps.captured_at > r.captured_at - interval '60 seconds'");
+    expect(sql).toMatch(/ORDER BY ps\.captured_at DESC, ps\.id DESC\s+LIMIT 1/);
+    expect(sql).toContain("b.features->>'sourcePool' AS source_pool");
+    expect(sampleSql({ ...spec, scanWindowMs: 120_000 })).toContain("interval '120 seconds'");
+    expect(() => sampleSql({ ...spec, scanWindowMs: 1500 })).toThrow(/whole number of seconds/);
+    expect(() => sampleSql({ ...spec, scanWindowMs: 0 })).toThrow();
+  });
+
   it('the stride mutation (neuter to WHERE true) is one switch', () => {
     const neutered = sampleSql({ ...spec, neuterStride: true });
     expect(neutered).toMatch(/WHERE true/);
