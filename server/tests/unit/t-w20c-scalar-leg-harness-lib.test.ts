@@ -91,11 +91,11 @@ describe('DtSqlClient', () => {
     await expect(new DtSqlClient(s.t, { maxQueryCalls: 20, busyRetries: 5, busyWaitMs: 1 }).queryCsv('q', 'select 1')).rejects.toMatchObject({ code: 5 });
   });
 
-  it('the per-run call budget refuses the eighth call', async () => {
-    const s = scripted(Array.from({ length: 8 }, () => ({ code: 0, stdout: 'a\n' })));
+  it('the per-run call budget (eight calls plus one BUSY retry) refuses the tenth call', async () => {
+    const s = scripted(Array.from({ length: 10 }, () => ({ code: 0, stdout: 'a\n' })));
     const c = new DtSqlClient(s.t);
-    for (let i = 0; i < 7; i++) await c.queryCsv(`q${i}`, 'select 1');
-    await expect(c.queryCsv('q8', 'select 1')).rejects.toMatchObject({ action: 'budget' });
+    for (let i = 0; i < 9; i++) await c.queryCsv(`q${i}`, 'select 1');
+    await expect(c.queryCsv('q10', 'select 1')).rejects.toMatchObject({ action: 'budget' });
   });
 
   it('a backslash in the SQL is refused before anything is sent', async () => {
@@ -305,6 +305,7 @@ describe('extract SQL (OBJ-0 sampler, P1 bounds)', () => {
 
   it('bars come only from a known stored history; other classes refuse', () => {
     expect(barsSql('xstock_spot', ['AAPLx'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z')).toContain('xstock_spot_ohlc_15m_snapshot');
+    expect(barsSql('xstock_spot', ['AAPLx'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z')).toMatch(/read_observed_ms, aggregate_revision_id, eligibility_state/);
     expect(() => barsSql('crypto_spot', ['BTC/USD'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z')).toThrow(/cannot be replayed/);
   });
 });

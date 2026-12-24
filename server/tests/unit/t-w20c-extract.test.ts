@@ -7,9 +7,11 @@ import os from 'os';
 import path from 'path';
 import { DtSqlClient, type DtSqlTransport } from '../../scripts/w20c/dt-sql-client';
 import {
-  BAR_WARMUP_MS, SAMPLE_MAX_ROWS, checkSampleAgainstPrediction, isoSeconds, predictDraw, runExtract, toSnapshotRows,
+  BAR_WARMUP_MS, PARTITIONED_TABLES, RESTART_GAP_MIN_MS, SAMPLE_MAX_ROWS, barCeiling, checkSampleAgainstPrediction, isoSeconds,
+  parsePartitionBound, partitionGap, predictDraw, runExtract, snapUpToBar, toSnapshotRows,
   type ExtractIo, type ExtractOptions,
 } from '../../scripts/w20c/extract';
+import { DT_SQL_LIMITS } from '../../scripts/w20c/dt-sql-client';
 import { MAX_BARS, XSTOCK_BAR_INTERVAL_MS } from '../../scripts/w20c/bar-limits';
 
 const OK_STATUS = { code: 0, stdout: 'OK — not locked\n', stderr: '' };
@@ -22,6 +24,21 @@ function csv(header: string[], rows: Array<Array<string | number>>): string {
   return [header.join(','), ...rows.map((r) => r.join(','))].join('\n') + '\n';
 }
 const horizon = (days = 30) => csv(['constant_name', 'value'], ['signal_eval_archive', 'signal_eval_provenance', 'pair_scan_archive', 'xstock_spot_ohlc_15m_snapshot'].map((t) => [`${t}.hot_retention_days`, days]));
+/** Daily partitions from..to (UTC days), in the catalog's printed shape, plus a DEFAULT partition that must not count. */
+function partitions(fromDay: string, toDay: string, skip: string[] = []): string {
+  const rows: Array<Array<string>> = [];
+  for (const t of PARTITIONED_TABLES) {
+    rows.push([t, `${t}_default`, 'DEFAULT']);
+    for (let d = Date.parse(`${fromDay}T00:00:00Z`); d < Date.parse(`${toDay}T00:00:00Z`); d += DAY) {
+      const a = new Date(d).toISOString().slice(0, 10);
+      if (skip.includes(`${t}:${a}`)) continue;
+      const b = new Date(d + DAY).toISOString().slice(0, 10);
+      rows.push([t, `${t}_${a.replace(/-/g, '_')}`, `"FOR VALUES FROM ('${a} 00:00:00+00') TO ('${b} 00:00:00+00')"`]);
+    }
+  }
+  return csv(['parent', 'child', 'bound'], rows);
+}
+const PARTS = partitions('2026-12-05', '2026-12-21');
 const counts = (cells: Array<[string, string, number]>) => csv(['arm', 'lane', 'dedup_n'], cells);
 function sampleFor(cells: Array<[string, string, number]>, target: number, drop = 0): string {
   const rows: Array<Array<string | number>> = [];
@@ -61,7 +78,7 @@ afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 const CELLS: Array<[string, string, number]> = [['fired', 'vts', 120], ['no_fire', 'vts', 50]];
 const OPTS: ExtractOptions = {
   spec: { fromIso: '2026-12-10T00:00:00Z', toIso: '2026-12-20T00:00:00Z', assetClass: 'xstock_spot', strategies: ['vwap_pullback'], perCellTarget: 40 },
-  restartGapMs: 600_000, maxBarRows: 10_000,
+  restartGapMs: 900_000,
 };
 function io(t: DtSqlTransport, over: Partial<ExtractIo> = {}): ExtractIo {
   return {
@@ -69,7 +86,7 @@ function io(t: DtSqlTransport, over: Partial<ExtractIo> = {}): ExtractIo {
     nowMs: () => NOW, outDir: path.join(dir, 'out'), ...over,
   };
 }
-const happy = (drop = 0, after = horizon()) => [horizon(), counts(CELLS), sampleFor(CELLS, 40, drop), BARS, COVERAGE, SETTINGS, after];
+const happy = (drop = 0, after = horizon(), parts = PARTS) => [horizon(), parts, counts(CELLS), sampleFor(CELLS, 40, drop), BARS, COVERAGE, SETTINGS, after];
 const out = (name: string) => path.join(dir, 'out', name);
 
 describe('the draw prediction matches the sample SQL\'s stride', () => {
@@ -95,23 +112,27 @@ describe('the draw prediction matches the sample SQL\'s stride', () => {
 });
 
 describe('the extract run', () => {
-  it('seven calls in order; writes every file with its sha256; bounds the window to one build', async () => {
+  it('eight calls in order inside a budget of nine; writes every file with its sha256; bounds the window to one build', async () => {
     const { t, sent } = scripted(happy());
     const r = await runExtract(OPTS, io(t));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.manifest.calls).toBe(7);
+    expect(r.manifest.calls).toBe(8);
+    expect(DT_SQL_LIMITS.maxQueryCalls).toBe(9);
     expect((r.manifest.callLog as string[]).filter((l) => l.includes(' attempt=')).map((l) => l.split(' ')[0]))
-      .toEqual(['horizon-before', 'cell-count', 'sample', 'bars', 'coverage', 'settings-snapshot', 'horizon-after']);
-    for (const f of ['sample.csv', 'bars.csv', 'snapshot.json', 'counts.csv', 'coverage.csv', 'manifest.json', 'prediction.json']) expect(fs.existsSync(out(f))).toBe(true);
+      .toEqual(['horizon-before', 'partition-coverage', 'cell-count', 'sample', 'bars', 'coverage', 'settings-snapshot', 'horizon-after']);
+    for (const f of ['sample.csv', 'bars.csv', 'snapshot.json', 'counts.csv', 'coverage.csv', 'partitions.csv', 'manifest.json', 'prediction.json']) expect(fs.existsSync(out(f))).toBe(true);
     const sha = r.manifest.sha256 as Record<string, string>;
     const { createHash } = await import('crypto');
     expect(sha['sample.csv']).toBe(createHash('sha256').update(fs.readFileSync(out('sample.csv'), 'utf8')).digest('hex'));
     expect((r.manifest.build as { sha: string }).sha).toBe('bf656884c0000000000000000000000000000000');
     expect((r.manifest.window as { fromIso: string }).fromIso).toBe('2026-12-10T00:00:00Z');
-    expect(sent[1]).toContain("'2026-12-10T00:00:00Z'::timestamptz");
-    expect(sent[3]).toContain(`'${isoSeconds(Date.parse('2026-12-10T00:00:00Z') - BAR_WARMUP_MS, 'down')}'::timestamptz`);
-    expect(sent[3]).toContain("'AAPLx', 'MSFTx'");
+    expect(sent[1]).toContain('pg_inherits');
+    expect(sent[2]).toContain("'2026-12-10T00:00:00Z'::timestamptz");
+    expect(sent[4]).toContain(`'${isoSeconds(Date.parse('2026-12-10T00:00:00Z') - BAR_WARMUP_MS, 'down')}'::timestamptz`);
+    expect(sent[4]).toContain("'AAPLx', 'MSFTx'");
+    expect(r.manifest.barCeiling).toMatchObject({ symbols: 2, windowDays: 10, warmupDays: 3, barsPerDay: 96, rows: 2 * 13 * 96, statedBound: null, observed: 2 });
+    expect(r.manifest.restartGap).toMatchObject({ ms: 900_000, minimumMs: RESTART_GAP_MIN_MS });
     expect(BAR_WARMUP_MS).toBe(MAX_BARS * XSTOCK_BAR_INTERVAL_MS);
     expect(fs.existsSync(out('REFUSED.txt'))).toBe(false);
   });
@@ -128,7 +149,7 @@ describe('the extract run', () => {
     const a = scripted(happy());
     const r = await runExtract(OPTS, io(a.t, { readReflog: async () => later }));
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.manifest.window).toMatchObject({ fromIso: '2026-12-15T06:10:00Z', toIso: '2026-12-20T00:00:00Z' });
+    if (r.ok) expect(r.manifest.window).toMatchObject({ fromIso: '2026-12-15T06:15:00Z', toIso: '2026-12-20T00:00:00Z', afterGapIso: '2026-12-15T06:15:00.000Z' });
     if (r.ok) expect((r.manifest.build as { sha: string }).sha).toBe('cafe123000000000000000000000000000000000');
 
     const b = scripted(happy());
@@ -169,18 +190,88 @@ describe('the extract run', () => {
 
   it('refuses after the count when the predicted draw is over the sample bound, keeping the prediction', async () => {
     const big: Array<[string, string, number]> = [['fired', 'vts', SAMPLE_MAX_ROWS + 1]];
-    const { t } = scripted([horizon(), counts(big)]);
+    const { t } = scripted([horizon(), PARTS, counts(big)]);
     const r = await runExtract({ ...OPTS, spec: { ...OPTS.spec, perCellTarget: SAMPLE_MAX_ROWS + 1 } }, io(t));
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.message).toMatch(/over the 5000-row sample bound/);
     expect(JSON.parse(fs.readFileSync(out('prediction.json'), 'utf8')).predictedTotal).toBe(SAMPLE_MAX_ROWS + 1);
   });
 
-  it('refuses when the bar read is over the run\'s stated bound', async () => {
+  it('refuses when the bar read is over a tighter stated bound, printing the ceiling and the observed count', async () => {
     const { t } = scripted(happy());
     const r = await runExtract({ ...OPTS, maxBarRows: 1 }, io(t));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toMatch(/stated bound of 1/);
+    if (!r.ok) expect(r.message).toMatch(/returned 2 rows, over the bound of 1 \(computed ceiling 2496 = 2 symbols × \(10 \+ 3 days\) × 96; stated bound 1\)/);
+  });
+
+  it('refuses when the bar read is over the computed ceiling with no stated bound', async () => {
+    const many = csv(['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume'], Array.from({ length: 2 * 13 * 96 + 1 }, (_, i) => ['AAPLx', i, 1, 1, 1, 1, 1]));
+    const h = happy();
+    h[4] = many;
+    const { t } = scripted(h);
+    const r = await runExtract(OPTS, io(t));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/returned 2497 rows, over the bound of 2496 \(computed ceiling 2496/);
+  });
+
+  it('a stated bar bound above the computed ceiling refuses before the bar read: it may tighten, never loosen', async () => {
+    const { t } = scripted(happy());
+    const client = new DtSqlClient(t);
+    const r = await runExtract({ ...OPTS, maxBarRows: 2 * 13 * 96 + 1 }, io(t, { client }));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/stated bar bound 2497 is above the computed ceiling 2496/);
+    expect(client.callsUsed).toBe(4);
+  });
+
+  it('a restart gap shorter than one 15-minute bar refuses before any call', async () => {
+    const { t } = scripted(happy());
+    const client = new DtSqlClient(t);
+    const r = await runExtract({ ...OPTS, restartGapMs: RESTART_GAP_MIN_MS - 1 }, io(t, { client }));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/at least one 15-minute bar \(900000\)/);
+    expect(client.callsUsed).toBe(0);
+  });
+
+  it('a window start off the bar grid moves forward to the next boundary (a 06:00Z deploy gives 06:15:00Z)', async () => {
+    const off = `cafe123 HEAD@{2026-12-15 06:03:41 +0000}: reset: moving to cafe123000000000000000000000000000000000\n${REFLOG}`;
+    const { t } = scripted(happy());
+    const r = await runExtract(OPTS, io(t, { readReflog: async () => off }));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.manifest.window).toMatchObject({ fromIso: '2026-12-15T06:30:00Z', afterGapIso: '2026-12-15T06:18:41.000Z' });
+    expect(snapUpToBar(Date.parse('2026-12-15T06:15:00Z'))).toBe(Date.parse('2026-12-15T06:15:00Z'));
+    expect(snapUpToBar(Date.parse('2026-12-15T06:15:00.001Z'))).toBe(Date.parse('2026-12-15T06:30:00Z'));
+  });
+
+  it('a partition gap inside the window plus its warm-up refuses before the count; an empty covered partition would pass', async () => {
+    const { t } = scripted(happy(0, horizon(), partitions('2026-12-05', '2026-12-21', ['pair_scan_archive:2026-12-12'])));
+    const client = new DtSqlClient(t);
+    const r = await runExtract(OPTS, io(t, { client }));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/pair_scan_archive: no partition covers 2026-12-12T00:00:00.000Z/);
+    expect(client.callsUsed).toBe(2);
+    const g = partitionGap([], PARTITIONED_TABLES, 0, 1);
+    expect(g).toMatch(/signal_eval_archive: no partition covers.*0 range partitions read/);
+  });
+
+  it('a second BUSY spends the ninth call: the run ends with a named budget refusal, no data files, exit-1 shape', async () => {
+    const results = happy();
+    let i = 0;
+    let busy = 0;
+    const t: DtSqlTransport = {
+      async run(args) {
+        if (args[0] === '--status') return OK_STATUS;
+        const at = i++;
+        if ((at === 3 || at === 5) && busy < 2) { busy++; i--; return { code: 5, stdout: '', stderr: 'dt-sql: BUSY — another read holds the lock' }; }
+        return { code: 0, stdout: results[at], stderr: '' };
+      },
+      async sleep() { /* none */ },
+    };
+    const r = await runExtract(OPTS, io(t));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/CALL BUDGET SPENT — no extract; rerun whole into a new directory/);
+    expect(fs.existsSync(out('REFUSED.txt'))).toBe(true);
+    expect(fs.existsSync(out('sample.csv'))).toBe(false);
+    expect(fs.existsSync(out('manifest.json'))).toBe(false);
   });
 
   it('never writes into a non-empty directory, and never reads a window that ends after the run started', async () => {
@@ -208,5 +299,30 @@ describe('the extract run', () => {
     expect(text).toMatch(/exit 255/);
     expect(text).toMatch(/dt-sql --status/);
     expect(text).toMatch(/Never unlock/);
+  });
+});
+
+describe('the bar ceiling and the partition bound', () => {
+  it('ceiling = symbols × (ceil(window days) + ceil(warm-up days)) × 96', () => {
+    expect(barCeiling(3, '2026-12-10T00:00:00Z', '2026-12-11T06:00:00Z')).toEqual({ symbols: 3, windowDays: 2, warmupDays: 3, barsPerDay: 96, rows: 3 * 5 * 96 });
+    expect(Math.ceil(BAR_WARMUP_MS / DAY)).toBe(3);
+  });
+  it('reads a printed range bound with its offset; DEFAULT is reported; a bound with no offset, or reversed, refuses', () => {
+    expect(parsePartitionBound("FOR VALUES FROM ('2026-12-04 00:00:00+00') TO ('2026-12-05 00:00:00+00')"))
+      .toEqual({ fromMs: Date.parse('2026-12-04T00:00:00Z'), toMs: Date.parse('2026-12-05T00:00:00Z') });
+    expect(parsePartitionBound("FOR VALUES FROM ('2026-12-04 02:00:00+02') TO ('2026-12-05 02:00:00+02')"))
+      .toEqual({ fromMs: Date.parse('2026-12-04T00:00:00Z'), toMs: Date.parse('2026-12-05T00:00:00Z') });
+    expect(parsePartitionBound('DEFAULT')).toBe('default');
+    expect(() => parsePartitionBound("FOR VALUES FROM ('2026-12-04 00:00:00') TO ('2026-12-05 00:00:00')")).toThrow(/no time zone offset/);
+    expect(() => parsePartitionBound("FOR VALUES FROM ('2026-12-05 00:00:00+00') TO ('2026-12-04 00:00:00+00')")).toThrow(/empty or reversed/);
+    expect(() => parsePartitionBound("FOR VALUES IN ('a')")).toThrow(/not a one-column range/);
+  });
+  it('a DEFAULT partition is not coverage; overlapping or monthly ranges chain', () => {
+    const rows = [
+      { parent: 'signal_eval_archive', child: 'd', bound: 'DEFAULT' },
+      { parent: 'signal_eval_archive', child: 'm', bound: "FOR VALUES FROM ('2026-12-01 00:00:00+00') TO ('2027-01-01 00:00:00+00')" },
+    ];
+    expect(partitionGap(rows, ['signal_eval_archive'], Date.parse('2026-12-02T00:00:00Z'), Date.parse('2026-12-31T00:00:00Z'))).toBeNull();
+    expect(partitionGap(rows.slice(0, 1), ['signal_eval_archive'], Date.parse('2026-12-02T00:00:00Z'), Date.parse('2026-12-03T00:00:00Z'))).toMatch(/no partition covers/);
   });
 });

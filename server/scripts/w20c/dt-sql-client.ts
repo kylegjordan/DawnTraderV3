@@ -41,8 +41,12 @@ export function classifyDtSqlExit(code: number): DtSqlExitMeaning {
   }
 }
 
-/** The run's limits (pre-audit P1): at most 7 query calls per run; BUSY retried at most 5 times, 30 s apart. */
-export const DT_SQL_LIMITS = { maxQueryCalls: 7, busyRetries: 5, busyWaitMs: 30_000 } as const;
+/**
+ * The run's limits: the extract's eight query calls plus one, so a single BUSY retry fits (Langston gate 1, ruling 1(c):
+ * the pre-audit P1 figure of 7 was a convention for seven calls; the partition-coverage read made eight). BUSY retried
+ * at most 5 times, 30 s apart, every retry counted against the budget.
+ */
+export const DT_SQL_LIMITS = { maxQueryCalls: 9, busyRetries: 5, busyWaitMs: 30_000 } as const;
 
 export class DtSqlRefusal extends Error {
   constructor(readonly code: number | null, readonly action: DtSqlExitAction | 'precheck' | 'budget' | 'sql', message: string) {

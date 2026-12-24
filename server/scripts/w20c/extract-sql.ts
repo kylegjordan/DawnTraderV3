@@ -166,7 +166,12 @@ export function barsSql(assetClass: string, symbols: string[], fromIso: string, 
     return `'${s}'`;
   }).join(', ');
   // The bar time is the bucket start in epoch ms, as the live cache maps it (`xstock-ohlc-cache.ts`, bucket_ts.getTime()).
-  return assertNoBackslash(`SELECT symbol, (extract(epoch from bucket_ts) * 1000)::bigint AS timestamp, open, high, low, close, volume
+  // The revision columns travel with each bar so the replay can tell a bar first seen AFTER a decision from one the
+  // decision could have seen: the table keeps one row per (symbol, bucket_ts), the CURRENT revision, and its
+  // captured_at is rewritten on every write-back, while read_observed_at keeps the current revision's first-seen time
+  // (null = legacy, unknown). Captured here; how the replay uses them is a gate-2 ruling.
+  return assertNoBackslash(`SELECT symbol, (extract(epoch from bucket_ts) * 1000)::bigint AS timestamp, open, high, low, close, volume,
+       (extract(epoch from read_observed_at) * 1000)::bigint AS read_observed_ms, aggregate_revision_id, eligibility_state
   FROM ${table}
  WHERE symbol IN (${list})
    AND bucket_ts >= ${isoLiteral(fromIso)}

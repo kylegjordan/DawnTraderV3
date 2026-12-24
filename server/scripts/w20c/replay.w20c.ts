@@ -7,7 +7,8 @@
  * Runs only when `W20C_EXTRACT_DIR` names an extract directory (written by the extract step, which needs a PM slot):
  *   snapshot.json  the module_constants rows in force for the window (array of rows, the `module_constants` shape)
  *   sample.csv     the `sampleSql` output
- *   bars.csv       the `barsSql` output (symbol, timestamp ms, open, high, low, close, volume)
+ *   bars.csv       the `barsSql` output (symbol, timestamp ms, open, high, low, close, volume, then the revision columns,
+ *                  which the replay does not read yet)
  * and writes `results.json` beside them: every row outcome, per mode, the per-cell funnel and the perturbation control.
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
