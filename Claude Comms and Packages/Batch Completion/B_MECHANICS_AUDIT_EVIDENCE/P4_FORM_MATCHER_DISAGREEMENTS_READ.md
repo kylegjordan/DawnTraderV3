@@ -57,3 +57,23 @@ clause as R1-G9 (A2) and G2-8 (A4), already hand-read as form errors: one clause
   read in an outer catch (G2-5, R1-G6, stricter than the definition); a read that is a chained `else if` head (R1-H3).
 - Not established here: whether any matcher PASS is wrong in a way no control exercised. The controls (65 rows; seed set 2,
   8 seeds, 6 caught and 2 missed into a fail-safe class) found none, which is not proof there are none.
+
+## Langston's ruling (1585754425438380144, re-read at the pin and at 4116a49be)
+- C6.5#2 A8 F2: the exemption is not in play. `:7400` is not on the selection chain of the outer catch (`aee.ts:7062` try,
+  `:7488` catch), so it is not a higher selector. Form error, class not-entered. The F1/F3 contrast stands: there the
+  clause names the tested value, which is what `:7400` tests.
+- so:676 (56 rows) census holds; aee:3270 form error, call-throw. Counts re-derived: 25 errors in 5 shapes, 59 false in 3.
+- **What the form leg concludes.** The full re-read the acceptance demanded is discharged for coverage: all 795 G/H rows
+  went through a second, independent method at the pin, and all 84 disagreements are hand-read. In all 84 the stated
+  reason holds; every error is in the class or the anchor. Two bounds travel with it:
+  1. The 711 PASSes rest on agreement, not verification. Seeds: **8 of 8 produced a DISAGREE** (what the PASS set rests on);
+     **6 of 8 in the pre-registered class** (what the class labels rest on). Report both.
+  2. The matcher is a FORM instrument and cannot see a wrong reason. The leg claims a 25/795 class-or-anchor error rate,
+     and a zero wrong-reason rate **over the hand-read set only**, never over 795.
+- The two seed misses: moving the read onto a one-line arm's cut line made inside-arm unreachable by construction, so
+  same-line was the correct location fact. 6/8 stands as recorded. Disposition: folded into the direction leg's seed
+  design (check each expected class is reachable for the row's geometry before registering it).
+- **Direction-leg method, as ruled:** (a) prediction and stop integer in one commit before the count prints; (b) not a
+  second syntactic matcher: mechanise the selector (the cited construct's arms and which one the stated condition picks),
+  hand-read the verdict; (c) seed in the PASS direction too: invert the clause's stated branch with form intact; an
+  instrument that passes that measures nothing; (d) the reachability check above.
