@@ -212,7 +212,7 @@ def main():
     lines = [f'# OBJ-5 path-card re-run, step 4 diff - chunks {", ".join(done)}' + (' (PARTIAL)' if done != chunks else ''),
              '', f'Compared: {n["exit"]} exits, {n["read"]} reads · differences: {len(diffs)} items. '
              'Each difference is a lead, confirmed at the pin before any fill line changes.',
-             f'ARM cell not scored (method convention, fill `none` / card not-reached with a letter; SINK and R6 still compared): {len(conv)} of {n["read"]} reads ({100*len(conv)//max(n["read"],1)} %).',
+             f'ARM cell not scored (method convention, fill `none` / card not-reached with a letter; SINK and R6 still compared): {len(conv)} of {n["read"]} reads ({100*len(conv)//max(n["read"],1)} %). DECLARED INSTRUMENT LIMIT (Langston 1585593704138407939): a fill ARM text that contradicts the card on a further shape is invisible to this diff when it sits in an unscored ARM cell; it surfaces only if SINK or R6 also differ. The step-4 SHAPE lines (resolved at the anchor) are the check for it.',
              f'R6 not scored because the exit\'s ARM already differs (entailed): {len(conv_r6)} exits.',
              f'Shape (c), listed at the end, not scored pending the fork check: {len(conv_c)} exits.', '']
     for ch, anc, rid, loc, delta, fa, ca in diffs:
