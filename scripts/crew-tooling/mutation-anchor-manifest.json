@@ -1019,7 +1019,7 @@
      "find": 1
     }
    ],
-   "declared": 6,
+   "declared": 8,
    "introduced": "this commit",
    "batch": "R-OPENING-RANGE-DEJABREW-EDGE",
    "ci": null,

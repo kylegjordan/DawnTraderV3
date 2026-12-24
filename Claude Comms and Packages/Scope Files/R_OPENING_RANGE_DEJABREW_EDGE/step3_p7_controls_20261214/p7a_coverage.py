@@ -24,7 +24,9 @@ def substitutions(plan_bytes, plan, receipt):
     Langston 1585604622846922884 point 4: a window re-routed from a hot leaf to an archive label inherits the archive's
     upper-boundary accounting, which a hot read never produces, so its coverage row must say it was substituted or a
     later reader compares the two grades as one instrument. The receipt must belong to THIS plan, and every moved
-    window must sit on its stated new route in it.
+    window must sit on its stated new route in it. A window can move to unresolved as well as away from it (a re-pin
+    that loses a source), so unresolved windows are routes too, ('unresolved', disposition), and are marked the same
+    way (Langston 1585615453315665991 point 2).
     """
     if receipt is None:
         return {}
@@ -32,11 +34,15 @@ def substitutions(plan_bytes, plan, receipt):
         raise ValueError("the route receipt does not belong to this plan or carries no moved set")
     routes = {window_key(w): (r["provenance"], r.get("leaf_name") or r["label"])
               for r in plan["requests"] for w in r["windows"]}
+    routes.update({window_key(w): ("unresolved", w["disposition"]) for w in plan["unresolved"]})
     moved = {}
     for entry in receipt["moved"]:
         key = tuple(entry["window"])
-        if key in moved or routes.get(key) != tuple(entry["to"]):
-            raise ValueError("a moved window in the route receipt is not on its stated route in this plan")
+        if key in moved:
+            raise ValueError("window %s is listed twice in the route receipt's moved set" % (key,))
+        if routes.get(key) != tuple(entry["to"]):
+            raise ValueError("window %s moved %s -> %s in the route receipt, but this plan routes it to %s"
+                             % (key, ":".join(entry["from"]), ":".join(entry["to"]), routes.get(key)))
         moved[key] = "%s:%s" % tuple(entry["from"])
     return moved
 
@@ -84,7 +90,8 @@ def build_coverage(plan_bytes, *, hot_readbacks, archive_readbacks, output_dir, 
             or any(route[2] == "hot" for route in archive_routes)):
         raise ValueError("coverage evidence does not uniquely match a frozen route")
 
-    rows = [coverage_row(window, None, window["disposition"]) for window in plan["unresolved"]]
+    rows = [coverage_row(window, None, window["disposition"], substituted_from=moved.get(window_key(window)))
+            for window in plan["unresolved"]]
     for route, request in requests.items():
         definite = None
         uncertain = {}

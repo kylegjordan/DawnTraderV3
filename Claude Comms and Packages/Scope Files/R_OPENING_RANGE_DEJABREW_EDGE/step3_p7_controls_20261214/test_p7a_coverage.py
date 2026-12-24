@@ -146,6 +146,17 @@ class CoverageTest(unittest.TestCase):
         marked = {row["symbol"]: row["route_substituted_from"] for row in rows if row["route_substituted_from"]}
         self.assertEqual(marked, {"ARCHIVE_EMPTY": "hot:leaf_old"})
 
+    def test_route_receipt_marks_a_window_moved_to_unresolved(self):
+        w = window("UNRESOLVED")
+        key = [w["table"], w["symbol"], w["date"], w["win_from"], w["win_to"]]
+        moved = [{"window": key, "from": ["hot", "leaf_gone"], "to": ["unresolved", "no-source"]}]
+        rows = build_coverage(self.plan, **self.inputs, route_receipt=self.receipt(moved))
+        marked = {row["symbol"]: row["route_substituted_from"] for row in rows if row["route_substituted_from"]}
+        self.assertEqual(marked, {"UNRESOLVED": "hot:leaf_gone"})
+        wrong = [dict(moved[0], to=["unresolved", "partial-source"])]
+        with self.assertRaisesRegex(ValueError, "hot:leaf_gone -> unresolved:partial-source"):
+            build_coverage(self.plan, **self.inputs, route_receipt=self.receipt(wrong))
+
     def test_route_receipt_must_match_the_plan_and_routes(self):
         w = window("ARCHIVE_EMPTY", "2026-09-18")
         key = [w["table"], w["symbol"], w["date"], w["win_from"], w["win_to"]]

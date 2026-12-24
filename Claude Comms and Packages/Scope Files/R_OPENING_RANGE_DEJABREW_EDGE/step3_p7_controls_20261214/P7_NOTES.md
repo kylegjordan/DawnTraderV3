@@ -627,7 +627,9 @@ is used, and a label that lands unverified changes what the study may claim for 
 plan hash on the Dec 17 inputs and the counts 236 / 778 / 1,307 / 12 on the Dec 24 inputs, and confirmed exactly 47
 windows moved, all hot -> count-matched archive, matching `p7a_rerouted_20261224.csv`, with 0 competing and 0 partial
 sources and no changed field on the 391 archive objects. The one-object read stays blocked by the byte cap (§13.1); with
-the substitution it is about 12 times heavier (10 objects, 1.36 GB, largest 211 MB) than the single 17,463,228-byte object.
+the substitution the 10 re-routed objects total 1,357,960,388 B, 77.76 times the single 17,463,228-byte object; the largest
+of them, 211,336,577 B, is 12.10 times it. A slot's disk reserve is sized from the total, not the largest (Langston
+1585615453315665991 point 1); `run_one` re-reads free space per object either way.
 
 **Re-pinning keeps the lock.** `p7a_routes.py` no longer carries the metadata digest or the route counts in code. Each run
 states them (`--expect-metadata-sha256`, `--expect-counts hot=N,count-matched-archive=N,unverified-archive=N,unresolved=N`);

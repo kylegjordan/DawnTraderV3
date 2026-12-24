@@ -14,8 +14,11 @@ MUTANTS = [
      "    if receipt.get(\"plan_sha256\") != hashlib.sha256(plan_bytes).hexdigest() or \"moved\" not in receipt:",
      "    if \"moved\" not in receipt:"),
     ("C3 receipt without a moved set accepted", " or \"moved\" not in receipt:", ":"),
-    ("C4 stated new route not checked", "if key in moved or routes.get(key) != tuple(entry[\"to\"]):", "if key in moved:"),
-    ("C5 duplicate moved entry accepted", "if key in moved or routes.get(key)", "if routes.get(key)"),
+    ("C4 stated new route not checked", "        if routes.get(key) != tuple(entry[\"to\"]):", "        if False:"),
+    ("C5 duplicate moved entry accepted", "        if key in moved:", "        if False:"),
+    ("C7 unresolved windows are not routes",
+     "    routes.update({window_key(w): (\"unresolved\", w[\"disposition\"]) for w in plan[\"unresolved\"]})", "    pass"),
+    ("C8 unresolved rows never marked", "substituted_from=moved.get(window_key(window)))", "substituted_from=None)"),
     ("C6 every row marked", "        \"route_substituted_from\": substituted_from,", "        \"route_substituted_from\": substituted_from or \"x\","),
 ]
 
