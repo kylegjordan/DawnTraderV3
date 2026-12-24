@@ -204,7 +204,7 @@ EXCEPTION: no
 ## catch server/services/active-execution-engine.ts:4166
 items: 1
 LANDS: P: classifies the reason, counts, records the price skip and continues, the same steps as the non-throwing skip arm (server/services/active-execution-engine.ts:4166-4175; normal arm server/services/active-execution-engine.ts:4117-4120) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: decision server/services/active-execution-engine.ts:2617 (pending maker: shouldPersistPaperMakerRefusal) then durable write server/services/active-execution-engine.ts:2628; otherwise decision server/services/active-execution-engine.ts:1510 (skip streak against threshold)
+SINK: decision server/services/active-execution-engine.ts:2617 (pending maker: shouldPersistPaperMakerRefusal) then durable write server/services/active-execution-engine.ts:2626 [cite corrected from :2628, the rejection handler's warn line; CC-A at the pin 2026-12-24]; otherwise decision server/services/active-execution-engine.ts:1510 (skip streak against threshold)
 R6: log (server/services/active-execution-engine.ts:4171) + counter (server/services/active-execution-engine.ts:4170, server/services/active-execution-engine.ts:4172) + row (price-skip alert from _recordPriceSkip when the streak crosses, server/services/active-execution-engine.ts:1510)
 EXCEPTION: no
 R4 out-of-function: _priceSkipStreak and _priceSkipReasons are updated (server/services/active-execution-engine.ts:1451-1455)

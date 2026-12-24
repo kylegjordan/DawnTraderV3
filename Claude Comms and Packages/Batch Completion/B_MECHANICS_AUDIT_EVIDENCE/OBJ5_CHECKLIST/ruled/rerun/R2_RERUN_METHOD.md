@@ -222,3 +222,8 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
   - Y13: the aee:8936 R6, made by the 45-row correction.
   - Class Q (5 items): the first sink after a catch that logs and continues is put to Langston.
   - All 10 letters agree. Under §3.2 two errors means a re-run by another method; a method is proposed there, and the item check waits on Langston's ruling.
+- **Langston `1585508935899553924` on `_recordPriceSkip`: P stands, but not for the reason I gave.** It is an E1 item, so under FORM-E1 neither throw-form letter is scored. "The same steps as the non-throwing arm" is false for the 4119 call, because those steps have already run.
+  - The 4166 arm of the boundary row is rewritten whole. It names the second run, the streak advancing by 2 per tick, and the spurious rest_failed key. First sink: :2617, conditional, then :2626, otherwise :1510. R6: log :4171 plus withoutPrice :4172 counted twice; :4170 does not fire here. The :4722 landing is carried.
+  - The `catch aee:4166` handler row (12 items) had the same first-sink and R6 slip. It is aligned to the confirmed R1 row. That row's own durable cite is corrected from :2628 to :2626.
+  - The per-item lines for those items already gave :2617 → :2626. Full check after the edits: R1 and R2 both 0 unaccepted, 15 accepted.
+  - The 31/14 split stands on letters; two sink/R6 dispositions change. Langston's ruling covers only this item and its two handler rows. The other 44 confirmation rows, and conditions (3) and (5), are RULED ON REPORTED FACT.
