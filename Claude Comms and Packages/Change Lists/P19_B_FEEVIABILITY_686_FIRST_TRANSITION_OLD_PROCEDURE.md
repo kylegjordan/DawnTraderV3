@@ -1,5 +1,7 @@
-# #686 first transition — OLD's fence, drain and switch procedure (r23; revision history in the banners below)
+# #686 first transition — OLD's fence, drain and switch procedure (r24; revision history in the banners below)
 
+> **r24 (2026-12-24).** Langston `1585642612126257153`: one label had come to name two byte-sets (r23 at `3620b8087` and at `56ae07d25`), so the label moves and F0 now works only from the copy at the branch head, fetched at T0, with its sha256 recorded. Content since `3620b8087`: F5 stamps the `.env` time right after the append and F0 stops without INFRA's confirmation on the kept-set group fix (Langston `1585638765664141374`, `56ae07d25`); F7 lists the KD-262 hold's trip file at the VTS alarm read (Langston `1585641510823657483` item 4, `7ea2e8dd2`). The slot is Dec 25 09:00-10:00Z (PM `1585637827268579469`); T0 is 09:00Z and F0 runs at T0.
+>
 > **r23 (2026-12-24).** Langston `1585620580672077986` (the Dec 25 date check, record `686_rehearsal/DEC25_DATE_CHECK.md`). F0: whether a named window's batch is deployed is read from the serving build's tree, one read per window, and every limb of its `disturbs` is tested against D's files (C-2, C-3). F7: R1 approved with a condition, the post-restart VTS no-trigger read across all states, from a committed script. **R2 approved** (Langston `1585621940868087819` to PM, `1585622583100047454` to OLD): F5 appends the evidence-window line and checks it as read back out of `.env` (C1); F7 re-checks it and proves the boot loaded it, by the route below, because the `/proc/<pid>/environ` read in C2 cannot see `.env` values (measured; see F7).
 >
 > **r22 (2026-12-23).** Langston `1585378383200657418` and `1585380739933933670`, combined by PM (`19:38Z`). F5: the `.env` pin is checked against the sealed manifest, digest first and then the member's parsed `sha256` and `bytes`, read by INFRA as root, and against INFRA's gate-3 pin receipt `1585379864280699054`. F0: the two 08:39 fire times are boot-anchored, so a moved start time means re-deriving them. The state-root script is unchanged.
@@ -70,6 +72,7 @@
 Each step names who acts, what is checked, and what happens on failure. ⛔ **Every check reads the object, never a message saying it was done.**
 
 **F0. Preflight, read-only (OLD, T0).**
+- **r24 (Langston `1585642612126257153`): work from the branch head, never from an earlier copy.** At T0: `git fetch origin`, then `git show origin/migration/aws-supabase:"Claude Comms and Packages/Change Lists/P19_B_FEEVIABILITY_686_FIRST_TRANSITION_OLD_PROCEDURE.md" | sha256sum`; record the head sha and the digest in the slot record, and run every step from that blob. A later change to this file inside the slot is not followed: stop and ask Langston.
 - Serving identity: `dist/BUILD_SHA` = `bf656884c…`, PID and start time, restart count.
 - The four members' `sha256sum` equals the sealed custody manifest.
 - `git status --porcelain` shows exactly ` M bridge/canonical/phase9_predictive-learning.json` and nothing else (the backups directory is ignored, `.gitignore:38`).
