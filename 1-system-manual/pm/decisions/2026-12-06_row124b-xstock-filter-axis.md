@@ -721,3 +721,17 @@ He re-ran the fixture at the ref (Node v22.22.1, stdout byte-identical to T9) an
 | Run | Actual end, Dec 24 UTC | Command | Output SHA-256 | Observed |
 |---|---|---|---|---|
 | 124b-A2-T10 | 00:08:18 | `node scripts/analysis/row124b-observation-fixture.mjs` (Node v22.18.0, working tree on `c44fa6586` plus this change) | `7263db6462772b25c4fa1ad28bf1185a93335f18897e90cb10714b4a38c2e739` | Exit 0. Signed series and steps as above; `no-occurrence`, `refused — no-step`, `prev-unreadable` located |
+
+##### Dec 24 — the probe on the serving Node v20.20.0 (PM Claude cleared it, 00:23Z: option (a), probe only, not the timing booking)
+
+Blob `28feb965851fad426706e13a34da24ba8b728c42` (`scripts/analysis/row124b-loop-time-probe.mjs`, unchanged; `git hash-object` of the piped copy matches), piped over stdin to `node --input-type=module -` as the `deploy` user on staging, working directory `/tmp`, nothing written, no app, database, `.env` or log access. One run of each form. Output hashes cover stdout, whose first line is `node -v`.
+
+| Run | Actual start → end, Dec 24 UTC | Form | Exit | Output SHA-256 | Observed |
+|---|---|---|---|---|---|
+| 124b-A2-T11 | 00:21:47.924 → 00:21:58.733 | plain | 1 | `cfd9c424f7797bccdbbd4b6aa213c04bef5aa3f4ee09f461638d0be2016f8261` | v20.20.0. Chain 30 fires: offset min 1.60, median 2.33, max 2.93, **spread 1.33 ms**. Paired lateness 149–151 ms, offsets 2.12–3.04 ms. Control: stale start read (6034 = 6034). **fails: `4: round 8 lateness 149 < 150`** |
+| 124b-A2-T12 | 00:21:59.168 → 00:22:09.852 | `--hooks` | 1 | `89633deef51628a179359d1997c812de569bf9dbe429cb395cdb68a34faac238` | v20.20.0. Chain spread **1.39 ms** (2.49–3.88, median 3.23). Lateness `[151, 151, 149, 150, 150, 150, 150, 150, 150, 150]`. Control stale (6039 = 6039). **fails: `4: round 3 lateness 149 < 150`** |
+
+**Result, as measured (not tuned).** On v20.20.0, assertions 1 and 2 (in-callback read lags one occurrence; the nextTick read is current), 3 (loop-clock start-to-start gap never below cadence, the leg the 1 ms loop tolerance rests on), 5 (a callback that clears its own interval leaves a stale start — the `start_not_advanced` case) and the offset leg of 4 (every paired offset within 2 ms of the chain median) **passed in both runs**. **The positive-control leg of 4 failed by 1 ms in one round of ten, in each run:** B's loop start was 149 ms after A's due time against a 150 ms block.
+- **What it does and does not touch.** That leg exists to prove the block preceded B, so a 1 ms shortfall weakens the evidence that the offset leg was measured under load in that one round; the other nine rounds per run show ≥150. It does not bear on the chain clock (assertion 3) or the stale-start case (5).
+- **Cause: NOT ESTABLISHED, a hypothesis only.** The lateness is a difference of integer-millisecond loop readings and the block is timed on the sub-millisecond monotonic clock; how a 150 ms busy-wait can show as 149 on the loop clock is not traced to a line. Not tested; not tuned.
+- **Measured difference from v22.18.0:** the v20.20.0 offset sits near 2.3–3.2 ms (v22.18.0: ~8.7 ms) with a similar spread (1.33/1.39 against 0.96/0.98 ms). Unloaded, standalone, 200 ms cadence: this is the probe's population, not the serving app's, and the serving spread is read at the first timing read against the 2 ms ceiling.
