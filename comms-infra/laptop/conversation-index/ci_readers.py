@@ -93,7 +93,9 @@ def codex_source(sessions_root, dropped=None, units_seen=None):
         out = []
         for path in sorted(glob.glob(os.path.join(sessions_root, "**", "*.jsonl"), recursive=True)):
             with open(path, "rb") as fh:
-                lines = [x for x in fh.read().split(b"\n") if x.strip()]
+                # ONLY WHOLE LINES, the capture's rule (ci_codex_capture): a final piece with no newline is a record
+                # still being written and waits for the next run, so the index never holds a passage the copy excluded.
+                lines = [x for x in fh.read().split(b"\n")[:-1] if x.strip()]
             for u in ci_codex.units(lines):
                 if units_seen is not None:
                     units_seen.append((u["session_id"], u["role"], os.path.relpath(path, sessions_root)))

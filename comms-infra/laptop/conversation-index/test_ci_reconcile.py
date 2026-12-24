@@ -15,7 +15,8 @@ Fixtures are generated per run; nothing real is read. One fixture world holds, p
   documents    a.md indexed (matched), b.md not (GAP), c.md empty (not graded)
   commits      two commits, one indexed (the other a GAP)
 Then: main() exits 1 naming every gap; the clean world (gaps filled) exits 0 — the positive control; a wrong
-crew-switch sha, an unenumerated Codex sender and a missing index each exit 2.
+crew-switch sha, an unenumerated Codex sender and a missing index each exit 2. An index built at HEAD reconciled at
+HEAD~1 REFUSES: its ids carry another revision (Langston Step 4 part B, Q3).
 """
 import hashlib
 import json
@@ -179,6 +180,11 @@ def main():
         dc = rc.documents(W["idx"], W["repo"], "HEAD")
         check(dc.get("GAP") == ["1-system-manual/b.md"] and dc.get("matched") == ["1-system-manual/a.md"]
               and len(dc.get("not graded", [])) == 1, "documents: %r" % dc)
+        try:
+            rc.documents(W["idx"], W["repo"], "HEAD~1")
+            check(False, "documents: an index built at HEAD reconciled at HEAD~1 was not refused")
+        except rc.ReconcileRefused as e:
+            check("not at the resolved ref" in str(e), "documents: wrong refusal %s" % e)
         cm = rc.commits(W["idx"], W["repo"], "HEAD")
         check(len(cm.get("GAP", [])) == 1 and len(cm.get("matched", [])) == 1, "commits: %r" % cm)
         code, out = run_main(W)

@@ -54,6 +54,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dt_transcript as dt  # noqa: E402
+import dt_index  # noqa: E402  (RAW_STORES: the one list of unredacted folders in this tree)
 
 SLUG_ALIAS = {"C--DawnTraderV3-old": "CC-A", "C--DawnTraderV3-new": "CC-B", "C--DawnTraderV3-analyst": "CC-C",
               "C--DawnTraderV3-infra": "CC-INFRA", "C--DawnTraderV3-pm": "CC-PM"}
@@ -310,7 +311,9 @@ def check_injective(rfs):
         seen[k] = rf[2]
 
 
-RESERVED_ALIASES = frozenset({"codex-raw", "codex-readable"})   # B-CONVERSATION-INDEX: owned by ci_codex_capture
+# B-CONVERSATION-INDEX: owned by ci_codex_capture. DERIVED from dt_index.RAW_STORES (Langston Step 4 part B: one set,
+# imported at every site), so a raw store added there is reserved here too; `codex-readable` is the capture's redacted copy.
+RESERVED_ALIASES = dt_index.RAW_STORES | frozenset({"codex-readable"})
 
 
 def check_alias(alias):

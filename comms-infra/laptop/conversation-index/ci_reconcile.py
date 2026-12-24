@@ -26,7 +26,11 @@ THE CLASSES:
                 (iii) Codex posts, keyed on sender; a sender naming Codex that is not in the enumerated map REFUSES
                 (ii) and (iii) are a LOWER BOUND: a role-day with an order or a post and no captured unit holding a
                 record that day is a GAP; a role-day with neither raises no expectation — which is why (i) exists
-  documents     capture: distinct indexed document ids; independent: `git ls-tree -r <ref>` over the approved roots
+  documents     capture: distinct indexed document ids; independent: `git ls-tree -r <ref>` over the approved roots.
+                NOT a second enumeration: the reader runs the same command with the same roots and extensions, so
+                this catches failures DOWNSTREAM of enumeration only, never a wrong root list, filter or ref (stated
+                in the predicate). Every indexed id carries `@<sha12>`; one that is not the resolved --ref REFUSES
+                (an index built at another ref would otherwise read every unchanged path as matched).
   commits       capture: distinct indexed commit ids; independent: `git rev-list <ref>`
 Exit 0 = no GAP · 1 = at least one GAP (named) · 2 = refused (an input missing or unusable, an unenumerated sender,
 a state file whose sha256 is not the recorded one).
@@ -88,8 +92,9 @@ def claude_crew(archive, projects, cutoff_epoch):
             newest = max(newest, st.st_mtime)
             if st.st_mtime > cutoff_epoch:
                 after.add(sid8)
-        out = {"predicate": "capture = .state/%s/top_*.json; independent = %s/*.jsonl, top level, regular files"
-                            % (alias, slug),
+        out = {"predicate": "capture = .state/%s/top_*.json; independent = %s/*.jsonl, top level, regular files; "
+                            "after-the-cutoff = last write (st_mtime) after it, so a session started before the cutoff "
+                            "and still appending is not graded" % (alias, slug),
                "capture": len(cap), "independent": len(ind), "independent_bytes": nbytes,
                "independent_newest": datetime.datetime.fromtimestamp(newest, datetime.timezone.utc).isoformat()
                if newest else None}
@@ -213,7 +218,8 @@ def codex(archive, sessions_root, cutoff_day, state=None, posts=None):
     cap = codex_capture(archive)
     heads, per_role = codex_headers(sessions_root)
     res = {"predicate": "capture = codex-raw/<ROLE>/*.manifest.json; leg (i) = session_meta records in %s/**/*.jsonl, "
-                        "role = last folder of payload.cwd" % sessions_root,
+                        "role = last folder of payload.cwd; per_role files/bytes = files CONTAINING that role (a file holding two "
+                        "roles counts in both, so per-role bytes are not a partition of the total)" % sessions_root,
            "capture": len(cap), "independent": len(heads), "per_role": {},
            "window_start": min((_day(ts) for ts in heads.values() if _day(ts)), default=None)}
     for role in sorted({r for r, _ in heads} | {r for r, _ in cap}):
@@ -273,12 +279,18 @@ def indexed(index_path, source_class):
 
 def documents(index_path, repo, ref):
     sha = git(repo, "rev-parse", "--verify", ref + "^{commit}").decode().strip()
-    cap = {s.rsplit("@", 1)[0] for s in indexed(index_path, "documents")}
+    ids = indexed(index_path, "documents")
+    stale = sorted(s for s in ids if "@" not in s or not sha.startswith(s.rsplit("@", 1)[1]) or len(s.rsplit("@", 1)[1]) < 12)
+    if stale:
+        raise ReconcileRefused("%d indexed document id(s) are not at the resolved ref %s (first: %s); reconcile the "
+                               "index at the ref it was built at" % (len(stale), sha[:12], stale[0]))
+    cap = {s.rsplit("@", 1)[0] for s in ids}
     names = [n.decode("utf-8", "replace") for n in
              git(repo, "ls-tree", "-r", "-z", "--name-only", sha, "--", *ci_readers.DOC_ROOTS).split(b"\0") if n]
     ind = [n for n in names if n.lower().endswith(ci_readers.DOC_EXT)]
-    res = {"predicate": "independent = git ls-tree -r %s over %s, names ending %s" % (sha[:12], list(ci_readers.DOC_ROOTS),
-                                                                                    list(ci_readers.DOC_EXT)),
+    res = {"predicate": "independent = git ls-tree -r %s over %s, names ending %s; the SAME enumeration the reader uses, "
+                        "so it grades only what happens after enumeration; every indexed id is at this ref"
+                        % (sha[:12], list(ci_readers.DOC_ROOTS), list(ci_readers.DOC_EXT)),
            "capture": len(cap), "independent": len(ind)}
     for path in sorted(set(ind) | cap):
         if path in cap and path in ind:

@@ -31,6 +31,7 @@ import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)   # C-1: `python -I` keeps the script's own folder off sys.path
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "transcript-archive"))
 import ci_codex   # noqa: E402
 
@@ -82,9 +83,14 @@ def readable(unit, redact):
 
 
 def capture(sessions_root, archive_root, redact, dry=False):
-    """Returns a receipt: captured / appended / unchanged units, refused and unmapped ones, bytes."""
-    rec = {"units": 0, "new": 0, "appended": 0, "unchanged": 0, "bytes": 0, "headerless": [], "unmapped": [],
-           "refused": [], "files": 0}
+    """Returns a receipt: captured / appended / unchanged / repaired units, refused and unmapped ones, and `bytes`, the
+    bytes APPENDED to raw copies by this run (would be appended, under --dry-run).
+    REPAIR (C-2, Langston Step 4 part B): a crash between the raw append and the manifest write leaves a copy whose
+    manifest describes a shorter (or no) copy. The manifest and the readable copy are pure functions of the unit in hand,
+    so an unchanged copy whose manifest disagrees with it in content is REWRITTEN and named under `repaired`, never
+    counted unchanged; otherwise the restore would refuse the whole role forever, reading a crash as damage."""
+    rec = {"units": 0, "new": 0, "appended": 0, "unchanged": 0, "repaired": [], "bytes": 0, "headerless": [],
+           "unmapped": [], "refused": [], "files": 0}
     for path in sorted(glob.glob(os.path.join(sessions_root, "**", "*.jsonl"), recursive=True)):
         rec["files"] += 1
         rel = os.path.relpath(path, sessions_root).replace(os.sep, "/")
@@ -105,18 +111,23 @@ def capture(sessions_root, archive_root, redact, dry=False):
             rdir = os.path.join(archive_root, RAW_DIR, u["role"])
             dest = os.path.join(rdir, sid + ".jsonl")
             data = _unit_bytes(u)
-            rec["bytes"] += len(data)
             have = b""
             if os.path.exists(dest):
                 with open(dest, "rb") as fh:
                     have = fh.read()
             if have == data:
-                rec["unchanged"] += 1
+                if _manifest_matches(rdir, sid, u):
+                    rec["unchanged"] += 1
+                    continue
+                rec["repaired"].append("%s/%s: manifest did not describe the stored copy; rewritten" % (u["role"], sid))
+                if not dry:
+                    _write_meta(archive_root, rdir, sid, u, rel, redact)
                 continue
             if have and not data.startswith(have):
                 rec["refused"].append("%s: stored copy is not a prefix of the session (rewritten in place?)" % sid)
                 continue
             rec["appended" if have else "new"] += 1
+            rec["bytes"] += len(data) - len(have)
             if dry:
                 continue
             os.makedirs(rdir, exist_ok=True)
@@ -124,15 +135,34 @@ def capture(sessions_root, archive_root, redact, dry=False):
                 fh.write(data[len(have):])
                 fh.flush()
                 os.fsync(fh.fileno())
-            tmp = os.path.join(rdir, sid + ".manifest.json.tmp")
-            with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-                json.dump(_manifest(u, rel), fh)
-            os.replace(tmp, os.path.join(rdir, sid + ".manifest.json"))
-            hdir = os.path.join(archive_root, READABLE_DIR, u["role"])
-            os.makedirs(hdir, exist_ok=True)
-            with open(os.path.join(hdir, sid + ".md"), "w", encoding="utf-8", newline="\n") as fh:
-                fh.write(readable(u, redact))
+            _write_meta(archive_root, rdir, sid, u, rel, redact)
     return rec
+
+
+MANIFEST_CONTENT_KEYS = ("session_id", "role", "days", "records", "bytes", "sha256", "per_record")
+
+
+def _manifest_matches(rdir, sid, unit):
+    """The stored manifest describes this unit's bytes (its `source` path may legitimately differ: not compared)."""
+    try:
+        with open(os.path.join(rdir, sid + ".manifest.json"), encoding="utf-8") as fh:
+            cur = json.load(fh)
+    except (OSError, ValueError):
+        return False
+    want = _manifest(unit, None)
+    return all(cur.get(k) == want[k] for k in MANIFEST_CONTENT_KEYS)
+
+
+def _write_meta(archive_root, rdir, sid, unit, rel, redact):
+    """The manifest (atomically) and the readable copy, both derived from the unit alone."""
+    tmp = os.path.join(rdir, sid + ".manifest.json.tmp")
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(_manifest(unit, rel), fh)
+    os.replace(tmp, os.path.join(rdir, sid + ".manifest.json"))
+    hdir = os.path.join(archive_root, READABLE_DIR, unit["role"])
+    os.makedirs(hdir, exist_ok=True)
+    with open(os.path.join(hdir, sid + ".md"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(readable(unit, redact))
 
 
 def restore(store, role, dest):
