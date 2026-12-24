@@ -367,6 +367,20 @@ Positive control: the 14:45 row reproduces §5.5's C-1 figures for the overlappi
 
 Measured 2026-12-24T11:54Z on serving pid 1798845, started 12-07T08:39:35Z: `.env` written 11-20T23:42:30Z (before start), name absent from the process environment, fixture read back, `.env` loaded, live value empty (D not yet launched), no overlap on 2026-12-28. Result GO. This is the instrument's first run, not the drill-day read. After the date check was added (Langston fix 3), re-run 2026-12-24 ~12:2xZ with both arms: date 2026-12-24 printed `NO-GO: … not a registered drill date`, date 2026-12-28 printed `NO-GO: … not today (UTC 2026-12-24)`, and every other condition passed on both.
 
+**pm2 leg, run 2026-12-24T12:47:48Z at `b6c401135` (closes Langston's `RULED ON REPORTED FACT` on this leg, 1585639960172830894).** The command was `ssh root@188.245.193.8 "bash -s 2026-12-28" < scripts/kd183/entry-gate-preflight.sh`. Output lines:
+```
+pm2_definition={"node_args": ["--experimental-specifier-resolution=node", "--env-file=.env"], "pm_cwd": "/home/deploy/dawntrader", "env_file": "/home/deploy/dawntrader/.env"}
+live={"value":null,"control_file_loaded":true}
+loaded_interval_count= 0
+WARN (not a gate arm): loaded value is empty; check the release appended D
+NO-GO: drill date 2026-12-28 is not today (UTC 2026-12-24)
+```
+**Negative control, same minute:** the same script with the reader's file swapped to `.env.example` (one `sed` on line 10; one line matched). Last line:
+```
+NO-GO: drill date 2026-12-28 is not today (UTC 2026-12-24); control: .env did not load in the reader; the running app's pm2 definition does not load /home/deploy/dawntrader/.env.example (got /home/deploy/dawntrader/.env)
+```
+**After the Dec 25 release, on any day:** run once and check `live=` and `loaded_interval_count`, so that a formatting drift in the appended value is caught before a drill date (Langston, same message). An interval that will not parse is treated as overlapping, so that drift would NO-GO a drill date.
+
 **(f) Gap question (PM item 5; lettered (d) until 2026-12-24, so register rows before then cite it as 5.13(d)), settled by Langston's own measurement (1585325344309776438):** the hold refuses nothing below the bound. On Dec 23, minutes 14:45-14:48 have zero admission rows. Then 14:49 carries 3 rows and 41,556 frames, against 12 rows a minute on the other full minutes, and `admitted_at` has zero nulls. ⇒ **No bar was lost.** The cost of a void hold is about 4.5 minutes of displaced admission timing, with no instrument able to place those frames at arrival. §5.1's "creates a counted archive gap" applies only when the bound is reached and frames are refused.
 
 **(g) D3 hold (lettered (e) until 2026-12-24), filed before Dec 28 (Langston condition 4 and his 15:54Z mechanics):** the register row's `disturbs` and `until_event` carry it from the 15:5xZ amend, pushed. `dt-deploy` reads the register at the branch head, last-wins, so the hold binds now and not after a pass. **How the tally is produced:** `[B-XSTOCK-INTAKE-SELF-RECOVERY][INTAKE-TALLY]` is a `console.log` inside the writer's shutdown drain (`ohlc-batch-writer.ts:1242` at both `bf656884c` and `cb572666b`). It runs on any graceful stop, a `dt-deploy` or a `pm2 restart`, before the handoff proof that can throw, and it lands in **`/var/log/dawntrader/out.log`** (where pm2 points the app; the pm2 default out log has been 0 B since 2026-06-26, so reading it would give a false zero; Langston). ⇒ **After a run that is not VOID, the next planned restart IS the D3 read.** PM may let ONE waiting deploy be that restart. CC-C reads the line from `/var/log/dawntrader/out.log` the same day. A crash, an ungraceful kill, or a second restart before that read voids D3.
