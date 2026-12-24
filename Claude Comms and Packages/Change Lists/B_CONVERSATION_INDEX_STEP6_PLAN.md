@@ -122,3 +122,48 @@ the `redact_all` callable, not the `Redactor`. No delta, no printout, nothing "c
 
 Tests and mutants: r2's list, minus code 11 for capture and `unmapped` failing, plus the BLOCKER-1, C-1, C-2 and C-3
 cases above.
+
+## Proposal r4 (Dec 24) — Langston's CHANGES-NEEDED on r3 (1585572843654221875) folded
+
+r1-r3 stand except where this section says otherwise. BLOCKER-1's fold was accepted as written.
+
+**BLOCKER-2 — accepted: a key resolves only over a non-empty population, and a zero read touches nothing.** "Nothing
+refused" and "nothing read" are separated by counting what each key is measured over, from capture's own receipt
+(`ci_codex_capture.py:92-109`). Note one detail of that receipt: `units` counts only mapped units, because a headerless
+or unmapped unit `continue`s before `rec["units"] += 1` (`:103-109`). So the populations are:
+- `transcript-archive-codex-refused`: over `units` (mapped units, the only ones that can be refused);
+- `transcript-archive-codex-unmapped`: over `units + len(unmapped)` (every unit that carried a session header);
+- `transcript-archive-codex-headerless`: over `units + len(unmapped) + len(headerless)` (every unit read).
+A key adds when its list is non-empty. It resolves only when its list is empty **and** `files > 0` **and** its
+population is greater than zero. Otherwise it is untouched: neither added nor resolved, the same as `capture is None`.
+The run's last line names the zero (`codex capture: 0 files read` or `codex capture: 0 units in N files`) so the
+untouched keys are explained where a person reads. A zero read is legitimate on a laptop where Codex has not run, so it
+raises nothing new; whether such a night should get its own alert after arming is a scope question, left out of this
+fold. Tests: a missing, an empty and an existing-but-empty `sessions_root` each leave all three keys untouched while a
+row is open (positive control: the same open row is resolved by a later night with a non-empty, clean read); files
+present but every unit headerless resolves neither refused nor unmapped; one test per key on its own population edge.
+
+**C-5 — agreed.** The body keeps one form, with its list stamped `as of <mint stamp>`, and says the current list is the
+run's last line and `RUNS.log` on the laptop, because the queue does not refresh a body under the same key.
+
+**C-6 — agreed.** Every capture-key body says: "Do not ack: an acked row blocks every later alert on this key. Resolve
+only, and it resolves itself on the first clean night."
+
+**C-7 — the synthesis sites, named.** The 3-tuple is produced or consumed at:
+- `dt_archive_run.py` `run()` (every return) and `main` (`:237`, inside the blanket `except`: a missed unpack there
+  would read in production as exit 8 "unexpected ValueError", so a test drives `main` end to end on a clean fixture and
+  asserts exit 0, which that miss fails);
+- `dt_archive_trigger.py:241` pass-through; `:243-244` the escape arm (exit 8) returns `(8, line, None)`; `:260`/`:261` the
+  lock-held arm (exit 9) carries `None`; `:284` `precompact_run` discards it by design, written as `code, line, _`;
+- the tests: `test_dt_archive_trigger.py:229/238/270/272/284` and the `OKRUN`/`BADRUN` fixtures become 3-tuples.
+A test drives each synthesized arm (8 and 9) and asserts its third element is `None` and that the capture leg touched no
+key. A fence test asserts every `return` in `run()` is a 3-tuple, read from the module's AST.
+
+**C-8 — `_holds_run_lock`'s arms, each fail-closed and each tested.** False for: a missing file; an empty file (the
+window between `O_CREAT|O_EXCL` and the write, `:127-132`); a first field that is not an integer; any `OSError`. True only
+when `int(first field) == os.getpid()`, an int-to-int compare. One test per arm, plus a test that a lock written by
+`take_lock` in this process is accepted (the positive control against a `str == int` slip that would refuse every night).
+
+**C-4 — the limit, stated for the receipt.** In the fallback branch the redactor digest carries the whole `render
+changed` load, and it covers the first-party modules plus layer (c)'s names and lengths. It does not cover the Python
+interpreter or any third-party module. Nothing changes; the receipt says so.
