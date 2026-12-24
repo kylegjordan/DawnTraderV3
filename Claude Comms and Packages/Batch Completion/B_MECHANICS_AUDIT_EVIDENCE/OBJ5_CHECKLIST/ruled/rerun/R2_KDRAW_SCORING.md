@@ -37,3 +37,20 @@ The check was registered in `R2_RERUN_METHOD.md` (`3cef89659`) before the column
 - evaluateSymbol has one return, so:3793 `return signals;`, after the try/catch. The try and the catch share it.
 - `signals` is declared `[]` at so:2800. A try that pushes nothing returns that same empty array: the NetEV filter is skipped for an empty list (so:3727 `if (signals.length > 0)`).
 - The caller reads only that value: so:2445 `const signals = await this.evaluateSymbol(`, so:2455 `signalsGenerated += signals.length`, so:2457 `for (const signal of signals)`.
+
+## Re-score after Langston `1585522800947626026` (CC-A, at the pin)
+- **Condition 4, corrected record.** It fires on the **reading-failure** limb, not because the cell predates the ruling: cells written after the test carried its stamp and still got the fact wrong (Langston, item 3). The paragraph above that says "the cell was not re-written after the ruling" is superseded by this line.
+- **Class N ruled contained** (item 4). K13 and K17 now read contained, each naming the conflation and its non-error producers on R4 (`repass_tools/classn_pass.py`). The reader's "decision" on both is now the reader's difference, not the column's. K17's R6 "row" leg is struck under the :8803 test (item 4(d)).
+- **The key, regenerated at the current tree** (`repass_tools/col_draw.py . R2_KDRAW_READER_INPUT.md K`) differs from `R2_KDRAW_COLUMN_KEY.md` on exactly three items: K13 SINK, K17 SINK and R6, K19 R6. No other K item moved under the class-N pass or the census fixes.
+- **R6, re-scored against that corrected key:**
+
+| id | corrected column R6 | reader R6 | verdict |
+|---|---|---|---|
+| K11, K12, K16, K18 | unchanged | unchanged | agree |
+| K13 | log so:1425 | log so:1425 | agree |
+| K14 | log 2443; 4723; 5754 or 5757 | same | agree |
+| K15, K20 | log so:3790 + evidence so:3782-3789 (K20 + so:624) | log 3790 + evidence 3785/3788 (K20 + 624) | agree (FORM: the reader cites the two loop bodies of the same evidence block) |
+| K17 | log depth-source.ts:275 (row struck, ruled) | log 275 + row | reader's difference (the row is the same NULL columns either way) |
+| K19 | log 2443; 4723; **5754 or 5757** (fixed in `k_fix.py`) | same | agree |
+
+- **Result, as it publishes:** letters 10 of 10 · first sink 0 column errors · R6: **1 column error at draw time (K19)**, a straggler of the correction pass that was fixed with its 82 siblings in `R2_PERITEM_P7` and the 6 live R1 cells (`repass_tools/z07_r1_fix.py`); against the corrected key, 0. The census that now asserts this class (layer 2, landing signatures) passes its positive control on the pre-fix tree (`pre_kfix/`: it returns the 83 and the 6).

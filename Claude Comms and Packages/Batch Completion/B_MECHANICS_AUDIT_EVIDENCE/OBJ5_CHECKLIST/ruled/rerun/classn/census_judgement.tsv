@@ -1,0 +1,364 @@
+column	file	line	field	verdict	reason
+R1	R1_PERITEM_P1_FILLED.md	115	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R1	R1_PERITEM_P1_FILLED.md	115	R6	LEGIT	call precedes evaluation planning (so:2950): so:3782-3789 observe nothing
+R1	R1_PERITEM_P1_FILLED.md	118	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R1	R1_PERITEM_P1_FILLED.md	118	R6	LEGIT	call precedes evaluation planning (so:2950): so:3782-3789 observe nothing
+R1	R1_PERITEM_P1_FILLED.md	121	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R1	R1_PERITEM_P1_FILLED.md	121	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	124	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	127	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	130	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	133	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	136	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	139	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	142	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	145	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	148	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	151	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	154	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	157	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	160	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	163	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	166	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	169	R6	LEGIT	no planned or entered evaluation remains at this call (deleted by so:3585; hybrid not planned until so:3673)
+R1	R1_PERITEM_P1_FILLED.md	172	R6	LEGIT	no planned or entered evaluation remains at this call (deleted by so:3585; hybrid not planned until so:3673)
+R1	R1_PERITEM_P1_FILLED.md	175	R6	OMISSION	add evidence lines so:3787-3789 (upstream_error for planned hybrids still pending), conditional on a later planned hybrid
+R1	R1_PERITEM_P1_FILLED.md	178	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R1	R1_PERITEM_P1_FILLED.md	178	R6	LEGIT	call precedes evaluation planning (so:2950): so:3782-3789 observe nothing
+R1	R1_PERITEM_P1_FILLED.md	181	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R1	R1_PERITEM_P1_FILLED.md	181	R6	LEGIT	call precedes evaluation planning (so:2950): so:3782-3789 observe nothing
+R1	R1_PERITEM_P1_FILLED.md	184	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R1	R1_PERITEM_P1_FILLED.md	184	R6	LEGIT	call precedes evaluation planning (so:2950): so:3782-3789 observe nothing
+R1	R1_PERITEM_P1_FILLED.md	187	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R1	R1_PERITEM_P1_FILLED.md	187	R6	LEGIT	call precedes evaluation planning (so:2950): so:3782-3789 observe nothing
+R1	R1_PERITEM_P1_FILLED.md	190	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R1	R1_PERITEM_P1_FILLED.md	190	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	193	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	196	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	199	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	202	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	205	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	208	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	211	R6	OMISSION	add evidence lines so:3784-3786 (upstream_error for watched-strategy evaluations still planned), conditional on an observation window
+R1	R1_PERITEM_P1_FILLED.md	307	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P1_FILLED.md	310	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P1_FILLED.md	316	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P1_FILLED.md	319	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P1_FILLED.md	325	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P1_FILLED.md	328	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P1_FILLED.md	334	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P1_FILLED.md	337	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P1_FILLED.md	343	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P1_FILLED.md	346	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P1_FILLED.md	352	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P1_FILLED.md	358	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P1_FILLED.md	361	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P1_FILLED.md	367	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P1_FILLED.md	370	SINK	OMISSION	pattern arm should read contained, terminates at so:2761 (cycle log count of patternEvalErrors), as the row; so:2458/dispatch:302 are equivalent line cites
+R1	R1_PERITEM_P2_FILLED.md	397	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R1	R1_PERITEM_P2_FILLED.md	400	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R1	R1_PERITEM_P2_FILLED.md	403	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R1	R1_PERITEM_P2_FILLED.md	406	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R1	R1_PERITEM_P2_FILLED.md	409	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R1	R1_PERITEM_P3_FILLED.md	7	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	7	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	10	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	10	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	28	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	28	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	31	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	31	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	46	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	46	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	64	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	64	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	79	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	79	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	82	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R1	R1_PERITEM_P3_FILLED.md	82	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	91	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	91	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	109	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	109	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	124	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	124	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	127	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R1	R1_PERITEM_P3_FILLED.md	127	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	136	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R1	R1_PERITEM_P3_FILLED.md	136	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	139	SINK	OMISSION	add the committed paper-xStock force-close arm: contained, terminates at aee:2443 (dropped); call is after aee:6631
+R1	R1_PERITEM_P3_FILLED.md	139	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	142	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	142	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	160	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	160	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	175	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	175	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	178	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R1	R1_PERITEM_P3_FILLED.md	178	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	187	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	187	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	205	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	205	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	220	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	220	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	223	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R1	R1_PERITEM_P3_FILLED.md	223	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	232	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	232	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	235	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	235	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	238	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	238	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	241	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	241	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	259	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	259	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	265	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	265	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	268	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	268	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	286	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	286	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	301	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R1	R1_PERITEM_P3_FILLED.md	301	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P3_FILLED.md	304	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R1	R1_PERITEM_P3_FILLED.md	304	R6	LEGIT	census false positive: cell carries 4723, "5754/5757" and 2443
+R1	R1_PERITEM_P4_FILLED.md	7	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	10	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	13	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	16	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	19	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	22	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	25	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	28	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	31	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	40	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	43	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	46	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	49	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	52	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	61	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	64	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	67	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	70	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	73	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	76	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	79	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	82	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	85	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	94	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	97	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	100	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	103	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	109	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	112	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	121	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	124	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	127	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	130	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	133	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	142	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	145	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	148	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	151	SINK	LEGIT	census false positive: cell carries scanner.ts:1158, 1159-1160 and routes.ts:7889
+R1	R1_PERITEM_P4_FILLED.md	238	SINK	LEGIT	getMoneyHeld throws only MoneyHeldUnavailable (guardrail-settings.ts:193,222-224): rethrow arm to :301 cannot occur
+R2	R2_PERITEM_P1_FILLED.md	307	R6	LEGIT	patternChild is undefined at this call (so:2545 declared, first set so:2641), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	310	R6	LEGIT	patternChild is undefined at this call (so:2723 cleared before so:2724), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	313	R6	LEGIT	patternChild is undefined at this call (so:2545 declared, first set so:2641), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	316	R6	LEGIT	patternChild is undefined at this call (so:2723 cleared before so:2724), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	319	R6	LEGIT	patternChild is undefined at this call (so:2545 declared, first set so:2641), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	322	R6	LEGIT	patternChild is undefined at this call (so:2723 cleared before so:2724), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	325	R6	LEGIT	patternChild is undefined at this call (so:2723 cleared before so:2724), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	328	R6	LEGIT	patternChild is undefined at this call (so:2723 cleared before so:2724), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	331	R6	LEGIT	patternChild is undefined at this call (so:2545 declared, first set so:2641), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	334	R6	LEGIT	patternChild is undefined at this call (so:2723 cleared before so:2724), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	337	R6	LEGIT	patternChild is undefined at this call (so:2723 cleared before so:2724), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	340	R6	LEGIT	patternChild is undefined at this call (so:2723 cleared before so:2724), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	343	R6	LEGIT	patternChild is undefined at this call (so:2723 cleared before so:2724), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	346	R6	LEGIT	patternChild is undefined at this call (so:2723 cleared before so:2724), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	349	R6	LEGIT	patternChild is undefined at this call (so:2545 declared, first set so:2641), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	352	R6	LEGIT	patternChild is undefined at this call (so:2723 cleared before so:2724), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	355	R6	LEGIT	patternChild is undefined at this call (so:2545 declared, first set so:2641), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	358	R6	LEGIT	patternChild is undefined at this call (so:2723 cleared before so:2724), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	361	R6	LEGIT	patternChild is undefined at this call (so:2545 declared, first set so:2641), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	364	R6	LEGIT	patternChild is undefined at this call (so:2723 cleared before so:2724), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	367	R6	LEGIT	patternChild is undefined at this call (so:2545 declared, first set so:2641), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P1_FILLED.md	370	R6	LEGIT	patternChild is undefined at this call (so:2723 cleared before so:2724), so the so:2747 observe is a no-op
+R2	R2_PERITEM_P2_FILLED.md	7	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R2	R2_PERITEM_P2_FILLED.md	64	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R2	R2_PERITEM_P2_FILLED.md	121	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R2	R2_PERITEM_P2_FILLED.md	178	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R2	R2_PERITEM_P2_FILLED.md	235	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R2	R2_PERITEM_P2_FILLED.md	292	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R2	R2_PERITEM_P2_FILLED.md	349	SINK	LEGIT	call precedes the first push (so:3148): only the empty-list arm, so so:2459 is never reached
+R2	R2_PERITEM_P2_FILLED.md	466	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	472	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	475	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	478	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	484	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	487	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	493	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	496	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	502	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	505	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	508	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	511	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	517	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	520	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	526	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	529	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	535	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	538	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	541	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P2_FILLED.md	544	SINK	LEGIT	all arms equal the row; missing eval-cycle.ts:1444 is only the supporting void-caller cite
+R2	R2_PERITEM_P3_FILLED.md	58	SINK	OMISSION	add the row's "wrapper chains via cost-model.ts:132 UNTRACED": the same throw reaches it (cost-model.ts:246/253)
+R2	R2_PERITEM_P3_FILLED.md	58	R6	ROW-WRONG	row R6 cites eval-cycle.ts:1497-1498 and rtb:895, unreachable for these throws (constant class; getCachedCostMetrics throws first at rtb:815)
+R2	R2_PERITEM_P3_FILLED.md	61	SINK	OMISSION	add the row's "wrapper chains via cost-model.ts:132 UNTRACED": the same throw reaches it (cost-model.ts:246/253)
+R2	R2_PERITEM_P3_FILLED.md	61	R6	ROW-WRONG	row R6 cites eval-cycle.ts:1497-1498 and rtb:895, unreachable for these throws (constant class; getCachedCostMetrics throws first at rtb:815)
+R2	R2_PERITEM_P4_FILLED.md	7	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	10	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	13	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	16	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	19	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	22	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	25	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	28	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	31	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	34	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	37	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	40	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	43	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	46	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	49	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	52	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	55	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	58	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	61	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	64	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	67	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	70	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	73	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	76	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	79	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	82	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	85	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	88	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	91	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	94	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	97	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	100	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	103	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	106	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	109	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	112	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	115	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	118	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	121	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	124	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	127	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	130	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	133	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	136	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	139	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	142	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	145	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	148	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	151	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	154	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	157	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	160	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	163	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	166	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	169	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	172	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	175	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	178	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	181	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	184	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	187	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	190	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	193	R6	LEGIT	call precedes _openedTradeId set (aee:9092): only the R arm (aee:9168-9172); 9164/635 are post-open arm
+R2	R2_PERITEM_P4_FILLED.md	196	R6	LEGIT	call follows aee:9092: only the post-open arm (aee:9164); 9168/9172 cannot occur
+R2	R2_PERITEM_P4_FILLED.md	202	R6	LEGIT	getVolume never throws (market-volume-cache.ts:103-181), so the catch log aee:8804 cannot occur for this call
+R2	R2_PERITEM_P4_FILLED.md	205	R6	LEGIT	getVolume never throws (market-volume-cache.ts:103-181), so the catch log aee:8804 cannot occur for this call
+R2	R2_PERITEM_P4_FILLED.md	208	R6	LEGIT	getVolume never throws (market-volume-cache.ts:103-181), so the catch log aee:8804 cannot occur for this call
+R2	R2_PERITEM_P4_FILLED.md	211	R6	LEGIT	getVolume never throws (market-volume-cache.ts:103-181), so the catch log aee:8804 cannot occur for this call
+R2	R2_PERITEM_P4_FILLED.md	214	R6	LEGIT	getVolume never throws (market-volume-cache.ts:103-181), so the catch log aee:8804 cannot occur for this call
+R2	R2_PERITEM_P4_FILLED.md	217	R6	LEGIT	getVolume never throws (market-volume-cache.ts:103-181), so the catch log aee:8804 cannot occur for this call
+R2	R2_PERITEM_P4_FILLED.md	220	R6	LEGIT	getVolume never throws (market-volume-cache.ts:103-181), so the catch log aee:8804 cannot occur for this call
+R2	R2_PERITEM_P4_FILLED.md	223	R6	LEGIT	getVolume never throws (market-volume-cache.ts:103-181), so the catch log aee:8804 cannot occur for this call
+R2	R2_PERITEM_P4_FILLED.md	226	R6	LEGIT	getVolume never throws (market-volume-cache.ts:103-181), so the catch log aee:8804 cannot occur for this call
+R2	R2_PERITEM_P4_FILLED.md	229	R6	LEGIT	getVolume never throws (market-volume-cache.ts:103-181), so the catch log aee:8804 cannot occur for this call
+R2	R2_PERITEM_P4_FILLED.md	232	R6	LEGIT	getVolume never throws (market-volume-cache.ts:103-181), so the catch log aee:8804 cannot occur for this call
+R2	R2_PERITEM_P4_FILLED.md	235	R6	LEGIT	getVolume never throws (market-volume-cache.ts:103-181), so the catch log aee:8804 cannot occur for this call
+R2	R2_PERITEM_P4_FILLED.md	238	R6	LEGIT	getVolume never throws (market-volume-cache.ts:103-181), so the catch log aee:8804 cannot occur for this call
+R2	R2_PERITEM_P4_FILLED.md	241	R6	LEGIT	getVolume never throws (market-volume-cache.ts:103-181), so the catch log aee:8804 cannot occur for this call
+R2	R2_PERITEM_P6_FILLED.md	25	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	40	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	43	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R2	R2_PERITEM_P6_FILLED.md	55	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	58	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	64	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	79	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	82	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R2	R2_PERITEM_P6_FILLED.md	94	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	97	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	106	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	109	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R2	R2_PERITEM_P6_FILLED.md	121	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	124	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	133	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	136	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R2	R2_PERITEM_P6_FILLED.md	148	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	151	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	172	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	187	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	190	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R2	R2_PERITEM_P6_FILLED.md	202	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	205	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	223	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	226	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R2	R2_PERITEM_P6_FILLED.md	238	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	241	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	253	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	256	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	262	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	265	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	271	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	274	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	280	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	283	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	307	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	322	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	325	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R2	R2_PERITEM_P6_FILLED.md	337	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	340	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	352	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	367	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	370	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R2	R2_PERITEM_P6_FILLED.md	382	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	385	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	397	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	412	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	415	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R2	R2_PERITEM_P6_FILLED.md	427	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	430	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	445	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	448	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R2	R2_PERITEM_P6_FILLED.md	460	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	463	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	478	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	481	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	487	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	490	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	511	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	526	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	529	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R2	R2_PERITEM_P6_FILLED.md	541	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	544	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	550	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	565	SINK	LEGIT	call precedes the commit callback aee:6631, so the committed force-close arm (dropped at aee:2443) cannot occur
+R2	R2_PERITEM_P6_FILLED.md	568	SINK	LEGIT	guarded-only call before commit (aee:6631): no committed arm, no unguarded !success arm
+R2	R2_PERITEM_P6_FILLED.md	580	SINK	LEGIT	call made only when guardedSlotCountBefore is unset (unguarded close, aee:6789): no committed/guarded arm
+R2	R2_PERITEM_P6_FILLED.md	583	SINK	LEGIT	post-commit call: a guarded close is already committed (2443 arm, which the cell carries), so the guarded not-committed arm (apm:458) cannot occur

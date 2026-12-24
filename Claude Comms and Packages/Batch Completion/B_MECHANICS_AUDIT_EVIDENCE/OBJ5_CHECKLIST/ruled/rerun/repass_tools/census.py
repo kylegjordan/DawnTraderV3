@@ -3,7 +3,7 @@
 # handler row's SINK and R6 (normalised token sets, form-blind), unless the cell is excluded with a stated reason.
 # usage: python -I census.py <rerun dir> <ruling_texts.jsonl> [--list]
 import re, sys, os, json, collections
-RR = sys.argv[1]; RT = sys.argv[2]; LIST = '--list' in sys.argv
+RR = sys.argv[1] if len(sys.argv) > 2 else None; RT = sys.argv[2] if len(sys.argv) > 2 else None; LIST = '--list' in sys.argv
 ABBR = {'aee': 'server/services/active-execution-engine.ts', 'so': 'server/services/signal-orchestrator.ts',
         'apm': 'server/services/active-portfolio-manager.ts', 'tec': 'server/services/trailing-exit-controller.ts',
         'dlb': 'server/services/daily-loss-budget.ts'}
@@ -14,19 +14,25 @@ EXCLUDED_FILES = ['REPASS_R2_PART*_RAW.md', 'REPASS_C_PART*_FILLED.md (raw R1 re
 CITE = re.compile(r'((?:server|shared|client|scripts)/[\w./-]+\.(?:ts|mjs|js)|\b(?:aee|so|apm|tec|dlb)\b)?:(\d+)(?:-(\d+))?')
 
 def tokens(text):
-    """file:line tokens; a range adds (file, a, b). A bare :N inherits the last file named in the same field."""
+    """file:line tokens, form-blind: a range a-b expands to every line; a slash list :a/b/c adds each; a bare :N inherits
+    the last file named in the same field. Returned as (file, line, line) singletons so set comparison is per line."""
     out = set(); last = None
-    for m in CITE.finditer(text):
-        f, a, b = m.group(1), int(m.group(2)), m.group(3)
-        if f: f = ABBR.get(f, f); last = f
+    for m in re.finditer(r'((?:[\w.-]+/)*[\w-]+(?:\.[\w-]+)*\.(?:ts|mjs|js)|\b(?:aee|so|apm|tec|dlb)\b)?:(\d+)((?:-\d+)|(?:/\d+)+)?', text):
+        f, a, tail = m.group(1), int(m.group(2)), m.group(3) or ''
+        if f: f = os.path.basename(ABBR.get(f, f)); last = f  # form-blind: a bare filename equals its full path (limit: two files sharing a basename compare equal)
         else: f = last
         if f is None: continue
-        out.add((f, a, int(b) if b else a))
+        lines = {a}
+        if tail.startswith('-'):
+            b = int(tail[1:])
+            if b >= a and b - a <= 60: lines = set(range(a, b + 1))
+        elif tail.startswith('/'):
+            lines |= {int(x) for x in tail[1:].split('/')}
+        for ln in lines: out.add((f, ln, ln))
     return out
 
 def covered(tok, toks):
-    f, a, b = tok
-    return any(g == f and c <= a and b <= d for g, c, d in toks)
+    return tok in toks
 
 def fields(line):
     d = {}
