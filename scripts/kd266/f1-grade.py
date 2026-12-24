@@ -16,6 +16,9 @@
 #   tick (central-clock.ts:44,117), so sparse writes are predicted to log few or no drift lines.
 # Burst-with-no-stall is now counted (Langston E): CONTIG bursts with zero drift lines are the refutation
 #   direction; SPARSE ones are listed apart.
+# Transport (r2e): a resolve counts as an in-process op only when resolved_by_transport = 'engine';
+#   'cli' and 'timer-script' run in another process and are excluded and counted; unstamped rows are kept as
+#   'resolve_unstamped'. Mints carry no source field; out-of-process categories are filtered by OUTP.
 # Reach (Langston A): with no window, ops are kept only inside the time span each SUPPLIED log file covers.
 import json, glob, gzip, re, sys, datetime as dt, collections
 U = dt.timezone.utc
@@ -56,6 +59,7 @@ for f in files:
                 if m and not (NO_END and m.group(2) == 'END'): ops.append((logts(m.group(1)), 'log_' + m.group(2).lower(), False))
         if f0 is not None: cover.append((f0, f1))
 mints_all = []
+outproc = []  # resolves stamped cli / timer-script (system-alerts.ts:161 ResolveTransport)
 for l in open('/var/log/dawntrader/system-alerts.jsonl'):
     try: d = json.loads(l)
     except Exception: continue
@@ -67,7 +71,11 @@ for l in open('/var/log/dawntrader/system-alerts.jsonl'):
         if (k == 'decidedAtMs' or k.startswith('decided_')) and isinstance(v, (int, float)) and v > 1e12:
             ops.append((v / 1000.0, 'mark', True))
     if d.get('resolved_at'):
-        try: ops.append((iso(d['resolved_at']), 'resolve', True))
+        tr = d.get('resolved_by_transport')
+        try:
+            t = iso(d['resolved_at'])
+            if tr in ('cli', 'timer-script'): outproc.append(t)   # a separate process: never blocks the app's event loop
+            else: ops.append((t, 'resolve' if tr == 'engine' else 'resolve_unstamped', True))
         except Exception: pass
 drift.sort(); ops.sort(); mints_all.sort()
 import bisect
@@ -111,7 +119,7 @@ for b in big:
     if ok is True: npass += 1
     elif ok is False: nfail += 1
     k = collections.Counter(o[1] for o in b)
-    writes = k.get('mint', 0) + k.get('mark', 0) + k.get('resolve', 0)
+    writes = k.get('mint', 0) + k.get('mark', 0) + k.get('resolve', 0) + k.get('resolve_unstamped', 0)
     est = writes * COST * rows_at(a) / NNOW / 1000.0
     dens = est / max(z - a, 1.0)
     cls = 'CONTIG' if dens >= 0.5 else 'SPARSE'
@@ -132,5 +140,8 @@ for x in nostall: print('  ', *x)
 r = sorted(x[0] for x in resid)
 def q(p): return round(r[min(len(r) - 1, int(p * len(r)))]) if r else None
 print('RESIDUAL ms over', len(r), 'bursts with drift: min', q(0), 'median', q(0.5), 'p90', q(0.9), 'max', q(1.0) if r else None)
+outproc.sort()
+if lo is not None: outproc = [t for t in outproc if lo <= t <= hi]
+print('OUT-OF-PROCESS resolves excluded (cli / timer-script):', len(outproc))
 print('SUMMARY bursts>=10:', len(big), '| with drift', len(r), '| no-stall CONTIG', sum(1 for x in nostall if x[0] == 'CONTIG'),
       'SPARSE', sum(1 for x in nostall if x[0] == 'SPARSE'), '| arm-2 blocks', narm2, '| ref-bound pass', npass, 'fail', nfail)
