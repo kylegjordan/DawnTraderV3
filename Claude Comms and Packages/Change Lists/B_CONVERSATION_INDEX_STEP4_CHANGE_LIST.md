@@ -1,0 +1,23 @@
+
+## Step 6 obligations — proposal r1 (Dec 24, before code; for Langston)
+
+One increment covering all three obligations, plus one finding the reading turned up. Nothing is armed and nothing has been captured.
+
+**Finding, folded into this work (disposition 1).** The capture CLI builds its redactor with redaction layer (c) OFF: `dt_transcript.Redactor()` with no fingerprints and no key (`ci_codex_capture.py:223`). The nightly archive run refuses to write without layer (c): `dt_archive_run.py:186-189` exits 3 on an unusable or empty fingerprint set. So the readable Codex copies would miss the shapeless secrets (passwords that do not look like passwords) that the Claude archive catches. There is no exposure today, since nothing has been captured. It must be fixed before the nightly path is armed. The fix rides obligation 1: capture uses the run's own redactor. The standalone `capture` command also refuses unless layer (c) is loaded (fingerprints from every machine, the same rule as the run).
+
+**1. The carrier (Langston Q2).** Capture runs inside `dt_archive_run.run`, after `archive_all` and before the index build, under the same run lock and with the same per-run redactor. So it inherits the existing alarm, which is nightly only, on the staging alert queue, re-surfaced until resolved (System Impact Map, Transcript Archive):
+- `refused` (non-empty): the run reports `ARCHIVE RUN FAILED` with a new exit code and the refused units named. The trigger's existing `transcript-archive-nightly-failed` alert carries it.
+- `headerless`, `unmapped`, `repaired` (exit 0 from capture): the run still reports OK, and its last line names the three counts. The nightly trigger adds a separate active warning on its own key, `transcript-archive-codex-unclassified`, naming the units. It uses the same add-first, resolve-last order as the never-ran check, and the next nightly with none of the three resolves it. A PreCompact run carries the line in `RUNS.log` only, as archive failures already do.
+
+**2. Redactor version (Langston 1585495478466772993).** The manifest gains `redactor`, a sha256 over: the sha256 of the source bytes of `dt_transcript.py`, `ci_redact.py` and `ci_build.py`; the sorted `[name, length]` of every loaded layer-(c) entry; and the sorted unreachable names. It is key-independent on purpose: the HMAC key is fresh every run (`os.urandom(32)`), so a digest over the macs would repair every unit every night. Adding a secret to the list, or changing the redaction code, changes the value. An unchanged copy whose stored `redactor` differs is rewritten and listed under `repaired` with the reason `redactor changed`. A rotated value under the same name and length does not trigger re-redaction; text written before the rotation cannot contain the new value.
+
+**3. Durability (Langston 1585501152814825641).** Three parts:
+- (a) The `.md` and the staged manifest are each flushed and fsynced before the commit replace.
+- (b) On POSIX, the readable folder is synced before the replace and the raw folder after it. On Windows, where the laptop runs, a folder cannot be opened for fsync, and `os.replace` is not write-through (no `MOVEFILE_WRITE_THROUGH`). So no ordering against power loss is claimed there.
+- (c) The platform-independent part: the manifest records `readable_sha256`. If the stored `.md` is missing or hashes differently, the next run rewrites both and names it under `repaired`. A power cut that keeps a new manifest and loses the `.md` is therefore caught by detection the next night, not prevented by ordering.
+
+The rule, stated outright: **the C-3 ordering holds against a process crash (§10b, §10c), not against power loss. Against power loss the guarantee is (c), detection with repair on the next run, measured by a test that deletes or alters a committed `.md`.** Restore stays raw-only and ignores both new keys.
+
+**Tests and mutants planned:** a layer-(c)-off redactor refuses capture; a list change makes an unchanged unit `repaired`, and a key change does not; a deleted `.md` and an altered `.md` are each repaired; each fsync call is present (a mutant removes it, and a recording shim fails the test); `refused`, `headerless` and `unmapped` each reach the run's last line, with exit and alert-key choice asserted through the trigger's fake alert leg. Mutants are expected for each.
+
+**Ruling wanted:** (i) is running capture inside the archive run the right carrier, or should it be its own task with its own alarm? (ii) Is `transcript-archive-codex-unclassified` an active warning (it is a finding needing a person) or info? (iii) Is (c) detection enough on the laptop's filesystem, or do you want write-through renames there?
