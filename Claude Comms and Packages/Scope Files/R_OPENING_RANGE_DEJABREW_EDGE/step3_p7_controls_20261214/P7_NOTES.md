@@ -227,3 +227,31 @@ Keep both archive tiers in the receipt. Exclude warm `migrating` and `migrated` 
 Require exactly the four named roots and their `captured_at` range-key checks before accepting the catalog census. Only schema-qualified, attached, ordinary leaves with a direct, finite, unambiguous UTC range can be matched from this catalog output. Preserve default, non-range, nested or pending-detach entries as unresolved, including a root with no supported leaves. Parse leaf bounds as `[from,to)` and intersect with each frozen key's exact inclusive `[capture_lo,capture_hi]`. Intersect archive `[min_ts,max_ts]` the same way, respecting its inclusive upper bound. An overlap proposes a route and records its covered subinterval. Retain archive/hot overlaps and uncovered sections for reconciliation and keep Dec 4 and Dec 7–11 out of this acquisition. Before extraction, repeat the selected route checks against current attachment, bounds, lifecycle and evidence. A subsequent exact product-and-window read and object integrity checks establish coverage. This window would authorize only the two metadata reads.
 
 Offline execution of the pinned SQL in an isolated PostgreSQL fixture (PGlite 0.6.3) returned both expected result sets. Four in-scope manifest rows survived six seeded rows. The migrated warm and active cold pair stayed visible, the cold binding was a boolean, and the fixture distinguished missing proof, matching counts and checksum, and a mismatched count and checksum. The four named roots included a missing root and an empty range root. The five seeded leaves covered a qualified direct range, default, list, nested and pending-detach case. An inserted write was denied by the read-only transaction and a broken second SELECT failed the input. This proves SQL behavior on the fixture. The staging catalog and grants, archive contents and per-key route assignments are still unverified.
+
+## 8. Dec 24 P7b import refactor (offline, no data, nothing run on staging)
+
+19c-AMD-6 requires a smoke test proving the reused pricing helpers import without running the CLI. At the receipt blob
+(`p6b_price.py` git blob `78d23005d653286dbedf4ca5179ba71b7517cf4c`, the `script` line of `P6B_RECEIPT.md`) the argument
+parser and the whole run sat at module level, so an import exited 2.
+
+The refactor is mechanical. The 35 statements before the pipeline are unchanged. The 12 functions the pipeline defined
+(`keyset`, `walk19a`, `read_rows`, `interval`, `band_of`, `lookup`, `in_p4`, `p4_rule`, `asof`, `final_rev`,
+`avail_walk`, `make_row`) move to module level unchanged. The remaining 170 pipeline statements form `main(argv=None)`
+in their original order. `global` names every name they bind, so each helper reads the same module globals as before.
+The one edit is `ap.parse_args()` -> `ap.parse_args(argv)`, and the file ends with the `__main__` guard.
+
+- `p7b_prove_equiv.py <old> <new>` checks this against both syntax trees (comments and layout ignored), in five parts,
+  and prints EQUIVALENT. Run against the receipt blob read with `git show`, it exits 0.
+- `test_p7b_import_smoke.py` checks four things: the import exits 0, prints nothing and writes nothing; `walk19a` is
+  correct on a synthetic morning (event, entry at the next bar's open, rule A exit at the 10th bar's close, rule B target
+  and stop, the data-gap refusal); the command line still refuses without arguments; and a positive control, where a copy
+  with the guard removed exits 2 on import. Against the receipt blob, the same test fails.
+- `mutate_p7b.py --old <receipt blob>`: 8 mutants (the guard removed, a helper changed (caught by both the proof and the
+  smoke test), a name dropped from `global`, a pipeline statement changed, a fixed argv, a statement after the guard, a
+  constant before the pipeline) must each fail by exit code with the expected line. All 8 are killed, and the unmutated
+  control passes. It is registered in the mutation-anchor manifest as #56.
+
+**What this does not establish.** The P6b outputs were not re-produced. Equivalence is structural, not a re-run, and
+the receipt stays pinned to the old blob. A P7b run on staging would print the new blob, and this section and the proof
+are what link it to the receipt. Re-running P6b on staging to show byte-identical output needs a slot, and is not
+claimed here. `p7_controls.py` itself is not written yet. It reuses `walk19a` and the leg lookup by import.
