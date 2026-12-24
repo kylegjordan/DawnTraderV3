@@ -1591,3 +1591,5 @@
 | 2026-12-24T11:02Z | plan | ANALYST items 3 and 7 opened (KD-266, KD-267) | KD-266, KD-267 | - |
 | 2026-12-24T12:10Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | KD-269: row 124c design covers crypto and a rating method first | 1-system-manual/pm/archive/plan/2026-12.md (fbfdfed6f) |
 | 2026-12-24T12:10Z | decision | KD-269: row 124c needs one design for both classes (crypto outside sources, numeric rating, value test) before any capture; KD-267 conditional | KD-269 | - |
+| 2026-12-24T12:38Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | KD-270: 124c names crypto sources analysts rely on and retests the April sources | 1-system-manual/pm/archive/plan/2026-12.md (2ef534a54) |
+| 2026-12-24T12:38Z | decision | KD-270: crypto outside sources chosen by what reputable analysts rely on, no proof needed to choose; April sources retested with the edge-finding method | KD-270 | - |
