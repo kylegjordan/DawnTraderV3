@@ -146,20 +146,29 @@ The span ("between the diverting test and the exit token") is kept as a fast PAS
 
 ## The 24 NO-FORK anchors and the 10 `diverges` groups: where they stand at `072085953` (2026-12-24)
 
-**NO-FORK 24.** Each of the 24 anchors (line 14) maps to one card, and all 24 are in `SHAPE_SCOPE.tsv` (`shape:H0nn`, eight also `fanout`). Each card carries a `SHAPE-EXITS` line ending `total: yes`. `path_check --pin` checks those lines for totality, members from the guard, the members-list equality and per-cell clauses (amendment 3). It passes on 22 of the 24. The other two are C10.3#2 (H036) and C10.3#3 (H037), whose 13 amendment-3 clauses are held for R3 (the pre-site form, Langston `1585638363484917800`). So no NO-FORK anchor is open except those two, and they close when the held rows land.
+**NO-FORK 24.** Each of the 24 anchors (line 14) maps to one card, and all 24 are in `SHAPE_SCOPE.tsv` (`shape:H0nn`, eight also `fanout`). Each card carries a `SHAPE-EXITS` line ending `total: yes`. `path_check --pin` checks those lines for totality, members from the guard, the members-list equality and per-cell clauses (amendment 3). It passes on 22 of the 24. The other two are C10.3#2 (H036) and C10.3#3 (H037), whose 13 amendment-3 clauses are held for R3 (the pre-site form, Langston `1585638363484917800`). So no NO-FORK anchor is open except those two, and they close when the held rows land. **SUPERSEDED: both closed at `345e23cd3`; see Outcome below.**
 
 **The 10 `diverges` groups, one by one** (answers file line, anchor, card, and reads carrying a `[per-cell:` clause / reads on the card):
 
 | line | anchor · card | state |
 |---|---|---|
-| 349 | H015 G2 · C3.5#1 | 7/21. The 14 without a clause are `unaffected` reads of the global `Number` / `console` token. The checker exempts `unaffected` from amendment 3 (`path_check.py:490`). **Open: R below.** |
+| 349 | H015 G2 · C3.5#1 | 7/21. The 14 without a clause are `unaffected` reads of the global `Number` / `console` token. The checker exempts `unaffected` from amendment 3 (`path_check.py:490`). **Open: R below.** **SUPERSEDED: 21/21 at `f7d107834`; see Outcome below.** |
 | 653 | H030 G1 · C7.9#1 | 4/4 per-cell |
 | 1000 | H040 G1 · C10.5#2 | 25/25 per-cell |
-| 1081 | H045 G1 · X1.2#1 | 10/11. The one without a clause, A8 `:912`, is `unaffected` (a per-cycle constant). Every read the group names (`:850`, `:862-878`) has a clause. |
+| 1081 | H045 G1 · X1.2#1 | 10/11. **Now 11/11 at `f7d107834`.** The one without a clause, A8 `:912`, is `unaffected` (a per-cycle constant). Every read the group names (`:850`, `:862-878`) has a clause. |
 | 1174, 1175 | H051 G2, G3 · X4.2#1 | 8/8 per-cell |
 | 1208 | H054 G1 · X4.8#1 | 6/6 per-cell |
 | 1232 | H056 G1 · X4.11#2 | 0/19, one cell. The further shape (replay quote absent) is the `:6004` precondition, and the card's only cell states it: `[replay policy absent · replay quote supplied]`. With no quote the site `:6006` is never reached, so the absent policy is never read. That is a different input's absence, not a fork of this one. Nothing is owed. |
 | 1346 | H063 G1 · N9#1 | 6/6 per-cell |
 | 1359 | H064 G1 · N9#2 | 5/5 per-cell |
 
-**The one open question (C3.5#1 G2).** The 14 global-token reads are reached on different shapes: `:198` only on the entry shape, `:203` only on stop, `:233` only on a guardrail row/field, and `:209/:270/:290` on no absence shape. Their `unaffected` holds on every shape, because none of them carries the absent input whether it runs or not. But the exemption at `path_check.py:490` is in the code and not in the docstring or `PATH_CARD_METHOD.md`, so it has never been ruled as a stated rule. Put to Langston: does `unaffected` answer amendment 3 per cell, or must a read that is not reached on some shapes say `not reached` there?
+**The one open question (C3.5#1 G2).** The 14 global-token reads are reached on different shapes: `:198` only on the entry shape, `:203` only on stop, `:233` only on a guardrail row/field, and `:209/:270/:290` on no absence shape. Their `unaffected` holds on every shape, because none of them carries the absent input whether it runs or not. But the exemption at `path_check.py:490` is in the code and not in the docstring or `PATH_CARD_METHOD.md`, so it has never been ruled as a stated rule. Put to Langston: does `unaffected` answer amendment 3 per cell, or must a read that is not reached on some shapes say `not reached` there? **RULED AND CLOSED: see Outcome below.**
+
+## Outcome (2026-12-24): what closed the open items above, and at which sha
+
+The section above records the state at `072085953`. Its three open items are closed:
+
+- **C10.3#2 (H036) and C10.3#3 (H037)** closed at `345e23cd3`. Langston ruled R3 (`1585641377415561257`, the pre-site form). The 13 held clauses were withdrawn, each citing §9.4 disposition 5 and his ruling (`WITHDRAWN_CLAUSES.tsv`), and re-written in the `PRE-SITE` form. He re-derived all three pre-site cells at the pin in `1585672389973385311` (0 VERIFIED, 3 INFERRED, which is correct there).
+- **The `unaffected` exemption (C3.5#1 G2, and X1.2#1 A8)** closed at `f7d107834`. Langston ruled R1 (`1585660563525206130`): no ARRIVES form is exempt from amendment 3. The exemption was removed from `path_check.py`, and 253 unaffected reads now carry per-cell clauses (`PERCELL_UNAFFECTED_NOTES.tsv`). He counted C3.5#1 G2 at 21 of 21 at that sha.
+- **Check at `f7d107834`:** `path_check --pin` prints 218 cards, 1,666 exits, 0 failures (`PATH_CHECK_PIN.txt`).
+- **Still open, and folded into the same pass** (Langston `1585670289881178133`): the 1,660 vs 1,666 exit count in `PATH_CARD_METHOD.md`; the duplicate fork-label vacuity; the cache-hit/cache-miss forks on C2.8#2, C2.8#3, C2.16#1 and C2.16#2; the R2 why text on reads that run on no cell; and the R3 counterfactual re-lettering of the 27 log-carrying reads. The commit that lands each one names it.

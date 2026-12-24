@@ -365,6 +365,8 @@ JS_WORDS = {'or', 'and', 'not', 'this', 'null', 'undefined', 'true', 'false', 'l
 
 
 CARRIES = []
+SHARED = []    # (card, cell index, labels): a cell with no fork label of its own (overlap, not identical)
+NOCELL = []    # (card, read): every per-cell segment says not reached
 WIDE = []
 CARRY_WIDE = {}
 _cw = Path(__file__).with_name('CARRY_WIDE.tsv')
@@ -438,7 +440,13 @@ def presite(card, name, label, members_txt, guard, pred, exit_loc, verb, via, en
     property (an identifier from the member's guard text in the members list) and (ii) the guard sits at the site's
     block depth or shallower, with no line between them at a depth below the guard's (its block was not left) and no
     block-opening line between them at a depth below the site's (no intervening branch). Anything else is INFERRED,
-    which is not a failure: the entails line then carries the link, and it is not stamped verified."""
+    which is not a failure: the entails line then carries the link, and it is not stamped verified.
+    A braceless conditional (`if|for|while (...) stmt` on one line) between the guard and the site, or the site line
+    itself, counts as an intervening branch (Langston 1585672389973385311 fix 2), and the exit verb is matched with a
+    word boundary (fix 1). Depth is `_ind`, a count of leading whitespace characters: a tab-indented file would
+    flatten depth silently, so any tab-indented line from guard to site makes the cell INFERRED. The pin's two
+    pre-site files hold 0 leading-tab lines (Langston, same ruling), which bounds the proxy there; it is not a
+    property of the checker."""
     site = name.split(' ')[2]
     sfile, sline = site.rsplit(':', 1)[0], int(site.rsplit(':', 1)[1])
 
@@ -451,7 +459,7 @@ def presite(card, name, label, members_txt, guard, pred, exit_loc, verb, via, en
         errs.append(f'{name}: PRE-SITE {label} guard {g} is not in the site file at the pin or its statement does not '
                     f'contain the predicate verbatim ({pred!r}) (R3 field 1)')
         return
-    if source(x)[1] is None or x.rsplit(':', 1)[0] != sfile or not stmt_at(x).lstrip().startswith(verb):
+    if source(x)[1] is None or x.rsplit(':', 1)[0] != sfile or not re.match(r'\s*' + verb + r'\b', stmt_at(x) or ''):
         errs.append(f'{name}: PRE-SITE {label} exit {x} is not a {verb} in the site file at the pin (R3 field 2)')
         return
     if via is not None and not re.match(r'\s*(return|throw)\b', stmt_at(via) or ''):
@@ -473,7 +481,14 @@ def presite(card, name, label, members_txt, guard, pred, exit_loc, verb, via, en
     gi, si = _ind(src[gl - 1]), _ind(src[sline - 1])
     if gi > si:
         why.append(f'guard depth {gi} deeper than site depth {si}')
-    else:
+    if any(src[k].startswith('\t') for k in range(gl - 1, sline)):
+        why.append('a tab-indented line from guard to site, so leading-whitespace depth is not a sound proxy')
+    for k in range(gl, sline):
+        t = src[k].split('//')[0]
+        if _ind(t) >= gi and re.match(r'\s*(\}\s*)?(else\s+)?(if|for|while)\s*\(', t) and not t.rstrip().endswith('{'):
+            why.append(f'braceless branch at :{k + 1}')
+            break
+    if gi <= si:
         for k in range(gl, sline - 1):
             t = src[k].split('//')[0]
             if not t.strip() or t.lstrip().startswith(('*', '/*')):
@@ -538,6 +553,29 @@ def shape_exits(card, name, exits, reads, errs):
         named |= bm
         cell_members.append((e, bm))
         cells.append((e, [f.strip() for f in forks.split(',') if f.strip()]))
+    taken_by = {}
+    for e2, _, c2, _ in exits:
+        fm2 = re.match(r'taken(?: \[([^\]]*)\])?:', c2)
+        if fm2:
+            taken_by[e2] = {x.strip() for x in (fm2.group(1) or '').split(',') if x.strip()}
+    seen_labels = {}
+    for k, (e2, fs) in enumerate(cells):
+        key = tuple(sorted(fs))
+        if key in seen_labels:
+            errs.append(f'{name}: SHAPE-EXITS cells {seen_labels[key] + 1} and {k + 1} share the fork labels {"/".join(key)}, so one '
+                        f'clause clears both (Langston 1585670289881178133 R1 condition 1): merge them or give each its own fork')
+        seen_labels.setdefault(key, k)
+        if e2 == 'pre-site':
+            continue
+        if e2 not in taken_by:
+            errs.append(f'{name}: SHAPE-EXITS cell {k + 1} names {e2}, whose exit row is not taken')
+        elif taken_by[e2] and not set(fs) <= taken_by[e2]:
+            errs.append(f'{name}: SHAPE-EXITS cell {k + 1} names {e2} under {"/".join(fs)}, but {e2} is taken by '
+                        f'{"/".join(sorted(taken_by[e2]))} only')
+    for k, (e2, fs) in enumerate(cells):
+        others = {f for j, (_, g) in enumerate(cells) if j != k for f in g}
+        if len(cells) >= 2 and fs and set(fs) <= others and tuple(sorted(fs)) not in [tuple(sorted(g)) for j, (_, g) in enumerate(cells) if j != k]:
+            SHARED.append((name, k + 1, '/'.join(fs)))
     members, carried = {}, set()
     for ent in [x.strip() for x in re.split(r',\s*(?![^()]*\))', mem_txt) if x.strip()]:
         mm = re.match(r'^(.*?)\s*\((.*)\)$', ent)
@@ -586,6 +624,11 @@ def shape_exits(card, name, exits, reads, errs):
             if re.search(r'converge[sd]? at \S+:\d+|converge[sd]? at :\d+', txt):
                 continue
             missing = [fs for fs in labels if not any(re.search(r'\b' + re.escape(f) + r'\b', txt) for f in fs)]
+            pcm = re.search(r'\[per-cell: (.*?)\]', txt)
+            if pcm and not missing and not cells_r[0].startswith('not reached'):
+                segs = [s.strip() for s in re.split(r' · (?=(?:F\d+|PS\d*)[^:]*:)', pcm.group(1))]
+                if segs and all(re.match(r'^(?:F\d+|PS\d*)[^:]*:\s*not reached', s) for s in segs):
+                    NOCELL.append((name, r))
             for e2, fs in cells:
                 if e2 == 'pre-site':
                     pc = re.search(r'\b' + re.escape(fs[0]) + r':\s*([^·\]]*)', txt)
@@ -753,6 +796,13 @@ def main():
     for w in WIDE:
         print(f'WIDE {w[0]} · {w[1]} · {w[2]} · {w[3]} · evidence {w[4]}')
     print(f'NOTE carries: {len(CARRIES)} (R2: enumerated above); file-wide hits dispositioned by hand: {len(WIDE)}')
+    for s in SHARED:
+        print(f'SHARED {s[0]} · cell {s[1]} ({s[2]}) has no fork label of its own: a clause for another cell clears it')
+    print(f'NOTE shared-label cells (overlap, not identical): {len(SHARED)} on {len({s[0] for s in SHARED})} cards')
+    for n_ in NOCELL:
+        print(f'NOCELL {n_[0]} {n_[1]}')
+    print(f'NOTE reads whose ARRIVES is not `not reached` yet run on no cell (every per-cell segment not reached; R2 class): {len(NOCELL)} on '
+          f'{len({n_[0] for n_ in NOCELL})} cards')
     for p in PRESITE:
         print(f'PRESITE {p[0]} · {p[1]} [{p[2]}] · guard {p[3]} · exit {p[4]}{" via " + p[5] if p[5] else ""} · {p[6]} ({p[7]})')
     print(f'NOTE pre-site cells: {len(PRESITE)}, VERIFIED {sum(p[6] == "VERIFIED" for p in PRESITE)}, '
