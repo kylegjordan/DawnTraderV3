@@ -94,3 +94,11 @@ The chain value is telemetry and ablation only: nothing gates on it (orchestrato
 - Rollback values: Langston read the live rows — 21 rows, all values match the rollback, `b67_1_enabled` has 0 live rows, no non-`*` exchange/strategy/regime. Carry discharged.
 
 **Folded into P9-9 (display-only, no new slot):** on the active path `regimeConfidenceRaw` and `regimeConfidenceModulated` are now identical by construction, so a modulation-effect read there is permanently 1.0 — disposition with the column; the VTS tables' tooltip (`vts-closed-trades-table.tsx:253`, `vts-open-trades-table.tsx:259`) shows `raw × modifier × phase_w`, a formula no longer computed.
+
+## Round 3 — Langston PROCEED to Step 5 (queue 1585730128950861875)
+
+C-1 and C-2 discharged on the code. **Condition:** the 7/7 run is owed from CI at a sha carrying `dae8d2b60` (run id + `b-news-altdata-chain-refusal.test.ts` green). **Forward-binding limit:** part 2 proves wiring from source text; nobody may later cite live silence as proof either chain refuses correctly (#661 leg 3).
+Nit 1 done: the stale `// end else-branch (_pairAssetClass !== null)` comment (orchestrator ~:2140) now names the bare block it closes.
+Nit 2 (recorded, no code): the test's two `?? 0.4` / private-clamp fences are text-exact; `?? 0.40`, a named constant or a third chain elsewhere pass them vacuously. They are not a general no-stand-in fence; the single helper is what buys that.
+Nit 3 (recorded, no code): the orchestrator's archive-null-on-refusal is not asserted the way VTS's is; the code is correct, the coverage is asymmetric.
+The `pair_scan_archive` counts in census item 4 were not re-derived by Langston this turn (staging pool in acquire-timeout); not load-bearing on C-2 — re-measure before any use that makes them load-bearing.

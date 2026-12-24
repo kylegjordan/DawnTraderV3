@@ -2137,7 +2137,7 @@ export class SignalOrchestrator {
       const _chainFinal = finalizeChainConfidence(modulatedConfChain, fullRegimeConfig, rawSignal.symbol, 'signal-orchestrator');
       chainRefused = _chainFinal.refused;
       if (_chainFinal.confidence !== null) modulatedConfChain = _chainFinal.confidence;
-      } // end else-branch (_pairAssetClass !== null) for B79.0n.CONFIDENCE-CHAIN
+      } // end bare block (B79.0n.CONFIDENCE-CHAIN; unconditional since P19-B4a stamp-at-source)
     }
 
     // ── B76 PASS 2: dispatch stashed inputs with chain-final reference ──
