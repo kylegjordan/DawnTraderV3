@@ -8,5 +8,31 @@ Langston `1585442320981958667` option (a): a fresh third reader on all 20 draw-1
 
 **Scoring:** D26 against Langston's re-derivation; the other nineteen against both earlier readers (`DRAW1_FIRST_READER_KEY.md`, `DRAW1_SECOND_READER.md`). Langston re-derives at the pin every item where the third reader differs from either earlier reader, plus 4 agreements drawn by someone who is not the third reader. Errors score under the unchanged §3.2 ladder, R2 and R3 as separate strata.
 
+Third reader: `DRAW3_R2R3_THIRD_READER.md`, one fresh helper under the widened brief, not a re-run, draw-1 or draw-2 reader; 20 of 20, 0 blanks, frame unchanged line for line, a `why:` line each. Letters read by script from the LANDS cell (an R3 cell often carries no letter; there the description governs).
+
 ## Items
-(filled when the third reader returns)
+| item | class | first | second | third | status |
+|---|---|---|---|---|---|
+| D11 | R2 | S | S | S | agree |
+| D12 | R2 | S | S | S | agree |
+| D13 | R2 | R | R | R | agree · **Langston agreement sample** |
+| D14 | R2 | S | S | S | agree |
+| D15 | R2 | R | R | R | agree |
+| D16 | R2 | R | R | R | agree · **Langston agreement sample** |
+| D17 | R2 | P | S | P | third differs from second (draw-1 already scored this pair) · Langston re-derives |
+| D18 | R2 | R | R | P | third differs from both · Langston re-derives |
+| D19 | R2 | R | R | R | agree · **Langston agreement sample** |
+| D20 | R2 | S | S | P | third differs from both · Langston re-derives |
+| D21 | R3 | test caller | test caller | test caller | agree · **Langston agreement sample** |
+| D22 | R3 | test caller | test caller | test caller | agree |
+| D23 | R3 | none: import, no call | P: import, nothing lands | none: import only | third differs from second · Langston re-derives |
+| D24 | R3 | test caller | test caller | test caller | agree |
+| D25 | R3 | test caller | test caller | test caller | agree |
+| D26 | R3 | P (import; call at scanner.ts:947) | R | none: import only | scored against Langston's re-derivation |
+| D27 | R3 | test caller | test caller | none: import only (test file import list) | third differs from both · Langston re-derives |
+| D28 | R3 | as so:3147 | R | S | third differs from second (first defers by reference) · Langston re-derives |
+| D29 | R3 | as so:3147 | R | S | third differs from second (first defers by reference) · Langston re-derives |
+| D30 | R3 | test caller | test caller | test caller | agree |
+
+**Agreement sample (condition 5):** 4 of the 12 agreements drawn by CC-A (not the third reader), `random.Random(202612243).sample` over D11-D16, D19, D21, D22, D24, D25, D30 in that order: **D13, D16, D19, D21.**
+**Re-derive set:** D17, D18, D20, D23, D26, D27, D28, D29 (8) plus the 4 above = 12 items for Langston at the pin. Nothing is scored as an error until he re-derives it; R2 and R3 stay "third read pending".
