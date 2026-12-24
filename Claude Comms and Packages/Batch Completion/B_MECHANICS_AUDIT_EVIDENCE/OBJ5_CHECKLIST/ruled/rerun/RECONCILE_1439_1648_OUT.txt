@@ -1,5 +1,4 @@
- 1439  in both
-  130  trial dropped: keyless clause after a converge marker
-   77  trial skipped the row: read loc follows a label (B-row field name), old row regex missed it
-    2  trial dropped: multi-fork key (F1,F2 ...)
- 1648  path_check per-cell not-reached total
+trial clauses 1440 · checker clauses 1649 · in both 1440 · trial not in checker 0 · checker not in trial 209
+  130  checker only: keyless clause after a converge marker
+   77  checker only: row: read loc follows a label (B rows), trial row regex misses it
+    2  checker only: multi-fork key (F1,F2 ...)

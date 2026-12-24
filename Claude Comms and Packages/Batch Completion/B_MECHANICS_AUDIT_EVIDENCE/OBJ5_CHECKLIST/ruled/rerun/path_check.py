@@ -1179,8 +1179,11 @@ def main():
     _op = sum(v for k, v in _nr.items() if k.endswith(' off-path'))
     _th = MECH_NOTES.get('other-function, clause states a throw (a caller catch could take it: carries the load)', 0)
     print(f'NOT-REACHED CLAUSES {sum(_nr.values())}: checked lexically at the pin {sum(_nr.values()) - _of - _op} · '
-          f'listed, NOT checked: other-function {_of} ({_th} state a throw a caller catch could take), off-path {_op} · '
+          f'listed, NOT checked: other-function {_of} clauses ({_th} state a throw a caller catch could take), off-path {_op} · '
           f'the failure count below is of the checked set and the membership checks, not of a full pass (Langston 1585716670234759249)')
+    _pairs = set(OTHERFN); _tp = {(c, r) for c, r, th in _pairs if th}
+    print(f'OTHERFN WORK-LIST: the OTHERFN lines above are distinct (cut, read) pairs, not clauses: {len({(c, r) for c, r, _ in _pairs})} pairs, '
+          f'{len(_tp)} THROW-STATED (the caller-catch pass works these); the clause counts on the line above are the coverage denominator (Langston 1585721034718585087)')
     print(f'cards {ncards} · exits {nexits} (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures {len(errs)}')
     sys.exit(1 if errs else 0)
 

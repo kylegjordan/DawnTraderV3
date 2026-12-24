@@ -27,3 +27,19 @@ for line, want in [
 ]:
     src = [line, '    next();']
     print(f'   {line.strip()!r}: _oneline_arm={pc._oneline_arm(line)!r} _arm_terminator={pc._arm_terminator(src, 0)!r}  [{want}]')
+
+# (e2) Langston 1585721034718585087: the inner guard shares the outer's line number, so a card citing that line FOR
+# THE INNER return gets the outer verdict. Synthetic file injected into the pin index (no pin file has this shape),
+# run through nr_mech whole. If the nested case FAILs, the shape is uncitable by line and needs an exit token.
+print('(e2) inner return on the outer guard line, synthetic file through nr_mech:')
+pc.source(f'{S}:1')  # load the real index first
+for tag, body, want in [
+    ('nested', ['function f(a, b) {', '  if (a) { if (b) return; log(); }', '  read();', '}'],
+     'the line is cited for the inner return; must FAIL (outer arm has no top-level terminator)'),
+    ('flat reference', ['function f(a, b) {', '  if (b) return;', '  read();', '}'], 'holds'),
+]:
+    name = f'synthetic/e2_{tag.split()[0]}.ts'
+    pc._SRC['__index__'].append(name); pc._SRC[pc.PIN / name] = body
+    pc.CROSSED.clear()
+    mk, pb = pc.nr_mech(f'{name}:2', f'{name}:3', '', 'f')
+    print(f'   {tag}: {body[1].strip()!r} cut :2 read :3 -> mechanism={mk} problem={pb!r}  [{want}]')

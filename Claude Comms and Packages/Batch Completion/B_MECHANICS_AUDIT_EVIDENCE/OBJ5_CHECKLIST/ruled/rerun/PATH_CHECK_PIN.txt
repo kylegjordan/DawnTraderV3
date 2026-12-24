@@ -1,41 +1,329 @@
-PATH_CHECK RUN pc68, 2026-12-24, pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded. Re-derive: git archive 8c8b46bf6 | tar -x -C <dir>; then from this folder: python3 path_check.py --pin <dir> --shape-scope SHAPE_SCOPE.tsv PATH_CARDS_C0*_FILLED.md
-Before: pc57 218/1666/0 under leaves(); pc66 56 at df3ea96bf. Census 1,439 vs per-cell not-reached 1,648: RECONCILE_1439_1648.py (1,439 in both + 130 converge-block + 77 labelled rows + 2 multi-fork keys).
-FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A4: per-cell F4 hole cites server/services/fx5-scanner.ts:1520, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A5: per-cell F4 hole cites server/services/fx5-scanner.ts:1522, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C01_FILLED.md C2.8#3 server/services/signal-orchestrator.ts:2872 A2: per-cell F4 raw absence cites signal-orchestrator.ts:3112, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C01_FILLED.md C2.8#3 server/services/signal-orchestrator.ts:2872 A4: per-cell F3 raw absence cites signal-orchestrator.ts:2873, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C01_FILLED.md C2.8#3 server/services/signal-orchestrator.ts:2872 A4: per-cell F6 raw absence cites signal-orchestrator.ts:2873, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C01_FILLED.md C2.8#3 server/services/signal-orchestrator.ts:2872 A6: per-cell F4 raw absence cites signal-orchestrator.ts:3130, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#1 server/services/signal-orchestrator.ts:2707 A3: per-cell F1,F2 (pattern regime falsy) raw absence cites signal-orchestrator.ts:2706, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A3: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A5: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A7: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A9: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A11: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A13: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A15: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A17: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A19: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A21: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A23: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A25: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A27: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A29: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A31: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A33: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A35: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A37: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A38: per-cell F1,F2 (regime nullish) raw absence cites signal-orchestrator.ts:3128, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C02_FILLED.md C3.2#1 server/services/signal-orchestrator.ts:669 A2: per-cell F4 typed negative cites crypto-birth-levels.ts:154, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C04_FILLED.md C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891 A2: per-cell F5 raw absence cites ready_to_buy_service.ts:1905, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C04_FILLED.md C7.2#1 server/core/calculations/expectancy.ts:557 A20: per-cell F3 substituted value cites expectancy.ts:559, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C04_FILLED.md C7.2#1 server/core/calculations/expectancy.ts:557 A21: per-cell F3 substituted value cites expectancy.ts:562, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C06_FILLED.md X2.1#1 server/services/market-context-engine.ts:1311 A5: per-cell F1 substituted value cites market-context-engine.ts:1319, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C06_FILLED.md X2.1#1 server/services/market-context-engine.ts:1311 A5: per-cell F2 substituted value cites market-context-engine.ts:1319, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C07_FILLED.md X2.7#1 server/asset_classes/xstock_spot/eval-cycle.ts:577 A1: per-cell F18 typed negative cites eval-cycle.ts:591, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C08_FILLED.md X4.8#1 server/services/active-execution-engine.ts:3635 A6: per-cell F2 hole cites active-execution-engine.ts:3779, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C08_FILLED.md X4.8#1 server/services/active-execution-engine.ts:3635 A6: per-cell F3 hole cites active-execution-engine.ts:3788, not on the PATH, the site, or a taken exit
-FAIL PATH_CARDS_C08_FILLED.md X4.8#1 server/services/active-execution-engine.ts:3635 A6: per-cell F4 hole cites active-execution-engine.ts:3881, not on the PATH, the site, or a taken exit
+# HEADER — these '#' lines are not checker output. Everything below the last '#' line is path_check.py stdout+stderr, unfiltered.
+# RUN pc73, 2026-12-24, pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded.
+# RE-DERIVE: the pin must be a git repo holding EVERY file the cards cite, because path_check resolves bare basenames
+#   through `git ls-files` (source(), path_check.py). A partial pin FAILS LOUD: Langston's first re-run gave 67 instead
+#   of 56 from a pin missing 19 basename-cited files and CARRY_WIDE.tsv (1585721034718585087). Build it from the pin
+#   commit itself:  git worktree add <dir> 8c8b46bf6   (or: git archive 8c8b46bf6 | tar -x -C <dir> && git -C <dir> init -q && git -C <dir> add -A)
+#   then from this folder:  python3 path_check.py --pin <dir> --shape-scope SHAPE_SCOPE.tsv PATH_CARDS_C0*_FILLED.md
+# HISTORY: pc57 218/1666/0 under leaves(); pc66 56 (df3ea96bf, re-derived by Langston 1585721034718585087); pc73 0 after
+#   the hand-fix of the 56 (commit message names each card). The census-vs-checker set join is RECONCILE_1439_1648.py.
+WARN PATH_CARDS_C01_FILLED.md C2.9#1 server/services/market-context-engine.ts:1332 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/services/signal-orchestrator.ts:3790)'
+WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
+WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A2: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
+WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A3: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
+WARN PATH_CARDS_C03_FILLED.md C5.3#1 server/core/rtb/ready_to_buy_service.ts:1185 A6: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/core/filters/signal_quality_evaluator.ts:394)'
+WARN PATH_CARDS_C03_FILLED.md C5.3#1 server/core/rtb/ready_to_buy_service.ts:1185 A7: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/core/filters/signal_quality_evaluator.ts:394)'
+WARN PATH_CARDS_C03_FILLED.md C5.3#1 server/core/rtb/ready_to_buy_service.ts:1185 A8: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/core/filters/signal_quality_evaluator.ts:394)'
+WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
+WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A2: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
+WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A3: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
+WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A4: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
+WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A5: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
+WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A6: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
+WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A7: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
+WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A8: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
+WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A9: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
+WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A10: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
+WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A11: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
+WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A12: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A2: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A3: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A4: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A5: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A6: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A7: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A8: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A9: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A10: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A11: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A12: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A13: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A14: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A15: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A16: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A17: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C9.2#3 server/services/active-execution-engine.ts:5032 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log active-execution-engine.ts:4723'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A2: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A3: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A4: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A5: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A6: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A7: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A8: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A9: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A10: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A11: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A12: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A13: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A14: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A15: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A16: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A17: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A18: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A19: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A20: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A21: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A22: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A23: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A24: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A25: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A26: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A27: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A28: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A29: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A30: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A31: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A32: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A33: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A34: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A35: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A36: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A37: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A38: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A39: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A40: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A41: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A42: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A43: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A44: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A45: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A2: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A3: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A4: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A5: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A6: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A7: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A8: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A9: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A10: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A11: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A12: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A13: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A14: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A15: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A16: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A17: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A18: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A19: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A20: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A21: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A22: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A23: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A24: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A25: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A26: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A27: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A28: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A29: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A30: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A31: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A32: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A33: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A34: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A35: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A36: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A37: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A38: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A39: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A40: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A41: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A42: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A43: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A44: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A45: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A46: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A47: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A48: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A49: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A50: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A51: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A52: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
+WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A2: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A3: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A4: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A5: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A6: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A7: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A8: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A9: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
+WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A10: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
+WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
+WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A2: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
+WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A3: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
+WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A4: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
+WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A5: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
+WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A6: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
+WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A7: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
+WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A9: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
+WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A10: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
+WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A11: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
+WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A12: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
+WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A13: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
+WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A14: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A2: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A3: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A4: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A5: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A6: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A7: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A8: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A10: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A11: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A12: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A13: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A14: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A15: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A16: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A17: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A18: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A19: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A20: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A21: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A22: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A23: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A2: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A3: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A4: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A5: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A6: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A7: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A8: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A9: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A10: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A11: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A12: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A13: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A14: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A15: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A16: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A17: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A18: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A19: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A20: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A21: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
+WARN PATH_CARDS_C08_FILLED.md X4.2#1 server/services/rtb-retirement-ask.ts:58 A3: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1553)'
+WARN PATH_CARDS_C08_FILLED.md X4.2#1 server/services/rtb-retirement-ask.ts:58 A7: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1553)'
+WARN PATH_CARDS_C08_FILLED.md X4.2#1 server/services/rtb-retirement-ask.ts:58 A8: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1553)'
+WARN PATH_CARDS_C08_FILLED.md X4.9#1 server/core/trading/exit-trigger.ts:76 A2: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/services/active-execution-engine.ts:5368)'
+WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A2: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A3: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A4: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A5: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A6: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A7: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A8: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A9: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A1: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A2: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A3: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A4: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A5: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A6: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A7: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A8: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A9: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A10: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A11: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A12: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A13: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A14: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A15: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A16: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A17: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A18: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A19: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A20: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A21: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A22: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+NOTE condition 3: 6 exit verdicts passed by route 'after' (not by the span)
+NOTE condition 3: 14 exit verdicts passed by route 'routed' (not by the span)
+CARRY PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716 · IMF field nullish · server/services/fx5-scanner.ts:769 · lqMin/LQ_MIN/vnMax/diMin · PATH 4 of 23 locs gating · file 168 gating lines · 4 name it · all-carry cell E4: condition 2 is the whole evidence
+CARRY PATH_CARDS_C01_FILLED.md C1.8#1 server/services/active-filter-pool.ts:346 · dbs fields undefined · server/services/active-filter-pool.ts:384 · dbsScore/dbsCategory/dbsSlope · PATH 0 of 4 locs gating · file 61 gating lines · 0 name it · all-carry cell E1: condition 2 is the whole evidence
+NOTE carry C1.8#1 'dbs fields undefined': 0 gating locs on the PATH; condition 2 rests on the file-wide read
+CARRY PATH_CARDS_C01_FILLED.md C1.8#1 server/services/active-filter-pool.ts:346 · DI undefined · server/services/active-filter-pool.ts:388 · DI · PATH 0 of 4 locs gating · file 61 gating lines · 0 name it · all-carry cell E1: condition 2 is the whole evidence
+NOTE carry C1.8#1 'DI undefined': 0 gating locs on the PATH; condition 2 rests on the file-wide read
+CARRY PATH_CARDS_C01_FILLED.md C2.8#2 server/services/signal-orchestrator.ts:2569 · slope undefined · server/services/signal-orchestrator.ts:2570 · dbsSlope · PATH 3 of 11 locs gating · file 365 gating lines · 0 name it
+CARRY PATH_CARDS_C01_FILLED.md C2.8#3 server/services/signal-orchestrator.ts:2872 · slope undefined · server/services/signal-orchestrator.ts:2873 · dbsSlope · PATH 3 of 12 locs gating · file 365 gating lines · 0 name it
+CARRY PATH_CARDS_C01_FILLED.md C2.10#1 server/services/signal-orchestrator.ts:2391 · smaLength not supplied · server/services/signal-orchestrator.ts:2391 · smaLength · PATH 0 of 3 locs gating · file 365 gating lines · 0 name it · all-carry cell E11: condition 2 is the whole evidence
+NOTE carry C2.10#1 'smaLength not supplied': 0 gating locs on the PATH; condition 2 rests on the file-wide read
+CARRY PATH_CARDS_C04_FILLED.md C6.7#1 server/services/active-execution-engine.ts:7647 · estimatedValue nullish · server/services/active-execution-engine.ts:7646 · estimatedValue · PATH 7 of 14 locs gating · file 904 gating lines · 1 name it · all-carry cell E33: condition 2 is the whole evidence
+WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:965 · other-object · evidence server/services/fx5-scanner.ts:658
+WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:1298 · downstream-value · evidence server/services/fx5-scanner.ts:1245
+WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:1342 · other-object · evidence server/services/fx5-scanner.ts:1311
+WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:1344 · other-object · evidence server/services/fx5-scanner.ts:1311
+WIDE C6.7#1 · estimatedValue nullish · server/services/active-execution-engine.ts:9270 · log-only · evidence server/services/active-execution-engine.ts:9279
+NOTE carries: 7 (R2: enumerated above); file-wide hits dispositioned by hand: 5
+SHARED PATH_CARDS_C01_FILLED.md C1.5#1 server/services/fx5-scanner.ts:1077 · cell 1 (F1) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C01_FILLED.md C1.5#1 server/services/fx5-scanner.ts:1077 · cell 2 (F2) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C01_FILLED.md C1.5#1 server/services/fx5-scanner.ts:1077 · cell 3 (F1/F2) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.17#1 server/services/signal-orchestrator.ts:2458 · cell 1 (F1) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.17#1 server/services/signal-orchestrator.ts:2458 · cell 2 (F2) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.17#1 server/services/signal-orchestrator.ts:2458 · cell 3 (F3) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.17#1 server/services/signal-orchestrator.ts:2458 · cell 4 (F1/F2) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.17#1 server/services/signal-orchestrator.ts:2458 · cell 6 (F1/F2/F3) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C04_FILLED.md C7.2#1 server/core/calculations/expectancy.ts:557 · cell 1 (F3) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C04_FILLED.md C7.2#1 server/core/calculations/expectancy.ts:557 · cell 2 (F4) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C04_FILLED.md C7.2#1 server/core/calculations/expectancy.ts:557 · cell 3 (F3/F4) has no fork label of its own: a clause for another cell clears it
+NOTE shared-label cells (overlap, not identical): 11 on 3 cards
+NOCELL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A36
+NOCELL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A6
+NOCELL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A11
+NOCELL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A12
+NOCELL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A15
+NOCELL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A16
+NOCELL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A17
+NOCELL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A18
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 A23
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 A24
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B1
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B2
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B3
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B4
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B5
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B8
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B10
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B11
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B14
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B15
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B16
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B17
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B21
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B25
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B26
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B27
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B31
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B32
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B33
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B34
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B35
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B36
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B37
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B38
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B39
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B40
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B41
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B42
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B43
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B44
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B45
+NOCELL PATH_CARDS_C08_FILLED.md X4.8#1 server/services/active-execution-engine.ts:3635 A4
+NOCELL PATH_CARDS_C08_FILLED.md X4.8#1 server/services/active-execution-engine.ts:3635 A5
+NOCELL PATH_CARDS_C08_FILLED.md X4.9#1 server/core/trading/exit-trigger.ts:76 A4
+NOCELL PATH_CARDS_C08_FILLED.md X4.9#1 server/core/trading/exit-trigger.ts:76 A5
+NOCELL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A12
+NOCELL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A28
+NOCELL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A31
+NOCELL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A40
+NOCELL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A41
+NOTE reads whose ARRIVES is not `not reached` yet run on no cell (every per-cell segment not reached; R2 class): 50 on 6 cards
+PRESITE PATH_CARDS_C01_FILLED.md C2.8#1 server/services/market-context-engine.ts:1381 · PS [propagatedDbs absent] · guard server/services/market-context-engine.ts:1299 · exit server/services/market-context-engine.ts:1300 · INFERRED (guard depth 6 deeper than site depth 4)
+PRESITE PATH_CARDS_C06_FILLED.md C10.3#2 server/services/active-execution-engine.ts:6140 · PS [snapshot null; bids empty] · guard server/services/active-execution-engine.ts:6094 · exit server/services/active-execution-engine.ts:6102 via server/services/execution/order-placer.ts:146 · INFERRED (predicate names none of ['_closeSnap', 'bids', 'rawExitFill']; guard depth 6 deeper than site depth 4; the refusal is implemented in the callee server/services/execution/order-placer.ts:146)
+PRESITE PATH_CARDS_C06_FILLED.md C10.3#3 server/services/active-execution-engine.ts:6146 · PS [snapshot null; bids empty] · guard server/services/active-execution-engine.ts:6094 · exit server/services/active-execution-engine.ts:6102 via server/services/execution/order-placer.ts:146 · INFERRED (predicate names none of ['_closeSnap', 'bids', 'rawExitFill']; the guard block is left at :6108 before the site; the refusal is implemented in the callee server/services/execution/order-placer.ts:146)
+NOTE pre-site cells: 3, VERIFIED 0, INFERRED 3 (R3: INFERRED is not stamped verified)
 MECH ARRIVES call-throw: 13
 MECH ARRIVES guard-arm: 152
 MECH ARRIVES not-entered: 59
@@ -43,13 +331,13 @@ MECH ARRIVES other-function: 353
 MECH ARRIVES same-line: 9
 MECH ARRIVES terminator: 374
 MECH call-throw HYPOTHESIS (callee does not resolve to a throw at the pin): 93
-MECH cell clauses: 2757
+MECH cell clauses: 2776
 MECH cell converge marker (the cells share the next clause): 143
 MECH cell dropped: no form: 17
 MECH cell hole: 87
 MECH cell not reached call-throw: 80
 MECH cell not reached guard-arm: 304
-MECH cell not reached not-entered: 228
+MECH cell not reached not-entered: 229
 MECH cell not reached off-path: 50
 MECH cell not reached other-function: 567
 MECH cell not reached same-line: 20
@@ -58,15 +346,11 @@ MECH cell raw absence: 135
 MECH cell substituted value: 146
 MECH cell throw: 12
 MECH cell typed negative: 85
-MECH cell unaffected: 484
+MECH cell unaffected: 502
 MECH interposition not checked: cross-file: 6
 MECH other-function cut (read in another function: call-graph claim, not checked lexically): 920
 MECH other-function, clause states a throw (a caller catch could take it: carries the load): 340
 MECH other-function, no throw stated: 580
-MECH callees resolved: 0 of 8
-NOT-REACHED CLAUSES 2608: checked lexically at the pin 1638 · listed, NOT checked: other-function 920 (340 state a throw a caller catch could take), off-path 50 · the failure count below is of the checked set and the membership checks, not of a full pass (Langston 1585716670234759249)
-cards 218 · exits 1666 (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures 36
---- OTHERFN (cut and read in different functions; call-graph claims, not checked lexically; THROW-STATED = the load-carrying subset)
 OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3332 THROW-STATED
 OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3334 THROW-STATED
 OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3339 THROW-STATED
@@ -791,245 +1075,7 @@ OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.
 OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2223 THROW-STATED
 OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2249 THROW-STATED
 OTHERFN cut signal-orchestrator.ts:706 read server/services/signal-orchestrator.ts:2275 THROW-STATED
---- WARN and NOTE lines
-WARN PATH_CARDS_C01_FILLED.md C2.9#1 server/services/market-context-engine.ts:1332 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/services/signal-orchestrator.ts:3790)'
-WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
-WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A2: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
-WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A3: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
-WARN PATH_CARDS_C03_FILLED.md C5.3#1 server/core/rtb/ready_to_buy_service.ts:1185 A6: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/core/filters/signal_quality_evaluator.ts:394)'
-WARN PATH_CARDS_C03_FILLED.md C5.3#1 server/core/rtb/ready_to_buy_service.ts:1185 A7: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/core/filters/signal_quality_evaluator.ts:394)'
-WARN PATH_CARDS_C03_FILLED.md C5.3#1 server/core/rtb/ready_to_buy_service.ts:1185 A8: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/core/filters/signal_quality_evaluator.ts:394)'
-WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
-WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A2: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
-WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A3: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
-WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A4: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
-WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A5: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
-WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A6: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
-WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A7: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
-WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A8: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
-WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A9: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
-WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A10: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
-WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A11: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
-WARN PATH_CARDS_C03_FILLED.md C5.3#3 server/core/rtb/rtb-price-retirement.ts:56 A12: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1193)'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A2: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A3: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A4: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A5: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A6: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A7: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A8: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A9: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A10: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A11: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A12: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A13: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A14: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A15: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A16: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#2 server/services/active-execution-engine.ts:3505 A17: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:1468 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C9.2#3 server/services/active-execution-engine.ts:5032 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log active-execution-engine.ts:4723'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A2: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A3: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A4: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A5: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A6: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A7: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A8: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A9: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A10: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A11: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A12: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A13: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A14: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A15: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A16: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A17: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A18: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A19: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A20: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A21: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A22: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A23: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A24: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A25: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A26: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A27: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A28: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A29: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A30: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A31: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A32: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A33: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A34: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A35: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A36: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A37: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A38: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A39: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A40: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A41: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A42: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A43: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A44: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.3#3 server/services/tec-evaluator.ts:339 A45: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5368'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A2: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A3: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A4: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A5: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A6: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A7: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A8: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A9: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A10: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A11: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A12: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A13: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A14: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A15: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A16: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A17: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A18: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A19: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A20: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A21: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A22: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A23: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A24: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A25: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A26: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A27: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A28: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A29: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A30: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A31: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A32: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A33: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A34: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A35: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A36: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A37: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A38: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A39: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A40: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A41: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A42: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A43: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A44: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A45: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A46: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A47: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A48: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A49: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A50: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A51: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C9.4#3 server/services/tec-evaluator.ts:285 A52: R6 not checkable at the pin (cross-file or no exit resolved): 'counter active-execution-engine.ts:5455'
-WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A2: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A3: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A4: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A5: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A6: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A7: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A8: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A9: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
-WARN PATH_CARDS_C05_FILLED.md C10.1#2 server/services/active-execution-engine.ts:5902 A10: R6 cites the body of a function the branch calls, not the call site: 'log active-execution-engine.ts:3105 · row active-execution-e'
-WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
-WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A2: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
-WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A3: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
-WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A4: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
-WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A5: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
-WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A6: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
-WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A7: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
-WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A9: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
-WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A10: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
-WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A11: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
-WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A12: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
-WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A13: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
-WARN PATH_CARDS_C06_FILLED.md C10.3#1 server/services/active-execution-engine.ts:6072 A14: R6 not checkable at the pin (cross-file or no exit resolved): 'log order-placer.ts:139'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A2: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A3: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A4: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A5: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A6: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A7: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A8: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A10: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A11: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A12: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A13: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A14: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A15: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A16: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A17: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A18: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A19: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A20: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A21: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A22: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.4#1 server/asset_classes/xstock_spot/active-dispatch.ts:233 A23: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A2: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A3: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A4: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A5: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A6: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A7: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A8: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A9: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A10: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A11: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A12: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A13: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A14: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A15: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A16: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A17: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A18: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A19: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A20: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C07_FILLED.md X3.5#1 server/asset_classes/xstock_spot/active-dispatch.ts:238 A21: exit is a throw; R6 cites a line outside the branch (a catch?): 'log + counter: active-dispatch.ts:301 and :300'
-WARN PATH_CARDS_C08_FILLED.md X4.2#1 server/services/rtb-retirement-ask.ts:58 A3: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1553)'
-WARN PATH_CARDS_C08_FILLED.md X4.2#1 server/services/rtb-retirement-ask.ts:58 A7: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1553)'
-WARN PATH_CARDS_C08_FILLED.md X4.2#1 server/services/rtb-retirement-ask.ts:58 A8: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/core/rtb/ready_to_buy_service.ts:1553)'
-WARN PATH_CARDS_C08_FILLED.md X4.9#1 server/core/trading/exit-trigger.ts:76 A2: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/services/active-execution-engine.ts:5368)'
-WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A2: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A3: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A4: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A5: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A6: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A7: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A8: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#1 server/services/active-execution-engine.ts:5895 A9: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A1: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A2: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A3: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A4: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A5: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A6: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A7: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A8: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A9: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A10: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A11: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A12: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A13: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A14: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A15: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A16: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A17: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A18: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A19: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A20: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A21: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A22: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
-NOTE condition 3: 6 exit verdicts passed by route 'after' (not by the span)
-NOTE condition 3: 14 exit verdicts passed by route 'routed' (not by the span)
-NOTE carry C1.8#1 'dbs fields undefined': 0 gating locs on the PATH; condition 2 rests on the file-wide read
-NOTE carry C1.8#1 'DI undefined': 0 gating locs on the PATH; condition 2 rests on the file-wide read
-NOTE carry C2.10#1 'smaLength not supplied': 0 gating locs on the PATH; condition 2 rests on the file-wide read
-NOTE carries: 7 (R2: enumerated above); file-wide hits dispositioned by hand: 5
-NOTE shared-label cells (overlap, not identical): 17 on 5 cards
-NOTE reads whose ARRIVES is not `not reached` yet run on no cell (every per-cell segment not reached; R2 class): 50 on 6 cards
-NOTE pre-site cells: 3, VERIFIED 0, INFERRED 3 (R3: INFERRED is not stamped verified)
+MECH callees resolved: 0 of 8
+NOT-REACHED CLAUSES 2609: checked lexically at the pin 1639 · listed, NOT checked: other-function 920 clauses (340 state a throw a caller catch could take), off-path 50 · the failure count below is of the checked set and the membership checks, not of a full pass (Langston 1585716670234759249)
+OTHERFN WORK-LIST: the OTHERFN lines above are distinct (cut, read) pairs, not clauses: 724 pairs, 244 THROW-STATED (the caller-catch pass works these); the clause counts on the line above are the coverage denominator (Langston 1585721034718585087)
+cards 218 · exits 1666 (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures 0

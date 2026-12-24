@@ -18,3 +18,6 @@
    'if (lq < x) { failedLQ++; if (isEngineActive) capture({ a: 1 }); continue; }': _oneline_arm='continue' _arm_terminator=0  [top-level continue -> counts]
    'if (a) return;': _oneline_arm='return' _arm_terminator=0  [bare one-line guard -> counts]
    'if (a) { log(); }': _oneline_arm='' _arm_terminator=None  [no terminator -> must NOT count]
+(e2) inner return on the outer guard line, synthetic file through nr_mech:
+   nested: 'if (a) { if (b) return; log(); }' cut :2 read :3 -> mechanism=None problem='synthetic/e2_nested.ts:2 heads a construct that neither contains the read nor ends its arm in a terminator'  [the line is cited for the inner return; must FAIL (outer arm has no top-level terminator)]
+   flat reference: 'if (b) return;' cut :2 read :3 -> mechanism=guard-arm problem=''  [holds]
