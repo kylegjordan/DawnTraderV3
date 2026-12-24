@@ -1868,3 +1868,23 @@ DISPOSITION: folded into this batch — decision required (leg-2 wording), no co
 
 ### F-8 consequence, for Langston
 Deleting the candidate copy leaves `tools/p10_measured_replay.py:168,174` pinning a file that no longer exists: the replay's arm C can no longer be set up, and `p10_measured_replay_selftest.py` item 15 will report that custody copy missing. KD-271 allows no second replay, so the tool has no further authorised use. **Recommendation:** retire `p10_measured_replay.py`, its self-test and `tools/p10_custody/` in this install commit (rule 18, `DELETED_COMPONENTS_LOG.md` + `_archive/deleted-code/`), after the arm receipts are confirmed lifted (they are, §above). Not done until he rules.
+
+#### Step 9 — P10 build, iteration 1: the package fence refused the measuring parent (topic `efde5652fb75e55f6f6495e1c6ff29fa04979c35`)
+- **What failed:** CI run 51610329704 at `542c9b9de076f002f0fb5b00477f85e1c5542e18`, Test Suite, one check in `token-watch/tests/test_pipeline.py`:
+  "★ every local-command site runs a literal LOCAL program, never a shell" :: `measured_run.py:171 os.fork`, `measured_run.py:175 os.execv`.
+  The fence refuses every process start in the package that is not a literal `systemctl` call. It was right to refuse; the plan was
+  never measured against it.
+- **The change:** `spawn_child()` starts the child with `subprocess.Popen(["/usr/bin/python3", "/opt/token-watch/follow_up.py"])` — the
+  unit's old `ExecStart=` argv byte for byte (`token-watch/systemd/token-watch-followup.service:13` at the review ref). The child is still
+  reaped with `os.wait4` for its rusage; the Popen object is kept and given the exit afterwards, so it never queues a `waitpid()` on a pid
+  that may have been reused. A start that raises `OSError` exits 127 with a receipt naming the fault (systemd's own code for a failed exec
+  is 203; the parent cannot produce that one).
+- ⚠️ **A FENCE CHANGE, for Langston at Step 4:** `PINNED_ARGV` in `test_pipeline.py` accepts exactly that argv from exactly
+  `measured_run.py`. Controls added: accepted there; refused from another file, with another script, with an extra argument, with a
+  computed element, with a second positional argument, and with `shell=True`; the walker enumerates `measured_run.py`'s real site.
+  The alternative — allowing `os.fork`/`os.execv` in one file — would admit any argv; the pin admits one.
+- **Tests:** `test_p10_measure.py` section D (portable): D1 the child argv is the old `ExecStart=` and nothing else; D2 `main()` uses it;
+  D3/D4 a failed start exits 127 and still writes a receipt. `mutate_p10_measure.py` +2 mutants (34; manifest entry 57 declared 34).
+- **Laptop:** `test_pipeline` ALL CHECKS PASSED; `test_p10_measure` PASS 38 FAIL 0 SKIP 23; mutate 34, 0 not killed (16 Linux-only
+  skipped); `test_due_storage` 120/0, `test_ops_boundary` 14/0, `test_birthcap` 244/0; `mutation-anchor-check --ci` 0 findings.
+  The Linux halves (B1–B10, C1–C13, 16 mutants) are still unrun anywhere.
