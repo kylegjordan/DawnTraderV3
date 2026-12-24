@@ -46,3 +46,15 @@ As R1: items joined to an EXCEPTION handler, or to an E1 callee, are read one by
 
 ## Scale and order
 One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then step 3 reader (91 handlers), then per-item readers in parts, then the diff, confirmation, the draw and the check reader.
+
+## Progress after the R1 re-pass (2026-12-24)
+- **Step 2 done, ruling (a): `R2_CALLEES_FILLED.md`.** It holds 90 rows carried from the re-passed `R1_CALLEES_FILLED.md` (tagged) and the 64 new rows. Built by `repass_tools/r2_callee_carry.py`, which refuses a missing or doubly-sourced callee.
+  - Carried: yes 59, no 29, partly 2.
+  - New: yes 46, no 16, partly 2.
+- **PREVIOUSLY STATED: 32 shared E1 rows (Langston's count). NOW: 31. REASON:** the re-pass moved fx5 `Promise.race` from partly to yes.
+  - Two shared rows changed kind but stay E1: `getPriceWithFallback` (no → partly) and `validatePaperOrderWithVenue` (partly → no).
+- **Step 4 forms built: `r1_peritem.py` gained the class argument** (default R1). Run as `r1_peritem.py . R2`.
+  - Totals: 1,579 items; 1,061 read individually (36 exception handlers, 49 non-yes callees); 518 take the handler answer.
+  - The forms are in 8 parts: 118 / 178 / 124 / 112 / 150 / 194 / 175 / 10. Part 6 exceeds 180 because one handler group is not split.
+  - The callee answer shown on each item has its bracketed provenance tags stripped. The forms hold 0 tags, against 90 in the source table.
+- The R2 handler table was read at 01:24Z, after the 00:01Z letter test.
