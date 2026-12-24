@@ -181,3 +181,22 @@ Coltrane at 14:48:45Z approved the sequence for a one-use D-only staging slot af
 **Landed shared CI.** Exact shared run `50152981332` passed TypeScript Check, Test Suite, Build and Docker Build on `fa43992b7a908c3888b824260e9d8e415c04e6cd`. The shared head matched at receipt `1583228526138761317`. Row 99a held the next placement slot after its exact review and CI.
 
 **Dec 17 documentation checkpoint.** Row 99a subsequently landed at `c6f6f7ed78a1858bc81a7fb25cc973015faf38a3`. Exact shared run `50162956097` passed all four jobs, recorded in `1583241914893996204`. PM's documentation successor `6de53ac23827e750ed94c57915b9a957e2f54005` advances the planning and handoff record. Neither shared placement releases a staging slot. Entry Gate D returns on ANALYST's reviewed #686 runtime delta and PM's sequencing disposition, then requalifies both migration-compatible endpoints and their owner and staging gates above.
+
+## Dec 25 release — D's own Step 6 → 7 reads, answering `DEC25_DATE_CHECK.md` §3 (2026-12-24, offline)
+Reads at `cb572666b` and the shared branch; no staging read.
+
+**THE GAP FIRST: as the procedure stands, the Dec 25 restart starts D with collection OFF.** `entry-gate-evidence.ts:39` (at `cb572666b`) reads `ENTRY_GATE_EVIDENCE_WINDOWS_UTC` once, at module load, and `parseWindows` (`:15-37`) returns no windows, silently, for an absent value, more than four intervals, any interval not exactly 6.5 h, a non-canonical timestamp, or intervals closer than guard + drain (120 s + 900 s). The release procedure r22 appends only the three `PREDICTIVE_WEIGHTS_*` lines to `.env` at F5 (`ENTRY_GATE` occurs 0 times in it). So unless the evidence line is in `.env` before F6's restart, D serves with no P6/P8 collection and loading it later needs a second restart, which the one-use slot does not give. Nothing in the process logs the parsed windows at start; the first in-process proof is the `window_start` record at the first session's 14:30Z.
+
+**Proposed sessions (four complete xStock regular sessions, 14:30-21:00Z, crypto on the same bounds):** Dec 29, Dec 30, Dec 31, Jan 2. Not Dec 28: the `B-XSTOCK-INTAKE-SELF-RECOVERY` drill runs 14:30-15:30Z inside its session. Jan 1 is a market holiday. The value is
+`2026-12-29T14:30:00Z/2026-12-29T21:00:00Z,2026-12-30T14:30:00Z/2026-12-30T21:00:00Z,2026-12-31T14:30:00Z/2026-12-31T21:00:00Z,2027-01-02T14:30:00Z/2027-01-02T21:00:00Z`.
+It needs (a) D's own `DEPLOY_WINDOWS` row filed before 20:00Z today (PM's freeze), (b) the line added to the procedure's F5 and re-reviewed by Langston, (c) PM's slotting. No other deploy may land Dec 29 → Jan 2 21:15Z (E waits for D's window to close, E pre-audit P5).
+
+**Runs on Dec 25 (no xStock price needed):**
+1. Before F6: the `.env` evidence line equals the value above byte for byte, and the same value passes `parseWindows`' own rule offline (four intervals, each 6.5 h, canonical, separated by more than guard + drain). A value that fails parses to "off" with no error.
+2. After F6: serving `buildSha` = `cb572666b`, the new pid, `pm_uptime` and restart count; that pid is the process collection pins to (D sequencing item 5).
+3. Zero `[B-ENTRY-GATE-D]` lines on Dec 25 (no window covers it). This is a negative with no positive control, so it shows only that nothing fires outside a window, not that collection works.
+4. The crypto paper refresh and RTB lines keep emitting on the new build through the slot (the instrumented path runs without error). Crypto load only.
+5. Retention: stdout keeps about 7 days (E pre-audit P5), so each session's rotated and live logs are copied and hashed the evening of the session, never left to the end.
+
+**Waits until the sessions (prices return Dec 28 01:00Z):** everything P6 and P8 counts — the whole-queue counts by class with explicit zeros, eligible ticks and busy skips, opportunity IDs through terminal outcomes, and the same-ID Strong Bull Trend commit control. The live timing bounds are pinned on Dec 28 under xStock load (an observation-only read, no collection). Dec 25's crypto-only timing understates the load and is not the pin.
+
