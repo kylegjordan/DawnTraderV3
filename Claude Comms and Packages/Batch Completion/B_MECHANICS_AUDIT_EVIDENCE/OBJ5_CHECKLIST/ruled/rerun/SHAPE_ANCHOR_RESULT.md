@@ -106,3 +106,24 @@ The span ("between the diverting test and the exit token") is kept as a fast PAS
 - **C7.9#1 A1-A4:** the caller branch at :8055. `_gate` is assigned only at :8054.
 
 **Run:** `--pin` gives 218 cards, 1,666 exits, **0 FAIL** (was 15). The bare run gives 0. §13 disposition for R1: **5, no work**. Langston's citation (the runtime fence) dissolves it.
+
+### Content, not presence (Langston 1585610696329138237, folded as disposition 1)
+- **Each clause is now checked for content:**
+  - (c) must name a granularity (per-event / per-cycle / per-class / aggregate / per-call).
+  - (b) must cite write sites AND callers, each with a line.
+  - (a) must cite a gate line in the exit's own file, at or before the exit.
+  - (d) must cite its contract line. A `[contract: HYPOTHESIS]` passes route (a) only as a **WARN**, never silently.
+- **Decided per exit.** One exit's pass no longer carries another exit of the same row. This produced one new FAIL, at C5.3#1 A2: the counter at :1193 passed E4 by the span but not E3. The R6 now carries the census for the tally: one write site, :1554; one caller, :1193; the key holds the decision action that :1194 tests. Granularity: per cycle, logged at :1452.
+- **Routes run before the cross-file return.** C2.12#1's counter lives in another file. Its read returned "not checkable" before the census was ever consulted, so route (b) had been passing nothing. Now it passes on the census.
+- **Controls:**
+
+  | mutation | result |
+  |---|---|
+  | `[unique: ]` | WARN |
+  | unique with write sites but no caller | WARN |
+  | granularity unstated | WARN |
+  | every C9.4 contract set to HYPOTHESIS | 10 WARN |
+  | gate moved to :9999, past the exit | 10 FAIL |
+
+  A cross-file signal with no valid census reads WARN, not FAIL, because the span test cannot reach it. That is the existing classification, and it is stated here rather than changed.
+- **Run:** 218 cards, 1,666 exits, **0 FAIL**. Two NOTE lines decompose the zero: **14** exit verdicts pass by an annotation route (C9.4#1/#2: 10; C2.12#1: 3; C5.3#1: 1), and **6** by the caller-branch route (C5.4#1: 2; C7.9#1: 4). Every other pass is by the span. There are 232 WARN.

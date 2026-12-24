@@ -1,9 +1,6 @@
-# path_check.py --pin over the 218 filled cards · every path:line at the pin `8c8b46bf6` · generated 2026-12-24 (condition 3 replaced per Langston 1585608070942425122)
+# path_check.py --pin over the 218 filled cards · every path:line at the pin `8c8b46bf6` · generated 2026-12-24 (condition 3 per Langston 1585608070942425122 + 1585610696329138237)
 
 WARN PATH_CARDS_C01_FILLED.md C2.9#1 server/services/market-context-engine.ts:1332 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/services/signal-orchestrator.ts:3790)'
-WARN PATH_CARDS_C02_FILLED.md C2.12#1 server/services/signal-orchestrator.ts:2669 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/config/canonical-regime-strategy-map.ts:977,'
-WARN PATH_CARDS_C02_FILLED.md C2.12#1 server/services/signal-orchestrator.ts:2669 A2: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/config/canonical-regime-strategy-map.ts:977,'
-WARN PATH_CARDS_C02_FILLED.md C2.12#1 server/services/signal-orchestrator.ts:2669 A3: R6 not checkable at the pin (cross-file or no exit resolved): 'counter (server/config/canonical-regime-strategy-map.ts:977,'
 WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
 WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A2: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
 WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A3: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
@@ -235,4 +232,6 @@ WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts
 WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A20: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
 WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A21: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
 WARN PATH_CARDS_C08_FILLED.md X4.11#5 server/services/active-execution-engine.ts:6214 A22: R6 cites the body of a function the branch calls, not the call site: 'log (server/services/active-execution-engine.ts:3105) + row '
+NOTE condition 3: 6 exit verdicts passed by route 'after' (not by the span)
+NOTE condition 3: 14 exit verdicts passed by route 'routed' (not by the span)
 cards 218 · exits 1666 · failures 0

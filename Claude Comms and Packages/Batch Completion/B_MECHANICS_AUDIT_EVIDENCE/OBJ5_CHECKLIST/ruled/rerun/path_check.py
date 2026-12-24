@@ -34,6 +34,7 @@ from pathlib import Path
 
 LOC = re.compile(r'[\w./-]+\.\w+:\d+')
 SHAPE_SCOPE = None
+NOTES = {}
 EX = re.compile(r'^  - (E\d+) (\S+:\d+) .* · CLASS: (.*) · R6: (.*)$')
 RD = re.compile(r'^  - ([AB]\d+) .* · ARRIVES: (.*) · ARM: (.*) · SINK: (.*) · R6: (.*)$')
 FORMS = ('raw absence', 'substituted value', 'typed negative', 'throw', 'hole', 'not reached', 'unaffected')
@@ -124,10 +125,38 @@ def r6_in_branch(r6, exit_loc, cut_loc):
     for c in cites:
         cf, _ = source(c)
         (same if cf == f else other).append(int(c.rsplit(':', 1)[1]))
+    def routes():
+        # Langston 1585610696329138237: each clause is checked for CONTENT, not presence. (c) names a granularity word;
+        # (b) cites write sites AND caller sites, each with a line; (a) cites the gate line in the exit's own file at or
+        # before the exit, and (d) cites the contract line - a HYPOTHESIS in place of (d) is a WARN, never a silent PASS.
+        tag = {k: v.strip() for k, v in re.findall(r'\[(gated|contract|unique|granularity):([^\]]*)\]', r6)}
+        gran = bool(re.search(r'per-event|per-cycle|per-class|aggregate|per-call', tag.get('granularity', '')))
+        u = tag.get('unique', '')
+        uniq = bool(re.search(r'write sites?\b[^;]*?(?:[\w./-]+\.\w+)?:\d+', u)
+                    and re.search(r'caller[^;]*?(?:[\w./-]+\.\w+)?:\d+', u))
+        g = LOC_OR_COLON.search(tag.get('gated', ''))
+        gated = False
+        if g:
+            gl = g.group(0)
+            gf = source(gl)[0] if not gl.startswith(':') else f
+            gated = gf == f and int(gl.rsplit(':', 1)[1]) <= hi
+        con = tag.get('contract', '')
+        if gran and uniq:
+            return 'routed'
+        if gran and gated and LOC_OR_COLON.search(con) and not con.startswith('HYPOTHESIS'):
+            return 'routed'
+        if gran and gated and con.startswith('HYPOTHESIS'):
+            return 'routed-hypothesis'
+        return None
+    if same and any(lo <= n <= hi for n in same):
+        return 'ok'
+    # the routes run before the cross-file return: a callee counter in another file is exactly the case route (b)'s
+    # census exists for (C2.12#1), and it read as "not checkable" while the census was never consulted
+    rv = routes()
+    if rv:
+        return rv
     if not same:
         return 'warn' if other else 'none'
-    if any(lo <= n <= hi for n in same):
-        return 'ok'
     # the read's own diverting test is its cut: a line on the path from the cut to the exit is inside (C9.4#1)
     if cut_loc and source(cut_loc)[0] == f:
         cl = int(cut_loc.rsplit(':', 1)[1])
@@ -140,11 +169,6 @@ def r6_in_branch(r6, exit_loc, cut_loc):
     #     carrier [contract: <loc>] or the word HYPOTHESIS; (b) [unique: ...] a census of the signal's write sites and
     #     its enclosing function's call sites; (c) [granularity: ...] per-event line or per-cycle aggregate, required
     #     with (a) or (b).
-    if '[granularity:' in r6 and (
-            ('[gated:' in r6 and LOC_OR_COLON.search(r6.split('[gated:', 1)[1])
-             and ('HYPOTHESIS' in r6 or ('[contract:' in r6 and LOC_OR_COLON.search(r6.split('[contract:', 1)[1]))))
-            or '[unique:' in r6):
-        return 'routed'
     # a caller line that runs on the exit's returned value (a value-carrying return): inside a caller branch whose
     # condition tests that value (the 15-line radius it replaces had no semantic content - C7.9#1 / C5.4#1)
     xfn = enclosing_fn(src, hi)
@@ -402,8 +426,23 @@ def check(card, name, site=None):
                     if cut in {norm(x) for x in LOC.findall(seg)}:
                         ids = re.findall(r'→\s*(E\d+)', seg)
                         ex += [p for e, p, c, _ in exits if e in ids]
-            verdicts = {r6_in_branch(r6, p, lm.group(0)) for p in ex} if ex else {'warn'}
-            if 'ok' not in verdicts and ('routed' in verdicts or 'after' in verdicts):
+            per = {p: r6_in_branch(r6, p, lm.group(0)) for p in ex} if ex else {}
+            verdicts = set(per.values()) or {'warn'}
+            # decided per exit (Langston 1585610696329138237): an annotation that passes one exit cannot carry an
+            # exit of the same row whose own verdict fails
+            for p, v in per.items():
+                if v in ('routed', 'after', 'routed-hypothesis'):
+                    NOTES[v] = NOTES.get(v, 0) + 1
+            if 'fail' in verdicts and 'ok' not in verdicts:
+                pass  # reported by the branch below
+            elif 'fail' in verdicts:
+                bad = [p for p, v in per.items() if v == 'fail']
+                errs.append(f'{name} {r}: R6 {r6[:60]!r} passes some exits but not {",".join(bad)} (condition 3, '
+                            f'decided per exit)')
+                verdicts = {'ok'}
+            if 'routed-hypothesis' in verdicts and 'fail' not in verdicts:
+                WARN.append(f'{name} {r}: R6 passes route (a) on a HYPOTHESIS contract, not a cited one: {r6[:60]!r}')
+            if 'ok' not in verdicts and not (verdicts - {'routed', 'after', 'routed-hypothesis'}):
                 pass
             elif 'ok' not in verdicts and 'fail' in verdicts:
                 errs.append(f'{name} {r}: R6 {r6[:60]!r} cites no line inside the branch body of its exit '
@@ -451,6 +490,8 @@ def main():
         print('FAIL', e)
     for w in WARN:
         print('WARN', w)
+    for k in sorted(NOTES):
+        print(f'NOTE condition 3: {NOTES[k]} exit verdicts passed by route {k!r} (not by the span)')
     print(f'cards {ncards} · exits {nexits} · failures {len(errs)}')
     sys.exit(1 if errs else 0)
 
