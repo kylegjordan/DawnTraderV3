@@ -44,4 +44,12 @@ Items joined to an EXCEPTION handler, or to an E1 callee, are read one by one by
 ## The re-run's own check (structural condition)
 The §3.2 sample on this re-run is drawn over **items**, not over handlers or callees, by someone who is neither re-run reader. That way it can see a join error, not only a handler or callee misread.
 
+**Registered 2026-12-24, before the read, under Langston's condition `1585455204835393649`** (the diff shows only items where the fill and the re-run disagree, so a re-run letter wrong in the same direction as the fill would sit unseen among the agreements):
+- **The sample is drawn over all 723 R1 items, agreements included** (his first option). Command: `python -I obj5_draw.py . 202612245 10 <in> <key> --letter Z`, keeping the R1 section. Seed `202612245` is fresh. Ids Z01-Z10, in `R1_ITEMDRAW_READER_INPUT.md`; the original fill lines are held back in `R1_ITEMDRAW_FILL_KEY.md`. **Of the 10, 4 fall among the 164 agreement items (Z02, Z03, Z05, Z08) and 6 among the 559 resolved differences.** Control: the same key match finds all 6 differing items in the 559-item diff list.
+- **Reader:** one fresh reader who is neither re-run reader nor any earlier OBJ-5 reader, working from the input file and the pin alone, under the brief and these letter and sink rulings.
+- **Scored against the corrected R1 column** (each item's re-run answer after the confirmations in `R1_DIFF.md`), by Langston's discriminator: FORM when the readers lettered different objects and their prose agrees; ERROR when they lettered the same object and the code shows the corrected answer wrong. A sink difference, or an R6 difference, confirmed at the code is an ERROR.
+- **Consequence, under pre-audit §3.2 and unchanged:** 0 errors, the corrected R1 column stands; 1 error, patch it and widen to 20 items with a fresh seed; any further error, re-run again by another method.
+- **Until it lands, the claim is bounded:** the corrected R1 column is single-rule across the 559 resolved items; the 164 agreements carry both readers' letter, unconfirmed.
+- **Which letter test:** every letter in this re-run is scored under the P/S/R letter test (Langston `1585447378729701519`, 2026-12-24 00:01Z). `R1_DIFF.md` now cites that id and date.
+
 All reads at the pin, one helper at a time.
