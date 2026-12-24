@@ -8,7 +8,8 @@ for line in open(new_f,encoding='utf-8').read().split('\n'):
     m=re.match(r'^### (C0\d) (.+) · item (\d+)$',line)
     if m: key=(m.group(1),m.group(2),int(m.group(3)))
     elif key and line.startswith('LANDS:'):
-        fixed,n=FIX.subn('S: ',line)
+        # A call that provably runs before the first push can only return [] (the early-exit value): P, kept (re-pass C part 4).
+        fixed,n=(line,0) if 'the same as the early exit' in line and 'S' not in re.findall(r'(?<![\w/.\-])([PSRT]):\s', line[6:]) else FIX.subn('S: ',line)
         if n: fixed=fixed.replace(' · SINK:',NOTE+' · SINK:',1)
         new[key]=(fixed+TAG,n); key=None
 done=0; fixes=0

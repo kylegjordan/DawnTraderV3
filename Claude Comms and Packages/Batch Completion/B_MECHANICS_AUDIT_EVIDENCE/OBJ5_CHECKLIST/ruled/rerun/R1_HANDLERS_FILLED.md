@@ -448,7 +448,7 @@ RE-READ: 2026-12-24 by CC-A at the pin, row re-written whole (not patched), on L
 
 ## catch server/services/signal-orchestrator.ts:1542
 items: 16
-LANDS: R: refuses the signal: returns null under its own post-SQE reason position_cap_<why> (the same null as the cap-reject arm, a distinct counter reason) (server/services/signal-orchestrator.ts:1542-1549; normal arm server/services/signal-orchestrator.ts:1536-1540) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
+LANDS: P: classifies the failure, logs, counts it under its own post-SQE reason position_cap_<why> and returns null, the same value the cap-reached arm returns, so no consumer can tell the two apart; the reason is evidence only (server/services/signal-orchestrator.ts:1542-1550; compared arm server/services/signal-orchestrator.ts:1536-1540) [re-pass C correction: a fresh reader (part 4) lettered it P under the exact-same-value test; I had confirmed R in B; confirmed at the pin by CC-A]
 SINK: contained (terminates at server/services/signal-orchestrator.ts:1549: the signal is not queued; the null return is skipped by the caller)
 R6: log (server/services/signal-orchestrator.ts:1547) + counter (server/services/signal-orchestrator.ts:1548)
 EXCEPTION: no
@@ -527,7 +527,7 @@ Cannot see: nothing
 
 ## catch server/services/signal-orchestrator.ts:3781
 items: 33
-LANDS: S: records entry-gate evidence, logs and returns the partial signals array as the result (server/services/signal-orchestrator.ts:3781-3793) [CC-A: S, not the reader's P: a throw after some strategies have pushed returns a partial list that no non-throwing arm returns; Langston draw 3, re-affirmed in 1585465971458576556] [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
+LANDS: S: records entry-gate evidence, logs and returns the partial signals array as the result (server/services/signal-orchestrator.ts:3781-3793) [CC-A: S, not the reader's P; a throw after some strategies have pushed returns a partial list that no non-throwing arm returns; Langston draw 3, re-affirmed in 1585465971458576556] [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
 SINK: decision server/services/signal-orchestrator.ts:2459 (validation of the returned signals)
 R6: evidence lines (server/services/signal-orchestrator.ts:3782-3789) + log (server/services/signal-orchestrator.ts:3790)
 EXCEPTION: E2 server/services/signal-orchestrator.ts:1793 (signals queued inside earlier strategy builds)

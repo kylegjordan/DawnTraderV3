@@ -19,7 +19,7 @@ for line in open(new_f,encoding='utf-8').read().split('\n'):
     if key and line.startswith('LANDS:'):
         tot+=1; it=items[key]; ca=cal[it['callee']]['REACHES THE CALL']; kind=ca.split(':',1)[0].strip()
         lands=line.split(' · SINK:',1)[0]
-        n=lset(FIX.sub('S: ',lands))
+        n=lset(lands if ('the same as the early exit' in lands and 'S' not in LET.findall(lands[6:])) else FIX.sub('S: ',lands))
         if kind=='no': exp=lset(ca.split(':',1)[1])
         else:
             exp=lset(FIX.sub('S: ',han[it['handler']]['LANDS'].split(' [re-pass')[0]))

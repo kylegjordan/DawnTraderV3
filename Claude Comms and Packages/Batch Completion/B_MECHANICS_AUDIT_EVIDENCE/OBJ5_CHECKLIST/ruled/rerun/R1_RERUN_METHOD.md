@@ -106,3 +106,10 @@ All reads at the pin, one helper at a time.
   - **Eleven were accepted at the pin as finer than the handler row, not contradicting it:**
     - Six `_closePositionBody` answers letter the caller arm `R:` where the row writes `R (`. Same arms.
     - Five `storage.createClosedTrade` items at :8682 answer R only. The call precedes `_openedTradeId = trade.id` (active-execution-engine.ts:9092), so the post-open P arm of the :9161 catch cannot be reached from it.
+- **C part 4 (97 items) done.** Fresh reader, 0 UNTRACED. After the corrections below the check is 8 mismatches, all accepted.
+  - **so:1542 handler row: R to P.** The catch returns null, the same value the cap-reached arm returns (signal-orchestrator.ts:1536-1540, :1542-1550). The `position_cap_<why>` reason is evidence only. I had confirmed R in B; that was wrong under the exact-same-value test. Rewritten whole, tagged. All 16 of its items are in this part.
+  - **8 items accepted as P per item, the :9161 reasoning.** Their calls run before evaluateSymbol's first push (signal-orchestrator.ts:3148): six at :2808, and two at :3147, the first push site. The so:3781 catch can therefore only return `[]`, the early-exit value (:2812). `writeC.py` and `consC.py` now keep a P answer that states the early-exit value.
+    - Scripts bug found while doing this: the test for an S arm matched the `S: ` inside `LANDS: `. Fixed to letter matching after the prefix.
+    - Re-checked: no earlier part had an early-exit answer converted.
+  - **31 items give S plus a P sub-arm for a throw before the first push.** S is kept per the ruling. The sub-arm is kept as a CC-A note: "sub-arm put to Langston". **Question for Langston:** is so:3781 written S alone, or S/P by arm? The part-1 answers via `buildSizedSignalForStrategy` (:1388, :1621) are reached from push sites at or after :3147 and stay S.
+  - The fx5 :860 answers (C1.5#2, C1.6#1 item 9): the call's own `.catch` returns `[]`, so the :1806 handler is not reached. Letter P, consistent with the row.
