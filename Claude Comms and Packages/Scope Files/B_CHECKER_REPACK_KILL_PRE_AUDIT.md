@@ -1,0 +1,105 @@
+# B-CHECKER-REPACK-KILL — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
+
+change-class: non_architecture (as declared in the scope, `45abe5861`)
+Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **DRAFT r1 — the audit half is partly measured; the reproduction (A9) has not
+run. It runs after ANALYST's staging finish line (PM 1585645104713179277 item 1). Not yet for Langston's PROCEED.**
+
+**DEPLOY_WINDOWS row: OWED.** PM froze new `open` rows from 20:00Z Dec 24 until the release-done post (1585641629174202401).
+The Step-2 PROCEED is held until that row lands.
+
+## 0. Previously stated vs now
+
+- **PREVIOUSLY STATED (scope §2):** the tick's fetch and merge run with `-c gc.auto=0 -c maintenance.auto=false`, so the cleanup
+  "never starts inside the tick". **NOW:** a tick runs THREE git commands that can start the cleanup, not two. The third is the
+  checker program's own fetch (A3). **REASON:** the census of fetch sites (A3, A5) found it. Plan item P1 carries the setting by
+  environment instead, so all three commands inherit it.
+- **PREVIOUSLY STATED (scope §2, item 6, F5):** a second site with the defect, if found, folds into this batch. **NOW:** one was
+  found, the weekly database-map job (A5). **REASON:** census.
+
+## 1. Audit
+
+Every staging read below was read-only, as root, on Dec 24 between 13:05Z and 13:35Z unless dated otherwise. Code is quoted at
+`origin/migration/aws-supabase` (head `d84c5176da1279f76714532175f198d46efa1e7d` when read).
+
+### A1. How long a checker run takes (the C-2 budget)
+Population: every `governance-checker.service` start in the retained journal, Dec 2 10:57Z to Dec 24 12:40Z, 1,060 runs.
+- Whole unit: min 7.6 s, p50 12.1 s, p90 14.7 s, p99 18.7 s, max 22.0 s.
+- Startup fetch + merge: p50 1.9 s, max 3.5 s.
+- Poller alone: min 6.0 s, p50 10.2 s, p90 12.8 s, p99 16.2 s, max 19.1 s.
+- 0 failed, 0 without an end line, 0 skip lines. **This zero has no positive control:** the parser was not shown to catch a
+  planted failure line. NOT RE-READ.
+- **What it means for C-2:** the scope lets a tick wait up to 90 s for the lock inside `TimeoutStartSec=120`, leaving 30 s. The
+  worst run seen took 22.0 s, so the margin is 8 s (27%). Plan item P3.
+
+### A2. The killed cleanups, counted
+- "Found left-over process (git) in control group while starting unit": **54 lines = 18 starts × 3 processes** — Dec 4 00:28:02,
+  Dec 7 21:28:58, Dec 21 11:36:50, and 15 consecutive starts on Dec 23 from 16:39:13 to 23:39:27.
+- The 15 held files (14 `tmp_pack_*` + `tmp_idx_4thvYR`) have mtimes 16:39:26 to 23:09:42Z Dec 23, each about 13 s after a tick
+  start; sizes 0.26 MB to 553.5 MB. Their total is the clone's `size-garbage`, 4,353,442 KiB (13:06Z read).
+- The 23:39 tick's cleanup **finished**: a 553,989,325 B pack appeared at 23:39:44Z. Packs then went 1 → 20 by 13:06Z Dec 24,
+  about 1.46 an hour.
+- The clone sets neither `gc.autoPackLimit` nor `gc.auto`; git 2.43.0 defaults are 50 and 6700.
+
+### A3. Which git command starts the cleanup — three per tick, not two
+- The drop-in `/etc/systemd/system/governance-checker.service.d/20-auto-redeploy.conf` (sha256
+  `41c2a4b556fec011f64ccf214c58a5e11af5280ab46f06b33a8e71a885b24e55`, 526 B, root:root 0644, mtime 2026-07-11) runs two
+  non-fatal `ExecStartPre` lines: `git -C … fetch --quiet origin` and `git -C … merge --ff-only origin/migration/aws-supabase`.
+- **Both fetch and merge run the automatic cleanup when they finish.** At 23:39:27.493 the merge (pid 1662171) printed
+  "Fast-forward"; at 23:39:27.503, 10 ms later and between the merge's own output lines, pid 1662193 printed "Auto packing the
+  repository in background". The journal does not log a parent pid, so **"the merge started it" is inferred from the timing and
+  the interleaving.** The other 14 Dec 23 starts were not attributed.
+- **The third: the poller's own fetch.** `scripts/governance-checker/checker.mjs` `resolveGovRefSha()` runs
+  `git fetch --quiet origin` (:101) once per tick; `ensureFetched()` (:69) is a second site that is skipped once the first has run
+  (`_fetchedThisRun`). The scope's `tick.sh` (§2) sets `-c gc.auto=0` on its own fetch and merge only, then `exec`s the poller,
+  whose fetch would still start a cleanup. → P1.
+- Every other git call in the checker package is a read (`log`, `show`, `ls-tree`, `rev-parse`): `census.mjs:853`,
+  `checker.mjs:52`, `exceptions-preview.mjs:24`, `heartbeat-differential.mjs:88`, `ledger-rows-preview.mjs:22`,
+  `plan-lines-preview.mjs:150`, `poller.mjs:539,688,889,1047`. NOT RE-READ: whether any of these can write.
+
+### A4. What a run killed part-way loses
+- The poller writes its state with `writeStateAtomic` (`config.mjs` "THE ATOMIC STATE WRITER": temp file + fsync + rename) at three
+  points, each the last act of its path (`poller.mjs` ~:1076 failed fetch, ~:1156 unreadable rulebook, ~:1271 normal end). A kill
+  before the save loses that run's state change; the file is never torn.
+- `/var/lib/governance-checker/` holds no `*.tmp` file now (listing read 13:3xZ; the directory listing itself is the control). So no
+  writer has been killed between its write and its rename in a way that left debris.
+- **Open (owed before PROCEED):** when a killed run had already opened an alert in the sink but not saved its id, does the next run
+  find it again? The sink's non-terminal dedupe (`server/services/system-alerts.ts`) would block a duplicate. Whether the poller then
+  learns the existing id is not yet read.
+
+### A5. Every git fetch / clone / pull site on staging (scope F5)
+Searched: `/usr/local` (recursive, without node_modules and .git), `/etc/systemd/system`, `/lib/systemd/system`, `/etc/cron.*`,
+`/var/spool/cron/crontabs`, every `/opt/*/` except the checker clone itself, and the root and deploy crontabs.
+**Control:** the same search finds the drop-in. A first pass that left out `/usr/local/lib` missed the database-map runner; the
+recursive pass found it.
+
+| site | repo | user, unit shape | starts a cleanup? | killed at unit end? |
+|---|---|---|---|---|
+| checker drop-in (fetch, merge) | checker clone | deploy, oneshot | yes (A3) | yes — 18 starts |
+| checker poller fetch (`checker.mjs:101`) | checker clone | deploy, same unit | yes | yes |
+| **`dt-db-map-weekly` → `dt-db-map-runner.mjs:67`** `git fetch --no-tags origin migration/aws-supabase` | **checker clone** (`REPO` default `/opt/governance-checker/DawnTraderV3`, `:8`; no override in the unit) | deploy, oneshot, `UMask=0077`, own lock `/run/lock/dt-db-map.lock`, Sundays ~06:33Z | yes, same mechanism | yes, default kill mode |
+| `dt-deploy:277` `git fetch origin` | app repo `/home/deploy/dawntrader` | deploy via ssh, not a unit | yes | not by a unit; NOT RE-READ whether an ssh logout kills it |
+| `dt-install-drift` | — | — | no fetch call (the one "fetch" at :388 is a docstring) | — |
+
+- The database-map job's retained journal (21 lines, from Dec 6, three runs) shows no "Auto packing"; the same search over the
+  checker's journal since 23:00 Dec 23 finds 2. It has not hit yet, but it shares the defect and the clone, and it does not take the
+  checker's lock. → P5.
+- The app repo: 35 packs, 0 tmp files, no gc.log or gc.pid, garbage 0 (13:2xZ). Below the 50 default.
+
+### A6–A8 (owed): skipped-tick catch-up · why now (the Dec 23 burst) · SIM read
+### A9 (owed): the reproduction, `ic_1j2_repro.sh` r3 — arms a–e and the two lock controls, scratch copies only
+
+## 2. Plan (each item points at its finding)
+
+- **P1 ← A3.** `tick.sh` exports `GIT_CONFIG_COUNT=2`, `GIT_CONFIG_KEY_0=gc.auto` `GIT_CONFIG_VALUE_0=0`,
+  `GIT_CONFIG_KEY_1=maintenance.auto` `GIT_CONFIG_VALUE_1=false` before its fetch, so the fetch, the merge **and the poller's own
+  fetch** inherit it. Nothing is written to the clone's config. Git 2.31 and later read these variables; staging runs 2.43.0. Laptop
+  check (git 2.53, 12 packs, limit 5): fetch and merge with the variables started no cleanup; the same copy without them did, and
+  then `gc --auto` with them removed went from 12 packs to 1. Staging proof is arm (c) of A9.
+- **P2 ← A2.** The gc unit as scoped; its `gc --auto` runs with the variables removed.
+- **P3 ← A1.** Keep the 90 s wait (8 s margin over the worst run seen), and say in the unit comment what happens when it is passed:
+  the tick is killed at 120 s and loses only that run's state (A4).
+- **P4 ← A4.** Settle the open sink question before PROCEED.
+- **P5 ← A5.** Fold the database-map job into this batch: its runner gets the same variables on its fetch, and it takes the
+  checker's lock with `flock -n` (skip on a tick, as the gc does). ⚠️ **The database-map job sits under the #1277 hold** (PM: hold the
+  five folds, topic included). Changing its runner is an install on a held component, so the order goes to PM before Step 3.
+- **UNAUDITED:** the scope's objective-3 alert controls; the `dt-deploy` ssh-logout question (A5) — read, not folded.
