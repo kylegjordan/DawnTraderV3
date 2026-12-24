@@ -905,6 +905,23 @@
    "batch": "R-OPENING-RANGE-DEJABREW-EDGE",
    "ci": null,
    "target": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p6b_pricing_20261214/p6b_price.py"
+  },
+  {
+   "id": 57,
+   "harness": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p7_controls_20261214/mutate_p7_resample.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 12,
+   "forms": [
+    {
+     "find": 1
+    }
+   ],
+   "declared": 14,
+   "introduced": "this commit",
+   "batch": "R-OPENING-RANGE-DEJABREW-EDGE",
+   "ci": null,
+   "target": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p7_controls_20261214/p7_resample.py"
   }
  ],
  "not_harnesses": [

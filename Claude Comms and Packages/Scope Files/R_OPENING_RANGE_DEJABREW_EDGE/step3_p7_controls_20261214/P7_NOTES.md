@@ -275,3 +275,35 @@ Searches: `git grep` over `*.py`, `*.mjs` and `*.ts` finds no 5-morning block bo
 **Planted edge (2), arithmetic stated:** every eligible PF_QQQXUSD rule A return gets exactly +0.001 at both rungs. With
 R4's shared index lists, every reported A estimate and percentile bound for that product moves by +0.001 and every
 other product by 0, both within 1e-9. The test fails on any other shift.
+
+### 9.1 Langston's rulings on R1-R5 (1585508138625401027), now binding on P7b
+
+All are disposition (1), folded into P7b; no new plan row, no Kyle slot. The table above is r1 as proposed; where it
+and this list differ, this list governs.
+
+- **R1 CHANGED: circular blocks.** Index mod n, n possible starts, so every morning lies in exactly 5 blocks. Moving
+  blocks put the first and last four mornings in 1-4 blocks against 5 for the interior (8 mornings at every n; weights
+  1,2,3,4,5,5,4,3,2,1 at n = 10). The rest of R1 stands: calendar = sorted distinct mornings, ceil(n/5) starts per
+  draw, truncate to n. Receipt per group: n, block-start count, morning count before and on/after 2026-11-01.
+- **Floor per arm (R1 x R4):** n >= 10 counts each arm's mornings carrying >= 1 FILLED trade (for 4a, >= 1 on both
+  arms), never the union calendar's length.
+- **R2 AGREED, with two specifications:** (a) the denominator is filled trades only; an uncovered rung-2 trade never
+  enters as 0; covered and uncovered are printed per arm per group. (b) 4a: a morning where the rule filled but the
+  matched control has no covered entry is dropped from numerator and denominator, and counted. Estimand, named: 4a is
+  the rule-trade-count-weighted mean of per-morning differences (rule mean minus control mean), which is not the
+  difference of pooled means; §3's "incremental lower bound > H" is read against this formula.
+- **R3 AGREED, plus:** a negative control (4a, 4b) whose bound is too wide to have excluded H is **UNINFORMATIVE, not
+  PASS**, with its width and n printed. The basic (reverse-percentile) bound is printed beside the percentile bound as
+  an ungraded sensitivity; any PASS where the two disagree on sign is flagged. No Bonferroni: four controls raise the
+  false-stop rate, which costs time, not credibility.
+- **R4 CHANGED, empty draws:** with an empty-draw share < 5% the arm is graded, the share printed and the bound marked
+  conditional; with a share >= 5% it is **ungradeable at that bound** (the 5th percentile would sit in the discarded
+  region).
+- **R5 CHANGED:** per-group generator `random.Random(f"{seed}:{group}")`, base seed 20261213. Print base seed, derived
+  seed and calendar length per group, and the interpreter version.
+- **Planted edge:** the product-level shift is +0.001 only because the index lists are shared and the plant changes
+  no coverage. The graded quantity is the pooled group, where the shift is 0.001 x (PF_QQQXUSD rule-A fills / group
+  rule-A fills). That prediction is computed and stated before the run and asserted to 1e-9, at rung 2 and rung 3
+  (rung 3 moves identically only because fees apply to the same fills).
+- **Citation corrected:** `:221` fixes unit, blocks and draws, not a seed. The one-recorded-seed obligation comes from
+  §2 and the Dec 17 ruling's "same resampling draws".
