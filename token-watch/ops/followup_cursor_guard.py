@@ -187,7 +187,10 @@ def act(rec, env, mint=alert_mint.mint, sleep=time.sleep, hold=HOLD):
                 "record: last_bucket = the newest bucket the last good run read, consumed_from = the old lineage's, "
                 "from the before-copy of state/; (3) the re-read is (restored last_bucket -> now) in hours and the "
                 "liquidity carve is spent once more per re-read hour: compute that count at repair time from the lost "
-                "lineage's own cursor and publish it; (4) remove %s; (5) start the timer; (6) wait for one natural run that "
+                "lineage's own cursor and publish it; (4) remove %s; (4b) look for an ACTIVE token-watch-unit-failed-"
+                "token-watch-followup.service row: the OnFailure= pager keys per UNIT, so while one is active a failure "
+                "of the restarted run mints nothing -- resolve it with evidence first, or watch that run by hand; "
+                "(5) start the timer; (6) wait for one natural run that "
                 "writes its stop-post record and grades normal; (7) ONLY THEN resolve this alert -- its last step. "
                 "While the hold exists this row stays active: it is the ONLY trace, because a condition-failed start "
                 "is not a failure and OnFailure= never fires, so an early resolve leaves the job silently dead." % hold,

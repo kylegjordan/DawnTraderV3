@@ -666,6 +666,9 @@ try:
     check("F11d the alert is resolved LAST, after the timer start and a normal record-producing run, and the page says "
           "the row is the hold's only trace (Langston (e))", 0 <= _b.find("(5) start the timer") < _b.find("(7) ONLY THEN resolve")
           and "OnFailure= never fires" in _b and "install_storage" not in _b, _b[-900:])
+    check("F11e before the timer starts, the page has the reader clear an active per-unit failure row, else the "
+          "restarted run's failure is silent (Langston, review of 2d7074760)",
+          0 <= _b.find("token-watch-unit-failed-token-watch-followup.service") < _b.find("(5) start the timer"), _b[-1200:])
     os.remove(_HOLD)
     _mints = []
     fg.subprocess = _Fake([_R(0), _R(0, _ok)])

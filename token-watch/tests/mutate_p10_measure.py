@@ -144,6 +144,8 @@ MUTANTS = [
      '            out["held"], hold_detail = write_hold(inv, hold)', '            out["held"], hold_detail = True, "not written"', False),
     ("guard: the page lets the alert be resolved before the job runs again", "ops/followup_cursor_guard.py",
      '(7) ONLY THEN resolve this alert', '(7) resolve this alert', False),
+    ("guard: the page forgets the per-unit failure row that silences the restarted run", "ops/followup_cursor_guard.py",
+     '(4b) look for an ACTIVE token-watch-unit-failed-', '(4b) look for an ACTIVE row-', False),
     ("guard: the stop ignores its wall-clock budget", "ops/followup_cursor_guard.py",
      "        if left <= 0:", "        if False:", False),
     ("guard: a read-back call is not cut to the time left", "ops/followup_cursor_guard.py",
