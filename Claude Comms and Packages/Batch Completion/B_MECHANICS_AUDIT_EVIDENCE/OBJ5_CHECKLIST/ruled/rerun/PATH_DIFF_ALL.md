@@ -2,7 +2,7 @@
 
 Compared: 1660 exits, 2230 reads · differences: 2296 items · card-only pre-site exits (gained under the UNLISTED rule, no fill answer exists, not compared): 6 (C04 C5.8#2 server/core/rtb/ready_to_buy_service.ts:2417 E3, C04 C5.8#2 server/core/rtb/ready_to_buy_service.ts:2417 E4, C04 C5.8#2 server/core/rtb/ready_to_buy_service.ts:2417 E5, C06 C10.12#2 server/services/trade-safety.ts:280 E6, C06 C10.12#3 server/services/trade-safety.ts:342 E3, C07 X3.7#3 server/services/signal-orchestrator.ts:1775 E3). Each difference is a lead, confirmed at the pin before any fill line changes. Every path:line is at the pin `8c8b46bf6`, never at the branch head. The pin is not the graded ref: 18 of the 73 resolvable cited files differ there (PATH_CARD_METHOD.md, opening line; find a citation at the ref by its quoted token, never its number).
 ARM cell not scored (method convention, fill `none` / card not-reached with a letter; SINK and R6 still compared): 949 of 2230 reads (42 %). DECLARED INSTRUMENT LIMIT (Langston 1585593704138407939): a fill ARM text that contradicts the card on a further shape is invisible to this diff when it sits in an unscored ARM cell; it surfaces only if SINK or R6 also differ. The step-4 SHAPE lines (resolved at the anchor) are the check for it.
-R6 not scored because the exit's ARM already differs (entailed): 472 exits.
+R6 not scored because the exit's ARM already differs (entailed): 473 exits.
 Shape (c), listed at the end, not scored pending the fork check: 205 exits.
 
 ### C01 C1.1#1 server/services/fx5-scanner.ts:658 · E13 server/services/fx5-scanner.ts:1808
@@ -578,9 +578,9 @@ Shape (c), listed at the end, not scored pending the fork check: 205 exits.
   - card ARRIVES: substituted value: server/services/signal-orchestrator.ts:2391 · ARM: S: evaluateSymbol receives smaLength 20 as the configured value · SINK: server/services/strategy-engine.ts:507 decision (SMA trend test) · R6: row (pair-scan archive)
 
 ### C01 C2.10#2 server/services/signal-orchestrator.ts:2889 · E3 server/services/signal-orchestrator.ts:3793
-- R6: fill ['nothing'] · card ['row']
+- arm: fill `taken S` · card `taken P`
   - fill ARM: S: normal completion with SMA period 20 substituted · R6: nothing
-  - card CLASS: taken [F3]: S: returns signals evaluated on a 20-period SMA as if configured; a sma_trend_ride signal carries the SMA computed from the substitute in its metadata · R6: row (pair-scan archive)
+  - card CLASS: taken [F3]: P: unaffected - present = 20 (the literal at signal-orchestrator.ts:2390-2397, sole caller :2445), absent = `|| 20` at signal-orchestrator.ts:2889 = 20, so the SMA the signal carries is the same value either way; holds while module_constants sma_length_default = 20 for sma_trend_ride and mean_reversion (read 2026-12-24). If either row leaves 20 this becomes a defect, not S-computed: the truthy literal short-circuits the `||`, so the configured value cannot take effect (#1106 / B-SETTINGS-REAL-TYPE) [Langston 1585606958377861151, 2026-12-24] · R6: row (pair-scan archive)
 
 ### C01 C2.10#2 server/services/signal-orchestrator.ts:2889 · E4 server/services/signal-orchestrator.ts:3794
 - R6: fill ['nothing'] · card ['row']

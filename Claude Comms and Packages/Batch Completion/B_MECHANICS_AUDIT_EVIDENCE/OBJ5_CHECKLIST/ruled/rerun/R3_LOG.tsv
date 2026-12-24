@@ -56,7 +56,7 @@ C01	C2.10#1	E3	server/services/signal-orchestrator.ts:2469	TO-P	server/services/
 C01	C2.10#1	E11	server/services/signal-orchestrator.ts:2783	TO-P	server/services/signal-orchestrator.ts:2783 `} (function end, returns nothing)` carries nothing of the substitute
 C01	C2.10#2	E1	server/services/signal-orchestrator.ts:2910	TO-P	server/services/signal-orchestrator.ts:2910 `continue` (empty) carries no SMA
 C01	C2.10#2	E2	server/services/signal-orchestrator.ts:2944	TO-P	server/services/signal-orchestrator.ts:2944 `return signals;` (empty) carries no SMA
-C01	C2.10#2	E3	server/services/signal-orchestrator.ts:3793	KEEP-S-COMPUTED	strategy-engine.ts:565 `sma,` in sma_trend_ride signal metadata, sma computed at server/services/market-context-engine.ts:1276; leaves at server/services/signal-orchestrator.ts:3793 `return signals;`
+C01	C2.10#2	E3	server/services/signal-orchestrator.ts:3793	TO-P	unaffected: literal 20 at server/services/signal-orchestrator.ts:2390-2397 (sole caller :2445) and `|| 20` at :2889 give the same SMA; defect, not S, if module_constants sma_length_default leaves 20 [Langston 1585606958377861151, 2026-12-24]
 C02	C2.14#1	E1	server/services/signal-orchestrator.ts:3386	KEEP-S	server/services/signal-orchestrator.ts:3386 `return { pattern: ..., metadata: {` with the `??` defaults
 C02	C3.7#1	E1	server/core/metrics/quality_index.ts:213	KEEP-S	server/core/metrics/quality_index.ts:213 `return DEFAULT_VOLATILITY;`
 C02	C3.7#1	E2	server/core/metrics/quality_index.ts:221	KEEP-S	server/core/metrics/quality_index.ts:221 `return Math.round(volatility * 10000) / 10000;`
