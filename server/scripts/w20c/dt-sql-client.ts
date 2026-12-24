@@ -42,11 +42,15 @@ export function classifyDtSqlExit(code: number): DtSqlExitMeaning {
 }
 
 /**
- * The run's limits: the extract's eight query calls plus one, so a single BUSY retry fits (Langston gate 1, ruling 1(c):
- * the pre-audit P1 figure of 7 was a convention for seven calls; the partition-coverage read made eight). BUSY retried
+ * A run's limits. Row 107 r4: the call budget has NO default — the caller states it (`--max-calls`), because it scales
+ * with the window (5 + 3 × slices, plus the retry allowance; `extract.ts` checks it before any call). BUSY is retried
  * at most 5 times, 30 s apart, every retry counted against the budget.
  */
-export const DT_SQL_LIMITS = { maxQueryCalls: 9, busyRetries: 5, busyWaitMs: 30_000 } as const;
+export interface DtSqlLimits { maxQueryCalls: number; busyRetries: number; busyWaitMs: number }
+export const DT_SQL_BUSY_DEFAULTS = { busyRetries: 5, busyWaitMs: 30_000 } as const;
+
+/** One query attempt as the client saw it: its wall-clock time is measured HERE (dt-sql's own log records no duration). */
+export interface DtSqlAttempt { label: string; attempt: number; exit: number; wallMs: number }
 
 export class DtSqlRefusal extends Error {
   constructor(readonly code: number | null, readonly action: DtSqlExitAction | 'precheck' | 'budget' | 'sql', message: string) {
@@ -63,10 +67,17 @@ export function isCleanStatus(code: number, stdout: string): boolean {
 export class DtSqlClient {
   private queryCalls = 0;
   readonly log: string[] = [];
+  /** Every attempt, BUSY retries included, with its wall-clock time (client stopwatch: login, TLS check and transfer included). */
+  readonly attempts: DtSqlAttempt[] = [];
 
-  constructor(private readonly transport: DtSqlTransport, private readonly limits = DT_SQL_LIMITS) {}
+  constructor(private readonly transport: DtSqlTransport, private readonly limits: DtSqlLimits, private readonly nowMs: () => number = () => Date.now()) {
+    if (!Number.isInteger(limits.maxQueryCalls) || limits.maxQueryCalls <= 0) throw new Error(`the call budget must be a positive whole number, got ${limits.maxQueryCalls}`);
+  }
 
   get callsUsed(): number { return this.queryCalls; }
+  get maxQueryCalls(): number { return this.limits.maxQueryCalls; }
+  /** The wall-clock time of the last attempt made (the one that returned, for a call that succeeded). */
+  get lastWallMs(): number | null { return this.attempts.length ? this.attempts[this.attempts.length - 1].wallMs : null; }
 
   /** `dt-sql --status`; anything but the clean shape stops the run. Never unlocks. */
   async precheck(): Promise<void> {
@@ -92,9 +103,12 @@ export class DtSqlClient {
     await this.precheck();
     for (let attempt = 0; ; attempt++) {
       this.queryCalls++;
+      const t0 = this.nowMs();
       const r = await this.transport.run(['--csv'], sql);
+      const wallMs = this.nowMs() - t0;
       const m = classifyDtSqlExit(r.code);
-      this.log.push(`${label} attempt=${attempt + 1} exit=${r.code} action=${m.action}`);
+      this.attempts.push({ label, attempt: attempt + 1, exit: r.code, wallMs });
+      this.log.push(`${label} attempt=${attempt + 1} exit=${r.code} action=${m.action} wall_ms=${wallMs}`);
       if (m.action === 'proceed') return r.stdout;
       if (m.action === 'retry' && attempt < this.limits.busyRetries) {
         if (this.queryCalls >= this.limits.maxQueryCalls) {

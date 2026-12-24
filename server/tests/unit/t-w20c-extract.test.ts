@@ -1,19 +1,21 @@
 /**
  * T-W20C-SCALAR-LEG (row 107) — the extract driver on a scripted dt-sql transport. No staging, no database.
+ * Step 9 r4: one slice per call, each call reading back its own statement limit, each raw result durable before the
+ * next call, a fit bar per call, the budget checked before the first call, and pause / continue across slots.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { createHash } from 'crypto';
 import { DtSqlClient, csvBlocks, csvRecords, parseCsv, type DtSqlTransport } from '../../scripts/w20c/dt-sql-client';
 import {
-  BAR_WARMUP_MS, PARTITIONED_TABLES, RESTART_GAP_MIN_MS, SAMPLE_MAX_ROWS, barCeiling, checkSampleAgainstPrediction, isoSeconds,
-  checkSampleSlices, orderSampleRecords, parsePartitionBound, parseSliceCounts, partitionGap, predictDraw, readSlicedCall, revisionCoverage,
-  runExtract, snapUpToBar, sumSliceCounts, sumSliceCoverage, toSnapshotRows,
-  type ExtractIo, type ExtractOptions,
+  BAR_WARMUP_MS, PARTITIONED_TABLES, PASS_FIT_BAR_MS, RESTART_GAP_MIN_MS, RETRY_ALLOWANCE_DEFAULT, SAMPLE_MAX_ROWS, SAMPLE_ROW_LIMIT, STOP_BY_HEADROOM_MS,
+  barCeiling, checkSampleAgainstPrediction, checkSampleSlices, fitBarMs, isoSeconds, orderSampleRecords, parseOrphans, parsePartitionBound,
+  parseSliceCounts, partitionGap, predictDraw, readCall, readPoolCheck, revisionCoverage, runExtract, snapUpToBar, sumSliceCounts, sumSliceCoverage,
+  toSnapshotRows, type ExtractIo, type ExtractOptions,
 } from '../../scripts/w20c/extract';
-import { DT_SQL_LIMITS } from '../../scripts/w20c/dt-sql-client';
-import { COUNT_HEADER, COVERAGE_HEADER, SAMPLE_HEADER, daySlices, sampleSql, sliceTimeoutSeconds, type Slice } from '../../scripts/w20c/extract-sql';
+import { COUNT_HEADER, COVERAGE_HEADER, MAX_MARKERS_PER_SLICE, ORPHAN_HEADER, SAMPLE_HEADER, sampleSql, slicesOf, type Slice } from '../../scripts/w20c/extract-sql';
 import { MAX_BARS, XSTOCK_BAR_INTERVAL_MS } from '../../scripts/w20c/bar-limits';
 
 const OK_STATUS = { code: 0, stdout: 'OK — not locked\n', stderr: '' };
@@ -22,9 +24,12 @@ const NOW = Date.parse('2026-12-23T12:00:00Z');
 const RESET = '2026-12-07 08:39:17 +0000';
 const REFLOG = `bf656884c HEAD@{${RESET}}: reset: moving to bf656884c0000000000000000000000000000000\n1111111 HEAD@{2026-12-01 10:00:00 +0000}: reset: moving to 1111111000000000000000000000000000000000\n`;
 
-function csv(header: string[], rows: Array<Array<string | number>>): string {
+function csv(header: readonly string[], rows: Array<Array<string | number>>): string {
   return [header.join(','), ...rows.map((r) => r.join(','))].join('\n') + '\n';
 }
+/** The read-back as PostgreSQL prints it (measured 2026-12-24: 120 s reads `2min`). */
+const pgText = (s: number) => (s % 60 === 0 ? `${s / 60}min` : `${s}s`);
+const head = (s: number) => csv(['statement_timeout'], [[pgText(s)]]);
 const horizon = (days = 30) => csv(['constant_name', 'value'], ['signal_eval_archive', 'signal_eval_provenance', 'pair_scan_archive', 'xstock_spot_ohlc_15m_snapshot'].map((t) => [`${t}.hot_retention_days`, days]));
 /** Daily partitions from..to (UTC days), in the catalog's printed shape, plus a DEFAULT partition that must not count. */
 function partitions(fromDay: string, toDay: string, skip: string[] = []): string {
@@ -42,58 +47,77 @@ function partitions(fromDay: string, toDay: string, skip: string[] = []): string
 }
 const PARTS = partitions('2026-12-05', '2026-12-21');
 const WIN: [string, string] = ['2026-12-10T00:00:00Z', '2026-12-20T00:00:00Z'];
-/** Row 107 r3: a sliced call's output — the statement-timeout block, then one block per slice (the PostgreSQL client prints each). */
-function sliced(header: readonly string[], slices: Slice[], perSlice: (s: Slice, i: number) => Array<Array<string | number>>): string {
-  const head = csv(['statement_timeout'], [[`${sliceTimeoutSeconds(slices.length)}s`]]);
-  return head + slices.map((s, i) => csv([...header], perSlice(s, i))).join('');
-}
+type Cells = Array<[string, string, number]>;
+const CELLS: Cells = [['fired', 'vts', 120], ['no_fire', 'vts', 50]];
+
 /** Each cell's rows spread over the slices in time order: slice i holds floor(n / k), the first n % k slices one more. */
 function spread(n: number, k: number): number[] {
   return Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0));
 }
-function counts(cells: Array<[string, string, number]>, win: [string, string] = WIN): string {
-  const slices = daySlices(...win);
-  return sliced(COUNT_HEADER, slices, (s, i) => {
+/** One count call per slice: its limit row, then the cells and the '*' total. */
+function countCalls(cells: Cells, win: [string, string] = WIN): string[] {
+  const slices = slicesOf(...win, 24);
+  return slices.map((s, i) => {
     const rows: Array<Array<string | number>> = cells.map(([arm, lane, n]) => [s.fromIso, arm, lane, spread(n, slices.length)[i]]).filter((r) => r[3] !== 0);
-    return [...rows, [s.fromIso, '*', '*', rows.reduce((a, r) => a + (r[3] as number), 0)]];
+    return head(120) + csv(COUNT_HEADER, [...rows, [s.fromIso, '*', '*', rows.reduce((a, r) => a + (r[3] as number), 0)]]);
   });
 }
-function sampleFor(cells: Array<[string, string, number]>, target: number, drop = 0, win: [string, string] = WIN): string {
-  const slices = daySlices(...win);
-  const blocks: Array<Array<Array<string | number>>> = slices.map(() => []);
+type SampleSlice = Array<Array<string | number>>;
+const COL = (k: string) => SAMPLE_HEADER.indexOf(k as typeof SAMPLE_HEADER[number]);
+/** One sample call per slice: the rows the SQL's keep predicate keeps (both clauses, whole-window ranks), then one marker per cell present. */
+function sampleSlices(cells: Cells, target: number, win: [string, string] = WIN): SampleSlice[] {
+  const slices = slicesOf(...win, 24);
+  const blocks: SampleSlice[] = slices.map(() => []);
+  const markers: SampleSlice[] = slices.map(() => []);
   let id = 1;
+  const blank = () => SAMPLE_HEADER.map(() => '' as string | number);
+  const put = (row: Array<string | number>, k: string, v: string | number) => { row[COL(k)] = v; };
   for (const [arm, lane, n] of cells) {
-    // Both clauses of sampleSql's keep predicate (Langston gate 2 BLOCKER-1): the modulo AND the rank cap, over whole-window ranks.
     const stride = Math.max(1, Math.trunc(n / target));
     const per = spread(n, slices.length);
     let rk = 0;
     per.forEach((sn, i) => {
+      if (sn > 0) {
+        const m = blank();
+        put(m, 'row_kind', 'cell'); put(m, 'slice_from', slices[i].fromIso); put(m, 'slice_n', sn); put(m, 'arm', arm); put(m, 'lane', lane); put(m, 'cell_n', n);
+        markers[i].push(m);
+      }
       for (let j = 0; j < sn; j++) {
         rk++;
         if ((rk - 1) % stride === 0 && rk <= stride * target) {
-          const row: Array<string | number> = SAMPLE_HEADER.map(() => '');
-          const put = (k: string, v: string | number) => { row[SAMPLE_HEADER.indexOf(k as typeof SAMPLE_HEADER[number])] = v; };
-          put('slice_from', slices[i].fromIso); put('slice_n', sn); put('arm', arm); put('lane', lane); put('cell_n', n); put('rk', rk);
-          put('archive_id', id++); put('symbol', rk % 2 ? 'AAPLx' : 'MSFTx');
+          const row = blank();
+          put(row, 'row_kind', 'row'); put(row, 'slice_from', slices[i].fromIso); put(row, 'slice_n', sn); put(row, 'arm', arm); put(row, 'lane', lane);
+          put(row, 'cell_n', n); put(row, 'rk', rk); put(row, 'archive_id', id++); put(row, 'symbol', rk % 2 ? 'AAPLx' : 'MSFTx');
           blocks[i].push(row);
         }
       }
     });
   }
-  // The dropped rows come off the LAST slice that has any, so the count disagreement is the whole-window one.
-  let left = drop;
-  for (let i = blocks.length - 1; i >= 0 && left > 0; i--) while (left > 0 && blocks[i].length > 0) { blocks[i].pop(); left--; }
-  return sliced(SAMPLE_HEADER, slices, (_s, i) => blocks[i]);
+  return blocks.map((b, i) => [...b, ...markers[i]]);
 }
-function coverageFor(win: [string, string] = WIN): string {
-  const slices = daySlices(...win);
-  return sliced(COVERAGE_HEADER, slices, (s, i) => (i === 0 ? [[s.fromIso, 'fired', 'vts', 120, 110], [s.fromIso, '*', '*', 120, 110]] : [[s.fromIso, '*', '*', 0, 0]]));
+const sampleText = (rows: SampleSlice) => head(120) + (rows.length ? csv(SAMPLE_HEADER, rows) : '');
+/** One coverage call per slice: the limit row, coverage with its total, then the orphan anti-count row. */
+function coverageCalls(win: [string, string] = WIN, orphan: (i: number) => [number, number, number] = () => [10, 10, 0]): string[] {
+  return slicesOf(...win, 24).map((s, i) => head(75)
+    + csv(COVERAGE_HEADER, i === 0 ? [[s.fromIso, 'fired', 'vts', 120, 110], [s.fromIso, '*', '*', 120, 110]] : [[s.fromIso, '*', '*', 0, 0]])
+    + csv(ORPHAN_HEADER, [[s.fromIso, ...orphan(i)]]));
 }
 const BARS = csv(['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume'], [['AAPLx', 1, 1, 1, 1, 1, 1], ['MSFTx', 1, 1, 1, 1, 1, 1]]);
 const SETTINGS = csv(['module_name', 'exchange', 'asset_class', 'strategy', 'regime', 'constant_name', 'value', 'updated_at', 'updated_by'],
   [['strategy.vwap_pullback', '*', 'xstock_spot', '*', '*', 'min_rr', '"1.5"', '2026-12-01 00:00:00+00', 'kyle']]);
 
-function scripted(results: string[], codes: Record<number, number> = {}) {
+/** The call order of a fresh ten-slice run: 0 horizon, 1 partitions, 2-11 count, 12-21 sample, 22 bars, 23-32 coverage, 33 settings, 34 horizon. */
+const IX = { count: 2, sample: 12, bars: 22, coverage: 23, settings: 33, after: 34 };
+interface HappyOver { after?: string; parts?: string; win?: [string, string]; cells?: Cells; target?: number; mutateSample?: (s: SampleSlice[]) => void }
+function happy(o: HappyOver = {}): string[] {
+  const win = o.win ?? WIN;
+  const cells = o.cells ?? CELLS;
+  const ss = sampleSlices(cells, o.target ?? 40, win);
+  o.mutateSample?.(ss);
+  return [horizon(), o.parts ?? PARTS, ...countCalls(cells, win), ...ss.map(sampleText), BARS, ...coverageCalls(win), SETTINGS, o.after ?? horizon()];
+}
+
+function scripted(results: string[], codes: Record<number, number> = {}, onQuery?: () => void) {
   const sent: Array<string | null> = [];
   let i = 0;
   const t: DtSqlTransport = {
@@ -101,6 +125,7 @@ function scripted(results: string[], codes: Record<number, number> = {}) {
       if (args[0] === '--status') return OK_STATUS;
       const at = i++;
       sent.push(stdin);
+      onQuery?.();
       if (codes[at] !== undefined) return { code: codes[at], stdout: '', stderr: 'boom' };
       if (at >= results.length) throw new Error(`unscripted call ${at}`);
       return { code: 0, stdout: results[at], stderr: '' };
@@ -114,29 +139,30 @@ let dir: string;
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'w20c-extract-')); });
 afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
-const CELLS: Array<[string, string, number]> = [['fired', 'vts', 120], ['no_fire', 'vts', 50]];
 const OPTS: ExtractOptions = {
   spec: { fromIso: '2026-12-10T00:00:00Z', toIso: '2026-12-20T00:00:00Z', assetClass: 'xstock_spot', strategies: ['vwap_pullback'], perCellTarget: 40 },
-  restartGapMs: 900_000,
+  restartGapMs: 900_000, sliceHours: 24, gapMs: 0,
 };
-function io(t: DtSqlTransport, over: Partial<ExtractIo> = {}): ExtractIo {
+const LIMITS = { maxQueryCalls: 37, busyRetries: 5, busyWaitMs: 1 };
+function io(t: DtSqlTransport, over: Partial<ExtractIo> = {}, outName = 'out'): ExtractIo {
   return {
-    client: new DtSqlClient(t), readReflog: async () => REFLOG, gitHead: () => ({ sha: 'abc123', dirty: false }),
-    nowMs: () => NOW, outDir: path.join(dir, 'out'), ...over,
+    client: new DtSqlClient(t, LIMITS), readReflog: async () => REFLOG, gitHead: () => ({ sha: 'abc123', dirty: false }),
+    nowMs: () => NOW, sleep: async () => { /* none */ }, poolCheck: async () => null, outDir: path.join(dir, outName), ...over,
   };
 }
-const happy = (drop = 0, after = horizon(), parts = PARTS, win: [string, string] = WIN) => [horizon(), parts, counts(CELLS, win), sampleFor(CELLS, 40, drop, win), BARS, coverageFor(win), SETTINGS, after];
-const out = (name: string) => path.join(dir, 'out', name);
+const out = (name: string, outName = 'out') => path.join(dir, outName, name);
+const labels = (c: DtSqlClient) => c.attempts.map((a) => a.label.split(' ')[0]);
+const fresh = () => fs.rmSync(path.join(dir, 'out'), { recursive: true, force: true });
 
 describe('the draw prediction matches the sample SQL\'s keep predicate — both clauses', () => {
   // The oracle is sampleSql's predicate read off the SQL TEXT, not a paraphrase of the predictor: the test fails if the
   // SQL's strideWhere stops carrying either clause, and fails against a predictor that models the modulo clause alone
   // (gate-2 mutation: the old predictor disagreed on 251 of these 404 pairs).
-  const sampleText = sampleSql({ fromIso: WIN[0], toIso: WIN[1], assetClass: 'xstock_spot', strategies: ['vwap_pullback'], perCellTarget: 40 },
-    daySlices(...WIN), [{ sliceFromIso: WIN[0], arm: 'fired', lane: 'vts', n: 3 }]);
+  const text = sampleSql({ fromIso: WIN[0], toIso: WIN[1], assetClass: 'xstock_spot', strategies: ['vwap_pullback'], perCellTarget: 40 },
+    slicesOf(...WIN, 24), [{ sliceFromIso: WIN[0], arm: 'fired', lane: 'vts', n: 3 }], 0, SAMPLE_ROW_LIMIT);
   it('the SQL keeps exactly the two clauses this oracle simulates', () => {
-    expect(sampleText).toContain('(rk - 1) % GREATEST(1, cell_n / 40) = 0');
-    expect(sampleText).toContain('rk <= GREATEST(1, cell_n / 40) * 40');
+    expect(text).toContain('(rk - 1) % GREATEST(1, cell_n / 40) = 0');
+    expect(text).toContain('rk <= GREATEST(1, cell_n / 40) * 40');
   });
   it('the prediction is the count of ranks the SQL keeps, and that count is min(n, target), for every n and target tried', () => {
     let pairs = 0;
@@ -175,73 +201,111 @@ describe('the draw prediction matches the sample SQL\'s keep predicate — both 
 });
 
 describe('the extract run', () => {
-  it('eight calls in order inside a budget of nine; writes every file with its sha256; bounds the window to one build', async () => {
+  it('5 + 3 × slices calls in order, each its own slice; every file written with its sha256; the window bounded to one build', async () => {
     const { t, sent } = scripted(happy());
-    const r = await runExtract(OPTS, io(t));
+    const x = io(t);
+    const r = await runExtract(OPTS, x);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.manifest.calls).toBe(8);
-    expect(DT_SQL_LIMITS.maxQueryCalls).toBe(9);
+    expect(x.client.callsUsed).toBe(35);
+    expect(labels(x.client)).toEqual(['horizon-before', 'partition-coverage', ...Array(10).fill('cell-count'), ...Array(10).fill('sample'), 'bars',
+      ...Array(10).fill('coverage'), 'settings-snapshot', 'horizon-after']);
+    expect(r.manifest.callBudget).toEqual({ maxCalls: 37, retryAllowance: RETRY_ALLOWANCE_DEFAULT, plannedCalls: 35 });
+    expect((r.manifest.calls as { completed: unknown[] }).completed).toHaveLength(35);
+    expect((r.manifest.calls as { timing: string }).timing).toMatch(/client stopwatch.*not a server execution time/);
     // Both fixture cells sit at or above the target of 40 (120 and 50), so each draws exactly 40 and NEITHER cell's row
     // count can catch a move; the manifest says so rather than reading the equality as a passed control (gate 2).
     expect(r.manifest.predictedTotal).toBe(80);
-    // The fixture bars carry no revision columns, so none of them can explain a mismatch.
     expect(r.manifest.revisionCoverage).toMatchObject({ barRows: 2, readObservedNonNull: 0, share: 0 });
     expect(r.manifest.drawControl).toMatchObject({ countLegDiscriminatingCells: 0, cells: 2 });
-    expect((r.manifest.drawControl as { note: string }).note).toMatch(/per-row cell_n equality/);
-    expect((r.manifest.callLog as string[]).filter((l) => l.includes(' attempt=')).map((l) => l.split(' ')[0]))
-      .toEqual(['horizon-before', 'partition-coverage', 'cell-count', 'sample', 'bars', 'coverage', 'settings-snapshot', 'horizon-after']);
-    for (const f of ['sample.csv', 'bars.csv', 'snapshot.json', 'counts.csv', 'coverage.csv', 'partitions.csv', 'manifest.json', 'prediction.json']) expect(fs.existsSync(out(f))).toBe(true);
+    expect((r.manifest.drawControl as { note: string }).note).toMatch(/per-slice markers/);
+    for (const f of ['sample.csv', 'bars.csv', 'snapshot.json', 'counts.csv', 'coverage.csv', 'orphans.csv', 'partitions.csv', 'manifest.json', 'prediction.json', 'run.json',
+      'calls/horizon-before.csv', 'calls/count-2026-12-10T000000Z.csv', 'calls/sample-2026-12-19T000000Z.csv', 'calls/coverage-2026-12-15T000000Z.csv', 'calls/horizon-after.csv']) {
+      expect(fs.existsSync(out(f)), f).toBe(true);
+    }
     const sha = r.manifest.sha256 as Record<string, string>;
-    const { createHash } = await import('crypto');
     expect(sha['sample.csv']).toBe(createHash('sha256').update(fs.readFileSync(out('sample.csv'), 'utf8')).digest('hex'));
     expect((r.manifest.build as { sha: string }).sha).toBe('bf656884c0000000000000000000000000000000');
     expect((r.manifest.window as { fromIso: string }).fromIso).toBe('2026-12-10T00:00:00Z');
     expect(sent[1]).toContain('pg_inherits');
-    expect(sent[2]).toContain("'2026-12-10T00:00:00Z'::timestamptz");
-    expect(sent[4]).toContain(`'${isoSeconds(Date.parse('2026-12-10T00:00:00Z') - BAR_WARMUP_MS, 'down')}'::timestamptz`);
-    expect(sent[4]).toContain("'AAPLx', 'MSFTx'");
+    // Each heavy call is one slice: the count for Dec 10 names Dec 10 to Dec 11 and no other day.
+    expect(sent[IX.count]).toContain("p.captured_at < '2026-12-11T00:00:00Z'::timestamptz");
+    expect(sent[IX.count]).not.toContain("'2026-12-12T00:00:00Z'");
+    expect(sent[IX.coverage + 9]).toContain("b.captured_at >= '2026-12-19T00:00:00Z'::timestamptz");
+    expect(sent[IX.bars]).toContain(`'${isoSeconds(Date.parse('2026-12-10T00:00:00Z') - BAR_WARMUP_MS, 'down')}'::timestamptz`);
+    expect(sent[IX.bars]).toContain("'AAPLx', 'MSFTx'");
     expect(r.manifest.barCeiling).toMatchObject({ symbols: 2, windowDays: 10, warmupDays: 3, barsPerDay: 96, rows: 2 * 13 * 96, statedBound: null, observed: 2 });
     expect(r.manifest.restartGap).toMatchObject({ ms: 900_000, minimumMs: RESTART_GAP_MIN_MS });
+    expect(r.manifest.orphans).toMatchObject({ keyN: 100, matchedN: 100, orphanN: 0 });
+    expect((r.manifest.orphans as { control: string }).control).toMatch(/^NO positive control/);
+    expect(r.manifest.slices).toMatchObject({ hours: 24, count: 10, statementLimitsSeconds: { count: 120, sample: 120, coverage: 75 }, fitBarMs: { count: 80_000, sample: 80_000, coverage: 50_000 } });
     expect(BAR_WARMUP_MS).toBe(MAX_BARS * XSTOCK_BAR_INTERVAL_MS);
     expect(fs.existsSync(out('REFUSED.txt'))).toBe(false);
+    expect(JSON.parse(fs.readFileSync(out('run.json'), 'utf8')).invocations).toMatchObject([{ n: 1, endedAs: 'finished' }]);
   });
 
-  it('the settings rows land in the cache\'s shape with the value parsed from jsonb text', async () => {
+  it('the files written are single-header, the sample markers stripped and the rows in whole-window order', async () => {
+    const { t } = scripted(happy());
+    const r = await runExtract(OPTS, io(t));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const sampleRows = parseCsv(fs.readFileSync(out('sample.csv'), 'utf8'));
+    expect(sampleRows).toHaveLength(80);
+    expect(sampleRows.every((x) => x.row_kind === 'row')).toBe(true);
+    expect(sampleRows.map((x) => `${x.arm}/${x.lane}`)).toEqual([...Array(40).fill('fired/vts'), ...Array(40).fill('no_fire/vts')]);
+    const firedRk = sampleRows.filter((x) => x.arm === 'fired').map((x) => Number(x.rk));
+    expect(firedRk).toEqual([...firedRk].sort((a, b) => a - b));
+    expect(fs.readFileSync(out('counts.csv'), 'utf8').match(/^slice_from,arm,lane,dedup_n$/gm)).toHaveLength(1);
+    expect(fs.readFileSync(out('orphans.csv'), 'utf8').match(/^slice_from,key_n,matched_n,latest_orphan_n$/gm)).toHaveLength(1);
+    expect(r.manifest.counts).toEqual([{ arm: 'fired', lane: 'vts', n: 120 }, { arm: 'no_fire', lane: 'vts', n: 50 }]);
+    expect(r.manifest.coverage).toEqual([{ arm: 'fired', lane: 'vts', base_n: 120, covered_n: 110 }]);
+  });
+
+  it('the gap between calls is slept between calls, never before the first', async () => {
+    const { t } = scripted(happy());
+    const waits: number[] = [];
+    const r = await runExtract({ ...OPTS, gapMs: 60_000 }, io(t, { sleep: async (ms) => { waits.push(ms); } }));
+    expect(r.ok).toBe(true);
+    expect(waits).toEqual(Array(34).fill(60_000));
+  });
+
+  it('the settings rows land in the cache\'s shape with the value parsed from jsonb text', () => {
     const rows = toSnapshotRows([{ module_name: 'm', exchange: '*', asset_class: 'xstock_spot', strategy: '*', regime: '*', constant_name: 'k', value: '{"a":1}', updated_at: 'x', updated_by: null }]);
     expect(rows[0]).toMatchObject({ moduleName: 'm', assetClass: 'xstock_spot', constantName: 'k', value: { a: 1 }, updatedBy: null });
     expect(() => toSnapshotRows([{ module_name: 'm', exchange: '*', asset_class: '*', strategy: '*', regime: '*', constant_name: 'k', value: 'not json', updated_at: null, updated_by: null }])).toThrow(/not JSON/);
     expect(() => toSnapshotRows([{ module_name: null, exchange: '*', asset_class: '*', strategy: '*', regime: '*', constant_name: 'k', value: '1', updated_at: null, updated_by: null }])).toThrow(/module_name is null/);
   });
 
-  it('a window that a deploy crosses keeps only the build serving its end (from that deploy + the restart gap); one with no deploy before it refuses before any dt-sql call', async () => {
+  it('a window that a deploy crosses keeps only the build serving its end; one with no deploy before it refuses before any dt-sql call', async () => {
     const later = `cafe123 HEAD@{2026-12-15 06:00:00 +0000}: reset: moving to cafe123000000000000000000000000000000000\n${REFLOG}`;
-    const a = scripted(happy(0, horizon(), PARTS, ['2026-12-15T06:15:00Z', WIN[1]]));
+    const a = scripted(happy({ win: ['2026-12-15T06:15:00Z', WIN[1]] }));
     const r = await runExtract(OPTS, io(a.t, { readReflog: async () => later }));
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.manifest.window).toMatchObject({ fromIso: '2026-12-15T06:15:00Z', toIso: '2026-12-20T00:00:00Z', afterGapIso: '2026-12-15T06:15:00.000Z' });
-    if (r.ok) expect((r.manifest.build as { sha: string }).sha).toBe('cafe123000000000000000000000000000000000');
-
+    if (r.ok) {
+      expect(r.manifest.window).toMatchObject({ fromIso: '2026-12-15T06:15:00Z', toIso: '2026-12-20T00:00:00Z', afterGapIso: '2026-12-15T06:15:00.000Z' });
+      expect((r.manifest.build as { sha: string }).sha).toBe('cafe123000000000000000000000000000000000');
+      expect((r.manifest.slices as { list: Slice[] }).list[0]).toEqual({ fromIso: '2026-12-15T06:15:00Z', toIso: '2026-12-16T00:00:00Z' });
+    }
+    fresh();
     const b = scripted(happy());
-    fs.rmSync(path.join(dir, 'out'), { recursive: true });
-    const client = new DtSqlClient(b.t);
-    const r2 = await runExtract(OPTS, io(b.t, { client, readReflog: async () => '' }));
+    const x = io(b.t, { readReflog: async () => '' });
+    const r2 = await runExtract(OPTS, x);
     expect(r2.ok).toBe(false);
-    expect(client.callsUsed).toBe(0);
+    expect(x.client.callsUsed).toBe(0);
   });
 
-  it('refuses with no data files when the population moves between the count and the sample', async () => {
-    const { t } = scripted(happy(1));
+  it('refuses with no data files when the kept rows move between the count and the sample', async () => {
+    const { t } = scripted(happy({ mutateSample: (ss) => { const first = ss[9][0]; ss[9] = ss[9].filter((r) => r !== first); } }));
     const r = await runExtract(OPTS, io(t));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toMatch(/population moved.*predicted \d+ rows/);
+    if (!r.ok) expect(r.message).toMatch(/population moved.*predicted 40 rows from a count of 120, the sample returned 39/);
     expect(fs.existsSync(out('prediction.json'))).toBe(true);
     expect(fs.existsSync(out('REFUSED.txt'))).toBe(true);
     expect(fs.existsSync(out('sample.csv'))).toBe(false);
   });
 
   it('refuses with no data files when the hot horizon changes during the run', async () => {
-    const { t } = scripted(happy(0, horizon(29)));
+    const { t } = scripted(happy({ after: horizon(29) }));
     const r = await runExtract(OPTS, io(t));
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.message).toMatch(/hot horizon changed/);
@@ -249,18 +313,19 @@ describe('the extract run', () => {
     expect(fs.existsSync(out('manifest.json'))).toBe(false);
   });
 
-  it('refuses before the count when the window plus its bar warm-up is older than the horizon', async () => {
+  it('refuses before the count when the window plus its bar warm-up is older than the horizon; the horizon read is already on disk', async () => {
     const { t } = scripted(happy());
-    const client = new DtSqlClient(t);
-    const r = await runExtract(OPTS, io(t, { client, nowMs: () => Date.parse('2026-12-10T00:00:00Z') + 30 * DAY - BAR_WARMUP_MS + 60_000 }));
+    const x = io(t, { nowMs: () => Date.parse('2026-12-10T00:00:00Z') + 30 * DAY - BAR_WARMUP_MS + 60_000 });
+    const r = await runExtract(OPTS, x);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.message).toMatch(/older than the hot horizon/);
-    expect(client.callsUsed).toBe(1);
+    expect(x.client.callsUsed).toBe(1);
+    expect(fs.existsSync(out('calls/horizon-before.csv'))).toBe(true);
   });
 
   it('refuses after the count when the predicted draw is over the sample bound, keeping the prediction', async () => {
-    const big: Array<[string, string, number]> = [['fired', 'vts', SAMPLE_MAX_ROWS + 1]];
-    const { t } = scripted([horizon(), PARTS, counts(big)]);
+    const big: Cells = [['fired', 'vts', SAMPLE_MAX_ROWS + 1]];
+    const { t } = scripted([horizon(), PARTS, ...countCalls(big)]);
     const r = await runExtract({ ...OPTS, spec: { ...OPTS.spec, perCellTarget: SAMPLE_MAX_ROWS + 1 } }, io(t));
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.message).toMatch(/over the 5000-row sample bound/);
@@ -277,7 +342,7 @@ describe('the extract run', () => {
   it('refuses when the bar read is over the computed ceiling with no stated bound', async () => {
     const many = csv(['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume'], Array.from({ length: 2 * 13 * 96 + 1 }, (_, i) => ['AAPLx', i, 1, 1, 1, 1, 1]));
     const h = happy();
-    h[4] = many;
+    h[IX.bars] = many;
     const { t } = scripted(h);
     const r = await runExtract(OPTS, io(t));
     expect(r.ok).toBe(false);
@@ -286,25 +351,25 @@ describe('the extract run', () => {
 
   it('a stated bar bound above the computed ceiling refuses before the bar read: it may tighten, never loosen', async () => {
     const { t } = scripted(happy());
-    const client = new DtSqlClient(t);
-    const r = await runExtract({ ...OPTS, maxBarRows: 2 * 13 * 96 + 1 }, io(t, { client }));
+    const x = io(t);
+    const r = await runExtract({ ...OPTS, maxBarRows: 2 * 13 * 96 + 1 }, x);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.message).toMatch(/stated bar bound 2497 is above the computed ceiling 2496/);
-    expect(client.callsUsed).toBe(4);
+    expect(x.client.callsUsed).toBe(22);
   });
 
   it('a restart gap shorter than one 15-minute bar refuses before any call', async () => {
     const { t } = scripted(happy());
-    const client = new DtSqlClient(t);
-    const r = await runExtract({ ...OPTS, restartGapMs: RESTART_GAP_MIN_MS - 1 }, io(t, { client }));
+    const x = io(t);
+    const r = await runExtract({ ...OPTS, restartGapMs: RESTART_GAP_MIN_MS - 1 }, x);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.message).toMatch(/at least one 15-minute bar \(900000\)/);
-    expect(client.callsUsed).toBe(0);
+    expect(x.client.callsUsed).toBe(0);
   });
 
-  it('a window start off the bar grid moves forward to the next boundary (a 06:00Z deploy gives 06:15:00Z)', async () => {
+  it('a window start off the bar grid moves forward to the next boundary (a 06:03:41Z deploy gives 06:30:00Z)', async () => {
     const off = `cafe123 HEAD@{2026-12-15 06:03:41 +0000}: reset: moving to cafe123000000000000000000000000000000000\n${REFLOG}`;
-    const { t } = scripted(happy(0, horizon(), PARTS, ['2026-12-15T06:30:00Z', WIN[1]]));
+    const { t } = scripted(happy({ win: ['2026-12-15T06:30:00Z', WIN[1]] }));
     const r = await runExtract(OPTS, io(t, { readReflog: async () => off }));
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.manifest.window).toMatchObject({ fromIso: '2026-12-15T06:30:00Z', afterGapIso: '2026-12-15T06:18:41.000Z' });
@@ -313,35 +378,13 @@ describe('the extract run', () => {
   });
 
   it('a partition gap inside the window plus its warm-up refuses before the count; an empty covered partition would pass', async () => {
-    const { t } = scripted(happy(0, horizon(), partitions('2026-12-05', '2026-12-21', ['pair_scan_archive:2026-12-12'])));
-    const client = new DtSqlClient(t);
-    const r = await runExtract(OPTS, io(t, { client }));
+    const { t } = scripted(happy({ parts: partitions('2026-12-05', '2026-12-21', ['pair_scan_archive:2026-12-12']) }));
+    const x = io(t);
+    const r = await runExtract(OPTS, x);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.message).toMatch(/pair_scan_archive: no partition covers 2026-12-12T00:00:00.000Z/);
-    expect(client.callsUsed).toBe(2);
-    const g = partitionGap([], PARTITIONED_TABLES, 0, 1);
-    expect(g).toMatch(/signal_eval_archive: no partition covers.*0 range partitions read/);
-  });
-
-  it('a second BUSY spends the ninth call: the run ends with a named budget refusal, no data files, exit-1 shape', async () => {
-    const results = happy();
-    let i = 0;
-    let busy = 0;
-    const t: DtSqlTransport = {
-      async run(args) {
-        if (args[0] === '--status') return OK_STATUS;
-        const at = i++;
-        if ((at === 3 || at === 5) && busy < 2) { busy++; i--; return { code: 5, stdout: '', stderr: 'dt-sql: BUSY — another read holds the lock' }; }
-        return { code: 0, stdout: results[at], stderr: '' };
-      },
-      async sleep() { /* none */ },
-    };
-    const r = await runExtract(OPTS, io(t));
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toMatch(/CALL BUDGET SPENT — no extract; rerun whole into a new directory/);
-    expect(fs.existsSync(out('REFUSED.txt'))).toBe(true);
-    expect(fs.existsSync(out('sample.csv'))).toBe(false);
-    expect(fs.existsSync(out('manifest.json'))).toBe(false);
+    expect(x.client.callsUsed).toBe(2);
+    expect(partitionGap([], PARTITIONED_TABLES, 0, 1)).toMatch(/signal_eval_archive: no partition covers.*0 range partitions read/);
   });
 
   it('never writes into a non-empty directory, and never reads a window that ends after the run started', async () => {
@@ -351,14 +394,13 @@ describe('the extract run', () => {
     const r = await runExtract(OPTS, io(a.t));
     expect(r.ok).toBe(false);
     expect(fs.readdirSync(path.join(dir, 'out'))).toEqual(['keep.txt']);
-
-    fs.rmSync(path.join(dir, 'out'), { recursive: true });
+    fresh();
     const b = scripted(happy());
-    const client = new DtSqlClient(b.t);
-    const r2 = await runExtract(OPTS, io(b.t, { client, nowMs: () => Date.parse('2026-12-19T00:00:00Z') }));
+    const x = io(b.t, { nowMs: () => Date.parse('2026-12-19T00:00:00Z') });
+    const r2 = await runExtract(OPTS, x);
     expect(r2.ok).toBe(false);
     if (!r2.ok) expect(r2.message).toMatch(/not yet fixed/);
-    expect(client.callsUsed).toBe(0);
+    expect(x.client.callsUsed).toBe(0);
   });
 
   it('an ssh transport failure says the call state is unknown and to check the lock, never to unlock', async () => {
@@ -372,31 +414,144 @@ describe('the extract run', () => {
   });
 });
 
-describe('Step 9 r3 — reading a sliced call back', () => {
-  const S2 = daySlices('2026-12-10T00:00:00Z', '2026-12-12T00:00:00Z');
-  const t2 = sliceTimeoutSeconds(2);
+describe('Step 9 r4 — the budget, the fit bar and the pool check', () => {
+  // MUTATION: drop the retry allowance from the pre-flight sum and the first case starts a run it cannot finish.
+  it('the budget must cover every planned call plus the retry allowance before the first call', async () => {
+    for (const [max, allowance, ok] of [[36, 2, false], [37, 2, true], [35, 0, true], [34, 0, false]] as const) {
+      fresh();
+      const { t } = scripted(happy());
+      const x = io(t, { client: new DtSqlClient(t, { ...LIMITS, maxQueryCalls: max }) });
+      const r = await runExtract({ ...OPTS, retryAllowance: allowance }, x);
+      expect(r.ok, `${max}/${allowance}`).toBe(ok);
+      if (!ok) {
+        if (!r.ok) expect(r.message).toMatch(new RegExp(`needs 35 dt-sql calls plus a retry allowance of ${allowance}, over the stated budget of ${max}`));
+        expect(x.client.callsUsed).toBe(0);
+      }
+    }
+    // The registered window, Dec 12 to Dec 23, is eleven slices: 5 + 3 × 11 = 38 calls, 40 with the default allowance.
+    expect(5 + 3 * slicesOf('2026-12-12T00:00:00Z', '2026-12-23T00:00:00Z', 24).length + RETRY_ALLOWANCE_DEFAULT).toBe(40);
+  });
+
+  it('two BUSY retries fit the allowance; a third spends the budget and the run ends with a named refusal and no data files', async () => {
+    const run = async (busyCount: number) => {
+      fresh();
+      const results = happy();
+      let i = 0;
+      let busy = 0;
+      const t: DtSqlTransport = {
+        async run(args) {
+          if (args[0] === '--status') return OK_STATUS;
+          const at = i++;
+          if ((at === 3 || at === 15 || at === 25) && busy < busyCount) { busy++; i--; return { code: 5, stdout: '', stderr: 'dt-sql: BUSY — another read holds the lock' }; }
+          return { code: 0, stdout: results[at], stderr: '' };
+        },
+        async sleep() { /* none */ },
+      };
+      return runExtract(OPTS, io(t));
+    };
+    expect((await run(2)).ok).toBe(true);
+    const r = await run(3);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/CALL BUDGET SPENT — no extract; rerun whole into a new directory/);
+    expect(fs.existsSync(out('REFUSED.txt'))).toBe(true);
+    expect(fs.existsSync(out('sample.csv'))).toBe(false);
+  });
+
+  // MUTATION: hold the coverage call to the 120 s statement bar (80 s) and the 55 s case passes.
+  it('the fit bar is two thirds of each call\'s own statement limit; a heavy call over it ends the run with its raw output kept', async () => {
+    expect(fitBarMs(120)).toBe(80_000);
+    expect(fitBarMs(75)).toBe(50_000);
+    expect(PASS_FIT_BAR_MS).toEqual({ count: 80_000, sample: 80_000, coverage: 50_000 });
+    const timed = async (slow: (sql: string) => number) => {
+      fresh();
+      let clock = NOW;
+      const { t } = scripted(happy());
+      const tt: DtSqlTransport = { run: async (a, i) => { const r = await t.run(a, i); if (a[0] === '--csv') clock += slow(i ?? ''); return r; }, sleep: t.sleep };
+      const x = io(tt, { client: new DtSqlClient(tt, LIMITS, () => clock) });
+      return { r: await runExtract(OPTS, x), x };
+    };
+    const heavy = (sql: string) => sql.includes('dedup AS') || sql.includes('AS key_n');
+    // Light calls (horizon, partitions, bars, settings) are not held to it: 90 s each passes.
+    const light = await timed((sql) => (heavy(sql) ? 1_000 : 90_000));
+    expect(light.r.ok).toBe(true);
+    const a = await timed((sql) => (sql.includes("'2026-12-13T00:00:00Z'::text AS slice_from, count(*) AS key_n") ? 55_000 : 1_000));
+    expect(a.r.ok).toBe(false);
+    if (!a.r.ok) expect(a.r.message).toMatch(/coverage 2026-12-13T00:00:00Z took 55000 ms .* over its 50000 ms fit bar/);
+    expect(fs.existsSync(out('calls/coverage-2026-12-13T000000Z.csv'))).toBe(true);
+    expect(fs.existsSync(out('calls/coverage-2026-12-14T000000Z.csv'))).toBe(false);
+    const b = await timed((sql) => (sql.includes('dedup AS') && !sql.includes('ranked AS') && sql.includes("p.captured_at >= '2026-12-11T00:00:00Z'") ? 81_000 : 1_000));
+    expect(b.r.ok).toBe(false);
+    if (!b.r.ok) expect(b.r.message).toMatch(/cell-count 2026-12-11T00:00:00Z took 81000 ms .* over its 80000 ms fit bar/);
+    expect(b.x.client.callsUsed).toBe(4);
+  });
+
+  it('pool alert activity on staging stops the run before the next call; the pool check reads the GOOD shape only', async () => {
+    const { t } = scripted(happy());
+    let n = 0;
+    const x = io(t, { poolCheck: async () => (++n === 4 ? 'db-pool-wait:main at 2026-12-23T12:00:05Z' : null) });
+    const r = await runExtract(OPTS, x);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/database-pool alert activity .* stopping before cell-count 2026-12-11T00:00:00Z: db-pool-wait:main/);
+    expect(x.client.callsUsed).toBe(3);
+    expect(readPoolCheck('POOL-FAMILY 12\nCLEAR\n')).toBeNull();
+    expect(readPoolCheck('POOL-FAMILY 12\nSTOP: db-pool-wait:main at x\n')).toBe('db-pool-wait:main at x');
+    expect(readPoolCheck('POOL-FAMILY 0\nCLEAR\n')).toMatch(/cannot be shown able to see one/);
+    expect(readPoolCheck('')).toMatch(/no family count/);
+    expect(readPoolCheck('POOL-FAMILY 3\nCLEAR\nextra\n')).toMatch(/unexpected shape/);
+  });
+
+  it('a sample call that reaches its LIMIT refuses: the result may be cut', async () => {
+    const h = happy();
+    const filler = Array.from({ length: SAMPLE_ROW_LIMIT }, () => SAMPLE_HEADER.map(() => ''));
+    h[IX.sample] = head(120) + csv(SAMPLE_HEADER, filler);
+    const { t } = scripted(h);
+    const r = await runExtract(OPTS, io(t));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(new RegExp(`returned ${SAMPLE_ROW_LIMIT} rows, the statement's LIMIT`));
+    expect(SAMPLE_ROW_LIMIT).toBe(SAMPLE_MAX_ROWS + 2 * MAX_MARKERS_PER_SLICE + 1);
+  });
+});
+
+describe('Step 9 r4 — reading a call back', () => {
+  const S2 = slicesOf('2026-12-10T00:00:00Z', '2026-12-12T00:00:00Z', 24);
 
   // MUTATION: stop skipping the blank record and the blank-line form fails.
   it('blocks split on the expected headers whether the PostgreSQL client prints a header, nothing, or a blank line for an empty result', () => {
-    const withHeader = `statement_timeout\n${t2}s\nslice_from,arm,lane,dedup_n\nslice_from,arm,lane,dedup_n\n2026-12-11T00:00:00Z,*,*,0\n`;
-    const noHeader = `statement_timeout\n${t2}s\nslice_from,arm,lane,dedup_n\n2026-12-11T00:00:00Z,*,*,0\n`;
-    const blankLines = `statement_timeout\n${t2}s\n\nslice_from,arm,lane,dedup_n\n2026-12-10T00:00:00Z,*,*,0\n\nslice_from,arm,lane,dedup_n\n2026-12-11T00:00:00Z,*,*,0\n`;
+    const withHeader = 'statement_timeout\n2min\nslice_from,arm,lane,dedup_n\nslice_from,arm,lane,dedup_n\n2026-12-11T00:00:00Z,*,*,0\n';
+    const noHeader = 'statement_timeout\n2min\nslice_from,arm,lane,dedup_n\n2026-12-11T00:00:00Z,*,*,0\n';
+    const blankLines = 'statement_timeout\n2min\n\nslice_from,arm,lane,dedup_n\n2026-12-10T00:00:00Z,*,*,0\n\nslice_from,arm,lane,dedup_n\n2026-12-11T00:00:00Z,*,*,0\n';
     expect(csvBlocks(withHeader, [['statement_timeout'], COUNT_HEADER]).map((b) => b.rows.length)).toEqual([1, 0, 1]);
     expect(csvBlocks(noHeader, [['statement_timeout'], COUNT_HEADER]).map((b) => b.rows.length)).toEqual([1, 1]);
     expect(csvBlocks(blankLines, [['statement_timeout'], COUNT_HEADER]).map((b) => b.rows.length)).toEqual([1, 1, 1]);
     expect(() => csvBlocks('x,y\n1,2\n', [COUNT_HEADER])).toThrow(/before any expected header/);
-    // The raw text survives a quoted field that holds a comma, a quote and a newline.
     expect(csvRecords('a,"b,""c""\nd"\n').map((r) => r.raw)).toEqual(['a,"b,""c""\nd"']);
-    // parseCsv is unchanged in behaviour: header row, NULL for an unquoted empty field, a quoted empty is ''.
     expect(parseCsv('a,b\n,""\n')).toEqual([{ a: null, b: '' }]);
   });
 
-  it('a call that did not set its limit, or set another, refuses', () => {
-    expect(() => readSlicedCall('cell-count', 'slice_from,arm,lane,dedup_n\n2026-12-10T00:00:00Z,*,*,0\n', COUNT_HEADER, t2)).toThrow(/did not start with its statement-timeout row/);
-    expect(t2).toBe(60);
-    expect(() => readSlicedCall('cell-count', 'statement_timeout\n21s\n', COUNT_HEADER, t2)).toThrow(/read back as \["21s"\], expected 60s/);
-    expect(() => readSlicedCall('cell-count', `statement_timeout\n${t2}s\nstatement_timeout\n${t2}s\n`, COUNT_HEADER, t2)).toThrow(/second statement-timeout block/);
-    expect(() => readSlicedCall('cell-count', `statement_timeout\n${t2 + 1}s\n`, COUNT_HEADER, t2)).toThrow(/expected/);
+  // MUTATION: compare the read-back as the string `${t}s` and the first (real, measured) form refuses.
+  it('each call reads back its own limit as a duration; no limit, another limit, or an extra block refuses', () => {
+    const body = 'slice_from,arm,lane,dedup_n\n2026-12-10T00:00:00Z,*,*,0\n';
+    expect(readCall('c', `statement_timeout\n2min\n${body}`, [COUNT_HEADER], 120)[0].rows).toHaveLength(1);
+    expect(readCall('c', `statement_timeout\n120s\n${body}`, [COUNT_HEADER], 120)[0].rows).toHaveLength(1);
+    expect(() => readCall('c', body, [COUNT_HEADER], 120)).toThrow(/did not start with its statement-timeout row/);
+    expect(() => readCall('c', `statement_timeout\n1min\n${body}`, [COUNT_HEADER], 120)).toThrow(/read back as "1min", expected 120s/);
+    expect(() => readCall('c', `statement_timeout\n2min\nstatement_timeout\n2min\n${body}`, [COUNT_HEADER], 120)).toThrow(/printed no slice_from,arm,lane,dedup_n block|should not have printed/);
+    expect(() => readCall('c', `statement_timeout\n2min\n${body}${body}`, [COUNT_HEADER], 120)).toThrow(/should not have printed/);
+    expect(() => readCall('c', 'statement_timeout\n2min\n', [COUNT_HEADER], 120)).toThrow(/printed no slice_from,arm,lane,dedup_n block/);
+    expect(readCall('c', 'statement_timeout\n2min\n', [COUNT_HEADER], 120, new Set([0]))[0].rows).toEqual([]);
+    const cov = 'statement_timeout\n75s\nslice_from,arm,lane,base_n,covered_n\n2026-12-10T00:00:00Z,*,*,0,0\nslice_from,key_n,matched_n,latest_orphan_n\n2026-12-10T00:00:00Z,4,4,0\n';
+    expect(readCall('v', cov, [COVERAGE_HEADER, ORPHAN_HEADER], 75).map((b) => b.rows.length)).toEqual([1, 1]);
+    const swapped = 'statement_timeout\n75s\nslice_from,key_n,matched_n,latest_orphan_n\n2026-12-10T00:00:00Z,4,4,0\nslice_from,arm,lane,base_n,covered_n\n2026-12-10T00:00:00Z,*,*,0,0\n';
+    expect(() => readCall('v', swapped, [COVERAGE_HEADER, ORPHAN_HEADER], 75)).toThrow();
+  });
+
+  it('end to end: a read-back that is not the limit the call set refuses the run', async () => {
+    const h = happy();
+    h[IX.count + 3] = h[IX.count + 3].replace('statement_timeout\n2min\n', 'statement_timeout\n1min\n');
+    const { t } = scripted(h);
+    const r = await runExtract(OPTS, io(t));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/cell-count 2026-12-13T00:00:00Z: the statement timeout read back as "1min", expected 120s/);
   });
 
   // MUTATION: drop the total-row check and the first two refusals pass silently.
@@ -413,12 +568,75 @@ describe('Step 9 r3 — reading a sliced call back', () => {
     expect(() => sumSliceCoverage(cov([[S2[0].fromIso, 'fired', 'vts', '10', '9'], [S2[0].fromIso, '*', '*', '10', '8'], [S2[1].fromIso, '*', '*', '0', '0']]), S2)).toThrow(/its total is 10\/8/);
   });
 
-  it('a sample row whose slice size differs from the count, or that sits in a cell the count gave no rows that day, is a disagreement', () => {
-    const cells = [{ sliceFromIso: S2[0].fromIso, arm: 'fired', lane: 'vts', n: 5 }];
-    expect(checkSampleSlices([{ slice_from: S2[0].fromIso, slice_n: '5', arm: 'fired', lane: 'vts', archive_id: '1' }], S2, cells)).toBeNull();
-    expect(checkSampleSlices([{ slice_from: S2[0].fromIso, slice_n: '6', arm: 'fired', lane: 'vts', archive_id: '1' }], S2, cells)).toMatch(/carries slice_n 6; the count reported 5/);
-    expect(checkSampleSlices([{ slice_from: S2[1].fromIso, slice_n: '1', arm: 'fired', lane: 'vts', archive_id: '2' }], S2, cells)).toMatch(/where the count reported no rows/);
-    expect(checkSampleSlices([{ slice_from: '2026-12-25T00:00:00Z', slice_n: '1', arm: 'fired', lane: 'vts', archive_id: '3' }], S2, cells)).toMatch(/not a slice/);
+  // MUTATION: treat markers as rows in checkSampleSlices and every case below but the first changes.
+  it('the markers check every counted (slice × cell), including one whose stride kept nothing that day', () => {
+    const cells = [{ sliceFromIso: S2[0].fromIso, arm: 'fired', lane: 'vts', n: 5 }, { sliceFromIso: S2[1].fromIso, arm: 'fired', lane: 'vts', n: 2 }];
+    const mk = (s: string, sn: string, cn = '7') => ({ row_kind: 'cell', slice_from: s, slice_n: sn, arm: 'fired', lane: 'vts', cell_n: cn, archive_id: null });
+    const row = (s: string, sn: string, id: string) => ({ row_kind: 'row', slice_from: s, slice_n: sn, arm: 'fired', lane: 'vts', cell_n: '7', archive_id: id });
+    // Slice 2 kept no row: only its marker vouches for it.
+    const good = [row(S2[0].fromIso, '5', '1'), mk(S2[0].fromIso, '5'), mk(S2[1].fromIso, '2')];
+    expect(checkSampleSlices(good, S2, cells)).toBeNull();
+    expect(checkSampleSlices([row(S2[0].fromIso, '5', '1'), mk(S2[0].fromIso, '5')], S2, cells)).toMatch(/2 rows for fired\/vts on 2026-12-11T00:00:00Z; the sample found the cell absent/);
+    expect(checkSampleSlices([...good, mk(S2[1].fromIso, '2')], S2, cells)).toMatch(/two markers for fired\/vts on 2026-12-11/);
+    expect(checkSampleSlices([...good, { ...mk(S2[1].fromIso, '1'), lane: 'paper' }], S2, cells)).toMatch(/found cell fired\/paper on 2026-12-11T00:00:00Z \(1 rows\), where the count reported none/);
+    expect(checkSampleSlices([row(S2[0].fromIso, '5', '1'), mk(S2[0].fromIso, '5'), mk(S2[1].fromIso, '3')], S2, cells)).toMatch(/marker for fired\/vts on 2026-12-11T00:00:00Z carries slice_n 3; the count reported 2/);
+    expect(checkSampleSlices([row(S2[0].fromIso, '5', '1'), mk(S2[0].fromIso, '5'), mk(S2[1].fromIso, '2', '8')], S2, cells)).toMatch(/carries cell_n 8; the count reported 7/);
+    expect(checkSampleSlices([row(S2[0].fromIso, '6', '1'), mk(S2[0].fromIso, '5'), mk(S2[1].fromIso, '2')], S2, cells)).toMatch(/sample row 1 carries slice_n 6; the count reported 5/);
+    expect(checkSampleSlices([{ ...row(S2[0].fromIso, '5', '1'), row_kind: 'other' }, mk(S2[0].fromIso, '5'), mk(S2[1].fromIso, '2')], S2, cells)).toMatch(/row_kind "other"/);
+    expect(checkSampleSlices([{ ...row(S2[0].fromIso, '5', '1'), slice_from: '2026-12-25T00:00:00Z' }], S2, cells)).toMatch(/not a slice/);
+  });
+
+  it('end to end: a vacuous slice whose marker is missing refuses the run (no_fire keeps nothing after its 40th row)', async () => {
+    // The fixture really is vacuous there: the Dec 19 slice holds no kept no_fire row, only its marker.
+    expect(sampleSlices(CELLS, 40)[9].filter((r) => r[COL('row_kind')] === 'row' && r[COL('arm')] === 'no_fire')).toHaveLength(0);
+    const h = happy({ mutateSample: (ss) => { ss[9] = ss[9].filter((r) => !(r[COL('row_kind')] === 'cell' && r[COL('arm')] === 'no_fire')); } });
+    const { t } = scripted(h);
+    const r = await runExtract(OPTS, io(t));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/population moved.*5 rows for no_fire\/vts on 2026-12-19T00:00:00Z; the sample found the cell absent/);
+    expect(fs.existsSync(out('sample.csv'))).toBe(false);
+  });
+
+  it('end to end: a slice with no rows at all prints no sample block and passes; a slice with rows that prints none refuses', async () => {
+    const thin: Cells = [['fired', 'vts', 3], ['no_fire', 'vts', 3]];
+    const { t } = scripted(happy({ cells: thin }));
+    const r = await runExtract(OPTS, io(t));
+    expect(r.ok).toBe(true);
+    fresh();
+    const h = happy({ cells: thin });
+    h[IX.sample] = head(120);
+    const b = scripted(h);
+    const r2 = await runExtract(OPTS, io(b.t));
+    expect(r2.ok).toBe(false);
+    if (!r2.ok) expect(r2.message).toMatch(/sample 2026-12-10T00:00:00Z: statement 2 printed no row_kind/);
+  });
+
+  // MUTATION: drop the matched + orphan = total check and the first refusal passes.
+  it('the orphan count carries its control in the same statement: matched + orphan = total, and a join that matches nothing refuses', () => {
+    const r = (s: string, k: string, m: string, o: string) => ({ slice_from: s, key_n: k, matched_n: m, latest_orphan_n: o });
+    expect(parseOrphans([r(S2[0].fromIso, '10', '9', '1'), r(S2[1].fromIso, '0', '0', '0')], S2)).toMatchObject({ keyN: 10, matchedN: 9, orphanN: 1 });
+    expect(() => parseOrphans([r(S2[0].fromIso, '10', '9', '0'), r(S2[1].fromIso, '0', '0', '0')], S2)).toThrow(/matched 9 \+ orphan 0 ≠ total 10/);
+    expect(() => parseOrphans([r(S2[0].fromIso, '10', '0', '10'), r(S2[1].fromIso, '0', '0', '0')], S2)).toThrow(/matched none of its 10 keys/);
+    expect(() => parseOrphans([r(S2[0].fromIso, '1', '1', '0')], S2)).toThrow(/2026-12-11T00:00:00Z returned no row/);
+    expect(() => parseOrphans([r(S2[0].fromIso, '1', '1', '0'), r(S2[0].fromIso, '1', '1', '0')], S2)).toThrow(/two rows/);
+  });
+
+  it('end to end: an orphan is reported in the manifest, never assumed zero', async () => {
+    const h = happy();
+    coverageCalls(WIN, (i) => (i === 4 ? [10, 7, 3] : [10, 10, 0])).forEach((c, i) => { h[IX.coverage + i] = c; });
+    const { t } = scripted(h);
+    const r = await runExtract(OPTS, io(t));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.manifest.orphans).toMatchObject({ keyN: 100, matchedN: 97, orphanN: 3 });
+  });
+
+  it('end to end: a slice-size disagreement refuses the run with no sample file written', async () => {
+    const h = happy({ mutateSample: (ss) => { const row = ss[0].find((x) => x[COL('row_kind')] === 'row' && x[COL('arm')] === 'fired')!; row[COL('slice_n')] = 13; } });
+    const { t } = scripted(h);
+    const r = await runExtract(OPTS, io(t));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/population moved.*carries slice_n 13; the count reported 12 for fired\/vts on 2026-12-10T00:00:00Z/);
+    expect(fs.existsSync(out('sample.csv'))).toBe(false);
   });
 
   // MUTATION: return the records in call order and the first expectation fails.
@@ -430,35 +648,98 @@ describe('Step 9 r3 — reading a sliced call back', () => {
     const rows = [{ arm: 'fired', lane: 'vts' }, { arm: 'no_fire', lane: 'vts' }, { arm: 'fired', lane: 'vts' }, { arm: 'no_fire', lane: 'vts' }];
     expect(orderSampleRecords(['h'], recs, rows)).toBe('h\nd1-fired-vts-a\nd2-fired-vts-b\nd1-no_fire-vts-a\nd2-no_fire-vts-b\n');
   });
+});
 
-  it('end to end: a slice-size disagreement refuses the run with no sample file written', async () => {
-    const h = happy();
-    const bad = h[3].split('\n');
-    const at = bad.findIndex((l) => l.startsWith('2026-12-10T00:00:00Z,12,fired,vts'));
-    expect(at).toBeGreaterThan(0);
-    bad[at] = `2026-12-10T00:00:00Z,13,${bad[at].slice('2026-12-10T00:00:00Z,12,'.length)}`;
-    h[3] = bad.join('\n');
-    const { t } = scripted(h);
-    const r = await runExtract(OPTS, io(t));
+describe('Step 9 r4 — pausing at a slot end and continuing in the next (Langston condition 1)', () => {
+  /** A run that pauses when the clock (10 s per call) leaves less than the headroom before stop-by: after six calls. */
+  async function pausedRun() {
+    let clock = NOW;
+    const results = happy();
+    const { t } = scripted(results, {}, () => { clock += 10_000; });
+    const x = io(t, { nowMs: () => clock });
+    const r = await runExtract({ ...OPTS, stopByMs: NOW + STOP_BY_HEADROOM_MS + 55_000 }, x);
+    return { r, x, results };
+  }
+
+  it('the run pauses before a call that might not finish by stop-by, with every completed call on disk', async () => {
+    const { r, x } = await pausedRun();
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toMatch(/population moved.*carries slice_n 13; the count reported 12 for fired\/vts on 2026-12-10T00:00:00Z/);
-    expect(fs.existsSync(out('sample.csv'))).toBe(false);
+    if (!r.ok) { expect(r.paused).toBe(true); expect(r.message).toMatch(/PAUSED before count:2026-12-14T00:00:00Z/); }
+    expect(x.client.callsUsed).toBe(6);
+    expect(JSON.parse(fs.readFileSync(out('PAUSED.json'), 'utf8'))).toMatchObject({ nextKey: 'count:2026-12-14T00:00:00Z', completed: 6 });
+    expect(fs.existsSync(out('calls/count-2026-12-13T000000Z.csv'))).toBe(true);
+    expect(fs.existsSync(out('REFUSED.txt'))).toBe(false);
+    expect(JSON.parse(fs.readFileSync(out('run.json'), 'utf8')).invocations).toMatchObject([{ n: 1, endedAs: 'paused' }]);
   });
 
-  it('end to end: the files written are single-header, the sample in whole-window order, the manifest carrying the slices', async () => {
-    const { t } = scripted(happy());
-    const r = await runExtract(OPTS, io(t));
+  it('a continuation re-reads the horizon, finishes the remaining calls, and produces the same sample as one uninterrupted run', async () => {
+    const { results } = await pausedRun();
+    const c = scripted([horizon(), ...results.slice(6)]);
+    const x = io(c.t);
+    const r = await runExtract({ ...OPTS, continueRun: true }, x);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    const sampleRows = parseCsv(fs.readFileSync(out('sample.csv'), 'utf8'));
-    expect(sampleRows).toHaveLength(80);
-    expect(sampleRows.map((x) => `${x.arm}/${x.lane}`)).toEqual([...Array(40).fill('fired/vts'), ...Array(40).fill('no_fire/vts')]);
-    const firedRk = sampleRows.filter((x) => x.arm === 'fired').map((x) => Number(x.rk));
-    expect(firedRk).toEqual([...firedRk].sort((a, b) => a - b));
-    expect(fs.readFileSync(out('counts.csv'), 'utf8').match(/^slice_from,arm,lane,dedup_n$/gm)).toHaveLength(1);
-    expect(r.manifest.counts).toEqual([{ arm: 'fired', lane: 'vts', n: 120 }, { arm: 'no_fire', lane: 'vts', n: 50 }]);
-    expect(r.manifest.coverage).toEqual([{ arm: 'fired', lane: 'vts', base_n: 120, covered_n: 110 }]);
-    expect(r.manifest.slices).toMatchObject({ count: 10, statementTimeoutSeconds: 24 });
+    expect(x.client.callsUsed).toBe(30);
+    expect(labels(x.client)[0]).toBe('slot-horizon');
+    expect((r.manifest.invocations as Array<{ endedAs: string }>).map((i) => i.endedAs)).toEqual(['paused', 'finished']);
+    expect((r.manifest.calls as { completed: unknown[] }).completed).toHaveLength(35);
+    expect(fs.existsSync(out('calls/paused-1.json'))).toBe(true);
+    expect(fs.existsSync(out('calls/slot-horizon-2.csv'))).toBe(true);
+    const whole = scripted(happy());
+    const w = await runExtract(OPTS, io(whole.t, {}, 'whole'));
+    expect(w.ok).toBe(true);
+    expect(fs.readFileSync(out('sample.csv'), 'utf8')).toBe(fs.readFileSync(out('sample.csv', 'whole'), 'utf8'));
+  });
+
+  it('a continuation whose stamps differ refuses, naming what moved', async () => {
+    await pausedRun();
+    const x = io(scripted([]).t);
+    const r = await runExtract({ ...OPTS, continueRun: true, spec: { ...OPTS.spec, perCellTarget: 41 } }, x);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/does not match the paused run on perCellTarget/);
+    expect(x.client.callsUsed).toBe(0);
+  });
+
+  it('a continuation across a deploy inside the window refuses: the build boundary moved', async () => {
+    await pausedRun();
+    const later = `beef456 HEAD@{2026-12-15 06:00:00 +0000}: reset: moving to beef456000000000000000000000000000000000\n${REFLOG}`;
+    const x = io(scripted([]).t, { readReflog: async () => later });
+    const r = await runExtract({ ...OPTS, continueRun: true }, x);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/does not match the paused run on buildSha, window/);
+    expect(x.client.callsUsed).toBe(0);
+  });
+
+  // MUTATION: skip the slot horizon read and this continuation finishes on a horizon that moved.
+  it('a continuation whose slot-start horizon differs from the first reading refuses', async () => {
+    const { results } = await pausedRun();
+    const x = io(scripted([horizon(29), ...results.slice(6)]).t);
+    const r = await runExtract({ ...OPTS, continueRun: true }, x);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/at the start of invocation 2: .*hot horizon changed/);
+    expect(x.client.callsUsed).toBe(1);
+  });
+
+  it('a continuation refuses a changed completed file, then a refused run, then a directory with no run', async () => {
+    await pausedRun();
+    fs.appendFileSync(out('calls/count-2026-12-11T000000Z.csv'), 'x');
+    const a = await runExtract({ ...OPTS, continueRun: true }, io(scripted([]).t));
+    expect(a.ok).toBe(false);
+    if (!a.ok) expect(a.message).toMatch(/count-2026-12-11T000000Z.csv, recorded as completed, is missing or changed on disk/);
+    const b = await runExtract({ ...OPTS, continueRun: true }, io(scripted([]).t));
+    expect(b.ok).toBe(false);
+    if (!b.ok) expect(b.message).toMatch(/a refused run is rerun whole into a new directory/);
+    const c = await runExtract({ ...OPTS, continueRun: true }, io(scripted([]).t, {}, 'never'));
+    expect(c.ok).toBe(false);
+    if (!c.ok) expect(c.message).toMatch(/holds no run.json/);
+  });
+
+  it('a stop-by that leaves no room before the first two reads refuses rather than pausing', async () => {
+    const x = io(scripted(happy()).t);
+    const r = await runExtract({ ...OPTS, stopByMs: NOW + STOP_BY_HEADROOM_MS - 1 }, x);
+    expect(r.ok).toBe(false);
+    if (!r.ok) { expect(r.paused).not.toBe(true); expect(r.message).toMatch(/a run pauses only after its first two reads are recorded/); }
+    expect(x.client.callsUsed).toBe(0);
   });
 });
 
@@ -474,9 +755,9 @@ describe('the bar ceiling and the partition bound', () => {
       .toEqual({ fromMs: Date.parse('2026-12-04T00:00:00Z'), toMs: Date.parse('2026-12-05T00:00:00Z') });
     expect(parsePartitionBound('DEFAULT')).toBe('default');
     // Postgres prints the open ends as bare keywords; they parse as unbounded, not as a refusal (gate 2 call-out).
-    expect(parsePartitionBound('FOR VALUES FROM (MINVALUE) TO (\'2026-12-05 00:00:00+00\')'))
+    expect(parsePartitionBound("FOR VALUES FROM (MINVALUE) TO ('2026-12-05 00:00:00+00')"))
       .toEqual({ fromMs: Number.NEGATIVE_INFINITY, toMs: Date.parse('2026-12-05T00:00:00Z') });
-    expect(parsePartitionBound('FOR VALUES FROM (\'2026-12-04 00:00:00+00\') TO (MAXVALUE)'))
+    expect(parsePartitionBound("FOR VALUES FROM ('2026-12-04 00:00:00+00') TO (MAXVALUE)"))
       .toEqual({ fromMs: Date.parse('2026-12-04T00:00:00Z'), toMs: Number.POSITIVE_INFINITY });
     expect(partitionGap([{ parent: 'signal_eval_archive', child: 'p_all', bound: 'FOR VALUES FROM (MINVALUE) TO (MAXVALUE)' }],
       ['signal_eval_archive'], Date.parse('2026-12-01T00:00:00Z'), Date.parse('2026-12-02T00:00:00Z'))).toBeNull();

@@ -1067,6 +1067,10 @@
    "reason": "vitest test: its .replace builds test input, not a source mutation"
   },
   {
+   "path": "server/tests/unit/t-w20c-extract.test.ts",
+   "reason": "vitest test: its .replace rewrites a scripted dt-sql result string (a statement-limit read-back), never a source file (row 107 T-W20C-SCALAR-LEG r4); its hand mutations are recorded in the r4 change list"
+  },
+  {
    "path": "scripts/crew-tooling/mutation-anchor-check.mjs",
    "reason": "the anchor checker itself: reads anchors and counts them, never mutates source"
   },

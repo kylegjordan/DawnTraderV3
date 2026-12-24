@@ -3,44 +3,55 @@
  * `dt-sql` only (KD-100: `DtSqlClient` is the one read path; no database client exists here) and writes the extract
  * directory that `replay.w20c.ts` replays:
  *   snapshot.json  every `module_constants` row (P2), in the shape the settings cache holds
- *   sample.csv     the `sampleSql` output, the P6 scan columns included
+ *   sample.csv     the kept `sampleSql` rows, the P6 scan columns included (row_kind, slice_from and slice_n ride along;
+ *                  the replay reads none of them; the per-slice markers are checked and stripped before it is written)
  *   bars.csv       the sampled symbols' stored 15-minute bars from (window start − MAX_BARS bars) to the window end
- *   counts.csv     the per-(day × cell) count at the same bounds (the database-side count the sample is checked against),
- *                  with one '*' total row per day
- *   coverage.csv   the left-join coverage per (day × cell) (inner-join loss against the base denominator), '*' totals too
- * Row 107 r3: the count, sample and coverage calls each run one statement per UTC day (`daySlices`) under a per-statement
- * limit their first statement sets (`sliceTimeoutSeconds`), so a call cannot reach dt-sql's 300 s call limit. Each call's
- * blocks are read back into one single-header file; sample.csv keeps the single-statement order (arm, lane, captured_at,
- * archive_id) and gains two columns, slice_from and slice_n, which the replay does not read.
- *   manifest.json  bounds, the build, both horizon readings with their clocks, the counts, the prediction, the calls,
- *                  sha256 per file, and the clone's HEAD that ran it
- * prediction.json is written BEFORE the sample call: the per-cell draw predicted from the count (P8(c), "stated as a
- * prediction in the manifest before sampling").
+ *   counts.csv     the per-(slice × cell) count at the same bounds (the database-side count the sample is checked
+ *                  against), with one '*' total row per slice
+ *   coverage.csv   the left-join coverage per (slice × cell) (inner-join loss against the base denominator), '*' totals too
+ *   orphans.csv    per slice: latest-provenance keys, matched, orphaned (matched + orphan = total, checked)
+ *   calls/         every call's raw output, made durable before the next call starts, and run.json, the run's record
+ *   manifest.json  bounds, the build, the horizon readings with their clocks, the counts, the prediction, every call with
+ *                  its wall time, sha256 per file, and the clone's HEAD per invocation
+ * prediction.json is written BEFORE the first sample call: the per-cell draw predicted from the count (P8(c)).
  *
- * THE CALLS, eight, strictly one at a time: (1) horizon (2) partition coverage (3) per-cell count (4) sample (5) bars
- * (6) coverage (7) settings snapshot (8) horizon again. The budget (DT_SQL_LIMITS) is the eight plus one, so a single
- * BUSY retry fits; a second ends the run with a named budget refusal and exit 1, never a partial extract. There is no
- * resume: a rerun is a whole fresh run into a new empty directory, count included, because a resumed extract would mix
- * two populations. The run never unlocks and never sends a signal to a running call. The reflog read (P1a) is ssh only
- * and touches no database: it is the staging checkout's own record, where every deploy, a rollback included, is a
- * `reset --hard` line (`scripts/dt-deploy.sh:512`), not the branch history.
+ * Row 107 r4 — ONE SLICE PER CALL (Langston PROCEED `1585547096637833240`; Infra's limits `1585545056566247519` and
+ * amendment `1585548960649715735`). THE CALLS, strictly one at a time, `--gap-ms` apart: (1) horizon (2) partition
+ * coverage (3) one count call per slice (4) one sample call per slice (5) bars (6) one coverage call per slice, the orphan
+ * anti-count its second statement (7) settings snapshot (8) horizon again — 5 + 3 × slices. `--max-calls` must cover
+ * every remaining call plus the retry allowance (default RETRY_ALLOWANCE_DEFAULT) before any call is made. Each heavy
+ * call sets its own statement limit (≤ 120 s, the call's limits summing to ≤ 150 s) and the reader checks the server's
+ * read-back. A heavy call whose wall time exceeds its fit bar (two thirds of its statements' own limit) ends the run
+ * (shorter slices, fresh directory); its raw output is already on disk. Before every
+ * call: `dt-sql --status` must be clean, and any database-pool alert activity on staging since the invocation started
+ * stops the run. The run never unlocks and never sends a signal to a running call.
+ *
+ * SLOTS (Langston condition 1). `--stop-by <ISO>` is the slot's end: no call starts unless it could run to the statement
+ * ceiling before it; the run then writes PAUSED.json and stops. `--continue` resumes it in a later slot, same directory:
+ * the reflog build boundary and the window are re-derived and must match the stored stamps (build sha, window, class,
+ * strategies, target, slicing, SQL fingerprint) exactly, the hot horizon is re-read and must equal the first reading, and
+ * every completed call's file must still hash to its record. A REFUSED run is never continued — rerun it whole into a
+ * new empty directory, count included. The reflog read (P1a) is ssh only and touches no database.
  *
  * THE WINDOW START (Langston gate 1, ruling 3): the last deploy before the window end, plus the restart gap, which may
  * not be shorter than one 15-minute bar, then moved forward to the next bar boundary, so no bucket the window decides
  * on was built partly by each build.
  *
- * REFUSES — writing REFUSED.txt and no data files — when: the output directory already holds anything; the restart gap
- * is under one bar; the window ends in the future, has no deploy before it, or is empty inside one build; either horizon
- * reading cannot serve the window plus its bar warm-up, or the two readings differ; a partitioned table's partitions do
- * not cover the window plus its warm-up (coverage, not rows: an empty covered partition passes); the predicted draw
- * exceeds SAMPLE_MAX_ROWS; the sample's per-cell rows differ from the prediction (the population moved between the two
- * calls); the bar read exceeds the computed bar ceiling (or a tighter stated bound); the settings snapshot is empty; any
- * query exits non-zero; the call budget runs out.
+ * REFUSES — writing REFUSED.txt — when: the output directory already holds anything (fresh run); the restart gap is
+ * under one bar; the window ends in the future, has no deploy before it, or is empty inside one build; the slice length
+ * does not divide 24; the budget cannot cover the run; either horizon reading cannot serve the window plus its bar
+ * warm-up, or a later reading differs from the first; a partitioned table's partitions do not cover the window plus its
+ * warm-up; a call's statement limit did not read back; a heavy call exceeds the fit bar; the predicted draw exceeds
+ * SAMPLE_MAX_ROWS; a sample call reaches its LIMIT; the sample's markers or rows disagree with the count; the kept rows
+ * differ from the prediction; the bar read exceeds its ceiling; the orphan counts do not add up; the settings snapshot is
+ * empty; any query exits non-zero; pool alert activity appears; the call budget runs out.
  *
- * Run (needs a PM slot; nothing here runs in CI):
- *   npx tsx server/scripts/w20c/extract.ts --out <empty dir> --from <ISO> --to <ISO> --asset-class xstock_spot \
- *     --strategies <a,b|*> --per-cell <n> --restart-gap-ms <n> [--max-bar-rows <n>]
- * Every argument but --max-bar-rows is required and none has a default. --max-bar-rows may only tighten the computed
+ * Run (needs a PM slot; nothing here runs in CI). The run is longer than a shell tool's limit, so start it in the
+ * background with NO timeout (a timeout that kills it mid-call leaves dt-sql locked for every session):
+ *   npx tsx server/scripts/w20c/extract.ts --out <dir> --from <ISO> --to <ISO> --asset-class xstock_spot \
+ *     --strategies <a,b|*> --per-cell <n> --restart-gap-ms <n> --slice-hours <h> --max-calls <n> --gap-ms <n> \
+ *     [--retry-allowance <n>] [--stop-by <ISO>] [--continue] [--max-bar-rows <n>]
+ * Every argument in the first two lines is required and has no default. --max-bar-rows may only tighten the computed
  * ceiling; a value above it refuses.
  */
 import { execFileSync, spawn } from 'child_process';
@@ -49,10 +60,11 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { HOT_HORIZON_SQL, decideEraWithWarmup, parseHorizonRows } from '../../services/data-archive/hot-horizon';
-import { DT_SQL_LIMITS, DtSqlClient, DtSqlRefusal, csvBlocks, parseCsv, type CsvRecord, type DtSqlTransport } from './dt-sql-client';
+import { DT_SQL_BUSY_DEFAULTS, DtSqlClient, DtSqlRefusal, csvBlocks, parseCsv, type CsvRecord, type DtSqlTransport } from './dt-sql-client';
 import {
-  COUNT_HEADER, COVERAGE_HEADER, SAMPLE_HEADER, SLICE_TOTAL, barsSql, cellCountSql, coverageSql, daySlices, sampleSql, scanWindowSeconds,
-  sliceTimeoutSeconds, type ExtractSpec, type Slice, type SliceCellCount,
+  CALL_STATEMENT_BUDGET_S, COUNT_HEADER, COVERAGE_HEADER, DT_SQL_CALL_TIMEOUT_S, MAX_MARKERS_PER_SLICE, ORPHAN_HEADER, SAMPLE_HEADER,
+  SLICE_TOTAL, STATEMENT_CEILING_S, barsSql, cellCountSql, coverageSql, pgDurationMs, sampleSql, scanWindowSeconds, slicesOf, statementTimeoutSeconds,
+  type ExtractSpec, type Slice, type SliceCellCount,
 } from './extract-sql';
 import { boundToOneBuild, guardHorizons, parseDeployResets, type HorizonReading } from './build-window';
 import { MAX_BARS, XSTOCK_BAR_INTERVAL_MS } from './bar-limits';
@@ -229,29 +241,45 @@ export function checkSampleAgainstPrediction(sample: Row[], prediction: CellPred
   return null;
 }
 
-/** Row 107 r3: a sliced call read back — its timeout block checked, its slice blocks joined into one single-header text. */
-export interface SlicedRead { text: string; records: CsvRecord[]; rows: Row[] }
+/** One statement's result block from a call: its records (exact text) and its rows. */
+export interface BlockRead { records: CsvRecord[]; rows: Row[] }
 
-export function readSlicedCall(label: string, text: string, header: readonly string[], timeoutSeconds: number): SlicedRead {
-  const blocks = csvBlocks(text, [['statement_timeout'], header]);
+/**
+ * Row 107 r4: one call read back. Its FIRST block must be the call's own `set_config` row, reading back exactly
+ * `timeoutSeconds` (PostgreSQL normalizes the text — 120 s reads `2min` — so it is compared as a duration). The raise
+ * does not carry from one call to the next (each dt-sql call is a fresh session, `dt-sql-login` sets 60 s; Langston
+ * `1585550339392671866` measured it), so every call carries and checks its own. Then one block per expected statement, in
+ * order, each exactly once; a statement in `optional` may print no block (an empty result, which the PostgreSQL client may
+ * print without a header). Anything else refuses.
+ */
+export function readCall(label: string, text: string, headers: ReadonlyArray<readonly string[]>, timeoutSeconds: number,
+  optional: ReadonlySet<number> = new Set()): BlockRead[] {
+  const blocks = csvBlocks(text, [['statement_timeout'], ...headers]);
   const first = blocks[0];
   if (!first || first.header.join(',') !== 'statement_timeout') throw new Error(`${label}: the call did not start with its statement-timeout row`);
-  if (first.rows.length !== 1 || first.rows[0].statement_timeout !== `${timeoutSeconds}s`) {
-    throw new Error(`${label}: the statement timeout read back as ${JSON.stringify(first.rows.map((r) => r.statement_timeout))}, expected ${timeoutSeconds}s`);
+  if (first.rows.length !== 1) throw new Error(`${label}: the statement-timeout block has ${first.rows.length} rows`);
+  const readBack = first.rows[0].statement_timeout;
+  if (pgDurationMs(readBack) !== timeoutSeconds * 1000) {
+    throw new Error(`${label}: the statement timeout read back as ${JSON.stringify(readBack)}, expected ${timeoutSeconds}s`);
   }
   const rest = blocks.slice(1);
-  const stray = rest.find((b) => b.header.join(',') !== header.join(','));
-  if (stray) throw new Error(`${label}: a second statement-timeout block in the call`);
-  const records = rest.flatMap((b) => b.records);
-  const rows = rest.flatMap((b) => b.rows);
-  return { text: [header.join(','), ...records.map((r) => r.raw)].join('\n') + '\n', records, rows };
+  const out: BlockRead[] = [];
+  let i = 0;
+  for (let h = 0; h < headers.length; h++) {
+    const b = rest[i];
+    if (b && b.header.join(',') === headers[h].join(',')) { out.push({ records: b.records, rows: b.rows }); i++; continue; }
+    if (optional.has(h)) { out.push({ records: [], rows: [] }); continue; }
+    throw new Error(`${label}: statement ${h + 2} printed no ${headers[h].join(',')} block`);
+  }
+  if (i !== rest.length) throw new Error(`${label}: ${rest.length - i} block(s) the call should not have printed (a second statement-timeout block, or a statement out of order)`);
+  return out;
 }
 
 function sliceIndex(slices: Slice[]): Map<string, number> {
   return new Map(slices.map((s, i) => [s.fromIso, i]));
 }
 
-/** The count call's rows: per (slice × cell), every slice's '*' total present once and equal to its cells' sum. */
+/** The count rows of every slice: per (slice × cell), every slice's '*' total present once and equal to its cells' sum. */
 export function parseSliceCounts(rows: Row[], slices: Slice[]): SliceCellCount[] {
   const idx = sliceIndex(slices);
   const totals = new Map<string, number>();
@@ -289,21 +317,46 @@ export function sumSliceCounts(cells: SliceCellCount[]): CellCount[] {
   return [...m.values()].sort((a, b) => (a.arm < b.arm ? -1 : a.arm > b.arm ? 1 : a.lane < b.lane ? -1 : a.lane > b.lane ? 1 : 0));
 }
 
-/** Each sample row's slice and its slice's live cell size against the count, slice by slice; the first disagreement, or null. */
+/**
+ * The sample's rows against the count, slice by slice, markers included (Langston r3 item 3: a per-slice check that only
+ * looks at the rows the stride kept is VACUOUS wherever the stride keeps nothing). Each slice statement returns one
+ * 'cell' marker per cell present in its dedup, carrying the slice's live cell size and the whole-window cell size, so:
+ *   - every counted (slice × cell) with rows must have exactly one marker, with slice_n = the count and cell_n = the
+ *     cell's whole-window count — a counted cell with no marker has vanished;
+ *   - every marker must be a counted (slice × cell) — a marker for an uncounted one is a cell that appeared;
+ *   - every kept row must sit in a counted (slice × cell) and carry its slice_n.
+ * Returns the first disagreement, or null. A REFUSAL, never a warning.
+ */
 export function checkSampleSlices(sample: Row[], slices: Slice[], cells: SliceCellCount[]): string | null {
   const idx = sliceIndex(slices);
-  const counted = new Map(cells.map((c) => [`${c.sliceFromIso}|${c.arm}/${c.lane}`, c.n]));
+  const counted = new Map(cells.filter((c) => c.n > 0).map((c) => [`${c.sliceFromIso}|${c.arm}/${c.lane}`, c.n]));
+  const cellN = new Map<string, number>();
+  for (const c of cells) cellN.set(`${c.arm}/${c.lane}`, (cellN.get(`${c.arm}/${c.lane}`) ?? 0) + c.n);
+  const marked = new Set<string>();
   for (const r of sample) {
-    if (r.slice_from === null || !idx.has(r.slice_from)) return `sample row ${r.archive_id} names slice ${JSON.stringify(r.slice_from)}, which is not a slice of this window`;
-    const n = counted.get(`${r.slice_from}|${r.arm}/${r.lane}`);
+    if (r.slice_from === null || !idx.has(r.slice_from)) return `sample row ${r.archive_id ?? '(marker)'} names slice ${JSON.stringify(r.slice_from)}, which is not a slice of this window`;
+    const k = `${r.slice_from}|${r.arm}/${r.lane}`;
+    const n = counted.get(k);
+    if (r.row_kind === 'cell') {
+      if (marked.has(k)) return `two markers for ${r.arm}/${r.lane} on ${r.slice_from}`;
+      marked.add(k);
+      if (n === undefined) return `the sample found cell ${r.arm}/${r.lane} on ${r.slice_from} (${r.slice_n} rows), where the count reported none`;
+      if (whole(r.slice_n, `marker ${k} slice_n`) !== n) return `the marker for ${r.arm}/${r.lane} on ${r.slice_from} carries slice_n ${r.slice_n}; the count reported ${n}`;
+      if (whole(r.cell_n, `marker ${k} cell_n`) !== cellN.get(`${r.arm}/${r.lane}`)) return `the marker for ${r.arm}/${r.lane} on ${r.slice_from} carries cell_n ${r.cell_n}; the count reported ${cellN.get(`${r.arm}/${r.lane}`)}`;
+      continue;
+    }
+    if (r.row_kind !== 'row') return `sample row with row_kind ${JSON.stringify(r.row_kind)}`;
     if (n === undefined) return `sample row ${r.archive_id} is in cell ${r.arm}/${r.lane} on ${r.slice_from}, where the count reported no rows`;
     if (whole(r.slice_n, `sample row ${r.archive_id} slice_n`) !== n) return `sample row ${r.archive_id} carries slice_n ${r.slice_n}; the count reported ${n} for ${r.arm}/${r.lane} on ${r.slice_from}`;
+  }
+  for (const k of counted.keys()) {
+    if (!marked.has(k)) { const [s, cell] = k.split('|'); return `the count reported ${counted.get(k)} rows for ${cell} on ${s}; the sample found the cell absent`; }
   }
   return null;
 }
 
 /**
- * The sample's records in the single-statement order: stable by (arm, lane). Each slice already orders its rows by
+ * The sample's kept records in the single-statement order: stable by (arm, lane). Each slice already orders its rows by
  * (arm, lane, captured_at, archive_id) and the slices arrive in time order, so a stable sort on (arm, lane) restores the
  * whole-window order without reading any time value.
  */
@@ -346,6 +399,42 @@ export function sumSliceCoverage(rows: Row[], slices: Slice[]): Array<{ arm: str
   return [...cells.values()].sort((a, b) => (a.arm < b.arm ? -1 : a.arm > b.arm ? 1 : a.lane < b.lane ? -1 : a.lane > b.lane ? 1 : 0));
 }
 
+export interface OrphanCount { keyN: number; matchedN: number; orphanN: number; perSlice: Array<{ sliceFromIso: string; keyN: number; matchedN: number; orphanN: number }>; control: string }
+
+/**
+ * The orphan anti-count, one row per slice. Two checks, NEITHER a control: matched + orphan = total is arithmetic (both
+ * legs come off one EXISTS over one key set, so it catches a parse or partition slip, never a predicate that cannot
+ * match — Langston `1585556335594962995`), and a slice whose keys match NONE refuses (the can't-match shape at its
+ * extreme). A predicate that matches some keys wrongly is not caught. Reported as an output; a zero has no known-positive
+ * orphan behind it and is labelled so, never assumed.
+ */
+export function parseOrphans(rows: Row[], slices: Slice[]): OrphanCount {
+  const idx = sliceIndex(slices);
+  const seen = new Map<string, { keyN: number; matchedN: number; orphanN: number }>();
+  for (const r of rows) {
+    const s = r.slice_from;
+    if (s === null || !idx.has(s)) throw new Error(`orphan row for slice ${JSON.stringify(s)}, which is not a slice of this window`);
+    if (seen.has(s)) throw new Error(`orphan: two rows for slice ${s}`);
+    const keyN = whole(r.key_n, `orphan ${s} key_n`);
+    const matchedN = whole(r.matched_n, `orphan ${s} matched_n`);
+    const orphanN = whole(r.latest_orphan_n, `orphan ${s} latest_orphan_n`);
+    if (matchedN + orphanN !== keyN) throw new Error(`orphan: slice ${s} matched ${matchedN} + orphan ${orphanN} ≠ total ${keyN}`);
+    // A join that cannot match reads EVERY key as an orphan; that shape is refused, not reported (Langston `1585550339392671866`).
+    if (keyN > 0 && matchedN === 0) throw new Error(`orphan: slice ${s} matched none of its ${keyN} keys — the join cannot match; refused rather than reported as ${keyN} orphans`);
+    seen.set(s, { keyN, matchedN, orphanN });
+  }
+  const perSlice = slices.map((s) => {
+    const v = seen.get(s.fromIso);
+    if (!v) throw new Error(`orphan: slice ${s.fromIso} returned no row`);
+    return { sliceFromIso: s.fromIso, ...v };
+  });
+  const sum = (k: 'keyN' | 'matchedN' | 'orphanN') => perSlice.reduce((a, p) => a + p[k], 0);
+  return {
+    keyN: sum('keyN'), matchedN: sum('matchedN'), orphanN: sum('orphanN'), perSlice,
+    control: 'NO positive control: matched + orphan = total is arithmetic (one EXISTS, one key set), and a slice matching none of its keys refuses; no known-orphan key was planted, so a zero is an output, not a proof of absence',
+  };
+}
+
 /** P2: the settings rows in the cache's own shape. A null key column or an unparseable value refuses. */
 export function toSnapshotRows(rows: Row[]): Array<Record<string, unknown>> {
   return rows.map((r, i) => {
@@ -381,11 +470,42 @@ export function sha256(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
+/** Row 107 r4: the budget's slack for BUSY retries, a stated default (Langston condition 4); `--retry-allowance` overrides it. */
+export const RETRY_ALLOWANCE_DEFAULT = 2;
+/** The sample statement's LIMIT: the row bound plus every possible marker and unreported-first row, plus one, so a cut shows. */
+export const SAMPLE_ROW_LIMIT = SAMPLE_MAX_ROWS + 2 * MAX_MARKERS_PER_SLICE + 1;
+/** A call is not started unless it could run to the per-statement ceiling, plus slack, before the slot's stop-by time. */
+export const STOP_BY_HEADROOM_MS = STATEMENT_CEILING_S * 1000 + 30_000;
+/** The per-statement limits each heavy call sets for itself. */
+export const PASS_STATEMENT_SECONDS = { count: statementTimeoutSeconds(1), sample: statementTimeoutSeconds(1), coverage: statementTimeoutSeconds(2) } as const;
+/**
+ * The fit bar of a call: two thirds of ITS statements' own limit (Langston `1585553416971886733`: one 80 s bar over a
+ * call whose statements are limited below 120 s lets the statement limit fire first, and the abort then reads as a limit
+ * failure rather than a fit failure). The client sees one wall time per call, so for a two-statement call the bar is two
+ * thirds of ONE statement's limit applied to the WHOLE call: a call under it has every statement under it.
+ */
+export function fitBarMs(statementSeconds: number): number {
+  return Math.floor((statementSeconds * 1000 * 2) / 3);
+}
+export const PASS_FIT_BAR_MS = {
+  count: fitBarMs(PASS_STATEMENT_SECONDS.count), sample: fitBarMs(PASS_STATEMENT_SECONDS.sample), coverage: fitBarMs(PASS_STATEMENT_SECONDS.coverage),
+} as const;
+
 export interface ExtractOptions {
   spec: ExtractSpec;
   restartGapMs: number;
   /** An optional tighter bound on the bar read; it may only lower the computed ceiling. */
   maxBarRows?: number | null;
+  /** Slice length in hours; a whole number dividing 24. */
+  sliceHours: number;
+  /** The wait between one call's end and the next call's start. */
+  gapMs: number;
+  /** Budget slack for BUSY retries; RETRY_ALLOWANCE_DEFAULT when absent. */
+  retryAllowance?: number | null;
+  /** The slot's end: no call starts unless it could run to the statement ceiling before this. Null = no slot end. */
+  stopByMs?: number | null;
+  /** Resume a run that PAUSED at a slot end, in the same directory. */
+  continueRun?: boolean;
 }
 
 export interface ExtractIo {
@@ -393,25 +513,95 @@ export interface ExtractIo {
   readReflog(): Promise<string>;
   gitHead(): { sha: string; dirty: boolean };
   nowMs(): number;
+  sleep(ms: number): Promise<void>;
+  /**
+   * Before every call: database-pool alert activity on staging since `sinceMs` (PM's between-calls condition) ⇒ the reason
+   * to stop; null = clear. Must fail closed: an unreadable source is a reason, never null.
+   */
+  poolCheck(sinceMs: number): Promise<string | null>;
   outDir: string;
 }
 
-export type ExtractResult = { ok: true; manifest: Record<string, unknown> } | { ok: false; message: string };
+export type ExtractResult =
+  | { ok: true; manifest: Record<string, unknown> }
+  | { ok: false; paused: true; message: string }
+  | { ok: false; paused?: false; message: string };
+
+/** What a continuation must match exactly (Langston condition 1): the build, the window, the class, the slicing, the SQL. */
+export interface RunStamps {
+  batch: string; buildSha: string; window: { fromIso: string; toIso: string }; assetClass: string; strategies: string[];
+  perCellTarget: number; neuterStride: boolean; sliceHours: number; restartGapMs: number; scanWindowSeconds: number;
+  sampleRowLimit: number; sqlFingerprint: string;
+}
+
+interface CompletedCall { key: string; file: string; sha256: string; wallMs: number | null; invocation: number; atMs: number }
+interface RunState {
+  stamps: RunStamps;
+  startedMs: number;
+  horizonBefore: HorizonReading;
+  completed: CompletedCall[];
+  invocations: Array<{ n: number; startedMs: number; gitHead: string; gitDirty: boolean; stopByMs: number | null; endedAs?: string; endedMs?: number }>;
+}
+
+class PauseRun extends Error { constructor(readonly nextKey: string) { super(`paused before ${nextKey}`); } }
+
+function stableJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
+  if (v && typeof v === 'object') return `{${Object.keys(v as object).sort().map((k) => `${JSON.stringify(k)}:${stableJson((v as Record<string, unknown>)[k])}`).join(',')}}`;
+  return JSON.stringify(v);
+}
+
+function fileSafe(iso: string): string {
+  return iso.replace(/[:.]/g, '');
+}
+
+/** The SQL a continuation must regenerate byte for byte: the count, coverage and sample statements of the first slice. */
+export function sqlFingerprint(spec: ExtractSpec, slices: Slice[]): string {
+  return sha256([cellCountSql(spec, slices[0]), coverageSql(spec, slices[0]), sampleSql(spec, slices, [], 0, SAMPLE_ROW_LIMIT)].join('\n'));
+}
 
 export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<ExtractResult> {
   const { spec, restartGapMs } = opts;
   const maxBarRows = opts.maxBarRows ?? null;
-  const write = (name: string, text: string) => fs.writeFileSync(path.join(io.outDir, name), text, 'utf8');
+  const retryAllowance = opts.retryAllowance ?? RETRY_ALLOWANCE_DEFAULT;
+  const stopByMs = opts.stopByMs ?? null;
+  const continueRun = opts.continueRun === true;
+  const at = (name: string) => path.join(io.outDir, name);
+  /** Written to a temporary name, flushed to disk, then renamed: a file that exists is whole (Langston condition 3). */
+  const writeDurable = (name: string, text: string) => {
+    fs.mkdirSync(path.dirname(at(name)), { recursive: true });
+    const tmp = `${at(name)}.tmp`;
+    const fd = fs.openSync(tmp, 'w');
+    try { fs.writeSync(fd, text, null, 'utf8'); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    fs.renameSync(tmp, at(name));
+  };
+  let state: RunState | null = null;
+  const saveState = () => { if (state) writeDurable('run.json', JSON.stringify(state, null, 2)); };
+  const endInvocation = (how: string) => {
+    if (!state) return;
+    const inv = state.invocations[state.invocations.length - 1];
+    inv.endedAs = how; inv.endedMs = io.nowMs();
+    saveState();
+  };
   const refuse = (message: string, transportFailed = false): ExtractResult => {
     const transport = transportFailed
       ? '\nThe ssh transport failed (exit 255), so the call\'s state is unknown: check `dt-sql --status` before anything else, and if it reads LOCKED tell CC-INFRA. Never unlock it.\n'
       : '';
-    write('REFUSED.txt', `${message}\n${transport}\ncalls used: ${io.client.callsUsed}\n${io.client.log.join('\n')}\n`);
+    writeDurable('REFUSED.txt', `${message}\n${transport}\ncalls used this invocation: ${io.client.callsUsed}\n${io.client.log.join('\n')}\n`);
+    endInvocation('refused');
     return { ok: false, message };
   };
 
-  if (fs.existsSync(io.outDir) && fs.readdirSync(io.outDir).length > 0) {
-    return { ok: false, message: `REFUSED: ${io.outDir} is not empty; an extract never overwrites another.` };
+  const present = fs.existsSync(io.outDir) ? fs.readdirSync(io.outDir) : [];
+  if (!continueRun && present.length > 0) {
+    return { ok: false, message: `REFUSED: ${io.outDir} is not empty; an extract never overwrites another (a paused run resumes with --continue).` };
+  }
+  if (continueRun) {
+    const why = !present.includes('run.json') ? 'it holds no run.json'
+      : !present.includes('PAUSED.json') ? 'it holds no PAUSED.json (the run did not pause at a slot end)'
+      : present.includes('REFUSED.txt') ? 'the run REFUSED; a refused run is rerun whole into a new directory'
+      : present.includes('manifest.json') ? 'the run already finished' : null;
+    if (why) return { ok: false, message: `REFUSED: cannot continue ${io.outDir} — ${why}.` };
   }
   fs.mkdirSync(io.outDir, { recursive: true });
 
@@ -422,52 +612,156 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
     if (maxBarRows !== null && (!Number.isInteger(maxBarRows) || maxBarRows <= 0)) {
       return refuse(`REFUSED: the stated bar bound must be a positive whole number, got ${maxBarRows}.`);
     }
+    if (!Number.isInteger(opts.gapMs) || opts.gapMs < 0) return refuse(`REFUSED: the gap between calls must be a whole number of ms, got ${opts.gapMs}.`);
+    if (!Number.isInteger(retryAllowance) || retryAllowance < 0) return refuse(`REFUSED: the retry allowance must be a whole number, got ${retryAllowance}.`);
+    if (stopByMs !== null && !Number.isFinite(stopByMs)) return refuse('REFUSED: the stop-by time is not a time.');
     const requestedFromMs = Date.parse(spec.fromIso);
     const requestedToMs = Date.parse(spec.toIso);
-    const startedMs = io.nowMs();
-    if (!(requestedToMs <= startedMs)) return refuse(`REFUSED: the window ends ${spec.toIso}, after the run started; the rows are not yet fixed.`);
+    const invocationStartMs = io.nowMs();
+    if (!(requestedToMs <= invocationStartMs)) return refuse(`REFUSED: the window ends ${spec.toIso}, after the run started; the rows are not yet fixed.`);
 
-    // P1a: one build. The reflog read is ssh only (no dt-sql call).
+    // P1a: one build, re-read at EVERY invocation (Langston condition 1). The reflog read is ssh only (no dt-sql call).
     const resets = parseDeployResets(await io.readReflog());
     const w = boundToOneBuild(resets, requestedFromMs, requestedToMs, restartGapMs);
     if (!w.ok) return refuse(w.message);
     const snappedFromMs = snapUpToBar(w.fromMs);
     const bounded: ExtractSpec = { ...spec, fromIso: isoSeconds(snappedFromMs, 'up'), toIso: isoSeconds(w.toMs, 'down') };
     if (!(Date.parse(bounded.toIso) > Date.parse(bounded.fromIso))) return refuse('REFUSED: inside one build, from the first bar boundary after the restart gap, the window is empty.');
+    let slices: Slice[];
+    try { slices = slicesOf(bounded.fromIso, bounded.toIso, opts.sliceHours); } catch (e) { return refuse(`REFUSED: ${(e as Error).message}.`); }
+    const stamps: RunStamps = {
+      batch: 'T-W20C-SCALAR-LEG', buildSha: w.buildSha, window: { fromIso: bounded.fromIso, toIso: bounded.toIso }, assetClass: bounded.assetClass,
+      strategies: bounded.strategies, perCellTarget: bounded.perCellTarget, neuterStride: bounded.neuterStride === true, sliceHours: opts.sliceHours,
+      restartGapMs, scanWindowSeconds: scanWindowSeconds(bounded), sampleRowLimit: SAMPLE_ROW_LIMIT, sqlFingerprint: sqlFingerprint(bounded, slices),
+    };
 
-    // (1) horizon, then the decision on it before anything else is read.
-    const before: HorizonReading = { rows: horizonRows(parseCsv(await io.client.queryCsv('horizon-before', HOT_HORIZON_SQL))), nowMs: io.nowMs() };
-    const early = decideEraWithWarmup(bounded.fromIso, BAR_WARMUP_MS, [...HORIZON_TABLES], parseHorizonRows(before.rows), before.nowMs);
-    if (!early.ok) return refuse(`before the extract: ${early.message}`);
+    // The call plan, in order. Each heavy call is one slice; the sample needs the whole count first, the bars need the sample.
+    const plan: string[] = [
+      ...slices.map((s) => `count:${s.fromIso}`), ...slices.map((s) => `sample:${s.fromIso}`), 'bars',
+      ...slices.map((s) => `coverage:${s.fromIso}`), 'settings', 'horizon-after',
+    ];
+    const head = io.gitHead();
+    if (continueRun) {
+      const stored = JSON.parse(fs.readFileSync(at('run.json'), 'utf8')) as RunState;
+      if (stableJson(stored.stamps) !== stableJson(stamps)) {
+        const diff = Object.keys(stamps).filter((k) => stableJson((stored.stamps as unknown as Record<string, unknown>)[k]) !== stableJson((stamps as unknown as Record<string, unknown>)[k]));
+        return refuse(`REFUSED: this continuation does not match the paused run on ${diff.join(', ')} (stored ${stableJson(Object.fromEntries(diff.map((k) => [k, (stored.stamps as unknown as Record<string, unknown>)[k]])))}, now ${stableJson(Object.fromEntries(diff.map((k) => [k, (stamps as unknown as Record<string, unknown>)[k]])))}) — the build boundary, the window or the extract changed; rerun whole into a new directory.`);
+      }
+      for (const c of stored.completed) {
+        if (!fs.existsSync(at(c.file)) || sha256(fs.readFileSync(at(c.file), 'utf8')) !== c.sha256) return refuse(`REFUSED: ${c.file}, recorded as completed, is missing or changed on disk.`);
+      }
+      state = stored;
+      const n = state.invocations.length + 1;
+      fs.renameSync(at('PAUSED.json'), at(`calls/paused-${n - 1}.json`));
+      state.invocations.push({ n, startedMs: invocationStartMs, gitHead: head.sha, gitDirty: head.dirty, stopByMs });
+    }
 
-    // (2) partition coverage over the window plus its warm-up: covered, not populated.
-    const partitionText = await io.client.queryCsv('partition-coverage', PARTITION_BOUNDS_SQL);
-    const partitions = parseCsv(partitionText);
+    // The budget, checked before any call (Langston condition 4): every remaining call plus the retry allowance.
+    const done = new Set((state?.completed ?? []).map((c) => c.key));
+    const remaining = plan.filter((k) => !done.has(k)).length + (continueRun ? 1 : 2);
+    if (remaining + retryAllowance > io.client.maxQueryCalls) {
+      return refuse(`REFUSED: this run needs ${remaining} dt-sql calls plus a retry allowance of ${retryAllowance}, over the stated budget of ${io.client.maxQueryCalls} (--max-calls). Not started.`);
+    }
+
+    let callsThisInvocation = 0;
+    /** One dt-sql call, timed on the client stopwatch. */
+    const call = async (key: string, label: string, sql: string): Promise<{ text: string; wallMs: number | null }> => {
+      if (stopByMs !== null && io.nowMs() + STOP_BY_HEADROOM_MS > stopByMs) throw new PauseRun(key);
+      if (callsThisInvocation > 0 && opts.gapMs > 0) await io.sleep(opts.gapMs);
+      const pool = await io.poolCheck(invocationStartMs);
+      if (pool !== null) throw new Error(`database-pool alert activity on staging since this invocation started — stopping before ${label}: ${pool}`);
+      callsThisInvocation++;
+      const text = await io.client.queryCsv(label, sql);
+      return { text, wallMs: io.client.lastWallMs };
+    };
+    /**
+     * A plan step: from disk if a previous invocation completed it, else one call whose raw output is made durable FIRST.
+     * `barMs` is the call's fit bar (null for a light call: bars, settings, horizon). A call over it has its raw output
+     * written, is NOT recorded as completed, and ends the run.
+     */
+    const step = async (key: string, file: string, label: string, sql: () => string, barMs: number | null): Promise<string> => {
+      const prior = state!.completed.find((c) => c.key === key);
+      if (prior) return fs.readFileSync(at(prior.file), 'utf8');
+      const { text, wallMs } = await call(key, label, sql());
+      writeDurable(file, text);
+      if (barMs !== null && wallMs !== null && wallMs > barMs) {
+        throw new Error(`${label} took ${wallMs} ms of wall-clock time (client stopwatch), over its ${barMs} ms fit bar (two thirds of its statements' own limit). The pass is abandoned before a later slice can reach the limit; its raw output is kept in ${file}; rerun into a new directory with shorter slices`);
+      }
+      state!.completed.push({ key, file, sha256: sha256(text), wallMs, invocation: state!.invocations.length, atMs: io.nowMs() });
+      saveState();
+      return text;
+    };
+
+    let partitionText: string;
+    if (!continueRun) {
+      // (1) horizon, then the decision on it before anything else is read; (2) partition coverage over the window plus warm-up.
+      const hCall = await call('horizon-before', 'horizon-before', HOT_HORIZON_SQL);
+      const hText = hCall.text;
+      writeDurable('calls/horizon-before.csv', hText);
+      const before: HorizonReading = { rows: horizonRows(parseCsv(hText)), nowMs: io.nowMs() };
+      const early = decideEraWithWarmup(bounded.fromIso, BAR_WARMUP_MS, [...HORIZON_TABLES], parseHorizonRows(before.rows), before.nowMs);
+      if (!early.ok) return refuse(`before the extract: ${early.message}`);
+      const pCall = await call('partitions', 'partition-coverage', PARTITION_BOUNDS_SQL);
+      partitionText = pCall.text;
+      writeDurable('partitions.csv', partitionText);
+      const coverFromMsEarly = Date.parse(bounded.fromIso) - BAR_WARMUP_MS;
+      const gapEarly = partitionGap(parseCsv(partitionText), PARTITIONED_TABLES, coverFromMsEarly, Date.parse(bounded.toIso));
+      if (gapEarly) return refuse(`REFUSED: a window table is not covered by its partitions (tiered out, or never created) — ${gapEarly}.`);
+      state = { stamps, startedMs: invocationStartMs, horizonBefore: before, completed: [], invocations: [{ n: 1, startedMs: invocationStartMs, gitHead: head.sha, gitDirty: head.dirty, stopByMs }] };
+      state.completed.push({ key: 'horizon-before', file: 'calls/horizon-before.csv', sha256: sha256(hText), wallMs: hCall.wallMs, invocation: 1, atMs: io.nowMs() });
+      state.completed.push({ key: 'partitions', file: 'partitions.csv', sha256: sha256(partitionText), wallMs: pCall.wallMs, invocation: 1, atMs: io.nowMs() });
+      saveState();
+    } else {
+      // The slot start: the hot horizon re-read and held to the first reading (Langston condition 1).
+      const st = state!;
+      const slotText = (await call(`slot-horizon-${st.invocations.length}`, 'slot-horizon', HOT_HORIZON_SQL)).text;
+      writeDurable(`calls/slot-horizon-${st.invocations.length}.csv`, slotText);
+      const slot: HorizonReading = { rows: horizonRows(parseCsv(slotText)), nowMs: io.nowMs() };
+      const g = guardHorizons(st.horizonBefore, slot, bounded.fromIso, BAR_WARMUP_MS, [...HORIZON_TABLES]);
+      if (!g.ok) return refuse(`at the start of invocation ${st.invocations.length}: ${g.message}`);
+      partitionText = fs.readFileSync(at('partitions.csv'), 'utf8');
+    }
+    const st = state!;
     const coverFromMs = Date.parse(bounded.fromIso) - BAR_WARMUP_MS;
-    const gap = partitionGap(partitions, PARTITIONED_TABLES, coverFromMs, Date.parse(bounded.toIso));
-    if (gap) return refuse(`REFUSED: a window table is not covered by its partitions (tiered out, or never created) — ${gap}.`);
 
-    // (3) the per-cell count, one statement per UTC day, and the prediction written down before the sample is drawn.
-    const slices = daySlices(bounded.fromIso, bounded.toIso);
-    const sliceTimeout = sliceTimeoutSeconds(slices.length);
-    const countRead = readSlicedCall('cell-count', await io.client.queryCsv('cell-count', cellCountSql(bounded, slices)), COUNT_HEADER, sliceTimeout);
-    const countText = countRead.text;
-    const sliceCounts = parseSliceCounts(countRead.rows, slices);
+    // (3) the per-cell count, one call per slice, then the prediction written down before the sample is drawn.
+    const countRecords: CsvRecord[] = [];
+    const countRows: Row[] = [];
+    for (const s of slices) {
+      const text = await step(`count:${s.fromIso}`, `calls/count-${fileSafe(s.fromIso)}.csv`, `cell-count ${s.fromIso}`, () => cellCountSql(bounded, s), PASS_FIT_BAR_MS.count);
+      const [b] = readCall(`cell-count ${s.fromIso}`, text, [COUNT_HEADER], PASS_STATEMENT_SECONDS.count);
+      countRecords.push(...b.records); countRows.push(...b.rows);
+    }
+    const countText = [COUNT_HEADER.join(','), ...countRecords.map((r) => r.raw)].join('\n') + '\n';
+    const sliceCounts = parseSliceCounts(countRows, slices);
     const counts = sumSliceCounts(sliceCounts);
     const prediction = predictDraw(counts, bounded.perCellTarget, bounded.neuterStride);
-    const predictedTotal = prediction.reduce((s, p) => s + p.predicted, 0);
-    write('prediction.json', JSON.stringify({ writtenAtMs: io.nowMs(), window: { fromIso: bounded.fromIso, toIso: bounded.toIso }, perCellTarget: bounded.perCellTarget, neuterStride: bounded.neuterStride === true, prediction, predictedTotal }, null, 2));
+    const predictedTotal = prediction.reduce((a, p) => a + p.predicted, 0);
+    if (!fs.existsSync(at('prediction.json'))) {
+      writeDurable('prediction.json', JSON.stringify({ writtenAtMs: io.nowMs(), window: stamps.window, perCellTarget: bounded.perCellTarget, neuterStride: bounded.neuterStride === true, prediction, predictedTotal }, null, 2));
+    }
     if (predictedTotal > SAMPLE_MAX_ROWS) return refuse(`REFUSED: the predicted draw is ${predictedTotal} rows, over the ${SAMPLE_MAX_ROWS}-row sample bound; lower the per-cell target.`);
 
-    // (4) the sample, checked cell by cell against the prediction.
-    const sampleSqlText = sampleSql(bounded, slices, sliceCounts);
-    const sampleRaw = await io.client.queryCsv('sample', sampleSqlText);
-    const sampleRead = readSlicedCall('sample', sampleRaw, SAMPLE_HEADER, sliceTimeout);
-    const sample = sampleRead.rows;
-    if (sample.length > SAMPLE_MAX_ROWS) return refuse(`REFUSED: the sample returned ${sample.length} rows, over the ${SAMPLE_MAX_ROWS}-row bound.`);
-    const sliceDisagreement = checkSampleSlices(sample, slices, sliceCounts);
+    // (4) the sample, one call per slice, its markers checked against the count, then the kept rows against the prediction.
+    const sliceTotal = new Map<string, number>();
+    for (const c of sliceCounts) sliceTotal.set(c.sliceFromIso, (sliceTotal.get(c.sliceFromIso) ?? 0) + c.n);
+    const sampleRecords: CsvRecord[] = [];
+    const sampleRows: Row[] = [];
+    for (let i = 0; i < slices.length; i++) {
+      const s = slices[i];
+      const label = `sample ${s.fromIso}`;
+      const text = await step(`sample:${s.fromIso}`, `calls/sample-${fileSafe(s.fromIso)}.csv`, label, () => sampleSql(bounded, slices, sliceCounts, i, SAMPLE_ROW_LIMIT), PASS_FIT_BAR_MS.sample);
+      const empty = (sliceTotal.get(s.fromIso) ?? 0) === 0;
+      const [b] = readCall(label, text, [SAMPLE_HEADER], PASS_STATEMENT_SECONDS.sample, empty ? new Set([0]) : new Set());
+      if (b.rows.length >= SAMPLE_ROW_LIMIT) return refuse(`REFUSED: ${label} returned ${b.rows.length} rows, the statement's LIMIT; the result may be cut.`);
+      sampleRecords.push(...b.records); sampleRows.push(...b.rows);
+    }
+    const sliceDisagreement = checkSampleSlices(sampleRows, slices, sliceCounts);
     if (sliceDisagreement) return refuse(`REFUSED: the population moved between the count and the sample — ${sliceDisagreement}.`);
-    const sampleText = orderSampleRecords(SAMPLE_HEADER, sampleRead.records, sample);
+    const keptIdx = sampleRows.map((r, i) => (r.row_kind === 'row' ? i : -1)).filter((i) => i >= 0);
+    const sample = keptIdx.map((i) => sampleRows[i]);
+    if (sample.length > SAMPLE_MAX_ROWS) return refuse(`REFUSED: the sample returned ${sample.length} rows, over the ${SAMPLE_MAX_ROWS}-row bound.`);
+    const sampleText = orderSampleRecords(SAMPLE_HEADER, keptIdx.map((i) => sampleRecords[i]), sample);
     const disagreement = checkSampleAgainstPrediction(sample, prediction);
     if (disagreement) return refuse(`REFUSED: the population moved between the count and the sample — ${disagreement}.`);
     const symbols = [...new Set(sample.map((r) => r.symbol as string))].sort();
@@ -480,58 +774,90 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
     }
     const barBound = maxBarRows ?? ceiling.rows;
     const barsFromIso = isoSeconds(Date.parse(bounded.fromIso) - BAR_WARMUP_MS, 'down');
-    const barsText = await io.client.queryCsv('bars', barsSql(bounded.assetClass, symbols, barsFromIso, bounded.toIso));
+    const barsText = await step('bars', 'bars.csv', 'bars', () => barsSql(bounded.assetClass, symbols, barsFromIso, bounded.toIso), null);
     const bars = parseCsv(barsText);
     if (bars.length > barBound) {
       return refuse(`REFUSED: the bar read returned ${bars.length} rows, over the bound of ${barBound} (computed ceiling ${ceiling.rows} = ${ceiling.symbols} symbols × (${ceiling.windowDays} + ${ceiling.warmupDays} days) × ${ceiling.barsPerDay}${maxBarRows !== null ? `; stated bound ${maxBarRows}` : ''}).`);
     }
 
-    // (6) coverage, (7) the settings snapshot.
-    const coverageRead = readSlicedCall('coverage', await io.client.queryCsv('coverage', coverageSql(bounded, slices)), COVERAGE_HEADER, sliceTimeout);
-    const coverageText = coverageRead.text;
-    const coverage = sumSliceCoverage(coverageRead.rows, slices);
-    const snapshot = toSnapshotRows(parseCsv(await io.client.queryCsv('settings-snapshot', SETTINGS_SNAPSHOT_SQL)));
+    // (6) coverage with its orphan anti-count, one call per slice; (7) the settings snapshot.
+    const coverageRecords: CsvRecord[] = [];
+    const coverageRows: Row[] = [];
+    const orphanRecords: CsvRecord[] = [];
+    const orphanRows: Row[] = [];
+    for (const s of slices) {
+      const label = `coverage ${s.fromIso}`;
+      const text = await step(`coverage:${s.fromIso}`, `calls/coverage-${fileSafe(s.fromIso)}.csv`, label, () => coverageSql(bounded, s), PASS_FIT_BAR_MS.coverage);
+      const [c, o] = readCall(label, text, [COVERAGE_HEADER, ORPHAN_HEADER], PASS_STATEMENT_SECONDS.coverage);
+      coverageRecords.push(...c.records); coverageRows.push(...c.rows);
+      orphanRecords.push(...o.records); orphanRows.push(...o.rows);
+    }
+    const coverageText = [COVERAGE_HEADER.join(','), ...coverageRecords.map((r) => r.raw)].join('\n') + '\n';
+    const orphanText = [ORPHAN_HEADER.join(','), ...orphanRecords.map((r) => r.raw)].join('\n') + '\n';
+    const coverage = sumSliceCoverage(coverageRows, slices);
+    const orphans = parseOrphans(orphanRows, slices);
+    const snapshotRaw = await step('settings', 'calls/settings.csv', 'settings-snapshot', () => SETTINGS_SNAPSHOT_SQL, null);
+    const snapshot = toSnapshotRows(parseCsv(snapshotRaw));
     if (snapshot.length === 0) return refuse('REFUSED: the settings snapshot is empty; the replay cannot run against settings it did not load.');
 
-    // (8) the horizon again: identical, and the window still servable under the later reading.
-    const after: HorizonReading = { rows: horizonRows(parseCsv(await io.client.queryCsv('horizon-after', HOT_HORIZON_SQL))), nowMs: io.nowMs() };
-    const guard = guardHorizons(before, after, bounded.fromIso, BAR_WARMUP_MS, [...HORIZON_TABLES]);
+    // (8) the horizon again: identical to the first reading, and the window still servable under it.
+    const afterText = await step('horizon-after', 'calls/horizon-after.csv', 'horizon-after', () => HOT_HORIZON_SQL, null);
+    const after: HorizonReading = { rows: horizonRows(parseCsv(afterText)), nowMs: io.nowMs() };
+    const guard = guardHorizons(st.horizonBefore, after, bounded.fromIso, BAR_WARMUP_MS, [...HORIZON_TABLES]);
     if (!guard.ok) return refuse(guard.message);
 
     const snapshotText = JSON.stringify(snapshot);
-    const files: Record<string, string> = { 'sample.csv': sampleText, 'bars.csv': barsText, 'snapshot.json': snapshotText, 'counts.csv': countText, 'coverage.csv': coverageText, 'partitions.csv': partitionText };
-    for (const [name, text] of Object.entries(files)) write(name, text);
-    const head = io.gitHead();
+    const files: Record<string, string> = {
+      'sample.csv': sampleText, 'bars.csv': barsText, 'snapshot.json': snapshotText, 'counts.csv': countText, 'coverage.csv': coverageText,
+      'orphans.csv': orphanText, 'partitions.csv': partitionText,
+    };
+    for (const [name, text] of Object.entries(files)) writeDurable(name, text);
     const manifest: Record<string, unknown> = {
       batch: 'T-W20C-SCALAR-LEG', row: 107,
-      gitHead: head.sha, gitDirty: head.dirty,
+      gitHead: head.sha, gitDirty: head.dirty, invocations: st.invocations,
       requested: { fromIso: spec.fromIso, toIso: spec.toIso },
       window: {
         fromIso: bounded.fromIso, toIso: bounded.toIso, barsFromIso, barWarmupMs: BAR_WARMUP_MS, scanWindowSeconds: scanWindowSeconds(bounded),
         afterGapIso: new Date(w.fromMs).toISOString(), snappedToBarIso: bounded.fromIso,
       },
-      spec: bounded,
+      spec: bounded, stamps,
       restartGap: { ms: restartGapMs, minimumMs: RESTART_GAP_MIN_MS, basis: 'one 15-minute bar period; producer warm-up on the four tables read at gate 2, none longer' },
       barCeiling: { ...ceiling, statedBound: maxBarRows, bound: barBound, observed: bars.length },
       revisionCoverage: revisionCoverage(bars),
-      partitionCoverage: { tables: PARTITIONED_TABLES, fromIso: new Date(coverFromMs).toISOString(), toIso: bounded.toIso, partitionsRead: partitions.length },
-      callBudget: DT_SQL_LIMITS.maxQueryCalls, sampleMaxRows: SAMPLE_MAX_ROWS,
-      slices: { count: slices.length, statementTimeoutSeconds: sliceTimeout, list: slices, perSliceCounts: sliceCounts },
+      partitionCoverage: { tables: PARTITIONED_TABLES, fromIso: new Date(coverFromMs).toISOString(), toIso: bounded.toIso, partitionsRead: parseCsv(partitionText).length },
+      callBudget: { maxCalls: io.client.maxQueryCalls, retryAllowance, plannedCalls: 5 + 3 * slices.length },
+      sampleMaxRows: SAMPLE_MAX_ROWS, sampleRowLimit: SAMPLE_ROW_LIMIT,
+      slices: {
+        hours: opts.sliceHours, count: slices.length, list: slices, perSliceCounts: sliceCounts,
+        statementLimitsSeconds: PASS_STATEMENT_SECONDS, ceilings: { statementSeconds: STATEMENT_CEILING_S, callStatementSumSeconds: CALL_STATEMENT_BUDGET_S, dtSqlCallSeconds: DT_SQL_CALL_TIMEOUT_S },
+        fitBarMs: PASS_FIT_BAR_MS, gapMs: opts.gapMs,
+      },
       build: { sha: w.buildSha, resetLine: w.resetLine, laterResetLine: w.laterResetLine },
-      horizon: { tables: HORIZON_TABLES, before: { ...before, decision: guard.before }, after: { ...after, decision: guard.after } },
+      horizon: { tables: HORIZON_TABLES, before: { ...st.horizonBefore, decision: guard.before }, after: { ...after, decision: guard.after } },
       counts, prediction, predictedTotal,
       drawControl: {
         countLegDiscriminatingCells: prediction.filter((p) => p.countLegDiscriminates).length,
         cells: prediction.length,
-        note: 'With the rank cap the draw is min(n, target). For a cell at or above target the row-count check returns target whatever the population did, so it does NOT discriminate a move there; the discriminating leg is the per-row cell_n equality. Only the cells counted above had a row count that could catch a move.',
+        note: 'With the rank cap the draw is min(n, target). For a cell at or above target the row-count check returns target whatever the population did, so it does NOT discriminate a move there; the discriminating legs are the per-row cell_n equality and the per-slice markers. Only the cells counted above had a row count that could catch a move.',
       },
-      sampleRows: sample.length, symbols: symbols.length, barRows: bars.length, coverage, settingsRows: snapshot.length,
-      calls: io.client.callsUsed, callLog: io.client.log,
+      sampleRows: sample.length, symbols: symbols.length, barRows: bars.length, coverage, orphans, settingsRows: snapshot.length,
+      calls: {
+        completed: st.completed,
+        timing: 'wallMs is the client stopwatch around one dt-sql call: login, TLS check, start-up (≈0.5–0.8 s measured) and transfer included. dt-sql logs no duration; this is not a server execution time.',
+        thisInvocationLog: io.client.log,
+      },
       sha256: Object.fromEntries(Object.entries(files).map(([name, text]) => [name, sha256(text)])),
     };
-    write('manifest.json', JSON.stringify(manifest, null, 2));
+    writeDurable('manifest.json', JSON.stringify(manifest, null, 2));
+    endInvocation('finished');
     return { ok: true, manifest };
   } catch (err) {
+    if (err instanceof PauseRun) {
+      if (!state) return refuse(`REFUSED: the stop-by time leaves no room before ${err.nextKey}; a run pauses only after its first two reads are recorded.`);
+      writeDurable('PAUSED.json', JSON.stringify({ nextKey: err.nextKey, atMs: io.nowMs(), stopByMs, completed: state.completed.length }, null, 2));
+      endInvocation('paused');
+      return { ok: false, paused: true, message: `PAUSED before ${err.nextKey} (stop-by ${new Date(stopByMs!).toISOString()}); resume in a later slot with --continue.` };
+    }
     const budget = err instanceof DtSqlRefusal && err.action === 'budget';
     return refuse(`REFUSED${budget ? ' (CALL BUDGET SPENT — no extract; rerun whole into a new directory)' : ''}: ${(err as Error).message}`, err instanceof DtSqlRefusal && err.code === 255);
   }
@@ -556,10 +882,60 @@ export function sshTransport(target = STAGING): DtSqlTransport {
   };
 }
 
+/**
+ * PM's between-calls condition, read on staging (ssh only, no database): any `db-pool-wait*`, `db-pool-acquire*` or
+ * `db-unreachable*` alert first raised, fired or re-folded since `since`. Stricter than PM's "a wait over 5 s": the pool
+ * monitor raises its wait row at one wait over 5 s OR three over 1 s, and this stops on either. Its positive control is the
+ * family's own history — the script must see at least one row of the family ever written, or it cannot be shown able to
+ * see one and reports a reason.
+ */
+export const POOL_CHECK_PY = `import json,sys,datetime
+since=datetime.datetime.fromisoformat(sys.argv[1].replace('Z','+00:00'))
+rows={}
+for l in open('/var/log/dawntrader/system-alerts.jsonl'):
+    try: r=json.loads(l)
+    except Exception: continue
+    k=r.get('dedupe_key') or ''
+    if k.startswith(('db-pool-wait','db-pool-acquire','db-unreachable')): rows.setdefault(r.get('id'),{}).update(r)
+hits=[]
+for r in rows.values():
+    m=r.get('metadata') or {}
+    for t in (m.get('last_at'),r.get('fired_at'),r.get('created_at')):
+        if not t: continue
+        try: at=datetime.datetime.fromisoformat(str(t).replace('Z','+00:00'))
+        except Exception: continue
+        if at>=since:
+            hits.append('%s at %s' % (r.get('dedupe_key'),t)); break
+print('POOL-FAMILY %d' % len(rows))
+print(('STOP: '+'; '.join(hits)) if hits else 'CLEAR')
+`;
+
+/** Reads POOL_CHECK_PY's output for the GOOD shape only; anything else is a reason to stop. */
+export function readPoolCheck(stdout: string): string | null {
+  const lines = stdout.trim().split('\n');
+  const fam = lines[0]?.match(/^POOL-FAMILY (\d+)$/);
+  if (!fam) return `the pool check printed no family count: ${JSON.stringify(stdout.slice(0, 200))}`;
+  if (Number(fam[1]) === 0) return 'the pool check saw no pool-family alert rows at all, so it cannot be shown able to see one';
+  if (lines.length === 2 && lines[1] === 'CLEAR') return null;
+  if (lines.length === 2 && lines[1].startsWith('STOP: ')) return lines[1].slice(6);
+  return `the pool check printed an unexpected shape: ${JSON.stringify(stdout.slice(0, 200))}`;
+}
+
+function sshPoolCheck(target = STAGING) {
+  return async (sinceMs: number): Promise<string | null> => {
+    try {
+      const out = execFileSync('ssh', ['-o', 'BatchMode=yes', target, 'python3', '-', new Date(sinceMs).toISOString()], { input: POOL_CHECK_PY, encoding: 'utf8' });
+      return readPoolCheck(out);
+    } catch (e) {
+      return `the pool check could not run: ${(e as Error).message.split('\n')[0]}`;
+    }
+  };
+}
+
 function arg(name: string): string {
   const i = process.argv.indexOf(`--${name}`);
   const v = i >= 0 ? process.argv[i + 1] : undefined;
-  if (!v || v.startsWith('--')) throw new Error(`--${name} is required; no argument has a default`);
+  if (!v || v.startsWith('--')) throw new Error(`--${name} is required; it has no default`);
   return v;
 }
 
@@ -579,18 +955,25 @@ async function main(): Promise<void> {
     fromIso: arg('from'), toIso: arg('to'), assetClass: arg('asset-class'),
     strategies: strategies === '*' ? [] : strategies.split(','), perCellTarget: int('per-cell'),
   };
-  const result = await runExtract({ spec, restartGapMs: int('restart-gap-ms'), maxBarRows: optionalInt('max-bar-rows') }, {
-    client: new DtSqlClient(sshTransport()),
+  const stopBy = process.argv.includes('--stop-by') ? Date.parse(arg('stop-by')) : null;
+  if (stopBy !== null && !Number.isFinite(stopBy)) throw new Error('--stop-by must be an ISO time');
+  const result = await runExtract({
+    spec, restartGapMs: int('restart-gap-ms'), maxBarRows: optionalInt('max-bar-rows'), sliceHours: int('slice-hours'), gapMs: int('gap-ms'),
+    retryAllowance: optionalInt('retry-allowance'), stopByMs: stopBy, continueRun: process.argv.includes('--continue'),
+  }, {
+    client: new DtSqlClient(sshTransport(), { maxQueryCalls: int('max-calls'), ...DT_SQL_BUSY_DEFAULTS }),
     readReflog: async () => execFileSync('ssh', ['-o', 'BatchMode=yes', STAGING, 'git -C /home/deploy/dawntrader reflog --date=iso'], { encoding: 'utf8' }),
     gitHead: () => ({
       sha: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
       dirty: execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).trim() !== '',
     }),
     nowMs: () => Date.now(),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    poolCheck: sshPoolCheck(),
     outDir: path.resolve(arg('out')),
   });
   console.log(result.ok ? `EXTRACT OK — ${arg('out')}` : `EXTRACT ${result.message}`);
-  process.exitCode = result.ok ? 0 : 1;
+  process.exitCode = result.ok ? 0 : result.paused ? 3 : 1;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

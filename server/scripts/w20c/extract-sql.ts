@@ -36,7 +36,14 @@ function identLiteral(v: string): string {
   return `'${v}'`;
 }
 
-function assertNoBackslash(sql: string): string {
+/**
+ * dt-sql refuses a backslash at the login step, so every generated statement passes here first. dt-sql's other text
+ * guard (`READONLY_SWITCH`, `/usr/local/bin/dt-sql`, a deliberately crude substring "accident guard, not a boundary") is
+ * NOT copied here: a second copy one layer up would drift from it, and it refuses reads of the read-only state too
+ * (Langston `1585556335594962995`, the 2026-12-23T00:08:25Z `current_setting('default_transaction_read_only')` refusal).
+ * Its discriminator is dt-sql's own exit 2 (refused before any login, nothing locked), which the client stops on.
+ */
+export function assertNoBackslash(sql: string): string {
   if (sql.includes('\\')) throw new Error('generated SQL contains a backslash');
   return sql;
 }
@@ -73,71 +80,88 @@ function scopeWhere(spec: ExtractSpec, alias: 'b' | 'p'): string {
 }
 
 /**
- * Row 107 Step 9 r3 — PER-DAY SLICES, one dt-sql call each for the count, the sample and the coverage.
- * The r2 shape pruned to the window's partitions but joined the archive once per provenance row (an index probe each):
- * the Dec 18 sizing read (`EXPLAIN ANALYZE`, 2026-12-24 05:15Z) took 36.3 s for ONE day, 851,446 probes, so eleven days
- * cannot fit inside dt-sql's 300 s call limit (`CALL_TIMEOUT_S`, and a call that reaches it locks dt-sql for everyone).
- * So each call now runs one statement per UTC day, and each statement:
- *   - reads the day's archive rows ONCE into a `MATERIALIZED` CTE of the few columns the dedup needs, which the planner
- *     joins by hash instead of probing per row;
- *   - runs under a per-statement time limit set by the call's FIRST statement, chosen so that every statement together
- *     cannot reach the 300 s call limit (`sliceTimeoutSeconds`). A statement that hits it fails the call cleanly (SQL
- *     error, no lock) instead of the call running into the lock.
- * A UTC-day cut never splits a dedup key: the key holds one minute (`date_trunc('minute', …)`), and a minute lies inside
- * one day. So the per-day dedup rows are exactly the whole-window dedup rows, partitioned by day.
+ * Row 107 Step 9 r4 — ONE SLICE PER CALL, one call per slice for each heavy pass (count, sample, coverage).
+ * History: r2 ran each pass as one statement over the whole window; the Dec 18 sizing read (`EXPLAIN ANALYZE`, 2026-12-24
+ * 05:15Z) took 36.3 s for ONE day, so eleven days could not fit one statement. r3 cut the window into days inside one
+ * call and materialized the archive day for a hash join; its Dec 18 read was CANCELLED at its 50 s limit (06:12:58Z), so
+ * the hash shape is slower than r2's pruned per-row probe and is gone. r4 keeps r2's join, bounded on both sides by the
+ * slice, and makes each slice its own call (Langston PROCEED `1585547096637833240`).
+ * THE LIMITS (Infra, dt-sql's owner, `1585545056566247519`): a call's FIRST statement raises `statement_timeout` above
+ * dt-sql's 60 s login default, to at most 120 s per statement, and the statement limits of one call sum to at most 150 s —
+ * half of dt-sql's 300 s call limit, which always locks dt-sql `ambiguous` for every session when reached. The reader
+ * checks the value the server read back, so a call that did not raise it refuses. Results are bounded too (Infra's
+ * amendment `1585548960649715735`: the time limit bounds execution, not delivery): count, coverage and the orphan read
+ * are aggregates, and the sample statement carries a LIMIT.
+ * A slice is a whole number of hours dividing 24, cut from UTC midnight. A cut never splits a dedup key: the key holds
+ * one minute (`date_trunc('minute', …)`) and every cut is a whole minute, so the per-slice dedup rows are exactly the
+ * whole-window dedup rows, partitioned by slice.
+ * Measured on the heaviest day (Dec 18, 2026-12-24, change list "STEP 9 r4"): count 36.3 s (instrumented), coverage
+ * 14.6 s, orphan read ~11 s. The sample has never been measured.
  */
 export interface Slice { fromIso: string; toIso: string }
 
-/** dt-sql's own limits (`/usr/local/bin/dt-sql` CALL_TIMEOUT_S; `dt-sql-login` PGOPTIONS statement_timeout=60s). */
+/** dt-sql's own call limit (`/usr/local/bin/dt-sql` CALL_TIMEOUT_S); reaching it locks dt-sql for every session. */
 export const DT_SQL_CALL_TIMEOUT_S = 300;
-export const DT_SQL_STATEMENT_TIMEOUT_S = 60;
-/** Left for login, the TLS check, transfer and parsing; the slices share the rest. */
-export const CALL_MARGIN_S = 60;
-/** Below this a slice cannot be read in any shape measured; refuse rather than run a call that must fail. */
-export const MIN_SLICE_TIMEOUT_S = 10;
+/** Infra's per-statement ceiling for a raised limit (`1585545056566247519`). */
+export const STATEMENT_CEILING_S = 120;
+/** Infra's ceiling on the statement limits of one call, summed (half the call limit). */
+export const CALL_STATEMENT_BUDGET_S = 150;
 
-/** The window cut at each UTC midnight. The first and last slice may be part-days. */
-export function daySlices(fromIso: string, toIso: string): Slice[] {
+/** The window cut every `sliceHours` hours from UTC midnight; `sliceHours` must be a whole number dividing 24. */
+export function slicesOf(fromIso: string, toIso: string, sliceHours: number): Slice[] {
   isoLiteral(fromIso); isoLiteral(toIso);
+  if (!Number.isInteger(sliceHours) || sliceHours <= 0 || 24 % sliceHours !== 0) {
+    throw new Error(`slicesOf: the slice length must be a whole number of hours dividing 24, got ${sliceHours}`);
+  }
   const from = Date.parse(fromIso);
   const to = Date.parse(toIso);
-  if (!(to > from)) throw new Error(`daySlices: empty window ${fromIso} .. ${toIso}`);
+  if (!(to > from)) throw new Error(`slicesOf: empty window ${fromIso} .. ${toIso}`);
+  const step = sliceHours * 3_600_000;
   const iso = (ms: number) => new Date(ms).toISOString().replace(/\.000Z$/, 'Z');
   const out: Slice[] = [];
   let a = from;
   while (a < to) {
-    const nextMidnight = Math.floor(a / 86_400_000) * 86_400_000 + 86_400_000;
-    const b = Math.min(nextMidnight, to);
+    const next = Math.floor(a / step) * step + step;
+    const b = Math.min(next, to);
     out.push({ fromIso: iso(a), toIso: iso(b) });
     a = b;
   }
   return out;
 }
 
-/**
- * The per-statement limit for a call of `n` slices: the call's statements together cannot exceed the call limit less the
- * margin, and no statement may run longer than dt-sql's own 60 s (this LOWERS dt-sql's limit, never raises it).
- */
-export function sliceTimeoutSeconds(n: number): number {
-  if (!Number.isInteger(n) || n <= 0) throw new Error(`sliceTimeoutSeconds: need a positive whole number of slices, got ${n}`);
-  const t = Math.min(DT_SQL_STATEMENT_TIMEOUT_S, Math.floor((DT_SQL_CALL_TIMEOUT_S - CALL_MARGIN_S) / n));
-  if (t < MIN_SLICE_TIMEOUT_S) {
-    throw new Error(`${n} slices leave ${t} s each inside dt-sql's ${DT_SQL_CALL_TIMEOUT_S} s call; below the ${MIN_SLICE_TIMEOUT_S} s floor — shorten the window`);
-  }
-  return t;
+/** The per-statement limit for a call of `n` statements: Infra's 120 s each, the call's limits summing to at most 150 s. */
+export function statementTimeoutSeconds(n: number): number {
+  if (!Number.isInteger(n) || n <= 0) throw new Error(`statementTimeoutSeconds: need a positive whole number of statements, got ${n}`);
+  return Math.min(STATEMENT_CEILING_S, Math.floor(CALL_STATEMENT_BUDGET_S / n));
 }
 
-/** The call's first statement. Its one-row result is checked by the reader, so a call that did not set it refuses. */
+/** The call's first statement. The server's read-back is checked by the reader, so a call that did not set it refuses. */
 export function timeoutStatement(seconds: number): string {
   return `SELECT set_config('statement_timeout', '${seconds}s', false) AS statement_timeout;`;
 }
 
-/** Column headers of each slice statement's result, exactly as psql prints them (the reader splits blocks on these). */
+/**
+ * A duration as PostgreSQL prints it back (`set_config` and `current_setting` normalize: 120 s reads back `2min`, measured
+ * 2026-12-24 06:32Z; 75 s reads `75s`). Returns milliseconds; anything else refuses.
+ */
+export function pgDurationMs(text: string | null): number {
+  const m = (text ?? '').trim().match(/^(\d+)(ms|s|min|h|d)$/);
+  if (!m) throw new Error(`not a PostgreSQL duration: ${JSON.stringify(text)}`);
+  const unit: Record<string, number> = { ms: 1, s: 1000, min: 60_000, h: 3_600_000, d: 86_400_000 };
+  return Number(m[1]) * unit[m[2]];
+}
+
+/** Column headers of each statement's result, exactly as the PostgreSQL client prints them (the reader splits blocks on these). */
 export const COUNT_HEADER = ['slice_from', 'arm', 'lane', 'dedup_n'] as const;
 export const COVERAGE_HEADER = ['slice_from', 'arm', 'lane', 'base_n', 'covered_n'] as const;
-/** The sample's output columns, in the SELECT's order (a test reads them off the SQL text). */
+export const ORPHAN_HEADER = ['slice_from', 'key_n', 'matched_n', 'latest_orphan_n'] as const;
+/**
+ * The sample's output columns, in the SELECT's order (a test reads them off the SQL text). `row_kind` is 'row' for a
+ * kept row and 'cell' for the one marker per (slice × cell) present in the slice's dedup (Langston r3 item 3); markers
+ * are checked and stripped before sample.csv is written, so the file holds 'row' only.
+ */
 export const SAMPLE_HEADER = [
-  'slice_from', 'slice_n', 'arm', 'lane', 'cell_n', 'rk', 'archive_id', 'captured_at', 'symbol', 'strategy', 'asset_class', 'reject_stage', 'source',
+  'row_kind', 'slice_from', 'slice_n', 'arm', 'lane', 'cell_n', 'rk', 'archive_id', 'captured_at', 'symbol', 'strategy', 'asset_class', 'reject_stage', 'source',
   'mode', 'reason', 'regime_label', 'source_pool',
   'forming_open', 'forming_high', 'forming_low', 'forming_close', 'forming_volume', 'forming_bar_ts',
   'settled_bucket_ts', 'settled_bar_count', 'bar_interval_sec', 'constants_hash', 'resolved_stop_price', 'resolved_target_price',
@@ -153,38 +177,87 @@ function sliceLiteral(s: Slice): string {
   return `'${s.fromIso}'::text`;
 }
 
-function sliceScope(spec: ExtractSpec, s: Slice, alias: 'b' | 'p'): string {
-  return scopeWhere({ ...spec, fromIso: s.fromIso, toIso: s.toIso }, alias);
+function sliceSpec(spec: ExtractSpec, s: Slice): ExtractSpec {
+  return { ...spec, fromIso: s.fromIso, toIso: s.toIso };
+}
+
+/** A bound on the OTHER side of a join, stated so each date-partitioned table prunes to the slice (r2's run-2 finding). */
+function sliceBound(alias: 'b' | 'p', s: Slice): string {
+  return `${alias}.captured_at >= ${isoLiteral(s.fromIso)} AND ${alias}.captured_at < ${isoLiteral(s.toIso)}`;
 }
 
 /**
- * One slice's archive rows, read once: the five columns the dedup and the arm/lane need. Filtered by class and day only.
- * The class filter drops no joined row: both writers stamp the provenance row and its archive row from the same
- * `input.assetClass` (`signal-eval-archiver.ts:546` archive, `:613` provenance).
+ * The deduplicated, joined population for one slice — shared by the sample and the count, so the two cannot disagree.
+ * r2's join: the inner join to the archive sits INSIDE the `DISTINCT ON`, so it filters before the winner is picked
+ * (Langston: join-then-pick is the defensible definition; an orphaned provenance row has no arm). Postgres carries no
+ * range across `b.captured_at = p.captured_at`, so the slice is stated on `b` too or every archive partition is scanned;
+ * equal by the join, it changes no row.
  */
-function archiveSliceCte(spec: ExtractSpec, s: Slice): string {
-  return `bx AS MATERIALIZED (
-  SELECT b.id, b.captured_at, b.reject_stage, b.source, b.mode
-    FROM signal_eval_archive b
-   WHERE b.captured_at >= ${isoLiteral(s.fromIso)}
-     AND b.captured_at < ${isoLiteral(s.toIso)}
-     AND b.asset_class = ${identLiteral(spec.assetClass)}
-)`;
-}
-
-/** The deduplicated, joined population for one slice — shared by the sample and the count, so the two cannot disagree. */
-function dedupSliceCte(spec: ExtractSpec, s: Slice): string {
+function dedupCte(spec: ExtractSpec, s: Slice): string {
   return `dedup AS (
   SELECT DISTINCT ON (p.symbol, p.strategy, date_trunc('minute', p.captured_at))
          p.archive_id, p.captured_at,
          ${ARM_SQL} AS arm,
          ${LANE_SQL} AS lane
     FROM signal_eval_provenance p
-    JOIN bx b ON b.id = p.archive_id AND b.captured_at = p.captured_at
-   WHERE ${sliceScope(spec, s, 'p')}
+    JOIN signal_eval_archive b ON b.id = p.archive_id AND b.captured_at = p.captured_at
+     AND ${sliceBound('b', s)}
+   WHERE ${scopeWhere(sliceSpec(spec, s), 'p')}
    ORDER BY p.symbol, p.strategy, date_trunc('minute', p.captured_at), p.captured_at DESC, p.archive_id DESC
 )`;
 }
+
+/** The values `ARM_SQL` and `LANE_SQL` can produce (each CASE ends in an ELSE, so nothing else can appear). */
+export const ARM_VALUES: readonly string[] = ['fired', 'no_fire'];
+export const LANE_VALUES: readonly string[] = ['vts', 'paper', 'other'];
+/** The most marker rows one sample statement can return: one per (arm × lane). */
+export const MAX_MARKERS_PER_SLICE = ARM_VALUES.length * LANE_VALUES.length;
+
+/**
+ * The per-cell aggregate WITHOUT a GROUP BY (Langston `1585552448024748093`: the Dec 18 coverage plan sorted ~64 MB to
+ * disk to group 853,444 rows into at most six cells). One pass of `count(*) FILTER (…)` per (cell × measure) — a plain
+ * aggregate, no sort and no hash table — then the one row pivoted back to a row per cell. A cell with no rows is dropped,
+ * exactly as a GROUP BY would never emit it. `measures` maps an output column to a boolean condition on `x`, or `true`.
+ */
+function cellPivot(source: string, measures: Record<string, string>): string {
+  const cells = ARM_VALUES.flatMap((arm) => LANE_VALUES.map((lane) => ({ arm, lane, k: `${arm}_${lane}` })));
+  const names = Object.keys(measures);
+  const aggs = cells.flatMap((c) => names.map((m) => {
+    const cond = measures[m] === 'true' ? '' : ` AND (${measures[m]})`;
+    return `count(*) FILTER (WHERE x.arm = '${c.arm}' AND x.lane = '${c.lane}'${cond}) AS ${m}_${c.k}`;
+  }));
+  const rows = cells.map((c) => `('${c.arm}', '${c.lane}', ${names.map((m) => `a.${m}_${c.k}`).join(', ')})`);
+  return `x AS (
+${source}
+),
+a AS MATERIALIZED (
+  SELECT ${aggs.join(',\n         ')}
+    FROM x
+),
+c AS MATERIALIZED (
+  SELECT v.* FROM a CROSS JOIN LATERAL (VALUES ${rows.join(',\n    ')}) v(arm, lane, ${names.join(', ')})
+   WHERE v.${names[0]} > 0
+)`;
+}
+
+/**
+ * One slice's count per (arm × lane), plus one `SLICE_TOTAL` row carrying the slice's total, so the slice always returns
+ * a row and the reader can check the cells sum to it. Compared with the parsed sample, never with a count of the file.
+ */
+export function cellCountSql(spec: ExtractSpec, s: Slice): string {
+  return assertNoBackslash(`${timeoutStatement(statementTimeoutSeconds(1))}
+WITH ${dedupCte(spec, s)},
+${cellPivot('  SELECT arm, lane FROM dedup', { n: 'true' })}
+SELECT ${sliceLiteral(s)} AS slice_from, arm, lane, n AS dedup_n FROM c
+UNION ALL
+SELECT ${sliceLiteral(s)}, '${SLICE_TOTAL}', '${SLICE_TOTAL}', COALESCE(sum(n), 0) FROM c
+ORDER BY 2, 3;
+`);
+}
+
+/** One slice's count of one cell, as the count call reported it. */
+export interface SliceCellCount { sliceFromIso: string; arm: string; lane: string; n: number }
+
 
 function checkSlices(slices: Slice[]): void {
   if (slices.length === 0) throw new Error('no slices');
@@ -192,30 +265,6 @@ function checkSlices(slices: Slice[]): void {
     if (slices[i].fromIso !== slices[i - 1].toIso) throw new Error(`slices are not contiguous at ${slices[i].fromIso}`);
   }
 }
-
-/**
- * The database-side count per (slice × arm × lane) at the same bounds (pre-audit §2, exit-1 control), plus one
- * `SLICE_TOTAL` row per slice carrying the slice's total, so every slice returns a row and the reader can check the
- * cells sum to it. Compared with the parsed sample, never with a count of the sample file.
- */
-export function cellCountSql(spec: ExtractSpec, slices: Slice[]): string {
-  checkSlices(slices);
-  const parts = slices.map((s) => `WITH ${archiveSliceCte(spec, s)},
-${dedupSliceCte(spec, s)},
-c AS MATERIALIZED (SELECT arm, lane, count(*) AS n FROM dedup GROUP BY arm, lane)
-SELECT ${sliceLiteral(s)} AS slice_from, arm, lane, n AS dedup_n FROM c
-UNION ALL
-SELECT ${sliceLiteral(s)}, '${SLICE_TOTAL}', '${SLICE_TOTAL}', COALESCE(sum(n), 0) FROM c
-ORDER BY 2, 3;`);
-  return assertNoBackslash([timeoutStatement(sliceTimeoutSeconds(slices.length)), ...parts].join('\n') + '\n');
-}
-
-/** One slice's count of one cell, as the count call reported it. */
-export interface SliceCellCount { sliceFromIso: string; arm: string; lane: string; n: number }
-
-/** The values `ARM_SQL` and `LANE_SQL` can produce; anything else never reaches generated SQL. */
-export const ARM_VALUES: readonly string[] = ['fired', 'no_fire'];
-export const LANE_VALUES: readonly string[] = ['vts', 'paper', 'other'];
 
 /**
  * Per cell: its whole-window size and, per slice, how many of its rows lie in earlier slices. Slices are time-ordered
@@ -242,27 +291,32 @@ export function sliceOffsets(slices: Slice[], cells: SliceCellCount[]): Array<Sl
 }
 
 /**
- * The stratified sample: rank-space stride per (arm × lane) cell over the WHOLE window, ordered on (captured_at,
- * archive_id), drawn one slice at a time. Each slice ranks its own rows, adds the cell's offset from the count, and keeps
- * the same ranks the whole-window stride keeps. A row in a cell the count did not report is returned once (its first),
- * with no cell size, so the reader's "a cell the count did not report" refusal fires. Each row carries its slice and the
- * slice's live cell size, which the reader checks against the count slice by slice.
+ * The stratified sample for slice `index`: rank-space stride per (arm × lane) cell over the WHOLE window, ordered on
+ * (captured_at, archive_id). The slice ranks its own rows, adds the cell's offset from the count, and keeps the same
+ * ranks the whole-window stride keeps. A row in a cell the count did not report is returned once (its first), with no
+ * cell size, so the reader's refusal fires. Besides its kept rows the statement returns ONE marker row (`row_kind =
+ * 'cell'`) per cell present in the slice's dedup, carrying `slice_n` and `cell_n`: the reader checks every counted
+ * (slice × cell) against its marker, so a cell whose stride kept no row in this slice is still checked (Langston r3
+ * item 3: without it the per-slice check was vacuous wherever the stride keeps nothing). `rowLimit` bounds the result.
  */
-export function sampleSql(spec: ExtractSpec, slices: Slice[], cells: SliceCellCount[]): string {
+export function sampleSql(spec: ExtractSpec, slices: Slice[], cells: SliceCellCount[], index: number, rowLimit: number): string {
   if (!Number.isInteger(spec.perCellTarget) || spec.perCellTarget <= 0) throw new Error('perCellTarget must be a positive integer');
+  if (!Number.isInteger(rowLimit) || rowLimit <= 0) throw new Error('rowLimit must be a positive integer');
   checkSlices(slices);
+  const s = slices[index];
+  if (!s) throw new Error(`sampleSql: no slice ${index}`);
   const offsets = sliceOffsets(slices, cells);
   const strideWhere = spec.neuterStride
     ? 'true'
     : `(rk - 1) % GREATEST(1, cell_n / ${spec.perCellTarget}) = 0 AND rk <= GREATEST(1, cell_n / ${spec.perCellTarget}) * ${spec.perCellTarget}`;
-  const parts = slices.map((s) => {
-    const mine = offsets.filter((o) => o.sliceFromIso === s.fromIso);
-    // A cell with no rows in this slice still gets a row here, so its rows (none expected) are never mistaken for unknown.
-    const values = mine.length > 0
-      ? mine.map((o) => `('${o.arm}', '${o.lane}', ${o.off}, ${o.cellN})`).join(', ')
-      : `(NULL::text, NULL::text, NULL::bigint, NULL::bigint)`;
-    return `WITH ${archiveSliceCte(spec, s)},
-${dedupSliceCte(spec, s)},
+  const mine = offsets.filter((o) => o.sliceFromIso === s.fromIso);
+  // A slice with no counted cell still gets a VALUES row, so the LEFT JOIN has a typed relation to join to.
+  const values = mine.length > 0
+    ? mine.map((o) => `('${o.arm}', '${o.lane}', ${o.off}, ${o.cellN})`).join(', ')
+    : `(NULL::text, NULL::text, NULL::bigint, NULL::bigint)`;
+  const markerNulls = SAMPLE_HEADER.slice(SAMPLE_HEADER.indexOf('rk')).map((c) => `NULL AS ${c}`).join(', ');
+  return assertNoBackslash(`${timeoutStatement(statementTimeoutSeconds(1))}
+WITH ${dedupCte(spec, s)},
 offs(arm, lane, off, cell_n) AS (VALUES ${values}),
 ranked AS (
   SELECT d.archive_id, d.captured_at, d.arm, d.lane,
@@ -279,8 +333,11 @@ kept AS (
   SELECT * FROM placed
    WHERE (unreported AND rk_local = 1)
       OR (NOT unreported AND ${strideWhere})
+),
+marks AS (
+  SELECT DISTINCT arm, lane, slice_n, cell_n FROM placed
 )
-SELECT ${sliceLiteral(s)} AS slice_from, k.slice_n,
+SELECT 'row' AS row_kind, ${sliceLiteral(s)} AS slice_from, k.slice_n,
        k.arm, k.lane, k.cell_n, k.rk, p.archive_id, p.captured_at, p.symbol, p.strategy, p.asset_class, b.reject_stage, b.source,
        b.mode, COALESCE(b.gate_decision->>'reason', b.features->>'detailReason') AS reason, b.regime_label,
        b.features->>'sourcePool' AS source_pool,
@@ -292,9 +349,9 @@ SELECT ${sliceLiteral(s)} AS slice_from, k.slice_n,
        s.scan_features, s.scan_modulators
   FROM kept k
   JOIN signal_eval_provenance p ON p.captured_at = k.captured_at AND p.archive_id = k.archive_id
-   AND p.captured_at >= ${isoLiteral(s.fromIso)} AND p.captured_at < ${isoLiteral(s.toIso)}
+   AND ${sliceBound('p', s)}
   JOIN signal_eval_archive b ON b.id = k.archive_id AND b.captured_at = k.captured_at
-   AND b.captured_at >= ${isoLiteral(s.fromIso)} AND b.captured_at < ${isoLiteral(s.toIso)}
+   AND ${sliceBound('b', s)}
   LEFT JOIN LATERAL (
     -- P6: the context in force at the decision. The MCE writes a pair_scan_archive row only when it recomputes, and
     -- reuses a context for its cache window, so the row in force is the newest one for this (symbol, class) inside the
@@ -310,37 +367,58 @@ SELECT ${sliceLiteral(s)} AS slice_from, k.slice_n,
      ORDER BY ps.captured_at DESC, ps.id DESC
      LIMIT 1
   ) s ON true
- ORDER BY k.arm, k.lane, k.captured_at, k.archive_id;`;
-  });
-  return assertNoBackslash([timeoutStatement(sliceTimeoutSeconds(slices.length)), ...parts].join('\n') + '\n');
+UNION ALL
+SELECT 'cell', ${sliceLiteral(s)}, m.slice_n, m.arm, m.lane, m.cell_n, ${markerNulls}
+  FROM marks m
+ ORDER BY arm, lane, row_kind, captured_at, archive_id
+ LIMIT ${rowLimit};
+`);
 }
 
 /**
- * Coverage per slice: archive rows in scope, and how many have a provenance row (the inner-join loss against the base
- * denominator, scope C-4). The provenance keys for the day are read once (`MATERIALIZED`) and hash-joined; filtering them
- * by class drops no match (both rows carry the same `input.assetClass`). Plus one `SLICE_TOTAL` row per slice.
+ * One slice's coverage per cell — archive rows in scope, and how many have a provenance row (the inner-join loss
+ * against the base denominator, scope C-4) — plus one `SLICE_TOTAL` row; then, as the call's second statement, the
+ * orphan anti-count (Langston r4, folded into row 107): of the slice's (symbol, strategy, minute) keys, how many have a
+ * latest provenance row with no archive row. In the shape the count ships such a key does not drop: the count falls
+ * through to an older provenance row and still reports the minute, which coverage (archive → provenance) cannot see.
+ * Reported as an output, never assumed zero; its control rides in the same statement (Langston `1585550339392671866`):
+ * total, matched (EXISTS) and orphan (NOT EXISTS) are three counts of one CTE, and the reader refuses unless
+ * matched + orphan = total. "Latest" is `captured_at DESC, archive_id DESC` inside (symbol, strategy, minute): the
+ * provenance primary key is (captured_at, archive_id), so the order is total and no tie is picked arbitrarily.
+ * The provenance bound sits inside the LEFT JOIN's ON: with the join's
+ * `p.captured_at = b.captured_at` and `b` bounded in the WHERE it changes no row (Langston: re-derive it before reusing
+ * the pattern — it is a predicate on the nullable side).
  */
-export function coverageSql(spec: ExtractSpec, slices: Slice[]): string {
-  checkSlices(slices);
-  const parts = slices.map((s) => `WITH px AS MATERIALIZED (
-  SELECT p.archive_id, p.captured_at
-    FROM signal_eval_provenance p
-   WHERE p.captured_at >= ${isoLiteral(s.fromIso)}
-     AND p.captured_at < ${isoLiteral(s.toIso)}
-     AND p.asset_class = ${identLiteral(spec.assetClass)}
-),
-c AS MATERIALIZED (
-  SELECT ${ARM_SQL} AS arm, ${LANE_SQL} AS lane, count(b.id) AS base_n, count(px.archive_id) AS covered_n
+export function coverageSql(spec: ExtractSpec, s: Slice): string {
+  const t = statementTimeoutSeconds(2);
+  return assertNoBackslash(`${timeoutStatement(t)}
+WITH ${cellPivot(`  SELECT ${ARM_SQL} AS arm, ${LANE_SQL} AS lane, (p.archive_id IS NOT NULL) AS covered
     FROM signal_eval_archive b
-    LEFT JOIN px ON px.archive_id = b.id AND px.captured_at = b.captured_at
-   WHERE ${sliceScope(spec, s, 'b')}
-   GROUP BY 1, 2
-)
+    LEFT JOIN signal_eval_provenance p ON p.archive_id = b.id AND p.captured_at = b.captured_at
+     AND ${sliceBound('p', s)}
+   WHERE ${scopeWhere(sliceSpec(spec, s), 'b')}`, { base_n: 'true', covered_n: 'x.covered' })}
 SELECT ${sliceLiteral(s)} AS slice_from, arm, lane, base_n, covered_n FROM c
 UNION ALL
 SELECT ${sliceLiteral(s)}, '${SLICE_TOTAL}', '${SLICE_TOTAL}', COALESCE(sum(base_n), 0), COALESCE(sum(covered_n), 0) FROM c
-ORDER BY 2, 3;`);
-  return assertNoBackslash([timeoutStatement(sliceTimeoutSeconds(slices.length)), ...parts].join('\n') + '\n');
+ORDER BY 2, 3;
+WITH latest AS (
+  SELECT DISTINCT ON (p.symbol, p.strategy, date_trunc('minute', p.captured_at))
+         p.archive_id, p.captured_at
+    FROM signal_eval_provenance p
+   WHERE ${scopeWhere(sliceSpec(spec, s), 'p')}
+   ORDER BY p.symbol, p.strategy, date_trunc('minute', p.captured_at), p.captured_at DESC, p.archive_id DESC
+)
+SELECT ${sliceLiteral(s)} AS slice_from, count(*) AS key_n,
+       count(*) FILTER (WHERE EXISTS (
+         SELECT 1 FROM signal_eval_archive b
+          WHERE b.id = l.archive_id AND b.captured_at = l.captured_at
+            AND ${sliceBound('b', s)})) AS matched_n,
+       count(*) FILTER (WHERE NOT EXISTS (
+         SELECT 1 FROM signal_eval_archive b
+          WHERE b.id = l.archive_id AND b.captured_at = l.captured_at
+            AND ${sliceBound('b', s)})) AS latest_orphan_n
+  FROM latest l;
+`);
 }
 
 /** Bars for the sampled symbols. Only xStock has a stored bar snapshot; any other class refuses (its replay source is unaudited). */

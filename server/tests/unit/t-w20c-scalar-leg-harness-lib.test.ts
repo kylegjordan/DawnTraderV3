@@ -7,10 +7,15 @@ import { classifyDtSqlExit, DtSqlClient, DtSqlRefusal, isCleanStatus, parseCsv, 
 import { boundToOneBuild, guardHorizons, parseDeployResets } from '../../scripts/w20c/build-window';
 import { clopperPearsonLower, exactMinimumN, gradeCell, REPORTING_FLOOR } from '../../scripts/w20c/parity-stats';
 import { classifyHash, recomputeSettledWindowHash, tallyHashes, type ReplayBar } from '../../scripts/w20c/hash-leg';
-import { SAMPLE_HEADER, barsSql, cellCountSql, coverageSql, daySlices, isoLiteral, sampleSql, sliceOffsets, sliceTimeoutSeconds } from '../../scripts/w20c/extract-sql';
+import {
+  CALL_STATEMENT_BUDGET_S, MAX_MARKERS_PER_SLICE, SAMPLE_HEADER, STATEMENT_CEILING_S, assertNoBackslash, barsSql, cellCountSql, coverageSql, isoLiteral,
+  pgDurationMs, sampleSql, sliceOffsets, slicesOf, statementTimeoutSeconds, timeoutStatement,
+} from '../../scripts/w20c/extract-sql';
 import { buildBarProvenance } from '../../services/data-archive/signal-eval-archiver';
 
 const OK_STATUS = { code: 0, stdout: 'OK — not locked\n', stderr: '' };
+/** Eight calls plus one BUSY retry, the r3 budget these client tests were written against. */
+const LIM = { maxQueryCalls: 9, busyRetries: 5, busyWaitMs: 30_000 };
 
 function scripted(queryResults: Array<{ code: number; stdout?: string; stderr?: string }>, statusResults?: Array<{ code: number; stdout: string; stderr: string }>) {
   const calls: Array<{ args: string[]; stdin: string | null }> = [];
@@ -51,7 +56,7 @@ describe('dt-sql exit table (pre-audit §2)', () => {
 describe('DtSqlClient', () => {
   it('sends the SQL on stdin with --csv (never -f), after a clean status', async () => {
     const s = scripted([{ code: 0, stdout: 'a\n1\n' }]);
-    const c = new DtSqlClient(s.t);
+    const c = new DtSqlClient(s.t, LIM);
     expect(await c.queryCsv('q', 'select 1 as a')).toBe('a\n1\n');
     expect(s.calls.map((x) => x.args)).toEqual([['--status'], ['--csv']]);
     expect(s.calls[1].stdin).toBe('select 1 as a');
@@ -60,27 +65,27 @@ describe('DtSqlClient', () => {
 
   it('exit 1 discards the output (a partial CSV that parses is never returned)', async () => {
     const s = scripted([{ code: 1, stdout: 'a\n1\n2\n', stderr: 'canceling statement due to statement timeout' }]);
-    await expect(new DtSqlClient(s.t).queryCsv('q', 'select 1')).rejects.toMatchObject({ code: 1, action: 'stop' });
+    await expect(new DtSqlClient(s.t, LIM).queryCsv('q', 'select 1')).rejects.toMatchObject({ code: 1, action: 'stop' });
   });
 
   it('LOCKED and BANNED stop and page; nothing is retried', async () => {
     for (const code of [3, 4, 6]) {
       const s = scripted([{ code }]);
-      await expect(new DtSqlClient(s.t).queryCsv('q', 'select 1')).rejects.toMatchObject({ code, action: 'stop-page' });
+      await expect(new DtSqlClient(s.t, LIM).queryCsv('q', 'select 1')).rejects.toMatchObject({ code, action: 'stop-page' });
       expect(s.calls.filter((x) => x.args[0] === '--csv')).toHaveLength(1);
     }
   });
 
   it('a status that is not clean stops before any query is sent (the run never unlocks)', async () => {
     const s = scripted([], [{ code: 4, stdout: 'LOCKED {"arm":"credential"}', stderr: '' }]);
-    await expect(new DtSqlClient(s.t).queryCsv('q', 'select 1')).rejects.toMatchObject({ action: 'precheck' });
+    await expect(new DtSqlClient(s.t, LIM).queryCsv('q', 'select 1')).rejects.toMatchObject({ action: 'precheck' });
     expect(s.calls.filter((x) => x.args[0] === '--csv')).toHaveLength(0);
     expect(s.calls.some((x) => x.args.includes('--unlock'))).toBe(false);
   });
 
   it('BUSY is retried with a wait and a fresh status, then succeeds', async () => {
     const s = scripted([{ code: 5 }, { code: 5 }, { code: 0, stdout: 'a\n1\n' }]);
-    const c = new DtSqlClient(s.t);
+    const c = new DtSqlClient(s.t, LIM);
     expect(await c.queryCsv('q', 'select 1')).toBe('a\n1\n');
     expect(s.sleeps()).toBe(2);
     expect(c.callsUsed).toBe(3);
@@ -93,14 +98,28 @@ describe('DtSqlClient', () => {
 
   it('the per-run call budget (eight calls plus one BUSY retry) refuses the tenth call', async () => {
     const s = scripted(Array.from({ length: 10 }, () => ({ code: 0, stdout: 'a\n' })));
-    const c = new DtSqlClient(s.t);
+    const c = new DtSqlClient(s.t, LIM);
     for (let i = 0; i < 9; i++) await c.queryCsv(`q${i}`, 'select 1');
     await expect(c.queryCsv('q10', 'select 1')).rejects.toMatchObject({ action: 'budget' });
   });
 
+  it('r4: every attempt is timed on the client clock and logged with its wall time; a non-positive budget refuses at construction', async () => {
+    let clock = 1_000;
+    const s = scripted([{ code: 5 }, { code: 0, stdout: 'a\n1\n' }]);
+    const t: DtSqlTransport = { run: async (a, i) => { const r = await s.t.run(a, i); if (a[0] === '--csv') clock += 2_500; return r; }, sleep: s.t.sleep };
+    const c = new DtSqlClient(t, LIM, () => clock);
+    await c.queryCsv('q', 'select 1');
+    expect(c.attempts).toEqual([{ label: 'q', attempt: 1, exit: 5, wallMs: 2_500 }, { label: 'q', attempt: 2, exit: 0, wallMs: 2_500 }]);
+    expect(c.lastWallMs).toBe(2_500);
+    expect(c.log.filter((l) => l.includes('wall_ms=2500'))).toHaveLength(2);
+    expect(c.maxQueryCalls).toBe(9);
+    expect(() => new DtSqlClient(t, { ...LIM, maxQueryCalls: 0 })).toThrow(/positive whole number/);
+    expect(() => new DtSqlClient(t, { ...LIM, maxQueryCalls: 2.5 })).toThrow(/positive whole number/);
+  });
+
   it('a backslash in the SQL is refused before anything is sent', async () => {
     const s = scripted([]);
-    await expect(new DtSqlClient(s.t).queryCsv('q', "select 'a\\b'")).rejects.toBeInstanceOf(DtSqlRefusal);
+    await expect(new DtSqlClient(s.t, LIM).queryCsv('q', "select 'a\\b'")).rejects.toBeInstanceOf(DtSqlRefusal);
     expect(s.calls).toHaveLength(0);
   });
 });
@@ -330,19 +349,21 @@ describe('hash leg (OBJ-1)', () => {
   });
 });
 
-describe('extract SQL (OBJ-0 sampler, P1 bounds, Step 9 r3 per-day slices)', () => {
+describe('extract SQL (OBJ-0 sampler, P1 bounds, Step 9 r4 one slice per call)', () => {
   const spec = { fromIso: '2026-12-08T00:00:00Z', toIso: '2026-12-20T00:00:00Z', assetClass: 'xstock_spot', strategies: ['vwap_pullback'], perCellTarget: 400 };
-  const slices = daySlices(spec.fromIso, spec.toIso);
+  const slices = slicesOf(spec.fromIso, spec.toIso, 24);
   const cells = [
     { sliceFromIso: '2026-12-08T00:00:00Z', arm: 'fired', lane: 'vts', n: 500 },
     { sliceFromIso: '2026-12-09T00:00:00Z', arm: 'fired', lane: 'vts', n: 300 },
     { sliceFromIso: '2026-12-09T00:00:00Z', arm: 'no_fire', lane: 'vts', n: 7 },
   ];
-  const sample = (over: Partial<typeof spec> & { neuterStride?: boolean; scanWindowMs?: number } = {}) => sampleSql({ ...spec, ...over }, slices, cells);
+  const LIMIT = 5013;
+  const sampleAt = (i: number, over: Partial<typeof spec> & { neuterStride?: boolean; scanWindowMs?: number } = {}) => sampleSql({ ...spec, ...over }, slices, cells, i, LIMIT);
+  const sample = (over: Partial<typeof spec> & { neuterStride?: boolean; scanWindowMs?: number } = {}) => sampleAt(0, over);
 
-  it('one dedup rule for both arms, per slice; stride in rank space per (arm × lane) cell; no id-space modulo', () => {
+  it('one dedup rule for both arms, one slice per statement; stride in rank space per (arm × lane) cell; no id-space modulo', () => {
     const sql = sample();
-    expect(sql.match(/DISTINCT ON/g)).toHaveLength(slices.length);
+    expect(sql.match(/DISTINCT ON/g)).toHaveLength(1);
     expect(sql).toContain('PARTITION BY arm, lane ORDER BY captured_at, archive_id');
     expect(sql).toContain('(rk - 1) % GREATEST(1, cell_n / 400) = 0');
     expect(sql).not.toMatch(/archive_id\s*%/);
@@ -350,59 +371,127 @@ describe('extract SQL (OBJ-0 sampler, P1 bounds, Step 9 r3 per-day slices)', () 
     expect(sql).not.toContain('\\');
   });
 
-  it('r3: the window is cut at each UTC midnight, part-days at the ends, contiguous', () => {
-    expect(daySlices('2026-12-15T06:15:00Z', '2026-12-17T03:00:00Z')).toEqual([
+  it('r4: slices are cut every N hours from UTC midnight, N a whole number dividing 24, part-slices at the ends, contiguous', () => {
+    expect(slicesOf('2026-12-15T06:15:00Z', '2026-12-17T03:00:00Z', 24)).toEqual([
       { fromIso: '2026-12-15T06:15:00Z', toIso: '2026-12-16T00:00:00Z' },
       { fromIso: '2026-12-16T00:00:00Z', toIso: '2026-12-17T00:00:00Z' },
       { fromIso: '2026-12-17T00:00:00Z', toIso: '2026-12-17T03:00:00Z' },
     ]);
+    expect(slicesOf('2026-12-15T05:00:00Z', '2026-12-15T13:00:00Z', 6)).toEqual([
+      { fromIso: '2026-12-15T05:00:00Z', toIso: '2026-12-15T06:00:00Z' },
+      { fromIso: '2026-12-15T06:00:00Z', toIso: '2026-12-15T12:00:00Z' },
+      { fromIso: '2026-12-15T12:00:00Z', toIso: '2026-12-15T13:00:00Z' },
+    ]);
     expect(slices).toHaveLength(12);
-    expect(() => daySlices('2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')).toThrow(/empty window/);
+    // The registered window: Dec 12 to Dec 23, end exclusive, is ELEVEN slices (Langston 1585552056176087065).
+    expect(slicesOf('2026-12-12T00:00:00Z', '2026-12-23T00:00:00Z', 24)).toHaveLength(11);
+    expect(() => slicesOf('2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z', 24)).toThrow(/empty window/);
+    for (const h of [0, 5, 7, 25, 1.5]) expect(() => slicesOf(spec.fromIso, spec.toIso, h)).toThrow(/dividing 24/);
   });
 
-  // MUTATION: change the margin, the 60 s cap or the floor and this fails.
-  it('r3: the per-statement limit keeps a whole call under dt-sql\'s 300 s, never above dt-sql\'s own 60 s, and refuses below 10 s', () => {
-    expect(sliceTimeoutSeconds(11)).toBe(21); // floor((300 − 60) / 11)
-    expect(sliceTimeoutSeconds(1)).toBe(60);  // capped at dt-sql's own statement limit: this lowers it, never raises it
-    expect(sliceTimeoutSeconds(24)).toBe(10);
-    expect(() => sliceTimeoutSeconds(25)).toThrow(/below the 10 s floor/);
-    for (let n = 1; n <= 24; n++) expect(n * sliceTimeoutSeconds(n)).toBeLessThanOrEqual(240);
-  });
-
-  // MUTATION: drop MATERIALIZED from bx, or join the archive table in the dedup again, and this fails.
-  it('r3: every call opens with the timeout statement and runs one statement per slice; the archive is read once per slice and joined by hash', () => {
-    for (const sql of [cellCountSql(spec, slices), sample(), coverageSql(spec, slices)]) {
-      expect(sql.startsWith(`SELECT set_config('statement_timeout', '${sliceTimeoutSeconds(slices.length)}s', false) AS statement_timeout;`)).toBe(true);
-      expect(sql.match(/^WITH /gm)).toHaveLength(slices.length);
+  // MUTATION: change the 120 s ceiling, the 150 s call sum or the floor division and this fails.
+  it('r4: a statement runs under at most 120 s, and a call\'s statement limits sum to at most 150 s (Infra 1585545056566247519)', () => {
+    expect(STATEMENT_CEILING_S).toBe(120);
+    expect(CALL_STATEMENT_BUDGET_S).toBe(150);
+    expect(statementTimeoutSeconds(1)).toBe(120);
+    expect(statementTimeoutSeconds(2)).toBe(75);
+    expect(statementTimeoutSeconds(3)).toBe(50);
+    for (let n = 1; n <= 10; n++) {
+      expect(statementTimeoutSeconds(n)).toBeLessThanOrEqual(120);
+      expect(n * statementTimeoutSeconds(n)).toBeLessThanOrEqual(150);
     }
-    const count = cellCountSql(spec, slices);
-    expect(count.match(/bx AS MATERIALIZED \(/g)).toHaveLength(slices.length);
-    expect(count).toContain('JOIN bx b ON b.id = p.archive_id AND b.captured_at = p.captured_at');
-    expect(count).not.toMatch(/JOIN signal_eval_archive b/);
-    // Each slice reports a total row, so no slice result is ever empty.
-    expect(count.match(/'\*', '\*', COALESCE\(sum\(n\), 0\)/g)).toHaveLength(slices.length);
-    expect(coverageSql(spec, slices).match(/px AS MATERIALIZED \(/g)).toHaveLength(slices.length);
+    expect(() => statementTimeoutSeconds(0)).toThrow(/positive whole number/);
+    expect(timeoutStatement(120)).toBe("SELECT set_config('statement_timeout', '120s', false) AS statement_timeout;");
+  });
+
+  it('r4: a read-back is compared as a duration — PostgreSQL prints 120 s as 2min', () => {
+    expect(pgDurationMs('2min')).toBe(120_000);
+    expect(pgDurationMs('75s')).toBe(75_000);
+    expect(pgDurationMs('120s')).toBe(120_000);
+    expect(pgDurationMs('500ms')).toBe(500);
+    for (const bad of ['', '2 min', '1.5s', 'abc', null]) expect(() => pgDurationMs(bad)).toThrow(/not a PostgreSQL duration/);
+  });
+
+  // MUTATION: put a GROUP BY back in either aggregate and this fails.
+  it('r4: each call opens with its own limit and reads one slice; the per-cell aggregates are FILTERed counts, never a GROUP BY (the Dec 18 sort spill)', () => {
+    const count = cellCountSql(spec, slices[0]);
+    const cov = coverageSql(spec, slices[0]);
+    expect(count.startsWith(timeoutStatement(120))).toBe(true);
+    expect(sample().startsWith(timeoutStatement(120))).toBe(true);
+    expect(cov.startsWith(timeoutStatement(75))).toBe(true);
+    expect(count.match(/^WITH /gm)).toHaveLength(1);
+    expect(sample().match(/^WITH /gm)).toHaveLength(1);
+    expect(cov.match(/^WITH /gm)).toHaveLength(2);
+    for (const sql of [count, cov]) expect(sql).not.toMatch(/GROUP BY/);
+    expect(count.match(/count\(\*\) FILTER \(WHERE x\.arm = /g)).toHaveLength(MAX_MARKERS_PER_SLICE);
+    expect(cov.match(/count\(\*\) FILTER \(WHERE x\.arm = /g)).toHaveLength(2 * MAX_MARKERS_PER_SLICE);
+    // A cell with no rows is dropped, as a GROUP BY would never emit it; the slice always reports its total row.
+    expect(count).toContain('WHERE v.n > 0');
+    expect(cov).toContain('WHERE v.base_n > 0');
+    expect(count).toContain("'*', '*', COALESCE(sum(n), 0)");
+    expect(cov).toContain("'*', '*', COALESCE(sum(base_n), 0), COALESCE(sum(covered_n), 0)");
+    expect(count).toContain("JOIN signal_eval_archive b ON b.id = p.archive_id AND b.captured_at = p.captured_at\n     AND b.captured_at >= '2026-12-08T00:00:00Z'::timestamptz AND b.captured_at < '2026-12-09T00:00:00Z'::timestamptz");
+  });
+
+  // MUTATION: drop the EXISTS from matched_n (count every key) and this fails.
+  it('r4: the orphan anti-count reports total, matched and orphan from one CTE, with the same archive predicate on both sides', () => {
+    const cov = coverageSql(spec, slices[3]);
+    const anti = cov.slice(cov.indexOf('WITH latest AS ('));
+    expect(anti).toContain('count(*) AS key_n');
+    const exists = anti.match(/count\(\*\) FILTER \(WHERE (NOT )?EXISTS \(([\s\S]*?)\)\) AS (matched_n|latest_orphan_n)/g)!;
+    expect(exists).toHaveLength(2);
+    const body = (x: string) => x.slice(x.indexOf('SELECT 1'), x.lastIndexOf('))'));
+    expect(body(exists[0])).toBe(body(exists[1]));
+    expect(exists[0]).toMatch(/WHERE EXISTS[\s\S]*AS matched_n$/);
+    expect(exists[1]).toMatch(/WHERE NOT EXISTS[\s\S]*AS latest_orphan_n$/);
+    expect(body(exists[0])).toContain("b.captured_at >= '2026-12-11T00:00:00Z'::timestamptz AND b.captured_at < '2026-12-12T00:00:00Z'::timestamptz");
+    // "Latest" is stated: captured_at, then archive_id, both descending (the provenance key, so no tie is arbitrary).
+    expect(anti).toContain("ORDER BY p.symbol, p.strategy, date_trunc('minute', p.captured_at), p.captured_at DESC, p.archive_id DESC");
+  });
+
+  // dt-sql's READONLY_SWITCH is deliberately NOT mirrored into the reader (Langston 1585556335594962995); this checks only
+  // that our own templates stay clear of it, so a run does not spend a call on its exit 2.
+  it('r4: no generated statement carries a backslash, and the templates stay clear of dt-sql\'s read-only accident guard', () => {
+    for (const sql of [cellCountSql(spec, slices[0]), coverageSql(spec, slices[0]), sample(), sampleAt(2)]) {
+      expect(sql).not.toMatch(/read_only|read\s+write/i);
+      expect(() => assertNoBackslash(sql)).not.toThrow();
+    }
+    expect(() => assertNoBackslash("select 'a\\b'")).toThrow(/backslash/);
+    expect(assertNoBackslash("select current_setting('default_transaction_read_only')")).toContain('current_setting');
   });
 
   // MUTATION: drop `o.off + ` (rank within the slice only) and this fails.
   it('r3: a row\'s whole-window rank is its cell\'s offset from earlier slices plus its rank in the slice; the cell size is the whole window\'s', () => {
-    const sql = sample();
-    expect(sql).toContain('o.off + r.rk_local AS rk');
-    expect(sql).toContain("VALUES ('fired', 'vts', 0, 800)");
-    expect(sql).toContain("VALUES ('fired', 'vts', 500, 800), ('no_fire', 'vts', 0, 7)");
+    expect(sampleAt(0)).toContain('o.off + r.rk_local AS rk');
+    expect(sampleAt(0)).toContain("VALUES ('fired', 'vts', 0, 800)");
+    expect(sampleAt(1)).toContain("VALUES ('fired', 'vts', 500, 800), ('no_fire', 'vts', 0, 7)");
     expect(sliceOffsets(slices, cells)).toEqual([
       { ...cells[0], off: 0, cellN: 800 }, { ...cells[1], off: 500, cellN: 800 }, { ...cells[2], off: 0, cellN: 7 },
     ]);
     // A slice the count gave no cells still reads its rows, all of them unreported (one each comes back, and refuses).
-    expect(sql).toContain('VALUES (NULL::text, NULL::text, NULL::bigint, NULL::bigint)');
-    expect(sql).toContain('WHERE (unreported AND rk_local = 1)');
+    expect(sampleAt(2)).toContain('VALUES (NULL::text, NULL::text, NULL::bigint, NULL::bigint)');
+    expect(sampleAt(2)).toContain('WHERE (unreported AND rk_local = 1)');
     expect(() => sliceOffsets(slices, [{ sliceFromIso: '2026-12-08T00:00:00Z', arm: "x'); drop", lane: 'vts', n: 1 }])).toThrow(/not an arm\/lane/);
     expect(() => sliceOffsets(slices, [{ sliceFromIso: '2026-12-25T00:00:00Z', arm: 'fired', lane: 'vts', n: 1 }])).toThrow(/not a slice/);
+    expect(() => sampleSql(spec, slices, cells, 12, LIMIT)).toThrow(/no slice 12/);
+    expect(() => sampleSql(spec, slices, cells, 0, 0)).toThrow(/rowLimit/);
+  });
+
+  // MUTATION: mark from `kept` instead of `placed` (a vacuous slice loses its marker) and this fails.
+  it('r4: every cell present in the slice\'s dedup returns one marker row, kept rows or not; the result is bounded by its LIMIT', () => {
+    const sql = sampleAt(1);
+    expect(sql).toContain('marks AS (\n  SELECT DISTINCT arm, lane, slice_n, cell_n FROM placed\n)');
+    expect(sql).toContain("UNION ALL\nSELECT 'cell', '2026-12-09T00:00:00Z'::text, m.slice_n, m.arm, m.lane, m.cell_n,");
+    expect(sql).toContain('FROM marks m');
+    expect(sql.trimEnd().endsWith(`LIMIT ${LIMIT};`)).toBe(true);
+    const marker = sql.slice(sql.indexOf("SELECT 'cell'"), sql.indexOf('\n  FROM marks m'));
+    expect(marker.split(',').length).toBe(SAMPLE_HEADER.length);
+    expect(marker.match(/NULL AS (\w+)/g)!.map((x) => x.slice(8))).toEqual(SAMPLE_HEADER.slice(SAMPLE_HEADER.indexOf('rk')));
   });
 
   it('r3: the sample header the reader expects is the SELECT list, in order', () => {
     const sql = sample();
-    const first = sql.slice(sql.indexOf('SELECT \'2026-12-08T00:00:00Z\'::text AS slice_from'), sql.indexOf('\n  FROM kept k'));
+    const first = sql.slice(sql.indexOf("SELECT 'row' AS row_kind"), sql.indexOf('\n  FROM kept k'));
     const list = first.replace(/^SELECT /, '').replace(/\s+/g, ' ');
     const items: string[] = [];
     let depth = 0; let cur = '';
@@ -439,17 +528,15 @@ describe('extract SQL (OBJ-0 sampler, P1 bounds, Step 9 r3 per-day slices)', () 
   });
 
   it('the count shares the sample\'s dedup and slice bounds; coverage is the base-driven left join', () => {
-    const count = cellCountSql(spec, slices);
-    const s = sample();
+    const count = cellCountSql(spec, slices[0]);
+    const s0 = sample();
     const dedupOf = (x: string) => x.slice(x.indexOf('dedup AS ('), x.indexOf('\n)', x.indexOf('dedup AS (')));
-    expect(dedupOf(count)).toBe(dedupOf(s));
-    const bxOf = (x: string) => x.slice(x.indexOf('bx AS MATERIALIZED ('), x.indexOf('\n)', x.indexOf('bx AS MATERIALIZED (')));
-    expect(bxOf(count)).toBe(bxOf(s));
-    // Step 9 (run 2, 60 s statement limit): the date bound is on the archive side too, so partition pruning applies.
-    expect(bxOf(count)).toContain("b.captured_at >= '2026-12-08T00:00:00Z'::timestamptz");
-    expect(bxOf(count)).toContain("b.captured_at < '2026-12-09T00:00:00Z'::timestamptz");
+    expect(dedupOf(count)).toBe(dedupOf(s0));
+    // Step 9 (run 2): the date bound is on the archive side too, so partition pruning applies.
+    expect(dedupOf(count)).toContain("b.captured_at >= '2026-12-08T00:00:00Z'::timestamptz");
+    expect(dedupOf(count)).toContain("b.captured_at < '2026-12-09T00:00:00Z'::timestamptz");
     expect(dedupOf(count)).toContain("p.captured_at < '2026-12-09T00:00:00Z'::timestamptz");
-    expect(coverageSql(spec, slices)).toMatch(/FROM signal_eval_archive b\s+LEFT JOIN px/);
+    expect(coverageSql(spec, slices[0])).toMatch(/FROM signal_eval_archive b\s+LEFT JOIN signal_eval_provenance p ON p\.archive_id = b\.id AND p\.captured_at = b\.captured_at\s+AND p\.captured_at >= /);
   });
 
   it('bars come only from a known stored history; other classes refuse', () => {
