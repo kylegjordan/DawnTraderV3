@@ -421,9 +421,12 @@ measured feed has 11 ordering violations, to -9,641.7 s (P5_NOTES:81), and an in
 availability arm is flagged `diagnostic`;
 (iv) no signal-bar arrival is uncovered, never a label fallback.
 His PROCEED on that (1585533225370132542) came with a rider and two smaller asks, all folded. Rider: `gate = True` is a
-self-declaration, so it is measured. Every leg a gate-claiming arm prices is compared with end_of_minute on that leg,
-mismatches are censused (`gate:instant_mismatch`), and any nonzero count refuses the primary group; a zero-lag measured
-arm would pass, correctly. `d3["diagnostic"]` is now `not (gate_arm and primary)`, so a non-primary end-of-minute D3
+self-declaration, so it is measured. Every leg a gate-claiming arm prices (rule, controls, placebo, comparator) is
+compared with end_of_minute on that leg (`gate:instant_mismatch`). At `23c7e9a9e` that did NOT cover the D3 plant: the
+plant was the raw `signal_plant`, never compared, and his probe (1585540358241001473) showed a gate arm with honest legs
+and a plant shifted 10 min back graded the primary group with 0 mismatches of 359 legs, an 11.2x move in D3's point.
+Closed in the next commit: the gate arm's plant is compared with end_of_minute's plant (`gate:plant_mismatch`), and
+either count refuses the primary group. A zero-lag measured arm would pass both, correctly. `d3["diagnostic"]` is now `not (gate_arm and primary)`, so a non-primary end-of-minute D3
 reads diagnostic. D3 rung-2 coverage decomposes into `honest_uncovered`, `plant_no_arrival` (an availability count
 under MEASURED), `plant_after_honest` and `plant_unpriced`.
 Riders (a)-(e) (§5) are carried verbatim into every graded group's receipt.
@@ -437,5 +440,6 @@ their own visible_by, the primary refusal, and riders. Then the D3 ruling: the m
 visible_by with the hand value on a common exit, an inverted pair refused and censused, a missing signal arrival
 uncovered, the assumed plant at label + lag, and a bare rule without `signal_plant` (NOT_DEFINED, no gate).
 Then his rider: a gate liar (assumed arm marked `gate`) refused with every leg censused, a true end-of-minute wrapper
-kept as the positive control, the diagnostic flag per group, and each coverage key. `mutate_p7_controls.py`: 39/39
-killed (manifest row 59).
+kept as the positive control, the diagnostic flag per group, and each coverage key; then the plant fence (a gate arm
+with honest legs and a backward-shifted plant refused, every plant censused, no leg mismatch). `mutate_p7_controls.py`:
+42/42 killed (manifest row 59).

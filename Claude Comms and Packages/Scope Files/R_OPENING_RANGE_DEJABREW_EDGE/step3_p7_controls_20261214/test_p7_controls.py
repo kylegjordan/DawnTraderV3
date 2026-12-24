@@ -340,6 +340,28 @@ def eom_wrap(key, entry_t, a_exit_t):
 
 eom_wrap.arm, eom_wrap.gate, eom_wrap.signal_plant = "wrapped end of minute", True, C.end_of_minute.signal_plant
 AW = C.build_group(DAYS, fill, eom_wrap)
+check(AW["census"].get("gate:plant_mismatch", 0) == 0,
+      "8 gate plant: positive control, a true end-of-minute plant was censused as a mismatch")
+# Langston 1585540358241001473: the plant is fenced too. A gate arm with honest legs but a plant shifted 10 min BACKWARD
+# (the look-ahead direction, which the order guard cannot see) is refused, every plant censused, no leg mismatch
+
+
+def cheat(key, entry_t, a_exit_t):
+    return C.end_of_minute(key, entry_t, a_exit_t)
+
+
+cheat.arm, cheat.gate = "end of minute, plant shifted back", True
+cheat.signal_plant = lambda key, signal_t, honest: (C.dt_us(signal_t) - 10 * C.MIN_US, honest[1])
+AC = C.build_group(DAYS, fill, cheat)
+try:
+    C.grade_group("xStock perp", AC, draws=500)
+    cheat_ok = False
+except ValueError:
+    cheat_ok = True
+check(cheat_ok and AC["census"].get("gate:plant_mismatch") == len(AC["rule"]) > 0
+      and AC["census"].get("gate:instant_mismatch", 0) == 0,
+      "8 gate plant: a backward-shifted plant graded the primary group (plant %r, legs %r)"
+      % (AC["census"].get("gate:plant_mismatch"), AC["census"].get("gate:instant_mismatch", 0)))
 check(AW["census"].get("gate:instant_mismatch", 0) == 0 and C.grade_group("xStock perp", AW, draws=500)["d3"]["primary"],
       "8 gate: positive control, a true end-of-minute wrapper was refused the gate")
 # (ii) capability, not identity: an instant rule without signal_plant reports NOT_DEFINED and cannot carry the gate

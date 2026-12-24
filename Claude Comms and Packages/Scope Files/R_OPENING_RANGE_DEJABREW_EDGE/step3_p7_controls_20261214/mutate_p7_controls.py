@@ -81,7 +81,7 @@ MUTANTS = [
     ("M21 assumed lag dropped", "        e = dt_us(entry_t) + lag_us", "        e = dt_us(entry_t)",
      "8 assumed: rule not priced at label + 904.5 s"),
     ("M22 primary group grades an availability arm",
-     '    if group == PRIMARY_GROUP and (not a["gate_arm"] or a["census"].get("gate:instant_mismatch", 0)):', "    if False:",
+     '    if group == PRIMARY_GROUP and (not a["gate_arm"] or gate_off):', "    if False:",
      "8 primary: the primary group graded an availability arm"),
     ("M23 riders dropped from the receipt", '           "riders": dict(RIDERS)}', '           "riders": {}}',
      "8 riders: a graded group does not carry riders"),
@@ -117,7 +117,7 @@ MUTANTS = [
     ("M33 gate mismatch not censused", '            census["gate:instant_mismatch"] += 1  # a self-declared gate arm off the 19a-matched column',
      '            pass', "8 gate: a self-declared gate arm graded the primary group"),
     ("M34 the primary refusal ignores the gate mismatch count",
-     '    if group == PRIMARY_GROUP and (not a["gate_arm"] or a["census"].get("gate:instant_mismatch", 0)):',
+     '    if group == PRIMARY_GROUP and (not a["gate_arm"] or gate_off):',
      '    if group == PRIMARY_GROUP and not a["gate_arm"]:', "8 gate: a self-declared gate arm graded the primary group"),
     ("M35 gate check skipped for every arm", '    if getattr(instants, "gate", False) is not True:', '    if True:',
      "8 gate: a self-declared gate arm graded the primary group"),
@@ -131,6 +131,18 @@ MUTANTS = [
      '                    pass', "8 coverage: an unquoted plant instant is not censused"),
     ("M39 honest uncovered not censused", '                    census["d3_r2:honest_uncovered"] += 1', '                    pass',
      "8 coverage: measured census"),
+    # Langston 1585540358241001473: the D3 plant is fenced under the gate too
+    ("M40 gate plant mismatch not censused",
+     '            census["gate:plant_mismatch"] += 1  # a gate arm\'s D3 plant off label(signal bar)', '            pass',
+     "8 gate plant: a backward-shifted plant graded the primary group"),
+    ("M41 the refusal ignores the plant mismatch",
+     '    gate_off = a["census"].get("gate:instant_mismatch", 0) + a["census"].get("gate:plant_mismatch", 0)',
+     '    gate_off = a["census"].get("gate:instant_mismatch", 0)',
+     "8 gate plant: a backward-shifted plant graded the primary group"),
+    ("M42 the raw plant used, not the gate-checked one",
+     '                pi = None if hi is None else plant_at(k, w["signal_t"], hi)',
+     '                pi = None if hi is None else plant(k, w["signal_t"], hi)',
+     "8 gate plant: a backward-shifted plant graded the primary group"),
 ]
 
 

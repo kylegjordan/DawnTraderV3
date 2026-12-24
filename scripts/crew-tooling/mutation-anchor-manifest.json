@@ -951,7 +951,7 @@
      "find": 1
     }
    ],
-   "declared": 39,
+   "declared": 42,
    "introduced": "this commit",
    "batch": "R-OPENING-RANGE-DEJABREW-EDGE",
    "ci": null,
