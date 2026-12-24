@@ -294,7 +294,7 @@ import { logSkippedSignal as logGovernanceSkippedSignal } from '../core/logging/
 // B67.0 — Factor ablation framework: emit hook for replay-ablation telemetry
 import { emitAblationRecord } from './factor-ablation-emitter.js';
 // B76 — Two-pass stash-then-build dispatch
-import { buildAllAlternates, type FactorAlternateInput } from './factor-ablation-builders.js';
+import { buildAllAlternates, finalizeChainConfidence, chainRefusalModulators, type ChainRefusal, type FactorAlternateInput } from './factor-ablation-builders.js';
 // B67.2 — phase preference application
 import { applyPhasePreference, regimePhaseStore } from '../core/metrics/regime-phase.js';
 // B67.4 cheap-tier bundle (2026-05-01)
@@ -2871,7 +2871,7 @@ async function generatePhase10Signal(
   const _alternateInputs: FactorAlternateInput[] = [];
   let _modulatedConfChain = predictiveConfidence ?? 0.5;
   // B-NEWS-ALTDATA-LAYER P9-6: a missing regime config REFUSES the chain value (no 0.4 stand-in).
-  let _chainRefused: 'regime_config_missing' | null = null;
+  let _chainRefused: ChainRefusal | null = null;
   {
     const _mce = getMarketContextEngine();
     const _phaseWeights = _mce.getPhaseWeightsForClass(_assetClass) ?? _mce.getCurrentPhaseWeights();
@@ -3105,18 +3105,15 @@ async function generatePhase10Signal(
     // B-NEWS-ALTDATA-LAYER P9-6: no hard-coded 0.4 when the regime config is
     // absent — the chain value is REFUSED (null + chain_refused + one warn).
     // Record-only: no VTS decision reads this chain (pre-audit B3).
-    if (_fullRegimeConfig === null) {
-      _chainRefused = 'regime_config_missing';
-      console.warn(`[B67.5][CHAIN_REFUSED] symbol=${symbol} reason=${_chainRefused} source=vts-runner`);
-    } else {
-      _modulatedConfChain = Math.max(_fullRegimeConfig.b67_5PostCompositionFloor, Math.min(1.0, _modulatedConfChain));
-    }
+    const _chainFinal = finalizeChainConfidence(_modulatedConfChain, _fullRegimeConfig, symbol, 'vts-runner');
+    _chainRefused = _chainFinal.refused;
+    if (_chainFinal.confidence !== null) _modulatedConfChain = _chainFinal.confidence;
     // Update the persisted regimeConfidenceModulated on the open trade so the
     // closed-trade record carries the full chain (raw × phase × freshness ×
     // outcome) per pre-audit §B.3 step 5 — or null when the chain was refused.
     const _openTrade = openVirtualTrades.get(tradeId);
     if (_openTrade) {
-      _openTrade.regimeConfidenceModulated = _chainRefused === null ? _modulatedConfChain : null;
+      _openTrade.regimeConfidenceModulated = _chainFinal.confidence;
     }
   }
 
@@ -3126,7 +3123,7 @@ async function generatePhase10Signal(
   if (_chainRefused === null) {
     const _chainFinalConfidence = _modulatedConfChain;
     const _regimeLabelForEmit = regime ?? 'UNKNOWN';
-    const _b67_1_alternates = buildAllAlternates(
+    const _chainAlternates = buildAllAlternates(
       _alternateInputs,
       _chainFinalConfidence,
       _regimeLabelForEmit,
@@ -3155,7 +3152,7 @@ async function generatePhase10Signal(
           predictiveConfidenceRaw: predictiveConfidence ?? 0.5,
         },
       },
-      _b67_1_alternates,
+      _chainAlternates,
       _assetClassForAblation, // BATCH_82
       strategy, // B67.0.1 (2026-04-30): natural-key join in replay-ablation per Langston #864
     );
@@ -3254,7 +3251,7 @@ async function generatePhase10Signal(
       modulators: {
         chain_modulated_confidence: chainModulatedConfidence,
         regimeConfidenceModulated: persistedTrade?.regimeConfidenceModulated ?? null,
-        ...(_chainRefused !== null ? { chain_refused: _chainRefused } : {}),
+        ...chainRefusalModulators(_chainRefused),
       },
       gateDecision: {
         gate: 'admitted',

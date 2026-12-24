@@ -140,12 +140,14 @@ describe('B76 — buildAllAlternates dispatcher', () => {
         kind: 'b68_4',
         result: { factor: 1.0, coldStart: false, ageHours: 6 },
         targetAgeHours: 6,
-      } as any,
+        assetClass: 'crypto_spot',
+      },
       {
         kind: 'b68_4',
         result: { factor: 0.96, coldStart: false, ageHours: 30 },
         targetAgeHours: 6,
-      } as any,
+        assetClass: 'crypto_spot',
+      },
     ];
     const alts = buildAllAlternates(inputs, 0.6, 'TFS');
     expect(alts.length).toBe(2);

@@ -213,3 +213,47 @@ export function buildAllAlternates(
 ): FactorAlternate[] {
   return inputs.map((input) => buildOneAlternate(input, realConfidenceFinal, realRegimeLabel));
 }
+
+// ════════════════════════════════════════════════════════════════════════════
+// Chain-final clamp — shared by the signal orchestrator and the VTS runner
+// (B-NEWS-ALTDATA-LAYER P9-6; Step-4 C-1, Langston 2026-12-24).
+// ════════════════════════════════════════════════════════════════════════════
+
+/** Why a modulated confidence chain produced no chain-final value. */
+export type ChainRefusal = 'regime_config_missing';
+
+/** The chain-final value, or null with the reason it was refused. */
+export interface ChainFinal {
+  confidence: number | null;
+  refused: ChainRefusal | null;
+}
+
+/**
+ * Final clamp on a modulated confidence chain. With a regime config the value is
+ * clamped to [b67_5PostCompositionFloor, 1.0]. Without one the chain is REFUSED:
+ * confidence null + reason + one `[B67.5][CHAIN_REFUSED]` warn line. It does NOT
+ * fall back to a hard-coded floor (the old `?? 0.4`). A refused chain has no
+ * chain-final reference, so callers emit no ablation record for it (the divide-out
+ * `alt.conf = chainFinal / factor` is undefined) and persist null.
+ * Record-only: no decision reads this chain (pre-audit B3).
+ */
+export function finalizeChainConfidence(
+  chainValue: number,
+  regimeConfig: Pick<RegimeConfig, 'b67_5PostCompositionFloor'> | null,
+  symbol: string,
+  source: 'signal-orchestrator' | 'vts-runner',
+): ChainFinal {
+  if (regimeConfig === null) {
+    console.warn(`[B67.5][CHAIN_REFUSED] symbol=${symbol} reason=regime_config_missing source=${source}`);
+    return { confidence: null, refused: 'regime_config_missing' };
+  }
+  return {
+    confidence: Math.max(regimeConfig.b67_5PostCompositionFloor, Math.min(1.0, chainValue)),
+    refused: null,
+  };
+}
+
+/** The archive-modulator fragment carrying a refusal; empty when the chain was not refused. */
+export function chainRefusalModulators(refused: ChainRefusal | null): { chain_refused?: ChainRefusal } {
+  return refused === null ? {} : { chain_refused: refused };
+}

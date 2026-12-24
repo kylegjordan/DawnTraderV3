@@ -272,7 +272,7 @@ import { findHybridMatch, HYBRID_COMPATIBILITY } from '../config/hybrid-compatib
 import { emitAblationRecord } from './factor-ablation-emitter.js';
 // B76 — Two-pass stash-then-build: input records collected at point-of-fire
 // then dispatched to build helpers AFTER chain-final clamp.
-import { buildAllAlternates, type FactorAlternateInput } from './factor-ablation-builders.js';
+import { buildAllAlternates, finalizeChainConfidence, chainRefusalModulators, type ChainRefusal, type FactorAlternateInput } from './factor-ablation-builders.js';
 // B67.2 — phase preference application
 import { applyPhasePreference, regimePhaseStore } from '../core/metrics/regime-phase.js';
 // B67.4 cheap-tier bundle (2026-05-01): outcome feedback + regime age + path B gate
@@ -1844,7 +1844,7 @@ export class SignalOrchestrator {
     const alternateInputs: FactorAlternateInput[] = [];
     let modulatedConfChain = extendedMetrics.confidence ?? 0.5;
     // B-NEWS-ALTDATA-LAYER P9-6: a missing regime config REFUSES the chain value (no 0.4 stand-in).
-    let chainRefused: 'regime_config_missing' | null = null;
+    let chainRefused: ChainRefusal | null = null;
     {
       const mce = getMarketContextEngine();
       // B79.0n.CONFIDENCE-CHAIN: capture-and-reuse asset class for the chain
@@ -2134,12 +2134,9 @@ export class SignalOrchestrator {
       // B-NEWS-ALTDATA-LAYER P9-6: no hard-coded 0.4 when the regime config is
       // absent — the chain value is REFUSED (null + chain_refused + one warn).
       // Record-only: no decision reads this chain (pre-audit B3).
-      if (fullRegimeConfig === null) {
-        chainRefused = 'regime_config_missing';
-        console.warn(`[B67.5][CHAIN_REFUSED] symbol=${rawSignal.symbol} reason=${chainRefused} source=signal-orchestrator`);
-      } else {
-        modulatedConfChain = Math.max(fullRegimeConfig.b67_5PostCompositionFloor, Math.min(1.0, modulatedConfChain));
-      }
+      const _chainFinal = finalizeChainConfidence(modulatedConfChain, fullRegimeConfig, rawSignal.symbol, 'signal-orchestrator');
+      chainRefused = _chainFinal.refused;
+      if (_chainFinal.confidence !== null) modulatedConfChain = _chainFinal.confidence;
       } // end else-branch (_pairAssetClass !== null) for B79.0n.CONFIDENCE-CHAIN
     }
 
@@ -2220,7 +2217,7 @@ export class SignalOrchestrator {
         },
         modulators: {
           chain_modulated_confidence: chainFinalConfidence,
-          ...(chainRefused !== null ? { chain_refused: chainRefused } : {}),
+          ...chainRefusalModulators(chainRefused),
         },
         // B-PAPER-LANE-PROVENANCE (row 106, P3): the admitted levels are the gated target `_b2Target` — the one the RTB
         // row and the sized signal carry — and the signal's stop.

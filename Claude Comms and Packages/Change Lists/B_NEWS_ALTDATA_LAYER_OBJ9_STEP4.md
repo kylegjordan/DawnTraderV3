@@ -64,7 +64,7 @@ The chain value is telemetry and ablation only: nothing gates on it (orchestrato
 1. `regime-phase.ts:455` caller of `calculatePairRegime`.
 2. Two one-shot scripts: `server/scripts/b70-b62-relabel-runner.ts`, `server/scripts/diagnostic-11.4G.ts` (outside the server tsconfig; fixed by hand).
 3. The MCE pair-scan archive write `modulators.macro_modifier_value`.
-4. `server/scripts/w20c/real-deps.ts` readiness check on the macro context (row 107's tool — NEW Claude told); `w20c/replay.ts:296` will report `modulators.macro_modifier_value` as a diff on rows recorded before this change (not edited).
+4. `server/scripts/w20c/real-deps.ts` readiness check on the macro context (row 107's tool — NEW Claude told). On replay of pair-scan rows recorded before this change, `w20c/replay.ts:294` will report a different `regime_confidence` on essentially every crypto row — the larger diff (Langston, staging `pair_scan_archive`, last 2 days: 252,699 crypto rows all carry `macro_modifier_value`, range 0.85–1.05, mean 0.92008, exactly 1.0 on 131; xStock 289,220/289,220 at 1.0) — and `:296` reports `modulators.macro_modifier_value`. Both sit in `reportedDiffs`, not `diverged`, so neither excludes or grades a row (NEW Claude, 1585725295225217218); tonight's pilot runs from `a7b40afb1`, before this change.
 5. The `b72-warmup` `mce_config` prefetch (above).
 6. The orchestrator phase-preference branch was gated `else if (macro !== null)`.
 7. `factor-ablation-builders.ts`'s array-return path existed only for b67_1's three alternates; `buildAllAlternates` is now `inputs.map(...)`.
@@ -80,3 +80,17 @@ The chain value is telemetry and ablation only: nothing gates on it (orchestrato
 - tsc baseline: see the dispatch line (`node scripts/check-tsc-baseline.mjs` against 313).
 - vitest: 14 directly edited/affected files 175/175 pass; every unit test file importing an edited module (175 files, 3 chunks): all pass except three unrelated to this change — `b-orch-bar-time-replay` (needs a local Postgres, ECONNREFUSED at its own `prefetchModule` of strategy modules), `b-tsc-baseline-fix` (file does not parse under local Windows vitest; untouched), `b-xstock-feed-sanity-book-state` (passes alone; failed only under load).
 - Retired-name census after edit: `getCurrentMacroContext|macroCachedContext|computeMacroModifier|buildB67_1Alternates|MacroModifierResult|MacroModifierConfig|isHighConfidenceRegime` → only a comment in a test header.
+
+## Round 2 — Langston's Step-4 verdict (1585724639697698828 queue; CHANGES-NEEDED, C-1 + C-2)
+
+**C-1 (refusal branch untested) — DONE.** The refusal decision moved into ONE helper both chains call, `finalizeChainConfidence` + `chainRefusalModulators` (`factor-ablation-builders.ts`), so the branch is testable without running either chain. New `server/tests/unit/b-news-altdata-chain-refusal.test.ts`, 7 cases: behavioural (null config ⇒ confidence null, reason, exactly one warn naming the source; never 0.4 or any number; CONTROL clamp to [floor, 1.0] with no warn; modulator fragment) and structural (each chain calls the helper with its own source; the one alternates build and the one emit in each file sit after the refusal gate; VTS persists `_chainFinal.confidence`; VTS archive null on refusal; no `?? 0.4`, no private clamp). The structural half proves wiring, not a run. **Mutation proof:** helper returning 0.4 on refusal, and VTS persisting the raw chain, each turned the suite red (3 failures); restored, 7/7.
+**C-2 (wrong replay field named first) — DONE** in census item 4 above and the deletion log's blast-radius line.
+**Nits:** `_b67_1_alternates` → `_chainAlternates` (rule 18); `b76-chain-final-emit` dispatcher inputs typed (`assetClass` added, `as any` removed).
+
+**Carried to the completion report (Langston's numbers, his measurement):**
+- Straddlers: 592 open VTS trades and 20 open paper positions at 18:36Z Dec 24. The 20 paper keep their value; the 592 VTS closes carry null while their open rows carry a value — a record-shape note (every reader is null-tolerant), stated with the deploy stamp.
+- The multiply and the 0.45 floor are NOT separable: the floor binds today (crypto `min(regime_confidence)` = 0.450000 over 252,699 rows) and cannot bind once the multiply is gone (live branch minima ≥ 0.50; `b67_3_5_tfs_desat_min` 0.50 on all three rows). Crypto published classifier confidence rises ~8.7% on average, up to ~17.6%; no decision reads it (B3, re-read by Langston).
+- Between `db:migrate` and `pm2 restart` the old process may log `[B67.1][asset_class=…] missing module_constants` once; per-group fault tolerance keeps the prior cache. Cosmetic — named so the deploy's error line is not read as a failure.
+- Rollback values: Langston read the live rows — 21 rows, all values match the rollback, `b67_1_enabled` has 0 live rows, no non-`*` exchange/strategy/regime. Carry discharged.
+
+**Folded into P9-9 (display-only, no new slot):** on the active path `regimeConfidenceRaw` and `regimeConfidenceModulated` are now identical by construction, so a modulation-effect read there is permanently 1.0 — disposition with the column; the VTS tables' tooltip (`vts-closed-trades-table.tsx:253`, `vts-open-trades-table.tsx:259`) shows `raw × modifier × phase_w`, a formula no longer computed.
