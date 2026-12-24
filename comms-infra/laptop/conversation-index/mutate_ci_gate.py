@@ -46,6 +46,10 @@ MUTANTS = [
     ("P2 publish ignores a G2 finding", CI, "ci_gate.py", "        if found:", "        if False:", "3 G2", PUBLISH),
     ("P3 publish swallows an interrupt", CI, "ci_gate.py", "        if not isinstance(e, Exception):",
      "        if False:", "5 interrupt: swallowed", PUBLISH),
+    ("P4 the G0 refusal returns its old shape, without G0's shas (F-4)", CI, "ci_gate.py",
+     '        return _receipt(g, "G0", False, error="; ".join(g["failures"])[:500])',
+     '        return {"step": "G0", "pass": False, "error": "; ".join(g["failures"])[:500], "built": False}',
+     "6 shape: the G0 refusal dropped", PUBLISH),
 ]
 
 

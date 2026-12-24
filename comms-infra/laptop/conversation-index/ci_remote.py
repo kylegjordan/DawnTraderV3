@@ -9,7 +9,7 @@ import subprocess
 
 
 def invoke(argv, stdin_bytes=None, timeout=600):
-    """Run one ssh/scp argv; return (exit code, stdout bytes). stderr is returned to the caller, never printed here."""
+    """Run one ssh/scp argv; return (exit code, stdout bytes, stderr bytes). stderr goes to the caller, never printed here."""
     p = subprocess.run(argv, input=stdin_bytes, capture_output=True, timeout=timeout)
     return p.returncode, p.stdout, p.stderr
 

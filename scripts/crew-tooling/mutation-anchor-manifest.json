@@ -342,7 +342,7 @@
      "target": 0
     }
    ],
-   "declared": 33,
+   "declared": 35,
    "introduced": "a74828283",
    "batch": "B-TRANSCRIPT-ARCHIVE",
    "ci": null,
@@ -912,7 +912,7 @@
      "target": 1
     }
    ],
-   "declared": 6,
+   "declared": 11,
    "introduced": "020da29a1",
    "batch": "B-CONVERSATION-INDEX",
    "ci": null,
@@ -930,7 +930,7 @@
      "target": 2
     }
    ],
-   "declared": 11,
+   "declared": 12,
    "introduced": "2799677bf",
    "batch": "B-CONVERSATION-INDEX",
    "ci": null,
@@ -951,7 +951,7 @@
      "target": 2
     }
    ],
-   "declared": 9,
+   "declared": 15,
    "introduced": "dc412e05a",
    "batch": "B-CONVERSATION-INDEX",
    "ci": null,
@@ -973,7 +973,7 @@
      "target": 2
     }
    ],
-   "declared": 11,
+   "declared": 12,
    "introduced": "dc412e05a",
    "batch": "B-CONVERSATION-INDEX",
    "ci": null,

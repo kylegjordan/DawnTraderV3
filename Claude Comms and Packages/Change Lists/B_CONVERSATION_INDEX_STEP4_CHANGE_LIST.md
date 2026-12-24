@@ -159,3 +159,24 @@ Called in `target()` and at the start of `archive_file()`.
 ## Not in this diff
 
 The first real build (G1) and the five-role restore samples are Step 6, laptop only. Class 6 stays OFF until Kyle says yes; his yes changes the setting and adds one decision row.
+
+## Step 4 follow-ups — part A F-1 to F-6, part B C-1, C-2, Q1, Q3 and the nits (one increment)
+
+Langston's part A PROCEED (1585472395605446688) carried F-1 to F-6; his part B CHANGES-NEEDED (1585480088772944056) carried two defects, three answers and three nits, all folded here without a new round.
+
+| item | what changed | proof |
+|---|---|---|
+| F-1 | class 6: the Coltrane include is a whole-name four-digit year (`fullmatch`), and `SshTransport.pull` refuses any folder that is not a safe, classified include before it sends anything | test_ci_class6 §6; mutants M7-M11 (M11 puts `match` back, which admits a trailing newline) |
+| F-2 | headerless Coltrane units are skipped and counted on the coverage line | test_ci_class6, "headerless coltrane units skipped: 2" |
+| F-3 + Q1 | ONE raw-store set, `dt_index.RAW_STORES`, imported at every site: the index reader, `dt_recall.files` (new skip) and `dt_archive.RESERVED_ALIASES` (now derived: `RAW_STORES` plus `codex-readable`) | test_ci_codex_capture §8 (reader + derived reserved set, with a second store added in-process); test_dt_index_recall §7 (day file and nested file under `codex-raw` give no hit; the same shapes under an unlisted folder hit; adding that folder to the set removes them); mutants capture M11, M12 and recall "searches a raw store" / "skips codex-raw by a literal" |
+| F-4, F-6 | every publish exit writes one receipt shape carrying the G0 seed and code sha256; `g0(log=)` writes its result line | test_ci_publish §6; gate mutant P4 |
+| C-1 | `ci_codex_capture.py` puts its own folder on `sys.path` (`python -I` keeps it off) | test_ci_codex_capture §9 runs `python -I <module> --help` for ci_codex_capture, ci_gate and ci_reconcile, each must exit 0; mutant M13 |
+| C-2 | a crash between the raw append and the manifest write is repaired: an unchanged copy whose manifest does not describe it in content (session, role, days, records, bytes, sha256, per-record) gets the manifest rewritten atomically plus the readable copy, and is named under `repaired`, never counted unchanged. `bytes` now counts bytes appended, not every unit seen | test_ci_codex_capture §10: a simulated crash at the manifest `os.replace`; before repair the restore refuses (positive control); the next run repairs with bytes 0; restore then gives 3 records; a clean rerun is unchanged; an append reports exactly the appended line's bytes; mutants M14 (no repair) and M15 (bytes counts the whole unit) |
+| Q3 | `documents`: the predicate says the enumeration is the SAME `git ls-tree` the reader runs, so it grades only what happens after enumeration; an indexed id whose `@<sha12>` is not the resolved `--ref` REFUSES | test_ci_reconcile: an index built at HEAD reconciled at HEAD~1 refuses; reconcile mutant M12 |
+| nit | Codex per-role files and bytes are labelled "files containing that role" (a two-role file counts in both) | predicate string |
+| nit | the claude_crew after-the-cutoff rule names st_mtime (last write) in its predicate | predicate string |
+| nit | `ci_readers.codex_source` drops a final line with no newline, the capture's rule, so the index never holds a passage the copy excluded | code + comment |
+
+Harness layouts that copy `dt_archive.py` now also copy `dt_index.py` (`mutate_dt_archive.py`, `mutate_dt_dupes.py`); two moved anchors were repointed (`mutate_ci_codex_capture` M6, `mutate_dt_index_recall` "--alias ignored"). Declared mutant counts: dt_index_recall 33 to 35, ci_codex_capture 11 to 15, ci_reconcile 11 to 12.
+
+**Step 6 obligation (Langston Q2, condition on keeping refuse).** Capture exits 0 when only `headerless` or `unmapped` is populated, and exits non-zero on `refused`. Step 6 must name the carrier that fails or raises an alert on each of refused, headerless and unmapped for the nightly run, before the nightly path is armed. The new `repaired` list (exit 0) is the trace of an interrupted earlier run and goes to the same carrier. Owner: CC-INFRA. It is not built in this diff.

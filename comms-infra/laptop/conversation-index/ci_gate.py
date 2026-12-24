@@ -384,6 +384,9 @@ def g0(log=None):
                   "seed_sha256": hashlib.sha256(seed).hexdigest(), "code_sha256": code_sha(),
                   "codex_dropped": dropped, "layer_c": red.layer_c_state(), "limit": G2_LIMIT,
                   "coverage": receipt["coverage"][0]}
+        if log is not None:
+            log.write("G0 %s - %d failure(s); seed %s\n" % ("PASS" if result["pass"] else "FAIL", len(fails),
+                                                            result["seed_sha256"][:12]))
         return result
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -400,12 +403,25 @@ def code_sha():
 
 
 # ---------------------------------------------------------------- G1 -> G2 -> swap
+RECEIPT_KEYS = ("step", "pass", "error", "built", "build", "previous", "deleted", "limit", "g0_seed_sha256",
+                "g0_code_sha256")
+
+
+def _receipt(g, step, ok, **kw):
+    """ONE receipt shape for every exit of `publish` (F-4): a refused publish carries G0's seed and code shas too, so
+    it is as re-derivable as a passing one."""
+    r = {"step": step, "pass": ok, "error": None, "built": False, "build": None, "previous": None, "deleted": None,
+         "limit": G2_LIMIT, "g0_seed_sha256": g.get("seed_sha256", ""), "g0_code_sha256": g.get("code_sha256", "")}
+    r.update(kw)
+    return r
+
+
 def publish(out_root, cfg, sources, redactor, log=sys.stderr):
     """G0 -> G1 -> G2 -> SWAP. Runs the planted G0 itself, so no caller can reach a real build without it; then builds
     into a new folder, scans it, and swaps CURRENT. Returns the receipt."""
     g = g0(log=log)
     if not g["pass"]:
-        return {"step": "G0", "pass": False, "error": "; ".join(g["failures"])[:500], "built": False}
+        return _receipt(g, "G0", False, error="; ".join(g["failures"])[:500])
     os.makedirs(out_root, exist_ok=True)
     # A fresh folder, created exclusively: a second-resolution name alone let two publishes in one second share a
     # folder, the second one building INTO the build CURRENT names.
@@ -424,8 +440,9 @@ def publish(out_root, cfg, sources, redactor, log=sys.stderr):
         if not isinstance(e, Exception):
             raise                       # an interrupt still stops the run, after the failed folder is gone
         step = getattr(e, "step", "G1")
-        return {"step": step, "pass": False, "error": str(e)[:500],
-                "deleted": {"path": bdir, "bytes": total, "manifest_sha256": mf, "still_present": os.path.exists(bdir)}}
+        return _receipt(g, step, False, error=str(e)[:500],
+                        deleted={"path": bdir, "bytes": total, "manifest_sha256": mf,
+                                 "still_present": os.path.exists(bdir)})
     tmp = os.path.join(out_root, "CURRENT.tmp")
     with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(name + "\n")
@@ -437,9 +454,7 @@ def publish(out_root, cfg, sources, redactor, log=sys.stderr):
     for old in sorted(os.listdir(out_root)):
         if old.startswith("build-") and old not in (name, prev):
             shutil.rmtree(os.path.join(out_root, old), ignore_errors=True)
-    receipt.update(step="SWAP", build=name, previous=prev, limit=G2_LIMIT, g0_seed_sha256=g["seed_sha256"],
-                   g0_code_sha256=g["code_sha256"])
-    receipt["pass"] = True
+    receipt.update(_receipt(g, "SWAP", True, built=True, build=name, previous=prev))
     return receipt
 
 

@@ -17,11 +17,23 @@
 6 dt_index.scan NEVER LISTS codex-raw: a recorder on os.listdir/os.scandir sees no path under it, and a day-file-shaped
   file planted there is not in the result.
 7 dt_archive REFUSES the reserved aliases: archive_file with alias codex-raw raises Refused and writes nothing.
+8 THE INDEX READER USES THE ONE RAW-STORE LIST (F-3): `ci_readers.claude_crew_source` never returns a planted
+  codex-raw day file, and a second raw store added to `dt_index.RAW_STORES` is skipped too. Positive control: the same
+  folder is read while it is NOT in the list. And dt_archive's reserved set is DERIVED from that list: reloaded with a
+  second raw store in RAW_STORES, it reserves that store too.
+9 ENTRY POINTS (C-1): `python -I <module> --help` exits 0 for every command-line module in the package (-I keeps the
+  script's own folder off sys.path, so a module that does not insert it cannot import its siblings).
+10 CRASH WINDOW (C-2): a crash between the raw append and the manifest write is REPAIRED on the next run (named under
+  `repaired`, not counted unchanged), after which the restore succeeds byte-equal; a run that appends nothing reports
+  bytes 0, and an append reports exactly the bytes it appended. Positive control: before the repair run the restore
+  REFUSES.
 """
 import hashlib
 import json
 import os
+import importlib
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -30,6 +42,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "transcript-archive"))
 import ci_build          # noqa: E402
 import ci_codex_capture as cap  # noqa: E402
+import ci_readers        # noqa: E402
 import dt_archive        # noqa: E402
 import dt_index          # noqa: E402
 import dt_transcript     # noqa: E402
@@ -211,6 +224,83 @@ def main():
                 check(False, "7 archive: alias %s accepted" % alias)
             except dt_archive.Refused:
                 check(not os.path.exists(root7), "7 archive: refused %s but wrote something" % alias)
+        # 8 the index reader uses dt_index.RAW_STORES
+        os.makedirs(os.path.join(arch, "codex-raw", "INFRA"), exist_ok=True)
+        write(os.path.join(arch, "codex-raw", "2026-12-21_abcdef13.md"),
+              ["# codex-raw — 2026-12-21 — session abcdef13", "", "**[10:00:00] User:** zcanaryrawread"])
+        write(os.path.join(arch, "other-raw", "2026-12-21_abcdef14.md"),
+              ["# other-raw — 2026-12-21 — session abcdef14", "", "**[10:00:00] User:** zcanaryotherraw"])
+        chain8 = ci_build.redact_all(dt_transcript.Redactor(), {})
+
+        def texts():
+            return " ".join(p["text"] for p in ci_readers.claude_crew_source(arch)(chain8))
+        got = texts()
+        check("zcanaryrawread" not in got, "8 reader: a codex-raw day file reached the index")
+        check("zcanaryotherraw" in got, "8 reader: positive control, other-raw was not read while unlisted")
+        saved = dt_index.RAW_STORES
+        dt_index.RAW_STORES = frozenset(saved | {"other-raw"})
+        try:
+            got = texts()
+        finally:
+            dt_index.RAW_STORES = saved
+        check("zcanaryotherraw" not in got, "8 reader: a second raw store in RAW_STORES was still read")
+        saved = dt_index.RAW_STORES
+        dt_index.RAW_STORES = frozenset(saved | {"other-raw"})
+        try:
+            importlib.reload(dt_archive)
+            check("other-raw" in dt_archive.RESERVED_ALIASES and "codex-readable" in dt_archive.RESERVED_ALIASES,
+                  "8 archive: the reserved set is not derived from RAW_STORES %r" % (dt_archive.RESERVED_ALIASES,))
+        finally:
+            dt_index.RAW_STORES = saved
+            importlib.reload(dt_archive)
+        # 9 entry points
+        for mod in ("ci_codex_capture.py", "ci_gate.py", "ci_reconcile.py"):
+            p = subprocess.run([sys.executable, "-I", os.path.join(HERE, mod), "--help"], capture_output=True)
+            check(p.returncode == 0, "9 entry: python -I %s --help exited %d: %s"
+                  % (mod, p.returncode, p.stderr.decode("utf-8", "replace").strip()[-160:]))
+        # 10 crash window between the raw append and the manifest write
+        s10, a10 = os.path.join(tmp, "s10"), os.path.join(tmp, "a10")
+        f10 = os.path.join(s10, "2026", "12", "24", "rollout-c.jsonl")
+        base = [meta("sess-pm-9", "/c/DawnTraderV3-pm"), msg("user", "first")]
+        write(f10, base)
+        r = cap.capture(s10, a10, red())
+        check(r["new"] == 1 and r["bytes"] > 0, "10 crash: first capture %r" % r)
+        write(f10, base + [msg("assistant", "second")])
+        orep = os.replace
+
+        def boom(src, dst):
+            if dst.endswith(".manifest.json"):
+                raise OSError("simulated crash before the manifest write")
+            return orep(src, dst)
+        os.replace = boom
+        try:
+            cap.capture(s10, a10, red())
+            check(False, "10 crash: the simulated crash did not happen")
+        except OSError:
+            pass
+        finally:
+            os.replace = orep
+        store10 = os.path.join(a10, "codex-raw")
+        try:
+            cap.restore(store10, "PM", os.path.join(tmp, "d10a"))
+            check(False, "10 crash: positive control, the restore did not refuse the crashed copy")
+        except cap.CaptureRefused:
+            pass
+        r = cap.capture(s10, a10, red())
+        check(len(r["repaired"]) == 1 and r["unchanged"] == 0 and r["bytes"] == 0,
+              "10 crash: the next run did not repair the manifest %r" % r)
+        try:
+            got10 = cap.restore(store10, "PM", os.path.join(tmp, "d10b"))
+            check(got10["records"] == 3, "10 crash: restored %r" % got10)
+        except cap.CaptureRefused as e:
+            check(False, "10 crash: the restore still refuses after the repair: %s" % e)
+        r = cap.capture(s10, a10, red())
+        check(r["unchanged"] == 1 and not r["repaired"] and r["bytes"] == 0, "10 crash: a clean rerun %r" % r)
+        third = msg("user", "third")
+        write(f10, base + [msg("assistant", "second"), third])
+        r = cap.capture(s10, a10, red())
+        check(r["appended"] == 1 and r["bytes"] == len(third.encode("utf-8")) + 1,
+              "10 crash: append bytes %r, want %d" % (r, len(third.encode("utf-8")) + 1))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("test_ci_codex_capture: %s (%d failure(s))" % ("PASS" if not FAILS else "FAIL", len(FAILS)))

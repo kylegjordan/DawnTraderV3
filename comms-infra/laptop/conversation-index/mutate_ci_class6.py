@@ -40,6 +40,19 @@ MUTANTS = [
     ("M6 the -root exclusion removed", "ci_class6.py",
      '    "-root": "runtime probes run from root\'s home (cwd=/root, userType=external); decided r4, Langston note (ii)",',
      "", "2 positive: -root is not named as EXCLUDED"),
+    ("M7 coltrane folders taken whole again (F-1)", "ci_class6.py",
+     "        if COLTRANE_INCLUDE.fullmatch(name):", "        if True:", "6 pull: coltrane non-year folder"),
+    ("M8 the pull's folder-name refusal removed (F-1)", "ci_class6.py",
+     "            if not SAFE_FOLDER.fullmatch(f) or folder_class(who, f)[0] != \"include\":", "            if False:",
+     "6 pull: unsafe or unclassified folder list"),
+    ("M9 only the safe-name half of the refusal kept (an excluded folder is pulled)", "ci_class6.py",
+     "            if not SAFE_FOLDER.fullmatch(f) or folder_class(who, f)[0] != \"include\":",
+     "            if not SAFE_FOLDER.fullmatch(f):", "6 pull: unsafe or unclassified folder list ['-root']"),
+    ("M10 headerless coltrane units indexed again (F-2)", "ci_build.py",
+     "                if u[\"session_id\"] is None:", "                if False:", "2 positive: build raised"),
+    ("M11 whole-name match loosened back to match-with-$ (a trailing newline passes)", "ci_class6.py",
+     "        if COLTRANE_INCLUDE.fullmatch(name):", "        if COLTRANE_INCLUDE.match(name):",
+     "6 pull: coltrane non-year folder '2026\\n'"),
 ]
 
 

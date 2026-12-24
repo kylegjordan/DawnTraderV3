@@ -45,6 +45,8 @@ MUTANTS = [
      '            _item(res, "not graded", c)', "commits:"),
     ("M10 a gap does not fail the run", CI, R, "    return 1 if gaps else 0", "    return 0",
      "main gappy"),
+    ("M12 an index built at another ref reconciles as matched (Q3)", CI, R, "    if stale:", "    if False:",
+     "documents: an index built at HEAD reconciled at HEAD~1 was not refused"),
 ]
 
 
