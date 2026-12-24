@@ -14,7 +14,7 @@ The RTB refresh reads a live ask for each queued plan, then asks the retirement 
 | `server/tests/unit/b-entry-gate-priced-pass.test.ts:65`, `b-entry-gate-reprice.test.ts:103`, `b-entry-gate-inc-b.test.ts:96` | the three existing fences that pinned `_rpAsk` at those sites now pin `_rpUse`. `priced-pass.test.ts:22` (the stamp) unchanged, as P3 requires. | P3 |
 
 ## Proof
-- Mutation, each against the new file (revert one site, run, restore): tally back to `_rpAsk.ok` → 2 fail; `_rpPriced` back to `_rpAsk` → 2 fail; re-price gate back to `_rpAsk.ok` → 2 fail; shadow `reason` removed → 1 fail; predicate widened to "anything but retire" → 5 fail.
+- Mutation, each against the new file (revert one site, run, restore): tally back to `_rpAsk.ok` → 2 fail; `_rpPriced` back to `_rpAsk` → 2 fail; re-price gate back to `_rpAsk.ok` → 2 fail in the new file, 3 across the four fence files (`b-entry-gate-reprice.test.ts` P6 also fails; Langston's count, re-run 2026-12-24); shadow `reason` removed → 1 fail; predicate widened to "anything but retire" → 5 fail.
 - Entry-gate + RTB refresh files: 14 files, 211 passed (before the new file); new file 14/14.
 - `check-tsc-baseline` 313 = 313; `mutation-anchor-check --ci` 0 findings (the new fence uses string anchors asserted present, not registered harness anchors); `db-helper-retire/validate` OK.
 
@@ -24,3 +24,6 @@ The RTB refresh reads a live ask for each queued plan, then asks the retirement 
 - P5 deploy placement and the incremental capture are Step 6/7 obligations; the `DEPLOY_WINDOWS` `until_event` amend waits for PM's post after the release window.
 - Reach of the action gate, stated: an `ok` ask on a class outside `RETIREMENT_PASSES_REQUIRED` (decision `unpriced:class_unsupported`) is now not usable either. Today both live classes are in the table, so no live pass moves; a future class enters the table to be priced (C-1, one rule).
 - `unusableReason` for `ok:false` returns the same reason as before (the decision carries the ask's own reason); the `not_usable_<action>` arm is unreachable today (only `retire`, which returns before the consumers).
+
+## STEP 4 — PROCEED (Langston `1585522300919218359`, at `1a486f38f`)
+He re-ran the nine source-fence assertions at both refs (9/9 at `1a486f38f`, 8/9 fail at `b6a723b76`) and measured the `class_unsupported` reach (only `crypto_spot` and `xstock_spot` in `rtb_signals` and with a promotion max-age row). Test counts, tsc and anchors discharge at CI, not at his review. One item, no change to E: `hold_breach` can still delete an xStock plan on pass 1 through the NetEV gate; recorded on `#1224` (RUNNING_ISSUES, 2026-12-24 entry) with the measurement owed before Step 10. Standing: the P5 `until_event` amend before Step 6. Step 5 gates on a finished run containing `1a486f38f`.
