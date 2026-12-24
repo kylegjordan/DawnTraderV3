@@ -31,10 +31,16 @@
 //     The bound therefore sits at the separation point between the two hypotheses: block preceded B (~150 ms) versus
 //     a stale or pre-block start (~0-1 ms). BLOCK_MS / 2 leaves ~75 ms either side, far above the clock seam.
 //     Companion bound on the PRECISE clock (Langston 1585457932550676542): armedPerf was collected and never read.
-//     Real elapsed from arming to B's callback must be at least CADENCE + BLOCK_MS - CLOCK_FLOOR_MS when blocked
-//     (A fires no earlier than CADENCE on the coarse clock, which never runs ahead of the precise one, then spins
-//     BLOCK_MS on the precise clock), and under CADENCE + LATE_BOUND_MS in the negative arm. It does not replace
-//     the loop-time bound: it shows only that B ran after the block, not that B's loop start was read fresh.
+//     Real elapsed from arming to B's callback must be at least CADENCE + LATE_BOUND_MS when blocked, and under it
+//     in the negative arm: one separation point for both arms, as for lateness. Blocked, B runs after A spins
+//     BLOCK_MS on the precise clock, so elapsed is ~CADENCE + BLOCK_MS; unblocked it is ~CADENCE. The two hypotheses
+//     are BLOCK_MS apart and the bound sits halfway (Langston F-6, 1585462908836380928). A bound placed on the
+//     expectation instead (CADENCE + BLOCK_MS - CLOCK_FLOOR_MS, the first version) is at the mercy of the host tick:
+//     the difference of two downward-truncated coarse reads can EXCEED the true interval by up to one tick, so A can
+//     fire up to one coarse tick early in precise terms; at 1 ms resolution that left ~1.4 ms of margin, and on a
+//     4 ms-tick host a correct run would fail. The quantity that sets the error is the host tick, which the receipt
+//     below records. This bound does not replace the loop-time bound: it shows only that B ran after the block, not
+//     that B's loop start was read fresh.
 //     RECEIPT: pass --clock-res-ns=<n>, the run host's clock_getres(CLOCK_MONOTONIC_COARSE) in ns read just before
 //     the run, so CLOCK_FLOOR_MS stands beside a measurement. Node cannot read it itself; absent, it prints null.
 //  5. Negative control: clearing B inside its callback suppresses the re-insert, so a nextTick read on that fire
@@ -49,7 +55,7 @@ const BLOCK_MS = 150;
 const LATE_BOUND_MS = BLOCK_MS / 2; // hypothesis separation point, not the nominal block (see assertion 4)
 const CLOCK_FLOOR_MS = 2; // coarse-vs-precise clock lag envelope, measured max 1.8641 ms on staging (assertion 4)
 const OFFSET_TOL_MS = 2 * CLOCK_FLOOR_MS; // offset and median each carry up to one floor of coarse lag
-const ELAPSED_MIN_MS = CADENCE + BLOCK_MS - CLOCK_FLOOR_MS; // companion bound, precise clock, blocked rounds
+const ELAPSED_MIN_MS = CADENCE + LATE_BOUND_MS; // companion bound, precise clock, blocked rounds (separation point)
 const ELAPSED_NEG_MAX_MS = CADENCE + LATE_BOUND_MS; // companion bound, precise clock, negative arm
 const hooks = process.argv.includes('--hooks');
 const resArg = process.argv.find((a) => a.startsWith('--clock-res-ns='));

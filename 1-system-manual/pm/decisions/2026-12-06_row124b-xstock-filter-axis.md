@@ -1217,3 +1217,253 @@ T17 stdout:
 The staging re-run on Node v20.20.0 (both forms, with `--clock-res-ns`) waits for PM's clearance, as before, and lands here in full.
 
 **Hash custody (Langston `1585460980484149279`: the T14/T15 hashes have no verifier).** From T16 on, a published stdout hash is `sha256` of the exact bytes of `node <probe> [--hooks] > file`, which is the embedded JSON block plus one trailing `\n` (LF). Checked from the blob at `f4a17d9de`: T16 and T17 reproduce that way. **T14 and T15 used a different pipeline, `{ node -v; node <probe> [--hooks]; } > file` on Windows:** `node -v` writes its line with CRLF and the probe writes LF, so their hash is `sha256("v22.18.0\r\n" + the rest of the embedded block + "\n")`. Checked from the blob at `be0f61286`: that reproduces `658da86b…` and `681a9086…` exactly, and the capture files' first bytes are `v22.18.0\r\n{\n`. All four hashes stand; each now names the pipeline it covers.
+
+### Dec 24 ruling 4 (Langston, `1585462908836380928`, at `f4a17d9de`) — PROCEED on the three folds; F-6 folded
+
+Langston re-ran all three folds at the ref (Helsinki, v22.22.1): the F-5 kill is attributed to the new assertion alone; the companion bound's two arms are both falsifiable; the receipt prints `clockResNs` (1,000,000 ns there) and `null` when absent. He confirmed the probe blob PM was asked to clear was `58df66e3`.
+
+**F-6 (his new finding from his own run):** `ELAPSED_MIN_MS = 348` sat on the expectation (~350 ms) with a 2 ms allowance, while the two hypotheses it separates are 150 ms apart (B after the block ~350, B not after it ~200). His worst measured margin was 1.4 ms, and on a host with a 4 ms coarse tick a correct run would fail: the T11/T12 shape again. **Folded, one line:** `ELAPSED_MIN_MS = CADENCE + LATE_BOUND_MS` (275), the same separation point the negative arm already used. The header now says why a floor is needed at all (two downward-truncated coarse reads can exceed the true interval by up to one tick, so the host tick sets the error, which is what the receipt records) instead of the earlier "never runs ahead" wording, which bounded the clock level, not the difference. `CLOCK_FLOOR_MS` stays only in `OFFSET_TOL_MS` (his ruling-3 note: no tightening without a measured reason).
+
+| | before | after |
+|---|---|---|
+| `ELAPSED_MIN_MS` | `CADENCE + BLOCK_MS - CLOCK_FLOOR_MS` = 348 | `CADENCE + LATE_BOUND_MS` = 275 |
+| probe blob | `58df66e3c5fb3c5b116daf5531f94e144f9c45ea` | `292c9fb19d863e62bf408b398a5554d424a5f364` |
+
+**Runs on the folded probe (win32 x64, Node v22.18.0, `clockResNs` null; hash pipeline as T16, `node <probe> [--hooks] > file`):**
+
+| run | form | exit | blocked lateness | blocked elapsed | negative lateness / elapsed | stdout sha256 |
+|---|---|---|---|---|---|---|
+| 124b-A2-T18 | plain | 0 | 153 to 159 | 352.43 to 359.18 | 8 / 208.1 | `d40e2f4de445bea1f75da0cec9185adbc6cbd1f0330f0bd5b7b676a08e81c594` |
+| 124b-A2-T19 | `--hooks` | 0 | 153 to 159 | 353.54 to 359.21 | 8 / 208.41 | `76b69d2d3843e4679c233e5028729946f07a6205688a9aacfe6055d64d09cb8f` |
+
+The smallest blocked-round margin over the bound goes from about 6 ms (T16 against 348) to 77.43 ms (against 275).
+
+**Mutations, on temp copies of the folded probe:** `armedPerf = performance.now() + 100` (`:82`) gives exit 1, all 10 blocked rounds failing (`round 1 elapsed 257.58 < 275`), so no discriminating power is lost at 275. `if (blocked) busy(BLOCK_MS)` changed to `busy(BLOCK_MS)` (`:83`) gives exit 1 on both negative-arm bounds (`lateness 158 >= 75`, `elapsed 357.14 >= 275`).
+
+The staging run on Node v20.20.0 (both forms, `--clock-res-ns`) still waits for PM's clearance, now for blob `292c9fb1`, and lands here in full.
+
+Full stdout, T18 (plain), exactly the bytes hashed minus the final LF:
+
+```json
+{
+  "node": "v22.18.0",
+  "hooks": false,
+  "cadenceMs": 200,
+  "platform": "win32 x64",
+  "clockResNs": null,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4,
+    "elapsedMinMs": 275,
+    "elapsedNegMaxMs": 275
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 6.57,
+      "median": 6.92,
+      "max": 7.51,
+      "spread": 0.94
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 7.19,
+      "elapsedMs": 357.53
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 7.42,
+      "elapsedMs": 356.64
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 159,
+      "offsetMs": 6.65,
+      "elapsedMs": 359.18
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.78,
+      "elapsedMs": 355.89
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 153,
+      "offsetMs": 6.61,
+      "elapsedMs": 352.43
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.91,
+      "elapsedMs": 356.08
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.81,
+      "elapsedMs": 355.94
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 159,
+      "offsetMs": 6.9,
+      "elapsedMs": 359
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 6.56,
+      "elapsedMs": 356.8
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 158,
+      "offsetMs": 6.65,
+      "elapsedMs": 358.1
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 8,
+      "offsetMs": 7.19,
+      "elapsedMs": 208.1
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6257,
+    "tickIdleStart": 6257
+  },
+  "fails": []
+}
+```
+
+Full stdout, T19 (`--hooks`):
+
+```json
+{
+  "node": "v22.18.0",
+  "hooks": true,
+  "cadenceMs": 200,
+  "platform": "win32 x64",
+  "clockResNs": null,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4,
+    "elapsedMinMs": 275,
+    "elapsedNegMaxMs": 275
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 12.59,
+      "median": 12.99,
+      "max": 13.79,
+      "spread": 1.2
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 158,
+      "offsetMs": 13.04,
+      "elapsedMs": 357.95
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 158,
+      "offsetMs": 13.11,
+      "elapsedMs": 357.93
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 159,
+      "offsetMs": 13.19,
+      "elapsedMs": 359.21
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 13.1,
+      "elapsedMs": 357.18
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 159,
+      "offsetMs": 12.6,
+      "elapsedMs": 358.87
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 153,
+      "offsetMs": 13.41,
+      "elapsedMs": 353.54
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 13.16,
+      "elapsedMs": 357.59
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 13.38,
+      "elapsedMs": 357.38
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 13.32,
+      "elapsedMs": 356.58
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 13.56,
+      "elapsedMs": 356.93
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 8,
+      "offsetMs": 13.08,
+      "elapsedMs": 208.41
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6296,
+    "tickIdleStart": 6296
+  },
+  "fails": []
+}
+```
