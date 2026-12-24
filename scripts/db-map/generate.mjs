@@ -8,6 +8,7 @@ import { CONFIG } from './config.mjs';
 import { assertCatalogSqlByteOrdering, parseCatalogCsv } from './catalog.mjs';
 import { enumeratePopulation, peelCommit } from './population.mjs';
 import { scannerRuntime, scanRepository } from './scanner.mjs';
+import { structuralProjection } from './structural.mjs';
 import { assertAdapterFidelity, toTblsSchema, validateAgainstOfficialSchema, validateTblsSchema, verifyVendoredSchema } from './adapter.mjs';
 import { artifactHashes, assert, compareBytes, resetPrivateDir, sha256, sha256File, stableJson, writeAtomic } from './util.mjs';
 
@@ -37,23 +38,6 @@ export async function listFiles(root, prefix = '') {
     else if (entry.isFile()) out.push(path);
   }
   return out.sort(compareBytes);
-}
-
-function structuralProjection(catalog, scan) {
-  const relations = catalog.relations.map(({ estimated_rows, table_bytes, index_bytes, total_bytes, last_analyze, last_autoanalyze, ...stable }) => stable);
-  return {
-    schema_version: 1,
-    relations,
-    columns: catalog.columns,
-    constraints: catalog.constraints,
-    indexes: catalog.indexes,
-    partition_edges: catalog.partition_edges,
-    policies: catalog.policies,
-    enums: catalog.enums,
-    usage: scan.usage,
-    unresolved: scan.unresolved,
-    helpers: scan.helpers,
-  };
 }
 
 function markdownIndex(catalog, scan, sourceRef) {

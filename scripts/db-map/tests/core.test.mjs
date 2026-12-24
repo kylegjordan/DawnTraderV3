@@ -143,4 +143,54 @@ try {
   check(head.included.some((row) => row.classifier === 'root_dockerfile'), 'shallow checkout positive control finds root Dockerfile');
 }
 
+// B-DB-MAP Step 9 (alert 3b286502): partition children are folded into their parent in the structural projection.
+{
+  const { structuralProjection } = await import('../structural.mjs');
+  const { sha256 } = await import('../util.mjs');
+  const emptyScan = { usage: [], unresolved: [], helpers: [] };
+  const rel = (name, relkind) => ({ schema: 'public', name, relkind, persistence: 'p', estimated_rows: -1, rls_enabled: false, rls_forced: false, comment: null, table_bytes: relkind === 'p' ? 0 : 8, index_bytes: 0, total_bytes: relkind === 'p' ? 0 : 8, last_analyze: null, last_autoanalyze: null });
+  const col = (relation, type = 'bigint') => ({ schema: 'public', relation, ordinal: 1, name: 'ts', type, nullable: false, default: null, identity: null, generated: null, collation: null, comment: null });
+  const pkey = (relation) => ({ schema: 'public', relation, name: `${relation}_pkey`, type: 'p', definition: 'PRIMARY KEY (ts)', columns: ['ts'], referenced_schema: null, referenced_relation: null, referenced_columns: [], comment: null });
+  const idx = (relation, suffix = 'ts_idx', column = 'ts', name = `${relation}_${suffix}`) => ({ schema: 'public', relation, name, unique: false, primary: false, valid: true, definition: `CREATE INDEX ${name} ON public.${relation} USING btree (${column})`, predicate: null, columns: [column], comment: null });
+  const day = (d) => `snap_2026_12_${d}`;
+  const edge = (child, from, to) => ({ parent_schema: 'public', parent_relation: 'snap', child_schema: 'public', child_relation: child, bound: `FOR VALUES FROM ('${from}') TO ('${to}')` });
+  const dayEdge = (d) => edge(day(d), `2026-12-${d} 00:00:00+00`, `2026-12-${String(Number(d) + 1).padStart(2, '0')} 00:00:00+00`);
+  function world({ days = ['20', '21'], parentType = 'bigint', extraIndexOn = null, extraColumnOn = null, monthly = false, plainType = 'text', extra = [], generatedNameOn = null } = {}) {
+    const children = days.map(day);
+    const extraNames = [...(monthly ? ['snap_2026_11'] : []), ...extra.map((row) => row.name)];
+    const all = [...children, ...extraNames];
+    return parseCatalogCsv(fixtureCsv({
+      relations: [rel('plain', 'r'), rel('snap', 'p'), ...all.map((name) => rel(name, 'r'))],
+      columns: [{ ...col('plain', plainType), name: 'note' }, col('snap', parentType), ...all.map((name) => col(name, parentType)), ...(extraColumnOn ? [{ ...col(extraColumnOn, 'text'), ordinal: 2, name: 'extra' }] : [])],
+      constraints: [pkey('snap'), ...all.map(pkey)],
+      indexes: [idx('snap'), idx('snap', 'note_idx', 'note'), ...all.map((name) => idx(name)), ...all.map((name) => (name === generatedNameOn ? idx(name, '', 'note', 'snap_2026_12_note_idx1') : idx(name, 'note_idx', 'note'))), ...(extraIndexOn ? [idx(extraIndexOn, 'extra_idx')] : [])].sort((left, right) => compareBytes(`${left.relation}\u0000${left.name}`, `${right.relation}\u0000${right.name}`)), // catalog.sql orders index rows by name
+      partition_edges: [...days.map(dayEdge), ...(monthly ? [edge('snap_2026_11', '2026-11-01 00:00:00+00', '2026-12-01 00:00:00+00')] : []), ...extra.map((row) => ({ ...edge(row.name, '', ''), bound: row.bound }))],
+      policies: [],
+    }));
+  }
+  const hash = (c) => sha256(Buffer.from(stableJson(structuralProjection(c, emptyScan))));
+  const base = hash(world());
+  // Known positive: the projection that shipped at dd26901bc hashed every child, so a daily roll changed it.
+  const shipped = (c) => sha256(Buffer.from(stableJson({ relations: c.relations.map(({ estimated_rows, table_bytes, index_bytes, total_bytes, last_analyze, last_autoanalyze, ...s }) => s), columns: c.columns, constraints: c.constraints, indexes: c.indexes, partition_edges: c.partition_edges })));
+  check(shipped(world()) !== shipped(world({ days: ['21', '22'] })), 'known positive: the shipped projection changes on a daily partition roll (the 3b286502 defect)');
+  check(hash(world({ days: ['21', '22'] })) === base, 'a daily partition roll (oldest child dropped, next child added) leaves the structural sha unchanged');
+  check(hash(world({ days: ['20', '21', '22', '23'] })) === base, 'pre-creating more children of the same shape leaves the structural sha unchanged');
+  check(hash(world({ days: ['21'] })) === base, 'a retention drop leaves the structural sha unchanged');
+  check(hash(world({ generatedNameOn: day('21') })) === base, 'a child index whose Postgres-generated name is cut short and numbered (so it sorts differently) leaves the structural sha unchanged');
+  check(hash(world({ extraIndexOn: day('21') })) !== base, 'a child whose indexes differ from its siblings changes the structural sha');
+  check(hash(world({ extraColumnOn: day('20') })) !== base, 'an inheritance child whose columns differ from its siblings changes the structural sha');
+  check(hash(world({ parentType: 'integer' })) !== base, 'a change to the partitioned table\'s own structure changes the structural sha');
+  check(hash(world({ monthly: true })) !== base, 'a second child naming or bound scheme under the same parent changes the structural sha');
+  const dayBound = (from, to) => `FOR VALUES FROM ('2026-12-${from} 00:00:00+00') TO ('2026-12-${to} 00:00:00+00')`;
+  check(hash(world({ extra: [{ name: day('22'), bound: dayBound('22', '23') }] })) === base, 'control: an extra child built the normal way leaves the structural sha unchanged');
+  check(hash(world({ extra: [{ name: 'snap_archive', bound: 'DEFAULT' }] })) !== base, 'a non-dated child attached to a date-rolled parent changes the structural sha');
+  check(hash(world({ extra: [{ name: day('22'), bound: dayBound('22', '24') }] })) !== base, 'a child whose range is two days wide, outside the daily scheme, changes the structural sha');
+  check(hash(world({ extra: [{ name: day('22'), bound: dayBound('23', '24') }] })) !== base, 'a child attached at a date other than the one in its name changes the structural sha');
+  check(hash(world({ plainType: 'varchar' })) !== base, 'an ordinary table change still changes the structural sha');
+  const projection = structuralProjection(world(), emptyScan);
+  check(projection.schema_version === 2, 'folded projection declares schema_version 2');
+  check(!projection.relations.some((row) => row.name.startsWith('snap_')) && !projection.columns.some((row) => row.relation.startsWith('snap_')), 'children are absent from the folded relation and column rows');
+  check(projection.relations.some((row) => row.name === 'snap') && projection.partition_shapes.length === 1 && projection.partition_shapes[0].shapes.length === 1, 'the parent stays, with exactly one child shape for same-shape daily children');
+}
+
 console.log(`db-map core: ${checks} checks passed`);
