@@ -109,12 +109,12 @@ In plain language: the "sentiment score" has been a fixed 0.5 since the day it w
 
 ---
 
-## Increment 2 — objectives 8, 9 and 10 (Half A remainder), r1 — IN PROGRESS, NOT YET FOR REVIEW
+## Increment 2 — objectives 8, 9 and 10 (Half A remainder), r1 — FOR REVIEW
 
 Scope r5, Step 1 approved by Langston (Discord `1585682621256695841`, at `0bec2ce43`); his two Step-2 conditions folded in the scope at `6416fdece` (`1585681055778607236`). **Ref read: `origin/migration/aws-supabase` at `13cbbbb68`** (clean tree). Method: `EDGE_FINDING_METHOD.md` Revision 4, amended 2026-12-23, loaded with the `edge-finding-method` skill. Half B (objectives 1-5, 7) stays gated on Kyle's source decision; this increment answers only the source-independent questions the scope binds to Step 2, and anything that depends on the chosen source is marked `UNAUDITED — PENDING OBJECTIVE 1`.
 
 ### Previously stated vs now (increment 2)
-1. **PREVIOUSLY STATED:** "there are seven production calls of `computeNetExpectancyKernel`, and three are not `decideMakerTaker` callers" (scope §3f part 3). **NOW:** **five call expressions in four functions** — `decideMakerTaker` twice (`maker-taker-decision.ts:350` taker, `:375` maker), `computeFillEconomics` (`fill-economics.ts:155`), the VTS NetEV pre-filter inline (`signal-orchestrator.ts:3860`), `evaluateTradeExpectancy` (`expectancy.ts:600`) — reached from **twelve production call sites through four input types** (B2). **REASON:** the r5 count mixed two levels, the four `decideMakerTaker` input sites plus the three direct callers. The design is unchanged (the term lives inside the kernel); the input types that must carry the rating grow from three to four (item 2).
+1. **PREVIOUSLY STATED:** "there are seven production calls of `computeNetExpectancyKernel`, and three are not `decideMakerTaker` callers" (scope §3f part 3). **NOW:** **five call expressions in four functions** — `decideMakerTaker` twice (`maker-taker-decision.ts:350` taker, `:375` maker), `computeFillEconomics` (`fill-economics.ts:155`), the VTS NetEV pre-filter inline (`signal-orchestrator.ts:3860`), `evaluateTradeExpectancy` (`expectancy.ts:600`) — reached from **twelve production call sites through four input types** (B2). **REASON:** the r5 count mixed two levels, the four `decideMakerTaker` input sites plus the three direct callers. The design is unchanged (the term lives inside the kernel); the input types that must carry the rating grow from three to four (item 2). *Amended after the fresh reader:* the carrier is the kernel input itself, populated at all five builds from four non-uniform upstream sources and two wrappers (B2).
 2. **PREVIOUSLY STATED:** "`expectancy.ts` does not [carry the term], and Step 2 confirms" (scope §3f part 3). **NOW: it carries it.** `evaluateTradeExpectancy` is the RTB rank key whenever a signal has no carried `chosenNetEv` (`ready_to_buy_service.ts:2505-2510`: `r = result.netRewardToRisk`, replaced only when `chosenNetEv` is present), and it is the open gate's recorded taker NetEV (`active-execution-engine.ts:7851`, `:7878`, `:7992`, `:8002`); the open gate itself decides on the carried `_b72ChosenNetEv` (`:7908`). **REASON:** census at `13cbbbb68`. How often the rank fallback is reached is not measured; carrying the term in `TradeMeta` makes the question moot.
 3. **PREVIOUSLY STATED:** "Step 2 reads `snapshot->>'lastSuccessAt'` across the six warm objects … stale beyond 300 s" and "gaps per day are a Step-2 read" (scope §3d). **NOW:** the database half (Nov 1 → now) is read at Step 2 (B4, read 2); the warm half (six objects, May 4 → Oct 31) is the study loader's **first output, before any feature is computed or any split opened** (plan P2-2). **REASON:** warm objects are archive-storage objects read through the app's storage client, not a database read, and the stale count must be the count over the minutes the study's features are built from; two readers would be two objects reported as one.
 4. **PREVIOUSLY STATED:** the visibility margin's two legs "both measured at Step 2" (scope objective 3, §6). **NOW:** the clock leg at Step 2 (B4, read 4); the insert-transaction leg on the news store's own dry-run hour at Half B's Step 2. **REASON:** the store does not exist; another table's inserts would measure a different object.
@@ -130,7 +130,17 @@ Scope r5, Step 1 approved by Langston (Discord `1585682621256695841`, at `0bec2c
 | K4 | `signal-orchestrator.ts:3860` | VTS NetEV pre-filter (inline, HF9) | itself | the inline call's own arguments |
 | K5 | `expectancy.ts:600` | `evaluateTradeExpectancy` | RTB rank key `ready_to_buy_service.ts:2508` (decides when `chosenNetEv` is absent); open gate `active-execution-engine.ts:7851` (record only) | `TradeMeta` |
 
-Exactly these five call expressions exist; the other hits of the name are imports, the definition, comments (`eval-cycle.ts:847`, `vts-runner.ts:2169`, `expectancy.ts:478`) and a governance-checker fixture. An input type that does not carry the rated items computes an unrated number with no error, which is why all four carry them. `NOT RE-READ` until the fresh-reader record below says otherwise.
+Exactly these five call expressions exist; the other hits of the name are imports, the definition, comments (`eval-cycle.ts:847`, `vts-runner.ts:2169`, `expectancy.ts:478`) and a governance-checker fixture. An input type that does not carry the rated items computes an unrated number with no error, which is why all four carry them.
+
+**Corrected after the fresh reader (re-derived at `4e28699f4`):**
+- **The carrier is the kernel's own input, `NetExpectancyKernelInput` (`net-expectancy-kernel.ts:32`), built separately at each of the five call expressions.** The last column names what each build draws from, and it is not uniform: `MakerTakerDecisionInput` (`maker-taker-decision.ts:113`) and `FillEconomicsInput` (`fill-economics.ts:58`) carry `costs` but each body composes its own friction (`maker-taker-decision.ts:346-374`, `fill-economics.ts:157-159`); `TradeMeta` (`expectancy.ts:74`) carries no cost field and `evaluateTradeExpectancy` fetches costs itself (`:584-594`); the HF9 pre-filter builds its arguments from the `signal` object inline (`signal-orchestrator.ts:3845-3850`). Two wrappers sit above `FillEconomicsInput`: `FillEconInputs` (built at `fill-econ-inputs.ts:30`) and `RepriceAtAskInput` (`fill-economics.ts:211`). So the follow-on adds the items to the kernel input and populates them at all five builds; a field on an upstream type does nothing until its build reads it.
+- **Net-of-cost arithmetic outside the kernel, and why the term stays out of each:** `computeNetGeometry` (`cost-model.ts:323-338`, called at `signal-orchestrator.ts:2265` and `ready_to_buy_service.ts:871`) has no win probability, so a log-odds term on `pWin` cannot enter it by construction; `netEvAtMeasuredBase` (`fill-economics.ts:178`) is a watch-only shadow at a separately measured base `p` (`i.measuredBasePWin`), whose purpose is independence from the arm's `pWin`, so the term stays out and the follow-on records that; the post-kernel adjustments (`maker-taker-decision.ts:408-410`, `fill-economics.ts:166`, `:282`) act on the kernel's output and inherit the term.
+
+# 🟨 FINDING — three old expectancy helpers have no callers
+---
+`isMathematicallyProfitable`, `calculateNetExpectancy` and `getExpectancyBreakdown` (`expectancy.ts:132`, `:150`, `:162`): `git grep` at the ref over `server`, `shared`, `client` and `scripts` returns only their declarations. Legacy net-of-cost formulas beside the kernel, the class rule 18 removes. **DISPOSITION: added to this batch's rule-18 removal as P9-10** (an agreed batch, disposition 2), with a type-aware census and the state-write check at Step 3 before the cut.
+
+REVIEWER: claim-only · "what other states of the world are consistent with: five kernel calls, four input types, every production Net Expectancy goes through them?" · hits: no sixth call found; four carriers are not uniform (above); two out-of-kernel net-of-cost formulas and three no-caller helpers named · re-derived y (`4e28699f4`)
 
 ### B3. Objective 9 — the B67.1 retirement census (§9.5(a), (a-ii))
 
@@ -264,11 +274,12 @@ The eight blind-spot lines:
 | **P9-7** | Record readers pass null through, never default it | B3 |
 | **P9-8** | Tell row 107's owner (OLD Claude) before P9-3 lands that W20C's reported difference on `macro_modifier_value` will show every post-deploy row | B3 |
 | **P9-9** | Drop `macro_feed_archive.modifier_value` (pending Langston's call, B8) | B8 |
+| **P9-10** | Delete the three no-caller helpers in `expectancy.ts` after a type-aware census | B2 finding |
 | **P10-1** | §3f reaches Kyle with §3e through PM, one design | scope obj 10 |
 | **Step 10** | System Impact Map: B67.1 section (`:2237` bound note, `:2242` strike), the trade-record fields; System Manual `:12368` and the four B67 lines; deletion log; KD-207 boundary text | B7, B8, B9, scope §3c |
 
 **Observation windows:** none filed. Objective 9's checks read single post-deploy rows and an on/off run, not a window; the study reads history.
-**Fresh reader:** the B2 kernel census (a mechanism claim) goes to one claim-only reader before this increment is dispatched; its `REVIEWER:` line lands here.
+**Fresh reader:** one claim-only pass on the B2 kernel census, record in B2. Other load-bearing claims not routed to a reader carry `NOT RE-READ` where they stand.
 
 ### Plain-language summary (increment 2)
 
