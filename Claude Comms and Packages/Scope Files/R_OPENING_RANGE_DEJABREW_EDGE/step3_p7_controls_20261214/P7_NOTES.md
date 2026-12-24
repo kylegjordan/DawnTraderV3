@@ -441,5 +441,8 @@ visible_by with the hand value on a common exit, an inverted pair refused and ce
 uncovered, the assumed plant at label + lag, and a bare rule without `signal_plant` (NOT_DEFINED, no gate).
 Then his rider: a gate liar (assumed arm marked `gate`) refused with every leg censused, a true end-of-minute wrapper
 kept as the positive control, the diagnostic flag per group, and each coverage key; then the plant fence (a gate arm
-with honest legs and a backward-shifted plant refused, every plant censused, no leg mismatch). `mutate_p7_controls.py`:
-42/42 killed (manifest row 59).
+with honest legs and a backward-shifted plant refused, every plant censused, no leg mismatch). Then his population
+rider (1585546017468583978): a gate arm also counts `gate:legs_checked` and `gate:plants_checked`, so a receipt with no
+mismatch key states how many legs and plants were compared, and is not the same bytes as a run that compared none; a
+non-gate arm carries neither. (The local `plant` in build_group is also the D3 guard and is M42's anchor: do not rename
+it.) `mutate_p7_controls.py`: 44/44 killed (manifest row 59).

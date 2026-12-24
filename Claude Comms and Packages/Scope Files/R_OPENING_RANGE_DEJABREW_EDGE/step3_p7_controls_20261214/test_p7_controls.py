@@ -342,6 +342,14 @@ eom_wrap.arm, eom_wrap.gate, eom_wrap.signal_plant = "wrapped end of minute", Tr
 AW = C.build_group(DAYS, fill, eom_wrap)
 check(AW["census"].get("gate:plant_mismatch", 0) == 0,
       "8 gate plant: positive control, a true end-of-minute plant was censused as a mismatch")
+# Langston 1585546017468583978: each gate count carries its population, so a clean zero is not the bytes of a run that
+# checked nothing. Every priced leg and every placed plant of a gate arm is counted; a non-gate arm carries neither key
+wlegs = sum(len(AW[k]) for k in ("rule", "ctl", "plc", "plc_ctl"))
+check(AW["census"].get("gate:legs_checked") == wlegs > 0,
+      "8 gate population: legs_checked %r is not every priced leg %r" % (AW["census"].get("gate:legs_checked"), wlegs))
+check(AW["census"].get("gate:plants_checked") == len(AW["rule"]) > 0,
+      "8 gate population: plants_checked %r is not every placed plant %r"
+      % (AW["census"].get("gate:plants_checked"), len(AW["rule"])))
 # Langston 1585540358241001473: the plant is fenced too. A gate arm with honest legs but a plant shifted 10 min BACKWARD
 # (the look-ahead direction, which the order guard cannot see) is refused, every plant censused, no leg mismatch
 
@@ -397,6 +405,8 @@ check((k0, e0, "ask") in CALLS and (k0, e0 + 10 * C.MIN_US, "bid") in CALLS and 
       "8 assumed: rule not priced at label + 904.5 s and that instant + 10 min")
 check((k0, C.dt_us(o + 20 * MIN) + 904_500_000, "ask") in CALLS and len(AS["d3_r2"]) == len(AS["rule"]),
       "8 assumed D3: plant not at the signal bar's label + 904.5 s")
+check("gate:legs_checked" not in AS["census"] and "gate:plants_checked" not in AS["census"],
+      "8 gate population: a non-gate arm carried a gate count")
 
 for f in FAILS:
     print("FAIL " + f)

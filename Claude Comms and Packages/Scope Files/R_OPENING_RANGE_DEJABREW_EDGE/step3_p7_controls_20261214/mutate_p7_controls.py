@@ -143,6 +143,15 @@ MUTANTS = [
      '                pi = None if hi is None else plant_at(k, w["signal_t"], hi)',
      '                pi = None if hi is None else plant(k, w["signal_t"], hi)',
      "8 gate plant: a backward-shifted plant graded the primary group"),
+    # Langston 1585546017468583978: each gate count carries its population
+    ("M43 legs checked not counted",
+     '        census["gate:legs_checked"] += 1  # the mismatch count\'s population: a zero carries its own denominator',
+     '        pass',
+     "8 gate population: legs_checked"),
+    ("M44 plants checked not counted",
+     '        census["gate:plants_checked"] += 1  # likewise for the plant fence (Langston 1585546017468583978)',
+     '        pass',
+     "8 gate population: plants_checked"),
 ]
 
 

@@ -163,12 +163,14 @@ def _legs(instants, census):
 
     def leg(key, entry_t, a_exit_t):
         got = instants(key, entry_t, a_exit_t)
+        census["gate:legs_checked"] += 1  # the mismatch count's population: a zero carries its own denominator
         if got != end_of_minute(key, entry_t, a_exit_t):
             census["gate:instant_mismatch"] += 1  # a self-declared gate arm off the 19a-matched column
         return got
 
     def gate_plant(key, signal_t, honest):
         got = plant(key, signal_t, honest)
+        census["gate:plants_checked"] += 1  # likewise for the plant fence (Langston 1585546017468583978)
         if got != _eom_plant(key, signal_t, honest):
             census["gate:plant_mismatch"] += 1  # a gate arm's D3 plant off label(signal bar)
         return got
