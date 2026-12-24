@@ -522,6 +522,11 @@ const wallPersistent = checkChain(chainCallbacks.map(callback => (callback.start
 assert.equal(wallPersistent.placement.maxStepMs, wallUnthresholded.placement.maxStepMs);
 assert.deepEqual(wallUnthresholded.placement.steps, [0, 120, -120, 0, 0]);
 assert.deepEqual(wallPersistent.placement.steps, [0, 120, 0, 0, 0]);
+// Langston F-5: the loop coordinate is asserted on a STEPPED case too. In the flat case wall - WALL0
+// equals the loop start, so a loop axis read off the wall clock passes there; only a stepped series exposes it.
+assert.deepEqual(wallPersistent.placement.series.map(({ kind, loopMs, offsetMs }) => [kind, loopMs, offsetMs]), [
+  ['crypto-ohlc', 600_100, WALL0], ['xstock-ohlc', 600_400, WALL0], ['xstock-ohlc', 1_200_400, WALL0 + 120],
+  ['crypto-ohlc', 1_203_100, WALL0 + 120], ['xstock-ohlc', 1_800_401, WALL0 + 120], ['crypto-ohlc', 1_803_100, WALL0 + 120]]);
 const wallPause = checkChain(chainCallbacks.map(callback => (callback.startMs >= 1_200_400
   ? { ...callback, wallMs: WALL0 + callback.startMs - 120 } : callback)));
 assert.deepEqual(wallPause.placement.steps, [0, -120, 0, 0, 0]);

@@ -30,6 +30,13 @@
 //     `>= BLOCK_MS` bound for exactly this reason (lateness 149); Langston reproduced it on v22.22.1 (21 of 200).
 //     The bound therefore sits at the separation point between the two hypotheses: block preceded B (~150 ms) versus
 //     a stale or pre-block start (~0-1 ms). BLOCK_MS / 2 leaves ~75 ms either side, far above the clock seam.
+//     Companion bound on the PRECISE clock (Langston 1585457932550676542): armedPerf was collected and never read.
+//     Real elapsed from arming to B's callback must be at least CADENCE + BLOCK_MS - CLOCK_FLOOR_MS when blocked
+//     (A fires no earlier than CADENCE on the coarse clock, which never runs ahead of the precise one, then spins
+//     BLOCK_MS on the precise clock), and under CADENCE + LATE_BOUND_MS in the negative arm. It does not replace
+//     the loop-time bound: it shows only that B ran after the block, not that B's loop start was read fresh.
+//     RECEIPT: pass --clock-res-ns=<n>, the run host's clock_getres(CLOCK_MONOTONIC_COARSE) in ns read just before
+//     the run, so CLOCK_FLOOR_MS stands beside a measurement. Node cannot read it itself; absent, it prints null.
 //  5. Negative control: clearing B inside its callback suppresses the re-insert, so a nextTick read on that fire
 //     returns the PREVIOUS start (a stale value the instrument must not record as a start).
 import { performance } from 'node:perf_hooks';
@@ -42,7 +49,11 @@ const BLOCK_MS = 150;
 const LATE_BOUND_MS = BLOCK_MS / 2; // hypothesis separation point, not the nominal block (see assertion 4)
 const CLOCK_FLOOR_MS = 2; // coarse-vs-precise clock lag envelope, measured max 1.8641 ms on staging (assertion 4)
 const OFFSET_TOL_MS = 2 * CLOCK_FLOOR_MS; // offset and median each carry up to one floor of coarse lag
+const ELAPSED_MIN_MS = CADENCE + BLOCK_MS - CLOCK_FLOOR_MS; // companion bound, precise clock, blocked rounds
+const ELAPSED_NEG_MAX_MS = CADENCE + LATE_BOUND_MS; // companion bound, precise clock, negative arm
 const hooks = process.argv.includes('--hooks');
+const resArg = process.argv.find((a) => a.startsWith('--clock-res-ns='));
+const clockResNs = resArg ? Number(resArg.slice('--clock-res-ns='.length)) : null;
 const als = new AsyncLocalStorage();
 const busy = (ms) => { const end = performance.now() + ms; while (performance.now() < end) { /* spin */ } };
 
@@ -86,12 +97,14 @@ function report(all, pairs) {
   }
   const offsets = rows.map((r) => r.perfNow - r.tickIdleStart);
   const median = [...offsets].sort((x, y) => x - y)[Math.floor(offsets.length / 2)];
-  const pairRows = pairs.map((p) => ({ round: p.round, blocked: p.blocked, latenessMs: p.start - (p.armedLoop + CADENCE), offsetMs: +(p.perfNow - p.start).toFixed(2) }));
+  const pairRows = pairs.map((p) => ({ round: p.round, blocked: p.blocked, latenessMs: p.start - (p.armedLoop + CADENCE), offsetMs: +(p.perfNow - p.start).toFixed(2), elapsedMs: +(p.perfNow - p.armedPerf).toFixed(2) }));
   const negative = pairRows.filter((p) => !p.blocked);
   if (negative.length !== 1) fails.push(`4: expected exactly one negative-arm round, got ${negative.length}`);
   for (const p of pairRows) {
     if (p.blocked && !(p.latenessMs >= LATE_BOUND_MS)) fails.push(`4: round ${p.round} lateness ${p.latenessMs} < ${LATE_BOUND_MS}; block did not precede B`);
     if (!p.blocked && !(p.latenessMs < LATE_BOUND_MS)) fails.push(`4: negative round ${p.round} lateness ${p.latenessMs} >= ${LATE_BOUND_MS} with no block`);
+    if (p.blocked && !(p.elapsedMs >= ELAPSED_MIN_MS)) fails.push(`4: round ${p.round} elapsed ${p.elapsedMs} < ${ELAPSED_MIN_MS} on the precise clock`);
+    if (!p.blocked && !(p.elapsedMs < ELAPSED_NEG_MAX_MS)) fails.push(`4: negative round ${p.round} elapsed ${p.elapsedMs} >= ${ELAPSED_NEG_MAX_MS} with no block`);
     if (Math.abs(p.offsetMs - median) > OFFSET_TOL_MS) fails.push(`4: round ${p.round} offset ${p.offsetMs} vs median ${median.toFixed(2)} (tolerance ${OFFSET_TOL_MS})`);
   }
   if (!control || control.tickIdleStart !== control.inCallbackIdleStart) fails.push(`5: control fire did not read the stale start`);
@@ -99,7 +112,9 @@ function report(all, pairs) {
     node: process.version,
     hooks,
     cadenceMs: CADENCE,
-    bounds: { blockMs: BLOCK_MS, lateBoundMs: LATE_BOUND_MS, clockFloorMs: CLOCK_FLOOR_MS, offsetTolMs: OFFSET_TOL_MS },
+    platform: `${process.platform} ${process.arch}`,
+    clockResNs,
+    bounds: { blockMs: BLOCK_MS, lateBoundMs: LATE_BOUND_MS, clockFloorMs: CLOCK_FLOOR_MS, offsetTolMs: OFFSET_TOL_MS, elapsedMinMs: ELAPSED_MIN_MS, elapsedNegMaxMs: ELAPSED_NEG_MAX_MS },
     chain: { fires: rows.length, offsetMs: { min: +Math.min(...offsets).toFixed(2), median: +median.toFixed(2), max: +Math.max(...offsets).toFixed(2), spread: +(Math.max(...offsets) - Math.min(...offsets)).toFixed(2) } },
     paired: pairRows,
     control: control && { inCallbackIdleStart: control.inCallbackIdleStart, tickIdleStart: control.tickIdleStart },

@@ -736,7 +736,9 @@ Blob `28feb965851fad426706e13a34da24ba8b728c42` (`scripts/analysis/row124b-loop-
 - **Cause: NOT ESTABLISHED, a hypothesis only.** The lateness is a difference of integer-millisecond loop readings and the block is timed on the sub-millisecond monotonic clock; how a 150 ms busy-wait can show as 149 on the loop clock is not traced to a line. Not tested; not tuned.
 - **Measured difference from v22.18.0:** the v20.20.0 offset sits near 2.3–3.2 ms (v22.18.0: ~8.7 ms) with a similar spread (1.33/1.39 against 0.96/0.98 ms). Unloaded, standalone, 200 ms cadence: this is the probe's population, not the serving app's, and the serving spread is read at the first timing read against the 2 ms ceiling.
 
-##### Dec 24 Step 2 ruling 2 (Langston, `1585453170165809163`, at `f62ab8255`): PROCEED, four changes folded
+##### Dec 24 Step 2 ruling 2 (Langston, `1585453170165809163`, at `f62ab8255`): PROCEED, four changes folded in `c2b4481fb3d2e49dac3213d9869ccbab8b7b4c45`
+
+*Record correction (Langston `1585457932550676542`, `1585458399900864523`):* my first dispatch named the fold `5ad22d483`, a pre-rebase local commit whose push was rejected; it was never on the branch and no mirror holds it. The fold on the branch is `c2b4481fb`. That the bytes are the same across the rebase is **ruled on reported fact**; what Langston measured and ruled on is the `c2b4481fb` blob (sha256 `5c71cdcf…`, 37,197 B, his run on Node v22.22.1 byte-identical to T13).
 
 Langston re-ran T10 at the graded ref on Node v22.22.1 (stdout byte-identical) and wrote thirteen mutations of his own: ten killed, three survived. Each survivor now has a fence.
 
@@ -747,7 +749,7 @@ Langston re-ran T10 at the graded ref on Node v22.22.1 (stdout byte-identical) a
 | F-3 | `loopMs: run.endMs` passed; the series assertion mapped only kind and offset | the series assertion now includes `loopMs` (each run's loop start) |
 | F-4 | the (b) sentence said both refusals re-type an `early` case; that holds only for `start_not_advanced` | sentence split here (row (b) above) and in the fixture comment |
 
-Run 124b-A2-T13: Node v22.18.0, exit 0, stdout sha256 `91d89b31e5b9feb971ccaa9e7f625e48e6688a2eff49a18507e160d70aa9501c`. Langston's three survivors, applied to temporary copies: dropping `abs`, `loopMs` from `endMs`, and `prev-unreadable` moved below `early` each exit 1 on an assertion. This round only added assertions and cases, so the thirteen earlier kills still apply.
+Run 124b-A2-T13: Node v22.18.0, exit 0, stdout sha256 `91d89b31e5b9feb971ccaa9e7f625e48e6688a2eff49a18507e160d70aa9501c`. Langston's three survivors, applied to temporary copies: dropping `abs`, `loopMs` from `endMs`, and `prev-unreadable` moved below `early` each exit 1 on an assertion. This round only added assertions and cases, so the thirteen earlier kills should still apply. **That is an inference, not a re-run:** Langston spot-checked four of the thirteen and they hold; the other nine were not re-run.
 
 
 ##### Dec 24 probe ruling (Langston, `1585455509606105269`): not a blocker, an instrument fault with an established cause; control restated
@@ -970,3 +972,246 @@ v22.18.0
 ```
 
 The negative round reads 6 ms here (Windows timer granularity); on Linux it is expected near 0-1 ms. The serving-runtime re-run (Node v20.20.0 on staging, same form as T11/T12) is the booking's own leg and lands here in full when PM clears it.
+
+##### Dec 24 ruling 3 (Langston, `1585457932550676542`, at `cc7be609`): PROCEED on the fixture; F-5 and the leg-4 receipt folded
+
+**F-5, the one survivor of his six mutations.** `loopMs: run.wallMs - WALL0` passed every assertion, because the series was asserted only in the flat case, where wall − `WALL0` equals the loop start. Fold: one `deepEqual` on the stepped case `wallPersistent`'s series (kind, loop start, offset). Run on Node v22.18.0: exit 0, stdout sha256 `91d89b31e5b9feb971ccaa9e7f625e48e6688a2eff49a18507e160d70aa9501c`, byte-identical to T13 (the change adds an assertion and prints nothing). His mutant on a temporary copy: exit 0 before the fold, exit 1 at the new assertion after it.
+
+**Leg 4, the probe** (`scripts/analysis/row124b-loop-time-probe.mjs`). His ruling confirms the bound at `>= BLOCK_MS / 2` already folded at `ab3375bf0` (lateness 149 is the coarse-clock signature: a 1 ms tick plus truncation, measured on staging). Two additions from it:
+
+| # | ruling | change |
+|---|---|---|
+| 1 | companion bound on the real elapsed: `armedPerf` was captured and never read | blocked rounds need `perfNow − armedPerf ≥ CADENCE + BLOCK_MS − CLOCK_FLOOR_MS` (348 ms); the negative round needs `< CADENCE + BLOCK_MS/2` (275 ms). Printed per round as `elapsedMs`. It does not replace the loop-time bound. |
+| 2 | carry the measured `clock_getres` in the receipt | `--clock-res-ns=<n>` prints the run host's `clock_getres(CLOCK_MONOTONIC_COARSE)` beside `clockFloorMs`; Node cannot read it, so the staging run reads it with `python3 -c "import time; print(round(time.clock_getres(time.CLOCK_MONOTONIC_COARSE)*1e9))"` just before. Absent, it prints `null`. |
+
+`BLOCK_MS` is unchanged at 150 and no tolerance was widened. Mutations on temporary copies: `armedPerf` shifted 100 ms later ⇒ exit 1, every blocked round "elapsed 254–256 < 348"; the negative round made to block ⇒ exit 1 on both negative-arm bounds (lateness 155 ≥ 75, elapsed 354.97 ≥ 275).
+
+Runs on this working copy (Node v22.18.0, win32 x64, so `clockResNs` is null here and the negative round reads 6–7 ms from Windows timer granularity):
+- **T16**, plain: exit 0, stdout sha256 `69d5a3f253605bd40c0adc3584f6c85072f258c6d35d9551f7f2630e72adf8b6`.
+- **T17**, `--hooks`: exit 0, stdout sha256 `f3da1d7da81eabe8306d4f27d6c6d2128b5d9ff4d36c9d9fd26eb7bfc08d0396`.
+
+T16 stdout:
+```json
+{
+  "node": "v22.18.0",
+  "hooks": false,
+  "cadenceMs": 200,
+  "platform": "win32 x64",
+  "clockResNs": null,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4,
+    "elapsedMinMs": 348,
+    "elapsedNegMaxMs": 275
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 7.85,
+      "median": 8.42,
+      "max": 8.85,
+      "spread": 1
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 8.18,
+      "elapsedMs": 354.48
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 7.87,
+      "elapsedMs": 356.6
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 8.61,
+      "elapsedMs": 355.07
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 8.19,
+      "elapsedMs": 355.19
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 8.72,
+      "elapsedMs": 355.71
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 8.09,
+      "elapsedMs": 355.82
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 8.17,
+      "elapsedMs": 355.28
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 8.5,
+      "elapsedMs": 354.87
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 8.61,
+      "elapsedMs": 356.54
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 8.8,
+      "elapsedMs": 355.46
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 7,
+      "offsetMs": 8.59,
+      "elapsedMs": 206.97
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6241,
+    "tickIdleStart": 6241
+  },
+  "fails": []
+}
+```
+
+T17 stdout:
+```json
+{
+  "node": "v22.18.0",
+  "hooks": true,
+  "cadenceMs": 200,
+  "platform": "win32 x64",
+  "clockResNs": null,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4,
+    "elapsedMinMs": 348,
+    "elapsedNegMaxMs": 275
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 6.51,
+      "median": 7.02,
+      "max": 7.47,
+      "spread": 0.95
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.97,
+      "elapsedMs": 356.3
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 7.01,
+      "elapsedMs": 356.81
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 7.02,
+      "elapsedMs": 356.27
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.75,
+      "elapsedMs": 355.6
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 6.9,
+      "elapsedMs": 356.88
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 160,
+      "offsetMs": 7.01,
+      "elapsedMs": 359.85
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 7.45,
+      "elapsedMs": 356.56
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 153,
+      "offsetMs": 7.31,
+      "elapsedMs": 353.55
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 7.02,
+      "elapsedMs": 355.19
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 7.23,
+      "elapsedMs": 356.68
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 6,
+      "offsetMs": 6.86,
+      "elapsedMs": 205.64
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6234,
+    "tickIdleStart": 6234
+  },
+  "fails": []
+}
+```
+
+The staging re-run on Node v20.20.0 (both forms, with `--clock-res-ns`) waits for PM's clearance, as before, and lands here in full.
