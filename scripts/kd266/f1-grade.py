@@ -6,16 +6,27 @@
 #          decided* metadata epochs (marks: decidedAtMs and decided_<trade>), resolved_at (resolves).
 #          fired_at is never a span source (it stamps a batch with one time).
 # Block  = consecutive tickNumbers on DRIFT_WARNING lines. A burst sums every block it overlaps.
-# Rule   = |span - sum(drift)| <= 1.0 s x drift lines, +1.0 s when both span ends are whole-second log lines.
-# Flags: --no-end drops VTS_NO_TRIGGER_END (a log of the same event the ms 'mark' already carries);
-#        --either-plus1 adds the 1.0 s when EITHER span end is a whole-second log line.
+# r2e (Langston 1585678408631844905): END lines are excluded by default (a console.warn is not a whole-file
+#   write, so not a dose; --with-end restores them); the whole-second allowance is +1.0 s when EITHER span end
+#   is a whole-second log line (--both-ends restores r2d). The result is the RESIDUAL DISTRIBUTION
+#   |span - sum(drift)| over bursts with drift, not a pass rate; the per-line bound is printed for reference only.
+# Density = estimated sync write time / span, with writes = mints + marks + resolves and the per-write cost
+#   scaled from today's F-4 median (--cost-ms, default 240 ms at the current row count) by rows(t)/rows(now).
+#   An ESTIMATE, labelled. CONTIG = density >= 0.5; SPARSE below. The clock warns only above 100 ms per 1,000 ms
+#   tick (central-clock.ts:44,117), so sparse writes are predicted to log few or no drift lines.
+# Burst-with-no-stall is now counted (Langston E): CONTIG bursts with zero drift lines are the refutation
+#   direction; SPARSE ones are listed apart.
+# Reach (Langston A): with no window, ops are kept only inside the time span each SUPPLIED log file covers.
 import json, glob, gzip, re, sys, datetime as dt, collections
 U = dt.timezone.utc
 def iso(s): return dt.datetime.fromisoformat(s.replace('Z', '+00:00')).timestamp()
 def logts(s): return dt.datetime.strptime(s, '%Y-%m-%d %H:%M:%S').replace(tzinfo=U).timestamp()
 def fmt(t): return dt.datetime.fromtimestamp(t, U).strftime('%m-%d %H:%M:%S.%f')[:-3]
 args = sys.argv[1:]
-NO_END = '--no-end' in args; EITHER = '--either-plus1' in args
+NO_END = '--with-end' not in args; EITHER = '--both-ends' not in args
+COST = 240.0
+for a in args:
+    if a.startswith('--cost-ms='): COST = float(a.split('=')[1])
 args = [a for a in args if not a.startswith('--')]
 lo = hi = None
 if len(args) >= 2 and 'T' in args[0]:
@@ -24,24 +35,32 @@ files = args or sorted(glob.glob('/var/log/dawntrader/error__*.log*')) + ['/var/
 OUTP = {'governance','verification','soak_verification','reminder','one_off','comms_decommission','weekend_restart_verification',
         'b46b_soak_analysis','scheduled_verification','test','reorg_b2_1_window','tec_selfheal_verify'}
 ops = []    # (t, kind, ms_precision)
+cover = []  # (first, last) log timestamp per supplied file
+rx_t = re.compile(r'^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) \+00:00:')
 drift = []  # (t, tick, ms)
 rx_d = re.compile(r'^(\S+ \S+) \+00:00: \[CentralClock\]\[DRIFT_WARNING\] tickNumber=(\d+) drift=(\d+)ms')
 rx_o = re.compile(r'^(\S+ \S+) \+00:00: \[8a-P[0-9a-z]+\]\[(?:VTS_)?NO_TRIGGER_(ESCALATION|END)\]')
 for f in files:
     op = gzip.open if f.endswith('.gz') else open
     with op(f, 'rt', errors='replace') as h:
+        f0 = f1 = None
         for line in h:
+            mt = rx_t.match(line)
+            if mt:
+                tt = logts(mt.group(1)); f0 = tt if f0 is None else f0; f1 = tt
             if 'DRIFT_WARNING' in line:
                 m = rx_d.match(line)
                 if m: drift.append((logts(m.group(1)), int(m.group(2)), int(m.group(3))))
             elif 'NO_TRIGGER_' in line:
                 m = rx_o.match(line)
                 if m and not (NO_END and m.group(2) == 'END'): ops.append((logts(m.group(1)), 'log_' + m.group(2).lower(), False))
+        if f0 is not None: cover.append((f0, f1))
+mints_all = []
 for l in open('/var/log/dawntrader/system-alerts.jsonl'):
     try: d = json.loads(l)
     except Exception: continue
     if d.get('category') in OUTP or (d.get('title') or '').startswith('Deploy '): continue
-    try: ops.append((iso(d['created_at']), 'mint', True))
+    try: ops.append((iso(d['created_at']), 'mint', True)); mints_all.append(iso(d['created_at']))
     except Exception: pass
     m = d.get('metadata') if isinstance(d.get('metadata'), dict) else {}
     for k, v in m.items():
@@ -50,15 +69,18 @@ for l in open('/var/log/dawntrader/system-alerts.jsonl'):
     if d.get('resolved_at'):
         try: ops.append((iso(d['resolved_at']), 'resolve', True))
         except Exception: pass
-drift.sort(); ops.sort()
+drift.sort(); ops.sort(); mints_all.sort()
+import bisect
+NNOW = max(len(mints_all), 1)
+def rows_at(t): return bisect.bisect_right(mints_all, t)
 if drift:
     print('REACH drift lines', len(drift), fmt(drift[0][0]), '->', fmt(drift[-1][0]), '| files', len(files))
 if lo is not None:
     ops = [o for o in ops if lo <= o[0] <= hi]; drift = [x for x in drift if lo <= x[0] <= hi]
     print('WINDOW', fmt(lo), '->', fmt(hi), '| ops', len(ops), dict(collections.Counter(o[1] for o in ops)), '| drift lines', len(drift))
 else:
-    a0, z0 = drift[0][0], drift[-1][0] + 60
-    ops = [o for o in ops if a0 <= o[0] <= z0]
+    ops = [o for o in ops if any(c0 <= o[0] <= c1 for c0, c1 in cover)]
+    print('REACH ops kept inside the supplied files\' coverage:', len(ops), '| files covered', len(cover))
 # drift blocks
 blocks = []
 for x in drift:
@@ -73,8 +95,8 @@ big = [b for b in bursts if len(b) >= 10]
 print('DOSE: largest burst', max((len(b) for b in bursts), default=0), 'ops; bursts >= 100 ops:', sum(1 for b in bursts if len(b) >= 100),
       '; bursts >= 10 ops:', len(big))
 used = set()
-print('BURST start | n (kinds) | span s | blocks | drift lines | sum drift ms | residual ms | bound ms | verdict')
-npass = nfail = 0
+print('BURST start | n (kinds) | span s | blocks | drift lines | sum drift ms | residual ms | ref bound ms | est write s | density | class')
+npass = nfail = 0; resid = []; nostall = []
 for b in big:
     a, z = b[0][0], b[-1][0]
     # a drift line logged at T reports the stall ending at T: overlap = line time in [a, z + 2]
@@ -89,8 +111,14 @@ for b in big:
     if ok is True: npass += 1
     elif ok is False: nfail += 1
     k = collections.Counter(o[1] for o in b)
-    print(fmt(a), len(b), dict(k), round(span_ms / 1000, 3), len(ov), lines, s, round(res), bound,
-          'PASS' if ok else ('FAIL' if ok is False else 'no drift'))
+    writes = k.get('mint', 0) + k.get('mark', 0) + k.get('resolve', 0)
+    est = writes * COST * rows_at(a) / NNOW / 1000.0
+    dens = est / max(z - a, 1.0)
+    cls = 'CONTIG' if dens >= 0.5 else 'SPARSE'
+    if lines: resid.append((res, span_ms, fmt(a)))
+    else: nostall.append((cls, fmt(a), len(b), dict(k), round(span_ms / 1000, 3), round(est, 2), round(dens, 2)))
+    print(fmt(a), len(b), dict(k), round(span_ms / 1000, 3), len(ov), lines, s, round(res), bound, round(est, 2), round(dens, 2),
+          cls + (' no-drift' if not lines else ''))
 print('BLOCKS >= 10,000 ms with no overlapping burst (refutation arm 2):')
 narm2 = 0
 for i, blk in enumerate(blocks):
@@ -99,4 +127,10 @@ for i, blk in enumerate(blocks):
         narm2 += 1; print('  ', fmt(blk[0][0]), 'ticks', blk[0][1], '-', blk[-1][1], s, 'ms')
 print('ISOLATED drifts 1,000-2,999 ms not in any burst >= 10 ops:',
       sum(1 for i, blk in enumerate(blocks) if i not in used for x in blk if 1000 <= x[2] < 3000))
-print('SUMMARY bursts>=10:', len(big), 'pass', npass, 'fail', nfail, '| arm-2 blocks', narm2)
+print('BURSTS WITH NO STALL (zero drift lines in [start, end+2 s]):')
+for x in nostall: print('  ', *x)
+r = sorted(x[0] for x in resid)
+def q(p): return round(r[min(len(r) - 1, int(p * len(r)))]) if r else None
+print('RESIDUAL ms over', len(r), 'bursts with drift: min', q(0), 'median', q(0.5), 'p90', q(0.9), 'max', q(1.0) if r else None)
+print('SUMMARY bursts>=10:', len(big), '| with drift', len(r), '| no-stall CONTIG', sum(1 for x in nostall if x[0] == 'CONTIG'),
+      'SPARSE', sum(1 for x in nostall if x[0] == 'SPARSE'), '| arm-2 blocks', narm2, '| ref-bound pass', npass, 'fail', nfail)
