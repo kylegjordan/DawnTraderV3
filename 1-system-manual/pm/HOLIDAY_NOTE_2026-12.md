@@ -24,6 +24,8 @@ Alert-file counts, rows merged by id, by `triggers_at`:
 **The repeat is the larger problem.** An unresolved warning is posted again after 6 h, then 12 h, then every 24 h, and names Kyle from the second repeat (`system-alerts.ts` `RESURFACE_TTL_MS`, `computeResurfaceStale`). These alarms clear only when prices return, which is Monday. Thanksgiving had a trading day after it; these two do not.
 **No existing setting stops the VTS flood.** `venue_quiet.thin_ticking_min` = 0 would hold the paper rows, but a held VTS trade still pages after 30 minutes (`vts-rail-reporting.ts` `MEMBER_ESCALATE_AFTER_MS`).
 
+**Engine freezes are also expected (ANALYST c29ef2960 §3, Langston 1585644710662504592).** Every alert write saves the whole 11 MB alert file and blocks the engine, so a burst freezes it for 10 to 90 s or more. Windows (UTC): Dec 24 18:05-18:50; Dec 25 and Jan 1 14:53-15:00; Dec 28 and Jan 4 about 01:00-01:40 and 14:44-14:48. The Discord hold does not prevent them. A freeze outside these windows, or without a burst of new rows, marks or resolves in that minute, is real.
+
 ## What is a real alarm on these days (act on it)
 - Crypto prices also stop. **Crypto is the control.**
 - Database, server, disk, bridge, kill-switch or loss-limit alarms.
