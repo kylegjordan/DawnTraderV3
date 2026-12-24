@@ -118,7 +118,9 @@ against `GOV_BRANCH=origin/migration/aws-supabase` in that clone for the whole t
      `/usr/local/bin/governance-checker-tick` and checked by hash (a script that the tick's own merge could rewrite
      mid-run is never run from the clone). It takes `flock -w 90 /var/lock/governance-checker.lock`, then runs the
      fetch and the merge with `-c gc.auto=0 -c maintenance.auto=false`, then `exec`s the poller, so the lock is held
-     until the poller exits. The lock file is `deploy:deploy` 0644, outside the repo.
+     until the poller exits. The lock path is outside the repo. (`/var/lock` is `/run/lock`, a tmpfs that a reboot
+     empties, so the file is created by whichever consumer runs first; both need only an open descriptor. Its
+     owner is not a design property — Langston note, 1585630755365855366.)
    - **The gc unit:** `governance-checker-gc.service`, `Type=oneshot`, `User=deploy` (C-5a: the packs are
      `deploy:deploy`; a root gc would leave packs a deploy fetch cannot prune), runs
      `flock -n /var/lock/governance-checker.lock git -c gc.autoDetach=false gc --auto --quiet` in the foreground on its
@@ -158,8 +160,7 @@ against `GOV_BRANCH=origin/migration/aws-supabase` in that clone for the whole t
    planted `gc.log`, 51 packs, a basis set below the current pack size) and a negative control (a run with only the 15 old files present raises nothing), each
    writing to a scratch alert file, not the live queue.
 4. **The fix lives in the repo, so a reinstall keeps it.** Add to the repo the drop-in
-   (`scripts/governance-checker/governance-checker.service.d/20-auto-redeploy.conf`, now one `ExecStart` of the tick
-   script), `tick.sh`, the gc service and timer, and a README section on how they install and how the live box is
+   (`scripts/governance-checker/governance-checker.service.d/20-auto-redeploy.conf`), `tick.sh`, the gc service and timer, and a README section on how they install and how the live box is
    compared with them. **Before overwriting anything, the box bytes of today's `20-auto-redeploy.conf` are captured**
    (copy plus sha256, committed to the Change List): that file exists nowhere else (`#1004`'s class), and this batch
    adds two more box-installed files to the same class, which the README comparison covers. **Close Merge (row 0/4,
@@ -167,7 +168,21 @@ against `GOV_BRANCH=origin/migration/aws-supabase` in that clone for the whole t
    checker code (then its activation keeps the fix, because the unit files are not code it merges), or it also
    reinstalls the unit from `scripts/governance-checker/` (then it installs the repo copy, which now carries the fix).
    The scope names which one after that read, not before.
-   *Verified by* a byte comparison of each installed file against its blob at the reviewed sha.
+   **The composed unit, not just the files (C-7, Langston 1585630755365855366).** `systemd.service(5)`: for
+   `Type=oneshot`, `ExecStart=` may be given more than once and the commands run in order; an empty assignment resets
+   the list. The base unit (`scripts/governance-checker/governance-checker.service:22` and the box copy) keeps
+   `ExecStart=/usr/bin/node scripts/governance-checker/poller.mjs`, and a drop-in is applied after it, so a drop-in
+   that only adds the tick line would compose to `[poller, tick]`: the poller grading first, unlocked, on the
+   pre-merge clone (README `:35`'s quiet-divergence mode). So the drop-in carries `ExecStartPre=` and `ExecStart=`
+   (both empty) before the tick line, and the README section says why. The base unit is not edited.
+   *Verified by* a byte comparison of each installed file against its blob at the reviewed sha, **and**
+   `systemctl show governance-checker.service -p ExecStart -p ExecStartPre` after `daemon-reload`, asserting exactly one
+   `ExecStart` (the tick script) and no `ExecStartPre`. The byte comparison alone passes on the broken composition, the
+   transient service of 1(c) is hand-built, and the checker's own drift canary excludes unit files by design, so this
+   read is the only thing that sees it. The README edit also corrects `README.md:45`, which still says
+   `HEARTBEAT_MISS_LIMIT` is unused: `governance-checker-heartbeat.timer` runs every 15 min and pages after 60 min of
+   silence (`config.mjs:236`, `heartbeat-check.mjs:55`), which is also the carrier for C-2's skipped tick (two skips in
+   a row page), so no sixth alert condition is added.
 5. **A real cleanup finishes under the installed fix.** After install, and only when the live clone next passes the
    pack limit or at the first gc timer run that has work, **the pack count collapses** to one large pack (F2: exit 0
    alone is satisfied by a run that did nothing), with no new `tmp_*` file and no `gc.log`. The checker ticks around it show no left-over process
@@ -213,4 +228,4 @@ amended: HOME names row 1j2, and leg 3's tick figure and step attribution match 
 call, stated as judgment: this adds a unit, a timer and an alert key on staging, which is System Impact Map scope
 (the staging services layer) and, unless Step 2 finds a trading-path effect, not System Manual scope.
 
-Card: Delivery board, Scope, Blocked on Langston.
+Card: Delivery board item `PVTI_lAHODmulEM4BfQP4zhUsEyQ`, created 12-24 12:15Z (C-8), Pre-Audit, Blocked on Nothing.
