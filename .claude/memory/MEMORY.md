@@ -82,7 +82,7 @@
 
 - [Kyle: a batch close needs no acknowledgement from him](kyle-batch-close-no-ack-needed.md) — Langston's Step-11 confirm closes it; move the card, post the block, never block on Kyle for an ack (2026-09-02).
 
-**★ xSTOCK BAR AVAILABILITY (`#707`, live `e3a96a8126f0`, 2026-11-24):** the vendor label remains bar identity; exact decision/replay eligibility uses the revision's reader-visible availability carried through aggregates, snapshots and caches. Legacy/overwritten history remains unknown. R2prime is a nonblocking Observation from 2026-11-30T01:00Z to the first due grade 2026-12-10T00:15Z; report `B_XSTOCK_BAR_AVAILABILITY_PROGRESS_REPORT.md`.
+**★ xSTOCK BAR AVAILABILITY (`#707`, live `e3a96a8126f0`, 2026-11-24):** capture-only. The vendor label stays bar identity; the exact availability path is built but has no live caller until P8 (`xstock-ohlc-cache.ts:383-386`), so snapshot rows carry no revision yet. Legacy history remains unknown. Batch at Step 9 (R2''); report `B_XSTOCK_BAR_AVAILABILITY_PROGRESS_REPORT.md`.
 
 **★★ A GUARD ON AN EXTERNAL CONTRACT TESTS FOR THE GOOD SHAPE, NEVER FOR ABSENCE (`B-DEPLOY-DRIFT-LINE`, 2026-09-07):** a 404 rendered as ZERO DRIFT because the error body FILLS the field the guard tested for emptiness. ⛔ **Validate against the known-good set.** Full text + the `#744` two-clause rider: `MISTAKE_PATTERNS.md`.
 
@@ -97,5 +97,3 @@
 **★ PRICE SIDE — THE RULE IS CC-C + LANGSTON'S (Kyle delegated 2026-09-03, row `3n`) AND IS LIVE:** an estimate keeps the midpoint; a trigger, fill or booking takes the side a counterparty fills — **BUY on the ASK, SELL on the BID; a missing side ⇒ no decision.** Per-lane state: `SYSTEM_MANUAL` §18.0.1 — read it there, never from here. ★ **Kyle's test is fidelity to live trading, not better-looking results.**
 - [Say "the VTS", never "practice lane"](feedback_vts_name.md)
 - [Kyle: only start batches on his agreed list](feedback_agreed_list_only.md) — main Dashboard + AI pages off-limits; ask before slotting a find; report every on/off outcome; strategies run until calibration (2026-10-19).
-
-Row 78 census → #1254/KD-16.
