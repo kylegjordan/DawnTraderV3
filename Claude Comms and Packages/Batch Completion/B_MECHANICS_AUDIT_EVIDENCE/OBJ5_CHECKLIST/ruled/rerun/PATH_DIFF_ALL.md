@@ -1,7 +1,7 @@
 # OBJ-5 path-card re-run, step 4 diff - chunks C01, C02, C03, C04, C05, C06, C07, C08, C09
 
 Compared: 1660 exits, 2230 reads · differences: 2296 items · card-only pre-site exits (gained under the UNLISTED rule, no fill answer exists, not compared): 6 (C04 C5.8#2 server/core/rtb/ready_to_buy_service.ts:2417 E3, C04 C5.8#2 server/core/rtb/ready_to_buy_service.ts:2417 E4, C04 C5.8#2 server/core/rtb/ready_to_buy_service.ts:2417 E5, C06 C10.12#2 server/services/trade-safety.ts:280 E6, C06 C10.12#3 server/services/trade-safety.ts:342 E3, C07 X3.7#3 server/services/signal-orchestrator.ts:1775 E3). Each difference is a lead, confirmed at the pin before any fill line changes. Every path:line is at the pin `8c8b46bf6`, never at the branch head. The pin is not the graded ref: 18 of the 73 resolvable cited files differ there (PATH_CARD_METHOD.md, opening line; find a citation at the ref by its quoted token, never its number).
-ARM cell not scored (method convention, fill `none` / card not-reached with a letter; SINK and R6 still compared): 949 of 2230 reads (42 %). DECLARED INSTRUMENT LIMIT (Langston 1585593704138407939): a fill ARM text that contradicts the card on a further shape is invisible to this diff when it sits in an unscored ARM cell; it surfaces only if SINK or R6 also differ. The step-4 SHAPE lines (resolved at the anchor) are the check for it.
+ARM cell not scored (method convention, fill `none` / card not-reached with a letter; SINK and R6 still compared): 948 of 2230 reads (42 %). DECLARED INSTRUMENT LIMIT (Langston 1585593704138407939): a fill ARM text that contradicts the card on a further shape is invisible to this diff when it sits in an unscored ARM cell; it surfaces only if SINK or R6 also differ. The step-4 SHAPE lines (resolved at the anchor) are the check for it.
 R6 not scored because the exit's ARM already differs (entailed): 473 exits.
 Shape (c), listed at the end, not scored pending the fork check: 205 exits.
 
@@ -607,19 +607,19 @@ Shape (c), listed at the end, not scored pending the fork check: 205 exits.
 - sink: fill ('no-loc', 'none') · card ('server/services/signal-orchestrator.ts', 'evaluateMarket')
 - R6: fill ['nothing'] · card ['counter', 'log']
   - fill ARM: none: not reached when consuming is absent, diverted at signal-orchestrator.ts:2669-2670 (continue) · SINK: none (read does not change) · R6: nothing
-  - card ARRIVES: not reached: server/services/signal-orchestrator.ts:2670 · ARM: R · SINK: contained (terminates at server/services/signal-orchestrator.ts:2670: dropped) · R6: counter (server/config/canonical-regime-strategy-map.ts:977, server/config/canonical-regime-strategy-map.ts:986) [recognized pattern only] + log (server/services/signal-orchestrator.ts:2761)
+  - card ARRIVES: not reached: server/services/signal-orchestrator.ts:2670 · ARM: R · SINK: contained (terminates at server/services/signal-orchestrator.ts:2670: dropped) · R6: counter (server/config/canonical-regime-strategy-map.ts:977, server/config/canonical-regime-strategy-map.ts:986) [recognized pattern, mapping-or-match unresolved: :977 and :986 are the same call with the same arguments; the :972 unrecognized shape is silent] [unique: recordPatternNoMatchDrop has two write sites, :977 and :986, both in the resolver; resolvePatternConsumingStrategy has one production caller, signal-orchestrator.ts:2664] [granularity: cumulative per (pattern, regime, class) aggregate, surfaced per cycle in the log server/services/signal-orchestrator.ts:2761] [Langston 1585608070942425122]
 
 ### C02 C2.12#1 server/services/signal-orchestrator.ts:2669 · A2 server/services/signal-orchestrator.ts:2680
 - sink: fill ('no-loc', 'none') · card ('server/services/signal-orchestrator.ts', 'evaluateMarket')
 - R6: fill ['nothing'] · card ['counter', 'log']
   - fill ARM: none: not reached when consuming is absent, diverted at signal-orchestrator.ts:2669-2670 (continue) · SINK: none (read does not change) · R6: nothing
-  - card ARRIVES: not reached: server/services/signal-orchestrator.ts:2670 · ARM: R · SINK: contained (terminates at server/services/signal-orchestrator.ts:2670: dropped) · R6: counter (server/config/canonical-regime-strategy-map.ts:977, server/config/canonical-regime-strategy-map.ts:986) [recognized pattern only] + log (server/services/signal-orchestrator.ts:2761)
+  - card ARRIVES: not reached: server/services/signal-orchestrator.ts:2670 · ARM: R · SINK: contained (terminates at server/services/signal-orchestrator.ts:2670: dropped) · R6: counter (server/config/canonical-regime-strategy-map.ts:977, server/config/canonical-regime-strategy-map.ts:986) [recognized pattern, mapping-or-match unresolved: :977 and :986 are the same call with the same arguments; the :972 unrecognized shape is silent] [unique: recordPatternNoMatchDrop has two write sites, :977 and :986, both in the resolver; resolvePatternConsumingStrategy has one production caller, signal-orchestrator.ts:2664] [granularity: cumulative per (pattern, regime, class) aggregate, surfaced per cycle in the log server/services/signal-orchestrator.ts:2761] [Langston 1585608070942425122]
 
 ### C02 C2.12#1 server/services/signal-orchestrator.ts:2669 · A3 server/services/signal-orchestrator.ts:2725
 - sink: fill ('no-loc', 'none') · card ('server/services/signal-orchestrator.ts', 'evaluateMarket')
 - R6: fill ['nothing'] · card ['counter', 'log']
   - fill ARM: none: not reached when consuming is absent, diverted at signal-orchestrator.ts:2669-2670 (continue) · SINK: none (read does not change) · R6: nothing
-  - card ARRIVES: not reached: server/services/signal-orchestrator.ts:2670 · ARM: R · SINK: contained (terminates at server/services/signal-orchestrator.ts:2670: dropped) · R6: counter (server/config/canonical-regime-strategy-map.ts:977, server/config/canonical-regime-strategy-map.ts:986) [recognized pattern only] + log (server/services/signal-orchestrator.ts:2761)
+  - card ARRIVES: not reached: server/services/signal-orchestrator.ts:2670 · ARM: R · SINK: contained (terminates at server/services/signal-orchestrator.ts:2670: dropped) · R6: counter (server/config/canonical-regime-strategy-map.ts:977, server/config/canonical-regime-strategy-map.ts:986) [recognized pattern, mapping-or-match unresolved: :977 and :986 are the same call with the same arguments; the :972 unrecognized shape is silent] [unique: recordPatternNoMatchDrop has two write sites, :977 and :986, both in the resolver; resolvePatternConsumingStrategy has one production caller, signal-orchestrator.ts:2664] [granularity: cumulative per (pattern, regime, class) aggregate, surfaced per cycle in the log server/services/signal-orchestrator.ts:2761] [Langston 1585608070942425122]
 
 ### C02 C2.13#1 server/services/signal-orchestrator.ts:2688 · A1 server/services/signal-orchestrator.ts:2725
 - sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/governance/regime-stability.ts', 'classifyStability')
@@ -797,67 +797,49 @@ Shape (c), listed at the end, not scored pending the fork check: 205 exits.
   - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:2870 · ARM: P · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: log (server/services/signal-orchestrator.ts:2461)
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A3 server/services/signal-orchestrator.ts:3147
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A5 server/services/signal-orchestrator.ts:3166
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A7 server/services/signal-orchestrator.ts:3185
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A9 server/services/signal-orchestrator.ts:3205
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A11 server/services/signal-orchestrator.ts:3225
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A13 server/services/signal-orchestrator.ts:3251
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A15 server/services/signal-orchestrator.ts:3271
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A17 server/services/signal-orchestrator.ts:3299
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A19 server/services/signal-orchestrator.ts:3424
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A21 server/services/signal-orchestrator.ts:3449
 - sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
@@ -866,18 +848,14 @@ Shape (c), listed at the end, not scored pending the fork check: 205 exits.
   - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 · ARM: P · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: log (server/services/signal-orchestrator.ts:2461)
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A23 server/services/signal-orchestrator.ts:3468
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A25 server/services/signal-orchestrator.ts:3487
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A27 server/services/signal-orchestrator.ts:3512
 - sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
@@ -886,25 +864,19 @@ Shape (c), listed at the end, not scored pending the fork check: 205 exits.
   - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 · ARM: P · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: log (server/services/signal-orchestrator.ts:2461)
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A29 server/services/signal-orchestrator.ts:3533
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A31 server/services/signal-orchestrator.ts:3552
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A33 server/services/signal-orchestrator.ts:3571
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A35 server/services/signal-orchestrator.ts:3598
 - sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
@@ -913,11 +885,9 @@ Shape (c), listed at the end, not scored pending the fork check: 205 exits.
   - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 · ARM: P · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: log (server/services/signal-orchestrator.ts:2461)
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A37 server/services/signal-orchestrator.ts:3629
-- arm: fill `P` · card `none`
-- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('n/a', '')
-- R6: fill ['row'] · card ['n/a']
+- sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
   - fill ARM: P: undefined DBS category is carried, so the display stamp omits pairDirectionalBias (signal-orchestrator.ts:1569-1570) · SINK: rtb signal metadata written by queueSQESignal (signal-orchestrator.ts:1793) durable · R6: row (rtb_signals metadata lacks the key)
-  - card ARRIVES: unaffected: the line reads sizingContext.mode only, not the DBS fields · ARM: none: the line reads sizingContext.mode only, not the DBS fields · SINK: n/a (arm none) · R6: n/a (arm none)
+  - card ARRIVES: raw absence: server/services/signal-orchestrator.ts:3129 (pairDbsCategory and pairDbsScore are set undefined at :3129-:3130 and the whole sizingContext is passed on; buildObservedSizedSignal also reaches buildSizedSignalForStrategy, :616/:618) · ARM: P: the genesis display stamp omits pairDirectionalBias and pairDirectionalBiasScore (server/services/signal-orchestrator.ts:1569-1570) and the omission is spread onto the signal metadata at :1781 · SINK: durable server/core/rtb/ready_to_buy_service.ts:3048 · R6: row (server/core/rtb/ready_to_buy_service.ts:3048, the RTB row metadata is written without pairDirectionalBias / pairDirectionalBiasScore, and :1569-1570 emit no line) [card corrected per SHAPE_ANCHOR_RESULT H012 G3: the call passes the whole sizingContext, not sizingContext.mode]
 
 ### C02 C2.16#2 server/services/signal-orchestrator.ts:3129 · A38 server/services/signal-orchestrator.ts:3709
 - sink: fill ('server/services/signal-orchestrator.ts', 'buildSizedSignalForStrategy') · card ('server/core/rtb/ready_to_buy_service.ts', 'queueSQESignal')
@@ -2416,9 +2386,9 @@ Shape (c), listed at the end, not scored pending the fork check: 205 exits.
   - card ARRIVES: typed negative: server/core/rtb/ready_to_buy_service.ts:1185 · ARM: R: decideRetirement returns a typed 'unpriced' and no retirement decision is made · SINK: server/core/rtb/rtb-price-retirement.ts:56 decision · R6: counter (server/core/rtb/ready_to_buy_service.ts:1193) + log (server/core/rtb/ready_to_buy_service.ts:1452)
 
 ### C03 C5.3#1 server/core/rtb/ready_to_buy_service.ts:1185 · A2 server/core/rtb/ready_to_buy_service.ts:1195
-- R6: fill ['nothing'] · card ['counter']
+- R6: fill ['nothing'] · card ['counter', 'log', 'row']
   - fill ARM: none: inside the retire branch, not reached because the action is unpriced · SINK: contained (terminates at server/core/rtb/ready_to_buy_service.ts:1194: out of scope) · R6: nothing
-  - card ARRIVES: not reached: server/core/rtb/ready_to_buy_service.ts:1194 · ARM: R: the retire branch is not entered because the decision is 'unpriced' · SINK: server/core/rtb/ready_to_buy_service.ts:1194 decision · R6: counter (server/core/rtb/ready_to_buy_service.ts:1193)
+  - card ARRIVES: not reached: server/core/rtb/ready_to_buy_service.ts:1194 · ARM: R: the retire branch is not entered because the decision is 'unpriced' · SINK: server/core/rtb/ready_to_buy_service.ts:1194 decision · R6: counter (server/core/rtb/ready_to_buy_service.ts:1193, key <class>:unpriced:<reason>, built at :1553) [unique: one write site :1554 pass.set inside _tallyPriceOutcome; one production caller :1193; the key carries the decision action that :1194 tests] [granularity: per-cycle aggregate per (class, action, reason), surfaced in log :1452; names no row] [Langston 1585610696329138237: decided per exit, E3 has no span pass]
 
 ### C03 C5.3#1 server/core/rtb/ready_to_buy_service.ts:1185 · A5 server/core/rtb/ready_to_buy_service.ts:1210
 - arm: fill `P` · card `R`
@@ -2591,7 +2561,7 @@ Shape (c), listed at the end, not scored pending the fork check: 205 exits.
 - arm: fill `P` · card `R`
 - sink: fill ('server/core/rtb/ready_to_buy_service.ts', 'refreshAndRank') · card ('server/core/rtb/ready_to_buy_service.ts', 'acquireRefreshedInputs')
   - fill ARM: P: a null class gives {inputs:null, miss:'mce_context_absent'} without computing; a compute miss also passes inputs:null on, making refreshedRegimeWeight null (server/core/rtb/ready_to_buy_service.ts:924) · SINK: server/core/rtb/ready_to_buy_service.ts:1139 (`refreshedRegimeWeight === null`), decision · R6: log (server/core/rtb/ready_to_buy_service.ts:1141)
-  - card ARRIVES: not reached: server/core/rtb/ready_to_buy_service.ts:776 · ARM: R: the fresh compute is not called for a null class · SINK: server/core/rtb/ready_to_buy_service.ts:779 decision · R6: log (server/core/rtb/ready_to_buy_service.ts:1140)
+  - card ARRIVES: not reached: server/core/rtb/ready_to_buy_service.ts:776 · ARM: R: the fresh compute is not called for a null class · SINK: server/core/rtb/ready_to_buy_service.ts:779 decision · R6: log (server/core/rtb/ready_to_buy_service.ts:1140) [caller branch :1139 tests refreshedRegimeWeight === null; sole call :1111, destructure :1116; the value is assigned only at :924 and returned only at :926, declared number | null at :741, so an undefined arrival cannot forge it] [granularity: per-event line] [Langston 1585608070942425122]
 
 ### C03 C5.4#1 server/core/rtb/ready_to_buy_service.ts:768 · A3 server/core/rtb/ready_to_buy_service.ts:779
 - sink: fill ('server/core/metrics/regime-inputs.ts', 'void') · card ('server/core/rtb/ready_to_buy_service.ts', 'acquireRefreshedInputs')
@@ -2603,7 +2573,7 @@ Shape (c), listed at the end, not scored pending the fork check: 205 exits.
 - sink: fill ('server/core/metrics/regime-inputs.ts', 'void') · card ('server/core/rtb/ready_to_buy_service.ts', 'acquireRefreshedInputs')
 - R6: fill ['counter', 'row'] · card ['log']
   - fill ARM: R: miss recorded for the valid class · SINK: server/core/metrics/regime-inputs.ts:240 (alert on threshold), durable · R6: counter (regime-inputs.ts:231) + row (alert at regime-inputs.ts:240)
-  - card ARRIVES: not reached: server/core/rtb/ready_to_buy_service.ts:779 · ARM: R: the miss record is skipped · SINK: contained (terminates at server/core/rtb/ready_to_buy_service.ts:779: the record is not made) · R6: log (server/core/rtb/ready_to_buy_service.ts:1140)
+  - card ARRIVES: not reached: server/core/rtb/ready_to_buy_service.ts:779 · ARM: R: the miss record is skipped · SINK: contained (terminates at server/core/rtb/ready_to_buy_service.ts:779: the record is not made) · R6: log (server/core/rtb/ready_to_buy_service.ts:1140) [caller branch :1139 tests refreshedRegimeWeight === null; sole call :1111, destructure :1116; the value is assigned only at :924 and returned only at :926, declared number | null at :741, so an undefined arrival cannot forge it] [granularity: per-event line] [Langston 1585608070942425122]
 
 ### C03 C5.4#2 server/core/rtb/ready_to_buy_service.ts:1139 · E2 server/core/rtb/ready_to_buy_service.ts:1167
 - arm: fill `unreachable` · card `diverted`
@@ -3059,14 +3029,15 @@ Shape (c), listed at the end, not scored pending the fork check: 205 exits.
   - card ARRIVES: not reached: server/services/active-execution-engine.ts:7408 · ARM: R: the refused candidate continues before this read; a row-absent shape leaves it unchanged · SINK: decision server/services/active-execution-engine.ts:7400 (claim outcome tested) · R6: log (server/services/active-execution-engine.ts:7402) + counter (server/services/active-execution-engine.ts:7406)
 
 ### C04 C6.5#2 server/services/active-execution-engine.ts:7402 · A7 server/services/active-execution-engine.ts:7487
-- R6: fill ['log'] · card ['counter', 'log']
+- arm: fill `none` · card `R`
+- R6: fill ['log'] · card ['log', 'row']
   - fill ARM: none: only formats a log line (summary counts or the pass error) · SINK: contained (terminates at server/services/active-execution-engine.ts:7487: log line only) · R6: log (server/services/active-execution-engine.ts:7487)
-  - card ARRIVES: not reached: server/services/active-execution-engine.ts:7408 · ARM: R: the refused candidate continues before this read; a row-absent shape leaves it unchanged · SINK: decision server/services/active-execution-engine.ts:7400 (claim outcome tested) · R6: log (server/services/active-execution-engine.ts:7402) + counter (server/services/active-execution-engine.ts:7406)
+  - card ARRIVES: typed negative: server/services/active-execution-engine.ts:7400 (_claim carries plan_age_unresolved; the candidate is tallied at :7403-:7404, continues at :7408, and summary() prints the tally here after the loop) · ARM: R: the pass summary reports the refusal by outcome; a row-absent shape leaves it unchanged · SINK: durable (log) server/services/active-execution-engine.ts:7487 · R6: log (server/services/active-execution-engine.ts:7487) [card corrected per SHAPE_ANCHOR_RESULT H026 G2: :7408 is a per-row continue, not an exit from the pass]
 
 ### C04 C6.5#2 server/services/active-execution-engine.ts:7402 · A8 server/services/active-execution-engine.ts:7489
 - R6: fill ['log'] · card ['counter', 'log']
   - fill ARM: none: only formats a log line (summary counts or the pass error) · SINK: contained (terminates at server/services/active-execution-engine.ts:7489: log line only) · R6: log (server/services/active-execution-engine.ts:7489)
-  - card ARRIVES: not reached: server/services/active-execution-engine.ts:7408 · ARM: R: the refused candidate continues before this read; a row-absent shape leaves it unchanged · SINK: decision server/services/active-execution-engine.ts:7400 (claim outcome tested) · R6: log (server/services/active-execution-engine.ts:7402) + counter (server/services/active-execution-engine.ts:7406)
+  - card ARRIVES: not reached: server/services/active-execution-engine.ts:7400 (the refusal is a value tested here, never a throw; the catch at :7488 runs only on a throw escaping the try) · ARM: R: a refused claim never reaches this catch; a row-absent shape leaves it unchanged · SINK: decision server/services/active-execution-engine.ts:7400 (claim outcome tested) · R6: log (server/services/active-execution-engine.ts:7402) + counter (server/services/active-execution-engine.ts:7406) [card corrected per SHAPE_ANCHOR_RESULT H026 G2]
 
 ### C04 C6.7#1 server/services/active-execution-engine.ts:7647 · E2 server/services/active-execution-engine.ts:7763
 - arm: fill `taken S` · card `taken P`
@@ -3488,25 +3459,25 @@ Shape (c), listed at the end, not scored pending the fork check: 205 exits.
 - sink: fill ('server/services/active-execution-engine.ts', '_evaluateOpenDepthGate') · card ('server/services/active-execution-engine.ts', 'executeSimulatedTrade')
 - R6: fill ['nothing'] · card ['counter', 'log']
   - fill ARM: none: not reached when config is absent; server/services/active-execution-engine.ts:1178 returns first · SINK: contained (terminates at server/services/active-execution-engine.ts:1178: out of scope, line not run) · R6: nothing
-  - card ARRIVES: not reached: server/services/active-execution-engine.ts:1178 · ARM: R: config absent returns the typed refusal before this read (with config present and only book or verdict absent, config is read unchanged) · SINK: decision server/services/active-execution-engine.ts:8055 (gate pass tested) · R6: log (server/services/active-execution-engine.ts:8056) + counter (server/services/active-execution-engine.ts:8059)
+  - card ARRIVES: not reached: server/services/active-execution-engine.ts:1178 · ARM: R: config absent returns the typed refusal before this read (with config present and only book or verdict absent, config is read unchanged) · SINK: decision server/services/active-execution-engine.ts:8055 (gate pass tested) · R6: log (server/services/active-execution-engine.ts:8056) + counter (server/services/active-execution-engine.ts:8059) [caller branch :8055 tests _gate.pass; sole call :8054; _gate is assigned only at :8054; the exit's { pass: false } is returned at :1178] [granularity: per-event line + per-class counter] [Langston 1585608070942425122]
 
 ### C04 C7.9#1 server/services/active-execution-engine.ts:1178 · A2 server/services/active-execution-engine.ts:1218
 - sink: fill ('server/services/active-execution-engine.ts', '_evaluateOpenDepthGate') · card ('server/services/active-execution-engine.ts', 'executeSimulatedTrade')
 - R6: fill ['nothing'] · card ['counter', 'log']
   - fill ARM: none: not reached when config is absent; server/services/active-execution-engine.ts:1178 returns first · SINK: contained (terminates at server/services/active-execution-engine.ts:1178: out of scope, line not run) · R6: nothing
-  - card ARRIVES: not reached: server/services/active-execution-engine.ts:1178 · ARM: R: config absent returns the typed refusal before this read (with config present and only book or verdict absent, config is read unchanged) · SINK: decision server/services/active-execution-engine.ts:8055 (gate pass tested) · R6: log (server/services/active-execution-engine.ts:8056) + counter (server/services/active-execution-engine.ts:8059)
+  - card ARRIVES: not reached: server/services/active-execution-engine.ts:1178 · ARM: R: config absent returns the typed refusal before this read (with config present and only book or verdict absent, config is read unchanged) · SINK: decision server/services/active-execution-engine.ts:8055 (gate pass tested) · R6: log (server/services/active-execution-engine.ts:8056) + counter (server/services/active-execution-engine.ts:8059) [caller branch :8055 tests _gate.pass; sole call :8054; _gate is assigned only at :8054; the exit's { pass: false } is returned at :1178] [granularity: per-event line + per-class counter] [Langston 1585608070942425122]
 
 ### C04 C7.9#1 server/services/active-execution-engine.ts:1178 · A3 server/services/active-execution-engine.ts:1239
 - sink: fill ('server/services/active-execution-engine.ts', '_evaluateOpenDepthGate') · card ('server/services/active-execution-engine.ts', 'executeSimulatedTrade')
 - R6: fill ['nothing'] · card ['counter', 'log']
   - fill ARM: none: not reached when config is absent; server/services/active-execution-engine.ts:1178 returns first · SINK: contained (terminates at server/services/active-execution-engine.ts:1178: out of scope, line not run) · R6: nothing
-  - card ARRIVES: not reached: server/services/active-execution-engine.ts:1178 · ARM: R: config absent returns the typed refusal before this read (with config present and only book or verdict absent, config is read unchanged) · SINK: decision server/services/active-execution-engine.ts:8055 (gate pass tested) · R6: log (server/services/active-execution-engine.ts:8056) + counter (server/services/active-execution-engine.ts:8059)
+  - card ARRIVES: not reached: server/services/active-execution-engine.ts:1178 · ARM: R: config absent returns the typed refusal before this read (with config present and only book or verdict absent, config is read unchanged) · SINK: decision server/services/active-execution-engine.ts:8055 (gate pass tested) · R6: log (server/services/active-execution-engine.ts:8056) + counter (server/services/active-execution-engine.ts:8059) [caller branch :8055 tests _gate.pass; sole call :8054; _gate is assigned only at :8054; the exit's { pass: false } is returned at :1178] [granularity: per-event line + per-class counter] [Langston 1585608070942425122]
 
 ### C04 C7.9#1 server/services/active-execution-engine.ts:1178 · A4 server/services/active-execution-engine.ts:1316
 - sink: fill ('server/services/active-execution-engine.ts', '_evaluateOpenDepthGate') · card ('server/services/active-execution-engine.ts', 'executeSimulatedTrade')
 - R6: fill ['nothing'] · card ['counter', 'log']
   - fill ARM: none: not reached when config is absent; server/services/active-execution-engine.ts:1178 returns first · SINK: contained (terminates at server/services/active-execution-engine.ts:1178: out of scope, line not run) · R6: nothing
-  - card ARRIVES: not reached: server/services/active-execution-engine.ts:1178 · ARM: R: config absent returns the typed refusal before this read (with config present and only book or verdict absent, config is read unchanged) · SINK: decision server/services/active-execution-engine.ts:8055 (gate pass tested) · R6: log (server/services/active-execution-engine.ts:8056) + counter (server/services/active-execution-engine.ts:8059)
+  - card ARRIVES: not reached: server/services/active-execution-engine.ts:1178 · ARM: R: config absent returns the typed refusal before this read (with config present and only book or verdict absent, config is read unchanged) · SINK: decision server/services/active-execution-engine.ts:8055 (gate pass tested) · R6: log (server/services/active-execution-engine.ts:8056) + counter (server/services/active-execution-engine.ts:8059) [caller branch :8055 tests _gate.pass; sole call :8054; _gate is assigned only at :8054; the exit's { pass: false } is returned at :1178] [granularity: per-event line + per-class counter] [Langston 1585608070942425122]
 
 ### C04 C7.9#2 server/services/active-execution-engine.ts:8055 · E20 server/services/active-execution-engine.ts:8632
 - arm: fill `diverted` · card `unreachable`
@@ -6638,31 +6609,31 @@ Shape (c), listed at the end, not scored pending the fork check: 205 exits.
 - sink: fill ('no-loc', 'contained') · card ('server/services/active-execution-engine.ts', 'checkExitConditions')
 - R6: fill ['nothing'] · card ['counter']
   - fill ARM: none: not reached (shouldExit false at server/services/active-execution-engine.ts:5457) · SINK: contained (not reached) · R6: nothing
-  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455
+  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455 [gated: :5455 else-if decision.noDecisionReason === 'no_usable_mark'] [contract: tec-evaluator.ts:303 returns no_usable_mark; the stale-mark branch returns a bare false, stated at active-execution-engine.ts:5450-5453; fenced at runtime by EVAL_PARTITION_BROKEN :4743-4749] [granularity: per-cycle aggregate, read at :4728/:4743/:4746, reset :4771; names no position] [Langston 1585608070942425122]
 
 ### C05 C9.4#1 server/services/active-execution-engine.ts:5173 · A24 server/services/active-execution-engine.ts:5508
 - sink: fill ('no-loc', 'contained') · card ('server/services/active-execution-engine.ts', 'checkExitConditions')
 - R6: fill ['nothing'] · card ['counter']
   - fill ARM: none: not reached (shouldExit false at server/services/active-execution-engine.ts:5457) · SINK: contained (not reached) · R6: nothing
-  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455
+  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455 [gated: :5455 else-if decision.noDecisionReason === 'no_usable_mark'] [contract: tec-evaluator.ts:303 returns no_usable_mark; the stale-mark branch returns a bare false, stated at active-execution-engine.ts:5450-5453; fenced at runtime by EVAL_PARTITION_BROKEN :4743-4749] [granularity: per-cycle aggregate, read at :4728/:4743/:4746, reset :4771; names no position] [Langston 1585608070942425122]
 
 ### C05 C9.4#1 server/services/active-execution-engine.ts:5173 · A25 server/services/active-execution-engine.ts:5513
 - sink: fill ('no-loc', 'contained') · card ('server/services/active-execution-engine.ts', 'checkExitConditions')
 - R6: fill ['nothing'] · card ['counter']
   - fill ARM: none: not reached (shouldExit false at server/services/active-execution-engine.ts:5457) · SINK: contained (not reached) · R6: nothing
-  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455
+  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455 [gated: :5455 else-if decision.noDecisionReason === 'no_usable_mark'] [contract: tec-evaluator.ts:303 returns no_usable_mark; the stale-mark branch returns a bare false, stated at active-execution-engine.ts:5450-5453; fenced at runtime by EVAL_PARTITION_BROKEN :4743-4749] [granularity: per-cycle aggregate, read at :4728/:4743/:4746, reset :4771; names no position] [Langston 1585608070942425122]
 
 ### C05 C9.4#1 server/services/active-execution-engine.ts:5173 · A26 server/services/active-execution-engine.ts:5516
 - sink: fill ('no-loc', 'contained') · card ('server/services/active-execution-engine.ts', 'checkExitConditions')
 - R6: fill ['nothing'] · card ['counter']
   - fill ARM: none: not reached (shouldExit false at server/services/active-execution-engine.ts:5457) · SINK: contained (not reached) · R6: nothing
-  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455
+  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455 [gated: :5455 else-if decision.noDecisionReason === 'no_usable_mark'] [contract: tec-evaluator.ts:303 returns no_usable_mark; the stale-mark branch returns a bare false, stated at active-execution-engine.ts:5450-5453; fenced at runtime by EVAL_PARTITION_BROKEN :4743-4749] [granularity: per-cycle aggregate, read at :4728/:4743/:4746, reset :4771; names no position] [Langston 1585608070942425122]
 
 ### C05 C9.4#1 server/services/active-execution-engine.ts:5173 · A27 server/services/active-execution-engine.ts:5521
 - sink: fill ('no-loc', 'contained') · card ('server/services/active-execution-engine.ts', 'checkExitConditions')
 - R6: fill ['nothing'] · card ['counter']
   - fill ARM: none: not reached (shouldExit false at server/services/active-execution-engine.ts:5457) · SINK: contained (not reached) · R6: nothing
-  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455
+  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455 [gated: :5455 else-if decision.noDecisionReason === 'no_usable_mark'] [contract: tec-evaluator.ts:303 returns no_usable_mark; the stale-mark branch returns a bare false, stated at active-execution-engine.ts:5450-5453; fenced at runtime by EVAL_PARTITION_BROKEN :4743-4749] [granularity: per-cycle aggregate, read at :4728/:4743/:4746, reset :4771; names no position] [Langston 1585608070942425122]
 
 ### C05 C9.4#2 server/services/active-execution-engine.ts:5455 · E1 server/services/active-execution-engine.ts:5481
 - arm: fill `unreachable` · card `diverted`
@@ -6708,31 +6679,31 @@ Shape (c), listed at the end, not scored pending the fork check: 205 exits.
 - sink: fill ('no-loc', 'contained') · card ('server/services/active-execution-engine.ts', 'checkExitConditions')
 - R6: fill ['nothing'] · card ['counter']
   - fill ARM: none: not reached (shouldExit false at server/services/active-execution-engine.ts:5457) · SINK: contained (not reached) · R6: nothing
-  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455
+  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455 [gated: :5455 else-if decision.noDecisionReason === 'no_usable_mark'] [contract: tec-evaluator.ts:303 returns no_usable_mark; the stale-mark branch returns a bare false, stated at active-execution-engine.ts:5450-5453; fenced at runtime by EVAL_PARTITION_BROKEN :4743-4749] [granularity: per-cycle aggregate, read at :4728/:4743/:4746, reset :4771; names no position] [Langston 1585608070942425122]
 
 ### C05 C9.4#2 server/services/active-execution-engine.ts:5455 · A3 server/services/active-execution-engine.ts:5508
 - sink: fill ('no-loc', 'contained') · card ('server/services/active-execution-engine.ts', 'checkExitConditions')
 - R6: fill ['nothing'] · card ['counter']
   - fill ARM: none: not reached (shouldExit false at server/services/active-execution-engine.ts:5457) · SINK: contained (not reached) · R6: nothing
-  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455
+  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455 [gated: :5455 else-if decision.noDecisionReason === 'no_usable_mark'] [contract: tec-evaluator.ts:303 returns no_usable_mark; the stale-mark branch returns a bare false, stated at active-execution-engine.ts:5450-5453; fenced at runtime by EVAL_PARTITION_BROKEN :4743-4749] [granularity: per-cycle aggregate, read at :4728/:4743/:4746, reset :4771; names no position] [Langston 1585608070942425122]
 
 ### C05 C9.4#2 server/services/active-execution-engine.ts:5455 · A4 server/services/active-execution-engine.ts:5513
 - sink: fill ('no-loc', 'contained') · card ('server/services/active-execution-engine.ts', 'checkExitConditions')
 - R6: fill ['nothing'] · card ['counter']
   - fill ARM: none: not reached (shouldExit false at server/services/active-execution-engine.ts:5457) · SINK: contained (not reached) · R6: nothing
-  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455
+  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455 [gated: :5455 else-if decision.noDecisionReason === 'no_usable_mark'] [contract: tec-evaluator.ts:303 returns no_usable_mark; the stale-mark branch returns a bare false, stated at active-execution-engine.ts:5450-5453; fenced at runtime by EVAL_PARTITION_BROKEN :4743-4749] [granularity: per-cycle aggregate, read at :4728/:4743/:4746, reset :4771; names no position] [Langston 1585608070942425122]
 
 ### C05 C9.4#2 server/services/active-execution-engine.ts:5455 · A5 server/services/active-execution-engine.ts:5516
 - sink: fill ('no-loc', 'contained') · card ('server/services/active-execution-engine.ts', 'checkExitConditions')
 - R6: fill ['nothing'] · card ['counter']
   - fill ARM: none: not reached (shouldExit false at server/services/active-execution-engine.ts:5457) · SINK: contained (not reached) · R6: nothing
-  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455
+  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455 [gated: :5455 else-if decision.noDecisionReason === 'no_usable_mark'] [contract: tec-evaluator.ts:303 returns no_usable_mark; the stale-mark branch returns a bare false, stated at active-execution-engine.ts:5450-5453; fenced at runtime by EVAL_PARTITION_BROKEN :4743-4749] [granularity: per-cycle aggregate, read at :4728/:4743/:4746, reset :4771; names no position] [Langston 1585608070942425122]
 
 ### C05 C9.4#2 server/services/active-execution-engine.ts:5455 · A6 server/services/active-execution-engine.ts:5521
 - sink: fill ('no-loc', 'contained') · card ('server/services/active-execution-engine.ts', 'checkExitConditions')
 - R6: fill ['nothing'] · card ['counter']
   - fill ARM: none: not reached (shouldExit false at server/services/active-execution-engine.ts:5457) · SINK: contained (not reached) · R6: nothing
-  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455
+  - card ARRIVES: not reached: active-execution-engine.ts:5457 · ARM: R: the hit arm is not entered · SINK: active-execution-engine.ts:5457 decision · R6: counter active-execution-engine.ts:5455 [gated: :5455 else-if decision.noDecisionReason === 'no_usable_mark'] [contract: tec-evaluator.ts:303 returns no_usable_mark; the stale-mark branch returns a bare false, stated at active-execution-engine.ts:5450-5453; fenced at runtime by EVAL_PARTITION_BROKEN :4743-4749] [granularity: per-cycle aggregate, read at :4728/:4743/:4746, reset :4771; names no position] [Langston 1585608070942425122]
 
 ### C05 C9.4#2 server/services/active-execution-engine.ts:5455 · B9 server/services/active-execution-engine.ts:4743
 - arm: fill `none` · card `R`

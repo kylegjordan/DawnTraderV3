@@ -127,3 +127,19 @@ The span ("between the diverting test and the exit token") is kept as a fast PAS
 
   A cross-file signal with no valid census reads WARN, not FAIL, because the span test cannot reach it. That is the existing classification, and it is stated here rather than changed.
 - **Run:** 218 cards, 1,666 exits, **0 FAIL**. Two NOTE lines decompose the zero: **14** exit verdicts pass by an annotation route (C9.4#1/#2: 10; C2.12#1: 3; C5.3#1: 1), and **6** by the caller-branch route (C5.4#1: 2; C7.9#1: 4). Every other pass is by the span. There are 232 WARN.
+
+## The confirmed groups applied (R1 ruled by Langston 1585599923179487276; R4 by 1585593704138407939)
+
+- **`FILL_CHANGES.tsv` gained 38 rows**, one per read:
+  - **kind (i), 27 reads:** H007 G1 1, H011 G1 1, H012 G1 1, H050 G1 22, H050 G2 1, H055 G1 1.
+  - **kind (ii), 10 reads:** H014 G2 1, H019 G1 1 (the class fork), H028 G1/G2/G9 2+2+1, H049 G3 3.
+  - **K021 C6.7#1 E2: 1 row**, S → P per the K-letter ruling.
+  - Each read's fill line is located by its read location AND the group's fill ARM text inside the anchor's section (`$SP/fillrows.py`, not committed; the rule is stated here).
+  - The K021 ARM text matched two fill lines. The second is C6.7#2's copy of the same exit, which that card answers `unreachable`, so only line 430 changes.
+  - Every evidence path was checked against the pin's file list. Four were first written under the wrong folder, and that was fixed before the rows landed.
+- **Card wrong, corrected:**
+  - **H026 G2 (C6.5#2):** A7 :7487 `summary()` is now `typed negative` at :7400. The refusal is tallied at :7403-:7404, the row `continue`s at :7408, and the pass summary prints the tally after the loop. A8 (the catch) is `not reached`, cut :7400: a refusal is a value, never a throw.
+  - **H012 G3 (C2.16#2, 15 reads):** `raw absence` at :3129. The whole sizingContext is passed, and buildObservedSizedSignal also reaches buildSizedSignalForStrategy (:616/:618). ARM is P: the display stamp omits both DBS keys (:1569-1570), spread at :1781. SINK is rtb:3048. R6 is the row, aligned with the fill.
+  - **Residual:** the diff still scores 15 sink differences on these reads. The fill cites the queueSQESignal call (:1793); the card cites the upsert inside it (rtb:3048). It is the same write keyed at two depths, an existing scoring class, and it is left scored.
+- **Lead, not acted on:** the 4 G4 reads on that card (A21 A27 A35 A38) carry R6 `log :2461`. That line is the malformed-StrategySignal drop and says nothing about DBS. It goes into the diverging-groups pass with the other items.
+- **Run:** path_check --pin gives 218 / 1,666 / 0 FAIL. path_diff gives 1,660 exits, 2,230 reads, 2,296 items differing (unchanged in total: 15 arm differences became 15 sink differences). The ARM-convention count is 948 (was 949, C6.5#2 A7).
