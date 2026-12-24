@@ -35,7 +35,7 @@ import {
 import type { OHLCData } from '../types/market-regime.types';
 // BATCH_82 (2026-05-14): AssetClass enum for non-nullable ReplayContext.assetClass.
 // Pre-B82 was `assetClass?: string` with `?? 'crypto_spot'` silent fallbacks at
-// the SQL INSERT (:264) and OHLC fetch (:294) — same anti-pattern as the 5 prior
+// the SQL INSERT (:308) and OHLC fetch (:144) — same anti-pattern as the 5 prior
 // crypto-first incidents. Structural fix per Langston B82 design review concur.
 import type { AssetClass } from '../../shared/asset-classes.js';
 
@@ -45,15 +45,17 @@ export interface ReplayContext {
   // B-XSTOCK-CALIB F-NOW (2026-06-01): the ORIGINAL open-trade id (=
   // vts_open_trades.id = originalSignalId). This is NOT `tradeId` — `tradeId`
   // is rebuilt from symbol + exit-time in vts-service.ts persistRealPriceTrade
-  // (:816), so it never equals the open id. persistExits reads the parent
+  // (:953), so it never equals the open id. persistExits reads the parent
   // trade's calibration_state via this id. Undefined for paper-sourced replays
-  // (VTS-only) → calibration_state NULL.
+  // (VTS-only) → calibration_state NULL. B-TRADE-RECORD-JOINABILITY (row 114,
+  // #617): also written as exit_strategy_alternates.parent_open_trade_id, the
+  // one key that joins the 12 alternates rows to their open trade (NULL = paper).
   vtsOpenTradeId?: string;
   symbol: string;
   // BATCH_82 (2026-05-14): non-nullable, typed AssetClass — REQUIRED.
   // Pre-B82 was `assetClass?: string` with `?? 'crypto_spot'` fallbacks at the
-  // SQL INSERT (:264) and OHLC fetch (:294). Both fallbacks dropped — caller
-  // MUST resolve and pass. The sole caller (vts-service.ts:967) already
+  // SQL INSERT (:308) and OHLC fetch (:144). Both fallbacks dropped — caller
+  // MUST resolve and pass. The sole caller (vts-service.ts:1168) already
   // threads `tradeData.assetClass` per B79.0m.b2 — no caller change required.
   // Compile fails if any new caller forgets. Per Langston B82 design review
   // concur 2026-05-14 + CLAUDE.md §11 (no silent fallbacks).
@@ -239,7 +241,7 @@ function computeBarDerivedAtr(preEntryBars: OHLCData[]): number {
 /**
  * B-XSTOCK-CALIB F-NOW (2026-06-01): resolve the parent trade's calibration_state
  * from vts_open_trades by the ORIGINAL open id (= originalSignalId), NOT the
- * exit-time-rebuilt trade_id (vts-service.ts:816). Returns null when:
+ * exit-time-rebuilt trade_id (vts-service.ts:953). Returns null when:
  *   - vtsOpenTradeId is undefined (paper-sourced replay — VTS-only), OR
  *   - the parent row is missing/GC'd, OR
  *   - the lookup throws.
@@ -269,8 +271,9 @@ export async function resolveCalibrationState(
 /**
  * Persist 12 variant exits to exit_strategy_alternates.
  * Uses ON CONFLICT DO NOTHING so re-replay (e.g., bug fix) doesn't duplicate.
+ * Exported for B-TRADE-RECORD-JOINABILITY P5(a) (row 114): the test drives this function itself, not a copy.
  */
-async function persistExits(
+export async function persistExits(
   ctx: ReplayContext,
   exits: VirtualExit[],
 ): Promise<void> {
@@ -289,6 +292,8 @@ async function persistExits(
     regime: ctx.regime,
     strategy: ctx.strategy,
     metadata: e.metadata,
+    // B-TRADE-RECORD-JOINABILITY (row 114, #617): the open trade's id; NULL for a paper replay.
+    parent_open_trade_id: ctx.vtsOpenTradeId ?? null,
   }));
 
   // B-XSTOCK-CALIB F-NOW (2026-06-01): resolve the parent trade's calibration_state
@@ -305,13 +310,13 @@ async function persistExits(
          virtual_exit_price, virtual_exit_reason, virtual_exit_time,
          virtual_pnl_pct, virtual_duration_min, baseline_pnl_pct,
          regime, strategy, metadata,
-         exchange, asset_class, calibration_state)
+         exchange, asset_class, calibration_state, parent_open_trade_id)
       VALUES
         (${r.trade_id}, ${r.trade_source}, ${r.variant_id}, ${r.variant_name},
          ${r.virtual_exit_price}, ${r.virtual_exit_reason}, ${r.virtual_exit_time},
          ${r.virtual_pnl_pct}, ${r.virtual_duration_min}, ${r.baseline_pnl_pct},
          ${r.regime}, ${r.strategy}, ${JSON.stringify(r.metadata)}::jsonb,
-         'kraken', ${ctx.assetClass}, ${calibrationState})
+         'kraken', ${ctx.assetClass}, ${calibrationState}, ${r.parent_open_trade_id})
       ON CONFLICT (trade_id, variant_id) DO NOTHING
     `);
   }

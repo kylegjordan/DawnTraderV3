@@ -285,3 +285,4 @@
 2026-12-14-b-vts-crypto-di-carry-epoch.sql
 2026-12-23-b-recorder-boot-set.sql
 2026-12-23-b-excursion-record.sql
+2026-12-24-b-trade-record-joinability.sql

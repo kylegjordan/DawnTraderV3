@@ -997,7 +997,7 @@ export class VTSService extends EventEmitter {
       // persistRealPriceTrade signature (line 767) since B79.0m.b2 but never
       // written into the persisted trade record. Result: every closed trade
       // — including all xstock_spot closures — gets the default 'crypto_spot'
-      // fallback on readback via export-csv.ts:230, mislabeling xstock trades
+      // fallback on readback via utils/export-csv.ts:216, mislabeling xstock trades
       // as "Crypto Spot" in the Closed Simulated Trades UI / CSV export.
       // Surfaced 2026-05-13 from Kyle's closed-trades export showing 14
       // xstock closures (LMND BE_PROTECT, BABA BE_PROTECT, BIDU BE_PROTECT,
@@ -1169,8 +1169,8 @@ export class VTSService extends EventEmitter {
           tradeId: trade.id,
           // B-XSTOCK-CALIB F-NOW (2026-06-01): thread the ORIGINAL open id so
           // persistExits can mirror the parent's calibration_state. `trade.id`
-          // above is rebuilt from symbol+exitTime (:816) and is NOT the open id;
-          // originalSignalId IS (vts-runner.ts:2448 → vts_open_trades.id).
+          // above is rebuilt from symbol+exitTime (:953) and is NOT the open id;
+          // originalSignalId IS (vts-runner.ts:4570 → vts_open_trades.id).
           vtsOpenTradeId: tradeData.originalSignalId,
           tradeSource: 'vts',
           symbol: tradeData.symbol,

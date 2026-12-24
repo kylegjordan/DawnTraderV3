@@ -2,7 +2,7 @@
 
 **change-class: architecture** · owner CC-B · reviewer Langston · scope `B_TRADE_RECORD_JOINABILITY_SCOPE.md` r2 · pre-audit `B_TRADE_RECORD_JOINABILITY_PRE_AUDIT.md` (Step 2 PROCEED `1585400963236364460`, addendum `1585402580492877936`).
 
-Step 3 lands in two commits. **Part 1 (this list, `5648af22e`) is OBJ-2.** Part 2 is OBJ-1 (P1 migration, P2 writer, P3 the ten comment citations, P5(a)); it waits for row 104 to be live, because both batches add a column to tables that one deploy order must cover.
+Step 3 lands in two commits. **Part 1 (this list, `5648af22e`) is OBJ-2.** Part 2 is OBJ-1 (P1 migration, P2 writer, P3 the ten comment citations, P5(a)). **Correction (2026-12-24):** this line said part 2 "waits for row 104 to be live". The pre-audit's Δ7, approved at Step 2, binds only MANIFEST order (OBJ-1's entry after row 104's) and deploy order (row 104 deploys first); no shared table is altered. So part 2 is written now and deploys after row 104.
 
 ---
 
@@ -50,6 +50,17 @@ Langston's Step-2 ruling put xStock out of Step 3 until a read names (a) or (b) 
 **Cost:** about 10 lines plus one test. If Langston rules (a) or (b) at Step 4, it folds into part 2; otherwise it is carried as a named open item in the completion report.
 
 ---
+
+## PART 2 — OBJ-1: THE ALTERNATES ROW NAMES ITS PARENT (2026-12-24)
+
+| item | file | what changed |
+|---|---|---|
+| **P1** | `drizzle/migrations/2026-12-24-b-trade-record-joinability.sql` + `-rollback.sql` (both in git, `git add -f`); `MANIFEST.txt` entry directly after `2026-12-23-b-excursion-record.sql` | `ALTER TABLE exit_strategy_alternates ADD COLUMN IF NOT EXISTS parent_open_trade_id TEXT` with a column comment (the open trade id; NULL for paper and for every row before this column; never back-filled; an unmatched id older than the parent's retention is a swept parent, the pre-audit addendum's retention bound). No index (Δ6). **Added beyond the plan text:** `SET LOCAL lock_timeout = '5s'`, the house form of every recent migration, so a wedged ALTER fails the deploy instead of stalling. Rollback: `DROP COLUMN IF EXISTS` plus its `_migrations` row, after the previous sha is deployed (§2.5). |
+| **P2** | `server/services/exit-strategy-replay-service.ts` `persistExits` | each row gains `parent_open_trade_id: ctx.vtsOpenTradeId ?? null`; the INSERT column list and VALUES name it. `ReplayContext.vtsOpenTradeId`'s comment says it is now also stored. **`persistExits` is now exported** (one line), so P5(a) drives the shipped function rather than a copy; its one production caller (`replayAndPersist`) is unchanged. |
+| **P3** | same file, `server/services/vts-service.ts` | the ten citations of pre-audit §2.3, each re-derived at the edited tree: INSERT `(:308)`, OHLC fetch `(:144)` (both twice), closed-id rebuild `(:953)` / `vts-service.ts:953` (three), the sole caller `vts-service.ts:1168`, `utils/export-csv.ts:216`, `vts-runner.ts:4570` (the pre-audit's `:4563` has since moved; `originalSignalId: trade.id` is at `:4570` now). `vts-service.ts` keeps its line count, so its own citations hold. |
+| **P5(a)** | `server/tests/unit/b-trade-record-joinability-obj1.test.ts` | three tests on the rendered SQL and its bound parameters: a VTS close writes the open id on every row; a paper replay writes NULL and runs no lookup; `trade_id` stays the rebuilt close id. **Mutation-proved:** with the column removed from the INSERT, the first two fail. |
+
+Checks: tsc baseline OK (313); mutation-anchor 0 findings; db-helper validator OK; P5(a) + the F-NOW test 13/13; migration-fence and VTS-service tests 68/68.
 
 ## CARRIED TO LATER STEPS
 - **C-7:** correct the §2.4 `#173` line (three causes for set-parent/null-state) before Step 10 writes it.
