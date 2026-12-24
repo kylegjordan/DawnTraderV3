@@ -475,6 +475,11 @@ export async function replayRow(row: SampleRow, assembled: Extract<Assembly, { o
  * first-seen time at all (the snapshot shape CHECK ties read_observed_at to aggregate_revision_id), so it lands in
  * `revision-unknown`. So `unexplained-by-revision` does mean the settled bars' stored content is the content their
  * revision held at the decision; the mismatch is then not revision churn. It holds only while that trigger is in place.
+ * Two limits, read rather than assumed (Step 9 plan read, 2026-12-24 05:11Z): the trigger is enabled (`tgenabled = 'O'`)
+ * on BOTH the 15m and 60m snapshot tables; and the shape CHECK was added `NOT VALID` (that migration, both tables), so
+ * it binds every row written or updated since and was never checked against rows already there. A pre-existing row
+ * that carries a first-seen time without a revision would be classed by that time as though certified; the replay
+ * does not re-check it.
  */
 export type MismatchCause = 'revised-after-decision' | 'revision-unknown' | 'unexplained-by-revision';
 

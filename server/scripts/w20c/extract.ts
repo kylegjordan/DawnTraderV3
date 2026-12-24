@@ -5,8 +5,13 @@
  *   snapshot.json  every `module_constants` row (P2), in the shape the settings cache holds
  *   sample.csv     the `sampleSql` output, the P6 scan columns included
  *   bars.csv       the sampled symbols' stored 15-minute bars from (window start − MAX_BARS bars) to the window end
- *   counts.csv     the per-cell count at the same bounds (the database-side count the sample is checked against)
- *   coverage.csv   the left-join coverage (inner-join loss against the base denominator)
+ *   counts.csv     the per-(day × cell) count at the same bounds (the database-side count the sample is checked against),
+ *                  with one '*' total row per day
+ *   coverage.csv   the left-join coverage per (day × cell) (inner-join loss against the base denominator), '*' totals too
+ * Row 107 r3: the count, sample and coverage calls each run one statement per UTC day (`daySlices`) under a per-statement
+ * limit their first statement sets (`sliceTimeoutSeconds`), so a call cannot reach dt-sql's 300 s call limit. Each call's
+ * blocks are read back into one single-header file; sample.csv keeps the single-statement order (arm, lane, captured_at,
+ * archive_id) and gains two columns, slice_from and slice_n, which the replay does not read.
  *   manifest.json  bounds, the build, both horizon readings with their clocks, the counts, the prediction, the calls,
  *                  sha256 per file, and the clone's HEAD that ran it
  * prediction.json is written BEFORE the sample call: the per-cell draw predicted from the count (P8(c), "stated as a
@@ -44,8 +49,11 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { HOT_HORIZON_SQL, decideEraWithWarmup, parseHorizonRows } from '../../services/data-archive/hot-horizon';
-import { DT_SQL_LIMITS, DtSqlClient, DtSqlRefusal, parseCsv, type DtSqlTransport } from './dt-sql-client';
-import { barsSql, cellCountSql, coverageSql, sampleSql, scanWindowSeconds, type ExtractSpec } from './extract-sql';
+import { DT_SQL_LIMITS, DtSqlClient, DtSqlRefusal, csvBlocks, parseCsv, type CsvRecord, type DtSqlTransport } from './dt-sql-client';
+import {
+  COUNT_HEADER, COVERAGE_HEADER, SAMPLE_HEADER, SLICE_TOTAL, barsSql, cellCountSql, coverageSql, daySlices, sampleSql, scanWindowSeconds,
+  sliceTimeoutSeconds, type ExtractSpec, type Slice, type SliceCellCount,
+} from './extract-sql';
 import { boundToOneBuild, guardHorizons, parseDeployResets, type HorizonReading } from './build-window';
 import { MAX_BARS, XSTOCK_BAR_INTERVAL_MS } from './bar-limits';
 
@@ -169,13 +177,6 @@ function whole(v: string | null, what: string): number {
   return n;
 }
 
-export function parseCounts(rows: Row[]): CellCount[] {
-  return rows.map((r) => {
-    if (!r.arm || !r.lane) throw new Error(`count row without arm or lane: ${JSON.stringify(r)}`);
-    return { arm: r.arm, lane: r.lane, n: whole(r.dedup_n, `count ${r.arm}/${r.lane}`) };
-  });
-}
-
 /**
  * The draw per cell the sample SQL will return, from the SQL's OWN TWO CLAUSES (`sampleSql`): it keeps rank rk where
  *   (rk − 1) % stride = 0   AND   rk <= stride × target,      stride = GREATEST(1, cell_n / target)
@@ -226,6 +227,123 @@ export function checkSampleAgainstPrediction(sample: Row[], prediction: CellPred
     if (got !== p.predicted) return `cell ${key(p.arm, p.lane)}: predicted ${p.predicted} rows from a count of ${p.n}, the sample returned ${got}`;
   }
   return null;
+}
+
+/** Row 107 r3: a sliced call read back — its timeout block checked, its slice blocks joined into one single-header text. */
+export interface SlicedRead { text: string; records: CsvRecord[]; rows: Row[] }
+
+export function readSlicedCall(label: string, text: string, header: readonly string[], timeoutSeconds: number): SlicedRead {
+  const blocks = csvBlocks(text, [['statement_timeout'], header]);
+  const first = blocks[0];
+  if (!first || first.header.join(',') !== 'statement_timeout') throw new Error(`${label}: the call did not start with its statement-timeout row`);
+  if (first.rows.length !== 1 || first.rows[0].statement_timeout !== `${timeoutSeconds}s`) {
+    throw new Error(`${label}: the statement timeout read back as ${JSON.stringify(first.rows.map((r) => r.statement_timeout))}, expected ${timeoutSeconds}s`);
+  }
+  const rest = blocks.slice(1);
+  const stray = rest.find((b) => b.header.join(',') !== header.join(','));
+  if (stray) throw new Error(`${label}: a second statement-timeout block in the call`);
+  const records = rest.flatMap((b) => b.records);
+  const rows = rest.flatMap((b) => b.rows);
+  return { text: [header.join(','), ...records.map((r) => r.raw)].join('\n') + '\n', records, rows };
+}
+
+function sliceIndex(slices: Slice[]): Map<string, number> {
+  return new Map(slices.map((s, i) => [s.fromIso, i]));
+}
+
+/** The count call's rows: per (slice × cell), every slice's '*' total present once and equal to its cells' sum. */
+export function parseSliceCounts(rows: Row[], slices: Slice[]): SliceCellCount[] {
+  const idx = sliceIndex(slices);
+  const totals = new Map<string, number>();
+  const sums = new Map<string, number>();
+  const cells: SliceCellCount[] = [];
+  for (const r of rows) {
+    const s = r.slice_from;
+    if (s === null || !idx.has(s)) throw new Error(`count row for slice ${JSON.stringify(s)}, which is not a slice of this window`);
+    if (!r.arm || !r.lane) throw new Error(`count row without arm or lane: ${JSON.stringify(r)}`);
+    const n = whole(r.dedup_n, `count ${s} ${r.arm}/${r.lane}`);
+    if (r.arm === SLICE_TOTAL && r.lane === SLICE_TOTAL) {
+      if (totals.has(s)) throw new Error(`count: two totals for slice ${s}`);
+      totals.set(s, n);
+      continue;
+    }
+    cells.push({ sliceFromIso: s, arm: r.arm, lane: r.lane, n });
+    sums.set(s, (sums.get(s) ?? 0) + n);
+  }
+  for (const s of slices) {
+    if (!totals.has(s.fromIso)) throw new Error(`count: slice ${s.fromIso} returned no total row`);
+    if ((sums.get(s.fromIso) ?? 0) !== totals.get(s.fromIso)) throw new Error(`count: slice ${s.fromIso} cells sum to ${sums.get(s.fromIso) ?? 0}, its total is ${totals.get(s.fromIso)}`);
+  }
+  return cells;
+}
+
+/** The whole-window count per cell, summed over the slices, ordered (arm, lane) as the single-statement count was. */
+export function sumSliceCounts(cells: SliceCellCount[]): CellCount[] {
+  const m = new Map<string, CellCount>();
+  for (const c of cells) {
+    const k = `${c.arm}\u0000${c.lane}`;
+    const cur = m.get(k) ?? { arm: c.arm, lane: c.lane, n: 0 };
+    cur.n += c.n;
+    m.set(k, cur);
+  }
+  return [...m.values()].sort((a, b) => (a.arm < b.arm ? -1 : a.arm > b.arm ? 1 : a.lane < b.lane ? -1 : a.lane > b.lane ? 1 : 0));
+}
+
+/** Each sample row's slice and its slice's live cell size against the count, slice by slice; the first disagreement, or null. */
+export function checkSampleSlices(sample: Row[], slices: Slice[], cells: SliceCellCount[]): string | null {
+  const idx = sliceIndex(slices);
+  const counted = new Map(cells.map((c) => [`${c.sliceFromIso}|${c.arm}/${c.lane}`, c.n]));
+  for (const r of sample) {
+    if (r.slice_from === null || !idx.has(r.slice_from)) return `sample row ${r.archive_id} names slice ${JSON.stringify(r.slice_from)}, which is not a slice of this window`;
+    const n = counted.get(`${r.slice_from}|${r.arm}/${r.lane}`);
+    if (n === undefined) return `sample row ${r.archive_id} is in cell ${r.arm}/${r.lane} on ${r.slice_from}, where the count reported no rows`;
+    if (whole(r.slice_n, `sample row ${r.archive_id} slice_n`) !== n) return `sample row ${r.archive_id} carries slice_n ${r.slice_n}; the count reported ${n} for ${r.arm}/${r.lane} on ${r.slice_from}`;
+  }
+  return null;
+}
+
+/**
+ * The sample's records in the single-statement order: stable by (arm, lane). Each slice already orders its rows by
+ * (arm, lane, captured_at, archive_id) and the slices arrive in time order, so a stable sort on (arm, lane) restores the
+ * whole-window order without reading any time value.
+ */
+export function orderSampleRecords(header: readonly string[], records: CsvRecord[], rows: Row[]): string {
+  const order = rows.map((r, i) => ({ i, arm: r.arm ?? '', lane: r.lane ?? '' }));
+  order.sort((a, b) => (a.arm < b.arm ? -1 : a.arm > b.arm ? 1 : a.lane < b.lane ? -1 : a.lane > b.lane ? 1 : a.i - b.i));
+  return [header.join(','), ...order.map((o) => records[o.i].raw)].join('\n') + '\n';
+}
+
+/** Coverage summed per cell over the slices; every slice's '*' total present once and equal to its cells' sums. */
+export function sumSliceCoverage(rows: Row[], slices: Slice[]): Array<{ arm: string; lane: string; base_n: number; covered_n: number }> {
+  const idx = sliceIndex(slices);
+  const totals = new Map<string, [number, number]>();
+  const sums = new Map<string, [number, number]>();
+  const cells = new Map<string, { arm: string; lane: string; base_n: number; covered_n: number }>();
+  for (const r of rows) {
+    const s = r.slice_from;
+    if (s === null || !idx.has(s)) throw new Error(`coverage row for slice ${JSON.stringify(s)}, which is not a slice of this window`);
+    if (!r.arm || !r.lane) throw new Error(`coverage row without arm or lane: ${JSON.stringify(r)}`);
+    const base = whole(r.base_n, `coverage ${s} base_n`);
+    const cov = whole(r.covered_n, `coverage ${s} covered_n`);
+    if (r.arm === SLICE_TOTAL && r.lane === SLICE_TOTAL) {
+      if (totals.has(s)) throw new Error(`coverage: two totals for slice ${s}`);
+      totals.set(s, [base, cov]);
+      continue;
+    }
+    const cur = sums.get(s) ?? [0, 0];
+    sums.set(s, [cur[0] + base, cur[1] + cov]);
+    const k = `${r.arm}\u0000${r.lane}`;
+    const c = cells.get(k) ?? { arm: r.arm, lane: r.lane, base_n: 0, covered_n: 0 };
+    c.base_n += base; c.covered_n += cov;
+    cells.set(k, c);
+  }
+  for (const s of slices) {
+    const t = totals.get(s.fromIso);
+    if (!t) throw new Error(`coverage: slice ${s.fromIso} returned no total row`);
+    const sm = sums.get(s.fromIso) ?? [0, 0];
+    if (sm[0] !== t[0] || sm[1] !== t[1]) throw new Error(`coverage: slice ${s.fromIso} cells sum to ${sm.join('/')}, its total is ${t.join('/')}`);
+  }
+  return [...cells.values()].sort((a, b) => (a.arm < b.arm ? -1 : a.arm > b.arm ? 1 : a.lane < b.lane ? -1 : a.lane > b.lane ? 1 : 0));
 }
 
 /** P2: the settings rows in the cache's own shape. A null key column or an unparseable value refuses. */
@@ -329,18 +447,27 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
     const gap = partitionGap(partitions, PARTITIONED_TABLES, coverFromMs, Date.parse(bounded.toIso));
     if (gap) return refuse(`REFUSED: a window table is not covered by its partitions (tiered out, or never created) — ${gap}.`);
 
-    // (3) the per-cell count, and the prediction written down before the sample is drawn.
-    const countText = await io.client.queryCsv('cell-count', cellCountSql(bounded));
-    const counts = parseCounts(parseCsv(countText));
+    // (3) the per-cell count, one statement per UTC day, and the prediction written down before the sample is drawn.
+    const slices = daySlices(bounded.fromIso, bounded.toIso);
+    const sliceTimeout = sliceTimeoutSeconds(slices.length);
+    const countRead = readSlicedCall('cell-count', await io.client.queryCsv('cell-count', cellCountSql(bounded, slices)), COUNT_HEADER, sliceTimeout);
+    const countText = countRead.text;
+    const sliceCounts = parseSliceCounts(countRead.rows, slices);
+    const counts = sumSliceCounts(sliceCounts);
     const prediction = predictDraw(counts, bounded.perCellTarget, bounded.neuterStride);
     const predictedTotal = prediction.reduce((s, p) => s + p.predicted, 0);
     write('prediction.json', JSON.stringify({ writtenAtMs: io.nowMs(), window: { fromIso: bounded.fromIso, toIso: bounded.toIso }, perCellTarget: bounded.perCellTarget, neuterStride: bounded.neuterStride === true, prediction, predictedTotal }, null, 2));
     if (predictedTotal > SAMPLE_MAX_ROWS) return refuse(`REFUSED: the predicted draw is ${predictedTotal} rows, over the ${SAMPLE_MAX_ROWS}-row sample bound; lower the per-cell target.`);
 
     // (4) the sample, checked cell by cell against the prediction.
-    const sampleText = await io.client.queryCsv('sample', sampleSql(bounded));
-    const sample = parseCsv(sampleText);
+    const sampleSqlText = sampleSql(bounded, slices, sliceCounts);
+    const sampleRaw = await io.client.queryCsv('sample', sampleSqlText);
+    const sampleRead = readSlicedCall('sample', sampleRaw, SAMPLE_HEADER, sliceTimeout);
+    const sample = sampleRead.rows;
     if (sample.length > SAMPLE_MAX_ROWS) return refuse(`REFUSED: the sample returned ${sample.length} rows, over the ${SAMPLE_MAX_ROWS}-row bound.`);
+    const sliceDisagreement = checkSampleSlices(sample, slices, sliceCounts);
+    if (sliceDisagreement) return refuse(`REFUSED: the population moved between the count and the sample — ${sliceDisagreement}.`);
+    const sampleText = orderSampleRecords(SAMPLE_HEADER, sampleRead.records, sample);
     const disagreement = checkSampleAgainstPrediction(sample, prediction);
     if (disagreement) return refuse(`REFUSED: the population moved between the count and the sample — ${disagreement}.`);
     const symbols = [...new Set(sample.map((r) => r.symbol as string))].sort();
@@ -360,8 +487,9 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
     }
 
     // (6) coverage, (7) the settings snapshot.
-    const coverageText = await io.client.queryCsv('coverage', coverageSql(bounded));
-    const coverage = parseCsv(coverageText);
+    const coverageRead = readSlicedCall('coverage', await io.client.queryCsv('coverage', coverageSql(bounded, slices)), COVERAGE_HEADER, sliceTimeout);
+    const coverageText = coverageRead.text;
+    const coverage = sumSliceCoverage(coverageRead.rows, slices);
     const snapshot = toSnapshotRows(parseCsv(await io.client.queryCsv('settings-snapshot', SETTINGS_SNAPSHOT_SQL)));
     if (snapshot.length === 0) return refuse('REFUSED: the settings snapshot is empty; the replay cannot run against settings it did not load.');
 
@@ -388,6 +516,7 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
       revisionCoverage: revisionCoverage(bars),
       partitionCoverage: { tables: PARTITIONED_TABLES, fromIso: new Date(coverFromMs).toISOString(), toIso: bounded.toIso, partitionsRead: partitions.length },
       callBudget: DT_SQL_LIMITS.maxQueryCalls, sampleMaxRows: SAMPLE_MAX_ROWS,
+      slices: { count: slices.length, statementTimeoutSeconds: sliceTimeout, list: slices, perSliceCounts: sliceCounts },
       build: { sha: w.buildSha, resetLine: w.resetLine, laterResetLine: w.laterResetLine },
       horizon: { tables: HORIZON_TABLES, before: { ...before, decision: guard.before }, after: { ...after, decision: guard.after } },
       counts, prediction, predictedTotal,

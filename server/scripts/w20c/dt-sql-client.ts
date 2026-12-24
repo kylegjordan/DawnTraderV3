@@ -109,14 +109,18 @@ export class DtSqlClient {
   }
 }
 
-/** Minimal RFC-4180 CSV parser (dt-sql --csv is psql's CSV: header row, double-quote escaping, no backslashes). */
-export function parseCsv(text: string): Array<Record<string, string | null>> {
-  const rows: string[][] = [];
+/** One CSV record: its fields (null = an unquoted empty field, the PostgreSQL client's NULL) and its exact text, line end excluded. */
+export interface CsvRecord { fields: Array<string | null>; raw: string }
+
+/** Minimal RFC-4180 tokenizer (the PostgreSQL client's CSV: double-quote escaping, no backslashes). Keeps each record's raw text. */
+export function csvRecords(text: string): CsvRecord[] {
+  const records: CsvRecord[] = [];
   let field = '';
-  let row: string[] = [];
+  let row: Array<string | null> = [];
   let quoted = false;
   let wasQuoted = false;
-  const pushField = () => { row.push(wasQuoted || field !== '' ? field : '\u0000NULL'); field = ''; wasQuoted = false; };
+  let start = 0;
+  const pushField = () => { row.push(wasQuoted || field !== '' ? field : null); field = ''; wasQuoted = false; };
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (quoted) {
@@ -128,17 +132,58 @@ export function parseCsv(text: string): Array<Record<string, string | null>> {
     if (ch === '"') { quoted = true; wasQuoted = true; continue; }
     if (ch === ',') { pushField(); continue; }
     if (ch === '\r') continue;
-    if (ch === '\n') { pushField(); rows.push(row); row = []; continue; }
+    if (ch === '\n') {
+      pushField();
+      records.push({ fields: row, raw: text.slice(start, i).replace(/\r$/, '') });
+      row = []; start = i + 1;
+      continue;
+    }
     field += ch;
   }
   if (quoted) throw new Error('CSV ends inside a quoted field: the output is truncated');
-  if (field !== '' || wasQuoted || row.length > 0) { pushField(); rows.push(row); }
-  if (rows.length === 0) throw new Error('CSV has no header row');
-  const header = rows[0];
-  return rows.slice(1).map((r) => {
-    if (r.length !== header.length) throw new Error(`CSV row has ${r.length} fields, header has ${header.length}: the output is malformed`);
+  if (field !== '' || wasQuoted || row.length > 0) { pushField(); records.push({ fields: row, raw: text.slice(start).replace(/\r$/, '') }); }
+  return records;
+}
+
+function toObjects(header: Array<string | null>, rows: CsvRecord[]): Array<Record<string, string | null>> {
+  return rows.map((r) => {
+    if (r.fields.length !== header.length) throw new Error(`CSV row has ${r.fields.length} fields, header has ${header.length}: the output is malformed`);
     const o: Record<string, string | null> = {};
-    header.forEach((h, i) => { o[h] = r[i] === '\u0000NULL' ? null : r[i]; });
+    header.forEach((h, i) => { o[h as string] = r.fields[i]; });
     return o;
   });
+}
+
+/** Minimal RFC-4180 CSV parser (dt-sql --csv is psql's CSV: header row, double-quote escaping, no backslashes). */
+export function parseCsv(text: string): Array<Record<string, string | null>> {
+  const records = csvRecords(text);
+  if (records.length === 0) throw new Error('CSV has no header row');
+  return toObjects(records[0].fields, records.slice(1));
+}
+
+/** One result block of a multi-statement call: its header and its data records. */
+export interface CsvBlock { header: string[]; headerRaw: string; records: CsvRecord[]; rows: Array<Record<string, string | null>> }
+
+/**
+ * Row 107 r3: a call of several statements prints one CSV block per statement that returns rows. A block starts at a
+ * record that equals one of the expected headers exactly; an empty line between blocks is skipped. Anything before the
+ * first header, or a record with the wrong width, refuses. (The PostgreSQL client may or may not print a header for an empty result;
+ * every statement whose blocks are counted returns at least one row, so the count does not depend on that.)
+ */
+export function csvBlocks(text: string, headers: ReadonlyArray<readonly string[]>): CsvBlock[] {
+  const known = new Set(headers.map((h) => h.join(',')));
+  const blocks: CsvBlock[] = [];
+  for (const r of csvRecords(text)) {
+    if (r.fields.length === 1 && r.fields[0] === null) continue;
+    const asHeader = r.fields.every((f) => f !== null) ? (r.fields as string[]).join(',') : null;
+    if (asHeader !== null && known.has(asHeader)) {
+      blocks.push({ header: r.fields as string[], headerRaw: r.raw, records: [], rows: [] });
+      continue;
+    }
+    const cur = blocks[blocks.length - 1];
+    if (!cur) throw new Error(`CSV record before any expected header: ${JSON.stringify(r.raw.slice(0, 80))}`);
+    cur.records.push(r);
+  }
+  for (const b of blocks) b.rows = toObjects(b.header, b.records);
+  return blocks;
 }

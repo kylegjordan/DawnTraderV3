@@ -5,14 +5,15 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { DtSqlClient, type DtSqlTransport } from '../../scripts/w20c/dt-sql-client';
+import { DtSqlClient, csvBlocks, csvRecords, parseCsv, type DtSqlTransport } from '../../scripts/w20c/dt-sql-client';
 import {
   BAR_WARMUP_MS, PARTITIONED_TABLES, RESTART_GAP_MIN_MS, SAMPLE_MAX_ROWS, barCeiling, checkSampleAgainstPrediction, isoSeconds,
-  parsePartitionBound, partitionGap, predictDraw, revisionCoverage, runExtract, snapUpToBar, toSnapshotRows,
+  checkSampleSlices, orderSampleRecords, parsePartitionBound, parseSliceCounts, partitionGap, predictDraw, readSlicedCall, revisionCoverage,
+  runExtract, snapUpToBar, sumSliceCounts, sumSliceCoverage, toSnapshotRows,
   type ExtractIo, type ExtractOptions,
 } from '../../scripts/w20c/extract';
 import { DT_SQL_LIMITS } from '../../scripts/w20c/dt-sql-client';
-import { sampleSql } from '../../scripts/w20c/extract-sql';
+import { COUNT_HEADER, COVERAGE_HEADER, SAMPLE_HEADER, daySlices, sampleSql, sliceTimeoutSeconds, type Slice } from '../../scripts/w20c/extract-sql';
 import { MAX_BARS, XSTOCK_BAR_INTERVAL_MS } from '../../scripts/w20c/bar-limits';
 
 const OK_STATUS = { code: 0, stdout: 'OK — not locked\n', stderr: '' };
@@ -40,19 +41,55 @@ function partitions(fromDay: string, toDay: string, skip: string[] = []): string
   return csv(['parent', 'child', 'bound'], rows);
 }
 const PARTS = partitions('2026-12-05', '2026-12-21');
-const counts = (cells: Array<[string, string, number]>) => csv(['arm', 'lane', 'dedup_n'], cells);
-function sampleFor(cells: Array<[string, string, number]>, target: number, drop = 0): string {
-  const rows: Array<Array<string | number>> = [];
+const WIN: [string, string] = ['2026-12-10T00:00:00Z', '2026-12-20T00:00:00Z'];
+/** Row 107 r3: a sliced call's output — the statement-timeout block, then one block per slice (the PostgreSQL client prints each). */
+function sliced(header: readonly string[], slices: Slice[], perSlice: (s: Slice, i: number) => Array<Array<string | number>>): string {
+  const head = csv(['statement_timeout'], [[`${sliceTimeoutSeconds(slices.length)}s`]]);
+  return head + slices.map((s, i) => csv([...header], perSlice(s, i))).join('');
+}
+/** Each cell's rows spread over the slices in time order: slice i holds floor(n / k), the first n % k slices one more. */
+function spread(n: number, k: number): number[] {
+  return Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0));
+}
+function counts(cells: Array<[string, string, number]>, win: [string, string] = WIN): string {
+  const slices = daySlices(...win);
+  return sliced(COUNT_HEADER, slices, (s, i) => {
+    const rows: Array<Array<string | number>> = cells.map(([arm, lane, n]) => [s.fromIso, arm, lane, spread(n, slices.length)[i]]).filter((r) => r[3] !== 0);
+    return [...rows, [s.fromIso, '*', '*', rows.reduce((a, r) => a + (r[3] as number), 0)]];
+  });
+}
+function sampleFor(cells: Array<[string, string, number]>, target: number, drop = 0, win: [string, string] = WIN): string {
+  const slices = daySlices(...win);
+  const blocks: Array<Array<Array<string | number>>> = slices.map(() => []);
   let id = 1;
   for (const [arm, lane, n] of cells) {
-    // Both clauses of sampleSql's keep predicate (Langston gate 2 BLOCKER-1): the modulo AND the rank cap.
+    // Both clauses of sampleSql's keep predicate (Langston gate 2 BLOCKER-1): the modulo AND the rank cap, over whole-window ranks.
     const stride = Math.max(1, Math.trunc(n / target));
-    for (let rk = 1; rk <= n; rk++) if ((rk - 1) % stride === 0 && rk <= stride * target) rows.push([arm, lane, n, rk, id++, rk % 2 ? 'AAPLx' : 'MSFTx']);
+    const per = spread(n, slices.length);
+    let rk = 0;
+    per.forEach((sn, i) => {
+      for (let j = 0; j < sn; j++) {
+        rk++;
+        if ((rk - 1) % stride === 0 && rk <= stride * target) {
+          const row: Array<string | number> = SAMPLE_HEADER.map(() => '');
+          const put = (k: string, v: string | number) => { row[SAMPLE_HEADER.indexOf(k as typeof SAMPLE_HEADER[number])] = v; };
+          put('slice_from', slices[i].fromIso); put('slice_n', sn); put('arm', arm); put('lane', lane); put('cell_n', n); put('rk', rk);
+          put('archive_id', id++); put('symbol', rk % 2 ? 'AAPLx' : 'MSFTx');
+          blocks[i].push(row);
+        }
+      }
+    });
   }
-  return csv(['arm', 'lane', 'cell_n', 'rk', 'archive_id', 'symbol'], rows.slice(0, rows.length - drop));
+  // The dropped rows come off the LAST slice that has any, so the count disagreement is the whole-window one.
+  let left = drop;
+  for (let i = blocks.length - 1; i >= 0 && left > 0; i--) while (left > 0 && blocks[i].length > 0) { blocks[i].pop(); left--; }
+  return sliced(SAMPLE_HEADER, slices, (_s, i) => blocks[i]);
+}
+function coverageFor(win: [string, string] = WIN): string {
+  const slices = daySlices(...win);
+  return sliced(COVERAGE_HEADER, slices, (s, i) => (i === 0 ? [[s.fromIso, 'fired', 'vts', 120, 110], [s.fromIso, '*', '*', 120, 110]] : [[s.fromIso, '*', '*', 0, 0]]));
 }
 const BARS = csv(['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume'], [['AAPLx', 1, 1, 1, 1, 1, 1], ['MSFTx', 1, 1, 1, 1, 1, 1]]);
-const COVERAGE = csv(['arm', 'lane', 'base_n', 'covered_n'], [['fired', 'vts', 120, 110]]);
 const SETTINGS = csv(['module_name', 'exchange', 'asset_class', 'strategy', 'regime', 'constant_name', 'value', 'updated_at', 'updated_by'],
   [['strategy.vwap_pullback', '*', 'xstock_spot', '*', '*', 'min_rr', '"1.5"', '2026-12-01 00:00:00+00', 'kyle']]);
 
@@ -88,14 +125,15 @@ function io(t: DtSqlTransport, over: Partial<ExtractIo> = {}): ExtractIo {
     nowMs: () => NOW, outDir: path.join(dir, 'out'), ...over,
   };
 }
-const happy = (drop = 0, after = horizon(), parts = PARTS) => [horizon(), parts, counts(CELLS), sampleFor(CELLS, 40, drop), BARS, COVERAGE, SETTINGS, after];
+const happy = (drop = 0, after = horizon(), parts = PARTS, win: [string, string] = WIN) => [horizon(), parts, counts(CELLS, win), sampleFor(CELLS, 40, drop, win), BARS, coverageFor(win), SETTINGS, after];
 const out = (name: string) => path.join(dir, 'out', name);
 
 describe('the draw prediction matches the sample SQL\'s keep predicate — both clauses', () => {
   // The oracle is sampleSql's predicate read off the SQL TEXT, not a paraphrase of the predictor: the test fails if the
   // SQL's strideWhere stops carrying either clause, and fails against a predictor that models the modulo clause alone
   // (gate-2 mutation: the old predictor disagreed on 251 of these 404 pairs).
-  const sampleText = sampleSql({ fromIso: '2026-12-10T00:00:00Z', toIso: '2026-12-20T00:00:00Z', assetClass: 'xstock_spot', strategies: ['vwap_pullback'], perCellTarget: 40 });
+  const sampleText = sampleSql({ fromIso: WIN[0], toIso: WIN[1], assetClass: 'xstock_spot', strategies: ['vwap_pullback'], perCellTarget: 40 },
+    daySlices(...WIN), [{ sliceFromIso: WIN[0], arm: 'fired', lane: 'vts', n: 3 }]);
   it('the SQL keeps exactly the two clauses this oracle simulates', () => {
     expect(sampleText).toContain('(rk - 1) % GREATEST(1, cell_n / 40) = 0');
     expect(sampleText).toContain('rk <= GREATEST(1, cell_n / 40) * 40');
@@ -178,7 +216,7 @@ describe('the extract run', () => {
 
   it('a window that a deploy crosses keeps only the build serving its end (from that deploy + the restart gap); one with no deploy before it refuses before any dt-sql call', async () => {
     const later = `cafe123 HEAD@{2026-12-15 06:00:00 +0000}: reset: moving to cafe123000000000000000000000000000000000\n${REFLOG}`;
-    const a = scripted(happy());
+    const a = scripted(happy(0, horizon(), PARTS, ['2026-12-15T06:15:00Z', WIN[1]]));
     const r = await runExtract(OPTS, io(a.t, { readReflog: async () => later }));
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.manifest.window).toMatchObject({ fromIso: '2026-12-15T06:15:00Z', toIso: '2026-12-20T00:00:00Z', afterGapIso: '2026-12-15T06:15:00.000Z' });
@@ -266,7 +304,7 @@ describe('the extract run', () => {
 
   it('a window start off the bar grid moves forward to the next boundary (a 06:00Z deploy gives 06:15:00Z)', async () => {
     const off = `cafe123 HEAD@{2026-12-15 06:03:41 +0000}: reset: moving to cafe123000000000000000000000000000000000\n${REFLOG}`;
-    const { t } = scripted(happy());
+    const { t } = scripted(happy(0, horizon(), PARTS, ['2026-12-15T06:30:00Z', WIN[1]]));
     const r = await runExtract(OPTS, io(t, { readReflog: async () => off }));
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.manifest.window).toMatchObject({ fromIso: '2026-12-15T06:30:00Z', afterGapIso: '2026-12-15T06:18:41.000Z' });
@@ -331,6 +369,96 @@ describe('the extract run', () => {
     expect(text).toMatch(/exit 255/);
     expect(text).toMatch(/dt-sql --status/);
     expect(text).toMatch(/Never unlock/);
+  });
+});
+
+describe('Step 9 r3 — reading a sliced call back', () => {
+  const S2 = daySlices('2026-12-10T00:00:00Z', '2026-12-12T00:00:00Z');
+  const t2 = sliceTimeoutSeconds(2);
+
+  // MUTATION: stop skipping the blank record and the blank-line form fails.
+  it('blocks split on the expected headers whether the PostgreSQL client prints a header, nothing, or a blank line for an empty result', () => {
+    const withHeader = `statement_timeout\n${t2}s\nslice_from,arm,lane,dedup_n\nslice_from,arm,lane,dedup_n\n2026-12-11T00:00:00Z,*,*,0\n`;
+    const noHeader = `statement_timeout\n${t2}s\nslice_from,arm,lane,dedup_n\n2026-12-11T00:00:00Z,*,*,0\n`;
+    const blankLines = `statement_timeout\n${t2}s\n\nslice_from,arm,lane,dedup_n\n2026-12-10T00:00:00Z,*,*,0\n\nslice_from,arm,lane,dedup_n\n2026-12-11T00:00:00Z,*,*,0\n`;
+    expect(csvBlocks(withHeader, [['statement_timeout'], COUNT_HEADER]).map((b) => b.rows.length)).toEqual([1, 0, 1]);
+    expect(csvBlocks(noHeader, [['statement_timeout'], COUNT_HEADER]).map((b) => b.rows.length)).toEqual([1, 1]);
+    expect(csvBlocks(blankLines, [['statement_timeout'], COUNT_HEADER]).map((b) => b.rows.length)).toEqual([1, 1, 1]);
+    expect(() => csvBlocks('x,y\n1,2\n', [COUNT_HEADER])).toThrow(/before any expected header/);
+    // The raw text survives a quoted field that holds a comma, a quote and a newline.
+    expect(csvRecords('a,"b,""c""\nd"\n').map((r) => r.raw)).toEqual(['a,"b,""c""\nd"']);
+    // parseCsv is unchanged in behaviour: header row, NULL for an unquoted empty field, a quoted empty is ''.
+    expect(parseCsv('a,b\n,""\n')).toEqual([{ a: null, b: '' }]);
+  });
+
+  it('a call that did not set its limit, or set another, refuses', () => {
+    expect(() => readSlicedCall('cell-count', 'slice_from,arm,lane,dedup_n\n2026-12-10T00:00:00Z,*,*,0\n', COUNT_HEADER, t2)).toThrow(/did not start with its statement-timeout row/);
+    expect(t2).toBe(60);
+    expect(() => readSlicedCall('cell-count', 'statement_timeout\n21s\n', COUNT_HEADER, t2)).toThrow(/read back as \["21s"\], expected 60s/);
+    expect(() => readSlicedCall('cell-count', `statement_timeout\n${t2}s\nstatement_timeout\n${t2}s\n`, COUNT_HEADER, t2)).toThrow(/second statement-timeout block/);
+    expect(() => readSlicedCall('cell-count', `statement_timeout\n${t2 + 1}s\n`, COUNT_HEADER, t2)).toThrow(/expected/);
+  });
+
+  // MUTATION: drop the total-row check and the first two refusals pass silently.
+  it('the count refuses a slice whose cells do not sum to its total, a slice with no total, and a stranger slice', () => {
+    const rows = (r: Array<[string, string, string, string]>) => r.map(([slice_from, arm, lane, dedup_n]) => ({ slice_from, arm, lane, dedup_n }));
+    const good = rows([[S2[0].fromIso, 'fired', 'vts', '5'], [S2[0].fromIso, '*', '*', '5'], [S2[1].fromIso, 'fired', 'vts', '2'], [S2[1].fromIso, '*', '*', '2']]);
+    expect(sumSliceCounts(parseSliceCounts(good, S2))).toEqual([{ arm: 'fired', lane: 'vts', n: 7 }]);
+    expect(() => parseSliceCounts(rows([[S2[0].fromIso, 'fired', 'vts', '5'], [S2[0].fromIso, '*', '*', '4'], [S2[1].fromIso, '*', '*', '0']]), S2)).toThrow(/sum to 5, its total is 4/);
+    expect(() => parseSliceCounts(rows([[S2[0].fromIso, '*', '*', '0']]), S2)).toThrow(/2026-12-11T00:00:00Z returned no total row/);
+    expect(() => parseSliceCounts(rows([['2026-12-25T00:00:00Z', '*', '*', '0']]), S2)).toThrow(/not a slice/);
+    const cov = (r: Array<[string, string, string, string, string]>) => r.map(([slice_from, arm, lane, base_n, covered_n]) => ({ slice_from, arm, lane, base_n, covered_n }));
+    expect(sumSliceCoverage(cov([[S2[0].fromIso, 'fired', 'vts', '10', '9'], [S2[0].fromIso, '*', '*', '10', '9'], [S2[1].fromIso, 'fired', 'vts', '1', '1'], [S2[1].fromIso, '*', '*', '1', '1']]), S2))
+      .toEqual([{ arm: 'fired', lane: 'vts', base_n: 11, covered_n: 10 }]);
+    expect(() => sumSliceCoverage(cov([[S2[0].fromIso, 'fired', 'vts', '10', '9'], [S2[0].fromIso, '*', '*', '10', '8'], [S2[1].fromIso, '*', '*', '0', '0']]), S2)).toThrow(/its total is 10\/8/);
+  });
+
+  it('a sample row whose slice size differs from the count, or that sits in a cell the count gave no rows that day, is a disagreement', () => {
+    const cells = [{ sliceFromIso: S2[0].fromIso, arm: 'fired', lane: 'vts', n: 5 }];
+    expect(checkSampleSlices([{ slice_from: S2[0].fromIso, slice_n: '5', arm: 'fired', lane: 'vts', archive_id: '1' }], S2, cells)).toBeNull();
+    expect(checkSampleSlices([{ slice_from: S2[0].fromIso, slice_n: '6', arm: 'fired', lane: 'vts', archive_id: '1' }], S2, cells)).toMatch(/carries slice_n 6; the count reported 5/);
+    expect(checkSampleSlices([{ slice_from: S2[1].fromIso, slice_n: '1', arm: 'fired', lane: 'vts', archive_id: '2' }], S2, cells)).toMatch(/where the count reported no rows/);
+    expect(checkSampleSlices([{ slice_from: '2026-12-25T00:00:00Z', slice_n: '1', arm: 'fired', lane: 'vts', archive_id: '3' }], S2, cells)).toMatch(/not a slice/);
+  });
+
+  // MUTATION: return the records in call order and the first expectation fails.
+  it('the sample file is back in the single-statement order: stable by (arm, lane), slices in time order within a cell', () => {
+    const recs = [
+      { fields: [], raw: 'd1-fired-vts-a' }, { fields: [], raw: 'd1-no_fire-vts-a' },
+      { fields: [], raw: 'd2-fired-vts-b' }, { fields: [], raw: 'd2-no_fire-vts-b' },
+    ];
+    const rows = [{ arm: 'fired', lane: 'vts' }, { arm: 'no_fire', lane: 'vts' }, { arm: 'fired', lane: 'vts' }, { arm: 'no_fire', lane: 'vts' }];
+    expect(orderSampleRecords(['h'], recs, rows)).toBe('h\nd1-fired-vts-a\nd2-fired-vts-b\nd1-no_fire-vts-a\nd2-no_fire-vts-b\n');
+  });
+
+  it('end to end: a slice-size disagreement refuses the run with no sample file written', async () => {
+    const h = happy();
+    const bad = h[3].split('\n');
+    const at = bad.findIndex((l) => l.startsWith('2026-12-10T00:00:00Z,12,fired,vts'));
+    expect(at).toBeGreaterThan(0);
+    bad[at] = `2026-12-10T00:00:00Z,13,${bad[at].slice('2026-12-10T00:00:00Z,12,'.length)}`;
+    h[3] = bad.join('\n');
+    const { t } = scripted(h);
+    const r = await runExtract(OPTS, io(t));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/population moved.*carries slice_n 13; the count reported 12 for fired\/vts on 2026-12-10T00:00:00Z/);
+    expect(fs.existsSync(out('sample.csv'))).toBe(false);
+  });
+
+  it('end to end: the files written are single-header, the sample in whole-window order, the manifest carrying the slices', async () => {
+    const { t } = scripted(happy());
+    const r = await runExtract(OPTS, io(t));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const sampleRows = parseCsv(fs.readFileSync(out('sample.csv'), 'utf8'));
+    expect(sampleRows).toHaveLength(80);
+    expect(sampleRows.map((x) => `${x.arm}/${x.lane}`)).toEqual([...Array(40).fill('fired/vts'), ...Array(40).fill('no_fire/vts')]);
+    const firedRk = sampleRows.filter((x) => x.arm === 'fired').map((x) => Number(x.rk));
+    expect(firedRk).toEqual([...firedRk].sort((a, b) => a - b));
+    expect(fs.readFileSync(out('counts.csv'), 'utf8').match(/^slice_from,arm,lane,dedup_n$/gm)).toHaveLength(1);
+    expect(r.manifest.counts).toEqual([{ arm: 'fired', lane: 'vts', n: 120 }, { arm: 'no_fire', lane: 'vts', n: 50 }]);
+    expect(r.manifest.coverage).toEqual([{ arm: 'fired', lane: 'vts', base_n: 120, covered_n: 110 }]);
+    expect(r.manifest.slices).toMatchObject({ count: 10, statementTimeoutSeconds: 24 });
   });
 });
 

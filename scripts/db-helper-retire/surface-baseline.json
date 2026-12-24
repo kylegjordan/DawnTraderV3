@@ -533,7 +533,14 @@
     {
       "path": "server/scripts/w20c/dt-sql-client.ts",
       "markers": {
-        "dt_sql": 8
+        "direct_psql": 1,
+        "dt_sql": 9
+      }
+    },
+    {
+      "path": "server/scripts/w20c/extract-sql.ts",
+      "markers": {
+        "dt_sql": 9
       }
     },
     {
@@ -781,7 +788,7 @@
       "path": "server/tests/unit/t-w20c-scalar-leg-harness-lib.test.ts",
       "markers": {
         "direct_psql": 1,
-        "dt_sql": 2
+        "dt_sql": 5
       }
     },
     {
