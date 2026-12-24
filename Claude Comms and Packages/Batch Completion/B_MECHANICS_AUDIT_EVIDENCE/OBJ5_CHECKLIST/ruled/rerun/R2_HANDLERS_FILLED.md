@@ -3,8 +3,8 @@
 ## boundary _closePositionBody @ server/services/active-execution-engine.ts:5812
 items: 194
 LANDS: T → R3 | R: forceClosePosition returns {success:false}, or {success:true, committed:true} if the close had committed (server/services/active-execution-engine.ts:2439-2449) · P: per-position loop catch logs, next position, for the calls at server/services/active-execution-engine.ts:4583 and server/services/active-execution-engine.ts:4706 (server/services/active-execution-engine.ts:4722-4723) · P: _bookOutageHits catch warns and breaks on a connection-class error, else logs and continues (server/services/active-execution-engine.ts:5758-5764, call server/services/active-execution-engine.ts:5714)
-SINK: decision server/services/active-execution-engine.ts:2447 (committedReason chooses the returned result) on the force-close path; the monitor and outage-booking paths are contained (terminates at server/services/active-execution-engine.ts:4723 / server/services/active-execution-engine.ts:5764: dropped)
-R6: log server/services/active-execution-engine.ts:2441; log server/services/active-execution-engine.ts:4723; log server/services/active-execution-engine.ts:5764
+SINK: force-close: committed, contained (terminates at server/services/active-execution-engine.ts:2443: dropped; the false success goes on R4); not committed, decision server/services/active-portfolio-manager.ts:458 (guarded, result.committed) or server/services/active-portfolio-manager.ts:462 (not guarded, !result.success) · outage booking: decision server/services/active-execution-engine.ts:5753 (isDbConnectionClassError: break, or log and take the next hit), then durable server/services/active-execution-engine.ts:5760 (outage copy written at server/services/active-execution-engine.ts:5686; it catches its own write failure, server/services/active-execution-engine.ts:5688-5690) · exit monitor: contained (terminates at server/services/active-execution-engine.ts:4723: dropped) [_closePositionBody landing re-written per Langston 1585512258325455081; CC-A at the pin]
+R6: log server/services/active-execution-engine.ts:2443; log server/services/active-execution-engine.ts:4723; log server/services/active-execution-engine.ts:5754 or server/services/active-execution-engine.ts:5757 [_closePositionBody landing re-written per Langston 1585512258325455081; CC-A at the pin]
 EXCEPTION: E2 server/services/active-execution-engine.ts:6638; E3 server/services/active-execution-engine.ts:5759; E4 server/services/active-execution-engine.ts:2447
 
 ## boundary _evaluateOpenDepthGate @ server/services/active-execution-engine.ts:1172
@@ -31,7 +31,7 @@ EXCEPTION: no
 ## boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639
 items: 27
 LANDS: T → R3 | P: xStock dispatch catch counts _dispatchErrors, logs CRITICAL, returns void (server/asset_classes/xstock_spot/active-dispatch.ts:298-301, reached through server/services/signal-orchestrator.ts:601-607 from server/asset_classes/xstock_spot/active-dispatch.ts:296) | S: evaluateSymbol catch records entry-gate evidence and logs, returns the partial signals array (server/services/signal-orchestrator.ts:3781-3793; buildObservedSizedSignal observes and rethrows at server/services/signal-orchestrator.ts:623-625) | P: pattern-loop catch records evidence, counts patternEvalErrors, logs (server/services/signal-orchestrator.ts:2746-2755) [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave P; CC-A, letter-led re-pass 1585465971458576556]
-SINK: evaluateSymbol path: decision server/services/signal-orchestrator.ts:2459 (validation of the signals already returned) · pattern path: decision server/services/signal-orchestrator.ts:2557 (next pattern symbol's OHLC test) · xStock path: contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301: dropped; the call is void-ed at server/asset_classes/xstock_spot/eval-cycle.ts:1444)
+SINK: evaluateSymbol path: decision server/services/signal-orchestrator.ts:2459 (validation of the signals already returned) · pattern path: contained (terminates at server/services/signal-orchestrator.ts:2761: cycle log count) · xStock path: contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301: dropped; the call is void-ed at server/asset_classes/xstock_spot/eval-cycle.ts:1444) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/services/signal-orchestrator.ts:3790, server/services/signal-orchestrator.ts:2755, server/asset_classes/xstock_spot/active-dispatch.ts:301) + counter (server/services/signal-orchestrator.ts:2754 patternEvalErrors, server/asset_classes/xstock_spot/active-dispatch.ts:300 _dispatchErrors)
 EXCEPTION: E4 server/services/signal-orchestrator.ts:2454
 
@@ -52,7 +52,7 @@ EXCEPTION: E2 server/services/active-execution-engine.ts:4583
 ## boundary computeContext @ server/services/market-context-engine.ts:1243
 items: 27
 LANDS: T → R3 | P: eval-cycle catch counts counters.errors, warns, returns void (server/asset_classes/xstock_spot/eval-cycle.ts:417-420) | P: pattern-loop catch (server/services/signal-orchestrator.ts:2746-2755, call at server/services/signal-orchestrator.ts:2585) | S: evaluateSymbol catch (server/services/signal-orchestrator.ts:3781-3791, call at server/services/signal-orchestrator.ts:2889) | P: vts-runner per-pair catch warns and continues (server/services/vts-runner.ts:6394-6395; calls at :1680 via :6121, and :5875) [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave P; CC-A, letter-led re-pass 1585465971458576556]
-SINK: eval-cycle: contained (terminates at server/asset_classes/xstock_spot/eval-cycle.ts:420: dropped) · pattern loop: decision server/services/signal-orchestrator.ts:2557 (next symbol) · evaluateSymbol: decision server/services/signal-orchestrator.ts:2459 (signals returned) · vts-runner: contained (terminates at server/services/vts-runner.ts:6395: dropped; next pair)
+SINK: eval-cycle: contained (terminates at server/asset_classes/xstock_spot/eval-cycle.ts:420: dropped) · pattern loop: contained (terminates at server/services/signal-orchestrator.ts:2761: cycle log count) · evaluateSymbol: decision server/services/signal-orchestrator.ts:2459 (signals returned) · vts-runner: contained (terminates at server/services/vts-runner.ts:6395: dropped; next pair) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/asset_classes/xstock_spot/eval-cycle.ts:419, server/services/signal-orchestrator.ts:2755, server/services/signal-orchestrator.ts:3790, server/services/vts-runner.ts:6395) + counter (server/asset_classes/xstock_spot/eval-cycle.ts:418, server/services/signal-orchestrator.ts:2754)
 EXCEPTION: no
 
@@ -66,7 +66,7 @@ EXCEPTION: no
 ## boundary evaluateSignalQuality @ server/core/filters/signal_quality_evaluator.ts:399
 items: 7
 LANDS: T → R3 | R: RTB batch refresh catch drops the row (bulkDeletes, droppedError counter) (server/core/rtb/ready_to_buy_service.ts:1408-1420, call at server/core/rtb/ready_to_buy_service.ts:1291) | S: evaluateSymbol catch (server/services/signal-orchestrator.ts:3781-3791, via server/services/signal-orchestrator.ts:1388) | P: pattern-loop catch (server/services/signal-orchestrator.ts:2746-2755) | P: xStock dispatch catch (server/asset_classes/xstock_spot/active-dispatch.ts:298-301) [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave PR; CC-A, letter-led re-pass 1585465971458576556]
-SINK: refresh: decision server/core/rtb/ready_to_buy_service.ts:1429, then durable write server/core/rtb/ready_to_buy_service.ts:1439 · evaluateSymbol: decision server/services/signal-orchestrator.ts:2459 · pattern: decision server/services/signal-orchestrator.ts:2557 · xStock: contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301: dropped)
+SINK: refresh: decision server/core/rtb/ready_to_buy_service.ts:1429, then durable write server/core/rtb/ready_to_buy_service.ts:1439 · evaluateSymbol: decision server/services/signal-orchestrator.ts:2459 · pattern: contained (terminates at server/services/signal-orchestrator.ts:2761: cycle log count) · xStock: contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301: dropped) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/core/rtb/ready_to_buy_service.ts:1412, server/services/signal-orchestrator.ts:3790, server/services/signal-orchestrator.ts:2755, server/asset_classes/xstock_spot/active-dispatch.ts:301) + counter (server/core/rtb/ready_to_buy_service.ts:1418, server/services/signal-orchestrator.ts:2754, server/asset_classes/xstock_spot/active-dispatch.ts:300)
 EXCEPTION: E2 server/core/filters/signal_quality_evaluator.ts:517; E4 server/services/signal-orchestrator.ts:2454
 
@@ -304,7 +304,7 @@ EXCEPTION: no
 ## catch server/services/active-execution-engine.ts:6804
 items: 18
 LANDS: P: logs and continues (server/services/active-execution-engine.ts:6804-6805)
-SINK: contained (terminates at server/services/active-execution-engine.ts:6806: dropped)
+SINK: contained (terminates at server/services/active-execution-engine.ts:6805: dropped) [cite normalised from :6806, the closing brace, per Langston 1585512258325455081]
 R6: log server/services/active-execution-engine.ts:6805
 EXCEPTION: no
 
@@ -325,7 +325,7 @@ EXCEPTION: no
 ## catch server/services/active-execution-engine.ts:7269
 items: 1
 LANDS: P: warns, promotion continues (server/services/active-execution-engine.ts:7269-7270)
-SINK: decision server/services/active-execution-engine.ts:7321 (next pre-claim gate)
+SINK: contained (terminates at server/services/active-execution-engine.ts:7270: dropped) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log server/services/active-execution-engine.ts:7270
 EXCEPTION: no
 
@@ -417,7 +417,8 @@ EXCEPTION: no
 items: 19
 LANDS: P: logs and continues (server/services/active-execution-engine.ts:8936-8937)
 SINK: contained (terminates at server/services/active-execution-engine.ts:8937: dropped)
-R6: log server/services/active-execution-engine.ts:8937 + counter server/services/active-execution-engine.ts:8940 (recordOpenFailed DUP_POSITION, whose reason text says the orphaned record was deleted though the delete failed) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
+R6: log server/services/active-execution-engine.ts:8937 [identical-value reading, Langston 1585512258325455081: the counter at server/services/active-execution-engine.ts:8940 and the attempt row's block_detail (server/services/active-execution-engine.ts:640-642) carry the same text whether or not the delete threw, so neither discriminates the failure; counter struck, row not added]
+R4: FINDING (folded into OBJ-5's findings list) — the recordOpenFailed reason (server/services/active-execution-engine.ts:8940) and the durable block_detail (server/services/active-execution-engine.ts:642) both say the orphaned trade record was deleted, on the one path whose premise is an orphaned record, even when deleteClosedTrade threw; the orphaned record stays
 EXCEPTION: no
 
 ## catch server/services/active-execution-engine.ts:9005
@@ -529,7 +530,7 @@ EXCEPTION: no
 items: 2
 LANDS: R: returns {ok:false, reason read_error} (server/services/rtb-retirement-ask.ts:88-90)
 SINK: refresh path: decision server/core/rtb/rtb-price-retirement.ts:56 (decideRetirement, called at server/core/rtb/ready_to_buy_service.ts:1191) · birth path: decision server/services/signal-orchestrator.ts:401 (a.ok, inside _birthPriced) [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
-R6: counter server/core/rtb/ready_to_buy_service.ts:1193 (_tallyPriceOutcome on the refresh path) + log server/services/rtb-refresh-service.ts:549; nothing at the handler [blind confirmation read 2026-12-24, confirmed at the pin by CC-A]
+R6: counter server/core/rtb/ready_to_buy_service.ts:1193 (_tallyPriceOutcome; its key carries the reason, <class>:unpriced:read_error:<message>, server/core/rtb/rtb-price-retirement.ts:56, server/core/rtb/ready_to_buy_service.ts:1553); nothing at the handler [step (d) re-check per Langston 1585512258325455081, :8803 discriminator: the refresh summary log (server/services/rtb-refresh-service.ts:550, not :549) is struck, because it carries only the askAdmissible count, which drops the same way for any unusable ask; CC-A at the pin]
 EXCEPTION: no
 
 ## catch server/services/signal-orchestrator.ts:1138
@@ -633,7 +634,7 @@ EXCEPTION: no
 ## finally of try server/services/active-execution-engine.ts:6442, then boundary _closePositionBody @ server/services/active-execution-engine.ts:5812
 items: 127
 LANDS: finally evicts the ladder shadow, miss, tally and cold-mark maps and flushes skips, then T → R3 | R: force-close returns failure or committed (server/services/active-execution-engine.ts:2439-2449) · P: per-position catch (server/services/active-execution-engine.ts:4722) · P: outage-booking catch (server/services/active-execution-engine.ts:5758-5764)
-SINK: contained (terminates at server/services/active-execution-engine.ts:6721: in-memory entries evicted); then on the force-close path decision server/services/active-execution-engine.ts:2447
-R6: log server/services/active-execution-engine.ts:2441; log server/services/active-execution-engine.ts:4723; log server/services/active-execution-engine.ts:5764
+SINK: contained (terminates at server/services/active-execution-engine.ts:6721: in-memory entries evicted); then force-close: committed, contained (terminates at server/services/active-execution-engine.ts:2443: dropped; the false success goes on R4); not committed, decision server/services/active-portfolio-manager.ts:458 (guarded, result.committed) or server/services/active-portfolio-manager.ts:462 (not guarded, !result.success) · outage booking: decision server/services/active-execution-engine.ts:5753 (isDbConnectionClassError: break, or log and take the next hit), then durable server/services/active-execution-engine.ts:5760 (outage copy written at server/services/active-execution-engine.ts:5686; it catches its own write failure, server/services/active-execution-engine.ts:5688-5690) · exit monitor: contained (terminates at server/services/active-execution-engine.ts:4723: dropped) [_closePositionBody landing re-written per Langston 1585512258325455081; CC-A at the pin]
+R6: log server/services/active-execution-engine.ts:2443; log server/services/active-execution-engine.ts:4723; log server/services/active-execution-engine.ts:5754 or server/services/active-execution-engine.ts:5757 [_closePositionBody landing re-written per Langston 1585512258325455081; CC-A at the pin]
 EXCEPTION: E2 server/services/active-execution-engine.ts:6638; E3 server/services/active-execution-engine.ts:5759; E4 server/services/active-execution-engine.ts:2447
 

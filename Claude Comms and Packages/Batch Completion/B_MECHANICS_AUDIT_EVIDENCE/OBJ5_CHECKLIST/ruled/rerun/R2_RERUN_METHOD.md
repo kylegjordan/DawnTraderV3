@@ -152,6 +152,7 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
     - (1) aee:9046 is a split-brain: both rows exist, no rollback, and `{opened:false, TRADE_INSERT_ERROR}` is returned (aee:9173). Trace what the caller does with `opened:false` (can it double-open?) before the others.
     - (2) the aee:9509 import counter.
     - (3) `_recordPriceSkip`.
+    - (4) aee:8936 false evidence text (FINDING, Langston `1585512258325455081`, rule 24 outcome (1), narrow): when `deleteClosedTrade` throws on the lost-race path, the counter reason (aee:8940) and the durable `block_detail` (aee:640-642) still say the orphaned trade record was deleted. The record stays. The defect is in the evidence the path emits, not in its control flow. Disposition: fold into the work in hand (OBJ-5 findings); no batch, no plan row.
     - Separately, the `registerOpenVtsTrade` docblock (vts-runner.ts:5252-5253) says the caller "aborts", but the active dispatch at eval-cycle.ts:1444 fires regardless, by design (:1442-1443). That is a doc correction, not a defect.
   - **Y draw: CLEARED** (seed 202612246, letter Y). It waits only on his answer to the diff method question (1585498630545088513), so that a confirmation pass, if he asks for one, cannot be steered by the drawn ids.
 - **Langston 1585501549549977603 (03:37Z), the diff-method ruling, read at ee72829f9.**
@@ -250,3 +251,43 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
   - The reader is neither re-run reader nor today's Y reader. Any error on an answer written after this ruling fires "another method" (`1585465971458576556` cond. 4).
   - Until it scores clean, first sink and R6 publish as unconfirmed beyond the hand-read rows. Letters are untouched.
 - `repass_B_rules.md` (the brief every fill read under) is now in the tree beside this file.
+- **The correction pass under `1585512258325455081`, as run (CC-A, 2026-12-24, at the pin `8c8b46bf6`).** Both scripts are in `repass_tools/` and run from the parent commit `3cef89659`: `python -I repass_tools/cps_pass.py . [--apply]`, then `python -I repass_tools/inv_pass.py . [--apply]`. Each asserts the old text of every cell before it writes, so a second run on the corrected tree refuses rather than double-writing.
+  - **(a)+(b) the `_closePositionBody` landing (`cps_pass.py`): 230 cells rewritten whole.**
+    - R2: 155 per-item cells. R1: 73 per-item cells. Plus 2 R6 rows.
+    - The arms, as now written:
+      - force-close: "committed, contained (terminates at aee:2443: dropped; the false success goes on R4); not committed, decision apm:458 (guarded, result.committed) or apm:462 (not guarded, !result.success)".
+      - outage: "decision aee:5753 (isDbConnectionClassError: break, or log and take the next hit), then durable aee:5760 (outage copy written at aee:5686; it catches its own write failure, aee:5688-5690)".
+      - exit loop: "contained (terminates at aee:4723: dropped)".
+    - R6 "log aee:2441; log aee:4723; log aee:5764" became "log aee:2443; log aee:4723; log aee:5754 or aee:5757". At the pin, aee:2441 is the catch line and aee:5763-5765 is a doc comment.
+    - Per cite, inside SINK cells, before → after: decision aee:2447 174 → 0 · "durable 5686 (outage copy written" 83 → 0 · aee:3440 66 → 0 · aee:4744 4 → 0 · "at :456" 1 → 0 · aee:5764 4 → 0 · log 2441 2 → 0 · "durable 5760 (the still-held" 68 → 0 · apm:458 65 → 187 · apm:462 62 → 200 · aee:5753 4 → 216.
+    - Stragglers: 0 asserted. The one surviving "active-portfolio-manager.ts:456" is the R4 range apm:456-462.
+    - R1 corrections in the same pass: rows :6 and :558 (exit loop → contained at aee:4723), and apm:456 → :458. The outage arm aee:5707/5680 → aee:5753 in the R1 cells.
+  - **(c) the inverse Class-Q sweep (`inv_pass.py`): 205 edits.**
+    - Handler rows now contained, because the catch only logs and the continuation is the success path's:
+      - R1: aee:3730 (→ 3731), aee:6781 (→ 6782), aee:6804 (→ 6805), aee:6871 (→ 6872), so:2525 (→ 2526), so:2746 (→ so:2761, the cycle log count).
+      - Both columns: aee:7269 (AMR gate error, promotion continues → aee:7270). The skipped gate goes on R4.
+    - The so:2557 "pattern path / loop / pattern:" arm, in 3 boundary rows of both handler tables (buildSizedSignalForStrategy, computeContext, evaluateSignalQuality), plus 27 R2 per-item cells.
+    - The "if none were pushed" continuation under catch so:3781 and boundary buildSizedSignalForStrategy, 164 R2 per-item cells. The returned `[]` is the same value as the no-signal success. So the "if none" arm is now the established zero-iteration form: "contained (terminates at so:2457: the loop runs zero times; 0 added to the in-memory stats so:2767)".
+      - 137 + 20 cells keep the earlier-pushed arm (decision so:2459) and get the contained arm for "if none".
+      - The 7 cells that said nothing was pushed before the call are now the contained form alone.
+    - Afterwards, SINK cells holding so:2557, aee:7321, aee:1715, so:2811 or aee:6955 in a Class-Q arm: 0.
+    - Checked and left alone, because a value leaves the catch:
+      - scanner.ts:776: the fallback value stays in the slot, decision 849.
+      - daily-loss-budget.ts:331: the latch rollback, decision 306.
+    - **Put to Langston, not changed:** the TEC background-refresh catch (trailing-exit-controller.ts:317-327). It raises `tecRefreshFailCount`, and only status and diagnostic objects read that (604, 1399, 1522, 1543, 1555). Decision 354 reads `lastSuccessAt`, which the catch never writes. My read is contained, with the counter on R6. I have not applied that.
+  - **Y13 R6 (aee:8936), the identical-value reading.**
+    - R6 is now the :8937 log alone. The counter at :8940 is struck, and no row is added.
+    - Reason: the counter text and the attempt row's `block_detail` (aee:640-642) are the same whether or not the delete threw, so neither one tells you the failure happened.
+    - The false "deleted" text is on the row's R4 line, and it is on the findings list as lead (4).
+  - **Cite normalisations:**
+    - Y16 is aee:6782; the corpus carried that already.
+    - Y19 :6806 → :6805; aee:6806 is the closing brace.
+  - **(d) the 45-row corrections re-checked with the :8803 discriminator.** Nine more rows carry R6 corrections from the confirmation read: aee:6831, aee:7336, aee:7599, aee:9135, rtb-retirement-ask.ts:88, trade-safety.ts:333, acquireRefreshedInputs, signal_quality_evaluator.ts:240, _recordPriceSkip.
+    - Eight pass: each named entry differs, in presence or content, when the failure occurs.
+    - **One entry struck.** rtb-retirement-ask.ts:88: the refresh summary log (rtb-refresh-service.ts:550, cited as :549) carries only the `askAdmissible` count. Any unusable ask lowers that count the same way.
+    - The counter stays, because its key carries the reason (`<class>:unpriced:read_error:<message>`, rtb-price-retirement.ts:56 → ready_to_buy_service.ts:1553).
+  - **The full check after both passes:** R2 P1-P8 0 mismatches (P7 7 and P8 2 accepted, unchanged). R1 P1-P5 0 mismatches (P3 6 accepted, unchanged). The letters are untouched.
+  - **(e) the K draw, made as registered after the rewrite.** From OBJ5_CHECKLIST: `python -I obj5_draw.py . 202612248 10 <in> <key> --letter K`, R2 section kept (K11-K20).
+    - Reader input: `R2_KDRAW_READER_INPUT.md`. The original fill lines, held back: `R2_KDRAW_ORIGINAL_FILL.md`.
+    - The corrected column for scoring: `R2_KDRAW_COLUMN_KEY.md`, built by `python -I repass_tools/col_draw.py . R2_KDRAW_READER_INPUT.md K <out>` (col_y.py, generalised).
+    - Next: one fresh reader, who is neither re-run reader nor the Y reader, scored on letter, first sink and R6.

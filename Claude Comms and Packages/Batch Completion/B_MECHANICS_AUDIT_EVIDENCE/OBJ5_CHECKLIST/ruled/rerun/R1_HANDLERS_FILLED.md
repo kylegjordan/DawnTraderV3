@@ -3,7 +3,7 @@
 ## boundary _closePositionBody @ server/services/active-execution-engine.ts:5812
 items: 102
 LANDS: T → R3 | R: forceClosePosition's catch returns the typed {success:false, error} when no close reason was committed (server/services/active-execution-engine.ts:2447-2449) | P: the same catch, when committedReason is set, returns the same {success:true, committed:true, closeReason} as the try's committed arm (server/services/active-execution-engine.ts:2447-2448, try arm server/services/active-execution-engine.ts:2436-2437) | P: per-position catch in checkOpenPositions logs and the loop continues, for the maker rest-fill and exit calls (server/services/active-execution-engine.ts:4722-4723) | P: _bookOutageHits catch keeps the hit held; it breaks on a DB-connection-class error, otherwise logs (server/services/active-execution-engine.ts:5752-5758) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: forceClosePosition path: decision server/services/active-portfolio-manager.ts:462 (result.success test; the committed arm reads result.committed at :456) · exit-loop path: decision server/services/active-execution-engine.ts:3440 (next position's outageHits gate), or server/services/active-execution-engine.ts:4744 (residual test) when it was the last position · outage-booking path: decision server/services/active-execution-engine.ts:5753 (error class), then durable write server/services/active-execution-engine.ts:5760 (_writeOutagePositionsFile)
+SINK: forceClosePosition path: committed, contained (terminates at server/services/active-execution-engine.ts:2443: dropped; the false success goes on R4); not committed, decision server/services/active-portfolio-manager.ts:458 (guarded, result.committed) or server/services/active-portfolio-manager.ts:462 (not guarded, !result.success) · exit-loop path: contained (terminates at server/services/active-execution-engine.ts:4723: dropped) · outage-booking path: decision server/services/active-execution-engine.ts:5753 (isDbConnectionClassError: break, or log and take the next hit), then durable server/services/active-execution-engine.ts:5760 (outage copy written at server/services/active-execution-engine.ts:5686; it catches its own write failure, server/services/active-execution-engine.ts:5688-5690) [_closePositionBody landing re-written per Langston 1585512258325455081; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:2443, server/services/active-execution-engine.ts:4723, server/services/active-execution-engine.ts:5754, server/services/active-execution-engine.ts:5757); counter none added by the handlers
 EXCEPTION: E2 server/services/active-execution-engine.ts:6627 · E2 server/services/active-execution-engine.ts:6638 · E2 server/services/active-execution-engine.ts:6810 (durable writes, then later awaited calls such as server/services/active-execution-engine.ts:6655 and server/services/active-execution-engine.ts:6837) · E3 server/services/active-execution-engine.ts:5753 · E4 server/services/active-execution-engine.ts:2441 (the first sink differs by which caller receives the throw)
 R4 out-of-function: forceClosePosition's {success:false} is consumed in server/services/active-portfolio-manager.ts:456-462; a throw after a durable close write leaves later steps (slot-count read, delete, logs) undone while the trade row is already closed (server/services/active-execution-engine.ts:6638, server/services/active-execution-engine.ts:6810)
@@ -21,7 +21,7 @@ Cannot see: nothing further found by grep for another caller of _evaluateOpenDep
 ## boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639
 items: 23
 LANDS: T → R3 | P: xStock dispatch catch counts _dispatchErrors, logs CRITICAL, returns void (server/asset_classes/xstock_spot/active-dispatch.ts:298-301, reached through server/services/signal-orchestrator.ts:601-607 from server/asset_classes/xstock_spot/active-dispatch.ts:296) | S: evaluateSymbol catch records entry-gate evidence and logs, returns the partial signals array (server/services/signal-orchestrator.ts:3781-3793; buildObservedSizedSignal observes and rethrows at server/services/signal-orchestrator.ts:623-625) | P: pattern-loop catch records evidence, counts patternEvalErrors, logs (server/services/signal-orchestrator.ts:2746-2755) [CC-A: S, not the reader's P: a throw after some strategies have pushed returns a partial list that no non-throwing arm returns; Langston draw 3, re-affirmed in 1585465971458576556] [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: evaluateSymbol path: decision server/services/signal-orchestrator.ts:2459 (validation of the signals already returned) · pattern path: decision server/services/signal-orchestrator.ts:2557 (next pattern symbol's OHLC test) · xStock path: contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301: dropped; the call is void-ed at server/asset_classes/xstock_spot/eval-cycle.ts:1444)
+SINK: evaluateSymbol path: decision server/services/signal-orchestrator.ts:2459 (validation of the signals already returned) · pattern path: contained (terminates at server/services/signal-orchestrator.ts:2761: cycle log count) · xStock path: contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301: dropped; the call is void-ed at server/asset_classes/xstock_spot/eval-cycle.ts:1444) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/services/signal-orchestrator.ts:3790, server/services/signal-orchestrator.ts:2755, server/asset_classes/xstock_spot/active-dispatch.ts:301) + counter (server/services/signal-orchestrator.ts:2754 patternEvalErrors, server/asset_classes/xstock_spot/active-dispatch.ts:300 _dispatchErrors)
 EXCEPTION: E2 server/services/signal-orchestrator.ts:1793 (queueSQESignal is issued before later steps that can throw) · E4 server/services/signal-orchestrator.ts:3781 (first sink differs by caller: server/services/signal-orchestrator.ts:2459, server/services/signal-orchestrator.ts:2557, server/asset_classes/xstock_spot/active-dispatch.ts:301)
 R4 out-of-function: partial evaluateSymbol return skips the closing NetEV pre-filter at server/services/signal-orchestrator.ts:3767-3778 for signals already pushed; _dispatchErrors is read by getXstockActiveDispatchStats in server/asset_classes/xstock_spot/active-dispatch.ts
@@ -30,7 +30,7 @@ Cannot see: which of the 23 items can actually reject at run time
 ## boundary checkExitConditions @ server/services/active-execution-engine.ts:4966
 items: 13
 LANDS: T → R3 | P: the per-position catch in checkOpenPositions logs and the loop goes on to the next position (server/services/active-execution-engine.ts:4722-4723) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: decision server/services/active-execution-engine.ts:3440 (next position's outageHits gate), or server/services/active-execution-engine.ts:4744 (residual test) when it was the last position
+SINK: contained (terminates at server/services/active-execution-engine.ts:4723: dropped) [_closePositionBody landing re-written per Langston 1585512258325455081; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:4723)
 EXCEPTION: E2 server/services/active-execution-engine.ts:5330 · E2 server/services/active-execution-engine.ts:5444 (updateActiveOpenPosition durable writes before later awaited calls)
 R4 out-of-function: the exit-evaluation partition counters tested at server/services/active-execution-engine.ts:4743-4746 can be left unbalanced by a throw inside the evaluation
@@ -57,7 +57,7 @@ Cannot see: getQueueFailureStats readers were not found in production code by gr
 ## boundary computeContext @ server/services/market-context-engine.ts:1243
 items: 1
 LANDS: T → R3 | P: eval-cycle catch counts counters.errors, warns, returns void (server/asset_classes/xstock_spot/eval-cycle.ts:417-420) | P: pattern-loop catch (server/services/signal-orchestrator.ts:2746-2755, call at server/services/signal-orchestrator.ts:2585) | S: evaluateSymbol catch (server/services/signal-orchestrator.ts:3781-3791, call at server/services/signal-orchestrator.ts:2889) | P: vts-runner per-pair catch warns and continues (server/services/vts-runner.ts:6394-6395; calls at :1680 via :6121, and :5875) [CC-A: S, not the reader's P: a throw after some strategies have pushed returns a partial list that no non-throwing arm returns; Langston draw 3, re-affirmed in 1585465971458576556] [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: eval-cycle: contained (terminates at server/asset_classes/xstock_spot/eval-cycle.ts:420: dropped) · pattern loop: decision server/services/signal-orchestrator.ts:2557 (next symbol) · evaluateSymbol: decision server/services/signal-orchestrator.ts:2459 (signals returned) · vts-runner: contained (terminates at server/services/vts-runner.ts:6395: dropped; next pair)
+SINK: eval-cycle: contained (terminates at server/asset_classes/xstock_spot/eval-cycle.ts:420: dropped) · pattern loop: contained (terminates at server/services/signal-orchestrator.ts:2761: cycle log count) · evaluateSymbol: decision server/services/signal-orchestrator.ts:2459 (signals returned) · vts-runner: contained (terminates at server/services/vts-runner.ts:6395: dropped; next pair) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/asset_classes/xstock_spot/eval-cycle.ts:419, server/services/signal-orchestrator.ts:2755, server/services/signal-orchestrator.ts:3790, server/services/vts-runner.ts:6395) + counter (server/asset_classes/xstock_spot/eval-cycle.ts:418, server/services/signal-orchestrator.ts:2754)
 EXCEPTION: E4 server/services/signal-orchestrator.ts:2889 (first sink differs by caller)
 R4 out-of-function: counters.errors is copied to the scanner diagnostics at server/asset_classes/xstock_spot/scanner.ts:972
@@ -75,7 +75,7 @@ Cannot see: readers of getDailyLossEvalStats outside production code
 ## boundary evaluateSignalQuality @ server/core/filters/signal_quality_evaluator.ts:399
 items: 2
 LANDS: T → R3 | R: RTB batch refresh catch drops the row (bulkDeletes, droppedError counter) (server/core/rtb/ready_to_buy_service.ts:1408-1420, call at server/core/rtb/ready_to_buy_service.ts:1291) | S: evaluateSymbol catch (server/services/signal-orchestrator.ts:3781-3791, via server/services/signal-orchestrator.ts:1388) | P: pattern-loop catch (server/services/signal-orchestrator.ts:2746-2755) | P: xStock dispatch catch (server/asset_classes/xstock_spot/active-dispatch.ts:298-301) [CC-A: S, not the reader's P: a throw after some strategies have pushed returns a partial list that no non-throwing arm returns; Langston draw 3, re-affirmed in 1585465971458576556] [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: refresh: decision server/core/rtb/ready_to_buy_service.ts:1429, then durable write server/core/rtb/ready_to_buy_service.ts:1439 · evaluateSymbol: decision server/services/signal-orchestrator.ts:2459 · pattern: decision server/services/signal-orchestrator.ts:2557 · xStock: contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301: dropped)
+SINK: refresh: decision server/core/rtb/ready_to_buy_service.ts:1429, then durable write server/core/rtb/ready_to_buy_service.ts:1439 · evaluateSymbol: decision server/services/signal-orchestrator.ts:2459 · pattern: contained (terminates at server/services/signal-orchestrator.ts:2761: cycle log count) · xStock: contained (terminates at server/asset_classes/xstock_spot/active-dispatch.ts:301: dropped) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/core/rtb/ready_to_buy_service.ts:1412, server/services/signal-orchestrator.ts:3790, server/services/signal-orchestrator.ts:2755, server/asset_classes/xstock_spot/active-dispatch.ts:301) + counter (server/core/rtb/ready_to_buy_service.ts:1418, server/services/signal-orchestrator.ts:2754, server/asset_classes/xstock_spot/active-dispatch.ts:300)
 EXCEPTION: E4 server/core/rtb/ready_to_buy_service.ts:1408 (first sink differs by caller)
 R4 out-of-function: SignalQualityEvaluator.evaluationCount at server/core/filters/signal_quality_evaluator.ts:897 is not incremented
@@ -197,7 +197,7 @@ Cannot see: nothing
 ## catch server/services/active-execution-engine.ts:3730
 items: 2
 LANDS: P: the hollow-book alert is not raised; logs and carries on to record the yield event (server/services/active-execution-engine.ts:3730-3733)
-SINK: durable server/services/active-execution-engine.ts:1715 (position metadata, when not in outage)
+SINK: contained (terminates at server/services/active-execution-engine.ts:3731: dropped) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:3731)
 EXCEPTION: no
 
@@ -213,7 +213,7 @@ Cannot see: nothing
 ## catch server/services/active-execution-engine.ts:4722
 items: 16
 LANDS: P: logs and the loop continues with the next position (server/services/active-execution-engine.ts:4722-4723) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: decision server/services/active-execution-engine.ts:3440 (next position), or server/services/active-execution-engine.ts:4744 when it was the last position
+SINK: contained (terminates at server/services/active-execution-engine.ts:4723: dropped) [_closePositionBody landing re-written per Langston 1585512258325455081; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:4723)
 EXCEPTION: E2 server/services/active-execution-engine.ts:5330 (durable writes from checkExitConditions and the close can precede the throwing call)
 R4 out-of-function: the exit-evaluation partition test at server/services/active-execution-engine.ts:4743-4746 can flag the unbalanced counts
@@ -231,14 +231,14 @@ Cannot see: nothing
 ## catch server/services/active-execution-engine.ts:6781
 items: 3
 LANDS: P: the outcome-feedback update is skipped, the store keeps its prior value; logs and the close continues (server/services/active-execution-engine.ts:6781-6786)
-SINK: durable server/services/active-execution-engine.ts:6810 (position delete, next write on the continuing close)
+SINK: contained (terminates at server/services/active-execution-engine.ts:6782: dropped) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:6782)
 EXCEPTION: no
 
 ## catch server/services/active-execution-engine.ts:6804
 items: 1
 LANDS: P: trailing state is left in memory; logs and the close continues (server/services/active-execution-engine.ts:6804-6806)
-SINK: durable server/services/active-execution-engine.ts:6810
+SINK: contained (terminates at server/services/active-execution-engine.ts:6805: dropped) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:6805)
 EXCEPTION: no
 
@@ -254,7 +254,7 @@ Cannot see: nothing
 ## catch server/services/active-execution-engine.ts:6871
 items: 1
 LANDS: P: the diagnostic close record is missing; logs and continues (server/services/active-execution-engine.ts:6871-6873)
-SINK: durable server/services/active-execution-engine.ts:6955
+SINK: contained (terminates at server/services/active-execution-engine.ts:6872: dropped) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:6872)
 EXCEPTION: no
 
@@ -279,7 +279,7 @@ Cannot see: nothing
 ## catch server/services/active-execution-engine.ts:7269
 items: 2
 LANDS: P: warns and promotion continues without the AMR re-check (server/services/active-execution-engine.ts:7269-7270) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: decision server/services/active-execution-engine.ts:7321 (stop-loss required check, the next gate)
+SINK: contained (terminates at server/services/active-execution-engine.ts:7270: dropped) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:7270)
 EXCEPTION: no
 R4 out-of-function: none found: no deferred count is bumped
@@ -492,7 +492,7 @@ Cannot see: whether the scanOutcome label is read by anything besides the eviden
 ## catch server/services/signal-orchestrator.ts:2525
 items: 18
 LANDS: P: logs and the loop goes to the next symbol (server/services/signal-orchestrator.ts:2525-2527) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: decision server/services/signal-orchestrator.ts:2811 (next symbol's first test inside evaluateSymbol, called at server/services/signal-orchestrator.ts:2445)
+SINK: contained (terminates at server/services/signal-orchestrator.ts:2526: dropped) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/services/signal-orchestrator.ts:2526)
 EXCEPTION: E2 server/services/signal-orchestrator.ts:1793 · E2 server/services/signal-orchestrator.ts:2518 (signals queued or forwarded before later calls)
 R4 out-of-function: symbolsEvaluated and signalsGenerated (server/services/signal-orchestrator.ts:2449-2455) are skipped when the throw is in evaluateSymbol, and reach this.stats at server/services/signal-orchestrator.ts:2764
@@ -501,7 +501,7 @@ Cannot see: which of the 18 items run after a signal was already forwarded
 ## catch server/services/signal-orchestrator.ts:2746
 items: 4
 LANDS: P: records entry-gate evidence, counts patternEvalErrors and logs, then next symbol (server/services/signal-orchestrator.ts:2746-2755) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: decision server/services/signal-orchestrator.ts:2557 (next symbol's OHLC test)
+SINK: contained (terminates at server/services/signal-orchestrator.ts:2761: cycle log count) [inverse Class-Q sweep per Langston 1585512258325455081: the catch only logs, the continuation is the success path; CC-A at the pin]
 R6: log (server/services/signal-orchestrator.ts:2755) + counter (server/services/signal-orchestrator.ts:2754)
 EXCEPTION: E2 server/services/signal-orchestrator.ts:1793 · E2 server/services/signal-orchestrator.ts:2734 (hybridConfluenceBuffer is written before later calls)
 R4 out-of-function: patternEvalErrors is printed in the pool summary at server/services/signal-orchestrator.ts:2761
@@ -555,7 +555,7 @@ Cannot see: only one caller found by grep
 ## finally of try server/services/active-execution-engine.ts:6442, then boundary _closePositionBody @ server/services/active-execution-engine.ts:5812
 items: 24
 LANDS: finally evicts _ladderShadow and the refusal tallies (when not guarded or committed), then T → R3 | R: forceClosePosition returns {success:false, error} (server/services/active-execution-engine.ts:2447-2449) | P: its committed arm (server/services/active-execution-engine.ts:2447-2448) | P: per-position catch (server/services/active-execution-engine.ts:4722-4723) | P: _bookOutageHits catch (server/services/active-execution-engine.ts:5752-5758) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: forceClosePosition: decision server/services/active-portfolio-manager.ts:462 · exit loop: decision server/services/active-execution-engine.ts:3440, or server/services/active-execution-engine.ts:4744 · outage booking: decision server/services/active-execution-engine.ts:5753, then durable write server/services/active-execution-engine.ts:5760
+SINK: forceClosePosition: committed, contained (terminates at server/services/active-execution-engine.ts:2443: dropped; the false success goes on R4); not committed, decision server/services/active-portfolio-manager.ts:458 (guarded, result.committed) or server/services/active-portfolio-manager.ts:462 (not guarded, !result.success) · exit loop: contained (terminates at server/services/active-execution-engine.ts:4723: dropped) · outage booking: decision server/services/active-execution-engine.ts:5753 (isDbConnectionClassError: break, or log and take the next hit), then durable server/services/active-execution-engine.ts:5760 (outage copy written at server/services/active-execution-engine.ts:5686; it catches its own write failure, server/services/active-execution-engine.ts:5688-5690) [_closePositionBody landing re-written per Langston 1585512258325455081; CC-A at the pin]
 R6: log (server/services/active-execution-engine.ts:2443, server/services/active-execution-engine.ts:4723, server/services/active-execution-engine.ts:5754, server/services/active-execution-engine.ts:5757; near-miss flush at server/services/active-execution-engine.ts:6712)
 EXCEPTION: E2 server/services/active-execution-engine.ts:6627 · E2 server/services/active-execution-engine.ts:6638 · E3 server/services/active-execution-engine.ts:5753 · E4 server/services/active-execution-engine.ts:2441
 R4 out-of-function: a guarded close that did not commit keeps its accumulators (server/services/active-execution-engine.ts:6703, server/services/active-execution-engine.ts:6709)
