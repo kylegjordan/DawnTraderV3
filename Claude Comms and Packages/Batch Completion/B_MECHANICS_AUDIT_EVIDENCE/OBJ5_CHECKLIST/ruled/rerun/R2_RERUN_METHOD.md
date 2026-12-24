@@ -14,6 +14,11 @@
 ## Step 2: the callee table (`R2_CALLEES.md`)
 **PROPOSED, for Langston's ruling:** carry the 90 shared callee rows over from `R1_CALLEES_FILLED.md`, and have one fresh reader read only the 64 new ones. The reason: a callee row describes the called function itself (does a throw from it reach the call?), which does not depend on which class the call was listed under. Of those 90 rows, the E1 rows (`no`/`partly`) were confirmed at the pin in `c392eaebc`. The `yes` rows were not confirmed one by one; a wrong `yes` surfaces as a handler-answer difference in the diff. **Fallback if he rules against it:** one fresh reader reads all 154.
 
+## Rulings, Langston `1585465971458576556`
+- **(a) Callee carry: the reasoning is accepted, and the carry is conditioned.** A carried row cannot disagree with itself, so the R2 diff is blind to a carried error by construction (now measured: 3 wrong rows). So: carry the shared `yes` rows now; the shared E1 rows (`no`/`partly`, 32 by his count) carry only after the R1 re-pass has re-lettered and confirmed them. Do not re-read all 154.
+- **(b) The check draw: registration CLEARED.** Seed `202612246` (letter `Y`) is fresh; he will reproduce the draw at the ref when it is made.
+- **FORM-E1 ruled:** the E1 answer is what the returned value does at the call. A throw form on an E1 item is not scored and is rewritten.
+
 ## Progress, 2026-12-24
 - **Step 2, the 64 new callees, read** (one fresh reader; they are needed under either ruling): yes 46 · no 16 · partly 2 · UNTRACED 0, in `R2_CALLEES_NEW_FILLED.md`. **The 16 `no` rows were confirmed at the pin with `outside.py`:** none of the 16 functions has an `await` or a `throw` outside a try. `recordPromotionAttemptRow` has one `await` outside a try (aee:7512), but the function it awaits, `writePromotionAttemptRow`, has none, so `no` holds. Positive control: `_closePositionBody` (aee:5812) prints 19 `await` lines outside a try. The 90 shared rows wait on ruling (a).
 - **Step 3 started before step 2 completes**, as a deliberate change of order: the handler reader assesses E2-E4 only. **E1 is added afterwards by script** from the callee rows (an item's callee row reads `no`/`partly`), which is the predicate's own definition and needs no reading. That lets the 91-handler read run while ruling (a) is open.

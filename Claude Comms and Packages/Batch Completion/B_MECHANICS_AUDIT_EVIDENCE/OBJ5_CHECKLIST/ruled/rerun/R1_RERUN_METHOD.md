@@ -53,3 +53,22 @@ The §3.2 sample on this re-run is drawn over **items**, not over handlers or ca
 - **Which letter test:** every letter in this re-run is scored under the P/S/R letter test (Langston `1585447378729701519`, 2026-12-24 00:01Z). `R1_DIFF.md` now cites that id and date.
 
 All reads at the pin, one helper at a time.
+
+## The letter-led re-pass and the widen (approved by Langston `1585465971458576556`; registered 2026-12-24, BEFORE the re-pass starts)
+**Why:** the Z check found 2 errors (Z01, Z07). Both come from one root: the R1 handler table and per-item reads were done before the 00:01Z letter test, and only the answers that differed were re-checked.
+
+**What is re-passed** (listed by `r1_repass.py`, read-only; output `R1_REPASS_INVENTORY.md`):
+- **A:** 18 callee rows reading `no` or `partly` that carry an `R` or `S` letter (13 `no`, 5 `partly`; 107 items). `partly` rows also get their throw arms re-checked: the Z02 callee's throw arms (pair lookup, decimal formatting) are synchronous code whose reach is in doubt.
+- **B:** 49 of 66 handler rows whose LANDS names any landing lettered `R` or `S`, secondary landings included (625 items joined).
+- **C:** 386 of 530 per-item answers naming an `R` or `S` landing.
+- **D:** 12 FORM-E1 items, where the callee is `no`/`partly` and the corrected answer is in throw form. These are rewritten with the E1 answer: what the returned value does at the call.
+- **Also folded in:** the two BOUNDARY units as ruled (aee:6831 `P`, `contained` at aj19b-lifecycle-diagnostic.ts:242 when disabled, the default, otherwise at :255/:265, R6 counter + log, with the surviving `active_open_positions` row on the out-of-function line; active-dispatch:278 `P`, R6 log only, the gap in both exported counters named). Also the Q1 evidence lines, which go into R6 wherever the re-pass re-derives it.
+- **Positive controls, all present in the inventory:** Langston's 3 wrong callee rows (fill-safety, close-fill-contract and depth-gate config); Z01 (C, plus handler rows so:2746 and active-dispatch:298 in B); Z07 (handler `_closePositionBody` in B); Z02 (D).
+
+**Method, under the four conditions:** fresh readers, one at a time, letter-LED: each listed answer gets its letters re-read under the test, and SINK and R6 are re-derived in the same pass. Each changed letter is confirmed at the code by CC-A before any file changes. The row is then re-written whole in its `_FILLED` file, tagged `[re-pass, Langston 1585465971458576556]`; the old text stays in git. A changed handler or callee row carries to every item that takes its answer.
+
+**The widen, registered now (§3.2 re-pointed):**
+- Command: `python -I obj5_draw.py . 202612247 10 <in> <key> --widen 202612245 10 R1 --letter U`, keeping the R1 section. It re-creates the Z draw, removes Z01-Z10, and draws 10 new R1 items. Seed `202612247` and prefix `U` are unused anywhere under OBJ5_CHECKLIST (grep, 2026-12-24).
+- **Drawn after the re-pass is confirmed**, so the drawn ids cannot steer the re-pass. Read by a fresh reader who is neither re-run reader nor any re-pass reader.
+- **Scored on letters, agreements included,** against the re-passed column, U01-U10 together with Z01-Z10 (20 items).
+- **Consequence:** any error on an answer written after 00:01Z fires "another method". The claim stays bounded until the widen lands.
