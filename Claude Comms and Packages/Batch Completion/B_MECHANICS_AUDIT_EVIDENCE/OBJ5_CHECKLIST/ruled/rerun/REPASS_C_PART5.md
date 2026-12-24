@@ -1,4 +1,4 @@
-# R1 re-pass C/D · part 5 of 5 · 18 items (Langston 1585465971458576556)
+# R1 re-pass C/D · part 5 of 5 · 20 items (Langston 1585465971458576556)
 
 ## finally of try server/services/active-execution-engine.ts:6442, then boundary _closePositionBody @ server/services/active-execution-engine.ts:5812
 ### C06 C10.9#2 server/services/active-execution-engine.ts:6682 · item 17
@@ -54,4 +54,12 @@ call: server/services/active-execution-engine.ts:6626 · callee server/services/
 LANDS: ___ · SINK: ___ · R6: ___
 ### C08 X4.11#6 server/services/active-execution-engine.ts:6628 · item 19
 call: server/services/active-execution-engine.ts:6627 · callee server/services/active-execution-engine.ts storage.closePaperXstockTrade: yes: transaction with no catch, plus explicit throws (server/storage.ts:3600, :3638-3639)
+LANDS: ___ · SINK: ___ · R6: ___
+
+## catch server/services/active-execution-engine.ts:7088
+### C04 C6.2#1 server/services/active-execution-engine.ts:7270 · item 2
+call: server/services/active-execution-engine.ts:7085 · callee server/services/active-execution-engine.ts buildSettingsFromGuardrails: partly: yes for the guardrails read (awaited unwrapped), the no-row throw and any error other than MoneyHeldUnavailable, which is rethrown (server/services/guardrail-settings.ts:261, server/services/guardrail-settings.ts:263, server/services/guardrail-settings.ts:274) / no for MoneyHeldUnavailable: caught, logged, and the builder returns its settings with portfolioValue null, letter P (the path goes on; readers of the field refuse on null) (server/services/guardrail-settings.ts:271-277)
+LANDS: ___ · SINK: ___ · R6: ___
+### C04 C6.5#2 server/services/active-execution-engine.ts:7402 · item 2
+call: server/services/active-execution-engine.ts:7085 · callee server/services/active-execution-engine.ts buildSettingsFromGuardrails: partly: yes for the guardrails read (awaited unwrapped), the no-row throw and any error other than MoneyHeldUnavailable, which is rethrown (server/services/guardrail-settings.ts:261, server/services/guardrail-settings.ts:263, server/services/guardrail-settings.ts:274) / no for MoneyHeldUnavailable: caught, logged, and the builder returns its settings with portfolioValue null, letter P (the path goes on; readers of the field refuse on null) (server/services/guardrail-settings.ts:271-277)
 LANDS: ___ · SINK: ___ · R6: ___

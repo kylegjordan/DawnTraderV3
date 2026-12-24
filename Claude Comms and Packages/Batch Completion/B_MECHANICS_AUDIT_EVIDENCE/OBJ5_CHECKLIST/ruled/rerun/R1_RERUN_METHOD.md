@@ -100,3 +100,9 @@ All reads at the pin, one helper at a time.
   - **One reader answer folded the confirmed R arm of `refreshTECConfigForClass` (primeTECConfig records `ready:false` and throws) into T.** Restored, with a note.
   - After the corrections, both parts check at 0 mismatches.
   - These three are E1 shared rows, so R2 carries the corrected text.
+- **C part 3 (100 items) done.** Fresh reader, 0 UNTRACED. The check found 12 mismatches:
+  - **One was a callee row I had carried as `yes`.** `buildSettingsFromGuardrails` also contains MoneyHeldUnavailable: it logs, and the builder returns its settings with `portfolioValue` null and goes on, so P (guardrail-settings.ts:271-277). Rewritten whole as `partly`, tagged.
+    - **Knock-on:** the two handler-joined items calling it at active-execution-engine.ts:7085 (C6.2#1 item 2, C6.5#2 item 2) had no per-item answer for the contained arm. They are added to part 5 (now 20 items; keys tagged `partly-knock-on`).
+  - **Eleven were accepted at the pin as finer than the handler row, not contradicting it:**
+    - Six `_closePositionBody` answers letter the caller arm `R:` where the row writes `R (`. Same arms.
+    - Five `storage.createClosedTrade` items at :8682 answer R only. The call precedes `_openedTradeId = trade.id` (active-execution-engine.ts:9092), so the post-open P arm of the :9161 catch cannot be reached from it.

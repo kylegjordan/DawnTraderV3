@@ -114,7 +114,7 @@ REACHES THE CALL: yes: the promise is orderPlacer.openOrder (server/services/act
 
 ## server/services/active-execution-engine.ts buildSettingsFromGuardrails
 items: 3
-REACHES THE CALL: yes: guardrails read unwrapped, throws on no row, and rethrows non-MoneyHeldUnavailable errors (server/services/guardrail-settings.ts:261, :263, :274)
+REACHES THE CALL: partly: yes for the guardrails read (awaited unwrapped), the no-row throw and any error other than MoneyHeldUnavailable, which is rethrown (server/services/guardrail-settings.ts:261, server/services/guardrail-settings.ts:263, server/services/guardrail-settings.ts:274) / no for MoneyHeldUnavailable: caught, logged, and the builder returns its settings with portfolioValue null, letter P (the path goes on; readers of the field refuse on null) (server/services/guardrail-settings.ts:271-277) [re-pass C correction: a fresh reader (part 3) found the contained arm; confirmed at the pin by CC-A]
 
 ## server/services/active-execution-engine.ts checkGuardrailRisk
 items: 14
