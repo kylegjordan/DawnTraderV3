@@ -84,6 +84,33 @@ def leaves(loc):
     return bool(LEAVES.search(stmt))
 
 
+# Langston 1585619608734535711 FINDING-3: leaves() is lexical over the raw line, so a control word inside a string or
+# template literal ("addAlert failed for ..."), a ternary assignment, a `?? 0` default or an arrow's `&&` all passed
+# route (a). A gate is a statement that tests and diverts, so route (a) also requires a real control keyword once the
+# literals are stripped. leaves() itself is unchanged (unlisted() and condition 4 still use it). Honest bound: STRIP_LIT
+# is lexical too (a nested ${} holding a backtick, or a regex literal holding a quote, can fool it).
+GATE_KW = re.compile(r'\b(if|else|return|continue|break|throw|catch|case|default|while|for|switch)\b')
+STRIP_LIT = re.compile(r'`(?:\\.|[^`\\])*`|\'(?:\\.|[^\'\\])*\'|"(?:\\.|[^"\\])*"')
+
+
+def gates(loc):
+    """True if the pin's statement at loc can divert control AND carries a control keyword outside its literals."""
+    return leaves(loc) and bool(GATE_KW.search(STRIP_LIT.sub(' ', stmt_at(loc))))
+
+
+def guard_ok(loc, member=''):
+    """A SHAPE-EXITS member's guard line (amendment 1, read at the pin - Langston 1585619608734535711 FINDING-2): it
+    resolves to exactly one pin file, names a code line in it, and that statement can divert or default once its
+    literals are stripped (a test, an exit, `?`, `?.`, `??`, `&&` or `||` - a member's own guard is often a `??` default,
+    so the gate keyword test is NOT applied here). A member whose name says it THROWS may instead cite the awaited
+    call that rejects (an await on the stripped statement - a bare call is not enough: a log call inside the catch
+    would pass): its guard is the rejection, not a test on that line."""
+    st = STRIP_LIT.sub(' ', stmt_at(loc))
+    if not st.strip():
+        return False
+    return bool(LEAVES.search(st)) or (bool(re.search(r'\bthrow', member)) and bool(re.search(r'\bawait\b', st)))
+
+
 def source(loc):
     """The pin's source lines for a file name (None if it does not resolve to exactly one pin file)."""
     f = loc.rsplit(':', 1)[0]
@@ -143,11 +170,13 @@ def r6_in_branch(r6, exit_loc, cut_loc):
         gated = False
         if g:
             # Langston 1585613261221404683 FINDING-1: position alone passed a gate moved onto a comment or a declaration.
-            # A bare :NNN resolves through the exit's own file (so the fail-closed resolution applies to it too), and
-            # the cited line must be able to divert control (leaves(), the condition-4 test).
+            # A bare :NNN is read in the exit's own file, which branch_span has already resolved. A cited file that does
+            # not resolve fails closed here (source() returns None), but source() records nothing, so it raises no
+            # UNRESOLVED line (corrected per Langston 1585619608734535711). The cited line must also be a real gate:
+            # gates() (FINDING-3), which requires a control keyword outside string and template literals.
             gl = g.group(0) if not g.group(0).startswith(':') else exit_loc.rsplit(':', 1)[0] + g.group(0)
             gf = source(gl)[0]
-            gated = gf is not None and gf == f and int(gl.rsplit(':', 1)[1]) <= hi and (not PIN or leaves(gl))
+            gated = gf is not None and gf == f and int(gl.rsplit(':', 1)[1]) <= hi and (not PIN or gates(gl))
         con = tag.get('contract', '')
         if gran and uniq:
             return 'routed'
@@ -341,6 +370,17 @@ def shape_exits(card, name, exits, reads, errs):
             errs.append(f'{name}: SHAPE-EXITS member {ent[:50]!r} states no guard line (amendment 1)')
             continue
         members[mm.group(1).strip()] = mm.group(2)
+        if PIN:
+            gl = LOC_OR_COLON.search(mm.group(2)).group(0)
+            card_file = name.split(' ')[2].rsplit(':', 1)[0]
+            gf_short = gl.rsplit(':', 1)[0]
+            # a bare :NNN, or a short name that is the card's own file, is read in the card's own file; any other short
+            # name must resolve to exactly one pin file (a short name can match a copy elsewhere, e.g. under docs/)
+            if not gf_short or card_file == gf_short or card_file.endswith('/' + gf_short):
+                gl = card_file + ':' + gl.rsplit(':', 1)[1]
+            if not guard_ok(gl, mm.group(1)):
+                errs.append(f'{name}: SHAPE-EXITS member {mm.group(1).strip()!r} cites {gl}, which is not a guard line '
+                            f'at the pin (no single file, no code line, or nothing that diverts or defaults)')
     if set(members) != named:
         errs.append(f'{name}: SHAPE-EXITS union {sorted(named)} != members {sorted(members)}')
     if total.strip() != 'yes':
