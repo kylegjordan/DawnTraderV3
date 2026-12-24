@@ -30,8 +30,8 @@ MUTANTS = [
      "            if False:", "3 rewrite"),
     ("M5 partial last line captured", CI, "ci_codex_capture.py", '        lines = raw.split(b"\\n")[:-1]',
      '        lines = raw.split(b"\\n")', "2 byte-exact"),
-    ("M6 readable copy not redacted", CI, "ci_codex_capture.py", "        fh.write(readable(unit, redact))",
-     "        fh.write(readable(unit, lambda s: s))", "4 readable"),
+    ("M6 readable copy not redacted", CI, "ci_codex_capture.py", "    text = readable(unit, redact)",
+     "    text = readable(unit, lambda s: s)", "4 readable"),
     ("M7 copies and manifests need not pair", CI, "ci_codex_capture.py",
      '        raise CaptureRefused("%s: copies and manifests do not pair one-to-one" % role)', "        pass",
      "5 restore"),
@@ -60,6 +60,11 @@ MUTANTS = [
     ("M15 bytes counts every unit seen, not bytes appended", CI, "ci_codex_capture.py",
      '            rec["bytes"] += len(data) - len(have)', '            rec["bytes"] += len(data)',
      "10 crash: append bytes"),
+    ("M16 the manifest is committed before the readable copy again (C-3)", CI, "ci_codex_capture.py",
+     "    text = readable(unit, redact)",
+     '    os.replace(tmp, os.path.join(rdir, sid + ".manifest.json")); shutil.copyfile(os.path.join(rdir, sid + '
+     '".manifest.json"), tmp); text = readable(unit, redact)',
+     "10b crash: positive control, the manifest was committed before the readable copy"),
 ]
 
 
