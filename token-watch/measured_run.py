@@ -34,7 +34,7 @@ import subprocess
 import sys
 import time
 
-SAMPLE_S = 0.5            # the replay's cadence (p10_measured_replay.py), so the two maxima are comparable
+SAMPLE_S = 0.5            # the cadence of the 12-24 measured replay (tool retired, archived 20261224), so maxima compare
 TERM_GRACE_S = 60.0       # < the unit's TimeoutStopSec=90s, leaving time to reap and write
 KEEP_RECEIPTS = 336       # 14 days of hourly runs
 FOUR_TERMS = ("anon", "slab_unreclaimable", "kernel_stack", "pagetables")
