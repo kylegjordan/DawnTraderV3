@@ -956,6 +956,23 @@
    "batch": "R-OPENING-RANGE-DEJABREW-EDGE",
    "ci": null,
    "target": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p7_controls_20261214/p7_controls.py"
+  },
+  {
+   "id": 60,
+   "harness": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p7_controls_20261214/mutate_p7_main.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 18,
+   "forms": [
+    {
+     "find": 1
+    }
+   ],
+   "declared": 24,
+   "introduced": "this commit",
+   "batch": "R-OPENING-RANGE-DEJABREW-EDGE",
+   "ci": null,
+   "target": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p7_controls_20261214/p7_main.py"
   }
  ],
  "not_harnesses": [

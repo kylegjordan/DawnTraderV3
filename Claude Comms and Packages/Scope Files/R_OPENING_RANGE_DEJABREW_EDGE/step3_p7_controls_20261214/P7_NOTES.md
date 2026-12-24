@@ -506,3 +506,46 @@ the staged run script (`ic19c_p6bnb_run.sh`, sha256 `846455a9…`, identical to 
 hash-checked `in/` measure determinism, not correctness; and "no database" means no database import at that blob, not
 no database access (a dynamic import is outside it). Langston confirms the run itself only once the blob is reachable
 from the graded ref (until then it is RULED ON REPORTED FACT on his side).
+
+## 12. `p7_main.py` — the staging `main()` as built (Dec 24, offline, synthetic data only; nothing run on staging)
+
+Built to Langston's ruling `1585564755135832106` on §11. Where each condition lives, by function name:
+
+- **(i) the residual gate inside `fill`, three conditions.** `make_fill` calls `lookup` FIRST and censuses
+  `fill:<status>` for every leg; only a covered leg reaches the gate, which ANDs in (`fill:resid_gate`, plus a
+  per-(snap, sym) suppressed-leg count). The excluded set is computed by `exclusions()` and printed with value and kind
+  **before** `build_group` runs; it is in the receipt as `resid_exclusions`. A product with no `resid` row refuses in
+  `population_checks` (exit 4, "no residual row"), never a `.get` default and never folded into `fill:resid_gate`.
+- **(ii) the bar-pass control, as amended.** `bar_pass` re-reads `mod.a.bars` with P6b's parse and exchange check over
+  the 989 keys plus every frozen discovery key (the widened set). `bar_control` refuses (exit 4) on any of: the
+  foreign-exchange census differing from `mod.foreign_exchange`; rows outside the 989 differing from `mod.skipped`
+  (reproduced, not assumed); 989 duplicates/conflicts differing from `mod.dupes`/`mod.conflicts`; the 989 key SET
+  differing from `list(mod.bars)` restricted to `need_bars` (the defaultdict is read with `.get`, never indexed, so the
+  read creates no key); any 989 key's bars differing; any DIFFERING duplicate minute on a widened key. An identical
+  duplicate there passes and is counted (`dupes_wide`).
+- **(iii) MEASURED deferred.** `--instant measured` is accepted by the parser only to be refused at parse (exit 2,
+  the ruling's text), before any output directory exists, so no receipt can be produced for that arm.
+- **§11 (a):** `run_p6b` re-raises every non-zero `SystemExit` code unchanged (3 stays 3, no receipt); on 0 it refuses
+  (exit 4) if `MISMATCH` is non-empty or the fresh `p6b_trades.csv` does not hash to the expected sha; a `main()` that
+  returns without exiting refuses. The blob is checked before import and printed beside the trades sha. `lookup` and
+  `walk19a` are read from the one module instance after its `main()` returned; `B._P` is set to that instance and
+  asserted, so the builders cannot load a second copy.
+- **§11 (e):** the receipt carries the blob, the trades sha, the arm, the population (days, longs, status counts), the
+  bar control, the exclusions and suppressed legs, the fill census, `calls: 1`, MemAvailable at start and maxRSS, the
+  import-set check (exit 5 if any of socket, ssl, subprocess, urllib.request, http.client or a database driver was
+  imported; reach stated as "no such module imported, not no database access"), and the grade.
+
+**Tests (`test_p7_main.py`, PASS, 0 failures):** a stand-in pricing module that loads the real `p6b_price.py` for its
+constants, `open_utc` and `walk19a`, and refuses `lookup`/`walk19a` on an instance whose `main()` never ran. Fixture: four
+xStock perp products x 40 mornings (one control-only product that never breaks), a row dated 2026-12-03 and an
+`unverified-legacy` row that §0 must drop, an unlisted symbol, a crypto day and two foreign-exchange rows. Covers the
+happy path (outside-989 count > 0 reproduced, 43 keys, 160 days / 42 longs), five parse refusals, the four p6b exit
+paths and a wrong blob, six bar-control refusals plus the identical-duplicate positive control, the missing residual,
+the gate (named before the walk, suppressed legs counted, covered count equal to the ungated run: the gate never runs
+ahead of the lookup), the class residual on the -10 s arm, the population check, the import set, and the fill unit.
+
+**Mutants (`mutate_p7_main.py`, manifest row 60):** 24, one per condition above. The one equivalent mutant is named in
+its docstring (dropping the key-SET compare alone: every set difference is also a per-key difference).
+
+**Still not wired (unchanged from §11 (f)):** the P7a quotes. With today's merged file every no-event leg is
+`outside_extraction` by construction, so a staging run now would only re-prove the rule side. No staging slot is asked.
