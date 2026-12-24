@@ -108,7 +108,18 @@ def guard_ok(loc, member=''):
     st = STRIP_LIT.sub(' ', stmt_at(loc))
     if not st.strip():
         return False
-    return bool(LEAVES.search(st)) or (bool(re.search(r'\bthrow', member)) and bool(re.search(r'\bawait\b', st)))
+    if LEAVES.search(st):
+        return True
+    if not (re.search(r'\bthrow', member) and re.search(r'\bawait\b', st)):
+        return False
+    # Langston 1585639065028399186 R1 closure: an await inside a catch body (a notify or log of the error) is not the
+    # rejecting call, so the throw clause FAILS when the nearest enclosing opener above the cited line is a catch.
+    span = branch_span(loc)
+    if span is None:
+        return False
+    f, opener, _ = span
+    _, src = source(loc)
+    return not re.search(r'\bcatch\s*\(', src[opener - 1]) if 0 < opener <= len(src) else False
 
 
 def source(loc):
@@ -333,6 +344,39 @@ def unlisted(card, name):
 SHAPE_CELL = re.compile(r'^(E\d+)\s*\(([^)]*)\)\s*\[([^\]]*)\](?:\s*\{([^}]*)\})?$')
 
 
+CARRIES = []
+
+
+def carry(card, name, member, loc, field, errs):
+    """Langston 1585639065028399186 R2: a member no line distinguishes is written `carry <loc> <field>` (the field may
+    be a slash list of the names it takes). (1) loc resolves to exactly one pin file and its statement names a field
+    token; (2) FAILS if any gates()-passing line cited on the card's own PATH names a field token - the carry claims
+    nothing on this path examines the field; (3) every carry is enumerated in the output."""
+    card_file = name.split(' ')[2].rsplit(':', 1)[0]
+    f_short = loc.rsplit(':', 1)[0]
+    if card_file == f_short or card_file.endswith('/' + f_short):
+        loc = card_file + ':' + loc.rsplit(':', 1)[1]
+    toks = [t for t in field.split('/') if t]
+    word = lambda t, st: re.search(r'(?<![\w$])' + re.escape(t) + r'(?![\w$])', st)
+    st = stmt_at(loc)
+    if source(loc)[1] is None or not st.strip() or not any(word(t, STRIP_LIT.sub(' ', st)) for t in toks):
+        errs.append(f'{name}: SHAPE-EXITS carry {member!r} cites {loc}, which does not resolve to one pin file or does '
+                    f'not name {field} (R2 condition 1)')
+    path = ' '.join(l[len('PATH: '):] for l in card if l.startswith('PATH: '))
+    cur, plocs = card_file, []
+    for m in LOC_OR_COLON.finditer(path):
+        x = m.group(0)
+        if x.startswith(':'):
+            x = cur + x
+        else:
+            cur = x.rsplit(':', 1)[0]
+        plocs.append(x)
+    hits = [x for x in dict.fromkeys(plocs) if gates(x) and any(word(t, STRIP_LIT.sub(' ', stmt_at(x))) for t in toks)]
+    if hits:
+        errs.append(f'{name}: SHAPE-EXITS carry {member!r} ({field}) but the PATH gates on it at {hits} (R2 condition 2)')
+    CARRIES.append((name, member, loc, field, [], len(set(plocs)), len(hits)))
+
+
 def shape_exits(card, name, exits, reads, errs):
     """Condition 1 (Langston 1585597293019529228; form approved 1585602804150575227 with three amendments).
     SHAPE-EXITS: E<k> (F<n>[,F<m>]) [member · condition; member · condition] | ... · members: <name> (<loc> <guard>), ...
@@ -351,7 +395,7 @@ def shape_exits(card, name, exits, reads, errs):
     cells_txt, rest = parts
     mem_txt, total = rest.rsplit(' · total: ', 1)
     ids = {e for e, _, _, _ in exits}
-    cells, named = [], set()
+    cells, named, cell_members = [], set(), []
     for c in [x.strip() for x in cells_txt.split(' | ')]:
         m = SHAPE_CELL.match(c)
         if not m:
@@ -360,16 +404,23 @@ def shape_exits(card, name, exits, reads, errs):
         e, forks, body, sig = m.groups()
         if e not in ids:
             errs.append(f'{name}: SHAPE-EXITS cell names {e}, which is not in the exit table (UNLISTED)')
-        for ent in [x.strip() for x in body.split(';') if x.strip()]:
-            named.add(ent.split(' · ', 1)[0].strip())
+        bm = {ent.split(' · ', 1)[0].strip() for ent in [x.strip() for x in body.split(';') if x.strip()]}
+        named |= bm
+        cell_members.append((e, bm))
         cells.append((e, [f.strip() for f in forks.split(',') if f.strip()]))
-    members = {}
+    members, carried = {}, set()
     for ent in [x.strip() for x in re.split(r',\s*(?![^()]*\))', mem_txt) if x.strip()]:
         mm = re.match(r'^(.*?)\s*\((.*)\)$', ent)
         if not mm or not LOC_OR_COLON.search(mm.group(2)):
             errs.append(f'{name}: SHAPE-EXITS member {ent[:50]!r} states no guard line (amendment 1)')
             continue
         members[mm.group(1).strip()] = mm.group(2)
+        cm = re.match(r'^carry\s+(\S+:\d+)\s+(\S+)', mm.group(2))
+        if cm:
+            carried.add(mm.group(1).strip())
+            if PIN:
+                carry(card, name, mm.group(1).strip(), cm.group(1), cm.group(2), errs)
+            continue
         if PIN:
             gl = LOC_OR_COLON.search(mm.group(2)).group(0)
             card_file = name.split(' ')[2].rsplit(':', 1)[0]
@@ -381,6 +432,11 @@ def shape_exits(card, name, exits, reads, errs):
             if not guard_ok(gl, mm.group(1)):
                 errs.append(f'{name}: SHAPE-EXITS member {mm.group(1).strip()!r} cites {gl}, which is not a guard line '
                             f'at the pin (no single file, no code line, or nothing that diverts or defaults)')
+    for e, body_members in cell_members:
+        if body_members and body_members <= carried:
+            for c in CARRIES:
+                if c[0] == name and c[1] in body_members:
+                    c[4].append(e)
     if set(members) != named:
         errs.append(f'{name}: SHAPE-EXITS union {sorted(named)} != members {sorted(members)}')
     if total.strip() != 'yes':
@@ -545,6 +601,10 @@ def main():
         print('WARN', w)
     for k in sorted(NOTES):
         print(f'NOTE condition 3: {NOTES[k]} exit verdicts passed by route {k!r} (not by the span)')
+    for c in CARRIES:
+        allc = f' · all-carry cell {",".join(c[4])}: condition 2 is the whole evidence' if c[4] else ''
+        print(f'CARRY {c[0]} · {c[1]} · {c[2]} · {c[3]} · PATH gates checked over {c[5]} locs, {c[6]} name it{allc}')
+    print(f'NOTE carries: {len(CARRIES)} (R2: enumerated above)')
     print(f'cards {ncards} · exits {nexits} · failures {len(errs)}')
     sys.exit(1 if errs else 0)
 
