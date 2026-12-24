@@ -978,14 +978,42 @@ def slice_counters():
             **{k: int(stat[k]) for k in STAT_KEYS}}
 
 
+FOUR_TERM = ("anon", "slab_unreclaimable", "kernel_stack", "pagetables")   # R3's sampled peak (P2b-2, :413)
+
+
+def _hi(cur, v):
+    """A running maximum over readings that may be absent: None until the first int, never 0 for 'not read'
+    (Langston 1585657228038504462: `or 0` under a max publishes an absent figure as a measured zero)."""
+    if type(v) is not int:
+        return cur
+    return v if cur is None else max(cur, v)
+
+
 def read_marks(path):
-    marks, last, peak, refused, samples = [], None, 0, None, 0
+    """The runner's startup.jsonl, read to its end or its torn last row. Every figure is a MAXIMUM over the rows that
+    carry it, or None when no row did (absent is never zero):
+      peak_bytes          cgroup memory.peak, any row
+      rss_max_kib         ru_maxrss_kib, MARK rows only: the runner writes it there and nowhere else
+                          (measure_followup_memory.py mark(); replay_followup_startup.py requires it on every mark).
+                          It replaces `last_rss_kib`, which read the LAST row - a sample or end row that never carries
+                          the key, so it was None by construction, worst of all in the killed arm (Langston, P10).
+      anon_max_bytes      memory.stat anon, any row
+      four_term_max_bytes anon + slab_unreclaimable + kernel_stack + pagetables, on rows carrying all four
+    Recorded, not graded here: this replay's verdict stays grade()'s; R3's legs are graded by the install's grader."""
+    marks, last, refused, samples = [], None, None, 0
+    peak = rss = anon = four = None
     try:
         with open(path, encoding="utf-8") as fh:
             for line in fh:
                 row = json.loads(line)
                 last = row
-                peak = max(peak, row.get("memory_peak") or 0)
+                peak = _hi(peak, row.get("memory_peak"))
+                st = row.get("stat") if isinstance(row.get("stat"), dict) else {}
+                anon = _hi(anon, st.get("anon"))
+                if all(type(st.get(k)) is int for k in FOUR_TERM):
+                    four = _hi(four, sum(st[k] for k in FOUR_TERM))
+                if row.get("kind") == "mark":
+                    rss = _hi(rss, row.get("ru_maxrss_kib"))
                 if row.get("kind") == "sample":
                     samples += 1
                 if row.get("kind") == "mark" and row.get("stage") != "refused":
@@ -997,7 +1025,7 @@ def read_marks(path):
     except ValueError:
         pass   # a row torn by the kill ends the read; what came before it stands
     return {"marks": marks, "refused": refused, "samples": samples, "last_kind": last and last.get("kind"), "last_events": last and last.get("events"),
-            "last_rss_kib": last and last.get("ru_maxrss_kib"), "peak_bytes": peak}
+            "rss_max_kib": rss, "peak_bytes": peak, "anon_max_bytes": anon, "four_term_max_bytes": four}
 
 
 def grade(arm, oom_kill, marks, returncode, a_verdict, faults, swap=(), live=()):

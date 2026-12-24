@@ -516,6 +516,29 @@ r = m.read_marks(jl("refused.jsonl", [rows[0], {"kind": "mark", "stage": "refuse
 check("read_marks: a refused mark is not a stage", r["marks"] == ["s0"] and r["refused"] == "MemoryError", r)
 r = m.read_marks(rm_dir / "absent.jsonl")
 check("read_marks: a missing file grades nothing", r == {"rows": 0} and m.grade("c", 0, r, 0, "PASS", []).startswith("UNGRADED"), r)
+# P10 receipt fix (Langston 1585657228038504462): the high-water is the MAX over mark rows, never the last row - the
+# killed arm's last row is a sample, which carries no ru_maxrss_kib - and an absent figure is None, never 0
+st = lambda a, s, k, p: {"anon": a, "slab_unreclaimable": s, "kernel_stack": k, "pagetables": p, "file": 999}
+killed = [{"kind": "start"}, {"kind": "mark", "stage": "s0", "ru_maxrss_kib": 5000, "stat": st(10, 1, 1, 1)},
+          {"kind": "mark", "stage": "s1", "ru_maxrss_kib": 9000, "stat": st(30, 2, 1, 1)},
+          {"kind": "sample", "memory_peak": 700, "stat": st(80, 3, 2, 1)}]
+r = m.read_marks(jl("killed.jsonl", killed, tail='{"kind": "sample", "me'))
+check("read_marks: a killed arm (last row a sample, then torn) keeps the mark-row rss high-water",
+      r["rss_max_kib"] == 9000 and r["last_kind"] == "sample", r)
+check("read_marks: anon and the four-term are maxima over every row carrying them (file is not a term)",
+      r["anon_max_bytes"] == 80 and r["four_term_max_bytes"] == 86 and r["peak_bytes"] == 700, r)
+check("read_marks: a sample row's ru_maxrss_kib is not read (the key belongs to marks)",
+      m.read_marks(jl("samprss.jsonl", [{"kind": "sample", "ru_maxrss_kib": 77}]))["rss_max_kib"] is None)
+r = m.read_marks(jl("bare.jsonl", [{"kind": "mark", "stage": "s0"}, {"kind": "sample"}]))
+check("read_marks: no cgroup, no stat, no rss -> every figure None, never a measured 0",
+      r["peak_bytes"] is None and r["rss_max_kib"] is None and r["anon_max_bytes"] is None
+      and r["four_term_max_bytes"] is None, r)
+r = m.read_marks(jl("partial.jsonl", [{"kind": "sample", "stat": {"anon": 50, "slab_unreclaimable": 1}}]))
+check("read_marks: a row missing a four-term key gives anon but no four-term", r["anon_max_bytes"] == 50
+      and r["four_term_max_bytes"] is None, r)
+check("read_marks: a zero reading is a measured zero, not absent",
+      m.read_marks(jl("zero.jsonl", [{"kind": "mark", "stage": "s0", "memory_peak": 0}]))["peak_bytes"] == 0)
+check("read_marks: no last_rss_kib key survives (its readers would read the wrong row)", "last_rss_kib" not in r, r)
 
 # 13. live_running()
 states = {"token-watch-followup.service": "activating", "token-watch-summary.service": "inactive"}
