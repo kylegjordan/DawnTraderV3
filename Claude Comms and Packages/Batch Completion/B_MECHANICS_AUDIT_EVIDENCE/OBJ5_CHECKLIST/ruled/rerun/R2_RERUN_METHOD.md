@@ -76,3 +76,8 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
   - The Q3-aware check gives 0 mismatches; the raw file gives 157.
   - The reader's other differences: SINK at the next symbol's OHLC guard for so:3147, and SINK at so:3347 for the contained arm at so:3333. Both are per-item first-sink readings and are kept.
 - **Part 1, re-applied under Q3:** its 7 `evaluateSymbol` answers now carry a named P arm in place of the generic note. Still 0 mismatches.
+- **The readers' rules file gained the per-item arm rule from Q3** before part 3 was read. It is general, with no named site.
+- **Part 3 (124 items):** fresh reader, 0 UNTRACED items. Raw output: `REPASS_R2_PART3_RAW.md`. Written: `R2_PERITEM_P3_FILLED.md`.
+  - `q3_arms.py` found nothing to change. The reader's so:588 items already carry the empty-list P arm beside S.
+  - The check gave 4 mismatches, all on `finalizeAfterOpen`-type E1 items under the aee:7431 catch. The reader added a P sub-arm for an inner helper's retry catch (rtb:2191), which leaves the returned outcome unchanged. FORM-E1 letters the returned value, so the answer is R alone; the sub-arm is kept as a CC-A note. After that, 0 mismatches.
+  - Two SINK paths are UNTRACED past a point: cost-model.ts:132, and market-indicators.ts:382 in the friction substitute path, on 2 items. This is the `getFrictionForAssetClass` boundary partial already listed as owed. It is carried to the diff as UNTRACED, never as an answer.
