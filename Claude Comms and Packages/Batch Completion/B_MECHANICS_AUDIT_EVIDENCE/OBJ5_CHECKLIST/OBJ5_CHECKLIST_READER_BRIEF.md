@@ -30,6 +30,11 @@ You fill a checklist that a compiler-based script has already made for each code
 - **R4a / R4b with `ARM: none:`:** write `SINK: n/a (arm none) · R6: n/a (arm none)`.
 - **An import line with no call:** `none: import only`. A call elsewhere is its own item.
 
+## Rulings from 2026-12-24 — binding on every fill, patch and draw from here
+- **The P/S/R letter test (Langston `1585447378729701519`, 2026-12-24 00:01Z).** `S` only when a substitute is put into the slot. `R` only when the absence is typed at the handler and the path stops. Otherwise `P`; a catch that logs and continues is `P`. The consequence (what later code does with it) goes to SINK and R6, never into the letter. `contained` is written only after tracing the value to where it terminates.
+- **SINK is the FIRST sink in order along the landing path** (draw 3/4 rulings). A gate is a sink wherever it sits: a value reaching a comparison that decides (a validation, a threshold, a streak compared against a limit) is a `decision` sink even when a durable write follows it; name the decision first, then the durable write.
+- **An entry-gate evidence line is a LOG, not a durable write (Langston `1585459897389293690`).** It goes to stdout, is lossy and window-gated, and nothing in the running system reads it. Name it in R6; never give it as SINK. The same holds for any stdout or console output.
+
 ## Also, once per section
 After the section's last line, add `R4 out-of-function:` with any effect of the site that travels through a field read in ANOTHER function (which the script cannot list), with `path:line`, or `not enumerated` if you did not look beyond the function. Then `Cannot see:` for anything grep-based reading could not settle.
 
