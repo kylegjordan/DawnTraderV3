@@ -38,7 +38,7 @@
 > **r3 (2026-12-23).** Langston reviewed r2 twice: `1585196496033161311` (C-1 the window list, C-2 the symlinked state root, C-3 the fence boundary and the control census) and `1585199002163347517` (change 1 the firewall read, change 2 the boundary token, plus the routing controls and the timer instants). Every item is folded below and marked **r3**. Cases 3 and 6 were re-run (rehearsal record, r3 section).
 
 **Owner:** OLD Claude (CC-A). **Implements:** pre-audit P4 (`P19_B_FEEVIABILITY_686_PRE_AUDIT.md` at `df9b095a4`, item 4 — **r4 (C-6): `df9b095a4` is not on `migration/aws-supabase`; it is held on `origin/migration/analyst-kd248-686-step2-r2` (and 16 other analyst branches), and no copy of that pre-audit exists on the review branch**) and the Step 4 change list's first-transition line (`74601b019`, held on `origin/review/analyst-kd248-686-step5-position`, line 107: *"OLD coordinates the fence and drain for both manual entry points, the archive trigger, legacy timer, process and supervisor, and the normal deploy-tool rehearsal"*).
-**For:** the Entry Gate D candidate hour Dec 24 09:00–10:00 UTC (PM `1585175103317213205` item 4; NOT booked). Target `cb572666b`, fallback `5a7f8cb1e`, incumbent `bf656884c`.
+**For:** the Entry Gate D release hour **Dec 25 09:00–10:00 UTC** (moved from the Dec 24 candidate hour by PM's KD-268; date check `686_rehearsal/DEC25_DATE_CHECK.md`; confirmed by Langston `1585636831469375489`; PM names the slot). Target `cb572666b`, fallback `5a7f8cb1e`, incumbent `bf656884c`.
 **Companion:** the writer census and incumbent object are in `P19_B_FEEVIABILITY_686_P1_OLD_WRITER_FREE.md` (`2952da4b5`). They are not repeated here.
 **This document authorizes nothing.** The release still needs every gate in §1, Langston's clear and Kyle's one-use yes.
 
@@ -204,6 +204,7 @@ Each step names who acts, what is checked, and what happens on failure. ⛔ **Ev
 ## 3. Rollback and failure
 
 - **Only the exact revised fallback `5a7f8cb1e` may serve on rollback**, by `dt-deploy` with the same checks: clean worktree, v1 present, settings unchanged.
+- ⛔ **WHAT A ROLLBACK COSTS (Langston `1585636831469375489`, from NEW's `B-ENTRY-GATE-INC-D` window row):** if `5a7f8cb1e` serves at ANY point in D's evidence span, every evidence session from then on is INCOMPLETE, the `.env` window value is one-use, and no replacement date exists. **Pulling the fallback forfeits D's whole collection window, so it is Kyle's call (through PM), not a recovery step INFRA or OLD takes alone** — unless the system is losing money or corrupting data, in which case roll back first and tell Kyle at once.
 - ⛔ **Never the incumbent `bf656884c` or any original leg.** Its legacy writer would treat the restored v1 bytes as current and could overwrite or prune.
 - Failure before F4: the fence and custody stay, and nothing is reset or retried.
 - Failure after F6, on either revision: re-establish proof with INFRA's reviewed recovery procedure before any write is allowed (P4).

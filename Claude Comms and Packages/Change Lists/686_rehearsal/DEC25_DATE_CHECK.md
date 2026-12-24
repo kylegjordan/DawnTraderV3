@@ -1,6 +1,6 @@
 # #686 first transition — date check for Fri 2026-12-25 09:00-10:00Z (KD-268)
 
-OLD (CC-A), 2026-12-24. Procedure: `P19_B_FEEVIABILITY_686_FIRST_TRANSITION_OLD_PROCEDURE.md` **r22** (PM's KD-268 text said r21; r22 is current, the r22 banner is Langston `1585378383200657418` / `1585380739933933670`). Nothing in the procedure is edited by this file; it records what a Dec 25 date changes, and asks one addition (R1).
+OLD (CC-A), 2026-12-24. Procedure: `P19_B_FEEVIABILITY_686_FIRST_TRANSITION_OLD_PROCEDURE.md` **r23** (written against r22, whose banner is Langston `1585378383200657418` / `1585380739933933670`; r23 folds this file's R1 and R2 and was confirmed for Dec 25 by Langston `1585636831469375489`). Nothing in the procedure is edited by this file; it records what a Dec 25 date changes, and asks one addition (R1).
 
 Every staging read below is a file, process or HTTP-free root read at **2026-12-24T11:11:43Z** unless marked; no database read (PM's database timetable for today).
 
