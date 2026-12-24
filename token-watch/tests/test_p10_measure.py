@@ -241,6 +241,20 @@ check("A45 C-2: cursor 12-15T13, first run 12-24 15:05Z: 218 unread, 5 catch-up 
 _p = gr.predict_catchup("2026-12-15T13", datetime(2026, 12, 25, 11, 5, tzinfo=timezone.utc))
 check("A46 C-2: a first run at 12-25 11:05Z needs 6 catch-up runs, 5 of them paging, the 7th normal",
       _p["catchup_runs"] == 6 and _p["paging_runs"] == 5 and _p["first_normal_run"] == 7, _p)
+_p = gr.predict_catchup("2026-12-15T13", datetime(2026, 12, 25, 11, 5, tzinfo=timezone.utc), period_hours=2)
+check("A46b a two-hour cadence: 6 catch-up runs, all 6 paging, steady at run 7 -- and NO normal run ever "
+      "(steady buckets_behind is 1), while run 1's exact figures do not move",
+      _p["catchup_runs"] == 6 and _p["paging_runs"] == 6 and _p["first_steady_run"] == 7
+      and _p["first_normal_run"] is None and _p["runs"][-1]["buckets_behind"] == 1
+      and _p["run1_exact"] == {"unread": 238, "read": 48, "buckets_behind": 237, "buckets_skipped_too_old": 190}, _p)
+check("A46c run 1's buckets_behind is follow_up's own formula: read - 1 + skipped-too-old",
+      _p["run1_exact"]["buckets_behind"] == _p["run1_exact"]["read"] - 1 + _p["run1_exact"]["buckets_skipped_too_old"])
+for _bad in (0, -1, 1.5, True):
+    try:
+        gr.predict_catchup("2026-12-15T13", datetime(2026, 12, 25, 11, 5, tzinfo=timezone.utc), period_hours=_bad)
+        check("A46d a cadence of %r refuses" % (_bad,), False)
+    except ValueError:
+        check("A46d a cadence of %r refuses" % (_bad,), True)
 _p = gr.predict_catchup("2026-12-25T10", datetime(2026, 12, 25, 11, 5, tzinfo=timezone.utc))
 check("A47 C-2 control: a current cursor predicts no catch-up and run 1 normal",
       _p["catchup_runs"] == 0 and _p["first_normal_run"] == 1, _p)

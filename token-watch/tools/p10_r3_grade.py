@@ -263,13 +263,19 @@ def prediction(grades, expected):
     return {"expected": expected, "observed": seen, "complete": False, "match": None}
 
 
-def predict_catchup(last_bucket, first_run, max_runs=500):
-    """Simulate hourly runs from `first_run` (an aware datetime) on a cursor at `last_bucket` ("%Y-%m-%dT%H").
+def predict_catchup(last_bucket, first_run, max_runs=500, period_hours=1):
+    """Simulate runs from `first_run` (an aware datetime) on a cursor at `last_bucket` ("%Y-%m-%dT%H").
 
     Each run reads up to CATCHUP_MAX_BUCKETS buckets from cursor+1h to its own hour, then stamps the newest read
-    (follow_up._buckets_to_read / _advance_cursor). ASSUMES one run starts each hour, on time: a run that overruns
-    the hour delays the next, which moves the count. Returns the per-run table and the counts.
+    (follow_up._buckets_to_read / _advance_cursor).
+    ★ RUN 1 IS EXACT: its unread, read, skipped-too-old and buckets_behind follow from the cursor and its start hour
+      alone (buckets_behind = len(read) - 1 + too_old, follow_up.py run_hour). Its own outcome record falsifies it.
+    ⚠️ RUNS 2+ ASSUME A CADENCE: the next run starts `period_hours` later (OnCalendar=hourly; a run that overruns
+      the hour starts the next one at the following tick). The run bound (RUN_BUDGET_S 40 min plus the post-sweep
+      stages) is what makes 1 the expectation; it is unmeasured on the live store after the fix, so publish 1 and 2.
     """
+    if not isinstance(period_hours, int) or isinstance(period_hours, bool) or period_hours < 1:
+        raise ValueError("period_hours must be a whole number of hours >= 1")
     from datetime import datetime, timedelta, timezone
     last = datetime.strptime(last_bucket, "%Y-%m-%dT%H").replace(tzinfo=timezone.utc)
     t = first_run.replace(minute=0, second=0, microsecond=0)
@@ -279,15 +285,22 @@ def predict_catchup(last_bucket, first_run, max_runs=500):
         read = min(max(backlog, 0), CATCHUP_MAX_BUCKETS)
         too_old = max(0, backlog - CATCHUP_MAX_BUCKETS)
         behind = max(0, read - 1) + too_old
+        steady = too_old == 0 and read <= period_hours
         rows.append({"run": i, "hour": t.strftime("%Y-%m-%dT%H"), "unread": backlog, "read": read,
-                     "buckets_behind": behind, "pages": bool(too_old or behind >= BUCKETS_BEHIND_PAGE)})
-        if behind == 0:
+                     "buckets_behind": behind, "pages": bool(too_old or behind >= BUCKETS_BEHIND_PAGE),
+                     "steady": steady})
+        # ⚠️ STEADY IS NOT NORMAL: at a cadence of p hours every run reads p buckets, so buckets_behind settles at
+        #    p - 1 (follow_up's own formula) and is 0 only when p == 1. The table stops at the first steady run.
+        if steady:
             break
         last += timedelta(hours=read)
-        t += timedelta(hours=1)
-    return {"cursor": last_bucket, "first_run_hour": rows[0]["hour"], "runs": rows,
-            "catchup_runs": sum(r["buckets_behind"] > 0 for r in rows),
+        t += timedelta(hours=period_hours)
+    return {"cursor": last_bucket, "first_run_hour": rows[0]["hour"], "period_hours": period_hours,
+            "run1_exact": {k: rows[0][k] for k in ("unread", "read", "buckets_behind")}
+            | {"buckets_skipped_too_old": max(0, rows[0]["unread"] - CATCHUP_MAX_BUCKETS)}, "runs": rows,
+            "catchup_runs": sum(not r["steady"] for r in rows),
             "paging_runs": sum(r["pages"] for r in rows),
+            "first_steady_run": next((r["run"] for r in rows if r["steady"]), None),
             "first_normal_run": next((r["run"] for r in rows if r["buckets_behind"] == 0), None)}
 
 
@@ -312,6 +325,8 @@ def main(argv=None):
     ap.add_argument("--predict", action="store_true", help="print the catch-up count instead of grading")
     ap.add_argument("--cursor-file", help="with --predict: the before-copy's state/follow_up_cursor.json")
     ap.add_argument("--first-run", help="with --predict: the first run's start, ISO 8601 UTC (e.g. 2026-12-25T11:05Z)")
+    ap.add_argument("--period-hours", type=int, default=1,
+                    help="with --predict: hours between run starts after run 1 (run 1 is exact either way)")
     a = ap.parse_args(argv)
     if a.predict:
         from datetime import datetime, timezone
@@ -319,7 +334,7 @@ def main(argv=None):
             with open(a.cursor_file, "r", encoding="utf-8") as fh:
                 last = json.load(fh)["last_bucket"]
             first = datetime.strptime(a.first_run.rstrip("Z"), "%Y-%m-%dT%H:%M").replace(tzinfo=timezone.utc)
-            res = predict_catchup(last, first)
+            res = predict_catchup(last, first, period_hours=a.period_hours)
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             print("REFUSED: %s" % exc, file=sys.stderr)
             return 2
