@@ -255,3 +255,23 @@ The one edit is `ap.parse_args()` -> `ap.parse_args(argv)`, and the file ends wi
 the receipt stays pinned to the old blob. A P7b run on staging would print the new blob, and this section and the proof
 are what link it to the receipt. Re-running P6b on staging to show byte-identical output needs a slot, and is not
 claimed here. `p7_controls.py` itself is not written yet. It reuses `walk19a` and the leg lookup by import.
+
+## 9. P7b resampling: the choices the freeze leaves open (proposal r1, Dec 24, for Langston before `p7_controls.py`)
+
+The freeze fixes the unit (trading morning), blocks of 5 consecutive mornings, 10,000 draws and one recorded seed
+(Part 2 `:221`). The search cells' bound is fixed too: one-sided 95%, Bonferroni-adjusted per claim (`:235`). It does
+not fix the five choices below, and each of them can move a control between PASS and FAIL. No code depends on them yet.
+Searches: `git grep` over `*.py`, `*.mjs` and `*.ts` finds no 5-morning block bootstrap in the repo.
+`scripts/analysis/paper_standard/bootstrap.py` resamples whole sessions with BCa for a different study and is not reused.
+
+| # | choice | proposal | why |
+|---|---|---|---|
+| R1 | block scheme | **moving blocks**. The calendar is the sorted list of distinct trading mornings in the group being graded, n of them. Each draw takes ceil(n/5) block starts uniformly from the n-4 overlapping blocks and truncates the concatenation to n mornings. With n < 10 the group is **ungradeable**: it is reported with its n and passes nothing. | Overlapping blocks keep every within-week dependence pattern. Non-overlapping blocks would drop the tail morning(s) when n is not a multiple of 5. The n < 10 floor gives at least two blocks. |
+| R2 | statistic per draw | **mean per filled trade**: the sum of the drawn mornings' trade returns divided by their trade count. A morning drawn twice counts twice. For a paired comparison (D3), the per-opportunity difference is the trade. For the incremental comparison (4a), each morning's (rule mean minus matched-control mean) is the unit, weighted by the rule's trade count on that morning. | H is defined per filled trade (`:225`). The 4a weighting keeps a morning with one trade from counting as much as one with ten. |
+| R3 | bound | **one-sided 95% percentile**: the lower bound is the 5th percentile of the 10,000 draw statistics (type-7 interpolation), and the upper bound the 95th. Controls are **not** Bonferroni-adjusted; each control is one pre-registered test. | It matches the search cells' level without their search adjustment. BCa is skipped because the 4a ratio-of-means has no clean jackknife unit across arms. |
+| R4 | shared draws (D4) | **one calendar per group** = the union of mornings over every arm graded together. Each draw is one list of morning indices, applied to every arm. A morning absent from an arm adds 0 to that arm's sum and its count. A draw in which an arm has no trade gives that arm no statistic: its bound is taken over the remaining draws, and the number of empty draws is printed beside it. The planted-edge run (2) reuses the unplanted run's index lists, not just the same seed. | D4 asks for "share the morning-block resampling draws across arms". Reusing the index lists makes the ±1e-9 check exact regardless of how many random numbers each arm consumes. |
+| R5 | seed | **20261213** (the freeze date), one `random.Random(seed)` per group in the fixed order xStock perp, xStock spot, crypto spot, crypto perp. The seed, the order and the calendar length are printed in the receipt. | It is fixed before any control is priced. A group that becomes ungradeable does not shift the other groups' draws. |
+
+**Planted edge (2), arithmetic stated:** every eligible PF_QQQXUSD rule A return gets exactly +0.001 at both rungs. With
+R4's shared index lists, every reported A estimate and percentile bound for that product moves by +0.001 and every
+other product by 0, both within 1e-9. The test fails on any other shift.
