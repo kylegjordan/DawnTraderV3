@@ -145,7 +145,7 @@ Cannot see: other callers of resolveXstockFillSafetyConfig beyond the two found
 ## catch server/asset_classes/xstock_spot/scanner.ts:1156
 items: 49
 LANDS: P: records lastError, lastErrorAt and errorCount, logs; finally clears isScanning (server/asset_classes/xstock_spot/scanner.ts:1156-1164) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: contained (terminates at server/asset_classes/xstock_spot/scanner.ts:1158-1160: diagnostic fields, read by the diagnostics route server/routes.ts:7889; no gate reads them)
+SINK: reaches getMarketIndicators: a throw before server/asset_classes/xstock_spot/scanner.ts:958 skips the rest of the cycle, so the xStock global DBS snapshot is not republished and server/services/market-indicators.ts:520-523 reads the previous one, with its old isStale flag (its age in seconds is still computed from snapshotTime, :523); the decision downstream is not traced. The diag fields at server/asset_classes/xstock_spot/scanner.ts:1158-1160 are diagnostics only [pass 3c re-trace, Langston 1585553879305556071 R3; failure-only value, no mark; CC-A at the pin; was: contained (terminates at server/asset_classes/xstock_spot/scanner.ts:1158-1160: diagnostic fields, read by the diagnostics route server/routes.ts:7889; no gate reads them)]
 R6: log (server/asset_classes/xstock_spot/scanner.ts:1161) + counter (server/asset_classes/xstock_spot/scanner.ts:1160)
 EXCEPTION: E2 server/asset_classes/xstock_spot/scanner.ts:947 (VTS opens and DBS store writes happen per symbol before later awaited calls)
 R4 out-of-function: lastCycleEvalCounters and the lifetime accumulator (server/asset_classes/xstock_spot/scanner.ts:972 onward) are not updated for a cycle that threw before them
@@ -402,7 +402,7 @@ Cannot see: whether writes inside the try precede the throwing call on the warn 
 ## catch server/services/fx5-scanner.ts:1806
 items: 28
 LANDS: P: logs and returns null, the same value the no-filters arm returns (server/services/fx5-scanner.ts:1806-1808; normal arm server/services/fx5-scanner.ts:661) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
-SINK: contained (terminates at server/services/fx5-scanner.ts:591: the scan promise's value is discarded; the initial call at server/services/fx5-scanner.ts:621 ignores it too)
+SINK: decision: a throw before server/services/fx5-scanner.ts:1687 skips updateCurrentBatch, so the previous scan batch stays in currentBatch, which carries no age (server/services/fx5-scanner.ts:1844-1846); VTS takes it as its pool when it holds at least 10 pairs (server/services/vts-runner.ts:3310-3312). The null itself is discarded (server/services/fx5-scanner.ts:581, :586, :621). Every listed call (658-821) is before 1687; a throw after it skips the pool, stage-3 and scan-completion writes instead (not traced) [pass 3c re-trace, Langston 1585553879305556071 R3; failure-only value, no mark; CC-A at the pin; was: contained (terminates at server/services/fx5-scanner.ts:591: the scan promise's value is discarded; the initial call at server/services/fx5-scanner.ts:621 ignores it too)]
 R6: log (server/services/fx5-scanner.ts:1807)
 EXCEPTION: E2 server/services/fx5-scanner.ts:1408 (the active filter pool, a decision input, is written before later awaited calls)
 R4 out-of-function: the 24h window and scan-completion records (server/services/fx5-scanner.ts:1726, server/services/fx5-scanner.ts:1749) are skipped when the throw is before them

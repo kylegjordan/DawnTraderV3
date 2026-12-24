@@ -501,7 +501,7 @@ EXCEPTION: E2 server/services/daily-loss-budget.ts:362
 ## catch server/services/fx5-scanner.ts:1806
 items: 48
 LANDS: P: logs and returns null, the same value the no-filters arm returns (server/services/fx5-scanner.ts:1806-1808; normal arm server/services/fx5-scanner.ts:661) [R2 row re-lettered to the re-passed R1 row for the same handler, same code at the pin; the R2 reader gave R; CC-A, letter-led re-pass 1585465971458576556]
-SINK: contained (terminates at server/services/fx5-scanner.ts:591: the scan promise's value is discarded; the initial call at server/services/fx5-scanner.ts:621 ignores it too)
+SINK: decision: a throw before server/services/fx5-scanner.ts:1687 skips updateCurrentBatch, so the previous scan batch stays in currentBatch, which carries no age (server/services/fx5-scanner.ts:1844-1846); VTS takes it as its pool when it holds at least 10 pairs (server/services/vts-runner.ts:3310-3312). The null itself is discarded (server/services/fx5-scanner.ts:581, :586, :621). Every listed call (658-821) is before 1687; a throw after it skips the pool, stage-3 and scan-completion writes instead (not traced) [pass 3c re-trace, Langston 1585553879305556071 R3; failure-only value, no mark; CC-A at the pin; was: contained (terminates at server/services/fx5-scanner.ts:591: the scan promise's value is discarded; the initial call at server/services/fx5-scanner.ts:621 ignores it too)]
 R6: log (server/services/fx5-scanner.ts:1807)
 EXCEPTION: E2 server/services/fx5-scanner.ts:1408
 
