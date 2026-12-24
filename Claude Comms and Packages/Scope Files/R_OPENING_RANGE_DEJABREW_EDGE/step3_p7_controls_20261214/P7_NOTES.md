@@ -364,3 +364,38 @@ He re-derived the suite on his side (14/14 reproduced; `af206b081` was off-branc
    is mutant M4 and is killed. Rule and control counts differ in every cell of both fixtures, so weighting by the
    control count is caught too (M36). 37/37 killed. (He asked for that mutant on manifest #56; #56 is the p6b_price
    import harness, so it sits on #57, the resampling harness it mutates.)
+5. **His PROCEED on the 4a path (1585519593299124325) came with five unfenced paths, all folded** (the code was right
+   in all five; the fences were missing). (a) `check_plant_4a`'s lo/hi band and emptiness guard, copied from
+   `check_plant_group` without their tests: two fixtures, M39-M40. (b) The floor counts the MATCHED cells only: a rule arm
+   on 9 matched mornings plus 3 in a dropped cell is ungradeable, M41. (c) A control cell holding only uncovered entries
+   is still unmatched (fixture 4.4 carries one), M42. (d) The receipt fields carry values, not zeros: control mornings
+   per cell, both feasibility counts, and the unweighted control mean restricted to matched cells (fixture 4.4 carries a
+   covered control in a cell the rule never fires), M43-M45. (e) **His condition: one calendar.** `cell_tables` now
+   records its calendar and `grade_4a` REFUSES a rule and control table on different calendars, whether the length
+   differs or only the dates; it had graded silently with every morning misaligned. M38. 45/45 killed.
+
+## 10. The controls runner, `p7_controls.py` (Dec 24, offline, synthetic data only)
+
+What it does, for one group and one offset arm: walks every frozen product-day once for the rule (19a) and once for the
+placebo (o+60); freezes each product's rule entry offsets and the placebo's own offsets (from o+60) in that first pass;
+then walks the controls on the no-break mornings at those offsets only (4a), and the placebo comparator on the placebo's
+own no-break mornings from o+60 (4b). Rung-2 prices come from an injected `fill(key, instant, side)`: ask at the entry
+bar's label, bid at the A exit bar's label + 60 s (AMD-5's 19a-matched instants), None = uncovered, never 0. D3's open
+plant asks at the signal bar's label with the same A exit; the close plant coincides with the honest entry at rung 2
+(AMD-6 D3), so the close-to-next-open gap is reported as a diagnostic only. `grade_group` builds ONE calendar and ONE draw
+set from every arm and grades: the rule absolute (rungs 1 and 2), D3 per rung through `classify_positive`, the planted
+edge (product check on PF_QQQXUSD, zero movement on every other product, group check), 4a through `grade_4a` and
+`classify_timing` on the weighted control, and the placebo through `classify_placebo`. The read-out stops when the primary
+group (xStock perp) fails D3 at either rung, or when the plant fails.
+
+Not yet done, and why: the staging `main()` that wires `p6b_price.lookup` and the frozen product-day list. It needs the
+P6b staging re-proof slot first. The runner takes one offset arm per call (xStock perp's per-symbol arm and the class
+-10 s sensitivity, xStock spot's availability arms), so arms are never pooled by construction; the caller records which.
+Open for Langston: which p6b variant feeds the rule cells for xStock spot. The runner prices every group at the
+end-of-minute instants (AMD-5), and the label column is never graded.
+
+Tests (`test_p7_controls.py`, synthetic bars and a quote map, 3 products x 40 mornings plus one product that never
+breaks): offsets frozen from the rule side, controls only on no-break mornings, the exact instants requested, a hand
+rung-2 value and D3 difference, uncovered counted, placebo offsets and comparator mornings, the plant with two positive
+controls, and end to end, including a zero-gain plant that must stop the read-out and a non-primary group that must not.
+`mutate_p7_controls.py`: 18/18 killed (manifest row 59).

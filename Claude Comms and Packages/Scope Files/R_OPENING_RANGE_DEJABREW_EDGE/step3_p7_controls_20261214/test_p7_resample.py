@@ -175,7 +175,9 @@ check(wd[0][1:] == [None, None], "4 plug-in: a draw with an unmatched drawn rule
 
 # 4.4 an unmatched cell is dropped from both sides, counted, and the weights renormalised once
 r3 = R.cell_tables(rx + [(C40[5], ("C", 40), 0.05)], C40)
-c3 = R.cell_tables(cx, C40)
+# the control holds an UNCOVERED entry in C (a cell with no covered control is still unmatched) and a covered entry in
+# a cell the rule never fires, D (not in the unweighted control mean); Langston 1585519593299124325 points 3 and 4
+c3 = R.cell_tables(cx + [(C40[20], ("C", 40), None), (C40[21], ("D", 50), 0.9)], C40)
 g3 = guard("4 unmatched", lambda: R.grade_4a(r3, c3, D40)) or {}
 check(g3.get("dropped_cells") == 1 and abs(g3.get("dropped_rule_fill_share", 9) - 1 / 17) < 1e-12,
       "4 unmatched: an unmatched cell was not dropped and counted %r" % g3.get("dropped_cells"))
@@ -184,6 +186,8 @@ dsc = g3.get("descriptive", {})
 check(abs(dsc.get("rule_abs_matched_cells", 9) - 0.008) < 1e-12 and
       abs(dsc.get("rule_abs_all_cells", 9) - (0.128 + 0.05) / 17) < 1e-12,
       "4 unmatched: the restricted and unrestricted rule absolutes are not both printed")
+check(abs(dsc.get("control_abs_unweighted", 9) - 0.004 * 28 / 64) < 1e-12,
+      "4 unmatched: the unweighted control mean reached a cell outside the matched set %r" % dsc.get("control_abs_unweighted"))
 
 # 4.5 feasibility from counts: a cell whose rule fills once and whose control sits on one morning empties ~1 draw in 4
 rf = [(C40[i], ("X", 20), 0.003) for i in range(12)] + [(C40[30], ("Y", 25), 0.003)]
@@ -213,6 +217,48 @@ g6b = guard("4 floor", lambda: R.grade_4a(r6, c6b, D40)) or {}
 check(g6b.get("status") == "graded", "4 floor: positive control, a control on 10 mornings was not graded %r"
       % g6b.get("reason"))
 
+# 4.6b the floor counts the MATCHED cells only: a rule arm on 9 matched mornings plus 3 mornings in a dropped cell is
+# below the floor (Langston 1585519593299124325 point 2)
+r6c = R.cell_tables([(C40[i], ("A", 20), 0.010) for i in range(9)] + [(C40[i], ("Z", 9), 0.02) for i in range(9, 12)],
+                    C40)
+c6c = R.cell_tables([(C40[i], ("A", 20), 0.004) for i in range(12, 40)], C40)
+g6c = guard("4 floor matched", lambda: R.grade_4a(r6c, c6c, D40)) or {}
+check(g6c.get("status") == "ungradeable" and g6c.get("rule_firing_mornings") == 9
+      and str(g6c.get("reason", "")).startswith("firing mornings"),
+      "4 floor matched: the floor counted a dropped cell's mornings %r %r" % (g6c.get("rule_firing_mornings"),
+                                                                            g6c.get("reason")))
+
+# 4.6c the published receipt fields (§9.1 bullets 5 and 6) carry their values, not zeros (point 4)
+check(g2.get("ctl_mornings_per_cell") == {"min": 28, "median": 32.0, "max": 36},
+      "4 receipt: control mornings per cell %r" % g2.get("ctl_mornings_per_cell"))
+mk2 = R.empty_mask(r2, c2, m2, D40)
+check(g2.get("feasibility", {}).get("predicted_empty_draws") == sum(mk2) and sum(mk2) > 0
+      and abs(g2.get("feasibility", {}).get("predicted_empty_share", 9) - sum(mk2) / len(mk2)) < 1e-15,
+      "4 receipt: feasibility counts %r, mask %d" % (g2.get("feasibility"), sum(mk2)))
+check(g5.get("feasibility", {}).get("predicted_empty_draws") == sum(mask) and sum(mask) > 0,
+      "4 receipt: the refused arm's feasibility count %r" % g5.get("feasibility"))
+
+# 4.6d one calendar: a control table on another calendar is REFUSED, whether its length differs or only its dates
+# (point 5: _nz yields only in-range mornings, so it graded silently with the numbers moved)
+def refused(label, ctl_tab):
+    try:
+        R.grade_4a(r2, ctl_tab, D40)
+    except ValueError as e:
+        return "calendar" in str(e)
+    except Exception as e:
+        check(False, "%s: crashed %r" % (label, e))
+        return True
+    return False
+
+
+C28 = C40[12:]
+check(refused("4 calendar", R.cell_tables([x for x in cx if x[0] in C28], C28)),
+      "4 calendar: a control on a 28-morning calendar was graded against a 40-morning rule")
+CS = C40[1:] + [days(41)[40]]
+check(refused("4 calendar", R.cell_tables([(CS[C40.index(d)], c, v) for d, c, v in cx], CS)),
+      "4 calendar: a control on a same-length shifted calendar was graded")
+check(not refused("4 calendar", c2), "4 calendar: positive control, the matching calendar was refused")
+
 # 4.7 the planted edge through 4a: +0.001 on product A's rule fills moves the incremental by plant * w_A(d) per draw,
 # the point by plant * w_A, and the control side by exactly 0
 r7 = R.cell_tables([(d, c, v + (R.PLANT if c[0] == "A" else 0.0)) for d, c, v in rx], C40)
@@ -238,6 +284,15 @@ cab[k0] += 1e-6
 fake = dict(g7, _stats=(g7["_stats"][0], cab))
 check(any("control moved" in x for x in R.check_plant_4a(g2, fake, r2, "A", D40)),
       "4 plant: a control draw that moved passed")
+# the two legs copied from check_plant_group carry their own fences here (Langston point 1, M17/M21 there)
+fake = dict(g7, incremental=dict(g7["incremental"], lo=g7["incremental"]["lo"] + 0.01))
+check(any(x.startswith("incremental lo moved") for x in R.check_plant_4a(g2, fake, r2, "A", D40)),
+      "4 plant: an incremental lo outside the per-draw band passed")
+inc_e = list(g2["_stats"][0])
+inc_e[k0] = None
+fake_b = dict(g2, _stats=(inc_e, g2["_stats"][1]))
+check(any("emptiness changed" in x for x in R.check_plant_4a(fake_b, g7, r2, "A", D40)),
+      "4 plant: a draw empty before and not after was skipped silently")
 
 # 5 floor per arm
 cal40 = days(40)

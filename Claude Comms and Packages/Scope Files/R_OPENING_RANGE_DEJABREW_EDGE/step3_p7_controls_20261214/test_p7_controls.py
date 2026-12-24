@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Tests for p7_controls.py. Synthetic bars and quotes only; no staging read. Exit 0 = PASS, 3 = FAIL.
+Run: python test_p7_controls.py [path/to/p7_controls.py]   (the mutation harness points it at a mutant; the mutant's
+folder carries copies of p7_resample.py and p7_builders.py, and pricing is always the real p6b_price)
+
+Fixture: one group, three products, 40 mornings each, three morning kinds by index i % 3 -
+  0 BREAK      flat 100 through o+20, a close above the range at o+20 (entry o+21 at 101), then a per-product drift;
+  1 FLAT       flat all morning (honest no-break and placebo no-break);
+  2 LATE       flat through o+79, a break at o+80 (honest no-break, placebo event, placebo entry o+81).
+The quote at instant label(t) is the open of bar t (bid = mid - h, ask = mid + h), so a rung-2 price can be computed by
+hand; one product leaves one instant uncovered.
+
+ 1 OFFSETS FROZEN FROM THE RULE SIDE: each product's control offsets are exactly its rule entry offsets; a product whose
+   rule never fires gets no control (positive control: that product does have no-break mornings).
+ 2 CONTROLS ONLY ON NO-BREAK MORNINGS, never on a rule morning of that product; count = no-break mornings x offsets.
+ 3 RUNG-2 INSTANTS (AMD-5): every rule entry is asked for at label(entry bar), every A exit at label(A exit bar) + 60 s;
+   the D3 open plant at label(signal bar). The rung-2 return equals the hand value.
+ 4 UNCOVERED is None, never 0, and is counted by the cell table.
+ 5 PLACEBO: offsets measured from o+60; its controls sit on placebo no-break mornings, walked from o+60.
+ 6 PLANT: +PLANT on PF_QQQXUSD only; the product check passes, other products move 0, the group check passes; positive
+   controls: a plant on the wrong product, and an extra +1e-4 on one trade, each FAIL.
+ 7 END TO END: grade_group returns every §3 row; the drift fixture makes the rule's incremental positive and the
+   control flat; D3's primary gate PASSes when the open plant gains, and stops the read-out when the plant gains
+   nothing (positive control on the gate).
+"""
+import importlib.util
+import os
+import sys
+from datetime import datetime, timedelta
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PATH = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "p7_controls.py")
+REAL_PRICING = os.path.join(os.path.dirname(HERE), "step3_p6b_pricing_20261214", "p6b_price.py")
+spec = importlib.util.spec_from_file_location("p7_controls", PATH)
+C = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(C)
+C.B._P = C.B.load_pricing(REAL_PRICING)
+R = C.R
+
+FAILS = []
+
+
+def check(ok, msg):
+    if not ok:
+        FAILS.append(msg)
+
+
+def _crash(tp, val, tb):
+    import traceback
+    traceback.print_exception(tp, val, tb)
+    for f in FAILS:
+        print("FAIL " + f)
+    print("test_p7_controls: FAIL (crashed after %d failure(s))" % len(FAILS))
+    sys.exit(3)
+
+
+sys.excepthook = _crash
+
+H = 0.01
+MIN = timedelta(minutes=1)
+PRODS = {"PF_QQQXUSD": 0.0004, "PF_SPYXUSD": 0.0002, "PF_AAPLXUSD": 0.0003}
+NEVER = "PF_TSLAXUSD"   # flat and late mornings only: no rule event, ever
+
+
+def path(kind, drift):
+    """p(i) for i in 0..151; bar i = (p(i), max+0.05, min-0.05, p(i+1))."""
+    p = [100.0] * 152
+    if kind == "break":
+        for i in range(21, 152):
+            p[i] = 101.0 + drift * 100 * (i - 21)
+    elif kind == "late":
+        for i in range(81, 152):
+            p[i] = 101.0
+    return p
+
+
+def bars(o, kind, drift, open_jump=0.0):
+    p = path(kind, drift)
+    m = {}
+    for i in range(151):
+        op, cl = p[i], p[i + 1]
+        if kind == "break" and i == 20:
+            op = 100.0 - open_jump      # the signal bar's own open: the D3 plant buys here
+        m[o + i * MIN] = (op, max(op, cl) + 0.05, min(op, cl) - 0.05, cl)
+    return m
+
+
+def make_days(open_jump=0.0):
+    days = []
+    start = datetime(2026, 10, 1)
+    for prod, drift in list(PRODS.items()) + [(NEVER, 0.0)]:
+        for i in range(40):
+            d = start + timedelta(days=i)
+            o = datetime(d.year, d.month, d.day, 13, 30)
+            kind = ("break", "flat", "late")[i % 3] if prod != NEVER else ("flat", "late")[i % 2]
+            days.append({"product": prod, "date": d.strftime("%Y-%m-%d"), "bars": bars(o, kind, drift, open_jump),
+                         "o": o, "key": ("xstock_perp_ticker_snap", prod), "kind": kind})
+    return days
+
+
+DAYS = make_days()
+BY_KEY = {}
+for _d in DAYS:
+    for _t, (_op, _h, _l, _c) in _d["bars"].items():
+        BY_KEY[(_d["key"], C.dt_us(_t))] = _op
+UNCOVERED = (("xstock_perp_ticker_snap", "PF_SPYXUSD"), C.dt_us(datetime(2026, 10, 4, 13, 51)))
+CALLS = []
+
+
+def fill(key, u, side):
+    CALLS.append((key, u, side))
+    if (key, u) == UNCOVERED:
+        return None
+    mid = BY_KEY.get((key, u))
+    if mid is None:
+        return None
+    return mid + H if side == "ask" else mid - H
+
+
+A = C.build_group(DAYS, fill)
+
+# 1 offsets frozen from the rule side
+check(A["offsets"] == {p: [21] for p in PRODS}, "1 offsets: control offsets are not the rule's %r" % A["offsets"])
+check(NEVER not in A["offsets"] and not any(c[0] == NEVER for _, c, _ in A["ctl"]),
+      "1 offsets: a product whose rule never fired got controls")
+check(sum(1 for d in DAYS if d["product"] == NEVER) == 40, "1 offsets: positive control, the never-firing product has mornings")
+
+# 2 controls only on no-break mornings, never on a rule morning
+rule_days = {(c[0], d) for d, c, _ in A["rule"]}
+ctl_days = {(c[0], d) for d, c, _ in A["ctl"]}
+check(not (rule_days & ctl_days), "2 controls: a control sits on a rule morning of its product")
+nb = sum(1 for d in DAYS if d["product"] in PRODS and d["kind"] != "break")
+check(len(A["ctl"]) == nb * 1, "2 controls: %d controls, expected %d (no-break mornings x 1 offset)" % (len(A["ctl"]), nb))
+check(len(A["rule"]) == sum(1 for d in DAYS if d["kind"] == "break"), "2 controls: rule count")
+
+# 3 rung-2 instants and the hand value
+d0 = next(d for d in DAYS if d["product"] == "PF_QQQXUSD" and d["kind"] == "break")
+o = d0["o"]
+k0 = d0["key"]
+want_entry = (k0, C.dt_us(o + 21 * MIN), "ask")
+want_exit = (k0, C.dt_us(o + 30 * MIN) + C.MIN_US, "bid")
+want_open = (k0, C.dt_us(o + 20 * MIN), "ask")
+check(want_entry in CALLS and want_exit in CALLS, "3 instants: rule not priced at label(entry) and label(A exit)+60 s")
+check(want_open in CALLS, "3 instants: the D3 open plant not priced at label(signal bar)")
+p0 = path("break", PRODS["PF_QQQXUSD"])
+hand = (p0[31] - H) / (p0[21] + H) - 1
+got = next(v for d, c, v in A["rule"] if d == d0["date"] and c[0] == "PF_QQQXUSD")
+check(abs(got - hand) < 1e-12, "3 instants: rung-2 return %r != hand %r" % (got, hand))
+hand_open = (p0[31] - H) / (100.0 + H) - 1
+got_d3 = next(v for d, v in A["d3_r2"] if d == d0["date"])
+check(abs(got_d3 - (hand_open - hand)) < 1e-12, "3 instants: D3 rung-2 paired difference %r" % got_d3)
+check(abs(hand_open - hand) > 1e-6, "3 instants: positive control, the open plant equals the honest entry")
+
+# 4 uncovered is None and counted
+unc = [v for d, c, v in A["rule"] if d == "2026-10-04" and c[0] == "PF_SPYXUSD"]
+check(unc == [None], "4 uncovered: the uncovered entry is %r, not None" % unc)
+ct = R.cell_tables(A["rule"], R.calendar(C.flat(A["rule"])))
+check(ct["uncovered"] == 1, "4 uncovered: the cell table counted %r uncovered" % ct["uncovered"])
+
+# 5 placebo
+KIND = {(d["product"], d["date"]): d["kind"] for d in DAYS}
+late_cells = {c[1] for d, c, _ in A["plc"] if KIND[(c[0], d)] == "late"}
+check(late_cells == {21}, "5 placebo: a late break (entry o+81) is not offset 21 from o+60 %r" % late_cells)
+check(all(21 in v for v in A["placebo_offsets"].values()) and len(A["placebo_offsets"]) == 4,
+      "5 placebo: placebo offsets %r" % A["placebo_offsets"])
+plc_days = {(c[0], d) for d, c, _ in A["plc"]}
+pctl_days = {(c[0], d) for d, c, _ in A["plc_ctl"]}
+check(plc_days and not (plc_days & pctl_days), "5 placebo: a comparator control sits on a placebo morning")
+d1 = next(d for d in DAYS if d["product"] == "PF_QQQXUSD" and d["kind"] == "flat")
+check((d1["key"], C.dt_us(d1["o"] + 81 * MIN), "ask") in CALLS,
+      "5 placebo: a placebo control was not entered at o+60+21")
+check(pctl_days and all(KIND[x] == "flat" for x in pctl_days),
+      "5 placebo: a placebo comparator control on a placebo event morning")
+
+# 6 plant
+cal = R.calendar(C.flat(A["rule"]))
+dl = R.circular_draws(len(cal), R.group_rng("t6"), draws=500)
+pc = C._plant_checks(A["rule"], cal, dl)
+check(pc["verdict"] == "PASS", "6 plant: %r" % pc["failures"][:3])
+wrong = C.plant(A["rule"], product="PF_SPYXUSD")
+moved = [(d, c, v) for (d, c, v), (_, _, w) in zip(A["rule"], wrong) if v != w]
+check(moved and all(c[0] == "PF_SPYXUSD" for _, c, _ in moved), "6 plant: plant() moved another product")
+saved = C.plant
+C.plant = lambda t, product=C.PLANT_PRODUCT, amount=R.PLANT: saved(t, "PF_SPYXUSD", amount)
+check(C._plant_checks(A["rule"], cal, dl)["verdict"] == "FAIL", "6 plant: positive control, a wrong-product plant passed")
+C.plant = lambda t, product=C.PLANT_PRODUCT, amount=R.PLANT: [
+    (d, c, (v + 1e-4 if (d, c[0]) == (d0["date"], "PF_QQQXUSD") else v)) for d, c, v in saved(t, product, amount)]
+check(C._plant_checks(A["rule"], cal, dl)["verdict"] == "FAIL", "6 plant: positive control, an extra +1e-4 passed")
+C.plant = lambda t, product=C.PLANT_PRODUCT, amount=R.PLANT: [
+    (d, c, (v + 1e-4 if (d, c[0]) == (d0["date"], "PF_SPYXUSD") and v is not None else v))
+    for d, c, v in saved(t, product, amount)]
+f6 = C._plant_checks(A["rule"], cal, dl)
+check(f6["verdict"] == "FAIL" and any(x.startswith("PF_SPYXUSD") for x in f6["failures"]),
+      "6 plant: positive control, another product that moved passed")
+C.plant = saved
+dflt = C.plant(A["rule"])
+check({c[0] for (d, c, v), (_, _, w) in zip(A["rule"], dflt) if v != w} == {"PF_QQQXUSD"},
+      "6 plant: the default plant is not on PF_QQQXUSD alone")
+
+# 7 end to end
+G = C.grade_group("xStock perp", A, draws=1000)
+for key in ("receipt", "rule_r2", "rule_r1", "d3", "plant", "timing", "placebo", "readout_stops", "d3_gap_diagnostic"):
+    check(key in G, "7 e2e: grade_group has no %r" % key)
+inc = G["timing"].get("incremental", {})
+check(inc.get("status") == "graded" and inc.get("lo", -1) > 0, "7 e2e: incremental not graded positive %r" % inc.get("status"))
+check(G["timing"]["verdict"]["verdict"] == "PASS", "7 e2e: a flat control is not a timing PASS %r" % G["timing"]["verdict"])
+check(G["plant"]["verdict"] == "PASS", "7 e2e: plant %r" % G["plant"]["failures"][:2])
+check(G["d3"]["primary"] and G["d3"]["rung2"]["verdict"] == "PASS" and G["d3"]["rung1"]["verdict"] == "PASS"
+      and not G["readout_stops"], "7 e2e: D3 primary gate did not PASS on a gaining plant %r" % ((
+          G["d3"]["rung1"]["verdict"], G["d3"]["rung2"]["verdict"]),))
+A0 = C.build_group(make_days(open_jump=-1.0), fill)   # the signal bar opens AT the honest entry: the plant gains 0
+G0 = C.grade_group("xStock perp", A0, draws=1000)
+check(G0["d3"]["readout_stops"] and G0["readout_stops"], "7 e2e: a zero-gain plant did not stop the read-out")
+G1 = C.grade_group("xStock spot", A0, draws=1000)
+check(not G1["d3"]["primary"] and not G1["d3"]["readout_stops"], "7 e2e: a non-primary group stopped the read-out")
+
+A2 = dict(A, d3_r1=[(d, 0.0) for d, _ in A["d3_r1"]])
+check(C.grade_group("xStock perp", A2, draws=1000)["d3"]["readout_stops"],
+      "7 e2e: a rung-1 failure alone did not stop the read-out")
+savedp = C._plant_checks
+C._plant_checks = lambda *a_, **k_: {"verdict": "FAIL", "failures": ["forced"], "group_predicted": None}
+check(C.grade_group("xStock perp", A, draws=1000)["readout_stops"], "7 e2e: a failed plant did not stop the read-out")
+C._plant_checks = savedp
+pcells = {c for _, c, v in A["plc"] if v is not None}
+qcells = {c for _, c, v in A["plc_ctl"] if v is not None}
+check(G["placebo"]["comparator"].get("matched_cells") == len(pcells & qcells) and len(pcells & qcells) > 3,
+      "7 e2e: the placebo comparator is not built from the placebo's own cells and controls %r" % (
+          G["placebo"]["comparator"].get("matched_cells"),))
+
+for f in FAILS:
+    print("FAIL " + f)
+print("test_p7_controls: %s (%d failure(s))" % ("PASS" if not FAILS else "FAIL", len(FAILS)))
+sys.exit(0 if not FAILS else 3)

@@ -127,7 +127,7 @@ def cell_tables(trades, cal):
         t["sums"][pos[d]] += v
         t["cnts"][pos[d]] += 1
         covered += 1
-    return {"cells": cells, "covered": covered, "uncovered": uncovered, "n": n}
+    return {"cells": cells, "covered": covered, "uncovered": uncovered, "n": n, "cal": tuple(cal)}
 
 
 def match_cells(rule, ctl):
@@ -230,7 +230,12 @@ def _pooled_mean(tables, cells):
 def grade_4a(rule, ctl, draw_lists, conf=CONF):
     """4a, or the placebo's comparator: floor per arm on its own mornings, the feasibility read from counts, then the
     incremental bound and the weighted control absolute (graded by classify_timing). Descriptive, ungraded: the
-    unweighted control mean, and the rule's absolute restricted to the matched cells beside the unrestricted one."""
+    unweighted control mean, and the rule's absolute restricted to the matched cells beside the unrestricted one.
+    Both tables must be built on ONE calendar (cell_tables records it): the draws index both with the same morning
+    number, so a control on another calendar would grade silently with every morning misaligned (Langston
+    1585519593299124325, point 5). Refused, never repaired."""
+    if rule.get("cal") is None or rule.get("cal") != ctl.get("cal"):
+        raise ValueError("4a: rule and control tables are not on one calendar (n %r vs %r)" % (rule.get("n"), ctl.get("n")))
     m = match_cells(rule, ctl)
     allr = sorted(c for c, t in rule["cells"].items() if sum(t["cnts"]) > 0)
     res = {"paired": False, "matched_cells": len(m["matched"]), "dropped_cells": len(m["dropped"]),
@@ -282,7 +287,7 @@ def check_plant_4a(before, after, rule, product, draw_lists, plant=PLANT, tol=TO
     nzr = [(c, _nz(rule["cells"][c])) for c in m["matched"]]
     failed, shifts = [], []
     for k, idx in enumerate(draw_lists):
-        if (bi[k] is None) != (ai[k] is None) or (bc[k] is None) != (ac[k] is None):
+        if (bi[k] is None) != (ai[k] is None) or (bc[k] is None) != (ac[k] is None):  # 4a emptiness
             failed.append("draw %d: emptiness changed" % k)
             continue
         if bi[k] is None:
@@ -302,7 +307,7 @@ def check_plant_4a(before, after, rule, product, draw_lists, plant=PLANT, tol=TO
         lo_b, hi_b = min(shifts), max(shifts)
         for key in ("lo", "hi"):
             d = after["incremental"][key] - before["incremental"][key]
-            if not (lo_b - tol <= d <= hi_b + tol):
+            if not (lo_b - tol <= d <= hi_b + tol):  # 4a band
                 bad.append("incremental %s moved %r, outside [%r, %r]" % (key, d, lo_b, hi_b))
     bad.extend("incremental " + x for x in _basic_identity(before["incremental"], after["incremental"], tol))
     return bad
