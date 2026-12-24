@@ -1,0 +1,155 @@
+chunk	card	exit	exit_loc	verdict	evidence
+C01	C1.2#1	E1	server/services/fx5-scanner.ts:787	TO-P	server/services/fx5-scanner.ts:787 `continue` carries no passive-mode value
+C01	C1.2#1	E2	server/services/fx5-scanner.ts:892	TO-P	server/services/fx5-scanner.ts:892 `continue` carries no passive-mode value
+C01	C1.2#1	E3	server/services/fx5-scanner.ts:967	TO-P	server/services/fx5-scanner.ts:967 `return null;` carries no passive-mode value
+C01	C1.2#1	E4	server/services/fx5-scanner.ts:1292	TO-P	server/services/fx5-scanner.ts:1292 `continue` carries no passive-mode value
+C01	C1.2#1	E5	server/services/fx5-scanner.ts:1317	TO-P	server/services/fx5-scanner.ts:1317 `continue` carries no passive-mode value
+C01	C1.2#1	E6	server/services/fx5-scanner.ts:1329	TO-P	server/services/fx5-scanner.ts:1329 `continue` carries no passive-mode value
+C01	C1.2#1	E7	server/services/fx5-scanner.ts:1331	TO-P	server/services/fx5-scanner.ts:1331 `continue` carries no passive-mode value
+C01	C1.2#1	E8	server/services/fx5-scanner.ts:1342	TO-P	server/services/fx5-scanner.ts:1342 `if (isEngineActive) capturePreFilterReject` is false here, `continue;` carries nothing
+C01	C1.2#1	E9	server/services/fx5-scanner.ts:1343	TO-P	server/services/fx5-scanner.ts:1343 `if (isEngineActive) capturePreFilterReject` is false here, `continue;` carries nothing
+C01	C1.2#1	E10	server/services/fx5-scanner.ts:1344	TO-P	server/services/fx5-scanner.ts:1344 `if (isEngineActive) capturePreFilterReject` is false here, `continue;` carries nothing
+C01	C1.2#1	E11	server/services/fx5-scanner.ts:1805	TO-P	server/services/fx5-scanner.ts:868-877 `const scanResult: ScanResult = { mode, ... activePoolCount }` has no passive/engine field
+C01	C1.3#1	E4	server/services/fx5-scanner.ts:1292	TO-P	server/services/fx5-scanner.ts:1292 `if (!classified) continue;` carries no threshold
+C01	C1.3#1	E11	server/services/fx5-scanner.ts:1805	TO-P	server/services/fx5-scanner.ts:868-877 scanResult has no pattern-pool field
+C01	C1.4#1	E10	server/services/fx5-scanner.ts:1805	TO-P	server/services/fx5-scanner.ts:868-877 scanResult fields are counts and breakdown, no filter profile value
+C01	C1.5#1	E1	server/services/fx5-scanner.ts:1112	KEEP-S	server/services/fx5-scanner.ts:1123 `dbsScore,` (with `dbsCategory,` `dbsSlope,` `atr: atrValue`) in the returned object
+C01	C1.5#2	E1	server/services/fx5-scanner.ts:1329	TO-P	server/services/fx5-scanner.ts:1329 `continue;` and its line carry no pairDbs value
+C01	C1.5#2	E3	server/services/fx5-scanner.ts:1342	TO-P	server/services/fx5-scanner.ts:1342 `continue;` and its line carry no pairDbs value
+C01	C1.5#2	E4	server/services/fx5-scanner.ts:1343	TO-P	server/services/fx5-scanner.ts:1343 `continue;` and its line carry no pairDbs value
+C01	C1.5#2	E5	server/services/fx5-scanner.ts:1344	TO-P	server/services/fx5-scanner.ts:1344 `continue;` and its line carry no pairDbs value
+C01	C1.5#2	E6	server/services/fx5-scanner.ts:1805	TO-P	server/services/fx5-scanner.ts:868-877 scanResult has no DBS field; server/services/fx5-scanner.ts:1638 `pairDbs` is local
+C01	C1.6#1	E1	server/services/fx5-scanner.ts:1342	KEEP-S	server/services/fx5-scanner.ts:1342 `capturePreFilterReject(... gateDetail: { observed: lq ...` on the exit line (active only)
+C01	C1.6#1	E2	server/services/fx5-scanner.ts:1343	KEEP-S	server/services/fx5-scanner.ts:1343 `capturePreFilterReject(... gateDetail: { observed: vn ...` on the exit line (active only)
+C01	C1.6#1	E3	server/services/fx5-scanner.ts:1344	KEEP-S	server/services/fx5-scanner.ts:1344 `capturePreFilterReject(... gateDetail: { observed: di ...` on the exit line (active only)
+C01	C1.6#1	E4	server/services/fx5-scanner.ts:1805	TO-P	server/services/fx5-scanner.ts:868-877 scanResult has no per-pair DI
+C01	C2.1#1	E5	server/services/signal-orchestrator.ts:2469	TO-P	server/services/signal-orchestrator.ts:2469 `continue;`; vnMaxVeto is only compared and logged
+C01	C2.1#1	E13	server/services/signal-orchestrator.ts:2783	TO-P	server/services/signal-orchestrator.ts:2783 `} (function end, returns nothing)`; vnMaxVeto is only compared and logged
+C01	C2.1#2	E1	server/services/signal-orchestrator.ts:2860	TO-P	server/services/signal-orchestrator.ts:2860 `return signals;`; vnMaxVeto is only compared (2858) and logged, not a field of signals
+C01	C2.1#2	E2	server/services/signal-orchestrator.ts:2910	TO-P	server/services/signal-orchestrator.ts:2910 `continue`; vnMaxVeto is only compared (2858) and logged, not a field of signals
+C01	C2.1#2	E3	server/services/signal-orchestrator.ts:2944	TO-P	server/services/signal-orchestrator.ts:2944 `return signals;`; vnMaxVeto is only compared (2858) and logged, not a field of signals
+C01	C2.1#2	E4	server/services/signal-orchestrator.ts:3793	TO-P	server/services/signal-orchestrator.ts:3793 `return signals;`; vnMaxVeto is only compared (2858) and logged, not a field of signals
+C01	C2.6#1	E1	server/services/signal-orchestrator.ts:2609	TO-P	server/services/signal-orchestrator.ts:2609 `continue;` carries nothing of the substitute
+C01	C2.6#1	E2	server/services/signal-orchestrator.ts:2611	TO-P	server/services/signal-orchestrator.ts:2611 `continue;` carries nothing of the substitute
+C01	C2.6#1	E3	server/services/signal-orchestrator.ts:2624	TO-P	server/services/signal-orchestrator.ts:2624 `continue;` carries nothing of the substitute
+C01	C2.6#1	E4	server/services/signal-orchestrator.ts:2626	TO-P	server/services/signal-orchestrator.ts:2626 `continue;` carries nothing of the substitute
+C01	C2.6#1	E5	server/services/signal-orchestrator.ts:2651	TO-P	server/services/signal-orchestrator.ts:2651 `continue;` carries nothing of the substitute
+C01	C2.6#1	E6	server/services/signal-orchestrator.ts:2670	TO-P	server/services/signal-orchestrator.ts:2670 `continue;` carries nothing of the substitute
+C01	C2.6#1	E7	server/services/signal-orchestrator.ts:2783	TO-P	server/services/signal-orchestrator.ts:2783 `} (function end, returns nothing)` carries nothing of the substitute
+C01	C2.6#2	E3	server/services/signal-orchestrator.ts:2910	TO-P	server/services/signal-orchestrator.ts:2910 `continue` (empty) carries no volume
+C01	C2.6#2	E4	server/services/signal-orchestrator.ts:2944	TO-P	server/services/signal-orchestrator.ts:2944 `return signals;` (empty) carries no volume
+C01	C2.6#2	E5	server/services/signal-orchestrator.ts:3793	TO-P	server/services/signal-orchestrator.ts:3104-3111 `volume: mceContext.indicators.volume` is a detector input only; server/services/signal-orchestrator.ts:3793 `return signals;` built without it
+C01	C2.7#1	E1	server/services/market-context-engine.ts:1271	KEEP-S	server/services/market-context-engine.ts:1271 `return cached.context;`
+C01	C2.8#1	E4	server/services/market-context-engine.ts:1602	KEEP-S	server/services/market-context-engine.ts:1602 `return context;` carries `directionalBias` with category NEUTRAL (set at 1304-1320)
+C01	C2.8#2	E1	server/services/signal-orchestrator.ts:2609	TO-P	server/services/signal-orchestrator.ts:2609 `continue;` carries nothing of the substitute
+C01	C2.8#2	E2	server/services/signal-orchestrator.ts:2611	TO-P	server/services/signal-orchestrator.ts:2611 `continue;` carries nothing of the substitute
+C01	C2.8#2	E3	server/services/signal-orchestrator.ts:2624	TO-P	server/services/signal-orchestrator.ts:2624 `continue;` carries nothing of the substitute
+C01	C2.8#2	E4	server/services/signal-orchestrator.ts:2626	TO-P	server/services/signal-orchestrator.ts:2626 `continue;` carries nothing of the substitute
+C01	C2.8#2	E5	server/services/signal-orchestrator.ts:2651	TO-P	server/services/signal-orchestrator.ts:2651 `continue;` carries nothing of the substitute
+C01	C2.8#2	E6	server/services/signal-orchestrator.ts:2670	TO-P	server/services/signal-orchestrator.ts:2670 `continue;` carries nothing of the substitute
+C01	C2.8#2	E7	server/services/signal-orchestrator.ts:2783	TO-P	server/services/signal-orchestrator.ts:2783 `} (function end, returns nothing)` carries nothing of the substitute
+C01	C2.8#3	E1	server/services/signal-orchestrator.ts:2910	TO-P	server/services/signal-orchestrator.ts:2910 `continue` (empty) carries no category
+C01	C2.8#3	E2	server/services/signal-orchestrator.ts:2944	TO-P	server/services/signal-orchestrator.ts:2944 `return signals;` (empty) carries no category
+C01	C2.8#3	E3	server/services/signal-orchestrator.ts:3793	KEEP-S	server/services/signal-orchestrator.ts:3793 `return signals;`; each carries `_dc.pairDirectionalBias = sizingContext.pairDbsCategory` (server/services/signal-orchestrator.ts:1569, stamped from 3129)
+C01	C2.10#1	E3	server/services/signal-orchestrator.ts:2469	TO-P	server/services/signal-orchestrator.ts:2469 `continue;` carries nothing of the substitute
+C01	C2.10#1	E11	server/services/signal-orchestrator.ts:2783	TO-P	server/services/signal-orchestrator.ts:2783 `} (function end, returns nothing)` carries nothing of the substitute
+C01	C2.10#2	E1	server/services/signal-orchestrator.ts:2910	TO-P	server/services/signal-orchestrator.ts:2910 `continue` (empty) carries no SMA
+C01	C2.10#2	E2	server/services/signal-orchestrator.ts:2944	TO-P	server/services/signal-orchestrator.ts:2944 `return signals;` (empty) carries no SMA
+C01	C2.10#2	E3	server/services/signal-orchestrator.ts:3793	KEEP-S-COMPUTED	strategy-engine.ts:565 `sma,` in sma_trend_ride signal metadata, sma computed at server/services/market-context-engine.ts:1276; leaves at server/services/signal-orchestrator.ts:3793 `return signals;`
+C02	C2.14#1	E1	server/services/signal-orchestrator.ts:3386	KEEP-S	server/services/signal-orchestrator.ts:3386 `return { pattern: ..., metadata: {` with the `??` defaults
+C02	C3.7#1	E1	server/core/metrics/quality_index.ts:213	KEEP-S	server/core/metrics/quality_index.ts:213 `return DEFAULT_VOLATILITY;`
+C02	C3.7#1	E2	server/core/metrics/quality_index.ts:221	KEEP-S	server/core/metrics/quality_index.ts:221 `return Math.round(volatility * 10000) / 10000;`
+C02	C3.7#3	E6	server/services/signal-orchestrator.ts:2296	TO-P	server/services/signal-orchestrator.ts:2271 `volatility: extendedMetrics.volatility` (no `?? 0.3`); 0.3 goes to SQE only (server/services/signal-orchestrator.ts:1365)
+C02	C3.9#1	E9	server/services/signal-orchestrator.ts:2296	TO-P	server/services/signal-orchestrator.ts:2252-2285 sizedSignal literal has no regimeStability; server/services/signal-orchestrator.ts:2296 `return sizedSignal;`
+C02	C3.14#3	E3	server/services/strategy-engine.ts:91	KEEP-S	server/services/strategy-engine.ts:91 `return signal;` with `metadata.maxHoldingMs` set at 89-90
+C03	C3.17#1	E1	server/core/cache/cost-cache.ts:179	KEEP-S	server/core/cache/cost-cache.ts:179 `return clamped;`
+C03	C3.17#4	E1	server/core/math/cost-model.ts:233	KEEP-S	server/core/math/cost-model.ts:235-236 `slippage: measured.slippage, spread: measured.spread`
+C03	C4.2#1	E1	server/core/filters/signal_quality_evaluator.ts:665	KEEP-S	server/core/filters/signal_quality_evaluator.ts:665 return carries `metrics: clampedMetrics` (finalScore / regimeWeight 0, built at 654-657)
+C03	C4.2#2	E1	server/core/filters/signal_quality_evaluator.ts:665	KEEP-S	server/core/filters/signal_quality_evaluator.ts:665 return carries `metrics: clampedMetrics` (finalScore / regimeWeight 0, built at 654-657)
+C03	C4.5#2	E1	server/core/filters/signal_quality_evaluator.ts:235	KEEP-S	server/core/filters/signal_quality_evaluator.ts:235 `return { finalScoreMin: ...mcDefaults...`
+C03	C4.5#2	E2	server/core/filters/signal_quality_evaluator.ts:244	KEEP-S	server/core/filters/signal_quality_evaluator.ts:244 `return { finalScoreMin: ...mcDefaults...`
+C04	C5.8#2	E1	server/core/rtb/ready_to_buy_service.ts:2421	KEEP-S	server/core/rtb/ready_to_buy_service.ts:2421 `return { r, ...` (r = -Infinity under F1)
+C04	C6.3#1	E1	server/services/active-execution-engine.ts:7323	TO-P	server/services/active-execution-engine.ts:7323 `break`; `_notional` is compared/logged, not returned or written by the exit
+C04	C6.3#1	E2	server/services/active-execution-engine.ts:7325	TO-P	server/services/active-execution-engine.ts:7325 `continue`; `_notional` is compared/logged, not returned or written by the exit
+C04	C6.3#1	E3	server/services/active-execution-engine.ts:7330	TO-P	server/services/active-execution-engine.ts:7330 `continue`; `_notional` is compared/logged, not returned or written by the exit
+C04	C6.3#1	E4	server/services/active-execution-engine.ts:7339	TO-P	server/services/active-execution-engine.ts:7339 `break`; `_notional` is compared/logged, not returned or written by the exit
+C04	C6.3#1	E5	server/services/active-execution-engine.ts:7345	TO-P	server/services/active-execution-engine.ts:7345 `continue`; `_notional` is compared/logged, not returned or written by the exit
+C04	C6.3#1	E6	server/services/active-execution-engine.ts:7350	TO-P	server/services/active-execution-engine.ts:7350 `break`; `_notional` is compared/logged, not returned or written by the exit
+C04	C6.3#1	E7	server/services/active-execution-engine.ts:7352	TO-P	server/services/active-execution-engine.ts:7352 `continue`; `_notional` is compared/logged, not returned or written by the exit
+C04	C6.3#1	E8	server/services/active-execution-engine.ts:7362	TO-P	server/services/active-execution-engine.ts:7362 `continue`; `_notional` is compared/logged, not returned or written by the exit
+C04	C6.3#1	E9	server/services/active-execution-engine.ts:7367	TO-P	server/services/active-execution-engine.ts:7367 `break`; `_notional` is compared/logged, not returned or written by the exit
+C04	C6.3#1	E10	server/services/active-execution-engine.ts:7398	TO-P	server/services/active-execution-engine.ts:7398 `return;`; `_notional` is compared/logged, not returned or written by the exit
+C04	C6.3#1	E11	server/services/active-execution-engine.ts:7408	TO-P	server/services/active-execution-engine.ts:7408 `continue`; `_notional` is compared/logged, not returned or written by the exit
+C04	C6.3#1	E12	server/services/active-execution-engine.ts:7501	TO-P	server/services/active-execution-engine.ts:7501 `} (function end)`; `_notional` is compared/logged, not returned or written by the exit
+C04	C6.4#1	E1	server/services/active-execution-engine.ts:7267	TO-P	server/services/active-execution-engine.ts:7238-7239 `finalScore` is only logged; exit at 7267 does not carry it
+C04	C6.4#1	E2	server/services/active-execution-engine.ts:7323	TO-P	server/services/active-execution-engine.ts:7238-7239 `finalScore` is only logged; exit at 7323 does not carry it
+C04	C6.4#1	E3	server/services/active-execution-engine.ts:7325	TO-P	server/services/active-execution-engine.ts:7238-7239 `finalScore` is only logged; exit at 7325 does not carry it
+C04	C6.4#1	E4	server/services/active-execution-engine.ts:7330	TO-P	server/services/active-execution-engine.ts:7238-7239 `finalScore` is only logged; exit at 7330 does not carry it
+C04	C6.4#1	E5	server/services/active-execution-engine.ts:7339	TO-P	server/services/active-execution-engine.ts:7238-7239 `finalScore` is only logged; exit at 7339 does not carry it
+C04	C6.4#1	E6	server/services/active-execution-engine.ts:7345	TO-P	server/services/active-execution-engine.ts:7238-7239 `finalScore` is only logged; exit at 7345 does not carry it
+C04	C6.4#1	E7	server/services/active-execution-engine.ts:7350	TO-P	server/services/active-execution-engine.ts:7238-7239 `finalScore` is only logged; exit at 7350 does not carry it
+C04	C6.4#1	E8	server/services/active-execution-engine.ts:7352	TO-P	server/services/active-execution-engine.ts:7238-7239 `finalScore` is only logged; exit at 7352 does not carry it
+C04	C6.4#1	E9	server/services/active-execution-engine.ts:7362	TO-P	server/services/active-execution-engine.ts:7238-7239 `finalScore` is only logged; exit at 7362 does not carry it
+C04	C6.4#1	E10	server/services/active-execution-engine.ts:7367	TO-P	server/services/active-execution-engine.ts:7238-7239 `finalScore` is only logged; exit at 7367 does not carry it
+C04	C6.4#1	E11	server/services/active-execution-engine.ts:7398	TO-P	server/services/active-execution-engine.ts:7238-7239 `finalScore` is only logged; exit at 7398 does not carry it
+C04	C6.4#1	E12	server/services/active-execution-engine.ts:7408	TO-P	server/services/active-execution-engine.ts:7238-7239 `finalScore` is only logged; exit at 7408 does not carry it
+C04	C6.4#1	E13	server/services/active-execution-engine.ts:7501	TO-P	server/services/active-execution-engine.ts:7238-7239 `finalScore` is only logged; exit at 7501 does not carry it
+C04	C6.4#2	E1	server/services/active-execution-engine.ts:7598	KEEP-S	server/services/active-execution-engine.ts:7598 `return await this.processSignal(promotedSignal, ...)` (reason: FinalScore 0, built at 7542)
+C04	C6.4#2	E2	server/services/active-execution-engine.ts:7605	TO-P	server/services/active-execution-engine.ts:7605 `reason: `promoted_signal_exception: ${msg}`` carries the error text only
+C04	C6.7#1	E2	server/services/active-execution-engine.ts:7763	KEEP-S	server/services/active-execution-engine.ts:7764 `reason: riskCheck.reason` carries `$${positionValue.toFixed(2)}` from server/services/trade-safety.ts (MAX_POSITION case only)
+C04	C7.1#1	E1	server/services/active-execution-engine.ts:9395	TO-P	server/services/active-execution-engine.ts:9395 return carries gate names only; 0.5 is a gate argument at 9390
+C04	C7.1#1	E2	server/services/active-execution-engine.ts:9486	TO-P	server/services/active-execution-engine.ts:9486 return carries no confidence value; 0.5 is a gate argument at 9390
+C04	C7.1#1	E3	server/services/active-execution-engine.ts:9507	TO-P	server/services/active-execution-engine.ts:9507 return carries no confidence value; 0.5 is a gate argument at 9390
+C04	C7.1#1	E4	server/services/active-execution-engine.ts:9515	TO-P	server/services/active-execution-engine.ts:9515 return carries no confidence value; 0.5 is a gate argument at 9390
+C04	C7.1#2	E1	server/services/active-execution-engine.ts:9486	TO-P	server/services/active-execution-engine.ts:9486 return carries no signalConfidence; used only in the shadow log at 9412-9413
+C04	C7.1#2	E2	server/services/active-execution-engine.ts:9507	TO-P	server/services/active-execution-engine.ts:9507 return carries no signalConfidence; used only in the shadow log at 9412-9413
+C04	C7.1#2	E3	server/services/active-execution-engine.ts:9515	TO-P	server/services/active-execution-engine.ts:9515 return carries no signalConfidence; used only in the shadow log at 9412-9413
+C04	C7.2#1	E1	server/core/calculations/expectancy.ts:578	TO-P	server/core/calculations/expectancy.ts:578 fixed non-tradeable object, no DI/VolNoise
+C04	C7.2#1	E2	server/core/calculations/expectancy.ts:586	TO-P	server/core/calculations/expectancy.ts:586 throw message carries levelGeometry, no DI/VolNoise
+C04	C7.2#1	E3	server/core/calculations/expectancy.ts:653	KEEP-S-COMPUTED	server/core/calculations/expectancy.ts:653 `return result;` (netEV, pWin, score computed with DI/VolNoise)
+C04	C7.4#1	E1	server/services/active-execution-engine.ts:9352	TO-P	server/services/active-execution-engine.ts:9352 return carries no regimeStability (set on the signal at 9444 or unused)
+C04	C7.4#1	E2	server/services/active-execution-engine.ts:9395	TO-P	server/services/active-execution-engine.ts:9395 return carries no regimeStability (set on the signal at 9444 or unused)
+C04	C7.4#1	E3	server/services/active-execution-engine.ts:9486	TO-P	server/services/active-execution-engine.ts:9486 return carries no regimeStability (set on the signal at 9444 or unused)
+C04	C7.4#1	E4	server/services/active-execution-engine.ts:9507	TO-P	server/services/active-execution-engine.ts:9507 return carries no regimeStability (set on the signal at 9444 or unused)
+C04	C7.4#1	E5	server/services/active-execution-engine.ts:9515	TO-P	server/services/active-execution-engine.ts:9515 return carries no regimeStability (set on the signal at 9444 or unused)
+C05	C8.3#1	E11	server/services/active-execution-engine.ts:9160	KEEP-S	server/services/active-execution-engine.ts:9104 `positionSize: quantity.toString()` (filled qty) in `audit: _openedAudit` at 9160
+C05	C8.3#1	E12	server/services/active-execution-engine.ts:9165	KEEP-S	server/services/active-execution-engine.ts:9104 `positionSize: quantity.toString()` (filled qty) in `audit: _openedAudit` at 9165
+C05	C9.1#1	E3	server/services/active-execution-engine.ts:3275	KEEP-S	server/services/active-execution-engine.ts:3275 `return this.lastGoodPositions;`
+C05	C9.4#3	E1	server/services/tec-evaluator.ts:287	KEEP-S	server/services/tec-evaluator.ts:290 `exitPrice: input.entryPrice`
+C06	C10.2#1	E2	server/services/execution/order-placer.ts:155	KEEP-S-COMPUTED	server/services/execution/order-placer.ts:155 `fillPrice`, computed at 137 `referenceFillPrice(req.coldBookReferencePrice, ...)`
+C06	C10.3#1	E11	server/services/active-execution-engine.ts:6964	KEEP-S-COMPUTED	server/services/active-execution-engine.ts:6500 `exitPrice: actualExitPrice.toString()` (6104 from the reference-priced fill), written on the way to the function end
+C06	C10.3#2	E7	server/services/active-execution-engine.ts:6964	KEEP-S-COMPUTED	server/services/active-execution-engine.ts:6500 `exitPrice: actualExitPrice.toString()` (6104 from the reference-priced fill), written on the way to the function end
+C06	C10.3#3	E7	server/services/active-execution-engine.ts:6964	KEEP-S-COMPUTED	server/services/active-execution-engine.ts:6500 `exitPrice: actualExitPrice.toString()` (6104 from the reference-priced fill), written on the way to the function end
+C06	C10.3#4	E2	server/services/execution/order-placer.ts:155	KEEP-S-COMPUTED	server/services/execution/order-placer.ts:155 `fillPrice`, computed at 137 `referenceFillPrice(req.coldBookReferencePrice, ...)`
+C06	C10.6#1	E4	server/services/active-execution-engine.ts:6964	KEEP-S	server/services/active-execution-engine.ts:6508 `entryFee: entryFee.toString()` (and 6513 entrySlippage) in the closed row, written on the way to the function end
+C06	C10.9#1	E1	server/services/active-execution-engine.ts:6419	KEEP-S	server/services/active-execution-engine.ts:6330 `strategy: position.strategyName || 'unknown'` written by capture in this closure (F1)
+C06	C10.12#1	E1	server/services/trade-safety.ts:255	KEEP-S	server/services/trade-safety.ts:255 `return { ok: true };`
+C06	X1.4#1	E3	server/asset_classes/xstock_spot/scanner.ts:1166	TO-P	server/asset_classes/xstock_spot/scanner.ts:1166 function end returns nothing; volume24hUSD=0 is a mid-loop argument to evaluateXstockPairForVTS
+C06	X2.1#1	E6	server/services/market-context-engine.ts:1602	KEEP-S	server/services/market-context-engine.ts:1602 `return context;` carries the neutral `directionalBias`
+C07	X2.3#1	E5	server/services/market-context-engine.ts:1602	KEEP-S-COMPUTED	server/services/market-context-engine.ts:1602 `return context;`; `regime.confidence` computed at 1408-1416 with `macroModifierValue`
+C07	X2.5#1	E10	server/asset_classes/xstock_spot/eval-cycle.ts:930	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:919 `takerNetEv: _xMtDecision.takerNetEV`, written in the exit branch
+C07	X2.5#1	E11	server/asset_classes/xstock_spot/eval-cycle.ts:984	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:971 `netEv: _xPolicyDecision.chosenNetEV`, written in the exit branch
+C07	X2.5#1	E13	server/asset_classes/xstock_spot/eval-cycle.ts:1087	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:1078 `takerNetEv: _xMtDecision.takerNetEV`, written in the exit branch
+C07	X2.5#1	E21	server/asset_classes/xstock_spot/eval-cycle.ts:1500	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:1393 `registerOpenVtsTrade(xOpenTrade)` (netEvAtOpen, predictedPwinAtOpen), written in the exit branch
+C07	X2.5#2	E2	server/asset_classes/xstock_spot/eval-cycle.ts:930	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:919 `takerNetEv: _xMtDecision.takerNetEV`, written in the exit branch
+C07	X2.5#2	E3	server/asset_classes/xstock_spot/eval-cycle.ts:984	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:971 `netEv: _xPolicyDecision.chosenNetEV`, written in the exit branch
+C07	X2.5#2	E5	server/asset_classes/xstock_spot/eval-cycle.ts:1087	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:1078 `takerNetEv: _xMtDecision.takerNetEV`, written in the exit branch
+C07	X2.5#2	E13	server/asset_classes/xstock_spot/eval-cycle.ts:1500	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:1393 `registerOpenVtsTrade(xOpenTrade)` (netEvAtOpen, predictedPwinAtOpen), written in the exit branch
+C07	X2.7#1	E4	server/asset_classes/xstock_spot/eval-cycle.ts:812	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:807 `resolvedStopPrice: stopLoss, resolvedTargetPrice: takeProfit` in the row written by this branch
+C07	X2.7#1	E6	server/asset_classes/xstock_spot/eval-cycle.ts:930	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:925 `resolvedStopPrice: stopLoss, resolvedTargetPrice: takeProfit` in the row written by this branch
+C07	X2.7#1	E7	server/asset_classes/xstock_spot/eval-cycle.ts:984	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:979 `resolvedStopPrice: stopLoss, resolvedTargetPrice: takeProfit` in the row written by this branch
+C07	X2.7#1	E8	server/asset_classes/xstock_spot/eval-cycle.ts:1032	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:1027 `resolvedStopPrice: stopLoss, resolvedTargetPrice: takeProfit` in the row written by this branch
+C07	X2.7#1	E9	server/asset_classes/xstock_spot/eval-cycle.ts:1087	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:1082 `resolvedStopPrice: stopLoss, resolvedTargetPrice: takeProfit` in the row written by this branch
+C07	X2.7#1	E10	server/asset_classes/xstock_spot/eval-cycle.ts:1127	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:1118 `resolvedStopPrice: stopLoss, resolvedTargetPrice: takeProfit` in the row written by this branch
+C07	X2.7#1	E11	server/asset_classes/xstock_spot/eval-cycle.ts:1136	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:1118 `resolvedStopPrice: stopLoss, resolvedTargetPrice: takeProfit` in the row written by this branch
+C07	X2.7#1	E12	server/asset_classes/xstock_spot/eval-cycle.ts:1152	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:1118 `resolvedStopPrice: stopLoss, resolvedTargetPrice: takeProfit` in the row written by this branch
+C07	X2.7#1	E13	server/asset_classes/xstock_spot/eval-cycle.ts:1159	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:1118 `resolvedStopPrice: stopLoss, resolvedTargetPrice: takeProfit` in the row written by this branch
+C07	X2.7#1	E14	server/asset_classes/xstock_spot/eval-cycle.ts:1168	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:1118 `resolvedStopPrice: stopLoss, resolvedTargetPrice: takeProfit` in the row written by this branch
+C07	X2.7#1	E15	server/asset_classes/xstock_spot/eval-cycle.ts:1174	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:1118 `resolvedStopPrice: stopLoss, resolvedTargetPrice: takeProfit` in the row written by this branch
+C07	X2.7#1	E16	server/asset_classes/xstock_spot/eval-cycle.ts:1201	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:1118 `resolvedStopPrice: stopLoss, resolvedTargetPrice: takeProfit` in the row written by this branch
+C07	X2.7#1	E17	server/asset_classes/xstock_spot/eval-cycle.ts:1500	KEEP-S-COMPUTED	server/asset_classes/xstock_spot/eval-cycle.ts:1393 `registerOpenVtsTrade(xOpenTrade)` stop/target from the built signal
+C07	X2.10#1	E2	server/core/math/cost-model.ts:251	KEEP-S	server/core/math/cost-model.ts:251 `return { ...defaults, spreadSource: 'static_fallback' };`
+C08	X4.3#1	E2	server/services/active-execution-engine.ts:3588	KEEP-S-COMPUTED	server/services/active-execution-engine.ts:3587 `ceiling ${Math.round(_ceiling.ceilingMs / 1000)}s` in the price-skip detail of this branch
+C08	X4.3#2	E4	server/services/rtb-retirement-ask.ts:84	KEEP-S-COMPUTED	server/services/rtb-retirement-ask.ts:84 `ceilingMs: ceiling.ceilingMs`
+C08	N1#1	E11	server/services/fx5-scanner.ts:1805	TO-P	server/services/fx5-scanner.ts:868-877 scanResult holds counts/breakdown; the active_quant filter values are not fields of it
+C08	N6#2	E1	server/services/fx5-scanner.ts:1228	KEEP-S	server/services/fx5-scanner.ts:1228 `return { ...s, ..., VolNoise, ...`

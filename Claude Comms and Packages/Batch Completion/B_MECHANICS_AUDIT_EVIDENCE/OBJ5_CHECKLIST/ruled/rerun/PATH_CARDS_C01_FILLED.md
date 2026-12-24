@@ -91,17 +91,17 @@ R4a list: of contextFailed
 R4b list: (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted) of (the site writes no this-field)
 PATH: F1 [getSystemContext rejects or times out]: server/services/fx5-scanner.ts:692 throws → server/services/fx5-scanner.ts:694 logs → server/services/fx5-scanner.ts:695 contextFailed=true → server/services/fx5-scanner.ts:700 isPassiveLearningMode=false → server/services/fx5-scanner.ts:701 logs → server/services/fx5-scanner.ts:1145 isEngineActive=false (earlyContext null) → server/services/fx5-scanner.ts:1158 pool not eligible, scan completes → E11 (a resolved-undefined context takes the same lines from server/services/fx5-scanner.ts:700 through `?? true`) | F2 [a family filter row is missing]: → E1 | F3 [a survivor lacks volume or range]: → E2 | F4 [active_quant lqMin or vnMax null]: → E3 | F5 [a pattern survivor has no classified entry]: → E4 | F6 [family thresholds null]: → E5 | F7 [strong_trend family and pair not strong-DBS]: → E6 | F8 [other family and pair strong-DBS]: → E7 | F9 [LQ under minimum]: → E8 | F10 [VolNoise over maximum]: → E9 | F11 [DI outside range]: → E10 | F12 [a later call in the try throws]: → E12
 exits:
-  - E1 server/services/fx5-scanner.ts:787 continue `continue;` · CLASS: taken [F2]: S: family row skipped under the substituted passive=false path choice · R6: log (server/services/fx5-scanner.ts:701)
-  - E2 server/services/fx5-scanner.ts:892 continue `continue;` · CLASS: taken [F3]: S: OHLC prefetch skipped for that pair; the batch was collected with substituted passive=false · R6: log (server/services/fx5-scanner.ts:701)
-  - E3 server/services/fx5-scanner.ts:967 return `return null;` · CLASS: taken [F4]: S: returns null; the row checked is the active_quant row kept because passive=false was substituted · R6: log (server/services/fx5-scanner.ts:966)
-  - E4 server/services/fx5-scanner.ts:1292 continue `continue;` · CLASS: taken [F5]: S: pattern pair skipped in the failure recount; isEngineActive=false substituted · R6: log (server/services/fx5-scanner.ts:701)
-  - E5 server/services/fx5-scanner.ts:1317 continue `continue;` · CLASS: taken [F6]: S: family skipped, path choice made on substituted passive=false · R6: log (server/services/fx5-scanner.ts:1314)
-  - E6 server/services/fx5-scanner.ts:1329 continue `continue;` · CLASS: taken [F7]: S: pair excluded by routing; unchanged by the flag · R6: log (server/services/fx5-scanner.ts:701)
-  - E7 server/services/fx5-scanner.ts:1331 continue `continue;` · CLASS: taken [F8]: S: pair excluded by routing; unchanged by the flag · R6: log (server/services/fx5-scanner.ts:701)
-  - E8 server/services/fx5-scanner.ts:1342 continue `continue;` · CLASS: taken [F9]: S: pair rejected; isEngineActive=false substitute suppresses the reject capture row · R6: log (server/services/fx5-scanner.ts:701)
-  - E9 server/services/fx5-scanner.ts:1343 continue `continue;` · CLASS: taken [F10]: S: pair rejected; isEngineActive=false substitute suppresses the reject capture row · R6: log (server/services/fx5-scanner.ts:701)
-  - E10 server/services/fx5-scanner.ts:1344 continue `continue;` · CLASS: taken [F11]: S: pair rejected; isEngineActive=false substitute suppresses the reject capture row · R6: log (server/services/fx5-scanner.ts:701)
-  - E11 server/services/fx5-scanner.ts:1805 return `return scanResult;` · CLASS: taken [F1]: S: returns a normal scanResult computed as not-passive and engine-inactive; active pool cleared and batch routed to VTS · R6: log (server/services/fx5-scanner.ts:694) + log (server/services/fx5-scanner.ts:701)
+  - E1 server/services/fx5-scanner.ts:787 continue `continue;` · CLASS: taken [F2]: P: family row skipped under the substituted passive=false path choice · R6: log (server/services/fx5-scanner.ts:701)
+  - E2 server/services/fx5-scanner.ts:892 continue `continue;` · CLASS: taken [F3]: P: OHLC prefetch skipped for that pair; the batch was collected with substituted passive=false · R6: log (server/services/fx5-scanner.ts:701)
+  - E3 server/services/fx5-scanner.ts:967 return `return null;` · CLASS: taken [F4]: P: returns null; the row checked is the active_quant row kept because passive=false was substituted · R6: log (server/services/fx5-scanner.ts:966)
+  - E4 server/services/fx5-scanner.ts:1292 continue `continue;` · CLASS: taken [F5]: P: pattern pair skipped in the failure recount; isEngineActive=false substituted · R6: log (server/services/fx5-scanner.ts:701)
+  - E5 server/services/fx5-scanner.ts:1317 continue `continue;` · CLASS: taken [F6]: P: family skipped, path choice made on substituted passive=false · R6: log (server/services/fx5-scanner.ts:1314)
+  - E6 server/services/fx5-scanner.ts:1329 continue `continue;` · CLASS: taken [F7]: P: pair excluded by routing; unchanged by the flag · R6: log (server/services/fx5-scanner.ts:701)
+  - E7 server/services/fx5-scanner.ts:1331 continue `continue;` · CLASS: taken [F8]: P: pair excluded by routing; unchanged by the flag · R6: log (server/services/fx5-scanner.ts:701)
+  - E8 server/services/fx5-scanner.ts:1342 continue `continue;` · CLASS: taken [F9]: P: pair rejected; isEngineActive=false substitute suppresses the reject capture row · R6: log (server/services/fx5-scanner.ts:701)
+  - E9 server/services/fx5-scanner.ts:1343 continue `continue;` · CLASS: taken [F10]: P: pair rejected; isEngineActive=false substitute suppresses the reject capture row · R6: log (server/services/fx5-scanner.ts:701)
+  - E10 server/services/fx5-scanner.ts:1344 continue `continue;` · CLASS: taken [F11]: P: pair rejected; isEngineActive=false substitute suppresses the reject capture row · R6: log (server/services/fx5-scanner.ts:701)
+  - E11 server/services/fx5-scanner.ts:1805 return `return scanResult;` · CLASS: taken [F1]: P: returns the scanResult of a scan run as not-passive and engine-inactive (active pool cleared, batch routed to VTS on the way); neither substitute is a field of it · R6: log (server/services/fx5-scanner.ts:694) + log (server/services/fx5-scanner.ts:701)
   - E12 server/services/fx5-scanner.ts:1808 return `return null;` · CLASS: taken [F12]: R: catch logs and returns null · R6: log (server/services/fx5-scanner.ts:1807)
   - E13 server/services/fx5-scanner.ts:1810 fallthrough to function end `` · CLASS: unreachable: server/services/fx5-scanner.ts:1805 the try and the catch both end in unconditional returns, which holds with the input present · R6: log (server/services/fx5-scanner.ts:701)
 R4a reads:
@@ -120,14 +120,14 @@ exits:
   - E1 server/services/fx5-scanner.ts:787 continue `continue;` · CLASS: taken [F3]: P: independent family skip; the pattern absence is carried unchanged · R6: log (server/services/fx5-scanner.ts:722)
   - E2 server/services/fx5-scanner.ts:892 continue `continue;` · CLASS: taken [F4]: P: independent pair skip in the OHLC prefetch · R6: log (server/services/fx5-scanner.ts:722)
   - E3 server/services/fx5-scanner.ts:967 return `return null;` · CLASS: taken [F5]: P: independent refusal of the scan on the quant row · R6: log (server/services/fx5-scanner.ts:722)
-  - E4 server/services/fx5-scanner.ts:1292 continue `continue;` · CLASS: taken [F13]: S: the recount skips that pair while running on the NaN thresholds put in for the null fields · R6: log (server/services/fx5-scanner.ts:1278)
+  - E4 server/services/fx5-scanner.ts:1292 continue `continue;` · CLASS: taken [F13]: P: the recount skips that pair while running on the NaN thresholds put in for the null fields · R6: log (server/services/fx5-scanner.ts:1278)
   - E5 server/services/fx5-scanner.ts:1317 continue `continue;` · CLASS: taken [F6]: P: independent family skip · R6: log (server/services/fx5-scanner.ts:722)
   - E6 server/services/fx5-scanner.ts:1329 continue `continue;` · CLASS: taken [F7]: P: independent routing skip · R6: log (server/services/fx5-scanner.ts:722)
   - E7 server/services/fx5-scanner.ts:1331 continue `continue;` · CLASS: taken [F8]: P: independent routing skip · R6: log (server/services/fx5-scanner.ts:722)
   - E8 server/services/fx5-scanner.ts:1342 continue `continue;` · CLASS: taken [F9]: P: independent IMF reject · R6: log (server/services/fx5-scanner.ts:722)
   - E9 server/services/fx5-scanner.ts:1343 continue `continue;` · CLASS: taken [F10]: P: independent IMF reject · R6: log (server/services/fx5-scanner.ts:722)
   - E10 server/services/fx5-scanner.ts:1344 continue `continue;` · CLASS: taken [F11]: P: independent IMF reject · R6: log (server/services/fx5-scanner.ts:722)
-  - E11 server/services/fx5-scanner.ts:1805 return `return scanResult;` · CLASS: taken [F1,F2]: S: returns a normal scanResult with an empty pattern pool (put in at 1253 for a missing row, or left by the NaN comparisons for null fields), not distinguishable downstream from no pattern passing · R6: log (server/services/fx5-scanner.ts:722) + log (server/services/fx5-scanner.ts:765) for a missing row; log (server/services/fx5-scanner.ts:1278) for null fields
+  - E11 server/services/fx5-scanner.ts:1805 return `return scanResult;` · CLASS: taken [F1,F2]: P: returns a normal scanResult, which has no pattern-pool field; the pattern pool of that scan was empty (put in at 1253 for a missing row, or left by the NaN comparisons for null fields), not distinguishable downstream from no pattern passing · R6: log (server/services/fx5-scanner.ts:722) + log (server/services/fx5-scanner.ts:765) for a missing row; log (server/services/fx5-scanner.ts:1278) for null fields
   - E12 server/services/fx5-scanner.ts:1808 return `return null;` · CLASS: taken [F12]: R: catch logs and returns null · R6: log (server/services/fx5-scanner.ts:1807)
   - E13 server/services/fx5-scanner.ts:1810 fallthrough to function end `` · CLASS: unreachable: server/services/fx5-scanner.ts:1805 the try and the catch both end in unconditional returns, which holds with the input present · R6: log (server/services/fx5-scanner.ts:722)
 R4a reads:
@@ -167,7 +167,7 @@ exits:
   - E7 server/services/fx5-scanner.ts:1342 continue `continue;` · CLASS: taken [F9]: P: independent IMF reject · R6: log (server/services/fx5-scanner.ts:816)
   - E8 server/services/fx5-scanner.ts:1343 continue `continue;` · CLASS: taken [F10]: P: independent IMF reject · R6: log (server/services/fx5-scanner.ts:816)
   - E9 server/services/fx5-scanner.ts:1344 continue `continue;` · CLASS: taken [F11]: P: independent IMF reject · R6: log (server/services/fx5-scanner.ts:816)
-  - E10 server/services/fx5-scanner.ts:1805 return `return scanResult;` · CLASS: taken [F1,F2]: S: returns a normal scanResult; strong-DBS pairs were filtered by the standard globals (row missing) or by hard-coded defaults (null fields) put in place of the configured strong-trend profile · R6: log (server/services/fx5-scanner.ts:816) for a missing row; log (server/services/fx5-scanner.ts:814) for null fields
+  - E10 server/services/fx5-scanner.ts:1805 return `return scanResult;` · CLASS: taken [F1,F2]: P: returns a normal scanResult; strong-DBS pairs were filtered by the standard globals (row missing) or by hard-coded defaults (null fields) put in place of the configured strong-trend profile, so its counts reflect that selection; no default value is returned · R6: log (server/services/fx5-scanner.ts:816) for a missing row; log (server/services/fx5-scanner.ts:814) for null fields
   - E11 server/services/fx5-scanner.ts:1808 return `return null;` · CLASS: taken [F12]: R: catch logs and returns null · R6: log (server/services/fx5-scanner.ts:1807)
   - E12 server/services/fx5-scanner.ts:1810 fallthrough to function end `` · CLASS: unreachable: server/services/fx5-scanner.ts:1805 the try and the catch both end in unconditional returns, which holds with the input present · R6: log (server/services/fx5-scanner.ts:816)
 R4a reads:
@@ -205,12 +205,12 @@ R4a list: of pairDbs
 R4b list: (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted) of (the site writes no this-field)
 PATH: F1 [family=strong_trend]: server/services/fx5-scanner.ts:1326 pairDbs=0 → server/services/fx5-scanner.ts:1327 isStrongBullDbs false → server/services/fx5-scanner.ts:1329 excluded → E1 | F2 [other family, pair passes LQ, VN and DI]: server/services/fx5-scanner.ts:1327 false → passes routing, pushed at server/services/fx5-scanner.ts:1347; the VTS tagging loop reads the field again at server/services/fx5-scanner.ts:1638-1639 → E6 | F3 [other family, LQ under minimum]: → E3 | F4 [other family, VN over maximum]: → E4 | F5 [other family, DI outside range]: → E5 | F6 [a later call in the try throws]: → E7
 exits:
-  - E1 server/services/fx5-scanner.ts:1329 continue `continue;` · CLASS: taken [F1]: S: pair excluded from strong_trend as if neutral · R6: log (server/services/fx5-scanner.ts:1355)
+  - E1 server/services/fx5-scanner.ts:1329 continue `continue;` · CLASS: taken [F1]: P: pair excluded from strong_trend as if neutral · R6: log (server/services/fx5-scanner.ts:1355)
   - E2 server/services/fx5-scanner.ts:1331 continue `continue;` · CLASS: diverted at server/services/fx5-scanner.ts:1327 (0 >= 0.35 is false, so the strong-bull exclusion cannot fire) → takes E6 · R6: log (server/services/fx5-scanner.ts:1355)
-  - E3 server/services/fx5-scanner.ts:1342 continue `continue;` · CLASS: taken [F3]: S: pair routed to a non-strong family on the zero DBS and rejected there · R6: log (server/services/fx5-scanner.ts:1355)
-  - E4 server/services/fx5-scanner.ts:1343 continue `continue;` · CLASS: taken [F4]: S: pair routed to a non-strong family on the zero DBS and rejected there · R6: log (server/services/fx5-scanner.ts:1355)
-  - E5 server/services/fx5-scanner.ts:1344 continue `continue;` · CLASS: taken [F5]: S: pair routed to a non-strong family on the zero DBS and rejected there · R6: log (server/services/fx5-scanner.ts:1355)
-  - E6 server/services/fx5-scanner.ts:1805 return `return scanResult;` · CLASS: taken [F2]: S: scanResult returned with the pair treated as neutral DBS · R6: log (server/services/fx5-scanner.ts:1355)
+  - E3 server/services/fx5-scanner.ts:1342 continue `continue;` · CLASS: taken [F3]: P: pair routed to a non-strong family on the zero DBS and rejected there · R6: log (server/services/fx5-scanner.ts:1355)
+  - E4 server/services/fx5-scanner.ts:1343 continue `continue;` · CLASS: taken [F4]: P: pair routed to a non-strong family on the zero DBS and rejected there · R6: log (server/services/fx5-scanner.ts:1355)
+  - E5 server/services/fx5-scanner.ts:1344 continue `continue;` · CLASS: taken [F5]: P: pair routed to a non-strong family on the zero DBS and rejected there · R6: log (server/services/fx5-scanner.ts:1355)
+  - E6 server/services/fx5-scanner.ts:1805 return `return scanResult;` · CLASS: taken [F2]: P: returns a scanResult that carries no DBS field; the pair was routed as neutral DBS on the way · R6: log (server/services/fx5-scanner.ts:1355)
   - E7 server/services/fx5-scanner.ts:1808 return `return null;` · CLASS: taken [F6]: R: catch logs and returns null · R6: log (server/services/fx5-scanner.ts:1807)
   - E8 server/services/fx5-scanner.ts:1810 fallthrough to function end `` · CLASS: unreachable: server/services/fx5-scanner.ts:1805 the try and the catch both end in unconditional returns, which holds with the input present · R6: log (server/services/fx5-scanner.ts:1355)
 R4a reads:
@@ -229,7 +229,7 @@ exits:
   - E1 server/services/fx5-scanner.ts:1342 continue `continue;` · CLASS: taken [F1]: S: pair rejected on a substituted LQ of 0 · R6: log (server/services/fx5-scanner.ts:1355) + row (reject capture at server/services/fx5-scanner.ts:1342, active only)
   - E2 server/services/fx5-scanner.ts:1343 continue `continue;` · CLASS: taken [F2]: S: pair rejected on a substituted VolNoise of 1 · R6: log (server/services/fx5-scanner.ts:1355) + row (reject capture at server/services/fx5-scanner.ts:1343, active only)
   - E3 server/services/fx5-scanner.ts:1344 continue `continue;` · CLASS: taken [F3]: S: pair rejected on a substituted DI of 50 · R6: log (server/services/fx5-scanner.ts:1355) + row (reject capture at server/services/fx5-scanner.ts:1344, active only)
-  - E4 server/services/fx5-scanner.ts:1805 return `return scanResult;` · CLASS: taken [F4]: S: pair passes the family gate on a substituted DI of 50 and is in the scan survivors · R6: log (server/services/fx5-scanner.ts:1355)
+  - E4 server/services/fx5-scanner.ts:1805 return `return scanResult;` · CLASS: taken [F4]: P: returns a scanResult with no per-pair DI; the pair passed the family gate on a substituted DI of 50 and is in the scan survivors, the 50 itself is not returned · R6: log (server/services/fx5-scanner.ts:1355)
   - E5 server/services/fx5-scanner.ts:1808 return `return null;` · CLASS: taken [F5]: R: catch logs and returns null · R6: log (server/services/fx5-scanner.ts:1807)
   - E6 server/services/fx5-scanner.ts:1810 fallthrough to function end `` · CLASS: unreachable: server/services/fx5-scanner.ts:1805 the try and the catch both end in unconditional returns, which holds with the input present · R6: log (server/services/fx5-scanner.ts:1355)
 R4a reads:
@@ -276,7 +276,7 @@ exits:
   - E2 server/services/signal-orchestrator.ts:2387 return `return;` · CLASS: taken [F3]: P: returns before the substitute is consumed · R6: log (server/services/signal-orchestrator.ts:2386)
   - E3 server/services/signal-orchestrator.ts:2407 throw `throw e;` · CLASS: taken [F4]: T: rethrows to the method catch · R6: log (server/services/signal-orchestrator.ts:2779)
   - E4 server/services/signal-orchestrator.ts:2410 return `return;` · CLASS: taken [F5]: P: returns before the substitute is consumed · R6: log (server/services/signal-orchestrator.ts:2409)
-  - E5 server/services/signal-orchestrator.ts:2469 continue `continue;` · CLASS: taken [F6]: S: skips a signal from a run that used the 0.93 veto · R6: log (server/services/signal-orchestrator.ts:2460)
+  - E5 server/services/signal-orchestrator.ts:2469 continue `continue;` · CLASS: taken [F6]: P: skips a signal from a run that used the 0.93 veto · R6: log (server/services/signal-orchestrator.ts:2460)
   - E6 server/services/signal-orchestrator.ts:2557 continue `continue;` · CLASS: taken [F7]: P: pattern loop skip, the veto value is not used there · R6: nothing
   - E7 server/services/signal-orchestrator.ts:2609 continue `continue;` · CLASS: taken [F8]: P: pattern planning skip, veto value not used · R6: nothing
   - E8 server/services/signal-orchestrator.ts:2611 continue `continue;` · CLASS: taken [F9]: P: pattern planning skip, veto value not used · R6: nothing
@@ -284,7 +284,7 @@ exits:
   - E10 server/services/signal-orchestrator.ts:2626 continue `continue;` · CLASS: taken [F11]: P: pattern planning skip, veto value not used · R6: nothing
   - E11 server/services/signal-orchestrator.ts:2651 continue `continue;` · CLASS: taken [F12]: P: pattern drop, veto value not used · R6: counter + log (server/services/signal-orchestrator.ts:2761)
   - E12 server/services/signal-orchestrator.ts:2670 continue `continue;` · CLASS: taken [F13]: P: pattern drop, veto value not used · R6: counter + log (server/services/signal-orchestrator.ts:2761)
-  - E13 server/services/signal-orchestrator.ts:2783 fallthrough to function end `` · CLASS: taken [F1]: S: signals were vetoed or admitted against a substituted 0.93 threshold · R6: log (server/services/signal-orchestrator.ts:2336)
+  - E13 server/services/signal-orchestrator.ts:2783 fallthrough to function end `` · CLASS: taken [F1]: P: signals were vetoed or admitted against a substituted 0.93 threshold · R6: log (server/services/signal-orchestrator.ts:2336)
 R4a reads:
   - A1 server/services/signal-orchestrator.ts:2336 `console.log(`[19G_VN_HF][ORCHESTRATOR] VN veto threshold loaded from DB: ${vnMaxVeto}`);` · ARRIVES: unaffected: only formats a log line · ARM: none: only formats a log line · SINK: n/a (arm none) · R6: n/a (arm none)
   - A2 server/services/signal-orchestrator.ts:2447 `const signals = await this.evaluateSymbol( symbol, settings, filters, sizingContext, fx5Survivors, symbolFamil` · ARRIVES: substituted value: server/services/signal-orchestrator.ts:2335 · ARM: S: evaluateSymbol receives 0.93 as if it were the DB threshold · SINK: server/services/signal-orchestrator.ts:2858 decision · R6: log (server/services/signal-orchestrator.ts:2859)
@@ -297,10 +297,10 @@ R4a list: of console, VolNoise, vnMaxVeto
 R4b list: (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted) of (the site writes no this-field)
 PATH: F1 [VolNoise over the substituted threshold]: server/services/signal-orchestrator.ts:2858 compares against 0.93 → logs, returns empty signals → E1 | F2 [passes veto, a strategy has no family]: server/services/signal-orchestrator.ts:2858 false → E2 | F3 [passes veto, no active strategies]: → E3 | F4 [passes veto, strategies run]: → E4
 exits:
-  - E1 server/services/signal-orchestrator.ts:2860 return `return signals;` · CLASS: taken [F1]: S: vetoes on the substituted threshold and returns an empty list · R6: log (server/services/signal-orchestrator.ts:2859)
-  - E2 server/services/signal-orchestrator.ts:2910 continue `continue;` · CLASS: taken [F2]: S: veto passed on the substituted threshold, strategy loop continues · R6: nothing
-  - E3 server/services/signal-orchestrator.ts:2944 return `return signals;` · CLASS: taken [F3]: S: veto passed on the substituted threshold, then returns empty for no strategies · R6: log (server/services/signal-orchestrator.ts:2943)
-  - E4 server/services/signal-orchestrator.ts:3793 return `return signals;` · CLASS: taken [F4]: S: returns signals admitted past a veto at the substituted threshold · R6: log (server/services/signal-orchestrator.ts:2891)
+  - E1 server/services/signal-orchestrator.ts:2860 return `return signals;` · CLASS: taken [F1]: P: vetoes on the substituted threshold and returns an empty list · R6: log (server/services/signal-orchestrator.ts:2859)
+  - E2 server/services/signal-orchestrator.ts:2910 continue `continue;` · CLASS: taken [F2]: P: veto passed on the substituted threshold, strategy loop continues · R6: nothing
+  - E3 server/services/signal-orchestrator.ts:2944 return `return signals;` · CLASS: taken [F3]: P: veto passed on the substituted threshold, then returns empty for no strategies · R6: log (server/services/signal-orchestrator.ts:2943)
+  - E4 server/services/signal-orchestrator.ts:3793 return `return signals;` · CLASS: taken [F4]: P: returns signals admitted past a veto at the substituted threshold · R6: log (server/services/signal-orchestrator.ts:2891)
   - E5 server/services/signal-orchestrator.ts:3794 fallthrough to function end `` · CLASS: unreachable: server/services/signal-orchestrator.ts:3793 the try falls to an unconditional return that ends the method, which holds with the input present · R6: log (server/services/signal-orchestrator.ts:2891)
 R4a reads:
   - A1 server/services/signal-orchestrator.ts:2891 `console.log(`[Phase13][MCE] ${symbol}: regime=${mceContext.regime.regime}, weight=${mceContext.regime.regimeWe` · ARRIVES: unaffected: prints VolNoise computed from candles and regime fields; only formats a log line · ARM: none: prints VolNoise computed from candles and regime fields; only formats a log line · SINK: n/a (arm none) · R6: n/a (arm none)
@@ -404,13 +404,13 @@ R4a list: of volume24h
 R4b list: (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted) of (the site writes no this-field)
 PATH: F1 [main]: server/services/signal-orchestrator.ts:2564 volume24h=0 → server/services/signal-orchestrator.ts:2585 computeContext with volume 0 (indicators.volume and DBS store weight) → loops complete → E7 | F2 [consumer not pattern/hybrid or duplicate type]: → E1 | F3 [strategy parent already planned]: → E2 | F4 [pattern has no canonical key]: → E3 | F5 [no planned parent for the pattern]: → E4 | F6 [ATR unusable]: → E5 | F7 [no consuming strategy]: → E6
 exits:
-  - E1 server/services/signal-orchestrator.ts:2609 continue `continue;` · CLASS: taken [F2]: S: planning skip after the context was built with volume 0 · R6: nothing
-  - E2 server/services/signal-orchestrator.ts:2611 continue `continue;` · CLASS: taken [F3]: S: planning skip after the context was built with volume 0 · R6: nothing
-  - E3 server/services/signal-orchestrator.ts:2624 continue `continue;` · CLASS: taken [F4]: S: planning skip after the context was built with volume 0 · R6: nothing
-  - E4 server/services/signal-orchestrator.ts:2626 continue `continue;` · CLASS: taken [F5]: S: planning skip after the context was built with volume 0 · R6: nothing
-  - E5 server/services/signal-orchestrator.ts:2651 continue `continue;` · CLASS: taken [F6]: S: pattern dropped on ATR; context carried volume 0 · R6: counter + log (server/services/signal-orchestrator.ts:2761)
-  - E6 server/services/signal-orchestrator.ts:2670 continue `continue;` · CLASS: taken [F7]: S: pattern dropped for no consumer; context carried volume 0 · R6: counter + log (server/services/signal-orchestrator.ts:2761)
-  - E7 server/services/signal-orchestrator.ts:2783 fallthrough to function end `` · CLASS: taken [F1]: S: cycle completes with a context and global-DBS weight built on volume 0 as if real · R6: row (pair-scan archive, server/services/market-context-engine.ts:1563)
+  - E1 server/services/signal-orchestrator.ts:2609 continue `continue;` · CLASS: taken [F2]: P: planning skip after the context was built with volume 0 · R6: nothing
+  - E2 server/services/signal-orchestrator.ts:2611 continue `continue;` · CLASS: taken [F3]: P: planning skip after the context was built with volume 0 · R6: nothing
+  - E3 server/services/signal-orchestrator.ts:2624 continue `continue;` · CLASS: taken [F4]: P: planning skip after the context was built with volume 0 · R6: nothing
+  - E4 server/services/signal-orchestrator.ts:2626 continue `continue;` · CLASS: taken [F5]: P: planning skip after the context was built with volume 0 · R6: nothing
+  - E5 server/services/signal-orchestrator.ts:2651 continue `continue;` · CLASS: taken [F6]: P: pattern dropped on ATR; context carried volume 0 · R6: counter + log (server/services/signal-orchestrator.ts:2761)
+  - E6 server/services/signal-orchestrator.ts:2670 continue `continue;` · CLASS: taken [F7]: P: pattern dropped for no consumer; context carried volume 0 · R6: counter + log (server/services/signal-orchestrator.ts:2761)
+  - E7 server/services/signal-orchestrator.ts:2783 fallthrough to function end `` · CLASS: taken [F1]: P: cycle completes with a context and global-DBS weight built on volume 0 as if real · R6: row (pair-scan archive, server/services/market-context-engine.ts:1563)
 R4a reads:
   - A1 server/services/signal-orchestrator.ts:2585 `const context = mce.computeContext(symbol, ohlcForContext, currentPrice, volume24h, undefined, propagatedDbs, ` · ARRIVES: substituted value: server/services/signal-orchestrator.ts:2564 · ARM: S: the context and DBS store get volume 0 as a real value · SINK: server/core/metrics/directional-bias-store.ts:317 decision (volume weight in global DBS) · R6: row (pair-scan archive)
 
@@ -424,9 +424,9 @@ PATH: F5 [main: price present, veto passed, strategies run]: server/services/sig
 exits:
   - E1 server/services/signal-orchestrator.ts:2823 return `return signals;` · CLASS: taken [F1]: P: returns before the zero volume is consumed · R6: log (server/services/signal-orchestrator.ts:2822)
   - E2 server/services/signal-orchestrator.ts:2860 return `return signals;` · CLASS: taken [F2]: P: returns before the zero volume is consumed · R6: log (server/services/signal-orchestrator.ts:2859)
-  - E3 server/services/signal-orchestrator.ts:2910 continue `continue;` · CLASS: taken [F3]: S: strategy filter continues on a context built with volume 0 · R6: nothing
-  - E4 server/services/signal-orchestrator.ts:2944 return `return signals;` · CLASS: taken [F4]: S: returns empty after a context built with volume 0 · R6: log (server/services/signal-orchestrator.ts:2943)
-  - E5 server/services/signal-orchestrator.ts:3793 return `return signals;` · CLASS: taken [F5]: S: returns signals evaluated with volume 0 as if real · R6: row (pair-scan archive)
+  - E3 server/services/signal-orchestrator.ts:2910 continue `continue;` · CLASS: taken [F3]: P: strategy filter continues on a context built with volume 0 · R6: nothing
+  - E4 server/services/signal-orchestrator.ts:2944 return `return signals;` · CLASS: taken [F4]: P: returns empty after a context built with volume 0 · R6: log (server/services/signal-orchestrator.ts:2943)
+  - E5 server/services/signal-orchestrator.ts:3793 return `return signals;` · CLASS: taken [F5]: P: returns the signals of an evaluation run with volume 0; the 0 is not a field the built signals carry (volume-gated detectors compare it; strategy-engine.ts:999 volumeRatio is emitted only past that gate) · R6: row (pair-scan archive)
   - E6 server/services/signal-orchestrator.ts:3794 fallthrough to function end `` · CLASS: unreachable: server/services/signal-orchestrator.ts:3793 the try falls to an unconditional return that ends the method, which holds with the input present · R6: row (pair-scan archive)
 R4a reads:
   - A1 server/services/signal-orchestrator.ts:2889 `const mceContext = mce.computeContext(symbol, ohlcForRegime, currentPrice, currentVolume, settings.smaLength |` · ARRIVES: substituted value: server/services/signal-orchestrator.ts:2819 · ARM: S: the context takes volume 0 as a real 24h volume · SINK: server/services/signal-orchestrator.ts:3108 decision (detectors compare indicators.volume) · R6: row (pair-scan archive)
@@ -501,13 +501,13 @@ R4a list: of propagatedDbs
 R4b list: (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted) of (the site writes no this-field)
 PATH: F1 [main: score present, category/slope absent]: server/services/signal-orchestrator.ts:2569 category put in as NEUTRAL, slope passed undefined → server/services/signal-orchestrator.ts:2585 context → server/services/signal-orchestrator.ts:2707 category onto sizingContext → E7 | F2 [consumer not pattern/hybrid or duplicate type]: → E1 | F3 [strategy parent already planned]: → E2 | F4 [pattern has no canonical key]: → E3 | F5 [no planned parent]: → E4 | F6 [ATR unusable]: → E5 | F7 [no consuming strategy]: → E6
 exits:
-  - E1 server/services/signal-orchestrator.ts:2609 continue `continue;` · CLASS: taken [F2]: S: planning skip after a context built on NEUTRAL/slope 0 · R6: nothing
-  - E2 server/services/signal-orchestrator.ts:2611 continue `continue;` · CLASS: taken [F3]: S: planning skip after a context built on NEUTRAL/slope 0 · R6: nothing
-  - E3 server/services/signal-orchestrator.ts:2624 continue `continue;` · CLASS: taken [F4]: S: planning skip after a context built on NEUTRAL/slope 0 · R6: nothing
-  - E4 server/services/signal-orchestrator.ts:2626 continue `continue;` · CLASS: taken [F5]: S: planning skip after a context built on NEUTRAL/slope 0 · R6: nothing
-  - E5 server/services/signal-orchestrator.ts:2651 continue `continue;` · CLASS: taken [F6]: S: pattern dropped on ATR · R6: counter + log (server/services/signal-orchestrator.ts:2761)
-  - E6 server/services/signal-orchestrator.ts:2670 continue `continue;` · CLASS: taken [F7]: S: pattern dropped for no consumer · R6: counter + log (server/services/signal-orchestrator.ts:2761)
-  - E7 server/services/signal-orchestrator.ts:2783 fallthrough to function end `` · CLASS: taken [F1]: S: cycle completes with NEUTRAL category carried as if measured · R6: row (pair-scan archive)
+  - E1 server/services/signal-orchestrator.ts:2609 continue `continue;` · CLASS: taken [F2]: P: planning skip after a context built on NEUTRAL/slope 0 · R6: nothing
+  - E2 server/services/signal-orchestrator.ts:2611 continue `continue;` · CLASS: taken [F3]: P: planning skip after a context built on NEUTRAL/slope 0 · R6: nothing
+  - E3 server/services/signal-orchestrator.ts:2624 continue `continue;` · CLASS: taken [F4]: P: planning skip after a context built on NEUTRAL/slope 0 · R6: nothing
+  - E4 server/services/signal-orchestrator.ts:2626 continue `continue;` · CLASS: taken [F5]: P: planning skip after a context built on NEUTRAL/slope 0 · R6: nothing
+  - E5 server/services/signal-orchestrator.ts:2651 continue `continue;` · CLASS: taken [F6]: P: pattern dropped on ATR · R6: counter + log (server/services/signal-orchestrator.ts:2761)
+  - E6 server/services/signal-orchestrator.ts:2670 continue `continue;` · CLASS: taken [F7]: P: pattern dropped for no consumer · R6: counter + log (server/services/signal-orchestrator.ts:2761)
+  - E7 server/services/signal-orchestrator.ts:2783 fallthrough to function end `` · CLASS: taken [F1]: P: cycle completes with NEUTRAL category carried as if measured · R6: row (pair-scan archive)
 R4a reads:
   - A1 server/services/signal-orchestrator.ts:2585 `const context = mce.computeContext(symbol, ohlcForContext, currentPrice, volume24h, undefined, propagatedDbs, ` · ARRIVES: substituted value: server/services/signal-orchestrator.ts:2569 · ARM: S: context takes category NEUTRAL (slope defaulted to 0 inside) · SINK: server/services/market-context-engine.ts:1571 durable (pair-scan archive dbsCategory) · R6: row (pair-scan archive)
   - A2 server/services/signal-orchestrator.ts:2707 `sizingContext.pairDbsCategory = propagatedDbs?.category ?? undefined;` · ARRIVES: substituted value: server/services/signal-orchestrator.ts:2569 · ARM: S: NEUTRAL is stamped as the pair DBS category · SINK: server/services/signal-orchestrator.ts:1569 durable (signal decision context) · R6: row (signal decision context)
@@ -521,8 +521,8 @@ R4a list: of orchestratorDbs
 R4b list: (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted) of (the site writes no this-field)
 PATH: F3 [main]: server/services/signal-orchestrator.ts:2872 category put in as NEUTRAL, slope undefined → server/services/signal-orchestrator.ts:2889 context → server/services/signal-orchestrator.ts:3113-3114 indicators → server/services/signal-orchestrator.ts:3129 sizingContext → E3 | F1 [a strategy has no family]: → E1 | F2 [no active strategies]: → E2
 exits:
-  - E1 server/services/signal-orchestrator.ts:2910 continue `continue;` · CLASS: taken [F1]: S: strategy filter continues on a context built with NEUTRAL/slope 0 · R6: nothing
-  - E2 server/services/signal-orchestrator.ts:2944 return `return signals;` · CLASS: taken [F2]: S: returns empty after a context built with NEUTRAL/slope 0 · R6: log (server/services/signal-orchestrator.ts:2943)
+  - E1 server/services/signal-orchestrator.ts:2910 continue `continue;` · CLASS: taken [F1]: P: strategy filter continues on a context built with NEUTRAL/slope 0 · R6: nothing
+  - E2 server/services/signal-orchestrator.ts:2944 return `return signals;` · CLASS: taken [F2]: P: returns empty after a context built with NEUTRAL/slope 0 · R6: log (server/services/signal-orchestrator.ts:2943)
   - E3 server/services/signal-orchestrator.ts:3793 return `return signals;` · CLASS: taken [F3]: S: returns signals carrying NEUTRAL category as if measured · R6: row (pair-scan archive)
   - E4 server/services/signal-orchestrator.ts:3794 fallthrough to function end `` · CLASS: unreachable: server/services/signal-orchestrator.ts:3793 the try falls to an unconditional return that ends the method, which holds with the input present · R6: row (pair-scan archive)
 R4a reads:
@@ -561,7 +561,7 @@ PATH: F1 [main]: server/services/signal-orchestrator.ts:2391 literal smaLength 2
 exits:
   - E1 server/services/signal-orchestrator.ts:2407 throw `throw e;` · CLASS: taken [F2]: T: rethrows to the method catch · R6: log (server/services/signal-orchestrator.ts:2779)
   - E2 server/services/signal-orchestrator.ts:2410 return `return;` · CLASS: taken [F3]: P: returns before the 20 is consumed · R6: log (server/services/signal-orchestrator.ts:2409)
-  - E3 server/services/signal-orchestrator.ts:2469 continue `continue;` · CLASS: taken [F4]: S: skips a signal from a run that used the literal 20 · R6: log (server/services/signal-orchestrator.ts:2460)
+  - E3 server/services/signal-orchestrator.ts:2469 continue `continue;` · CLASS: taken [F4]: P: skips a signal from a run that used the literal 20 · R6: log (server/services/signal-orchestrator.ts:2460)
   - E4 server/services/signal-orchestrator.ts:2557 continue `continue;` · CLASS: taken [F5]: P: pattern loop does not use settings · R6: nothing
   - E5 server/services/signal-orchestrator.ts:2609 continue `continue;` · CLASS: taken [F6]: P: pattern loop does not use settings · R6: nothing
   - E6 server/services/signal-orchestrator.ts:2611 continue `continue;` · CLASS: taken [F7]: P: pattern loop does not use settings · R6: nothing
@@ -569,7 +569,7 @@ exits:
   - E8 server/services/signal-orchestrator.ts:2626 continue `continue;` · CLASS: taken [F9]: P: pattern loop does not use settings · R6: nothing
   - E9 server/services/signal-orchestrator.ts:2651 continue `continue;` · CLASS: taken [F10]: P: pattern loop does not use settings · R6: counter + log (server/services/signal-orchestrator.ts:2761)
   - E10 server/services/signal-orchestrator.ts:2670 continue `continue;` · CLASS: taken [F11]: P: pattern loop does not use settings · R6: counter + log (server/services/signal-orchestrator.ts:2761)
-  - E11 server/services/signal-orchestrator.ts:2783 fallthrough to function end `` · CLASS: taken [F1]: S: signals evaluated with the literal 20 as if configured · R6: row (pair-scan archive)
+  - E11 server/services/signal-orchestrator.ts:2783 fallthrough to function end `` · CLASS: taken [F1]: P: signals evaluated with the literal 20 as if configured · R6: row (pair-scan archive)
 R4a reads:
   - A1 server/services/signal-orchestrator.ts:2446 `const signals = await this.evaluateSymbol( symbol, settings, filters, sizingContext, fx5Survivors, symbolFamil` · ARRIVES: substituted value: server/services/signal-orchestrator.ts:2391 · ARM: S: evaluateSymbol receives smaLength 20 as the configured value · SINK: server/services/strategy-engine.ts:507 decision (SMA trend test) · R6: row (pair-scan archive)
 
@@ -581,9 +581,9 @@ R4a list: of mceContext, mce
 R4b list: (a use inside a nested function or callback within the function is listed here, not in R4a; whether a site has one is not counted) of (the site writes no this-field)
 PATH: F3 [main]: server/services/signal-orchestrator.ts:2889 `settings.smaLength || 20` puts 20 in → context sma computed at server/services/market-context-engine.ts:1276 → server/services/signal-orchestrator.ts:3106 indicators.sma → E3 | F1 [a strategy has no family]: → E1 | F2 [no active strategies]: → E2
 exits:
-  - E1 server/services/signal-orchestrator.ts:2910 continue `continue;` · CLASS: taken [F1]: S: strategy filter continues on a context whose SMA used the substituted 20 · R6: nothing
-  - E2 server/services/signal-orchestrator.ts:2944 return `return signals;` · CLASS: taken [F2]: S: returns empty after computing SMA with the substituted 20 · R6: log (server/services/signal-orchestrator.ts:2943)
-  - E3 server/services/signal-orchestrator.ts:3793 return `return signals;` · CLASS: taken [F3]: S: returns signals evaluated on a 20-period SMA as if configured · R6: row (pair-scan archive)
+  - E1 server/services/signal-orchestrator.ts:2910 continue `continue;` · CLASS: taken [F1]: P: strategy filter continues on a context whose SMA used the substituted 20 · R6: nothing
+  - E2 server/services/signal-orchestrator.ts:2944 return `return signals;` · CLASS: taken [F2]: P: returns empty after computing SMA with the substituted 20 · R6: log (server/services/signal-orchestrator.ts:2943)
+  - E3 server/services/signal-orchestrator.ts:3793 return `return signals;` · CLASS: taken [F3]: S: returns signals evaluated on a 20-period SMA as if configured; a sma_trend_ride signal carries the SMA computed from the substitute in its metadata · R6: row (pair-scan archive)
   - E4 server/services/signal-orchestrator.ts:3794 fallthrough to function end `` · CLASS: unreachable: server/services/signal-orchestrator.ts:3793 the try falls to an unconditional return that ends the method, which holds with the input present · R6: row (pair-scan archive)
 R4a reads:
   - A1 server/services/signal-orchestrator.ts:2891 `console.log(`[Phase13][MCE] ${symbol}: regime=${mceContext.regime.regime}, weight=${mceContext.regime.regimeWe` · ARRIVES: unaffected: regime does not depend on the SMA; only formats a log line · ARM: none: regime does not depend on the SMA; only formats a log line · SINK: n/a (arm none) · R6: n/a (arm none)
