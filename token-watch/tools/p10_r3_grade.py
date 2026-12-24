@@ -2,7 +2,14 @@
 
 Run as root on staging (or by anyone who can read the review folder and the unit's journal):
     journalctl -u token-watch-followup.service -o json --since '<install time>' > /root/ic_p10g/journal.json
-    python3 /opt/token-watch/tools/p10_r3_grade.py --mirror <review folder>/measure --journal /root/ic_p10g/journal.json
+    python3 /opt/token-watch/tools/p10_r3_grade.py --mirror <review folder>/measure --journal /root/ic_p10g/journal.json \
+        --installed-at <install stamp, ISO 8601 UTC>
+
+THE DEPLOY BOUNDARY (Langston item 1, 1585703945463140367): the unit is failing hourly BEFORE the install, and every
+one of those runs is an invocation the journal names. `--since` is typed by hand and bounds nothing the grader can
+check, so the install stamp is a REQUIRED argument: a graded run whose observed start precedes it, or that has no
+observed start to place, REFUSES the grade (a count that straddles a deploy is two populations). Both the stamp and
+the earliest observed start are carried in the output.
 
 THE POPULATION is every invocation of `token-watch-followup.service` the journal names, not every record the review
 folder holds: a run that left no record must still be counted, or a run that died silently would vanish from the
@@ -57,7 +64,8 @@ import sys
 # ★ LEGS 3-4 AT 384 MiB: A LABELLED JUDGEMENT, NOT A DERIVED FIGURE (Langston ruling A, 1585694844720775261).
 #   384/512 = 0.75 of the unit's MemoryMax=512M, which is itself "headroom, not a derived figure" (unit :32-33).
 #   The old 256 MiB sat BELOW live healthy runs' anon maxima (271.6 / 273 / 255.4 MiB). Those are ANON figures and
-#   leg 3 gates the four-term (anon + kernel + sock + percpu), which is >= anon by construction, so they are a LOWER
+#   leg 3 gates the four-term (measured_run.FOUR_TERMS: anon + slab_unreclaimable + kernel_stack + pagetables),
+#   which is >= anon by construction, so they are a LOWER
 #   BOUND on what leg 3 would have read on those runs, never the figure itself (his condition 2).
 # ⚠️ IT BUYS TIME, NOT A PROPERTY (his condition 3): dead_set() is read whole twice a run and the dead set grows
 #   ~4,640/day by design, so a fixed byte line is one this job is built to walk into. RATCHET: the first
@@ -126,7 +134,10 @@ def load_mirror(folder):
                 rec = json.load(fh)
         except (OSError, ValueError) as exc:
             raise Refusal("mirror file %s unreadable: %s" % (name, exc))
-        out.setdefault(rec.get("invocation"), []).append(rec)
+        key = rec.get("invocation") if isinstance(rec, dict) else None
+        if not isinstance(key, str) or not key:
+            key = "<no invocation: %s>" % name           # a named bucket, so the unmatched list still sorts
+        out.setdefault(key, []).append(rec)
     return out
 
 
@@ -321,7 +332,9 @@ def steady_of(grades, i, starts):
     if t is None or tp is None:
         return None, None, "no observed start for this run or the one before it"
     hours = int(t // 3600) - int(tp // 3600)
-    ok = g["buckets_skipped_too_old"] == 0 and g["buckets_read"] <= hours
+    # buckets_read >= 1 (Langston item 6): two starts inside one clock hour (a hand start beside the timer tick)
+    # give hours 0, and a run that read nothing must not grade steady -- or the close lands on it.
+    ok = g["buckets_skipped_too_old"] == 0 and 1 <= g["buckets_read"] <= hours
     return ok, hours, "read %d bucket(s) over a %d h cadence, %d too old" % (
         g["buckets_read"], hours, g["buckets_skipped_too_old"])
 
@@ -400,7 +413,31 @@ def predict_catchup(last_bucket, first_run, max_runs=500, period_hours=1):
             "first_normal_run": next((r["run"] for r in rows if r["buckets_behind"] == 0), None)}
 
 
-def grade(invocations, mirror, expected_catchup=None, starts=None):
+def deploy_boundary(invocations, starts, installed_at):
+    """{installed_at, earliest_observed_start}; refuses a population that straddles the install (Langston item 1)."""
+    placed = [(starts or {}).get(inv) for inv in invocations]
+    unplaced = [inv for inv, t in zip(invocations, placed) if t is None]
+    before = [inv for inv, t in zip(invocations, placed) if t is not None and t < installed_at]
+    if before:
+        raise Refusal("%d graded run(s) started before the install stamp %s (first: %s): the population straddles the "
+                      "deploy -- re-take the journal from the install" % (len(before), installed_at, before[0]))
+    if unplaced:
+        raise Refusal("%d graded run(s) have no observed start to place against the install (first: %s)"
+                      % (len(unplaced), unplaced[0]))
+    return {"installed_at": installed_at, "earliest_observed_start": min(placed) if placed else None}
+
+
+def parse_stamp(text):
+    """An ISO 8601 UTC stamp to epoch seconds; a stamp with no zone refuses (the journal's clock is UTC)."""
+    from datetime import datetime
+    t = datetime.fromisoformat(str(text).strip().replace("Z", "+00:00"))
+    if t.tzinfo is None:
+        raise ValueError("install stamp %r carries no time zone" % (text,))
+    return t.timestamp()
+
+
+def grade(invocations, mirror, expected_catchup=None, starts=None, installed_at=None):
+    boundary = None if installed_at is None else deploy_boundary(invocations, starts, installed_at)
     grades = [grade_run(inv, mirror.get(inv, [])) for inv in invocations]
     for i, g in enumerate(grades):
         g["observed_start"] = (starts or {}).get(g["invocation"])
@@ -410,7 +447,7 @@ def grade(invocations, mirror, expected_catchup=None, starts=None):
     ready, ready_why, open_item = close_condition(grades, v)
     out = {"runs": grades, "unmatched_records": unmatched, "verdict": v, "verdict_why": why,
            "close_ready": ready, "close_why": ready_why, "close_open_item": open_item,
-           "no_receipt": sum(g["outcome"] == "NO-RECEIPT" for g in grades)}
+           "no_receipt": sum(g["outcome"] == "NO-RECEIPT" for g in grades), "deploy_boundary": boundary}
     if expected_catchup is not None:
         out["prediction"] = prediction(grades, expected_catchup)
     return out
@@ -422,6 +459,7 @@ def main(argv=None):
     ap.add_argument("--journal", help="journalctl -u %s -o json output" % UNIT)
     ap.add_argument("--expect-catchup", type=int,
                     help="the published N before run 1: runs before the first steady run (C-2/C-5)")
+    ap.add_argument("--installed-at", help="REQUIRED to grade: the install stamp, ISO 8601 UTC (Langston item 1)")
     ap.add_argument("--predict", action="store_true", help="print the catch-up count instead of grading")
     ap.add_argument("--cursor-file", help="with --predict: the before-copy's state/follow_up_cursor.json")
     ap.add_argument("--first-run", help="with --predict: the first run's start, ISO 8601 UTC (e.g. 2026-12-25T11:05Z)")
@@ -440,19 +478,21 @@ def main(argv=None):
             return 2
         print(json.dumps(res, indent=1, sort_keys=True))
         return 0
-    if not a.mirror or not a.journal:
-        print("REFUSED: --mirror and --journal are required to grade", file=sys.stderr)
+    if not a.mirror or not a.journal or not a.installed_at:
+        print("REFUSED: --mirror, --journal and --installed-at are required to grade", file=sys.stderr)
         return 2
     try:
+        installed_at = parse_stamp(a.installed_at)
         with open(a.journal, "r", encoding="utf-8") as fh:
             jlines = fh.readlines()
         invs = journal_invocations(jlines)
         starts = journal_starts(jlines)
         mirror = load_mirror(a.mirror)
-    except (Refusal, OSError) as exc:
+        res = grade(invs, mirror, a.expect_catchup, starts, installed_at)
+    except (Refusal, OSError, ValueError) as exc:
         print("REFUSED: %s" % exc, file=sys.stderr)
         return 2
-    print(json.dumps(grade(invs, mirror, a.expect_catchup, starts), indent=1, sort_keys=True, default=str))
+    print(json.dumps(res, indent=1, sort_keys=True, default=str))
     return 0
 
 

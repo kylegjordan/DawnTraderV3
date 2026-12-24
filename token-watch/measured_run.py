@@ -17,8 +17,10 @@ Any fault inside the measuring is caught and recorded in the receipt; it never s
 TERMINATION (Langston F-2). systemd sends SIGTERM to the whole unit on a stop: after a memory kill under
 `OOMPolicy=stop`, or when `TimeoutStartSec=` expires. The child may still be alive (the timeout case). The parent
 forwards SIGTERM, waits up to TERM_GRACE_S for the child to exit, then sends SIGKILL itself, reaps, and writes —
-all inside the unit's `TimeoutStopSec=` (90 s), so a slow run still leaves a receipt instead of being swept by
-systemd's control-group kill with nothing written.
+all inside the unit's `TimeoutStopSec=` (5 min since P10), so a slow run still leaves a receipt instead of being swept
+by systemd's control-group kill with nothing written. The budget that 5 min covers (Langston, 1585703945463140367):
+60 s grace + reap and write + the stop-post's own page (its alert command is limited to 120 s) + its ~5 s timer
+read-back, about 190 s inside 300 s.
 
 THE RECEIPT goes two places: one `TW-MEASURE <json>` line on stdout (the journal), and the same JSON in
 `$TOKEN_WATCH_ROOT/measure/<INVOCATION_ID>.json` (written to a temporary name, fsynced, renamed). It carries the
@@ -36,7 +38,7 @@ import sys
 import time
 
 SAMPLE_S = 0.5            # the cadence of the 12-24 measured replay (tool retired, archived 20261224), so maxima compare
-TERM_GRACE_S = 60.0       # < the unit's TimeoutStopSec=90s, leaving time to reap and write
+TERM_GRACE_S = 60.0       # well inside the unit's TimeoutStopSec=5min: reap, write and the stop-post's page follow
 KEEP_RECEIPTS = 336       # 14 days of hourly runs
 FOUR_TERMS = ("anon", "slab_unreclaimable", "kernel_stack", "pagetables")
 RECEIPT_TAG = "TW-MEASURE"

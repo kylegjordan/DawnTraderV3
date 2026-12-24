@@ -54,6 +54,11 @@ NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)     # Linux has it; the getattr only let
 TIMER = "token-watch-followup.timer"
 LOST_KEY = "token-watch-followup-cursor-lost"
 UNREAD_KEY = "token-watch-followup-cursor-unread"
+# The cannot-tell warning fires on the two results a healthy run produces -- the grader's leg-1 allowlist. Every
+# catch-up run exits 1 (follow_up's buckets_behind fault) and so ends "exit-code": gating on "success" alone would
+# silence it for the whole phase where the cursor is most in doubt (Langston item 4). A memory kill, a timeout or a
+# signal pages through OnFailure= already, and its cursor question is not this arm's.
+CANNOT_TELL_RESULTS = ("success", "exit-code")
 READBACK_TRIES = 10
 READBACK_PAUSE_S = 0.5
 BUCKET_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}$")
@@ -208,7 +213,11 @@ def stop_timer(sleep=time.sleep, tries=READBACK_TRIES, pause=READBACK_PAUSE_S):
     """(confirmed, detail). --no-block: on a manual `systemctl stop` of the service a stop job is queued, and the timer
     is ordered Before= its service (systemd.timer(5), implicit dependencies) so its stop would wait on the very job
     running this hook. The read-back needs LoadState=loaded AND ActiveState=inactive: `systemctl show` on a unit that
-    does not exist answers inactive at exit 0, so a mistyped name would otherwise read as a successful stop."""
+    does not exist answers inactive at exit 0, so a mistyped name would otherwise read as a successful stop.
+    WHAT A NOT CONFIRMED MEANS (Langston item 4, design PROCEED 1585703945463140367): on a NATURAL end of the oneshot
+    there is no stop job for the timer's to queue behind, so the read-back should pass; after a HAND `systemctl stop`
+    of the service the timer's stop queues behind this very hook and the read-back honestly says NOT CONFIRMED. That
+    arm is the fail-safe working, not a defect: the page then tells the reader to stop the timer by hand."""
     try:
         r = subprocess.run(["systemctl", "--no-block", "stop", "token-watch-followup.timer"],
                            capture_output=True, text=True, timeout=30)
@@ -251,15 +260,20 @@ def act(rec, env, mint=alert_mint.mint, sleep=time.sleep):
                 "from the before-copy of state/; (3) the re-read is (restored last_bucket -> now) in hours and the "
                 "liquidity carve is spent once more per re-read hour: compute that count at repair time from the lost "
                 "lineage's own cursor and publish it; (4) start the timer.",
+                "",
+                "⚠️ THIS STOP IS NOT DURABLE (Langston item 5): the timer is WantedBy=timers.target with Persistent=true,"
+                " so the next reboot or the next install_storage.sh run starts it again, fires the missed window at "
+                "once, and the new lineage extends WITHOUT a fresh page while this alert stays active. The one-hour "
+                "bound holds only until then: repair before either, or stop the timer again first.",
                 "Owner: Infra Claude (CC-INFRA). Source: token-watch/measure_stoppost.py (B-TOKEN-WATCH-FOLLOWUP-MEMORY P10).",
             ])
             out["paged"] = mint(severity="critical", dedupe_key=LOST_KEY,
                                 title="token-watch follow-up lost its cursor (timer %s)"
                                 % ("stopped" if out["timer_stopped"] else "NOT stopped"), body=body)
-        elif state == "cannot-tell" and env.get("SERVICE_RESULT") == "success":
+        elif state == "cannot-tell" and env.get("SERVICE_RESULT") in CANNOT_TELL_RESULTS:
             body = "\n".join([
-                "The token-watch follow-up run %s exited 0, but whether it started with a cursor cannot be read: %s."
-                % (inv, reason),
+                "The token-watch follow-up run %s ended with result %s, but whether it started with a cursor cannot "
+                "be read: %s." % (inv, env.get("SERVICE_RESULT"), reason),
                 "",
                 "The timer was NOT stopped, and the cursor repair does NOT apply: nothing here says the cursor is gone, "
                 "and an instrument fault is not a result. Read state/follow_up_cursor.json by hand; only a missing "
@@ -267,7 +281,7 @@ def act(rec, env, mint=alert_mint.mint, sleep=time.sleep):
                 "Owner: Infra Claude (CC-INFRA). Source: token-watch/measure_stoppost.py (B-TOKEN-WATCH-FOLLOWUP-MEMORY P10).",
             ])
             out["paged"] = mint(severity="warning", dedupe_key=UNREAD_KEY,
-                                title="token-watch follow-up: cursor state unreadable on a successful run", body=body)
+                                title="token-watch follow-up: cursor state unreadable on a healthy run", body=body)
     except Exception as exc:                                 # noqa: BLE001
         out["fault"] = "%s: %s" % (type(exc).__name__, exc)
     return out

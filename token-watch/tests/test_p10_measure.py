@@ -197,10 +197,11 @@ try:
     with open(os.path.join(d, "a.json"), "w") as fh:
         json.dump(stop(), fh)
     with open(os.path.join(d, "j.json"), "w") as fh:
-        fh.write(jl[0] + NL)
+        fh.write(json.dumps(dict(json.loads(jl[0]), __REALTIME_TIMESTAMP="1766000000000000")) + NL)
     os.makedirs(os.path.join(d, "m"))
     shutil.move(os.path.join(d, "a.json"), os.path.join(d, "m", "a.json"))
-    rc = gr.main(["--mirror", os.path.join(d, "m"), "--journal", os.path.join(d, "j.json")])
+    rc = gr.main(["--mirror", os.path.join(d, "m"), "--journal", os.path.join(d, "j.json"),
+                  "--installed-at", "2025-12-17T00:00:00Z"])
     check("A28 the command line grades a folder and a journal file (exit 0)", rc == 0, rc)
     with open(os.path.join(d, "m", "b.json"), "w") as fh:
         fh.write("{torn")
@@ -316,6 +317,22 @@ res = gr.grade(_I[:3], dict(_kill, **{_I[1]: [_mrun(1, 0, cursor=None)]}), expec
 check("A44i a cursor-lost run voids the comparison rather than matching it, and is never steady",
       res["prediction"]["complete"] is True and res["prediction"]["match"] is None
       and "lost its cursor" in res["prediction"]["why"] and res["runs"][1]["steady"] is False, res["prediction"])
+def _raises(fn, exc):
+    try:
+        fn()
+    except exc:
+        return True
+    return False
+
+
+res = gr.grade(_I[:2], {_I[0]: [_mrun(0, 0)], _I[1]: [_mrun(1, 0, buckets_read=0)]},
+               starts={_I[0]: _T0, _I[1]: _T0 + 600})
+check("A44k two starts inside one clock hour: a run that read nothing is NOT steady and the close does not land on it",
+      res["runs"][1]["cadence_hours"] == 0 and res["runs"][1]["steady"] is False and res["close_ready"] is False, res["runs"][1])
+check("A44l deploy_boundary: a run before the stamp refuses, a run with no start refuses, a clean set carries both",
+      _raises(lambda: gr.deploy_boundary(_I[:2], _starts(0, 1), _T0 + 1), gr.Refusal)
+      and _raises(lambda: gr.deploy_boundary(_I[:2], {_I[0]: _T0}, _T0 - 1), gr.Refusal)
+      and gr.deploy_boundary(_I[:2], _starts(0, 1), _T0) == {"installed_at": _T0, "earliest_observed_start": _T0})
 _jl = [json.dumps({"_SYSTEMD_UNIT": gr.UNIT, "_SYSTEMD_INVOCATION_ID": INV, "__REALTIME_TIMESTAMP": "2000000"}),
        json.dumps({"UNIT": gr.UNIT, "INVOCATION_ID": INV, "__REALTIME_TIMESTAMP": "1500000"}),
        json.dumps({"_SYSTEMD_UNIT": "other.service", "_SYSTEMD_INVOCATION_ID": INV2, "__REALTIME_TIMESTAMP": "1"}),
@@ -385,11 +402,33 @@ try:
     import io  # noqa: E402
     _buf = io.StringIO()
     with contextlib.redirect_stdout(_buf):
-        _rc = gr.main(["--mirror", _md, "--journal", os.path.join(d, "j.json"), "--expect-catchup", "1"])
+        _rc = gr.main(["--mirror", _md, "--journal", os.path.join(d, "j.json"), "--expect-catchup", "1",
+                       "--installed-at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(_T0 - 60))])
     _out = json.loads(_buf.getvalue())
-    check("A52 end to end: the CLI reads observed starts from the journal, so run 2 is steady and N=1 matches",
+    check("A52 end to end: the CLI reads observed starts from the journal, so run 2 is steady and N=1 matches;"
+          " the install stamp and the earliest start are carried",
           _rc == 0 and _out["runs"][1]["steady"] is True and _out["runs"][1]["observed_start"] == _T0 + _H
-          and _out["prediction"]["match"] is True, _out.get("prediction"))
+          and _out["prediction"]["match"] is True and _out["deploy_boundary"] == {
+              "installed_at": _T0 - 60, "earliest_observed_start": _T0}, _out.get("deploy_boundary"))
+    _jargs = ["--mirror", _md, "--journal", os.path.join(d, "j.json")]
+    _err = io.StringIO()
+    with contextlib.redirect_stderr(_err):
+        _rc = gr.main(_jargs)
+    check("A53 grading with no install stamp refuses (exit 2), naming the missing stamp -- not a parse accident",
+          _rc == 2 and "--installed-at are required" in _err.getvalue(), _err.getvalue())
+    check("A54 a stamp AFTER run 1 started refuses: the population straddles the deploy (exit 2)",
+          gr.main(_jargs + ["--installed-at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(_T0 + 60))]) == 2)
+    check("A55 a stamp with no time zone refuses (exit 2)", gr.main(_jargs + ["--installed-at", "2026-12-25T11:00:00"]) == 2)
+    with open(os.path.join(_md, "zz.json"), "w") as fh:
+        json.dump({"tag": "x"}, fh)
+    with open(os.path.join(_md, "zy.json"), "w") as fh:
+        json.dump(dict(_mrun(4, 0), invocation=_I[4]), fh)
+    _buf = io.StringIO()
+    with contextlib.redirect_stdout(_buf):
+        _rc = gr.main(_jargs + ["--installed-at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(_T0 - 60))])
+    _out = json.loads(_buf.getvalue()) if _rc == 0 else {}
+    check("A56 a mirror record with no invocation is a NAMED unmatched bucket beside a real one, not a traceback",
+          _rc == 0 and _out["unmatched_records"] == sorted([_I[4], "<no invocation: zz.json>"]), _out.get("unmatched_records"))
 finally:
     shutil.rmtree(d, ignore_errors=True)
 
@@ -559,7 +598,8 @@ try:
           _did["state"] == "lost" and _did["timer_stopped"] is True and _did["paged"] is True and len(_mints) == 1
           and _mints[0]["severity"] == "critical" and _mints[0]["dedupe_key"] == sp.LOST_KEY
           and "CONFIRMED" in _mints[0]["body"] and "tell PM BEFORE the write" in _mints[0]["body"]
-          and "per re-read hour" in _mints[0]["body"], (_did, _mints))
+          and "per re-read hour" in _mints[0]["body"] and "NOT DURABLE" in _mints[0]["body"]
+          and "next reboot" in _mints[0]["body"], (_did, _mints))
     _mints = []
     sp.subprocess = _Fake([_R(5, err="nope")])
     _did = sp.act(_sprec(cb=None), {"SERVICE_RESULT": "exit-code"}, mint=lambda **k: _mints.append(k) or True,
@@ -567,13 +607,14 @@ try:
     check("F12 LOST with an unconfirmed stop still pages, and says to stop it by hand",
           _did["timer_stopped"] is False and len(_mints) == 1 and "NOT CONFIRMED" in _mints[0]["body"]
           and "NOT stopped" in _mints[0]["title"], (_did, _mints))
-    for _res, _want in (("success", 1), ("exit-code", 0), ("oom-kill", 0)):
+    for _res, _want in (("success", 1), ("exit-code", 1), ("oom-kill", 0), ("timeout", 0), (None, 0)):
         _mints = []
         _f = _Fake([])
         sp.subprocess = _f
         _did = sp.act(_sprec(rc=None), {"SERVICE_RESULT": _res}, mint=lambda **k: _mints.append(k) or True,
                       sleep=lambda s: None)
-        check("F13 CANNOT-TELL on result %s: the timer is NEVER touched, and only a successful run pages (%d)"
+        check("F13 CANNOT-TELL on result %s: the timer is NEVER touched; only a healthy result (success or the"
+              " catch-up exit-code) pages (%d)"
               % (_res, _want), _did["state"] == "cannot-tell" and _f.calls == [] and len(_mints) == _want
               and all(m["severity"] == "warning" and m["dedupe_key"] == sp.UNREAD_KEY
                       and "does NOT apply" in m["body"] for m in _mints), (_did, _mints))
