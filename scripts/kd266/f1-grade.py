@@ -27,6 +27,7 @@ def logts(s): return dt.datetime.strptime(s, '%Y-%m-%d %H:%M:%S').replace(tzinfo
 def fmt(t): return dt.datetime.fromtimestamp(t, U).strftime('%m-%d %H:%M:%S.%f')[:-3]
 args = sys.argv[1:]
 NO_END = '--with-end' not in args; EITHER = '--both-ends' not in args
+WITH_OUTPROC = '--include-outproc' in args   # r2f: restore cli/timer-script resolves, ONLY to compare burst membership
 COST = 240.0
 for a in args:
     if a.startswith('--cost-ms='): COST = float(a.split('=')[1])
@@ -60,9 +61,11 @@ for f in files:
         if f0 is not None: cover.append((f0, f1))
 mints_all = []
 outproc = []  # resolves stamped cli / timer-script (system-alerts.ts:161 ResolveTransport)
+outproc_all = 0  # the same, counted before the category filter below (whole file)
 for l in open('/var/log/dawntrader/system-alerts.jsonl'):
     try: d = json.loads(l)
     except Exception: continue
+    if d.get('resolved_at') and d.get('resolved_by_transport') in ('cli', 'timer-script'): outproc_all += 1
     if d.get('category') in OUTP or (d.get('title') or '').startswith('Deploy '): continue
     try: ops.append((iso(d['created_at']), 'mint', True)); mints_all.append(iso(d['created_at']))
     except Exception: pass
@@ -74,7 +77,9 @@ for l in open('/var/log/dawntrader/system-alerts.jsonl'):
         tr = d.get('resolved_by_transport')
         try:
             t = iso(d['resolved_at'])
-            if tr in ('cli', 'timer-script'): outproc.append(t)   # a separate process: never blocks the app's event loop
+            if tr in ('cli', 'timer-script'):
+                outproc.append(t)   # a separate process: never blocks the app's event loop
+                if WITH_OUTPROC: ops.append((t, 'resolve_outproc', True))
             else: ops.append((t, 'resolve' if tr == 'engine' else 'resolve_unstamped', True))
         except Exception: pass
 drift.sort(); ops.sort(); mints_all.sort()
@@ -103,7 +108,11 @@ big = [b for b in bursts if len(b) >= 10]
 print('DOSE: largest burst', max((len(b) for b in bursts), default=0), 'ops; bursts >= 100 ops:', sum(1 for b in bursts if len(b) >= 100),
       '; bursts >= 10 ops:', len(big))
 used = set()
-print('BURST start | n (kinds) | span s | blocks | drift lines | sum drift ms | residual ms | ref bound ms | est write s | density | class')
+print('BURST start | n (kinds) | span s | blocks | drift lines | sum drift ms | residual ms | ref bound ms | est write s | density | class | F1 grade')
+# r2f F1 grade (Langston 1585688754092245035 item 2): a burst whose span is <= 3.0 s or whose estimated sync is under 3.0 s is
+# graded against the ESTIMATE with one tick of quantisation (sum drift >= est - 1.0 s: matches-estimate, else does-not-fit) and
+# never prints 'fits'; otherwise residual <= 3.0 s is 'fits', else 'does-not-fit'. A CONTIG burst with no drift line is arm (a).
+grades = collections.Counter()
 npass = nfail = 0; resid = []; nostall = []
 for b in big:
     a, z = b[0][0], b[-1][0]
@@ -119,14 +128,18 @@ for b in big:
     if ok is True: npass += 1
     elif ok is False: nfail += 1
     k = collections.Counter(o[1] for o in b)
-    writes = k.get('mint', 0) + k.get('mark', 0) + k.get('resolve', 0) + k.get('resolve_unstamped', 0)
+    writes = k.get('mint', 0) + k.get('mark', 0) + k.get('resolve', 0) + k.get('resolve_unstamped', 0) + k.get('resolve_outproc', 0)
     est = writes * COST * rows_at(a) / NNOW / 1000.0
     dens = est / max(z - a, 1.0)
     cls = 'CONTIG' if dens >= 0.5 else 'SPARSE'
+    if not lines and cls == 'CONTIG': g = 'REFUTES-arm-a'
+    elif span_ms <= 3000 or est < 3.0: g = 'matches-estimate' if s >= est * 1000 - 1000 else 'does-not-fit'
+    else: g = 'fits' if res <= 3000 else 'does-not-fit'
+    grades[g] += 1
     if lines: resid.append((res, span_ms, fmt(a)))
     else: nostall.append((cls, fmt(a), len(b), dict(k), round(span_ms / 1000, 3), round(est, 2), round(dens, 2)))
     print(fmt(a), len(b), dict(k), round(span_ms / 1000, 3), len(ov), lines, s, round(res), bound, round(est, 2), round(dens, 2),
-          cls + (' no-drift' if not lines else ''))
+          cls + (' no-drift' if not lines else ''), g)
 print('BLOCKS >= 10,000 ms with no overlapping burst (refutation arm 2):')
 narm2 = 0
 for i, blk in enumerate(blocks):
@@ -142,6 +155,8 @@ def q(p): return round(r[min(len(r) - 1, int(p * len(r)))]) if r else None
 print('RESIDUAL ms over', len(r), 'bursts with drift: min', q(0), 'median', q(0.5), 'p90', q(0.9), 'max', q(1.0) if r else None)
 outproc.sort()
 if lo is not None: outproc = [t for t in outproc if lo <= t <= hi]
-print('OUT-OF-PROCESS resolves excluded (cli / timer-script):', len(outproc))
+print('OUT-OF-PROCESS resolves (cli / timer-script): whole file', outproc_all, '| after the category filter', len(outproc),
+      '| RESTORED for membership comparison' if WITH_OUTPROC else '| excluded')
+print('F1 GRADES:', dict(grades))
 print('SUMMARY bursts>=10:', len(big), '| with drift', len(r), '| no-stall CONTIG', sum(1 for x in nostall if x[0] == 'CONTIG'),
       'SPARSE', sum(1 for x in nostall if x[0] == 'SPARSE'), '| arm-2 blocks', narm2, '| ref-bound pass', npass, 'fail', nfail)
