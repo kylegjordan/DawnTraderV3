@@ -1,11 +1,12 @@
 #!/bin/bash
-# KD-183 B-XSTOCK-INTAKE-SELF-RECOVERY drill preflight, Step 7 doc section 5.13(d).
+# KD-183 B-XSTOCK-INTAKE-SELF-RECOVERY drill preflight, Step 7 doc section 5.13(d) and (e).
 # Reads which ENTRY_GATE_EVIDENCE_WINDOWS_UTC value the RUNNING app loaded, with positive controls.
 # Why not /proc/<pid>/environ: the app loads .env through node --env-file (ecosystem.config.cjs),
 # which never writes the process environment, so that read is empty whatever is loaded (PM, Langston item 3).
 # Run on staging as root:  bash entry-gate-preflight.sh <drill date YYYY-MM-DD>
 # Prints no secret: only this one variable's value and a yes/no that .env loaded.
-# Last line is GO or NO-GO.
+# Last line is GO or NO-GO. The date must be today (UTC) and a registered drill date, or it is NO-GO
+# (Langston, 2026-12-24: a run naming another date would be silent about the day the lock is taken).
 set -u; D=${1:?drill date YYYY-MM-DD}; APP=/home/deploy/dawntrader; ENVF=$APP/.env
 PID=$(su - deploy -c 'pm2 pid dawntrader' | tail -1); NOW=$(date -u +%s)
 START=$((NOW - $(ps -o etimes= -p "$PID" | tr -d ' '))); MT=$(stat -c %Y "$ENVF")
@@ -34,6 +35,11 @@ def hits(value, day):
         if s - dt.timedelta(minutes=2) < b and e + dt.timedelta(minutes=17) > a: out.append(iv)
     return out
 why = []
+REGISTERED = ("2026-12-28", "2027-01-04", "2027-01-05")
+today = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
+print("drill_date=" + d, "today_utc=" + today, "registered=" + ",".join(REGISTERED))
+if d != today: why.append("drill date " + d + " is not today (UTC " + today + ")")
+if d not in REGISTERED: why.append("drill date " + d + " is not a registered drill date")
 if fix["value"] != "2026-12-29T14:28:00Z/2026-12-29T20:58:00Z": why.append("control: fixture value not read back")
 if not hits(fix["value"], "2026-12-29"): why.append("control: overlap test missed the fixture on 2026-12-29")
 if hits(fix["value"], "2026-12-28"): why.append("control: overlap test hit the fixture on 2026-12-28")
