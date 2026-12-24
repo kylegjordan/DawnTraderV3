@@ -78,6 +78,15 @@ nothing. It also never looks at the read line itself, so a read that is a siblin
 - **Done of that re-read:** every clause with a defect shape, 21 of 21, by hand. **Not done:** G 609 and H 165. The
   sample's 21 non-defect rows (11 G, 10 H) held on both form and clause.
 
+## Proposed method for the rest of the re-read (for Langston's ruling; not started)
+The census decides containment by INDENT and stops one line short of the read, which is where both defects live.
+The other method: for every G and H clause, find the cut construct's extent by BRACE MATCHING from the cut line
+(string and comment text stripped, one-line guards with no `{` given an extent of the cut line alone), then:
+- H holds when the read line falls inside that extent and is not a sibling arm's head;
+- G holds when the read falls after the extent and every arm of the construct ends in return, throw, continue or break at its top level.
+Every clause where brace matching and the census disagree is hand-read at the pin against its fork's PATH.
+Controls before it is trusted: the 25 sampled rows (known answers, 4 known form errors) and the 21 defect-shape rows must come out as read here.
+
 ## What this does not establish
 - Nothing about the 774 clauses not yet re-read, beyond the 21 sampled from them.
 - The direction gap (`HAND_READ_49.md`) stays open for every lexically checked `not-entered` / `guard-arm` clause
