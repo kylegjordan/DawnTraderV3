@@ -150,7 +150,7 @@ EXCEPTION: no
 ## catch server/asset_classes/xstock_spot/scanner.ts:1156
 items: 10
 LANDS: P: records lastError and errorCount, logs; finally resets isScanning (server/asset_classes/xstock_spot/scanner.ts:1156-1164)
-SINK: contained (terminates at server/asset_classes/xstock_spot/scanner.ts:1161: diagnostics only)
+SINK: reaches getMarketIndicators: a throw before server/asset_classes/xstock_spot/scanner.ts:958 skips the rest of the cycle, so the xStock global DBS snapshot is not republished and server/services/market-indicators.ts:520-523 reads the previous one, with its old isStale flag (its age in seconds is still computed from snapshotTime, :523); the decision downstream is not traced. The diag fields at server/asset_classes/xstock_spot/scanner.ts:1158-1160 are diagnostics only [pass 3d re-trace, Langston 1585557700107046963; failure-only value, no mark; CC-A at the pin; was: contained (terminates at server/asset_classes/xstock_spot/scanner.ts:1161: diagnostics only)]
 R6: counter server/asset_classes/xstock_spot/scanner.ts:1160 + log server/asset_classes/xstock_spot/scanner.ts:1161
 EXCEPTION: E2 server/asset_classes/xstock_spot/scanner.ts:729
 
@@ -220,7 +220,7 @@ EXCEPTION: no
 ## catch server/services/active-execution-engine.ts:1478
 items: 2
 LANDS: P: logs and returns; the escalation is already marked (server/services/active-execution-engine.ts:1478-1479)
-SINK: contained (terminates at server/services/active-execution-engine.ts:1479: dropped)
+SINK: decision: the escalated flag is set before the raise (server/services/active-execution-engine.ts:1467), so after a failed raise no critical stamp-missing alert row exists while server/services/active-execution-engine.ts:1466 skips every later raise for this position; the flag clears only when the position is priced (server/services/active-execution-engine.ts:4182) or by the clearing sweep's clearLatch (server/services/active-execution-engine.ts:1658) [pass 3d re-trace, Langston 1585557700107046963; failure-only value, no mark; CC-A at the pin; was: contained (terminates at server/services/active-execution-engine.ts:1479: dropped)]
 R6: log server/services/active-execution-engine.ts:1479
 EXCEPTION: no
 
@@ -234,7 +234,7 @@ EXCEPTION: no
 ## catch server/services/active-execution-engine.ts:1553
 items: 2
 LANDS: P: logs and continues (server/services/active-execution-engine.ts:1553-1554)
-SINK: contained (terminates at server/services/active-execution-engine.ts:1554: dropped)
+SINK: decision: the escalated flag is set before the raise (server/services/active-execution-engine.ts:1512), so after a failed raise no price-skip alert row exists while server/services/active-execution-engine.ts:1511 skips every later raise in this streak; the flag clears only when the position is priced (server/services/active-execution-engine.ts:4182) or by the clearing sweep's clearLatch (server/services/active-execution-engine.ts:1658) [pass 3d re-trace, Langston 1585557700107046963; failure-only value, no mark; CC-A at the pin; was: contained (terminates at server/services/active-execution-engine.ts:1554: dropped)]
 R6: log server/services/active-execution-engine.ts:1554
 EXCEPTION: no
 
@@ -276,7 +276,7 @@ EXCEPTION: E2 server/services/active-execution-engine.ts:4583
 ## catch server/services/active-execution-engine.ts:5425
 items: 6
 LANDS: P: logs the failed alert raise (server/services/active-execution-engine.ts:5425-5426)
-SINK: contained (terminates at server/services/active-execution-engine.ts:5426: dropped)
+SINK: decision: the streak is already stored at the threshold (server/services/active-execution-engine.ts:5377) and the raise is one-shot on strict equality (server/services/active-execution-engine.ts:5382), so after a failed raise no later refusal in this streak raises it; the streak resets only when a cycle decides (server/services/active-execution-engine.ts:5438) [pass 3d re-trace, Langston 1585557700107046963; failure-only value, no mark; CC-A at the pin; was: contained (terminates at server/services/active-execution-engine.ts:5426: dropped)]
 R6: log server/services/active-execution-engine.ts:5426
 EXCEPTION: no
 

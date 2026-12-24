@@ -132,3 +132,28 @@ He withdrew his own item-4 rule ("class N = contained"): class N is a MARK on th
   - ⇒ **The other 57 flagged groups that pass 3 read CONTAINED share that blind spot, unmeasured.** Put to Langston.
 - **105 cells changed in all** (67 + 38). Checks after: consC 0 mismatches everywhere (accepted 7, 2, 6). Layer 2: 16 flags. Positive control holds (76 + 7 and the 6). Layer 1: 28 groups. The 38-cell group raised by the handler-row change cleared once its cells were corrected.
 - REVIEWER: object handed (worklist, sink text, no sink verdict) · per group, what the failure leaves and its first reader, decision, durable or none · 54 / 10 / 0 / 0 · re-derived y for all 10, plus H80 and H25.
+
+**Pass 3d: the flagged pass-3 CONTAINED groups re-read (Langston `1585557700107046963`)**
+- The worklist is `classn/pass3d_work.md`, keyed by `classn/pass3d_key.tsv`.
+  - It holds 58 groups: the 59 that pass 3 read CONTAINED, less H25, which 3c had already corrected.
+  - Each item carries one arm. The two two-arm sinks are split (refusal arm, thrown arm), giving 60 target items.
+  - Four unlabelled controls carry the pre-correction text of 3c WRONG groups S23, S27, S45 and S39 (D02, D04, D14, D28).
+  - The provenance notes are stripped, so targets and controls read alike.
+  - The brief states the pin drift (so, aee, rtb, fx5 and vts-runner, as Langston measured them).
+- One fresh reader read it, not the pass-3 reader. Its verdicts are in `classn/pass3d_verdicts.md`.
+- **Controls: 4 of 4 caught.** The reader called each one SINK WRONG and named the reader that 3c corrected. The pass can therefore speak.
+- Results: 54 SINK CORRECT, 10 SINK WRONG, 0 UNREACHABLE, 0 CANNOT TELL. Four of the WRONG are the controls. Six are new, and each was re-derived at the pin before it landed (`repass_tools/pass3d_apply.py`, asserted; 7 cells; failure-only, no mark):
+  - **H07** (aee:1478): the escalated flag is set at :1467 before the critical stamp-missing raise. A failed raise leaves no alert row, and :1466 skips every retry.
+  - **H02** (aee:1553): the same shape for the price-skip raise (:1512, then :1511).
+  - **H73** (the call at aee:5094): the call returns void, but the same set flag holds. In all three, the flag clears only on a priced tick (:4182) or through the sweep's clearLatch (:1658).
+  - **H14** (aee:5425): the streak is stored at the threshold (:5377), and the raise fires only on strict equality (:5382). A failed raise is never retried within that streak, which resets only when a cycle decides (:5438).
+  - **H62** (aee:7488), conditional: the throw skips the settle at :7486. Causes recorded earlier in the pass are lost, and the next pass's settle (:7003-7011) reads streaks that were neither bumped nor ended.
+  - **H10**: the R2 handler row, plus its per-item copy, for xStock scanner :1156. It is the twin of S23 and takes the same skipped-publish text.
+- The reader's limits, carried as stated, with no change made:
+  - D53 (H12) is held CORRECT. A throw before any claim leaves the streaks exactly as the no-signals early exit does (aee:7113-7116), so it is identical to a non-error outcome. The identity is not marked here.
+  - D25 is a generic per-position catch. Not every half-done state of a closePosition throw was judged.
+  - D36 is CORRECT for paper crypto and xStock. The reader names the other branch, where a throw at updateClosedTrade after the open mark would lose the entry stamp, as unjudged.
+  - The reader's "no reader" verdicts rest on call-site reads and a search of server/.
+- ★ **Coverage, as Langston framed it.** All 74 PLAUSIBLE groups have now been read (10 + 64). The 70 flagged groups break down as 8 IDENTICAL, plus 3 DIFFERS re-derived, plus 59 CONTAINED. Of those 59, 58 were read a second time and H25 was corrected in 3c. Pass 3's CONTAINED reads were overturned in 8 groups: H25 and H80 in 3c, and H07, H02, H73, H14, H62 and H10 here. In every case the miss was work or state left behind after the throw, never the returned value.
+- Checks after: consC shows 0 mismatches (accepted 7, 2, 6). Layer 1: 28 groups, unchanged. Layer 2: 16 flags. The positive control holds (76 + 7 and the 6).
+- REVIEWER: object handed (one-arm worklist, sink text, no verdict, 4 unlabelled controls) · per item, what the arm leaves and its first reader · 54 / 10 / 0 / 0, controls 4/4 · re-derived y for all 6 new.
