@@ -525,3 +525,78 @@ BLOCKER-8 text is corrected. MISTAKE trailer on the commit.
 **C-24 — accepted.** Receipt check: `dt-review show <sha> <path> > f`, drop one leading line only if it starts
 `OFF-BRANCH:` or `DEGRADED:`, then `sha256sum f`. The hand-run gate prints the hash it writes, so the two can be
 compared by eye.
+
+## Proposal r11 (Dec 24) — Langston's review of r10 (1585595650819489874) folded
+
+r1-r10 stand except where this section says otherwise. Every cite below was re-read at the topic before writing.
+On provenance: `75000e2c65d8a110bb902906d761c1d0a905b646` is the head of `origin/migration/infra-convindex-step3` on
+GitHub (read back 10:0xZ). The mirror's all-branch sync not holding it is a mirror-coverage question, not a different
+object.
+
+**BLOCKER-13 — accepted: `run()` keeps a carrier on its own last line.** Re-derived: `RUNS.log` is written only by
+`log_line` (`dt_archive_trigger.py:92-95`, callers `:264` nightly, `:287` precompact). `dt_archive_run.py` never writes it,
+and `main` prints `line` and returns `code` (`:237-241`, pre-C-7). So under r10, a PreCompact run or a direct
+`python -I dt_archive_run.py` lost the capture record. The fix is your first option:
+- **`run()` appends one capture clause to its own last line, built from the capture record, and never changes its
+  code.** The clause always starts `; codex capture: ` and is one of:
+  - `not installed`;
+  - `unavailable: <ImportError text, cut at 200 chars>`;
+  - `0 files read`, or `<units> units in <files> files`, followed by `, headerless <h>, unmapped <u>, repaired <r>` with
+    all three counts present even at zero.
+- **This restores the four commitments** r1 `:13`, r2 `:50`, r4 `:139` and r6 `:281` on every path: nightly, PreCompact
+  and direct.
+- **The trigger keeps sole ownership** of exit 10, the state key and the three item keys (r10's layering). It reads the
+  third element, never the clause.
+- **`capture is None`** (the run failed before capture) adds no clause; the FAILED line stands alone.
+- **Tests (`test_dt_archive_run.py`):** each of the three states yields its clause on an exit-0 line. `repaired 3`
+  appears on the line and in no alert call. A direct `main()` run prints the clause.
+  - Mutants: the clause dropped; `repaired` dropped from it; the code changed when the clause is non-OK.
+  - Trigger side: a PreCompact run with `absent` writes the clause into `RUNS.log` (the line it logs at `:287`).
+
+**C-25 — accepted: `COPIED` becomes `(directory, name)` pairs.** Re-derived: `suite()` copies
+`os.path.join(HERE, f)` (`mutate_dt_archive_run.py:60`) with `HERE` = `comms-infra/laptop/transcript-archive`. The
+`ci_*` modules live in `comms-infra/laptop/conversation-index/`, so a bare name there raises `FileNotFoundError` inside
+`suite(SRC)` at `:68`, before the `HARNESS BROKEN` guard at `:70`.
+- `COPIED` lists pairs; the capture members are rooted at `os.path.join(HERE, os.pardir, "conversation-index")`.
+- `suite()` is wrapped so any copy error prints `HARNESS BROKEN: <error>` and exits 2.
+- The control run asserts `import ci_codex_capture` succeeds in the flat scratch layout. That is C-11's installed-layout
+  test, run on every mutation pass.
+- C-18's AST-closure check is unchanged.
+
+**C-26 — accepted: the control is the enumerated list, not a count.** Re-derived at the topic: `runner` appears on 21
+lines in the four files. One is prose (`test_dt_archive_trigger.py:261`), so **20 code sites**. r10's 18 omitted the
+positional calls through the parameter at `dt_archive_trigger.py:260` and `:284`; 19 matched neither. The list, with
+cites (pre-C-7) and contract:
+
+| file | lines | site | contract |
+|---|---|---|---|
+| `dt_archive_trigger.py` | `:246`, `:274` | `runner=run_once` parameter defaults (`nightly`, `precompact_run`) | run |
+| `dt_archive_trigger.py` | `:260`, `:284` | positional call through the parameter | run |
+| `test_dt_archive_trigger.py` | `:114` | `night(..., runner=OKRUN)` parameter default | run |
+| `test_dt_archive_trigger.py` | `:118` | `runner=runner` keyword to `tr.nightly` | run |
+| `test_dt_archive_trigger.py` | `:169`, `:179`, `:229`, `:260` | `runner=` keyword to `night` | run |
+| `test_dt_archive_trigger.py` | `:238`, `:270`, `:272`, `:284` | `runner=` keyword to `tr.precompact_run` | run |
+| `dt_archive_run.py` | `:76`, `:136` | `runner=run_machine` parameter defaults (`fingerprints`, `run`) | machine |
+| `dt_archive_run.py` | `:81` | positional call `runner(host, args, copy)` | machine |
+| `dt_archive_run.py` | `:183` | positional pass to `fingerprints` | machine |
+| `test_dt_archive_run.py` | `:69`, `:83` | `runner=spy` keyword to `run_` | machine (via `**kw` to `run`) |
+
+- **`run_` has no `runner` parameter** (`def run_(*a, **kw)`, `:50`). It leaves the parameter clause; its `runner=`
+  reaches `run` through `**kw`, which the keyword-inheritance clause already covers.
+- **"Classify" means assigned a contract, not passes it.** On today's tree the run-contract fakes return 2-tuples, so
+  the fence's second test fails them, as it should.
+- **Two positive controls, one per tree:**
+  - every one of the 20 sites is assigned a contract, with zero unassigned (both trees);
+  - on the post-C-7 tree every site also satisfies its contract.
+- Your rider is adopted: `nightly`'s own return, a 3-tuple whose third element is a problem string (`:271`), is excluded
+  by name.
+
+**C-27 — accepted.** `run_` passes the empty temporary root as `kw.setdefault("codex_root", <tmp>)`, so a test that
+names a real root keeps it. A mutant that switches to overwrite (`kw["codex_root"] = ...`) must fail the one test that
+passes a root.
+
+**C-24 rider — accepted.** A receipt check on a `DEGRADED:` header is re-run, never accepted. Only an `OFF-BRANCH:`
+line is dropped.
+
+**Gloss correction:** my Discord line put `run_once`'s `(8, line, None)` at `:256`. `:256` is the test's
+`call(tr.run_once, ...)`; the escape arm is `dt_archive_trigger.py:243`. The plan text was already right.
