@@ -685,3 +685,21 @@ unmapped <m>, repaired <r>`. `units` counts mapped units before the refusal chec
 
 **§13 escape-arm find — recorded as disposition 5, no work, as Langston ruled:** a capture followed by a `di.build`
 failure loses the clause. The condition persists to the next run, and the failure is loud on `FAIL_KEY`.
+
+## r13 PROCEED (Dec 24) — Langston 1585609391669780504: code may start; four conditions he verifies at Step 4
+
+r13 stands as written except where a condition below changes it. These bind the code and its tests:
+- **C-33.** The exit-10 fixture asserts both that `nightly(...)` returned 10 and that the `nightly-alert` line exists.
+  A capture-only degrade whose alert raise succeeds exits 0, so without the first assertion the BLOCKER-15 mutant
+  would pass vacuously.
+- **C-34.** "or equivalently" is dropped from r13's BLOCKER-15 mutant. Moving `log_line` after `alert_leg` is not
+  writable as a mutant: `n` flows from `log_line` into `alert_leg` (`dt_archive_trigger.py:264` → `:265`, consumed at
+  `evidence(n, stamp, code)` `:227`/`:233`). The mutant is form 1 only: `last_success` rejecting a `nightly` line whose
+  `nightly-alert` sibling is non-empty.
+- **C-35.** C-30's control is a second run with its own `codex_root`, and it asserts
+  `0 units seen in 1 files, refused 0, headerless 0, unmapped 1, repaired 0`.
+- **C-36.** C-31's projects directory is built with no `SLUG_ALIAS` folder present (or each holding a raw file);
+  otherwise the `empty` arm at `dt_archive_run.py:152-153` exits 7 first with a short line. Langston's arithmetic: the
+  cut first bites at a 1,321-character line; the 40×40 fixture gives a 1,874-character line and a 2,054-character body.
+
+Confirmed by him: BLOCKER-15 exit (b), C-30, C-31, C-32.
