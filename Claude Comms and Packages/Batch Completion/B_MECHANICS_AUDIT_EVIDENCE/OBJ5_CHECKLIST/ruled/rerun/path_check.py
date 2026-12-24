@@ -72,6 +72,11 @@ def leaves(loc):
         return False
     # a statement spanning lines (a multi-line ternary or condition) is read to its end, at most 4 lines
     stmt = src[k].split('//')[0]
+    # a line with no code (blank, a // comment, or inside a /* */ block) cannot divert control and must not borrow the
+    # next statement through the continuation read below (Langston 1585613261221404683 FINDING-1: a gate cited on the
+    # comment line :5453 passed because the read ran on into :5454-5455)
+    if not stmt.strip() or stmt.lstrip().startswith(('*', '/*')):
+        return False
     for j in range(k + 1, min(k + 4, len(src))):
         if stmt.rstrip().endswith((';', '{', '}')):
             break
@@ -137,9 +142,12 @@ def r6_in_branch(r6, exit_loc, cut_loc):
         g = LOC_OR_COLON.search(tag.get('gated', ''))
         gated = False
         if g:
-            gl = g.group(0)
-            gf = source(gl)[0] if not gl.startswith(':') else f
-            gated = gf == f and int(gl.rsplit(':', 1)[1]) <= hi
+            # Langston 1585613261221404683 FINDING-1: position alone passed a gate moved onto a comment or a declaration.
+            # A bare :NNN resolves through the exit's own file (so the fail-closed resolution applies to it too), and
+            # the cited line must be able to divert control (leaves(), the condition-4 test).
+            gl = g.group(0) if not g.group(0).startswith(':') else exit_loc.rsplit(':', 1)[0] + g.group(0)
+            gf = source(gl)[0]
+            gated = gf is not None and gf == f and int(gl.rsplit(':', 1)[1]) <= hi and (not PIN or leaves(gl))
         con = tag.get('contract', '')
         if gran and uniq:
             return 'routed'
@@ -256,6 +264,11 @@ def stmt_at(loc):
     if not 0 <= k < len(src):
         return ''
     stmt = src[k].split('//')[0]
+    # a line with no code (blank, a // comment, or inside a /* */ block) cannot divert control and must not borrow the
+    # next statement through the continuation read below (Langston 1585613261221404683 FINDING-1: a gate cited on the
+    # comment line :5453 passed because the read ran on into :5454-5455)
+    if not stmt.strip() or stmt.lstrip().startswith(('*', '/*')):
+        return ''
     for j in range(k + 1, min(k + 4, len(src))):
         if stmt.rstrip().endswith((';', '{', '}')):
             break
