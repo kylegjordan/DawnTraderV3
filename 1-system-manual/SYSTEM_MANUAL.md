@@ -6031,7 +6031,7 @@ netPnlPct = netPnl / (actualEntryPrice × quantity) × 100         ← capital A
 
 **★ CONCURRENCY MODEL — the three triggers are SERIALIZED (B-PROMOTION-RACE-FIX, `#508`, 2026-07-28).** Those three triggers were **unlocked** until this batch: two firing near-simultaneously ran two concurrent `checkRtbPromotion` passes over the SAME pre-loop queue snapshot and promoted+opened the **same signal twice**. Promotion is now **single-flight**: a pass in flight sets `promotionInProgress`; a trigger arriving mid-pass sets `promotionRerunRequested` and returns, and the running pass performs **at most ONE trailing re-run** in its `finally` (so a slot freed mid-pass by TRADE_CLOSED is still acted on immediately, rather than waiting for the next 30s tick). Two invariants are load-bearing and must not be removed:
 - **The latch is released in a `finally` covering EVERY early return** (TCL-warmup, guardrail-read-fail, at-capacity) — otherwise promotion wedges permanently.
-- **The trailing re-run is `isRunning`-guarded.** It is the only trigger without inherent stop-safety (the interval self-guards; both event handlers are unbound in `stop()`). Un-guarded, a trigger arriving mid-pass while `stop()` lands fires a pass on a **stopped** engine that pulls ranked signals, **claims them** (before 2026-12-04: removed them from the RTB queue, Directive A3.R1), then fails at `processSignal` — *before 2026-12-04 a failed promotion was not restored; since B-RTB-PROMOTION-RETRY-STORM the claim holds the row and `finalizePromotion` restores it uncharged on an engine-stopping refusal (§19.3)*. A coordinated deploy restart is exactly that interleaving.
+- **The trailing re-run is `isRunning`-guarded.** It is the only trigger without inherent stop-safety (the interval self-guards; both event handlers are unbound in `stop()`). Un-guarded, a trigger arriving mid-pass while `stop()` lands fires a pass on a **stopped** engine that pulls ranked signals, **claims them** (before 2026-12-04: removed them from the RTB queue, Directive A3.R1), then fails at `processSignal` — *before 2026-12-04 a failed promotion was not restored; since B-RTB-PROMOTION-RETRY-STORM (on the shared branch, NOT on staging yet — row 9j is parked before Step 6; remove this note at 9j's Step 10) the claim holds the row and `finalizePromotion` restores it uncharged on an engine-stopping refusal (§19.3)*. A coordinated deploy restart is exactly that interleaving.
 
 **The SAME-pass half.** `openPositions` is snapshotted once *before* the loop and never refreshed, so guards reading it are blind to opens made earlier in the same pass — two same-symbol signals (e.g. consecutive gen cycles) both promoted. A per-pass `promotedSymbolsThisPass` Set (seeded from the snapshot, added on each successful promote) now defers the duplicate — it stays queued, is not failed.
 
@@ -6040,6 +6040,8 @@ netPnlPct = netPnl / (actualEntryPrice × quantity) × 100         ← capital A
 **The close-record rule (B-CLOSE-WRITER-COSTS, closed 2026-11-14; Kyle KD-17, KD-24).** A close books against exactly ONE record: the unclosed, non-`never_filled` `closed_trades` row with the position's symbol, asset class and mode (`findOpenTradeRecord`; the class is never optional). If there is none, or more than one, the close is REFUSED before it does anything — nothing is archived, learned, cleared or deleted, the position stays open, and a critical alert names it. **A record is never reconstructed from the position** (Langston: its exit fee, slippage and provenance are not on the position, so a reconstruction would invent them). The refusal is unconditional — a kill-switch flatten may book at an observed price, but it cannot book against a record that does not exist. **Modes are independent:** the open-side duplicate guard, the open-positions read and the table's uniqueness rule are all per mode, so a position in paper, live or the VTS has no effect on another mode. **No measured value comes from a column default:** the fee, slippage, cost and P&L columns, `asset_class` and `mode` carry no default on either trade table, so a writer that omits one fails instead of booking a plausible zero; `never_filled` (no fill, so no fee owed) books an explicit 0.
 
 ### 19.2 Multi-Signal Promotion (Phase C.14.B; claim/finalize since B-RTB-PROMOTION-RETRY-STORM, `#1136`, 2026-12-04)
+
+> ⚠️ **NOT ON STAGING YET (PM, 2026-12-24).** The claim/finalize, the promotion budget and the park described in this section are B-RTB-PROMOTION-RETRY-STORM's code, which is on the shared branch only (row 9j, parked before Step 6). Staging still deletes the row before the open. Remove this note at 9j's Step 10.
 
 ```
 checkRtbPromotion()                                   single-flight (§19.1)
@@ -7755,7 +7757,7 @@ On server restart, checks if trading engines were active (via `isEngineActive` i
 
 ### Startup Order (within this module)
 1. Start Central Clock (idempotent)
-2. Register event listeners (TCL_ACTIVATED; the log-only SlotOpened listener was removed with the event by B-RTB-PROMOTION-RETRY-STORM A-11, 2026-12-04)
+2. Register event listeners (TCL_ACTIVATED; the log-only SlotOpened listener was removed with the event by B-RTB-PROMOTION-RETRY-STORM A-11, 2026-12-04 (on the shared branch, NOT on staging yet — row 9j is parked before Step 6; remove this note at 9j's Step 10))
 3. For each mode (paper, live):
    - Check `systemContext.isEngineActive`
    - If active: cleanup expired signals → set engine start time → start TCL watchdog. *(Corrected 2026-10-12: this listed "start RTB refresh"; the refresh service is started UNCONDITIONALLY at boot, `server/index.ts:420`, not here and not engine-gated.)*
@@ -11555,6 +11557,8 @@ Two separate migration directories exist:
 ### Migration Management
 
 *(Rewritten 2026-12-13, B-ROLLBACK-EPOCH-FORWARD P5, from the code at the ref. The previous text described the pre-B65.1 era: `drizzle-kit push` as the sole mechanism, no rollback files, no runner. All three were false.)*
+
+> ⚠️ **NOT ON STAGING YET (PM, 2026-12-24).** The two bullets on rollback epochs and on the backward-deploy refusal below depend on B-ROLLBACK-EPOCH-FORWARD (row 121) and the epoch ledger table from B-EPOCH-PARITY-FENCE (row 99). Both are on the shared branch only, parked before Step 6, so staging has no ledger table and its installed deploy tool does not refuse a backward deploy. Remove this note at row 121's Step 10.
 
 - **The runner is `scripts/db-migrate.ts`** (`npm run db:migrate`, since B65.1-HF3, 2026-04-23). It replaced `drizzle-kit push` for deployments because the kit's introspector cannot parse the database's PostgreSQL array column defaults. It applies SQL files from `drizzle/migrations/` and records each applied name in the database table `_migrations`, so a re-run applies nothing twice.
 - **Order is `drizzle/migrations/MANIFEST.txt`, required, with no fallback** (B-NEW-43, 2026-05-23). The runner hard-fails if the manifest is missing, if a forward file on disk is absent from it, or if it lists any rollback file. Pending = manifest entries with no `_migrations` row.
