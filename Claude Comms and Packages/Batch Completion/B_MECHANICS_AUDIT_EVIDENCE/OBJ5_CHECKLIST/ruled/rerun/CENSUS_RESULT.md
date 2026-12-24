@@ -47,7 +47,25 @@ Full check after every step: R2 P1-P8 and R1 P1-P5, 0 mismatches; accepted count
 | R1 rows catch aee:8326 and aee:9509 near the depth gate, missing aee:7699 | 2 | aee:7699 (`i3.attempted = true`) is a condition cite in the gate's R6, not a trace |
 | dlb:341 | 3 | only catch dlb:331 writes the trip-failed alert at :341; catch dlb:382 and the computeDailyLossVerdict boundary land at :383 |
 
-**Unexplained: 0** (pending the anchor comparison below).
+**After the anchor fixes (re-run):** layer 1, 27 groups; the new ones are all per-call or FORM: 9161 R6 now names both arms in the row, so R-arm cells miss aee:635/9164 (45 R2, 5 R1) and the P-arm cells miss aee:9168/9172 (19); exit-check cells outside the window miss the partition-check tokens (9 R1, 7 R2), and the window cells cite the check without naming their own call line (7 R2, 3 R1); so:2777's 19 cells cite so:2781 without the evidence-module and window lines. Layer 2, **16 flags** (was 56): the groups above, plus 4 R2_P4 cells under catch aee:9509 that name the post-open arm's row without its field cite aee:635 (FORM). Positive control re-run after the fixes: still 83 + 6.
 
-## Anchors
-(Filled when the blind read of the 16 unstamped rows is compared.)
+**Unexplained: 0.**
+
+## Anchors (condition 3)
+**Population:** 43 handler rows in scope (R1 19, R2 24). **27 carry a ruling or confirmation stamp** (`R2_CONFIRM45_FILLED.md`, the re-pass tags). **16 do not, and were re-read blind at the pin** by a fresh reader given only the landing place and `repass_B_rules.md` (`R_ANCHOR16.md`). **Stated limit:** `repass_B_rules.md` carries Langston's answers for so:1138, aee:7755 and active-dispatch.ts:278, so those 3 are not independent confirmations; 13 are.
+**Compared field by field against the rows. Result, of the 16: 7 agree (letter, first sink, R6, allowing FORM); 4 differ only where the column follows a ruling; 5 were wrong and are fixed. Three rows outside the 16 carried the same omissions and were fixed with them (R2 catch aee:9509 and aee:8326, the R1 exit-check boundary): 8 rows and 7 cells in all (`repass_tools/anchor_fix.py`, asserted). 3 questions go to Langston.**
+
+| fix | what, re-derived at the pin |
+|---|---|
+| H1 (4 R2 rows) | catch aee:9509, catch aee:8326, the `_evaluateOpenDepthGate` boundary and catch aee:9161 omitted the promotion attempt row (aee:7437). It is written for every committed promotion and its content differs on these failures: open-fail stage and block detail = the reason (aee:637-642), or error_text = postOpenError (aee:635). Their own R2 cells, the R2 `executeSimulatedTrade` row and the re-passed R1 rows already carry it. **Layer 1 could not see this: it tests cells missing a ROW token, never a row missing its cells' tokens.** |
+| H2 (2 rows, 7 cells) | the exit-check boundary: a throw from the stop write (aee:5330) or the mode write (aee:5444) comes after `_exitEvalInvoked++` (aee:5284) and before any outcome counter (aee:5368, :5454, :5455, :5473), so the partition check logs EVAL_PARTITION_BROKEN after the loop in the same cycle (aee:4743-4745). The R1 re-pass cells carried it; the 7 R2 cells at those calls named only the counter; neither row carried it. |
+| H3 (1 R2 row) | catch so:2777: the scan-end evidence the finally writes (so:2781, entry-gate-evidence.ts:241-245, paper crypto inside an evidence window only, :230-232) was in its 19 cells and the R1 row, not the R2 row. |
+| H4 (1 R1 row) | catch so:1138: SINK named the pass site so:1366; the decision is the SQE presence test, signal_quality_evaluator.ts:609, as the R2 row says. |
+
+**The reader's differences, column stands:** so:1542 (reader R; re-lettered P with the cap-reached identity, `1585465971458576556`) · so:3781 (reader P/S split; the row is S by the same ruling, the per-call split is in the cells) · daily-loss-budget.ts:331 (reader durable :341; Langston's control, ruled to stay decision :306) · active-dispatch.ts:278 arm b (every item's callee throws only MoneyHeldUnavailable, guardrail-settings.ts:193, so arm b has no item).
+**The reader's other notes, all already recorded:** the refused flatten returned as success (R1 R4, aee:2436-2438); `_dispatched` counting an xStock refusal (R1 R4, active-dispatch.ts:297); the partial list skipping the NetEV pre-filter (R1 R4, so:3767-3778). Its inferred missed retry after a persisted kill is **withdrawn**: the catch comment at daily-loss-budget.ts:333-338 states the case (a persisted trip means the switch is on, and the alert still fires).
+
+**Questions for Langston (not changed):**
+1. **catch aee:9161, post-open arm.** classifyOpenOutcome (aee:7422) reads `opened:true`, identical to a clean open; the one distinguishable effect is error_text on the attempt row (aee:635, written at aee:7437). The 19 cells say decision aee:7422 then durable aee:7437; the reader says durable aee:7437. Under class-Q step 1 the readable thing (postOpenError) first reaches the durable row.
+2. **catch so:1138.** The only call (so:1388) passes `gateShadowMode: true`, so the decision at signal_quality_evaluator.ts:609 can only select a shadow log (Kyle ruled it stays off, `#514`). Decision, or contained?
+3. **catch aee:8803, and the class-N candidate scope.** A successful getVolume can return 0 / 'Very Low' (market-volume-cache.ts, setVolume(key, 0)), so the untouched defaults are identical to a non-error outcome at their first reader, the open-position write (aee:8811). **My class-N candidate set took P arms with a DECISION sink only; cells whose first sink is a durable write were not measured.** K17, ruled contained, had a durable leg. Does class N reach durable sinks? If yes, that is a second candidate pass. (The catch is also unreachable for a fetch failure: getVolume catches its own.)

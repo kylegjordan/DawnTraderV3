@@ -11,7 +11,7 @@ EXCEPTION: E2 server/services/active-execution-engine.ts:6638; E3 server/service
 items: 2
 LANDS: T → R3 | R: processSignal catch logs, records the open failure and returns {opened:false} (server/services/active-execution-engine.ts:9509-9515; only caller server/services/active-execution-engine.ts:8054, inside executeSimulatedTrade from server/services/active-execution-engine.ts:9506)
 SINK: decision server/services/active-execution-engine.ts:7422 (classifyOpenOutcome on the returned outcome)
-R6: log server/services/active-execution-engine.ts:9510 + counter server/services/active-execution-engine.ts:9514
+R6: log server/services/active-execution-engine.ts:9510 + counter server/services/active-execution-engine.ts:9514 (i3.attempted set at server/services/active-execution-engine.ts:7699) + row server/services/active-execution-engine.ts:7437 (stage OTHER, block detail = the reason, server/services/active-execution-engine.ts:637-642) [census anchor read, Langston 1585522800947626026 condition 3; CC-A at the pin]
 EXCEPTION: no
 
 ## boundary _recordPriceSkip @ server/services/active-execution-engine.ts:1450
@@ -39,7 +39,7 @@ EXCEPTION: E4 server/services/signal-orchestrator.ts:2454
 items: 16
 LANDS: T → R3 | P: per-position loop catch logs, next position (server/services/active-execution-engine.ts:4722-4723; only caller server/services/active-execution-engine.ts:4445)
 SINK: contained (terminates at server/services/active-execution-engine.ts:4723: dropped)
-R6: log server/services/active-execution-engine.ts:4723
+R6: log server/services/active-execution-engine.ts:4723; + log server/services/active-execution-engine.ts:4745 for a throw from server/services/active-execution-engine.ts:5330 or server/services/active-execution-engine.ts:5444 (counted as invoked at server/services/active-execution-engine.ts:5284 with no outcome arm, so the partition check fires later in the cycle, server/services/active-execution-engine.ts:4743-4745) [census anchor read, Langston 1585522800947626026 condition 3; CC-A at the pin]
 EXCEPTION: E2 server/services/active-execution-engine.ts:5330
 
 ## boundary checkOpenPositions @ server/services/active-execution-engine.ts:3317
@@ -375,7 +375,7 @@ EXCEPTION: no
 items: 6
 LANDS: R: FeeUnpricedError records the open failure and returns {opened:false, FEE_UNPRICED} (server/services/active-execution-engine.ts:8328-8331) · T: other errors rethrow (server/services/active-execution-engine.ts:8327) to processSignal catch server/services/active-execution-engine.ts:9509 (R)
 SINK: decision server/services/active-execution-engine.ts:7422 (classifyOpenOutcome)
-R6: log server/services/active-execution-engine.ts:8329 + counter server/services/active-execution-engine.ts:8330
+R6: FeeUnpriced arm: log server/services/active-execution-engine.ts:8329 + counter server/services/active-execution-engine.ts:8330; thrown arm: log server/services/active-execution-engine.ts:9510 + counter server/services/active-execution-engine.ts:9514; both row server/services/active-execution-engine.ts:7437 [census anchor read, Langston 1585522800947626026 condition 3; CC-A at the pin]
 EXCEPTION: E3 server/services/active-execution-engine.ts:8327
 
 ## catch server/services/active-execution-engine.ts:8454
@@ -453,7 +453,7 @@ EXCEPTION: E3 server/services/active-execution-engine.ts:9136
 items: 64
 LANDS: P: if the trade already opened, logs and returns {opened:true, postOpenError} (server/services/active-execution-engine.ts:9162-9165) · R: otherwise logs, records TRADE_INSERT_ERROR and returns {opened:false} (server/services/active-execution-engine.ts:9168-9173); finally settles the paper entry (server/services/active-execution-engine.ts:9174-9176)
 SINK: decision server/services/active-execution-engine.ts:7422 (classifyOpenOutcome)
-R6: log server/services/active-execution-engine.ts:9164 / server/services/active-execution-engine.ts:9168 + counter server/services/active-execution-engine.ts:9172
+R6: log server/services/active-execution-engine.ts:9164 or server/services/active-execution-engine.ts:9168 + counter server/services/active-execution-engine.ts:9172 (R arm only) + row server/services/active-execution-engine.ts:7437 (R arm: stage TRADE_INSERT_ERROR; P arm: error_text = postOpenError, server/services/active-execution-engine.ts:635) [census anchor read, Langston 1585522800947626026 condition 3; CC-A at the pin]
 EXCEPTION: E2 server/services/active-execution-engine.ts:8682; E4 server/services/active-execution-engine.ts:9162
 
 ## catch server/services/active-execution-engine.ts:9365
@@ -481,7 +481,7 @@ EXCEPTION: no
 items: 10
 LANDS: R: logs, records the open failure if attempted, returns {opened:false} (server/services/active-execution-engine.ts:9509-9515)
 SINK: decision server/services/active-execution-engine.ts:7422 (classifyOpenOutcome)
-R6: log server/services/active-execution-engine.ts:9510 + counter server/services/active-execution-engine.ts:9514
+R6: log server/services/active-execution-engine.ts:9510 + counter server/services/active-execution-engine.ts:9514 (when i3.attempted) + row server/services/active-execution-engine.ts:7437 (stage OTHER, block detail = the reason, server/services/active-execution-engine.ts:637-642) [census anchor read, Langston 1585522800947626026 condition 3; CC-A at the pin]
 EXCEPTION: E2 server/services/active-execution-engine.ts:8682; E4 server/services/active-execution-engine.ts:9514
 
 ## catch server/services/daily-loss-budget.ts:331
@@ -600,7 +600,7 @@ EXCEPTION: E2 server/services/signal-orchestrator.ts:2734
 items: 19
 LANDS: P: sets scan outcome error and logs; finally ends the gate scan (server/services/signal-orchestrator.ts:2777-2781)
 SINK: contained (terminates at server/services/signal-orchestrator.ts:2779: dropped)
-R6: log server/services/signal-orchestrator.ts:2779
+R6: log server/services/signal-orchestrator.ts:2779 + evidence server/services/signal-orchestrator.ts:2781 (scan_end with outcome error, server/core/observability/entry-gate-evidence.ts:241-245; paper crypto inside an evidence window only, server/core/observability/entry-gate-evidence.ts:230-232) [census anchor read, Langston 1585522800947626026 condition 3; CC-A at the pin]
 EXCEPTION: E2 server/services/signal-orchestrator.ts:2484
 
 ## catch server/services/signal-orchestrator.ts:3351

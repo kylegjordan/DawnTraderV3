@@ -31,7 +31,7 @@ Cannot see: which of the 23 items can actually reject at run time
 items: 13
 LANDS: T → R3 | P: the per-position catch in checkOpenPositions logs and the loop goes on to the next position (server/services/active-execution-engine.ts:4722-4723) [re-pass, Langston 1585465971458576556; confirmed at the pin by CC-A]
 SINK: contained (terminates at server/services/active-execution-engine.ts:4723: dropped) [_closePositionBody landing re-written per Langston 1585512258325455081; CC-A at the pin]
-R6: log (server/services/active-execution-engine.ts:4723)
+R6: log (server/services/active-execution-engine.ts:4723); + log server/services/active-execution-engine.ts:4745 for a throw from server/services/active-execution-engine.ts:5330 or server/services/active-execution-engine.ts:5444 (counted as invoked at server/services/active-execution-engine.ts:5284 with no outcome arm, so the partition check fires later in the cycle, server/services/active-execution-engine.ts:4743-4745) [census anchor read, Langston 1585522800947626026 condition 3; CC-A at the pin]
 EXCEPTION: E2 server/services/active-execution-engine.ts:5330 · E2 server/services/active-execution-engine.ts:5444 (updateActiveOpenPosition durable writes before later awaited calls)
 R4 out-of-function: the exit-evaluation partition counters tested at server/services/active-execution-engine.ts:4743-4746 can be left unbalanced by a throw inside the evaluation
 Cannot see: which of the 13 items are reached before the durable writes on a given tick
@@ -434,7 +434,7 @@ EXCEPTION: no
 ## catch server/services/signal-orchestrator.ts:1138
 items: 9
 LANDS: P: regime stability stays undefined, so the SQE stability gate is skipped (server/services/signal-orchestrator.ts:1122, server/services/signal-orchestrator.ts:1138)
-SINK: decision server/services/signal-orchestrator.ts:1366 (SQE input)
+SINK: decision server/core/filters/signal_quality_evaluator.ts:609 (value passed at server/services/signal-orchestrator.ts:1366) [census anchor read, Langston 1585522800947626026 condition 3; CC-A at the pin]
 R6: nothing (server/services/signal-orchestrator.ts:1138, empty handler)
 EXCEPTION: no
 
