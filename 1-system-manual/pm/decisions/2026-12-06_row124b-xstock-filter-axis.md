@@ -748,3 +748,225 @@ Langston re-ran T10 at the graded ref on Node v22.22.1 (stdout byte-identical) a
 | F-4 | the (b) sentence said both refusals re-type an `early` case; that holds only for `start_not_advanced` | sentence split here (row (b) above) and in the fixture comment |
 
 Run 124b-A2-T13: Node v22.18.0, exit 0, stdout sha256 `91d89b31e5b9feb971ccaa9e7f625e48e6688a2eff49a18507e160d70aa9501c`. Langston's three survivors, applied to temporary copies: dropping `abs`, `loopMs` from `endMs`, and `prev-unreadable` moved below `early` each exit 1 on an assertion. This round only added assertions and cases, so the thirteen earlier kills still apply.
+
+
+##### Dec 24 probe ruling (Langston, `1585455509606105269`): not a blocker, an instrument fault with an established cause; control restated
+
+**What he established, on his own runs and citations** (probe blob `28feb965`): `_idleStart` is libuv loop time, `uv__hrtime(UV_CLOCK_FAST)`, which on Linux is `CLOCK_MONOTONIC_COARSE` when its resolution is at most 1 ms (staging: 1 ms). `performance.now()` and the spin run on `uv_hrtime()`, the precise clock. He measured coarse lagging precise by up to **1.8641 ms** over 300,000 paired samples on staging (Helsinki 1.4381 ms). One clock cannot produce 149: B's start read is at least `armedLoop + 200` before the 150 ms spin, so a single clock gives lateness ≥ 150 by construction. He reproduced the shortfall off v20 entirely: Node v22.22.1, 200 rounds, lateness `{149: 21, 150: 139, 151: 38, 152: 2}`, 21 of 200 under 150 (10.5 %), zero offset-leg failures. **Not a v20 property; the probe's arithmetic.** The T11/T12 offset figures and custody are marked by him RULED ON REPORTED FACT, not load-bearing for this ruling.
+
+**Changes made (`scripts/analysis/row124b-loop-time-probe.mjs`), each from his ruling, `149` not one of them:**
+
+| # | ruling | change |
+|---|---|---|
+| 1 | the bound sits at the hypothesis separation point | `latenessMs >= BLOCK_MS / 2` (75 ms): block-preceded-B ≈ 150 ms against stale/pre-block ≈ 0-1 ms; header comment names both clocks and the measured envelope |
+| 2 | give the control a negative arm | one extra round where A fires and clears **without** blocking; asserts lateness `< BLOCK_MS / 2`; the raw series is printed, `blocked` flag per round |
+| 3 | the `> 2` offset ceiling, stated as a multiple of the clock-source floor | `CLOCK_FLOOR_MS = 2` (measured max 1.8641 ms), `OFFSET_TOL_MS = 2 × CLOCK_FLOOR_MS` because the offset and the chain median each carry up to one floor of coarse lag; the bounds are printed in the output |
+
+**The in-callback proxy has a clock-source error floor of about 0-2 ms that does not shrink with more samples.** At the 600,000 ms cadence that is about 3 ppm. The serving instrumentation, when PM places it, must not present the proxy as exact.
+
+**Mutation checks on temporary copies (Node v22.18.0):** A blocks in the negative round too ⇒ exit 1, `4: negative round 11 lateness 156 >= 75 with no block`; B's start replaced by the pre-block value `armedLoop + CADENCE` ⇒ exit 1, `4: round 1 lateness 0 < 75; block did not precede B` and the offset leg (165.94 against median 8.52) in every blocked round.
+
+**Re-run, local only (offline; NOT the serving runtime, which needs PM's clearance for the changed blob):** Node v22.18.0, working tree on `cc7be609e` plus this change. Stdout is `node -v` then the probe output; the hashes cover all of it.
+
+| Run | Actual start → end, Dec 24 UTC | Form | Exit | Output SHA-256 |
+|---|---|---|---|---|
+| 124b-A2-T14 | 00:36:29.201 → 00:36:39.904 | plain | 0 | `658da86b313d49114c7648c52a09b6b688765d2f70afb582bfed9a4b8a0d8414` |
+| 124b-A2-T15 | 00:36:40.016 → 00:36:50.652 | `--hooks` | 0 | `681a908688314493e64b4c0e8a6dd731888526708c3f725842f6c8305d9d14c5` |
+
+T14 full stdout:
+```
+v22.18.0
+{
+  "node": "v22.18.0",
+  "hooks": false,
+  "cadenceMs": 200,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 7.82,
+      "median": 8.22,
+      "max": 8.77,
+      "spread": 0.95
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 8.09
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 8.5
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 8.45
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 159,
+      "offsetMs": 8.41
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 7.89
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 8.02
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 8.65
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 7.88
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 8.49
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 154,
+      "offsetMs": 8.1
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 7,
+      "offsetMs": 8.52
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6234,
+    "tickIdleStart": 6234
+  },
+  "fails": []
+}
+```
+
+T15 full stdout:
+```
+v22.18.0
+{
+  "node": "v22.18.0",
+  "hooks": true,
+  "cadenceMs": 200,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 5.47,
+      "median": 5.87,
+      "max": 6.38,
+      "spread": 0.91
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.26
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 5.76
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 6.35
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 5.5
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 6.15
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 5.84
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 5.6
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.31
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.05
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 5.49
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 8,
+      "offsetMs": 5.87
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6248,
+    "tickIdleStart": 6248
+  },
+  "fails": []
+}
+```
+
+The negative round reads 6 ms here (Windows timer granularity); on Linux it is expected near 0-1 ms. The serving-runtime re-run (Node v20.20.0 on staging, same form as T11/T12) is the booking's own leg and lands here in full when PM clears it.
