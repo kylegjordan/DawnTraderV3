@@ -15,6 +15,8 @@ Stopping exit R6 line set vs card read R6 lines: line set equal 235, line set di
 - 4x decision server/services/active-execution-engine.ts:8055 (gate pass tested)
 - 1x decision server/core/governance/amr-gates.ts:167 (open count defined test)
 
+## Rows whose exits share a line (0)
+
 ## Lexical fallback rows
 C02 C3.3#2 A9 server/services/signal-orchestrator.ts:883 · cut signal-orchestrator.ts:808 -> E1 server/services/signal-orchestrator.ts:858 · UNVERIFIED
 C02 C3.3#2 A10 server/services/signal-orchestrator.ts:884 · cut signal-orchestrator.ts:808 -> E1 server/services/signal-orchestrator.ts:858 · UNVERIFIED

@@ -21,6 +21,11 @@ found = fails C-R6.
 Uniqueness, reported: how many taken card exits carry the read's R6 kind-set, and how many its R6 line set.
 C-SINK is not tested textually (no object: exit rows carry no SINK). Instead every distinct card SINK statement
 whose first cited line sits on no object of its card is listed with its row count, for confirmation in full.
+The object set omits the card read's own R6 lines, so that list can only over-report: a lead generator, not an
+error count. Rows whose exits share a first cited line are listed (the exit-line source would be ambiguous there).
+Reproduce: python -I path_diff.py <OBJ5_CHECKLIST> <checkout at 8c8b46bf6> --partial --nr-json NR.json, keep the
+chunks wanted (rows carry `chunk`), then python -I nr_class_legA.py NR.json --out LEGA.md. The input json used
+for each committed LEGA file is committed beside it.
 """
 import json
 import re
@@ -49,7 +54,7 @@ src = Counter()
 uniq_k, uniq_l = Counter(), Counter()
 line_agree = Counter()
 lexver = Counter()
-members, fails, outside, fallback = [], [], [], []
+members, fails, outside, fallback, collide = [], [], [], [], []
 offcard = Counter()
 for r in rows:
     f, c = r['fill'], r['card']
@@ -61,6 +66,9 @@ for r in rows:
         continue
     read, cut = first(r['loc']), first(c['arrives'])
     exl = {first(e['loc']): e for e in r['exits']}
+    if len(exl) != len(r['exits']):
+        # two exits on one line would collapse here and the exit-line source would pick whichever came last
+        collide.append(f"{tag} · {len(r['exits'])} exits, {len(exl)} distinct exit lines")
     fs = f['sink'].strip()
     fl = first(fs)
     if fs.lower().startswith('none'):
@@ -84,7 +92,7 @@ for r in rows:
     tgt = set()
     for fk, body in segs:
         if cut and cut in lines_of(body):
-            tgt.update(re.findall(r'→\s*(E\d+)', body) or re.findall(r'->\s*(E\d+)', body))
+            tgt.update(re.findall(r'(?:→|->)\s*(E\d+)', body))
     how_tag = 'fork'
     if len(tgt) > 1 and read:
         # the cut sits on several forks. `not reached` means the fork's exit comes before the read: keep the forks
@@ -142,6 +150,7 @@ lines = [f'# Leg A census (Langston 1585576060496515103 R1, amended 158557964332
          f'Stopping exit R6 line set vs card read R6 lines: ' + ', '.join(f'{k} {v}' for k, v in line_agree.most_common()),
          '', '## Card SINK statements whose first line is on no object of the card - confirm each in full',
          *[f'- {v}x {k}' for k, v in offcard.most_common()], '',
+         f'## Rows whose exits share a line ({len(collide)})', *collide, '',
          '## Lexical fallback rows', *fallback, '', '## Fail', *fails, '', '## ARM outside the class', *outside, '',
          '## Members', *members, '']
 text = '\n'.join(lines)
