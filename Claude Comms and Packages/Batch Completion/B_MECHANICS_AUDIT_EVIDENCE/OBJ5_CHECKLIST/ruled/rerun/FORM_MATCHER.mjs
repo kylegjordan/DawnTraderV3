@@ -1,6 +1,6 @@
 // P-4 form method (form leg only; Langston 1585737116493553726). Classifies each census G/H clause from the TypeScript
 // parse tree at the pin, instead of the census rule's line and indent heuristics.
-// Run from the rerun folder: node FORM_MATCHER.mjs <pin checkout> <rows.json> [--only tagged|all] [--seeds]
+// Run from the rerun folder: node FORM_MATCHER.mjs <pin checkout> <rows.json> [--only tagged|all] [--seeds [--seedset 1|2]]
 // Input rows come from FORM_MATCHER_ROWS.py. Output: one line per row, then counts.
 //
 // The class it reports (first match wins):
@@ -30,6 +30,7 @@ const ts = require('typescript');
 const [pin, rowsFile, ...flags] = process.argv.slice(2);
 const only = flags.includes('--only') ? flags[flags.indexOf('--only') + 1] : 'all';
 const doSeeds = flags.includes('--seeds');
+const seedSet = flags.includes('--seedset') ? flags[flags.indexOf('--seedset') + 1] : '1';
 const { rows } = JSON.parse(fs.readFileSync(rowsFile, 'utf8'));
 const cache = new Map();
 function parse(rel, text) {
@@ -164,32 +165,43 @@ if (doSeeds) {
   // Seeded failures (Langston condition 2(b)): each mutation must turn a hand-read good row into a DISAGREE.
   const byTag = (t) => rows.find((r) => r.tags.includes(t));
   const seeds = [];
-  const readOut = (t) => {  // move the read out of the arm: the first line after the arm closes that starts a statement
+  // Each seed carries the class it is EXPECTED to land in, named before the run (Langston 1585743340274585702 item 2):
+  // a mutant that fails into the wrong class is a MISS, and the unmutated original must PASS in the same run.
+  const CONTAIN_FAIL = ['arm-leaves', 'arm-does-not-leave', 'sibling-arm', 'all-branches-leave', 'read-before-cut', 'in-head'];
+  const readOut = (t, expect) => {  // move the read out of the arm: the first non-blank line after the construct closes
     const r = byTag(t); const sf = parse(r.cutFile); const h = headed(sf, r.cutLine);
     let line = lineOf(sf, h.node.end) + 1;
     while (!sf.text.split('\n')[line - 1].trim()) line++;
-    seeds.push({ name: `${t} read moved out of the arm (:${r.readLine} -> :${line})`, row: { ...r, readLine: line } });
+    seeds.push({ name: `${t} read moved out of the arm (:${r.readLine} -> :${line})`, orig: r, row: { ...r, readLine: line }, expect });
   };
-  const readIn = (t) => {  // move the read into the arm: the arm's first statement
+  const readIn = (t, expect) => {  // move the read into the arm: the arm's first statement
     const r = byTag(t); const sf = parse(r.cutFile); const h = headed(sf, r.cutLine);
     const st = armStatements(h.arm); const line = lineOf(sf, st[0].getStart(sf));
-    seeds.push({ name: `${t} read moved into the arm (:${r.readLine} -> :${line})`, row: { ...r, readLine: line } });
+    seeds.push({ name: `${t} read moved into the arm (:${r.readLine} -> :${line})`, orig: r, row: { ...r, readLine: line }, expect });
   };
-  const termUnder = (t) => {  // push the arm's exit under a further condition, line count unchanged
+  const termUnder = (t, expect) => {  // push the arm's first direct-child exit under a further condition, line count unchanged
     const r = byTag(t); const sf = parse(r.cutFile); const h = headed(sf, r.cutLine);
     const exit = armStatements(h.arm).find(isExit);
     const text = sf.text.slice(0, exit.getStart(sf)) + 'if (__seed) { ' + exit.getText(sf) + ' }' + sf.text.slice(exit.end);
-    seeds.push({ name: `${t} exit at :${lineOf(sf, exit.getStart(sf))} put under if (__seed)`, row: r, sf: parse(r.cutFile, text) });
+    seeds.push({ name: `${t} exit at :${lineOf(sf, exit.getStart(sf))} put under if (__seed)`, orig: r, row: r, sf: parse(r.cutFile, text), expect });
   };
-  readOut('H2-2'); readOut('H2-8'); termUnder('G2-3'); termUnder('G2-7'); readIn('G2-10'); readIn('G2-12');
-  console.log('\nSEEDED FAILURES (each must DISAGREE):');
+  if (seedSet === '1') {  // run at 8a0821f64 with no expected classes named beforehand; kept so that run is reproducible
+    readOut('H2-2'); readOut('H2-8'); termUnder('G2-3'); termUnder('G2-7'); readIn('G2-10'); readIn('G2-12');
+  } else if (seedSet === '2') {  // registered in P4_FORM_R2H_AND_SEEDS2.md before this set was run
+    readOut('H2-5', CONTAIN_FAIL); readOut('H2-9', CONTAIN_FAIL); readOut('H2-11', CONTAIN_FAIL);
+    termUnder('G2-4', ['arm-does-not-leave']); termUnder('G2-9', ['arm-does-not-leave']); termUnder('G2-11', ['arm-does-not-leave']);
+    readIn('G2-1', ['inside-arm']); readIn('G2-6', ['inside-arm']);
+  }
+  console.log(`\nSEEDED FAILURES, set ${seedSet} (original must PASS; mutant must DISAGREE${seedSet === '1' ? '' : ' in its expected class'}):`);
   let caught = 0;
   for (const s of seeds) {
-    const base = classify(s.row.tags.length ? rows.find((x) => x.i === s.row.i) : s.row);
+    const base = classify(s.orig);
     const res = classify(s.row, s.sf);
-    const ok = !pass(s.row, res.cls);
+    const origOk = pass(s.orig, base.cls);
+    const mutOk = !pass(s.row, res.cls) && (!s.expect || s.expect.includes(res.cls));
+    const ok = origOk && mutOk;
     if (ok) caught++;
-    console.log(`  ${ok ? 'CAUGHT' : 'MISSED'}\t${s.name}\tunmutated ${base.cls}\tmutated ${res.cls}`);
+    console.log(`  ${ok ? 'CAUGHT' : 'MISSED'}\t${s.name}\toriginal ${base.cls} (${origOk ? 'PASS' : 'NOT PASS'})\tmutated ${res.cls}${s.expect ? ` (expected ${s.expect.join('|')})` : ''}`);
   }
   console.log(`SEEDS ${seeds.length}; CAUGHT ${caught}`);
 }
