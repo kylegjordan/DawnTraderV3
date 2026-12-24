@@ -1,23 +1,3 @@
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716: SHAPE-EXITS carry 'IMF field nullish' (lqMin/LQ_MIN/vnMax/diMin): a gate names it at server/services/fx5-scanner.ts:965 and CARRY_WIDE.tsv has no disposition for it (R2(b))
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716: SHAPE-EXITS carry 'IMF field nullish' (lqMin/LQ_MIN/vnMax/diMin): a gate names it at server/services/fx5-scanner.ts:1298 and CARRY_WIDE.tsv has no disposition for it (R2(b))
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716: SHAPE-EXITS carry 'IMF field nullish' (lqMin/LQ_MIN/vnMax/diMin): a gate names it at server/services/fx5-scanner.ts:1342 and CARRY_WIDE.tsv has no disposition for it (R2(b))
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716: SHAPE-EXITS carry 'IMF field nullish' (lqMin/LQ_MIN/vnMax/diMin): a gate names it at server/services/fx5-scanner.ts:1344 and CARRY_WIDE.tsv has no disposition for it (R2(b))
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716 A3: per-cell F1/F2 not-reached cut fx5-scanner.ts:724 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716 A4: per-cell F1/F2 not-reached cut fx5-scanner.ts:724 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716 A5: per-cell F1/F2 not-reached cut fx5-scanner.ts:724 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716 A6: per-cell F1/F2 not-reached cut fx5-scanner.ts:724 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716 A7: per-cell F1/F2 not-reached cut fx5-scanner.ts:724 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716 A8: per-cell F1/F2 not-reached cut fx5-scanner.ts:724 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716 A9: per-cell F1/F2 not-reached cut fx5-scanner.ts:724 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716 A10: per-cell F1/F2 not-reached cut fx5-scanner.ts:724 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716 A13: per-cell F1/F2 not-reached cut fx5-scanner.ts:768 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716 A14: per-cell F1/F2 not-reached cut fx5-scanner.ts:768 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.3#1 server/services/fx5-scanner.ts:716 A15: per-cell F1/F2 not-reached cut fx5-scanner.ts:768 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.5#1 server/services/fx5-scanner.ts:1077 A1: per-cell F2 not-reached cut fx5-scanner.ts:1082 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.5#1 server/services/fx5-scanner.ts:1077 A2: per-cell F2 not-reached cut fx5-scanner.ts:1082 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A2: per-cell F2 not-reached cut fx5-scanner.ts:1342 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A2: per-cell F3 not-reached cut fx5-scanner.ts:1342 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A2: per-cell F4 not-reached cut fx5-scanner.ts:1342 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A4: per-cell F4 hole cites fx5-scanner.ts:1520, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C01_FILLED.md C1.6#1 server/services/fx5-scanner.ts:1335 A5: per-cell F4 hole cites fx5-scanner.ts:1522, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C01_FILLED.md C2.1#1 server/services/signal-orchestrator.ts:2335 A2: per-cell F14 (read throws) not-reached cut signal-orchestrator.ts:2777 out of order: F14 entry :2334 read :2447
@@ -62,7 +42,6 @@ FAIL PATH_CARDS_C04_FILLED.md C6.5#1 server/core/rtb/ready_to_buy_service.ts:189
 FAIL PATH_CARDS_C04_FILLED.md C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891 A2: per-cell F5 raw absence cites ready_to_buy_service.ts:1905, not on the PATH, the site, or a taken exit
 FAIL PATH_CARDS_C04_FILLED.md C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891 A2: per-cell F8 not-reached cut ready_to_buy_service.ts:1904 out of order: F8 entry :1907 read :1905
 FAIL PATH_CARDS_C04_FILLED.md C6.5#1 server/core/rtb/ready_to_buy_service.ts:1891 A3: per-cell F6 not-reached cut ready_to_buy_service.ts:1907 out of order: F6 entry :1928 read :1915
-FAIL PATH_CARDS_C04_FILLED.md C6.7#1 server/services/active-execution-engine.ts:7647: SHAPE-EXITS carry 'estimatedValue nullish' (estimatedValue): a gate names it at server/services/active-execution-engine.ts:9270 and CARRY_WIDE.tsv has no disposition for it (R2(b))
 FAIL PATH_CARDS_C04_FILLED.md C6.7#1 server/services/active-execution-engine.ts:7647 A2: per-cell F8 not-reached cut active-execution-engine.ts:7652 out of order: F8 entry :8028 read :7653
 FAIL PATH_CARDS_C04_FILLED.md C6.7#1 server/services/active-execution-engine.ts:7647 A2: per-cell F2 not-reached cut active-execution-engine.ts:7652 out of order: F2 entry :7702 read :7653
 FAIL PATH_CARDS_C04_FILLED.md C6.7#1 server/services/active-execution-engine.ts:7647 A2: per-cell F33 not-reached cut active-execution-engine.ts:7652 out of order: F33 entry :8029 read :7653
@@ -112,13 +91,10 @@ FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A4: per-ce
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A5: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :748
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A6: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :749
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A7: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :750
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A8: per-cell F13 not-reached cut fx5-scanner.ts:753 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A8: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :754
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A9: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :765
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A10: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :781
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A11: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :782
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A12: per-cell F1 not-reached cut fx5-scanner.ts:784 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A12: per-cell F13 not-reached cut fx5-scanner.ts:784 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A12: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :785
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A13: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :795
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A14: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :802
@@ -132,133 +108,65 @@ FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A21: per-c
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A22: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :865
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A23: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :921
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A24: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :960
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A25: per-cell F1 not-reached cut fx5-scanner.ts:965 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A25: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :966
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A26: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A26: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1141
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A27: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A27: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1146
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A28: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A28: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1160
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A29: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A29: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1232
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A30: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A30: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1278
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A31: per-cell F1 not-reached cut fx5-scanner.ts:1313 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A31: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A31: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1314
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A32: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A32: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1355
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A33: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A33: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1362
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A34: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A34: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1384
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A35: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A35: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1390
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A36: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A36: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1393
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A37: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A37: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1398
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A38: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A38: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1400
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A39: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A39: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1401
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A40: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A40: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1409
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A41: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A41: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1427
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A42: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A42: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1432
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A43: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A43: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1443
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A44: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A44: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1444
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A45: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A45: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1445
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A46: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A46: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1478
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A47: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A47: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1557
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A48: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A48: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1603
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A49: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A49: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1627
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A50: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A50: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1650
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A51: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A51: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1667
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A52: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A52: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1673
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A53: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A53: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1681
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A54: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A54: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1768
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A55: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A55: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1769
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A56: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A56: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1770
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A57: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A57: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1771
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A58: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A58: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1772
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A59: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A59: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1773
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A60: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A60: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1774
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A61: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A61: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1775
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A62: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A62: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1776
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A63: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A63: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1777
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A64: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A64: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1778
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A65: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A65: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1779
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A66: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A66: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1780
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A67: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A67: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1781
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A68: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A68: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1782
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A69: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A69: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1783
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A70: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A70: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1784
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A71: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A71: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1785
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A72: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A72: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1786
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A73: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A73: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1789
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A74: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A74: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1794
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A75: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
 FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A75: per-cell F12 not-reached cut server/services/fx5-scanner.ts:707 out of order: F12 entry :708 read :1798
-FAIL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A76: per-cell F13 not-reached cut fx5-scanner.ts:967 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A1: per-cell F12 not-reached cut fx5-scanner.ts:782 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A2: per-cell F12 not-reached cut fx5-scanner.ts:782 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A3: per-cell F1 not-reached cut fx5-scanner.ts:787 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A3: per-cell F2 not-reached cut fx5-scanner.ts:787 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A3: per-cell F3 not-reached cut fx5-scanner.ts:787 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A3: per-cell F12 not-reached cut fx5-scanner.ts:782 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A4: per-cell F1 not-reached cut fx5-scanner.ts:787 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A4: per-cell F2 not-reached cut fx5-scanner.ts:787 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A4: per-cell F3 not-reached cut fx5-scanner.ts:787 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A4: per-cell F12 not-reached cut fx5-scanner.ts:782 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A5: per-cell F1 not-reached cut fx5-scanner.ts:787 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A5: per-cell F2 not-reached cut fx5-scanner.ts:787 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A5: per-cell F3 not-reached cut fx5-scanner.ts:787 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A5: per-cell F12 not-reached cut fx5-scanner.ts:782 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A6: per-cell F1 not-reached cut fx5-scanner.ts:787 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A6: per-cell F2 not-reached cut fx5-scanner.ts:787 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A6: per-cell F3 not-reached cut fx5-scanner.ts:787 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A6: per-cell F12 not-reached cut fx5-scanner.ts:782 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A7: per-cell F12 not-reached cut fx5-scanner.ts:782 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A8: per-cell F12 not-reached cut fx5-scanner.ts:782 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N3#1 server/services/fx5-scanner.ts:892 A1: per-cell F1 not-reached cut fx5-scanner.ts:892 cannot leave and is not stated to throw
-FAIL PATH_CARDS_C08_FILLED.md N3#1 server/services/fx5-scanner.ts:892 A1: per-cell F2 not-reached cut fx5-scanner.ts:892 cannot leave and is not stated to throw
-FAIL fx5-scanner.ts: file does not resolve to exactly one pin file (fail closed)
+FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A1: per-cell F12 not-reached cut server/services/fx5-scanner.ts:782 cannot leave and is not stated to throw
+FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A2: per-cell F12 not-reached cut server/services/fx5-scanner.ts:782 cannot leave and is not stated to throw
+FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A3: per-cell F12 not-reached cut server/services/fx5-scanner.ts:782 cannot leave and is not stated to throw
+FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A4: per-cell F12 not-reached cut server/services/fx5-scanner.ts:782 cannot leave and is not stated to throw
+FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A5: per-cell F12 not-reached cut server/services/fx5-scanner.ts:782 cannot leave and is not stated to throw
+FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A6: per-cell F12 not-reached cut server/services/fx5-scanner.ts:782 cannot leave and is not stated to throw
+FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A7: per-cell F12 not-reached cut server/services/fx5-scanner.ts:782 cannot leave and is not stated to throw
+FAIL PATH_CARDS_C08_FILLED.md N2#1 server/services/fx5-scanner.ts:782 A8: per-cell F12 not-reached cut server/services/fx5-scanner.ts:782 cannot leave and is not stated to throw
 WARN PATH_CARDS_C01_FILLED.md C2.9#1 server/services/market-context-engine.ts:1332 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/services/signal-orchestrator.ts:3790)'
 WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
 WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A2: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
@@ -503,7 +411,12 @@ CARRY PATH_CARDS_C01_FILLED.md C2.8#3 server/services/signal-orchestrator.ts:287
 CARRY PATH_CARDS_C01_FILLED.md C2.10#1 server/services/signal-orchestrator.ts:2391 · smaLength not supplied · server/services/signal-orchestrator.ts:2391 · smaLength · PATH 0 of 3 locs gating · file 365 gating lines · 0 name it · all-carry cell E11: condition 2 is the whole evidence
 NOTE carry C2.10#1 'smaLength not supplied': 0 gating locs on the PATH; condition 2 rests on the file-wide read
 CARRY PATH_CARDS_C04_FILLED.md C6.7#1 server/services/active-execution-engine.ts:7647 · estimatedValue nullish · server/services/active-execution-engine.ts:7646 · estimatedValue · PATH 7 of 14 locs gating · file 904 gating lines · 1 name it · all-carry cell E33: condition 2 is the whole evidence
-NOTE carries: 7 (R2: enumerated above); file-wide hits dispositioned by hand: 0
+WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:965 · other-object · evidence server/services/fx5-scanner.ts:658
+WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:1298 · downstream-value · evidence server/services/fx5-scanner.ts:1245
+WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:1342 · other-object · evidence server/services/fx5-scanner.ts:1311
+WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:1344 · other-object · evidence server/services/fx5-scanner.ts:1311
+WIDE C6.7#1 · estimatedValue nullish · server/services/active-execution-engine.ts:9270 · log-only · evidence server/services/active-execution-engine.ts:9279
+NOTE carries: 7 (R2: enumerated above); file-wide hits dispositioned by hand: 5
 SHARED PATH_CARDS_C01_FILLED.md C1.5#1 server/services/fx5-scanner.ts:1077 · cell 1 (F1) has no fork label of its own: a clause for another cell clears it
 SHARED PATH_CARDS_C01_FILLED.md C1.5#1 server/services/fx5-scanner.ts:1077 · cell 2 (F2) has no fork label of its own: a clause for another cell clears it
 SHARED PATH_CARDS_C01_FILLED.md C1.5#1 server/services/fx5-scanner.ts:1077 · cell 3 (F1/F2) has no fork label of its own: a clause for another cell clears it
@@ -577,5 +490,5 @@ PRESITE PATH_CARDS_C01_FILLED.md C2.8#1 server/services/market-context-engine.ts
 PRESITE PATH_CARDS_C06_FILLED.md C10.3#2 server/services/active-execution-engine.ts:6140 · PS [snapshot null; bids empty] · guard server/services/active-execution-engine.ts:6094 · exit server/services/active-execution-engine.ts:6102 via server/services/execution/order-placer.ts:146 · INFERRED (predicate names none of ['_closeSnap', 'bids', 'rawExitFill']; guard depth 6 deeper than site depth 4; the refusal is implemented in the callee server/services/execution/order-placer.ts:146)
 PRESITE PATH_CARDS_C06_FILLED.md C10.3#3 server/services/active-execution-engine.ts:6146 · PS [snapshot null; bids empty] · guard server/services/active-execution-engine.ts:6094 · exit server/services/active-execution-engine.ts:6102 via server/services/execution/order-placer.ts:146 · INFERRED (predicate names none of ['_closeSnap', 'bids', 'rawExitFill']; the guard block is left at :6108 before the site; the refusal is implemented in the callee server/services/execution/order-placer.ts:146)
 NOTE pre-site cells: 3, VERIFIED 0, INFERRED 3 (R3: INFERRED is not stamped verified)
-cards 218 · exits 1666 (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures 261
+cards 218 · exits 1666 (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures 169
 CELL {'tested raw absence': 111, 'unaffected': 468, 'tested not reached': 1439, 'tested substituted value': 132, 'tested hole': 86, 'tested throw': 12, 'no form': 17, 'tested typed negative': 81, 'use rows (no read line)': 46}
