@@ -167,6 +167,23 @@ check(R.classify_placebo(G(-0.01, 0.01), G(-0.01, 0.0004))["verdict"] == "PASS",
 check(R.classify_placebo(G(-0.01, 0.0), G(-0.01, 0.01))["verdict"] == "PASS", "8 placebo: abs U<=0 not PASS")
 check(R.classify_placebo(G(-0.01, 0.01), G(-0.01, 0.01))["verdict"] == "UNINFORMATIVE", "8 placebo: wide bound passed")
 check(R.classify_timing({"status": "ungradeable"})["verdict"] == "UNGRADEABLE", "8: ungradeable arm classified")
+# one conjunct of the effect condition true, the other open: never FAIL (an `or` would make it FAIL)
+check(R.classify_placebo(G(0.0001, 0.01), G(-0.01, 0.01))["verdict"] == "UNINFORMATIVE",
+      "8 placebo: absolute leg alone above 0 was not UNINFORMATIVE")
+check(R.classify_placebo(G(-0.01, 0.01), G(0.0006, 0.01))["verdict"] == "UNINFORMATIVE",
+      "8 placebo: incremental leg alone above H was not UNINFORMATIVE")
+# the incremental leg's boundary: hi exactly H rules nothing out (the M9 mirror)
+check(R.classify_placebo(G(-0.01, 0.01), G(-0.01, R.H))["verdict"] == "UNINFORMATIVE",
+      "8 placebo: incremental U=H not UNINFORMATIVE")
+# the carrying disjunct is named, and both legs' numbers travel with the verdict
+pa_ = R.classify_placebo(G(-0.01, 0.0), G(-0.01, 0.01))
+pi_ = R.classify_placebo(G(-0.01, 0.01), G(-0.01, 0.0004))
+pb_ = R.classify_placebo(G(-0.01, -0.001), G(-0.01, 0.0004))
+check(pa_["carried_by"] == "absolute", "8 placebo: an absolute-carried PASS not named %r" % pa_.get("carried_by"))
+check(pi_["carried_by"] == "incremental", "8 placebo: an incremental-carried PASS not named %r" % pi_.get("carried_by"))
+check(pb_["carried_by"] == "both", "8 placebo: a PASS carried by both legs not named %r" % pb_.get("carried_by"))
+check(pa_.get("legs") == {"abs_lo": -0.01, "abs_hi": 0.0, "inc_lo": -0.01, "inc_hi": 0.01},
+      "8 placebo: both legs' numbers not carried %r" % pa_.get("legs"))
 
 # 9 planted edge
 rng = random.Random(7)
@@ -186,14 +203,62 @@ sb, sa = R.boot_stats(tg0, dlist), R.boot_stats(tg1, dlist)
 pred = R.predicted_group_shift(tq0["covered"], tg0["covered"])
 gb, ga = R.grade(tg0, dlist), R.grade(tg1, dlist)
 check(abs((ga["point"] - gb["point"]) - pred) < R.TOL, "9 plant: group point did not move by the predicted shift")
-check(R.check_plant_group(sb, sa, tq0, tg0, dlist) == [], "9 plant: a group draw did not move by plant*cp/C")
+gplant = R.check_plant_group(gb, ga, sb, sa, tq0, tg0, dlist, pred)
+check(gplant == [], "9 plant: a group draw did not move by plant*cp/C %r" % gplant[:2])
 check(abs((ga["lo"] - gb["lo"]) - pred) > R.TOL, "9 plant: fixture too regular, group lo moved by the constant")
 bad = [(d, v + R.PLANT) for d, v in qqq]
 bad[0] = (bad[0][0], bad[0][1] + 0.0001)
 tqb = R.arm_table(bad, cg)
 check(R.check_plant_product(pb, R.grade(tqb, dlist)) != [], "9 plant: positive control, a wrong plant passed (product)")
-check(R.check_plant_group(sb, R.boot_stats(R.arm_table(bad + oth, cg), dlist), tq0, tg0, dlist) != [],
-      "9 plant: positive control, a wrong plant passed (group)")
+tgb = R.arm_table(bad + oth, cg)
+sbad = R.boot_stats(tgb, dlist)
+gbad = R.check_plant_group(gb, R.grade(tgb, dlist), sb, sbad, tq0, tg0, dlist, pred)
+check(gbad != [], "9 plant: positive control, a wrong plant passed (group)")
+# the per-draw failure count is the full count, not a cap: compare with an independent count
+day0 = bad[0][0]
+nfail = sum(1 for idx in dlist if any(cg[i] == day0 for i in idx))
+msg = [m for m in gbad if "draws failed the per-draw shift" in m]
+check(nfail > 6 and msg and msg[0].startswith("%d of %d" % (nfail, len(dlist))),
+      "9 plant: the failing-draw count %r is not the independent count %d" % (msg[:1], nfail))
+# the graded output: lo/hi must move inside [m, M] of the per-draw shifts. A fake 'after' whose draws all move right but
+# whose lo is off fails only this check.
+ga_off = dict(ga, lo=ga["lo"] + 0.01)
+check(any(m.startswith("lo moved") for m in R.check_plant_group(gb, ga_off, sb, sa, tq0, tg0, dlist, pred)),
+      "9 plant: a group lo outside [m, M] passed")
+ga_boff = dict(ga, basic_lo=ga["basic_lo"] + 0.01)
+check(any(m.startswith("basic_lo moved") for m in R.check_plant_group(gb, ga_boff, sb, sa, tq0, tg0, dlist, pred)),
+      "9 plant: a group basic_lo outside its bound passed")
+ga_poff = dict(ga, point=ga["point"] + 0.01)
+check(any(m.startswith("point moved") for m in R.check_plant_group(gb, ga_poff, sb, sa, tq0, tg0, dlist, pred)),
+      "9 plant: a group point off the prediction passed")
+# emptiness: a draw empty before and not after is a failure, not a silent skip
+sb_e, sa_e = list(sb), list(sa)
+sb_e[0] = None
+check(any("emptiness changed" in m for m in R.check_plant_group(gb, ga, sb_e, sa_e, tq0, tg0, dlist, pred)),
+      "9 plant: a draw whose emptiness changed passed")
+# product level: the basic bounds are checked too (a fake 'after' moving point/lo/hi right and basic_lo wrong)
+pa_off = dict(pa, basic_lo=pa["basic_lo"] + 0.0005)
+check(any(m.startswith("basic_lo") for m in R.check_plant_product(pb, pa_off)), "9 plant: product basic_lo not checked")
+pa_off = dict(pa, basic_hi=pa["basic_hi"] + 0.0005)
+check(any(m.startswith("basic_hi") for m in R.check_plant_product(pb, pa_off)), "9 plant: product basic_hi not checked")
+
+# 9b thin arm: real draws that come out empty. Fills on 3 of 40 mornings, so a block misses them all with probability
+# 25/40 and an 8-block draw with probability (25/40)^8 ~ 2.3%: under the 5% line, so the bound is graded-conditional.
+cal40 = days(40)
+thin_days = [cal40[i] for i in (0, 13, 26)]
+thin = [(d, 0.001) for d in thin_days]
+tt = R.arm_table(thin, cal40)
+dl40 = R.circular_draws(40, R.group_rng("thin"), draws=2000)
+st = R.boot_stats(tt, dl40)
+indep_empty = [k for k, idx in enumerate(dl40) if sum(tt["cnts"][i] for i in idx) == 0]
+check(len(indep_empty) > 0, "9b thin: positive control, no draw came out empty")
+check([k for k, s in enumerate(st) if s is None] == indep_empty,
+      "9b thin: boot_stats' empty draws differ from the independent count")
+bt = R.bound_from_stats(st, 0.001)
+check(bt["empty_draws"] == len(indep_empty), "9b thin: bound's empty-draw count %r != %d" % (bt.get("empty_draws"),
+                                                                                           len(indep_empty)))
+check(bt.get("status") == "graded" and bt.get("conditional") is True,
+      "9b thin: %d empty of 2000 was not graded-conditional %r" % (len(indep_empty), bt.get("status")))
 # a plant whose total is right (the point moves by exactly +0.001) but whose spread is wrong: +e on the first trade,
 # -e on a trade of a different morning. Only a bound check can see it.
 sk = [(d, v + R.PLANT) for d, v in qqq]
@@ -220,6 +285,7 @@ rc = R.receipt("xstock_perp", ["2026-10-30", "2026-10-31", "2026-11-01", "2026-1
 check(rc["n"] == 4 and rc["block_starts"] == 4, "11 receipt: n / block starts")
 check(rc["mornings_before_2026-11-01"] == 2 and rc["mornings_from_2026-11-01"] == 2, "11 receipt: split counts")
 check(rc["derived_seed"] == "20261213:xstock_perp" and rc["python"].count(".") == 2, "11 receipt: seed / python")
+check("R2(a)" in rc.get("plant_group_blind_to", ""), "11 receipt: the group plant check's blind spot is not named")
 
 if FAILS:
     for f in FAILS:

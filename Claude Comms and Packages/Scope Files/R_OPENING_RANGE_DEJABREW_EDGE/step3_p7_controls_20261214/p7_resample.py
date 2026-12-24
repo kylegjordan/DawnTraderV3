@@ -200,23 +200,29 @@ def classify_timing(g):
 
 
 def _placebo(alo, ahi, ilo, ihi):
+    """Returns (verdict, carried_by). The incremental leg is strict (ihi < H, never <= H), on purpose: it is the
+    conservative side and matches _timing. Do not symmetrise it with the absolute leg's <= 0 - that loosens the gate."""
     if alo > 0 and ilo > H:
-        return "FAIL"
-    if ahi <= 0 or ihi < H:
-        return "PASS"
-    return "UNINFORMATIVE"
+        return "FAIL", "both"
+    a_out = ahi <= 0
+    i_out = ihi < H
+    if a_out or i_out:
+        return "PASS", ("both" if a_out and i_out else "absolute" if a_out else "incremental")
+    return "UNINFORMATIVE", None
 
 
 def classify_placebo(abs_g, inc_g):
     """(4b): FAIL when it meets the rung-2 effect condition (absolute lower bound > 0 AND incremental lower bound > H
     against its own shifted comparator). PASS only when the bounds rule the effect out: absolute upper bound <= 0 or
     incremental upper bound < H. Anything between is UNINFORMATIVE (R3: a control that could not have failed has not
-    passed)."""
+    passed). The result names the disjunct that carried a PASS (absolute / incremental / both) and carries both legs'
+    numbers, so a PASS carried by the absolute leg alone is visible as such."""
     if not (_graded(abs_g) and _graded(inc_g)):
-        return {"verdict": "UNGRADEABLE", "flag": None}
-    v = _placebo(abs_g["lo"], abs_g["hi"], inc_g["lo"], inc_g["hi"])
-    vb = _placebo(abs_g["basic_lo"], abs_g["basic_hi"], inc_g["basic_lo"], inc_g["basic_hi"])
-    return {"verdict": v, "flag": "basic bound disagrees" if v == "PASS" and vb != v else None}
+        return {"verdict": "UNGRADEABLE", "carried_by": None, "flag": None}
+    v, carried = _placebo(abs_g["lo"], abs_g["hi"], inc_g["lo"], inc_g["hi"])
+    vb, _ = _placebo(abs_g["basic_lo"], abs_g["basic_hi"], inc_g["basic_lo"], inc_g["basic_hi"])
+    return {"verdict": v, "carried_by": carried, "flag": "basic bound disagrees" if v == "PASS" and vb != v else None,
+            "legs": {"abs_lo": abs_g["lo"], "abs_hi": abs_g["hi"], "inc_lo": inc_g["lo"], "inc_hi": inc_g["hi"]}}
 
 
 def predicted_group_shift(product_fills, group_fills, plant=PLANT):
@@ -236,26 +242,51 @@ def check_plant_product(before, after, plant=PLANT, tol=TOL):
     return bad
 
 
-def check_plant_group(before_stats, after_stats, plant_table, group_table, draw_lists, plant=PLANT, tol=TOL):
-    """Group level. The point moves by predicted_group_shift; a PERCENTILE bound does NOT move by that constant,
-    because the shift in draw d is plant * (planted fills in d) / (group fills in d), which varies by draw. So the
-    assertion is per draw: after_d = before_d + plant * cp_d / C_d for every draw, to tol. Returns the failures."""
+PLANT_GROUP_BLIND = ("the group plant check is invariant to a wrong shared filled-trade count: cnts feeds both "
+                     "sides, so it cannot evidence R2(a); the covered/uncovered print per arm is the check for that")
+
+
+def check_plant_group(before_g, after_g, before_stats, after_stats, plant_table, group_table, draw_lists,
+                      predicted, plant=PLANT, tol=TOL):
+    """Group level. The point moves by `predicted` (predicted_group_shift, stated before the run). A PERCENTILE bound
+    does NOT move by that constant, because the shift in draw d is plant * (planted fills in d) / (group fills in d),
+    which varies by draw. So:
+      - per draw: after_d = before_d + plant * cp_d / C_d for every non-empty draw, to tol, and no draw changes emptiness;
+      - the graded output: with m, M the least and greatest per-draw shift, every order statistic moves by at least m and
+        at most M, and a type-7 quantile is a convex combination of two of them, so lo and hi each move inside [m, M];
+      - the basic bounds: basic_lo = 2*point - hi, so it moves inside [2*predicted - M, 2*predicted - m]; basic_hi
+        likewise against lo. (Not [m, M]: that is not provable for them.)
+    Blind spot: PLANT_GROUP_BLIND. Returns the failures; a per-draw failure count is the full count, first 5 listed."""
     bad = []
     if len(before_stats) != len(after_stats) or len(after_stats) != len(draw_lists):
         return ["draw counts differ"]
+    if abs((after_g["point"] - before_g["point"]) - predicted) > tol:
+        bad.append("point moved %r, predicted %r" % (after_g["point"] - before_g["point"], predicted))
+    failed, shifts = [], []
     for k, idx in enumerate(draw_lists):
         b, a = before_stats[k], after_stats[k]
-        cp = sum(plant_table["cnts"][i] for i in idx)
-        cg = sum(group_table["cnts"][i] for i in idx)
         if (b is None) != (a is None):
-            bad.append("draw %d: emptiness changed" % k)
+            failed.append("draw %d: emptiness changed" % k)
             continue
         if b is None:
             continue
-        if abs((a - b) - plant * cp / cg) > tol:
-            bad.append("draw %d moved %r, expected %r" % (k, a - b, plant * cp / cg))
-            if len(bad) > 5:
-                break
+        cp = sum(plant_table["cnts"][i] for i in idx)
+        cg = sum(group_table["cnts"][i] for i in idx)
+        want = plant * cp / cg
+        shifts.append(want)
+        if abs((a - b) - want) > tol:
+            failed.append("draw %d moved %r, expected %r" % (k, a - b, want))
+    if failed:
+        bad.append("%d of %d draws failed the per-draw shift (first 5: %s)" % (len(failed), len(draw_lists),
+                                                                             "; ".join(failed[:5])))
+    if shifts:
+        m, M = min(shifts), max(shifts)
+        for key, lo_b, hi_b in (("lo", m, M), ("hi", m, M),
+                                ("basic_lo", 2 * predicted - M, 2 * predicted - m),
+                                ("basic_hi", 2 * predicted - M, 2 * predicted - m)):
+            d = after_g[key] - before_g[key]
+            if not (lo_b - tol <= d <= hi_b + tol):
+                bad.append("%s moved %r, outside [%r, %r]" % (key, d, lo_b, hi_b))
     return bad
 
 
@@ -265,4 +296,4 @@ def receipt(group, cal, seed=BASE_SEED):
     return {"group": group, "n": len(cal), "block_starts": len(cal), "block": BLOCK, "draws": DRAWS,
             "mornings_before_%s" % SPLIT_DATE: before, "mornings_from_%s" % SPLIT_DATE: len(cal) - before,
             "base_seed": seed, "derived_seed": derived_seed(group, seed),
-            "python": "%d.%d.%d" % sys.version_info[:3]}
+            "python": "%d.%d.%d" % sys.version_info[:3], "plant_group_blind_to": PLANT_GROUP_BLIND}

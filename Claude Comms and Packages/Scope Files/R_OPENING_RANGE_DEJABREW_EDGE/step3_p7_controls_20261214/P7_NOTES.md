@@ -307,3 +307,26 @@ and this list differ, this list governs.
   (rung 3 moves identically only because fees apply to the same fills).
 - **Citation corrected:** `:221` fixes unit, blocks and draws, not a seed. The one-recorded-seed obligation comes from
   §2 and the Dec 17 ruling's "same resampling draws".
+
+### 9.2 Langston's rulings on the engine at `af206b081` (1585511673303801993), folded
+
+He re-derived the suite on his side (14/14 reproduced; `af206b081` was off-branch, content re-hashed).
+
+1. **Group plant, per draw: discharges "assert the group shift to 1e-9", with two conditions, both folded.**
+   (a) The check now reaches the graded output. With m, M the least and greatest per-draw shift, every order statistic
+   moves inside [m, M] and a type-7 quantile is a convex combination of two of them, so `lo` and `hi` are asserted inside
+   [m, M]. The basic bounds are NOT held to [m, M] (not provable); since `basic_lo = 2*point - hi` and the point's shift is
+   asserted exactly, `basic_lo` is held to [2*predicted - M, 2*predicted - m], `basic_hi` likewise. The point is asserted
+   against `predicted_group_shift` inside the check. (b) The receipt names the blind spot (`PLANT_GROUP_BLIND`): the check is
+   invariant to a wrong shared filled-trade count, so it cannot evidence R2(a). The failing-draw figure is now the full
+   count with the first five listed, not a cap.
+2. **Placebo PASS leg: confirmed** (a conjunctive FAIL takes a disjunctive refutation; FAIL implies not-PASS, so order does
+   not matter). The strict `ihi < H` is kept and its docstring says it is deliberate. `classify_placebo` now names the
+   carrying disjunct (`absolute` / `incremental` / `both`) and carries both legs' numbers.
+3. **His eight probes**, six of which survived at `af206b081`, are fenced: one-conjunct placebo cases both ways; incremental
+   `hi` exactly H; a group draw whose emptiness changed; a thin-arm fixture (fills on 3 of 40 mornings, 45 of 2,000 real
+   draws empty, independently counted, graded-conditional) that reaches the empty-draw path; product basic bounds checked;
+   the failure count compared with an independent count. Mutants M15-M25, 25/25 killed.
+
+The 4a estimand (same-morning pairing is the wrong object for 4a) is a separate dispatch, 1585510407953453109, unruled.
+`incremental_table` and test section 4 stay until it is ruled.
