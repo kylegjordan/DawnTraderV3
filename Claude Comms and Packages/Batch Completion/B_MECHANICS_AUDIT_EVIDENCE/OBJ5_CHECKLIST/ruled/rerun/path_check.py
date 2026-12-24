@@ -16,6 +16,8 @@ Per card, refuses (exit 1, every failure printed) unless:
     cell), `not reached`, or `unaffected`; every form but `unaffected` cites the path:line that sets it, and
     that line is on the PATH, is the site, or is a taken exit (the form is derived from the card);
   - `unaffected` if and only if `ARM: none:`, and `ARM: none:` carries `SINK: n/a (arm none) · R6: n/a (arm none)`;
+  - with --pin: a `SINK: log (<path:line>)` cites a line whose text holds a console call (Langston 1585683906525528136
+    R3 rider 1: the log sink kind is declared, and checked so it cannot become a catch-all).
   - a `hole` never carries `ARM: none:` (W14's shape). A `hole` lettered other than P is listed as a WARN for
     review: under Langston's (f) ruling a hole is P unless the read compares the collection against a roster,
     count or keyed slot.
@@ -704,6 +706,15 @@ def check(card, name, site=None):
             errs.append(f'{name} {r}: ARRIVES {form} with ARM {"none" if none else "a letter"}')
         if none and not (sink.startswith('n/a (arm none)') and r6.startswith('n/a (arm none)')):
             errs.append(f'{name} {r}: ARM none without SINK/R6 n/a (arm none)')
+        if sink.startswith('log') and PIN:
+            sm = LOC.search(sink)
+            if not sm:
+                errs.append(f'{name} {r}: SINK log cites no path:line')
+            else:
+                _, src = source(sm.group(0))
+                n = int(sm.group(0).rsplit(':', 1)[1])
+                if src is not None and not (0 < n <= len(src) and 'console.' in src[n - 1]):
+                    errs.append(f'{name} {r}: SINK log line {sm.group(0)} holds no console call')
         if form != 'unaffected':
             lm = LOC.search(arr)
             if not lm:
