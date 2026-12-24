@@ -15,7 +15,7 @@ import { startDriftDetector } from './drift-detector'; // L11
 import { initMarketContextEngine } from './market-context-engine';
 // B67.1: External macro feed (CoinGecko + Binance public futures). Polls every
 // b67_1_external_feed_cache_seconds and exposes a singleton snapshot consumed
-// by MCE's macro-modifier refresh loop.
+// by the AMR weather report and the market snapshot (B67.1's MCE multiplier retired, B-NEWS-ALTDATA-LAYER P9).
 import { initExternalMacroFeed } from './external-macro-feed';
 import { updateRegimePerformanceFromVTS, getVTSTelemetryStatus } from '../core/logging/vts-telemetry'; // 11.7B
 import { recalibratePredictiveWeights, getRecalibrationStatus } from '../scripts/recalibrate-predictive-weights'; // 11.7D

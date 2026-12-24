@@ -13,11 +13,12 @@
  *      - factor = 1.0 → idempotent; alt.confidence == realConfidenceFinal.
  *      - factor < 1.0 (penalty) → alt.confidence > realConfidenceFinal.
  *      - factor > 1.0 (boost)   → alt.confidence < realConfidenceFinal.
- *   4. B67.1 macro modifier returns 3 alternates with counterfactual modifiers.
+ *   4. (B67.1 macro modifier's 3 alternates — retired with the multiplier,
+ *      B-NEWS-ALTDATA-LAYER P9-4.)
  *   5. B67.2 phase preference uses divide-by-weight semantics.
  *   6. B68.5 special case: label-counterfactual (NOT divide-out) — `confidence`
  *      comes from re-running classifier, not from chain-final / factor.
- *   7. `buildAllAlternates` dispatcher returns flat array; b67_1 expands to 3.
+ *   7. `buildAllAlternates` dispatcher returns one alternate per input, in order.
  *
  * Reference: BATCH_76_SCOPE.md §4.7 + §3 architecture diagram.
  * ═════════════════════════════════════════════════════════════════════════════
@@ -133,35 +134,23 @@ describe('B76 — B68.1/B68.2/B68.3 divide-out parity', () => {
 // ─── buildAllAlternates dispatcher ────────────────────────────────────────
 
 describe('B76 — buildAllAlternates dispatcher', () => {
-  it('flattens b67_1 to 3 alternates and preserves order', () => {
+  it('returns one alternate per input and preserves order', () => {
     const inputs: FactorAlternateInput[] = [
-      {
-        kind: 'b67_1',
-        modifier: {
-          value: 1.0, btcDomZ: 0, fundingZ: 0, mcapZ: 0,
-          fallbackActive: false, staleDataFlag: false,
-        },
-        admissionPossible: true,
-        config: {
-          btcDominanceWeight: 0.05, fundingWeight: 0.03, mcapMomentumWeight: 0.04,
-          modifierMin: 0.95, modifierMax: 1.05,
-          stalenessThresholdSeconds: 3600,
-        } as any,
-      },
       {
         kind: 'b68_4',
         result: { factor: 1.0, coldStart: false, ageHours: 6 },
         targetAgeHours: 6,
-      },
+      } as any,
+      {
+        kind: 'b68_4',
+        result: { factor: 0.96, coldStart: false, ageHours: 30 },
+        targetAgeHours: 6,
+      } as any,
     ];
     const alts = buildAllAlternates(inputs, 0.6, 'TFS');
-    // 3 from b67_1 + 1 from b68_4 = 4
-    expect(alts.length).toBe(4);
-    const names = alts.map(a => a.factorName);
-    expect(names).toContain('b67_1_btc_dominance');
-    expect(names).toContain('b67_1_funding_rates');
-    expect(names).toContain('b67_1_mcap_momentum');
-    expect(names).toContain('b68_4_regime_age');
+    expect(alts.length).toBe(2);
+    expect(alts.map(a => a.factorName)).toEqual(['b68_4_regime_age', 'b68_4_regime_age']);
+    expect(alts[1].alternateDecision.confidence).toBeCloseTo(0.6 / 0.96, 6);
   });
 
   it('empty inputs → empty alternates array (no-op safe)', () => {

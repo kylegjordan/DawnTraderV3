@@ -450,7 +450,6 @@ class RegimePhaseStore {
         0,   // B68.5: identity dbsSlope — backfill is for label, not gating;
              // historical DBS slope unavailable so use 0 (Path B admit).
              // RegimeConfig.b68_5DbsSlopeMin = 0 means slope=0 admits.
-        1.0, // identity macro modifier — backfill is for label, not modulation
         ctx.regimeConfig,
         assetClass, // B79.0n.MCE / B-SYMBOL-CLASS-IDENTITY P8: the tick's own class.
       );

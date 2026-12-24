@@ -48,7 +48,7 @@ import { getConstant } from './module-constants-service.js';
 import {
   type MacroSnapshot,
   type MacroBaseline,
-} from '../core/metrics/macro-modifier.js';
+} from '../core/metrics/crypto-macro-types.js';
 
 // B67.1 follow-up 2026-04-29 (Kyle directive): persist the rolling-window
 // state so PM2 restarts don't reset the z-score baselines back to cold-start
@@ -588,8 +588,8 @@ export function getLatestMacroSnapshot(): MacroSnapshot {
 }
 
 /**
- * Returns the latest rolling-baseline stats. Caller passes these into
- * computeMacroModifier alongside the snapshot.
+ * Returns the latest rolling-baseline stats (read by the AMR weather report;
+ * B67.1's computeMacroModifier, the original consumer, is retired — B-NEWS-ALTDATA-LAYER P9).
  */
 export function getLatestMacroBaseline(): MacroBaseline {
   const btcStats = state.btcDomWindow.stats();

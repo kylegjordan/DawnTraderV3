@@ -286,3 +286,4 @@
 2026-12-23-b-recorder-boot-set.sql
 2026-12-23-b-excursion-record.sql
 2026-12-24-b-trade-record-joinability.sql
+2026-12-24-b-news-altdata-macro-multiplier-retire.sql

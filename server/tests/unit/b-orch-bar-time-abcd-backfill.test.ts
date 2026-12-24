@@ -126,7 +126,7 @@ describe('OBJ-4 — the regime-phase backfill on converted history (720 captured
   if (!r.ok) throw new Error('fixture refused');
   const series = r.series;
   const now = series[series.length - 1].timestamp + 30 * 60 * 1000; // half an hour after the last bar opened
-  const currentRegime = calculatePairRegime(series, 0.5, 0, 1.0, DEFAULT_REGIME_CONFIG, 'crypto_spot').regime;
+  const currentRegime = calculatePairRegime(series, 0.5, 0, DEFAULT_REGIME_CONFIG, 'crypto_spot').regime;
 
   function backfillLine(ohlcData: typeof series): string {
     regimePhaseStore.clear();

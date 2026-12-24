@@ -1843,6 +1843,8 @@ export class SignalOrchestrator {
     // This restructure is the calibration framework refactor — see B76 scope §3.
     const alternateInputs: FactorAlternateInput[] = [];
     let modulatedConfChain = extendedMetrics.confidence ?? 0.5;
+    // B-NEWS-ALTDATA-LAYER P9-6: a missing regime config REFUSES the chain value (no 0.4 stand-in).
+    let chainRefused: 'regime_config_missing' | null = null;
     {
       const mce = getMarketContextEngine();
       // B79.0n.CONFIDENCE-CHAIN: capture-and-reuse asset class for the chain
@@ -1854,28 +1856,10 @@ export class SignalOrchestrator {
       // is removed (a stamped signal can never be unclassifiable). Bare block preserves scope.
       const _pairAssetClass: AssetClass = sizingContext.assetClass;
       {
-      // Per-class accessors (B79.0n.CONFIDENCE-CHAIN) — pulled FIRST so all
-      // 7 push sites below can thread `_pairAssetClass` uniformly. Legacy
-      // global accessors retained for non-per-class data (cold-start logging).
-      const macro = mce.getCurrentMacroContext();
-      const macroConfig = mce.getMacroConfigForClass(_pairAssetClass) ?? mce.getCurrentMacroConfig();
+      // Per-class accessors (B79.0n.CONFIDENCE-CHAIN) — pulled FIRST so every
+      // push site below can thread `_pairAssetClass` uniformly. (B67.1's macro
+      // alternate retired, B-NEWS-ALTDATA-LAYER P9-4.)
       const phaseWeights = mce.getPhaseWeightsForClass(_pairAssetClass) ?? mce.getCurrentPhaseWeights();
-
-      // B67.1 macro modifier — per-input split into 3 factor rows
-      if (macro === null || macroConfig === null) {
-        console.warn('[B67.1][orchestrator] macro context/config null at ablation hook — cold-start race');
-      } else {
-        // B67.1 macro modifier already applied to baseConf upstream by
-        // calculatePairRegime — chain math unchanged. Stash the input record
-        // for chain-final dispatch in Pass 2.
-        alternateInputs.push({
-          kind: 'b67_1',
-          modifier: macro.modifier,
-          admissionPossible: true,
-          config: macroConfig,
-          assetClass: _pairAssetClass,
-        });
-      }
 
       // B67.2 phase preference alternate
       // Confidence here is the strategy's effective confidence value at admission.
@@ -1896,7 +1880,10 @@ export class SignalOrchestrator {
 
       if (phaseWeights === null) {
         console.warn('[B67.2][orchestrator] phase weights null at ablation hook — cold-start race');
-      } else if (macro !== null) {
+      } else {
+        // (B-NEWS-ALTDATA-LAYER P9-4: this branch was gated on the B67.1 macro context
+        // being present; that context was always present past MCE warm-up — computeContext
+        // threw before it existed — so dropping the gate changes no live cycle.)
         // Need a phase + ageSeconds. Read from rawSignal's pair via MCE
         // context. If MCE produced a context, regime.phase is non-null.
         const phase = symbolCtx?.regime.phase;
@@ -2122,14 +2109,12 @@ export class SignalOrchestrator {
         const ohlc = (rawSignal as any).ohlcData ?? (symbolCtx as any).ohlcData;
         const dbsScore = symbolCtx.directionalBias?.score ?? 0;
         const dbsSlope = (symbolCtx.directionalBias as any)?.slope ?? 0;
-        const macroValue = macro?.modifier.value ?? 1.0;
         if (ohlc && Array.isArray(ohlc) && ohlc.length >= 30) {
           alternateInputs.push({
             kind: 'b68_5',
             ohlcData: ohlc,
             dbsScore,
             dbsSlope,
-            macroModifier: macroValue,
             regimeConfig: fullRegimeConfig,
             // B79.0n.CONFIDENCE-CHAIN: reuse captured _pairAssetClass for the b68_5
             // label-counterfactual re-classification.
@@ -2144,13 +2129,17 @@ export class SignalOrchestrator {
       }
 
       // ── Final clamp on full-chain modulated confidence ────────────────
-      // B67.5-prep (2026-05-03): floor from module_constant; default 0.4
-      // cold-start fallback matching legacy pre-B67.5 behavior.
-      // Note: floor constant is `b67_5_post_composition_floor` (DB-governed
-      // via module_constants). The constant is named with B67.5 in mind but
-      // its consumer (this clamp) has been live since B70.3/B72-family.
-      const orchFloor = fullRegimeConfig?.b67_5PostCompositionFloor ?? 0.4;
-      modulatedConfChain = Math.max(orchFloor, Math.min(1.0, modulatedConfChain));
+      // B67.5-prep (2026-05-03): floor from module_constant
+      // `b67_5_post_composition_floor` (DB-governed via module_constants).
+      // B-NEWS-ALTDATA-LAYER P9-6: no hard-coded 0.4 when the regime config is
+      // absent — the chain value is REFUSED (null + chain_refused + one warn).
+      // Record-only: no decision reads this chain (pre-audit B3).
+      if (fullRegimeConfig === null) {
+        chainRefused = 'regime_config_missing';
+        console.warn(`[B67.5][CHAIN_REFUSED] symbol=${rawSignal.symbol} reason=${chainRefused} source=signal-orchestrator`);
+      } else {
+        modulatedConfChain = Math.max(fullRegimeConfig.b67_5PostCompositionFloor, Math.min(1.0, modulatedConfChain));
+      }
       } // end else-branch (_pairAssetClass !== null) for B79.0n.CONFIDENCE-CHAIN
     }
 
@@ -2158,7 +2147,7 @@ export class SignalOrchestrator {
     // chainFinalConfidence is the post-clamp value above; ablation alternates
     // built from it satisfy `alt.conf = chainFinal / factor` for divide-out
     // factors (or label-counterfactual semantics for B68.5).
-    const chainFinalConfidence = modulatedConfChain;
+    const chainFinalConfidence: number | null = chainRefused === null ? modulatedConfChain : null;
     // P19-B3b: regime LABEL from the cached MCE context (symbolCtx is block-scoped above,
     // so re-read the cache here). extendedMetrics has no `regime` field — the prior read
     // was always undefined (masked by ?? 'UNKNOWN'). getCachedContext is the read-only
@@ -2167,37 +2156,41 @@ export class SignalOrchestrator {
       getMarketContextEngine()
         .getCachedContext(rawSignal.symbol, sizingContext.assetClass)
         ?.regime.regime ?? 'UNKNOWN';
-    const ablationAlternates = buildAllAlternates(
-      alternateInputs,
-      chainFinalConfidence,
-      regimeLabelForEmit,
-    );
+    // A refused chain has no chain-final reference to divide alternates by, so
+    // the ablation record is not emitted for it (the warn above counts it).
+    if (chainFinalConfidence !== null) {
+      const ablationAlternates = buildAllAlternates(
+        alternateInputs,
+        chainFinalConfidence,
+        regimeLabelForEmit,
+      );
 
-    // BATCH_82 (2026-05-14): resolve assetClass via resolveAssetClass (already
-    // statically imported at top of file; same pattern used at line 990 below).
-    // REQUIRED parameter — no default, no silent fallback. Compile fails if missed.
-    const assetClassForAblation = sizingContext.assetClass;
-    emitAblationRecord(
-      { kind: 'active_signal', signalId },
-      rawSignal.symbol,
-      {
-        regimeLabel: regimeLabelForEmit,
-        // B76: chain-final, NOT raw classifier value. Raw preserved in metadata.
-        confidence: chainFinalConfidence,
-        admissionPossible: true, // we got here past SQE gate
-        metadata: {
-          finalScore: extendedMetrics.finalScore,
-          regimeWeight: extendedMetrics.regimeWeight, // pre-B67.5; replaced by regimeConfidence after Consumer #1 ships
-          sourcePool: rawSignal.metadata?.sourcePool,
-          // B76: preserve raw classifier output for any downstream that wants
-          // raw semantics (none today per Step-2 grep audit; future-proof).
-          predictiveConfidenceRaw: extendedMetrics.confidence ?? 0.5,
+      // BATCH_82 (2026-05-14): resolve assetClass via resolveAssetClass (already
+      // statically imported at top of file; same pattern used at line 990 below).
+      // REQUIRED parameter — no default, no silent fallback. Compile fails if missed.
+      const assetClassForAblation = sizingContext.assetClass;
+      emitAblationRecord(
+        { kind: 'active_signal', signalId },
+        rawSignal.symbol,
+        {
+          regimeLabel: regimeLabelForEmit,
+          // B76: chain-final, NOT raw classifier value. Raw preserved in metadata.
+          confidence: chainFinalConfidence,
+          admissionPossible: true, // we got here past SQE gate
+          metadata: {
+            finalScore: extendedMetrics.finalScore,
+            regimeWeight: extendedMetrics.regimeWeight, // pre-B67.5; replaced by regimeConfidence after Consumer #1 ships
+            sourcePool: rawSignal.metadata?.sourcePool,
+            // B76: preserve raw classifier output for any downstream that wants
+            // raw semantics (none today per Step-2 grep audit; future-proof).
+            predictiveConfidenceRaw: extendedMetrics.confidence ?? 0.5,
+          },
         },
-      },
-      ablationAlternates,
-      assetClassForAblation, // BATCH_82
-      strategyId, // B67.0.1 (2026-04-30): natural-key join in replay-ablation per Langston #864
-    );
+        ablationAlternates,
+        assetClassForAblation, // BATCH_82
+        strategyId, // B67.0.1 (2026-04-30): natural-key join in replay-ablation per Langston #864
+      );
+    }
 
     // B70 Step 3.6: signal-eval archive — admitted row alongside active-signal
     // ablation emit. ITEM-4 step 2 (2026-06-10): the mode tag is this
@@ -2219,14 +2212,15 @@ export class SignalOrchestrator {
         regimeLabel: regimeLabelForEmit,
         rejectStage: 'admitted',
         finalScore: extendedMetrics.finalScore,
-        confidenceModulated: modulatedConfChain,
+        confidenceModulated: chainFinalConfidence ?? undefined,
         features: {
           sourcePool: rawSignal.metadata?.sourcePool,
           regimeWeight: extendedMetrics.regimeWeight,
           predictiveConfidence: extendedMetrics.confidence,
         },
         modulators: {
-          chain_modulated_confidence: modulatedConfChain,
+          chain_modulated_confidence: chainFinalConfidence,
+          ...(chainRefused !== null ? { chain_refused: chainRefused } : {}),
         },
         // B-PAPER-LANE-PROVENANCE (row 106, P3): the admitted levels are the gated target `_b2Target` — the one the RTB
         // row and the sized signal carry — and the signal's stop.

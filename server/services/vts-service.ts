@@ -867,14 +867,16 @@ export class VTSService extends EventEmitter {
     originalSignalId?: string;
     // B67.3 (2026-04-29): per-underlying-cap A/B cohort hash — DATA ONLY since 2026-09-30 (B-SIZING-DEC-RESTORE 2e retired the split; nothing branches on it)
     pairIdHash?: number;
-    // B67.2.1 (2026-04-29): regime classifier confidence + macro modifier + phase
+    // B67.2.1 (2026-04-29): regime classifier confidence + phase
     // captured at trade-open, propagated to closed-trade record + JSONL.
+    // (B67.1's macroModifierValue retired, B-NEWS-ALTDATA-LAYER P9-3: the
+    // macro_modifier_value column stays as history and no writer sets it.)
     regimeConfidenceRaw?: number;
-    macroModifierValue?: number;
     phase?: 'EARLY' | 'PRIME' | 'LATE';
     phaseAgeSeconds?: number;
     strategyPhaseWeight?: number;
-    regimeConfidenceModulated?: number;
+    // null = the confidence chain was REFUSED (P9-6), carried through to the column as NULL.
+    regimeConfidenceModulated?: number | null;
     // B73.1 (2026-04-30): real ATR captured at trade open. Plumbed through so
     // exit-strategy ablation replay uses the actual ATR rather than the
     // (target-entry)/1.5 proxy that was causing all variants to collapse to
@@ -1031,9 +1033,8 @@ export class VTSService extends EventEmitter {
       rungTargetHistory: tradeData.rungTargetHistory ?? null,
       // B67.3 (2026-04-29): per-underlying-cap A/B cohort hash — DATA ONLY since 2026-09-30 (B-SIZING-DEC-RESTORE 2e retired the split; nothing branches on it)
       pairIdHash: tradeData.pairIdHash ?? null,
-      // B67.2.1 (2026-04-29): regime confidence + macro modifier + phase
+      // B67.2.1 (2026-04-29): regime confidence + phase
       regimeConfidenceRaw: tradeData.regimeConfidenceRaw ?? null,
-      macroModifierValue: tradeData.macroModifierValue ?? null,
       phase: tradeData.phase ?? null,
       phaseAgeSeconds: tradeData.phaseAgeSeconds ?? null,
       strategyPhaseWeight: tradeData.strategyPhaseWeight ?? null,

@@ -58,7 +58,6 @@ describe('[B79.0n.MCE] ablation-path helpers require assetClass', () => {
         FLAT_OHLC,
         0,   // dbsScore
         0,   // dbsSlope
-        1.0, // macroModifier
         DEFAULT_REGIME_CONFIG,
         REGIMES.TREND_FRIENDLY_STABLE, // realRegimeLabel
         0.6, // realConfidence
@@ -73,7 +72,6 @@ describe('[B79.0n.MCE] ablation-path helpers require assetClass', () => {
         FLAT_OHLC,
         0,
         0,
-        1.0,
         DEFAULT_REGIME_CONFIG,
         REGIMES.TREND_FRIENDLY_STABLE,
         0.6,

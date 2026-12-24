@@ -1306,7 +1306,6 @@ export async function evaluateXstockPairForVTS(
           globalFriction: getGlobalFriction(ASSET_CLASS) ?? undefined,
           globalDirectionalBias: getLastGlobalDBSCategory(ASSET_CLASS),
           globalDirectionalBiasScore: getLastGlobalDBSScore(ASSET_CLASS) ?? undefined,
-          macroModifierValue: getMarketContextEngine().getCurrentMacroContext()?.modifier.value,
           regimeConfidenceModulated: mceContext.regime.confidence,
           regimeConfidenceRaw: mceContext.regime.confidence,
           phase: mceContext.regime.phase,
@@ -1379,7 +1378,6 @@ export async function evaluateXstockPairForVTS(
               globalDirectionalBiasScore: null,
               // Phase
               regimeConfidenceRaw: xOpenTrade.regimeConfidenceRaw ?? null,
-              macroModifierValue: xOpenTrade.macroModifierValue ?? null,
               phase: xOpenTrade.phase ?? null,
               phaseAgeSeconds: xOpenTrade.phaseAgeSeconds ?? null,
               strategyPhaseWeight: null, // no phase-preference modulation on xStock
@@ -1387,8 +1385,8 @@ export async function evaluateXstockPairForVTS(
               pairIdHash: null, // crypto-only cohort hash (B67.3; data only, A/B retired 2026-09-30)
               atrAtOpen: xOpenTrade.atrAtOpen ?? null,
               // P19-B5b #94: decision-time equity-macro snapshot (VIX/DXY z + raw +
-              // freshness). Distinct from `macroModifierValue` above (the AMR modifier
-              // scalar) — this is the backdrop Phase-25 25-7 trains on.
+              // freshness). Distinct from B67.1's retired crypto macro modifier scalar
+              // (B-NEWS-ALTDATA-LAYER P9) — this is the backdrop Phase-25 25-7 trains on.
               macro: buildMacroSnapshot(),
             },
             modulators: {

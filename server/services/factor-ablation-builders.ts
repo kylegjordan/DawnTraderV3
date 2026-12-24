@@ -31,8 +31,6 @@
  */
 
 import type { FactorAlternate } from './factor-ablation-emitter.js';
-import type { MacroModifierResult, MacroModifierConfig } from '../core/metrics/macro-modifier.js';
-import { buildB67_1Alternates } from '../core/metrics/macro-modifier.js';
 import { buildB67_2Alternate, type RegimePhase } from '../core/metrics/regime-phase.js';
 import { buildB67_4Alternate } from '../core/metrics/outcome-feedback-store.js';
 import type { OutcomeFeedbackEntry } from '../core/metrics/outcome-feedback-store.js';
@@ -53,15 +51,6 @@ import type { AssetClass } from '../../shared/asset-classes.js';
  * the chain completes and passed to the dispatcher).
  */
 export type FactorAlternateInput =
-  | {
-      kind: 'b67_1';
-      modifier: MacroModifierResult;
-      admissionPossible: boolean;
-      config: MacroModifierConfig;
-      // B79.0n.CONFIDENCE-CHAIN: REQUIRED — threaded into buildB67_1Alternates
-      // for per-class metadata stamping.
-      assetClass: AssetClass;
-    }
   | {
       kind: 'b67_2';
       phase: RegimePhase;
@@ -122,7 +111,6 @@ export type FactorAlternateInput =
       ohlcData: OHLCData[];
       dbsScore: number;
       dbsSlope: number;
-      macroModifier: number;
       regimeConfig: RegimeConfig;
       // B79.0n.MCE: REQUIRED — the pair's asset class. `buildB68_5Alternate`
       // re-runs `calculatePairRegime`, which now requires an explicit asset
@@ -131,25 +119,16 @@ export type FactorAlternateInput =
     };
 
 /**
- * Build the FactorAlternate (or array thereof, for B67.1's 3-tuple) for one
- * stashed input record, given the chain-final reference confidence + regime
- * label.
+ * Build the FactorAlternate for one stashed input record, given the chain-final
+ * reference confidence + regime label. (B67.1's 3-alternate expansion — the only
+ * array-returning builder — retired with the macro multiplier, B-NEWS-ALTDATA-LAYER P9-4.)
  */
 function buildOneAlternate(
   input: FactorAlternateInput,
   realConfidenceFinal: number,
   realRegimeLabel: string,
-): FactorAlternate | FactorAlternate[] {
+): FactorAlternate {
   switch (input.kind) {
-    case 'b67_1':
-      return buildB67_1Alternates(
-        realConfidenceFinal,
-        input.modifier,
-        realRegimeLabel,
-        input.admissionPossible,
-        input.config,
-        input.assetClass,
-      );
     case 'b67_2':
       return buildB67_2Alternate(
         realConfidenceFinal,
@@ -206,7 +185,6 @@ function buildOneAlternate(
         input.ohlcData,
         input.dbsScore,
         input.dbsSlope,
-        input.macroModifier,
         input.regimeConfig,
         realRegimeLabel,
         realConfidenceFinal,
@@ -221,24 +199,17 @@ function buildOneAlternate(
 }
 
 /**
- * Dispatch every stashed factor input to its build helper and flatten the
+ * Dispatch every stashed factor input to its build helper and collect the
  * result. Pass this output array directly to `emitAblationRecord`.
  *
  * Audit invariant: the orchestrator's number of `inputs.push(...)` call sites
  * traversed should equal `inputs.length` at this call site, and the returned
- * array length equals `inputs.length` for divide-out factors plus 2 extra for
- * `b67_1` (which expands to 3 alternates).
+ * array length equals `inputs.length` (one alternate per input).
  */
 export function buildAllAlternates(
   inputs: FactorAlternateInput[],
   realConfidenceFinal: number,
   realRegimeLabel: string,
 ): FactorAlternate[] {
-  const out: FactorAlternate[] = [];
-  for (const input of inputs) {
-    const built = buildOneAlternate(input, realConfidenceFinal, realRegimeLabel);
-    if (Array.isArray(built)) out.push(...built);
-    else out.push(built);
-  }
-  return out;
+  return inputs.map((input) => buildOneAlternate(input, realConfidenceFinal, realRegimeLabel));
 }

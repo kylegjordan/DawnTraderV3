@@ -17,8 +17,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { computeMacroModifier, buildB67_1Alternates } from '../../core/metrics/macro-modifier';
-import type { MacroModifierConfig, MacroSnapshot, MacroBaseline, MacroModifierResult } from '../../core/metrics/macro-modifier';
+// (B67.1's computeMacroModifier + buildB67_1Alternates type-locks retired with the
+// macro multiplier, B-NEWS-ALTDATA-LAYER P9-4/P9-5.)
 import { applyPhasePreference, buildB67_2Alternate } from '../../core/metrics/regime-phase';
 import { computeOutcomeFeedbackFactor, buildB67_4Alternate, outcomeFeedbackStore } from '../../core/metrics/outcome-feedback-store';
 import { buildB68_1Alternate, type MultiTfAgreementResult, type MultiTfAgreementConfig } from '../../core/metrics/multi-tf-agreement';
@@ -26,39 +26,7 @@ import { computeVolumeRegime, buildB68_2Alternate, type VolumeRegimeConfig } fro
 import { computePairCorrelation, buildB68_3Alternate, type PairCorrelationConfig } from '../../core/metrics/pair-correlation';
 import { computeFreshnessFactor, buildB68_4Alternate } from '../../core/metrics/regime-age-factor';
 
-const macroCfg: MacroModifierConfig = {
-  enabled: true,
-  btcDominanceWeight: 0.4, fundingWeight: 0.35, mcapMomentumWeight: 0.25,
-  modifierMin: 0.85, modifierMax: 1.05, staleSeconds: 300, zScoreMinSampleCount: 48,
-  assetClassNoOpActive: false,
-};
-const macroSnap: MacroSnapshot = { utcIso: 'now', ageSeconds: 5, btcDominance: 53, fundingRate: 0.00005, mcapMomentum: 0, partialFeed: false };
-const macroBaseline: MacroBaseline = {
-  btcDominanceSampleCount: 100, btcDominanceMean: 53, btcDominanceStdDev: 1,
-  fundingSampleCount: 100, fundingMean: 0.00005, fundingStdDev: 0.00002,
-  mcapMomentumSampleCount: 100, mcapMomentumMean: 0, mcapMomentumStdDev: 0.005,
-};
-const macroResult: MacroModifierResult = {
-  value: 1.0, btcDomZ: 0, fundingZ: 0, mcapZ: 0,
-  fallbackActive: false, staleDataFlag: false, assetClassNoOpActive: false,
-};
-
 describe('B79.0n.CONFIDENCE-CHAIN type-lock — REQUIRED-assetClass on modulator surface', () => {
-  it('computeMacroModifier rejects call without assetClass', () => {
-    // @ts-expect-error — assetClass is REQUIRED (B79.0n.CONFIDENCE-CHAIN)
-    const _bad = () => computeMacroModifier(macroSnap, macroBaseline, macroCfg);
-    // Happy path with assetClass compiles + runs cleanly.
-    const ok = computeMacroModifier(macroSnap, macroBaseline, macroCfg, 'crypto_spot');
-    expect(ok).toBeDefined();
-  });
-
-  it('buildB67_1Alternates rejects call without assetClass', () => {
-    // @ts-expect-error — assetClass is REQUIRED
-    const _bad = () => buildB67_1Alternates(0.5, macroResult, 'TFS', true, macroCfg);
-    const ok = buildB67_1Alternates(0.5, macroResult, 'TFS', true, macroCfg, 'crypto_spot');
-    expect(ok.length).toBe(3);
-  });
-
   it('applyPhasePreference rejects call without assetClass', () => {
     const weights = { 'breakout_PRIME': 1.05 };
     // @ts-expect-error — assetClass is REQUIRED

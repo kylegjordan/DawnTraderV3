@@ -302,7 +302,7 @@ import { classifyOpenOutcome, type PromotionVerdict } from './promotion-outcome-
 // B67.3 follow-up: re-export the cohort-hash function under a clearer name for use
 // at trade-open. Same FNV-1a hash the admission gate uses — keeping a single source.
 import { assignCohortHash as assignCohortHashForPersistence } from './per-underlying-cap';
-// B67.2.1: read regime confidence + macro modifier + phase from MCE at trade-open
+// B67.2.1: read regime confidence + phase from MCE at trade-open
 import { getMarketContextEngine } from './market-context-engine';
 // B-XSTOCK-ATR-RECORD (KD-165): the one helper that turns an ATR into the open stamp and the exit record.
 import { atrAtOpenStamp, buildAtrAtExitRecord } from './atr-record';
@@ -8605,7 +8605,7 @@ export class ActiveExecutionEngine {
       // — same hash function the gate uses, computed inline here at trade-open.
       const pairIdHash = assignCohortHashForPersistence(signal.symbol);
 
-      // B67.2.1: capture regime classifier confidence + macro modifier + phase
+      // B67.2.1: capture regime classifier confidence + phase
       // at trade-open per Kyle directive 2026-04-29 (master plan §0.11.D). Read
       // from MCE's cached snapshot for this symbol; values may be undefined if
       // MCE cache is cold for this pair (rare).
@@ -8615,18 +8615,15 @@ export class ActiveExecutionEngine {
       // (null context) — enrichment-only, never skip the trade for it.
       const _b67Class = asValidAssetClass(signal.metadata?.assetClass);
       const _b67_2_1_ctx = (_b67Class && _b67_2_1_mce) ? (_b67_2_1_mce.getCachedContext(signal.symbol, _b67Class) ?? null) : null;
-      const _b67_2_1_macro = _b67_2_1_mce?.getCurrentMacroContext() ?? null;
       const _b67_2_1_phaseWeights = _b67_2_1_mce?.getCurrentPhaseWeights() ?? null;
       const _b67_2_1_phase = _b67_2_1_ctx?.regime.phase ?? null;
       const _b67_2_1_phaseWeight = (_b67_2_1_phase && _b67_2_1_phaseWeights)
         ? _b67_2_1_phaseWeights[`${signal.strategy}_${_b67_2_1_phase}`] ?? null
         : null;
       const _b67_2_1_modulatedConf = _b67_2_1_ctx?.regime.confidence ?? null;
-      const _b67_2_1_modifierValue = _b67_2_1_macro?.modifier.value ?? null;
-      // confidence_raw = modulated / modifier_value (reverse-derived; same approach as ablation row)
-      const _b67_2_1_rawConf = (_b67_2_1_modulatedConf !== null && _b67_2_1_modifierValue !== null && _b67_2_1_modifierValue > 0)
-        ? _b67_2_1_modulatedConf / _b67_2_1_modifierValue
-        : _b67_2_1_modulatedConf;
+      // B-NEWS-ALTDATA-LAYER P9-3: with B67.1's multiply retired the classifier
+      // output IS the raw confidence — no back-derivation by division.
+      const _b67_2_1_rawConf = _b67_2_1_modulatedConf;
 
       // P19-B4a (C4) + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): authoritative position class = the signal stamp only.
       // Computed BEFORE any DB write so a stamp-less signal is refused rather than opening a position with a guessed class.
@@ -8747,9 +8744,8 @@ export class ActiveExecutionEngine {
         // B67.3: cohort hash (0 = was capped treatment / 1 = was uncapped control) — data only since 2026-09-30, when
         // B-SIZING-DEC-RESTORE 2e retired the A/B split; nothing branches on it
         pairIdHash,
-        // B67.2.1: regime classifier confidence + macro modifier + phase
+        // B67.2.1: regime classifier confidence + phase
         regimeConfidenceRaw: _b67_2_1_rawConf,
-        macroModifierValue: _b67_2_1_modifierValue,
         phase: _b67_2_1_phase,
         phaseAgeSeconds: _b67_2_1_ctx?.regime.phaseAgeSeconds ?? null,
         strategyPhaseWeight: _b67_2_1_phaseWeight,
@@ -8902,7 +8898,6 @@ export class ActiveExecutionEngine {
           // in metadata (no migration); the open adapter reads them back via metaNum/metaStr.
           // Honest-absent: the vars are null when the MCE context was unavailable at open.
           regimeConfidenceRaw: _b67_2_1_rawConf,
-          macroModifierValue: _b67_2_1_modifierValue,
           phase: _b67_2_1_phase,
           phaseAgeSeconds: _b67_2_1_ctx?.regime.phaseAgeSeconds ?? null,
           strategyPhaseWeight: _b67_2_1_phaseWeight,
@@ -9319,8 +9314,11 @@ export class ActiveExecutionEngine {
       // confidence axis (14%-vs-83% regime inversion; §4 probe rho<0) drive strategy mode →
       // positionSizeMultiplier 0.25–1.0× (+ stop/target scaling) — up to 4× bigger positions
       // on WORSE trades, and a paper-DATA-INTEGRITY hazard (distorted sizing pollutes the
-      // calibration source). regimeConfidence (a REGIME metric, when present) still rides;
-      // absent → the neutral 0.5 default, same as the other two stability inputs. The hybrid
+      // calibration source). B-NEWS-ALTDATA-LAYER Step 2 (Langston, Finding A withdrawn):
+      // none of the three inputs below is written on any signal path, so this call is
+      // always computeGlobalStability(0.5, 0, 0.5) — the "regimeConfidence when present"
+      // leg this comment used to promise has no writer. The live regime confidence is
+      // recorded on the trade as regimeConfidenceRaw / regimeConfidenceModulated. The hybrid
       // sub-path propagation (hybridScore→confidence, signal-orchestrator.ts:2299) is severed
       // by the same cut. AMR-active continues to REPLACE this mode per class (unchanged).
       const stabilityResult = computeGlobalStability(

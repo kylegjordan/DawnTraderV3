@@ -10,10 +10,9 @@
  *   → `resetNullReason` → `callStrategyDetect(…, 'xstock_spot', 'tag')` → `getNullReason`.
  *
  * Two pieces of MCE state need setting up offline, both by the engine's own code:
- *  - the config groups and the macro context, through the MCE's own first refresh (`refreshAllConfigs`, private, reached
- *    as the retired harness reached it). Its macro snapshot is the in-process feed's empty state, so the crypto macro
- *    modifier falls back; the xStock modifier is the `mce_config.macro_modifier` constant, which the snapshot seeds. A
- *    first refresh that fails is swallowed by the engine and retried on a timer, so `prepareEngine` refuses unless the
+ *  - the config groups, through the MCE's own first refresh (`refreshAllConfigs`, private, reached as the retired
+ *    harness reached it). (The macro context and the `mce_config.macro_modifier` constant went with B67.1's multiplier,
+ *    B-NEWS-ALTDATA-LAYER P9-8.) A first refresh that fails is swallowed by the engine and retried on a timer, so `prepareEngine` refuses unless the
  *    engine reports the first refresh done.
  *  - the scan the context build archives: `archivePairScan` is replaced (by the suite's `vi.mock`) with a capture, and
  *    `takeScan` waits one macrotask for the engine's `setImmediate` to deliver it.
@@ -63,7 +62,8 @@ export async function prepareEngine(): Promise<void> {
   if (typeof mce.refreshAllConfigs !== 'function') throw new Error('the MCE has no refreshAllConfigs: the replay wiring is stale');
   await mce.refreshAllConfigs();
   if (mce.firstRefreshPending !== false) throw new Error('the MCE first refresh did not complete against the snapshot (see the log line above)');
-  if (mce.macroCachedContext == null) throw new Error('the MCE macro context is still empty after its first refresh');
+  // (B-NEWS-ALTDATA-LAYER P9-8: the macro-context readiness check is removed with B67.1's multiplier — the MCE no longer
+  // holds a macro context. Row 107's owner, NEW Claude, was told.)
 }
 
 /** Captured `archivePairScan` inputs, filled by the suite's mock of `pair-scan-archiver`. */

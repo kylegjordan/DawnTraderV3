@@ -135,7 +135,6 @@ export function buildB68_5Alternate(
   ohlcData: OHLCData[],
   dbsScore: number,
   dbsSlope: number,
-  macroModifier: number,
   regimeConfig: RegimeConfig,
   realRegimeLabel: string,
   realConfidence: number,
@@ -158,7 +157,6 @@ export function buildB68_5Alternate(
     ohlcData,
     dbsScore,
     dbsSlope,
-    macroModifier,
     ungatedConfig,
     assetClass, // B79.0n.MCE: pair's asset class threaded into the counterfactual re-classification.
   );

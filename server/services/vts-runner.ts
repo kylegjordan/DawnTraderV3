@@ -925,16 +925,17 @@ interface OpenVirtualTrade {
   // uncapped control). ⛔ The A/B was retired 2026-09-30 (B-SIZING-DEC-RESTORE 2e): the cap now covers every coin and
   // nothing branches on this value. It is still persisted on close — KEEP-AS-DATA, read by the CSV export only.
   pairIdHash?: number;
-  // B67.2.1 (2026-04-29): regime classifier confidence + macro modifier +
-  // phase persisted at trade-open per Kyle directive (master plan §0.11.D).
-  // Available throughout the trade lifecycle for UI rendering, CSV export,
-  // and serialized to JSONL on close for B70 archive ingestion.
+  // B67.2.1 (2026-04-29): regime classifier confidence + phase persisted at
+  // trade-open per Kyle directive (master plan §0.11.D). Available throughout
+  // the trade lifecycle for UI rendering, CSV export, and serialized to JSONL
+  // on close for B70 archive ingestion. (B67.1's macro modifier value retired,
+  // B-NEWS-ALTDATA-LAYER P9-3; the history column stays, written by nothing.)
   regimeConfidenceRaw?: number;
-  macroModifierValue?: number;
   phase?: 'EARLY' | 'PRIME' | 'LATE';
   phaseAgeSeconds?: number;
   strategyPhaseWeight?: number;
-  regimeConfidenceModulated?: number;
+  // null = the confidence chain was REFUSED (regime config missing, P9-6), never a stand-in number.
+  regimeConfidenceModulated?: number | null;
   // B-EPOCH-PARITY-FENCE (row 99) P6.4: the calibration epoch and the source whose epoch it is, set from the
   // stamp insertOpenTrade returns (never computed here) and carried through a restart by the rehydrate read.
   // Optional only because an in-memory trade exists for the instant before its insert resolves; write-once.
@@ -2697,17 +2698,12 @@ async function generatePhase10Signal(
     rungTargetHistory: [],
     // B67.3 (2026-04-29): per-underlying-cap A/B cohort hash — DATA ONLY since 2026-09-30 (B-SIZING-DEC-RESTORE 2e retired the split; nothing branches on it).
     pairIdHash: assignCohortHash(symbol),
-    // B67.2.1 (2026-04-29): capture regime classifier confidence + macro
-    // modifier + phase at trade-open. Read from MCE cached context +
-    // macro context + phase weights. Phase weight looked up from the
-    // 54-cell blob via (strategy, phase) key.
+    // B67.2.1 (2026-04-29): capture regime classifier confidence + phase at
+    // trade-open. Phase weight looked up from the 54-cell blob via (strategy,
+    // phase) key. B-NEWS-ALTDATA-LAYER P9-3: with B67.1's multiply retired the
+    // classifier output IS the raw confidence — no back-derivation by division.
     regimeConfidenceModulated: mceContext.regime.confidence,
-    macroModifierValue: getMarketContextEngine().getCurrentMacroContext()?.modifier.value,
-    regimeConfidenceRaw: (() => {
-      const mod = getMarketContextEngine().getCurrentMacroContext()?.modifier.value;
-      const conf = mceContext.regime.confidence;
-      return mod && mod > 0 ? conf / mod : conf;
-    })(),
+    regimeConfidenceRaw: mceContext.regime.confidence,
     phase: mceContext.regime.phase,
     phaseAgeSeconds: mceContext.regime.phaseAgeSeconds,
     strategyPhaseWeight: (() => {
@@ -2874,28 +2870,14 @@ async function generatePhase10Signal(
   // B76 (2026-05-06): two-pass stash-then-build (matches signal-orchestrator).
   const _alternateInputs: FactorAlternateInput[] = [];
   let _modulatedConfChain = predictiveConfidence ?? 0.5;
+  // B-NEWS-ALTDATA-LAYER P9-6: a missing regime config REFUSES the chain value (no 0.4 stand-in).
+  let _chainRefused: 'regime_config_missing' | null = null;
   {
     const _mce = getMarketContextEngine();
-    const _macro = _mce.getCurrentMacroContext();
-    // B79.0n.CONFIDENCE-CHAIN: per-class accessor with global fallback for back-compat.
-    const _macroConfig = _mce.getMacroConfigForClass(_assetClass) ?? _mce.getCurrentMacroConfig();
     const _phaseWeights = _mce.getPhaseWeightsForClass(_assetClass) ?? _mce.getCurrentPhaseWeights();
     // B79.0n.MCE: append required assetClass — the cache is keyed by (symbol, assetClass).
     // Reuse the captured _assetClass instead of re-resolving (B79.0n.PATTERN-DETECT Step 9 capture-and-reuse).
     const _ctx = _mce.getCachedContext(symbol, _assetClass);
-
-    // B67.1 macro modifier — stash for chain-final dispatch
-    if (_macro === null || _macroConfig === null) {
-      console.warn('[B67.1][vts-runner] macro context/config null at ablation hook — cold-start race');
-    } else {
-      _alternateInputs.push({
-        kind: 'b67_1',
-        modifier: _macro.modifier,
-        admissionPossible: true,
-        config: _macroConfig,
-        assetClass: _assetClass,
-      });
-    }
 
     // B67.2 phase preference alternate
     const _outcomeFeedbackConfig = _mce.getCurrentOutcomeFeedbackConfig();
@@ -3093,14 +3075,12 @@ async function generatePhase10Signal(
       const ohlc = ohlcData;
       const dbsScore = _ctx.directionalBias?.score ?? 0;
       const dbsSlope = (_ctx.directionalBias as any)?.slope ?? 0;
-      const macroValue = _macro?.modifier.value ?? 1.0;
       if (ohlc && Array.isArray(ohlc) && ohlc.length >= 30) {
         _alternateInputs.push({
           kind: 'b68_5',
           ohlcData: ohlc,
           dbsScore,
           dbsSlope,
-          macroModifier: macroValue,
           regimeConfig: _fullRegimeConfig,
           // B79.0n.MCE: resolve the pair's asset class for the b68_5
           // label-counterfactual re-classification.
@@ -3119,58 +3099,67 @@ async function generatePhase10Signal(
 
     // ── Final clamp on modulated chain confidence ─────────────────────
     // B67.5-prep (2026-05-03): floor sourced from module_constant via
-    // _fullRegimeConfig.b67_5PostCompositionFloor (default 0.45). Falls back
-    // to 0.4 only if regime config not yet loaded — same cold-start race
-    // as other config consumers. Note: constant name carries B67.5 prefix
-    // for historical reasons; the consumer (this clamp) has been live since
-    // B70.3 / B72-family.
-    const _floor = _fullRegimeConfig?.b67_5PostCompositionFloor ?? 0.4;
-    _modulatedConfChain = Math.max(_floor, Math.min(1.0, _modulatedConfChain));
+    // _fullRegimeConfig.b67_5PostCompositionFloor. Note: constant name carries
+    // B67.5 prefix for historical reasons; the consumer (this clamp) has been
+    // live since B70.3 / B72-family.
+    // B-NEWS-ALTDATA-LAYER P9-6: no hard-coded 0.4 when the regime config is
+    // absent — the chain value is REFUSED (null + chain_refused + one warn).
+    // Record-only: no VTS decision reads this chain (pre-audit B3).
+    if (_fullRegimeConfig === null) {
+      _chainRefused = 'regime_config_missing';
+      console.warn(`[B67.5][CHAIN_REFUSED] symbol=${symbol} reason=${_chainRefused} source=vts-runner`);
+    } else {
+      _modulatedConfChain = Math.max(_fullRegimeConfig.b67_5PostCompositionFloor, Math.min(1.0, _modulatedConfChain));
+    }
     // Update the persisted regimeConfidenceModulated on the open trade so the
-    // closed-trade record carries the full chain (raw × macro × phase ×
-    // freshness × outcome) per pre-audit §B.3 step 5.
+    // closed-trade record carries the full chain (raw × phase × freshness ×
+    // outcome) per pre-audit §B.3 step 5 — or null when the chain was refused.
     const _openTrade = openVirtualTrades.get(tradeId);
     if (_openTrade) {
-      _openTrade.regimeConfidenceModulated = _modulatedConfChain;
+      _openTrade.regimeConfidenceModulated = _chainRefused === null ? _modulatedConfChain : null;
     }
   }
 
   // ── B76 PASS 2: dispatch stashed inputs with chain-final reference ──
-  const _chainFinalConfidence = _modulatedConfChain;
-  const _regimeLabelForEmit = regime ?? 'UNKNOWN';
-  const _b67_1_alternates = buildAllAlternates(
-    _alternateInputs,
-    _chainFinalConfidence,
-    _regimeLabelForEmit,
-  );
+  // A refused chain (P9-6) has no chain-final reference to divide alternates
+  // by, so the ablation record is not emitted for it (the warn above counts it).
+  if (_chainRefused === null) {
+    const _chainFinalConfidence = _modulatedConfChain;
+    const _regimeLabelForEmit = regime ?? 'UNKNOWN';
+    const _b67_1_alternates = buildAllAlternates(
+      _alternateInputs,
+      _chainFinalConfidence,
+      _regimeLabelForEmit,
+    );
 
-  // BATCH_82 (2026-05-14): resolve assetClass for the ablation record. REQUIRED
-  // parameter — no default, no silent fallback. Compile fails if missed.
-  // P19-B4a (C4 / #230): PERSISTED learning sample — reuse the captured _assetClass
-  // (non-null past the :981 function-entry skip) so the ablation row carries the TRUE
-  // class, never a crypto_spot mislabel-by-construction (Langston's #230 hard-skip call).
-  const _assetClassForAblation = _assetClass; // P19-B3a #139 / P19-B4a (C4)
-  emitAblationRecord(
-    { kind: 'vts_trade', vtsTradeId: tradeId },
-    symbol,
-    {
-      regimeLabel: _regimeLabelForEmit,
-      // B76: chain-final, NOT raw classifier value. Raw preserved in metadata.
-      confidence: _chainFinalConfidence,
-      admissionPossible: true,
-      metadata: {
-        // #558 A3: finalScore dropped from the ablation-replay metadata (retired score; the local
-        // const is removed with the computeFinalScore call). The ablation record's own inputs stay.
-        regimeWeight, // pre-B67.5; replaced by regimeConfidence after Consumer #1 ships
-        sourcePool,
-        // B76: preserve raw classifier output for any downstream that wants raw semantics
-        predictiveConfidenceRaw: predictiveConfidence ?? 0.5,
+    // BATCH_82 (2026-05-14): resolve assetClass for the ablation record. REQUIRED
+    // parameter — no default, no silent fallback. Compile fails if missed.
+    // P19-B4a (C4 / #230): PERSISTED learning sample — reuse the captured _assetClass
+    // (non-null past the :981 function-entry skip) so the ablation row carries the TRUE
+    // class, never a crypto_spot mislabel-by-construction (Langston's #230 hard-skip call).
+    const _assetClassForAblation = _assetClass; // P19-B3a #139 / P19-B4a (C4)
+    emitAblationRecord(
+      { kind: 'vts_trade', vtsTradeId: tradeId },
+      symbol,
+      {
+        regimeLabel: _regimeLabelForEmit,
+        // B76: chain-final, NOT raw classifier value. Raw preserved in metadata.
+        confidence: _chainFinalConfidence,
+        admissionPossible: true,
+        metadata: {
+          // #558 A3: finalScore dropped from the ablation-replay metadata (retired score; the local
+          // const is removed with the computeFinalScore call). The ablation record's own inputs stay.
+          regimeWeight, // pre-B67.5; replaced by regimeConfidence after Consumer #1 ships
+          sourcePool,
+          // B76: preserve raw classifier output for any downstream that wants raw semantics
+          predictiveConfidenceRaw: predictiveConfidence ?? 0.5,
+        },
       },
-    },
-    _b67_1_alternates,
-    _assetClassForAblation, // BATCH_82
-    strategy, // B67.0.1 (2026-04-30): natural-key join in replay-ablation per Langston #864
-  );
+      _b67_1_alternates,
+      _assetClassForAblation, // BATCH_82
+      strategy, // B67.0.1 (2026-04-30): natural-key join in replay-ablation per Langston #864
+    );
+  }
 
   // B70 Step 3.6: signal-eval archive — admitted row alongside ablation emit.
   // Fire-and-forget, try/catch wrapped — must never block the VTS cycle.
@@ -3181,8 +3170,10 @@ async function generatePhase10Signal(
     const { archiveSignalEval, buildBarProvenance } = await import('./data-archive/signal-eval-archiver.js');
     const { safeResolveAssetClass } = await import('../../shared/asset-classes.js'); // P19-B3a #139: safe variant (alarms + crypto_spot fallback at use site)
     const persistedTrade = openVirtualTrades.get(tradeId);
-    const chainModulatedConfidence =
-      persistedTrade?.regimeConfidenceModulated ?? predictiveConfidence ?? undefined;
+    // B-NEWS-ALTDATA-LAYER P9-6 (r2 C-2): the chain-modulated field is the chain
+    // value or null — never predictiveConfidence, which is a different axis.
+    const chainModulatedConfidence: number | null =
+      _chainRefused === null ? (persistedTrade?.regimeConfidenceModulated ?? null) : null;
     archiveSignalEval({
       mode: 'vts', // ITEM-4 step 2 (D1): carried entry-stamp
       symbol,
@@ -3253,7 +3244,6 @@ async function generatePhase10Signal(
         globalDirectionalBiasScore: tradeRecord.globalDirectionalBiasScore,
         // Phase
         regimeConfidenceRaw: persistedTrade?.regimeConfidenceRaw ?? null,
-        macroModifierValue: persistedTrade?.macroModifierValue ?? null,
         phase: persistedTrade?.phase ?? null,
         phaseAgeSeconds: persistedTrade?.phaseAgeSeconds ?? null,
         strategyPhaseWeight: persistedTrade?.strategyPhaseWeight ?? null,
@@ -3264,6 +3254,7 @@ async function generatePhase10Signal(
       modulators: {
         chain_modulated_confidence: chainModulatedConfidence,
         regimeConfidenceModulated: persistedTrade?.regimeConfidenceModulated ?? null,
+        ...(_chainRefused !== null ? { chain_refused: _chainRefused } : {}),
       },
       gateDecision: {
         gate: 'admitted',
@@ -3515,7 +3506,6 @@ async function archiveVtsExit(
         regimeWeight: trade.regimeWeight,
         regimeConfidenceRaw: trade.regimeConfidenceRaw,
         regimeConfidenceModulated: trade.regimeConfidenceModulated,
-        macroModifierValue: trade.macroModifierValue,
         phase: trade.phase,
         phaseAgeSeconds: trade.phaseAgeSeconds,
         strategyPhaseWeight: trade.strategyPhaseWeight,
@@ -4619,9 +4609,8 @@ async function resolveOpenVirtualTrades(): Promise<{
         filterTier: trade.filterTier,
         // B67.3 (2026-04-29): per-underlying-cap A/B cohort hash — DATA ONLY since 2026-09-30 (B-SIZING-DEC-RESTORE 2e retired the split; nothing branches on it)
         pairIdHash: trade.pairIdHash,
-        // B67.2.1 (2026-04-29): regime confidence + macro modifier + phase
+        // B67.2.1 (2026-04-29): regime confidence + phase
         regimeConfidenceRaw: trade.regimeConfidenceRaw,
-        macroModifierValue: trade.macroModifierValue,
         phase: trade.phase,
         phaseAgeSeconds: trade.phaseAgeSeconds,
         strategyPhaseWeight: trade.strategyPhaseWeight,
@@ -5204,9 +5193,8 @@ export interface RegisterOpenVtsTradeInput {
   pairDirectionalBiasScore?: number | null;
   globalDirectionalBias?: string;
   globalDirectionalBiasScore?: number | null;
-  macroModifierValue?: number;
   regimeConfidenceRaw?: number;
-  regimeConfidenceModulated?: number;
+  regimeConfidenceModulated?: number | null;
   phase?: 'EARLY' | 'PRIME' | 'LATE';
   phaseAgeSeconds?: number;
   strategyPhaseWeight?: number;
@@ -5402,7 +5390,6 @@ export async function registerOpenVtsTrade(input: RegisterOpenVtsTradeInput): Pr
     pairDirectionalBiasScore: input.pairDirectionalBiasScore ?? null,
     globalDirectionalBias: resolvedGlobalDirectionalBias,
     globalDirectionalBiasScore: resolvedGlobalDirectionalBiasScore,
-    macroModifierValue: input.macroModifierValue,
     regimeConfidenceRaw: input.regimeConfidenceRaw,
     regimeConfidenceModulated: input.regimeConfidenceModulated,
     phase: input.phase,
@@ -7073,11 +7060,10 @@ export async function getOpenVirtualTradesForML(): Promise<Array<{
       })(),
       // B67.3 (2026-04-29): per-underlying-cap A/B cohort hash — DATA ONLY since 2026-09-30 (B-SIZING-DEC-RESTORE 2e retired the split; nothing branches on it)
       pairIdHash: trade.pairIdHash ?? null,
-      // B67.2.1 (2026-04-29): regime confidence + macro modifier + phase persisted
+      // B67.2.1 (2026-04-29): regime confidence + phase persisted
       // at trade-open. Surfaced on the open-trades UI so daily monitoring can see
       // per-trade modulation values in real time.
       regimeConfidenceRaw: trade.regimeConfidenceRaw ?? null,
-      macroModifierValue: trade.macroModifierValue ?? null,
       phase: trade.phase ?? null,
       phaseAgeSeconds: trade.phaseAgeSeconds ?? null,
       strategyPhaseWeight: trade.strategyPhaseWeight ?? null,
