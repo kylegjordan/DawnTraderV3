@@ -115,7 +115,10 @@ def r6_in_branch(r6, exit_loc, cut_loc):
     if span is None:
         return 'warn'
     f, lo, hi = span
-    cites = LOC.findall(r6) + [exit_loc.rsplit(':', 1)[0] + m for m in re.findall(r'(?<![\w.])(:\d+)', r6)]
+    # the signal's own location only: a bracketed clause is an annotation (a census, a contract, a granularity) and
+    # citing the exit line inside one must not satisfy the position test (C5.4#1's census cites :926)
+    sig = re.sub(r'\[[^\]]*\]', ' ', r6)
+    cites = LOC.findall(sig) + [exit_loc.rsplit(':', 1)[0] + m for m in re.findall(r'(?<![\w.])(:\d+)', sig)]
     same, other = [], []
     for c in cites:
         cf, _ = source(c)
@@ -130,14 +133,22 @@ def r6_in_branch(r6, exit_loc, cut_loc):
         if cl < lo and any(cl <= n <= hi for n in same):
             return 'ok'
     _, src = source(exit_loc)
-    # a caller line that runs on the exit's returned value, after the exit (a value-carrying return): checkable
-    # only as 'after' - the caller calls the exit's function within the 15 lines before the cited line
+    # Langston 1585608070942425122: the span is a fast PASS, not the decider. The decider is discrimination: does the
+    # signal fire on this shape and no other the card enumerates. Three further routes, each stated in the R6:
+    # (a) [gated: <loc>] the line executes only under a condition entailing the shape, with (d) the entailment's
+    #     carrier [contract: <loc>] or the word HYPOTHESIS; (b) [unique: ...] a census of the signal's write sites and
+    #     its enclosing function's call sites; (c) [granularity: ...] per-event line or per-cycle aggregate, required
+    #     with (a) or (b).
+    if '[granularity:' in r6 and (
+            ('[gated:' in r6 and LOC_OR_COLON.search(r6.split('[gated:', 1)[1])
+             and ('HYPOTHESIS' in r6 or ('[contract:' in r6 and LOC_OR_COLON.search(r6.split('[contract:', 1)[1]))))
+            or '[unique:' in r6):
+        return 'routed'
+    # a caller line that runs on the exit's returned value (a value-carrying return): inside a caller branch whose
+    # condition tests that value (the 15-line radius it replaces had no semantic content - C7.9#1 / C5.4#1)
     xfn = enclosing_fn(src, hi)
-    def _calls(n):
-        return enclosing_fn(src, n) != xfn and any(
-            re.search(r'\b' + re.escape(xfn) + r'\s*\(', q) and not FNDEF.match(q) for q in src[max(0, n - 16):n - 1])
-    if xfn and any(_calls(n) for n in same if not lo <= n <= hi):
-        return 'after'
+    if xfn and any(caller_branch_tests(src, xfn, n) for n in same if not lo <= n <= hi):
+        return 'after' if 'assigned only at' in r6 else 'after-uncensused'
     if re.search(r'\bthrow\b', src[hi - 1]):
         return 'throw'
     body = '\n'.join(src[lo - 1:hi])
@@ -146,6 +157,56 @@ def r6_in_branch(r6, exit_loc, cut_loc):
         if name and re.search(r'\b' + re.escape(name) + r'\s*\(', body):
             return 'callee'
     return 'fail'
+
+
+LOC_OR_COLON = re.compile(r'(?:[\w./-]+\.\w+)?:\d+')
+ASSIGN = re.compile(r'^\s*(?:const|let|var)?\s*([A-Za-z_$][\w$]*)\s*=(?!=)\s*(.*)$')
+DESTR = re.compile(r'^\s*(?:const|let|var)?\s*\{([^}]*)\}\s*=(?!=)\s*(.*)$')
+IFOPEN = re.compile(r'\bif\s*\((.*)')
+
+
+def fn_start(src, n):
+    for j in range(min(n, len(src)) - 1, -1, -1):
+        m = FNDEF.match(src[j])
+        if m and m.group(1) not in NOTFN and (src[j].rstrip().endswith('{') or '):' in src[j] or src[j].rstrip().endswith('(')):
+            return j
+    return 0
+
+
+def caller_branch_tests(src, xfn, n):
+    """True when line n sits in a caller (not xfn) inside an if-branch whose condition tests a value carried from a
+    call to xfn earlier in the same caller function (the call's result, traced through plain and destructured
+    assignments)."""
+    if enclosing_fn(src, n) == xfn:
+        return False
+    st = fn_start(src, n)
+    call = next((j for j in range(st, n - 1) if re.search(r'\b' + re.escape(xfn) + r'\s*\(', src[j])
+                 and not FNDEF.match(src[j])), None)
+    if call is None:
+        return False
+    ind = len(src[n - 1]) - len(src[n - 1].lstrip())
+    opener = None
+    for j in range(n - 1, call, -1):
+        q = src[j]
+        if IFOPEN.search(q) and (j == n - 1 or len(q) - len(q.lstrip()) < ind):
+            opener = j
+            break
+    if opener is None:
+        return False
+    cond = IFOPEN.search(src[opener]).group(1)
+    if re.search(r'\b' + re.escape(xfn) + r'\s*\(', cond):
+        return True
+    taint = set()
+    for j in range(call, opener):
+        q = src[j]
+        m, d = ASSIGN.match(q), DESTR.match(q)
+        rhs = (d.group(2) if d else m.group(2) if m else '')
+        hit = j == call or any(re.search(r'\b' + re.escape(t) + r'\b', rhs) for t in taint)
+        if hit and d:
+            taint |= {x.split(':')[-1].strip() for x in d.group(1).split(',') if x.strip()}
+        elif hit and m:
+            taint.add(m.group(1))
+    return any(re.search(r'\b' + re.escape(t) + r'\b', cond) for t in taint)
 
 
 FNDEF = re.compile(r'^\s*(?:export\s+)?(?:(?:public|private|protected|static|async|readonly)\s+)*(?:function\s+)?'
@@ -280,11 +341,14 @@ def check(card, name, site=None):
                         ids = re.findall(r'→\s*(E\d+)', seg)
                         ex += [p for e, p, c, _ in exits if e in ids]
             verdicts = {r6_in_branch(r6, p, lm.group(0)) for p in ex} if ex else {'warn'}
-            if 'ok' not in verdicts and 'fail' in verdicts:
+            if 'ok' not in verdicts and ('routed' in verdicts or 'after' in verdicts):
+                pass
+            elif 'ok' not in verdicts and 'fail' in verdicts:
                 errs.append(f'{name} {r}: R6 {r6[:60]!r} cites no line inside the branch body of its exit '
                             f'{",".join(ex)} (condition 3)')
-            elif 'ok' not in verdicts and 'after' in verdicts:
-                WARN.append(f'{name} {r}: R6 cites a caller line after the exit (the returned value observed): {r6[:60]!r}')
+            elif 'ok' not in verdicts and 'after-uncensused' in verdicts:
+                WARN.append(f'{name} {r}: R6 cites a caller branch testing the returned value but states no census of '
+                            f'that value\'s assignment sites ("assigned only at"): {r6[:60]!r}')
             elif 'ok' not in verdicts and 'callee' in verdicts:
                 WARN.append(f'{name} {r}: R6 cites the body of a function the branch calls, not the call site: {r6[:60]!r}')
             elif 'ok' not in verdicts and 'throw' in verdicts:

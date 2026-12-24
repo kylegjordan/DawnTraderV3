@@ -86,3 +86,23 @@ A `not reached` read whose R6 names a signal must cite a line between the divert
 - **X3.7#3** E3, at signal-orchestrator.ts:1665 `return null`, P: target gate `invalid_atr`; R6 log :1658 + counter :1664.
 
 **Run:** `path_check --pin` gives 218 cards, 1,666 exits, **15 FAIL** (all in the ruling-asked list above). The bare run gives 0. `path_diff` reads 1,660 exits compared + 6 card-only. 2,296 differences: −1 because C2.7#1 E1 now agrees with its fill, and C6.7#1 E2 now differs (fill S, card P per K021). That is a fill change still to record in FILL_CHANGES.tsv.
+
+## Condition 3 replaced (Langston 1585608070942425122: R1-R3 PASS)
+
+The span ("between the diverting test and the exit token") is kept as a fast PASS. It stands in for the property that actually decides, and it is no longer the decider: does the cited signal fire on this shape and on no other shape the card enumerates? A line that fails the span can now pass in three ways, each stated in the R6 so the checker can see it:
+- **(a) `[gated: <loc>]`:** the line runs only under a condition that entails the shape. It must come with **(d)**: `[contract: <loc>]` citing where that entailment is carried, or the word HYPOTHESIS.
+- **(b) `[unique: …]`:** a census of the signal's own write sites and of the call sites of its enclosing function.
+- **(c) `[granularity: …]`:** a per-event line or a per-cycle aggregate. This is required with (a) or (b).
+
+**Caller-line rule.** A caller line that observes a returned value now passes when it sits inside a caller branch whose condition tests a value carried from the call; the 15-line window is dropped. The checker traces that value through plain and destructured assignments from the call. It also requires the R6 to state the census ("assigned only at"); without it the result is a WARN.
+⚠️ **Limit:** the trace follows the returned object, not the field. A branch that tests a *different* field of the same object also passes. For example, C5.4#1's `if (_acq.policyRejection)` at :1118 would pass, while the field this card needs is tested at :1139. The census clause names the field, so the field is checked by hand.
+
+**Instrument fix found while building this.** The position test now ignores bracketed annotations. C5.4#1's new census cites the exit line (:926), and that citation alone had satisfied the span test. Control: remove "assigned only at" from C5.4#1 and the result is WARN. Control: remove one `[granularity:` from C9.4#1 and the result is FAIL.
+
+**R6s rewritten:**
+- **C9.4#1 A23-A27, C9.4#2 A2-A6:** gated at :5455. The contract is tec-evaluator.ts:303, whose bare-false stale-mark branch is stated at aee:5450-5453 and fenced at runtime by `EVAL_PARTITION_BROKEN` (:4743-4749). Granularity: a per-cycle aggregate, read at :4728/:4743/:4746 and reset at :4771. It names no position.
+- **C2.12#1 A1-A3:** "recognized pattern, mapping-or-match unresolved" (:977 and :986 make the same call with the same arguments). Unique: the counter has two write sites, both in the resolver, and the resolver has one production caller, signal-orchestrator.ts:2664. Granularity: a cumulative per (pattern, regime, class) aggregate, logged once per cycle at :2761.
+- **C5.4#1 A2/A4:** the caller branch at :1139. The value is assigned only at :924, returned only at :926, and declared `number | null` at :741.
+- **C7.9#1 A1-A4:** the caller branch at :8055. `_gate` is assigned only at :8054.
+
+**Run:** `--pin` gives 218 cards, 1,666 exits, **0 FAIL** (was 15). The bare run gives 0. §13 disposition for R1: **5, no work**. Langston's citation (the runtime fence) dissolves it.
