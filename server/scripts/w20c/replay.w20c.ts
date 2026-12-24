@@ -21,7 +21,7 @@ vi.mock('../../services/data-archive/pair-scan-archiver.js', async () => {
   return { archivePairScan: (input: Record<string, unknown>) => { deps.capturedScans.push(input); } };
 });
 
-import { W20C_DB_TOUCHED, w20cBackgroundTouches, w20cDbTouchCount, w20cInRow, w20cRowTouchCount, w20cRowTouchTotal, w20cSetPhase } from './throwing-db';
+import { W20C_DB_TOUCHED, w20cBackgroundTouches, w20cDbTouchCount, w20cDescribeTouch, w20cInRow, w20cIsRegisteredEscape, w20cRowTouchCount, w20cRowTouchTotal, w20cSetPhase } from './throwing-db';
 import { _seedModuleCacheForTests, clearModuleConstantsCache } from '../../services/module-constants-service';
 import { parseCsv } from './dt-sql-client';
 import { assembleBars, explainMismatch, funnel, parseSampleRow, perturbationMoved, replayRow, SCALAR_TO_INDICATOR, type AssemblyDrop, type MismatchCause, type ReplayMode, type RowOutcome, type ScalarName } from './replay';
@@ -104,9 +104,8 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
 
   it('replays every sampled row in both modes and with each scalar perturbed', async () => {
     const dir = DIR as string;
-    // Every touch outside a row must be the one registered escaping shape (the trading-state-sync reconciliation
-    // interval). Prep is where P2 lives: a settings read the snapshot lacks would land here, outside any row.
-    const registered = (t: { stack: string[] }): boolean => t.stack.some((f) => f.includes('trading-state-sync'));
+    // Every touch outside a row must be the one registered escaping shape (`w20cIsRegisteredEscape`). Prep is where P2
+    // lives: a settings read the snapshot lacks would land here, outside any row.
     w20cSetPhase('extract-prep');
     const prepBackground = w20cBackgroundTouches().length;
     seedSnapshot(JSON.parse(fs.readFileSync(path.join(dir, 'snapshot.json'), 'utf8')));
@@ -130,8 +129,8 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
       mismatchCauses.set(row.archiveId, explainMismatch(a.settled, (ts) => seen?.get(ts), row.capturedAtMs));
     }
 
-    const prepUnregistered = w20cBackgroundTouches().slice(prepBackground).filter((t) => !registered(t));
-    expect(prepUnregistered.map((t) => `${t.what} @ ${t.site}`), 'a database touch during extract prep: a setting the snapshot lacks would be defaulted').toEqual([]);
+    const prepUnregistered = w20cBackgroundTouches().slice(prepBackground).filter((t) => !w20cIsRegisteredEscape(t));
+    expect(prepUnregistered.map(w20cDescribeTouch), 'a database touch during extract prep: a setting the snapshot lacks would be defaulted').toEqual([]);
 
     // From here: every background touch is the registered shape, and no touch is charged to a row after the row's own check.
     w20cSetPhase('extract-run');
@@ -163,15 +162,13 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
     // determinism control compares results.json byte for byte. Their sites are reported, never dropped.
     const sites = new Map<string, number>();
     for (const t of w20cBackgroundTouches()) {
-      // the frame that called into module-constants-service (or the site itself): which consumer asked for an unseeded read
-      const caller = t.stack.find((f) => !f.includes('module-constants-service') && !f.includes('node:internal') && !f.includes('drizzle')) ?? t.site;
-      const k = `${t.phase} | ${t.what} @ ${t.site}${caller !== t.site ? ` <- ${caller}` : ''}`;
+      const k = `${t.phase} | ${w20cDescribeTouch(t)}`;
       sites.set(k, (sites.get(k) ?? 0) + 1);
     }
     fs.writeFileSync(path.join(dir, 'background-touches.json'), JSON.stringify(Object.fromEntries([...sites].sort()), null, 2));
     const runBackground = w20cBackgroundTouches().slice(startBackground);
-    const unregistered = runBackground.filter((t) => !registered(t));
-    expect(unregistered.map((t) => `${t.what} @ ${t.site}`), 'a background touch during the run that is not the registered trading-state-sync interval').toEqual([]);
+    const unregistered = runBackground.filter((t) => !w20cIsRegisteredEscape(t));
+    expect(unregistered.map(w20cDescribeTouch), 'a background touch during the run that is not the registered trading-state-sync interval').toEqual([]);
     // Load-bearing: a promise a row left floating keeps the row's context, so a late touch is charged here.
     expect(w20cRowTouchTotal() - startRowTotal, 'touches charged to rows during the run').toBe(0);
     // A fence on edits to touched(), not a measurement: true by construction while it charges exactly one bucket.

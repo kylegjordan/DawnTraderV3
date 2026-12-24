@@ -27,6 +27,25 @@ let phase = 'unset';
 export interface W20cBackgroundTouch { what: string; site: string; phase: string; stack: string[] }
 const backgroundTouches: W20cBackgroundTouch[] = [];
 
+/**
+ * The ONE registered escaping shape (Langston on `02e8ef7cf`, point 2): the trading-state-sync reconciliation interval
+ * (`startReconciliationGuard`, a `setInterval` registered at import) reading the system context. Matched by its READ
+ * SHAPE, not by its file: the site is `getSystemContext` in `storage.ts`, a trading-state-sync frame is on the stack, and
+ * no module-constants frame is — so a swallowed SETTINGS read that merely carries a trading-state-sync frame (that file
+ * imports `countModuleRowsByAssetClass`, a `loadModule` reader) is not excused.
+ */
+export function w20cIsRegisteredEscape(t: Pick<W20cBackgroundTouch, 'site' | 'stack'>): boolean {
+  return /\bgetSystemContext \(/.test(t.site) && t.site.includes('storage.ts')
+    && t.stack.some((f) => f.includes('trading-state-sync'))
+    && !t.stack.some((f) => f.includes('module-constants-service'));
+}
+
+/** `what @ site <- caller`: the caller is the first frame outside module-constants-service, i.e. which consumer asked. */
+export function w20cDescribeTouch(t: Pick<W20cBackgroundTouch, 'what' | 'site' | 'stack'>): string {
+  const caller = t.stack.find((f) => !f.includes('module-constants-service') && !f.includes('node:internal') && !f.includes('drizzle')) ?? t.site;
+  return `${t.what} @ ${t.site}${caller !== t.site ? ` <- ${caller}` : ''}`;
+}
+
 /** Labels the suite's current phase (wiring tests, extract prep, extract run) on every background touch from here on. */
 export function w20cSetPhase(name: string): void {
   phase = name;

@@ -98,4 +98,18 @@ describe('throwing-db — the replay database stand-in', () => {
     expect(stub.w20cDbTouchCount() - allBefore).toBe(1); // conservation: one touch, background
     stub.w20cSetPhase('unset');
   });
+
+  // Langston on 02e8ef7cf point 2: the excuse matches the reconciliation interval's READ SHAPE, not its file.
+  it('only the trading-state-sync system-context read is the registered escape; a settings read under that frame is not', () => {
+    const tss = 'at Timeout._onTimeout (C:\\r\\server\\services\\trading-state-sync.ts:740:44)';
+    const ctx = 'at DatabaseStorage.getSystemContext (C:\\r\\server\\storage.ts:4963:33)';
+    const mcs = 'at loadModule (C:\\r\\server\\services\\module-constants-service.ts:124:6)';
+    const cnt = 'at countModuleRowsByAssetClass (C:\\r\\server\\services\\module-constants-service.ts:220:3)';
+    const t = (stack: string[]) => ({ what: 'db.select', site: stack[0], stack });
+    expect(stub.w20cIsRegisteredEscape(t([ctx, tss]))).toBe(true);
+    expect(stub.w20cIsRegisteredEscape(t([mcs, cnt, tss]))).toBe(false); // a swallowed settings read carrying the interval's frame
+    expect(stub.w20cIsRegisteredEscape(t([ctx, 'at prepareEngine (C:\\r\\server\\scripts\\w20c\\real-deps.ts:30:5)']))).toBe(false); // the read, but not from the interval
+    expect(stub.w20cIsRegisteredEscape(t([ctx, mcs, tss]))).toBe(false); // a settings frame anywhere disqualifies
+    expect(stub.w20cDescribeTouch(t([mcs, 'at MarketContextEngine.refreshMacroConfig (C:\\r\\server\\services\\market-context-engine.ts:492:9)']))).toBe(`db.select @ ${mcs} <- at MarketContextEngine.refreshMacroConfig (C:\\r\\server\\services\\market-context-engine.ts:492:9)`);
+  });
 });
