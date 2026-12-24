@@ -9,10 +9,14 @@ ops/birthcap_mint.py does (#1269): it pages through ops/alert_mint.py, and no co
 ★ WHY IT EXISTS. A run that starts with no cursor reads one hour and starts a new lineage; every further run extends
 it, and a repair then re-reads (restored last_bucket -> now) hours, spending the liquidity carve once more for each.
 Ending the lost lineage after its FIRST run is what keeps that cost at one hour, so this guard stops the timer itself
-instead of waiting for a person. Three states, never collapsed:
-- LOST: the mirrored record's receipt and its child outcome both name this invocation, and cursor_before is JSON
-  null -> stop the timer (--no-block, then read it back) and page critical with the repair steps.
-- CANNOT TELL: no mirrored record, an unreadable one, an invocation mismatch, no receipt, no outcome, no
+instead of waiting for a person. Four states, never collapsed:
+- LOST: the mirrored record's receipt and its child outcome both name this invocation, the outcome says the run was
+  NOT skipped and the run exited 0 or 1, and cursor_before is JSON null -> write the hold file, stop the timer
+  (--no-block, then read it back) and page critical with the repair steps.
+- SKIPPED: the outcome says skipped and the run exited 75 (another periodic job held the lock). The run never read
+  its cursor; lock skips are the norm. Nothing to do.
+- CANNOT TELL: no mirrored record, an unreadable one, an invocation mismatch, no receipt, no outcome, a skipped/exit
+  pairing other than the two above, no
   cursor_before key, or a value that is neither null nor a bucket. Nothing says the cursor is gone and the repair
   would be wrong (there is nothing to restore), so the timer is NOT stopped; a run whose result is one a healthy run
   produces pages a warning naming the reason. An instrument fault is not a result (the grader's F-1 line).
@@ -49,11 +53,30 @@ UNREAD_KEY = "token-watch-followup-cursor-unread"
 CANNOT_TELL_RESULTS = ("success", "exit-code")
 READBACK_TRIES = 10
 READBACK_PAUSE_S = 0.5
+# The stop and its read-back share ONE wall-clock budget (Langston, review of 692cbefd5): bounded on tries alone the
+# worst case was 30 + 10 x (30 + 0.5) = 335 s, more than the unit's whole TimeoutStopSec=5min before the stop-post
+# and the 120 s page. 60 s here + the page's 120 s + the stop-post's seconds stays inside 300 s.
+STOP_BUDGET_S = 60.0
+CALL_TIMEOUT_S = 15.0
+# ★ THE HOLD (Langston item 5, review of 692cbefd5). The timer stop alone is not durable: a reboot or an
+# install_storage.sh run starts the timer again. The unit carries `ConditionPathExists=!` this path, so while the file
+# exists every triggered run ends condition-failed BEFORE ExecStart= -- no lineage extends, from any re-arm path.
+# Root-owned, outside TOKEN_WATCH_ROOT, so the study's own account can neither write nor remove it. The repair removes
+# it as its last step but one.
+HOLD = "/var/lib/token-watch-guard/followup-cursor-lost.hold"
+# The only exit statuses of a run that got past the lock and read its cursor (follow_up.exit_code: 0, or 1 on a fault
+# or a catch-up page). 75 is the held-lock skip; anything else, or a signal name, is not a run that read the cursor.
+READ_EXITS = ("0", "1")
 BUCKET_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}$")
 
 
 def cursor_state(rec):
-    """("lost" | "present" | "cannot-tell", reason) from this hook's own record."""
+    """("lost" | "present" | "skipped" | "cannot-tell", reason) from this hook's own record.
+    ⛔ LOST NEEDS POSITIVE EVIDENCE THAT THE RUN READ ITS CURSOR (Langston, CHANGES NEEDED on 692cbefd5): follow_up
+    initialises cursor_before to None and a held-lock skip returns before the only line that sets it, so a null
+    cursor on a skipped run says nothing about the cursor. LOST therefore requires `skipped` is False AND the
+    stop-post's EXIT_STATUS is 0 or 1. A clean held-lock skip (skipped True AND exit 75) is its own state: lock skips
+    are the documented norm, so it neither stops nor pages. Any other pairing is cannot-tell, naming both values."""
     inv = rec.get("invocation")
     if not inv:
         return "cannot-tell", "no valid invocation id, so no receipt can be matched"
@@ -68,6 +91,11 @@ def cursor_state(rec):
         return "cannot-tell", "the receipt carries no child outcome record"
     if oc.get("invocation") != inv:
         return "cannot-tell", "the outcome record names invocation %r" % (oc.get("invocation"),)
+    sk, es = oc.get("skipped"), rec.get("exit_status")
+    if sk is True and es == "75":
+        return "skipped", "the run skipped on a held lock (exit 75) before reading its cursor"
+    if sk is not False or es not in READ_EXITS:
+        return "cannot-tell", "the outcome says skipped=%r and the run exited %r: not a run that read its cursor" % (sk, es)
     if "cursor_before" not in oc:
         return "cannot-tell", "the outcome record carries no cursor_before"
     cb = oc["cursor_before"]
@@ -78,7 +106,25 @@ def cursor_state(rec):
     return "cannot-tell", "cursor_before %r is neither null nor a bucket" % (cb,)
 
 
-def stop_timer(sleep=time.sleep, tries=READBACK_TRIES, pause=READBACK_PAUSE_S):
+def write_hold(inv, path=HOLD, wall=time.time):
+    """(written, detail). The file is the durable half of the stop; it is written BEFORE the timer stop, so a stop
+    that fails still leaves no run able to start."""
+    try:
+        os.makedirs(os.path.dirname(path), mode=0o755, exist_ok=True)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | NOFOLLOW, 0o644)
+        try:
+            os.write(fd, (json.dumps({"invocation": inv, "written_at": round(wall(), 3), "by": TAG},
+                                     sort_keys=True) + "\n").encode("ascii"))
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except Exception as exc:                                 # noqa: BLE001
+        return False, "the hold %s could not be written: %s: %s" % (path, type(exc).__name__, exc)
+    return True, "hold written at %s" % path
+
+
+def stop_timer(sleep=time.sleep, tries=READBACK_TRIES, pause=READBACK_PAUSE_S, budget=STOP_BUDGET_S,
+               clock=time.monotonic):
     """(confirmed, detail). --no-block: on a manual `systemctl stop` of the service a stop job is queued, and the timer
     is ordered Before= its service (systemd.timer(5), implicit dependencies) so its stop would wait on the very job
     running this hook. The read-back needs LoadState=loaded AND ActiveState=inactive: `systemctl show` on a unit that
@@ -86,19 +132,24 @@ def stop_timer(sleep=time.sleep, tries=READBACK_TRIES, pause=READBACK_PAUSE_S):
     WHAT A NOT CONFIRMED MEANS (Langston item 4, design PROCEED 1585703945463140367): on a NATURAL end of the oneshot
     there is no stop job for the timer's to queue behind, so the read-back should pass; after a HAND `systemctl stop`
     of the service the timer's stop queues behind this very hook and the read-back honestly says NOT CONFIRMED. That
-    arm is the fail-safe working, not a defect: the page then tells the reader to stop the timer by hand."""
+    arm is the fail-safe working, not a defect: the page then tells the reader to stop the timer by hand.
+    Bounded by `budget` seconds of wall clock as well as by `tries`; each call's timeout is cut to what is left."""
+    deadline = clock() + budget
     try:
         r = subprocess.run(["systemctl", "--no-block", "stop", "token-watch-followup.timer"],
-                           capture_output=True, text=True, timeout=30)
+                           capture_output=True, text=True, timeout=max(1.0, min(CALL_TIMEOUT_S, deadline - clock())))
     except Exception as exc:                                 # noqa: BLE001
         return False, "the stop could not run: %s: %s" % (type(exc).__name__, exc)
     if r.returncode != 0:
         return False, "systemctl stop exited %s: %s" % (r.returncode, (r.stderr or "").strip()[:300])
     props = None
     for _ in range(tries):
+        left = deadline - clock()
+        if left <= 0:
+            return False, "read back %r: the %.0f s budget ran out" % (props, budget)
         try:
             r = subprocess.run(["systemctl", "show", "--property=LoadState,ActiveState", "token-watch-followup.timer"],
-                               capture_output=True, text=True, timeout=30)
+                               capture_output=True, text=True, timeout=max(1.0, min(CALL_TIMEOUT_S, left)))
             props = dict(ln.split("=", 1) for ln in (r.stdout or "").splitlines() if "=" in ln)
             if r.returncode == 0 and props.get("LoadState") == "loaded" and props.get("ActiveState") == "inactive":
                 return True, "read back LoadState=loaded ActiveState=inactive"
@@ -108,13 +159,15 @@ def stop_timer(sleep=time.sleep, tries=READBACK_TRIES, pause=READBACK_PAUSE_S):
     return False, "read back %r after %d tries" % (props, tries)
 
 
-def act(rec, env, mint=alert_mint.mint, sleep=time.sleep):
+def act(rec, env, mint=alert_mint.mint, sleep=time.sleep, hold=HOLD):
     """The cursor arm. Returns what it did, for the journal line; never raises."""
     state, reason = cursor_state(rec)
     out = {"state": state, "reason": reason, "timer_stopped": None, "paged": None}
     inv = rec.get("invocation")
     try:
         if state == "lost":
+            out["held"], hold_detail = write_hold(inv, hold)
+            out["hold_detail"] = hold_detail
             out["timer_stopped"], detail = stop_timer(sleep=sleep)
             out["stop_detail"] = detail
             body = "\n".join([
@@ -123,17 +176,21 @@ def act(rec, env, mint=alert_mint.mint, sleep=time.sleep):
                 "",
                 ("Timer stop CONFIRMED (%s)." % detail) if out["timer_stopped"] else
                 ("⛔ Timer stop NOT CONFIRMED (%s). Stop %s by hand now." % (detail, TIMER)),
+                ("Hold WRITTEN (%s): every triggered run ends condition-failed before it starts." % hold_detail)
+                if out["held"] else
+                ("⛔ Hold NOT WRITTEN (%s). Create %s by hand now: without it the next timer start extends the new "
+                 "lineage." % (hold_detail, hold)),
                 "",
                 "Repair (Langston ruling B; KD-271): (1) tell PM BEFORE the write; (2) write back the WHOLE cursor "
                 "record: last_bucket = the newest bucket the last good run read, consumed_from = the old lineage's, "
                 "from the before-copy of state/; (3) the re-read is (restored last_bucket -> now) in hours and the "
                 "liquidity carve is spent once more per re-read hour: compute that count at repair time from the lost "
-                "lineage's own cursor and publish it; (4) start the timer.",
+                "lineage's own cursor and publish it; (4) remove %s; (5) start the timer." % hold,
                 "",
-                "⚠️ THIS STOP IS NOT DURABLE (Langston item 5): the timer is WantedBy=timers.target with Persistent=true,"
-                " so the next reboot or the next install_storage.sh run starts it again, fires the missed window at "
-                "once, and the new lineage extends WITHOUT a fresh page while this alert stays active. The one-hour "
-                "bound holds only until then: repair before either, or stop the timer again first.",
+                "⚠️ THE TIMER STOP IS NOT DURABLE (Langston item 5): the timer is WantedBy=timers.target with "
+                "Persistent=true, so the next reboot or the next install_storage.sh run starts it again and fires the "
+                "missed window at once, with no fresh page while this alert stays active. What holds the one-hour "
+                "bound is the hold file above (the unit's ConditionPathExists=!): keep it until the repair.",
                 "Owner: Infra Claude (CC-INFRA). Source: token-watch/ops/followup_cursor_guard.py (B-TOKEN-WATCH-FOLLOWUP-MEMORY P10).",
             ])
             out["paged"] = mint(severity="critical", dedupe_key=LOST_KEY,
@@ -183,7 +240,7 @@ def load_record(inv, mirror=MIRROR):
     return rec, names[-1]
 
 
-def main(env=None, emit=None, mirror=MIRROR, mint=alert_mint.mint, sleep=time.sleep):
+def main(env=None, emit=None, mirror=MIRROR, mint=alert_mint.mint, sleep=time.sleep, hold=HOLD):
     env = os.environ if env is None else env
     emit = emit or (lambda line: (sys.stdout.write(line + "\n"), sys.stdout.flush()))
     try:
@@ -192,7 +249,7 @@ def main(env=None, emit=None, mirror=MIRROR, mint=alert_mint.mint, sleep=time.sl
         if rec is None:
             rec = {"invocation": inv if isinstance(inv, str) and INV_RE.match(inv) else None,
                    "faults": ["record: %s" % src]}
-        did = act(rec, env, mint=mint, sleep=sleep)
+        did = act(rec, env, mint=mint, sleep=sleep, hold=hold)
         did["record"] = src
     except Exception as exc:                                 # noqa: BLE001
         did = {"fault": "%s: %s" % (type(exc).__name__, exc)}
