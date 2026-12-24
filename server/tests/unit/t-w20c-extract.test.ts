@@ -504,6 +504,8 @@ describe('Step 9 r4 — the budget, the fit bar and the pool check', () => {
     expect(h.ok).toBe(false);
     if (!h.ok) { expect(h.paused).toBe(true); expect(h.message).toMatch(/before slot-horizon: a pool alert is active/); }
     expect(held.client.callsUsed).toBe(0);
+    // MUTATION: drop the slot-read re-key and PAUSED.json names 'slot-horizon-2', not where the work resumes.
+    expect(JSON.parse(fs.readFileSync(out('PAUSED.json'), 'utf8'))).toMatchObject({ nextKey: 'count:2026-12-11T00:00:00Z', reason: 'pool', completed: 3 });
     // clear: the continuation re-reads the horizon and finishes
     const c = io(scripted([horizon(), ...results.slice(3)]).t);
     const done = await runExtract({ ...OPTS, continueRun: true }, c);
@@ -559,6 +561,9 @@ describe('Step 9 r4 — the budget, the fit bar and the pool check', () => {
     expect(judgePool([w({ key: 'db-pool-acquire:dawntrader_main' })], SINCE, false, new Map())).toMatch(/^db-pool-acquire:dawntrader_main at/);
     expect(judgePool([w({ key: 'db-unreachable:main' })], SINCE, false, new Map())).toMatch(/^db-unreachable:main at/);
     expect(judgePool([w({ waitsOver5s: null, maxWaitMs: null })], SINCE, false, new Map())).toMatch(/no readable wait size/);
+    // MUTATION: drop the undateable clause and a row with a good start and a bad last is silently skipped (fail-open).
+    expect(judgePool([w({ last: 'not a time' })], SINCE, false, new Map())).toMatch(/carries an undateable time/);
+    expect(judgePool([w({ started: null })], SINCE, false, new Map())).toMatch(/carries an undateable time/);
     // a resolved row whose last activity is before the run is ignored mid-run
     expect(judgePool([w({ state: 'resolved', started: '2026-12-24T10:00:00Z', last: '2026-12-24T10:20:00Z', maxWaitMs: 9000 })], SINCE, false, new Map())).toBeNull();
   });

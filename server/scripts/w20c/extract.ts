@@ -730,7 +730,14 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
     } else {
       // The slot start: the hot horizon re-read and held to the first reading (Langston condition 1).
       const st = state!;
-      const slotText = (await call(`slot-horizon-${st.invocations.length}`, 'slot-horizon', HOT_HORIZON_SQL)).text;
+      let slotText: string;
+      try {
+        slotText = (await call(`slot-horizon-${st.invocations.length}`, 'slot-horizon', HOT_HORIZON_SQL)).text;
+      } catch (e) {
+        // A held continuation names the call the work resumes at, not the slot read (Langston r5 minor 3).
+        if (e instanceof PauseRun) throw new PauseRun(plan.find((k) => !done.has(k)) ?? e.nextKey, e.why, e.detail);
+        throw e;
+      }
       writeDurable(`calls/slot-horizon-${st.invocations.length}.csv`, slotText);
       const slot: HorizonReading = { rows: horizonRows(parseCsv(slotText)), nowMs: io.nowMs() };
       const g = guardHorizons(st.horizonBefore, slot, bounded.fromIso, BAR_WARMUP_MS, [...HORIZON_TABLES]);
@@ -909,6 +916,10 @@ export function sshTransport(target = STAGING): DtSqlTransport {
  * alert row that is not resolved, or that was raised, fired or re-folded since `since`, with the wait sizes its monitor
  * wrote. Its positive control is the family's own history: the script must see at least one row of the family ever
  * written, or it cannot be shown able to see one and the check reports a reason.
+ * ⚠️ That control reaches the WAIT rows only (465 of 473 at 2026-12-24) and the 8 acquire-timeout rows. The
+ * `db-unreachable*` arm is INERT, not quiet: no row of that key has ever been written — its writer, B-DB-REACHABILITY-ALERT
+ * (#1217), is held before staging — so nothing shows this check able to see one (Langston r5 minor 2). The site rule
+ * in `judgePool` has never fired either (0 of 465 wait rows name the extract's tables); count nothing from its silence.
  */
 export const POOL_CHECK_PY = `import json,sys,datetime
 since=datetime.datetime.fromisoformat(sys.argv[1].replace('Z','+00:00'))
@@ -981,6 +992,9 @@ export function judgePool(rows: PoolRow[], sinceMs: number, first: boolean, hist
   }
   const hits: string[] = [];
   for (const r of rows) {
+    // An undateable row is treated like an unreadable wait size: a stop, never a skip (Langston r5 minor 1; the one
+    // fail-open branch r5 had — Math.max over a NaN is NaN, and `!(NaN >= since)` skipped the row).
+    if (Number.isNaN(at(r.last)) || Number.isNaN(at(r.started))) { hits.push(`${r.key} carries an undateable time (started ${r.started}, last ${r.last})`); continue; }
     const last = Math.max(at(r.last), at(r.started));
     if (!(last >= sinceMs)) continue;
     if (/^db-pool-acquire|^db-unreachable/.test(r.key)) { hits.push(`${r.key} at ${r.last}`); continue; }

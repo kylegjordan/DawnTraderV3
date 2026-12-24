@@ -276,3 +276,14 @@ PM-cleared one call (`1585527691355095115`, reply in PM's cross-session message;
 2. **The shape follows by formula:** slices = days; calls = 5 + 3 × slices; `--max-calls` = calls + 2. Dec 13 → 10 / 35 / 37 · Dec 14 → 9 / 32 / 34 · Dec 15 → 8 / 29 / 31 · Dec 16 → 7 / 26 / 28.
 3. **The budget is three slips:** Dec 13 → 14 → 15 → 16. **Floor: 7 days (Dec 16 → 23: five full xStock sessions, Wed 16, Thu 17, Fri 18, Mon 21, Tue 22, plus the Dec 19-20 closure).** Dec 17 or later is a new ruling, not a slip.
 Each slip is recorded here, with its predicate reading, before the run's first call.
+
+## STEP 4 r5 — PROCEED (Langston `1585577683784441948`); THREE MINORS FOLDED PRE-RUN (2026-12-24)
+Langston passed r5 at `7373cb345` (diff re-rendered from `dt-review`, identical to `r5.diff`); 315 s headroom re-derived from `/usr/local/bin/dt-sql:89`; the 08:05Z pool read reproduced (37 bursts in 24 h, 0 over 5 s, max 3,819 ms; 465/465 wait rows carry every key read).
+**Attack (1) ruled: keep the site rule, UNEXERCISED.** 0 of 465 wait rows in 46 days name the extract's tables; a `dt_reader` read contends for the database and shows as app waits on whatever the app was waiting on, so the **growth rule is the only one that can see our load**. ⛔ **Nothing is counted from the site rule's silence.** **Attack (2) ruled acceptable:** the monitor folds `waitsOver1s` with `maxOf` (`db-pool-alerts.ts:387`), so two strict rises are two successive new worst windows; burst spans median 240 s, so three readings at `--gap-ms 60000` reach most bursts; the 5 s and acquire rules fire on the first reading.
+**Folded (disposition 1, before any run):**
+1. **The one fail-open branch closed:** a row with either time unparseable now STOPS the run (`carries an undateable time`) instead of `Math.max(NaN, …)` skipping it. Tests: bad `last`, null `started`. Mutation (clause off) fails 1.
+2. **The `db-unreachable*` arm is INERT, stated at `POOL_CHECK_PY`'s doc:** no row of that key has ever been written (writer `B-DB-REACHABILITY-ALERT`, `#1217`, held before staging), so the family-history control does not reach it.
+3. **A held continuation's `PAUSED.json` names where the work resumes** (the first incomplete planned call), not `slot-horizon-N`. Test asserts `nextKey` `count:2026-12-11T00:00:00Z`. Mutation (rethrow unchanged) fails 1.
+**For PM and Infra (Langston's notes, not defects):** an acquire-timeout row does not clear itself — a person resolves it — so an unresolved one blocks every start; and "resume only on their go" is operator text nothing enforces (a self-cleared burst lets `--continue` run), so it is never cited as a control.
+**Checks:** extract 55 + harness-lib 50 = 105/105; w20c config 7 + 1 skipped; tsc 313 OK; anchor 0 findings; validator pass.
+
