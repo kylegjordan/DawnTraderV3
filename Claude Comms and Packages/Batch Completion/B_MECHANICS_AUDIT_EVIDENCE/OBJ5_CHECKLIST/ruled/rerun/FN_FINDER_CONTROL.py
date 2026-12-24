@@ -7,8 +7,11 @@ the wrong name. Two legs:
       reported apart: the finder sees named definitions only, by design, and returns the enclosing named function;
       FN_BOUNDARY_CONTROL.py checks that no cut leaves such a callback before its read.
   (2) SYNTHETIC: one case per finder rule, each with the answer known in advance.
-Run from this folder:  python FN_FINDER_CONTROL.py <pin> <checker.py> [<prior checker.py>]"""
-import sys, re, glob, importlib.util
+Run from this folder:  python FN_FINDER_CONTROL.py <pin> <checker.py> [<prior commit sha>]
+The prior checker is named by COMMIT, never by a file path: the control extracts path_check.py at that commit from
+this repo (git show <sha>:<repo path>) into a temporary file and labels its leg <sha>:<repo path> (Langston
+1585731537318715413: a scratchpad path is one no reader can open)."""
+import sys, re, glob, importlib.util, subprocess, tempfile, os
 from pathlib import Path
 
 
@@ -44,7 +47,14 @@ pin, cur = sys.argv[1], sys.argv[2]
 m = load(cur, pin)
 wrong = real(m, cur)
 if len(sys.argv) > 3:
-    real(load(sys.argv[3], pin), sys.argv[3] + ' (prior)')
+    sha = sys.argv[3]
+    top = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True, check=True).stdout.strip()
+    rel = Path(os.path.abspath('path_check.py')).relative_to(Path(top)).as_posix()
+    full = subprocess.run(['git', 'rev-parse', '--verify', sha + '^{commit}'], capture_output=True, text=True, check=True).stdout.strip()
+    blob = subprocess.run(['git', '-C', top, 'show', f'{full}:{rel}'], capture_output=True, check=True).stdout
+    with tempfile.TemporaryDirectory() as td:
+        fp = os.path.join(td, 'path_check_prior.py'); open(fp, 'wb').write(blob)
+        real(load(fp, pin), f'{full[:9]}:{rel} (prior)')
 S = {
     'call statement is not a definition': (['function outer(a) {', '  archiveSignalEval({', '    x: 1,', '  });', '  read();', '}'], 5, 'outer'),
     'call with trailing args and object is not a definition': (['function outer(a) {', '  advance(a.symbol, {', '    y: 2,', '  });', '  read();', '}'], 5, 'outer'),

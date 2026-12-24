@@ -1,5 +1,5 @@
 path_check.py: named-function cards 205 · finder returns the card's own function 205 · another name 0 · (anonymous) cards 13, finder returns the enclosing named function
-C:/Users/kyleg/AppData/Local/Temp/claude/082dc79f682c0b74/66dbb030-b3cb-4448-8086-39344c645007/scratchpad/path_check_prev.py (prior): named-function cards 205 · finder returns the card's own function 142 · another name 63 · (anonymous) cards 13, finder returns the enclosing named function
+2323a04f1:Claude Comms and Packages/Batch Completion/B_MECHANICS_AUDIT_EVIDENCE/OBJ5_CHECKLIST/ruled/rerun/path_check.py (prior): named-function cards 205 · finder returns the card's own function 142 · another name 63 · (anonymous) cards 13, finder returns the enclosing named function
    WRONG ('C1.1#2', 'server/services/fx5-scanner.ts:1806', 'scanMode', 'recordScanFor24h')
    WRONG ('C2.7#3', 'server/services/signal-orchestrator.ts:3790', 'evaluateSymbol', 'recordFeedAgreement')
    WRONG ('C2.15#3', 'server/services/signal-orchestrator.ts:3123', 'evaluateSymbol', 'recordFeedAgreement')

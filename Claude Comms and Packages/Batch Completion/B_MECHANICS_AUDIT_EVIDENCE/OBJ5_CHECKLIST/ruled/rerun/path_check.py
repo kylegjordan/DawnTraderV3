@@ -622,7 +622,8 @@ def _fn_index():
 
 
 def callee_throw(stmt):
-    """R2: resolve the last called name on the statement to one definition at the pin and look for a throw in its body.
+    """R2: resolve the first (outermost) called name on the statement - the call the statement makes - to one definition
+    at the pin and look for a throw in its body.
     Returns (callee, 'file:line' of the throw) or (callee, None) - None is a HYPOTHESIS, not a cut."""
     names = [m.group(1) for m in re.finditer(r'([A-Za-z_$][\w$]*)\s*(?:<[^()]*>)?\s*\(', STRIP_LIT.sub(' ', stmt))
              if m.group(1) not in NOTFN | {'Promise', 'Error', 'parseFloat', 'parseInt', 'Number', 'String', 'race', 'all'}]
@@ -673,9 +674,7 @@ def nr_mech(cut, readloc, said_throw, card_fn=None):
     if r is not None and k > r and enclosing_fn(src, k + 1) == enclosing_fn(src, r + 1):
         return None, f'{cut} comes after the read :{r + 1} in the same function'
     if r is not None and r != k and enclosing_fn(src, k + 1) != enclosing_fn(src, r + 1):
-        _note('other-function cut (read in another function: call-graph claim, not checked lexically)')
-        _note('other-function, clause states a throw (a caller catch could take it: carries the load)' if said_throw
-              else 'other-function, no throw stated')
+        # per level only, as for call-throw below (Langston 1585731537318715413)
         OTHERFN.append((cut, readloc, bool(said_throw)))
         _note(f'other-function {GRAN[0]}-level' + (' THROW-STATED' if said_throw else ''))
         return 'other-function', ''
@@ -709,7 +708,8 @@ def nr_mech(cut, readloc, said_throw, card_fn=None):
     if said_throw and CALL.search(stmt):
         callee, site = callee_throw(stmt)
         if site is None:
-            _note('call-throw HYPOTHESIS (callee does not resolve to a throw at the pin)')
+            # per level only (Langston 1585731537318715413): an unlabelled key summed read- and cell-level, and 459 of the
+            # 960 not-reached reads also carry a per-cell block, so one unresolved callee was counted twice
             _note(f'call-throw HYPOTHESIS {GRAN[0]}-level')
         return 'call-throw', throw_ok(k)
     return None, f'{cut} is none of terminator, guard arm, construct head over the read, call stated to throw, or same-line short-circuit'

@@ -1,5 +1,5 @@
 # HEADER — these '#' lines are not checker output. Everything below the last '#' line is path_check.py stdout+stderr, unfiltered.
-# RUN pc82, 2026-12-24, pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded.
+# RUN pc84, 2026-12-24, pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded.
 # RE-DERIVE: the pin must be a git repo holding EVERY file the cards cite, because path_check resolves bare basenames
 #   through `git ls-files` (source(), path_check.py). A partial pin FAILS LOUD: Langston's first re-run gave 67 instead
 #   of 56 from a pin missing 19 basename-cited files and CARRY_WIDE.tsv (1585721034718585087). Build it from the pin
@@ -7,11 +7,14 @@
 #   then from this folder:  python3 path_check.py --pin <dir> --shape-scope SHAPE_SCOPE.tsv PATH_CARDS_C0*_FILLED.md
 # HISTORY: pc57 218/1666/0 under leaves(); pc66 56 (df3ea96bf, re-derived by Langston 1585721034718585087); pc73 0 after
 #   the hand-fix of the 56 (commit message names each card). The census-vs-checker set join is RECONCILE_1439_1648.py.
-WARN PATH_CARDS_C01_FILLED.md C2.9#1 server/services/market-context-engine.ts:1332 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/services/signal-orchestrator.ts:3790)'
 #   pc82: the function finder recognises definitions only (a call statement is not a function start), skips a nested
 #   definition whose body closed above the line, reads generic definitions, and resolves a callee by its body extent;
 #   NOT-REACHED prints read-level and cell-level apart (Langston 1585724389662392443). Controls: FN_FINDER_CONTROL.py,
 #   FN_BOUNDARY_CONTROL.py, NR_MECH_CONTROLS.py.
+#   pc84 (Langston 1585731537318715413): the four unlabelled MECH keys that summed read- and cell-level (call-throw
+#   HYPOTHESIS 117 = 13 + 104; other-function 23/12/11) are dropped; the per-level keys and NOT-REACHED lines carry them.
+#   Output otherwise identical to pc82. The pc82 copy of this file also carried one stray checker line (its first WARN)
+#   inside the header; removed, so every line above the output is a '#' line.
 WARN PATH_CARDS_C01_FILLED.md C2.9#1 server/services/market-context-engine.ts:1332 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/services/signal-orchestrator.ts:3790)'
 WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
 WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A2: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
@@ -334,7 +337,6 @@ MECH ARRIVES guard-arm: 261
 MECH ARRIVES not-entered: 59
 MECH ARRIVES same-line: 9
 MECH ARRIVES terminator: 618
-MECH call-throw HYPOTHESIS (callee does not resolve to a throw at the pin): 117
 MECH call-throw HYPOTHESIS cell-level: 104
 MECH call-throw HYPOTHESIS read-level: 13
 MECH cell clauses: 2776
@@ -356,9 +358,6 @@ MECH cell unaffected: 502
 MECH interposition not checked: cross-file: 6
 MECH other-function cell-level: 11
 MECH other-function cell-level THROW-STATED: 12
-MECH other-function cut (read in another function: call-graph claim, not checked lexically): 23
-MECH other-function, clause states a throw (a caller catch could take it: carries the load): 12
-MECH other-function, no throw stated: 11
 OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3332 THROW-STATED
 OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3334 THROW-STATED
 OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3339 THROW-STATED
