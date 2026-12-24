@@ -212,3 +212,7 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
     - aee:8803 R6: the position row carries 0/'Very Low', the same as a no-data read, so it is not an observable sign of the failure.
   - **After the edits: 31 agree, 14 differ, every difference read and dispositioned above.**
   - **REVIEWER:** object handed (the blind rows, no prior answers) · fill each row from the code · 6 letter differences, all rejected against confirmed R1 rows, and 10 sink/R6 corrections adopted · re-derived y.
+- **The Y draw is made, as registered, after the diff confirmation above.** Command: `python -I obj5_draw.py . 202612246 10 <in> <key> --letter Y`, run from OBJ5_CHECKLIST, keeping only the R2 section (Y11-Y20). The reader input is `R2_ITEMDRAW_READER_INPUT.md`; the original fill lines are held back in `R2_ITEMDRAW_FILL_KEY.md`.
+  - Of the 10, 9 fall among the 1,491 differing items and 1 (Y20) among the 88 agreements. That is close to the population split (94% differ).
+  - Control: the same key match over `u_R2.json` finds both classes, so it is not matching everything or nothing.
+  - One fresh reader is filling it from the pin alone (none of the earlier OBJ-5 readers). It is scored against the corrected R2 column by the discriminator, and §3.2 is unchanged.
