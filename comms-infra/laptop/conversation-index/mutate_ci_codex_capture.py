@@ -65,6 +65,11 @@ MUTANTS = [
      '    os.replace(tmp, os.path.join(rdir, sid + ".manifest.json")); shutil.copyfile(os.path.join(rdir, sid + '
      '".manifest.json"), tmp); text = readable(unit, redact)',
      "10b crash: positive control, the manifest was committed before the readable copy"),
+    ("M17 the same old order, seen by the truncation arm (C-3)", CI, "ci_codex_capture.py",
+     "    text = readable(unit, redact)",
+     '    os.replace(tmp, os.path.join(rdir, sid + ".manifest.json")); shutil.copyfile(os.path.join(rdir, sid + '
+     '".manifest.json"), tmp); text = readable(unit, redact)',
+     "10c crash: positive control, the manifest was committed before the readable copy"),
 ]
 
 
