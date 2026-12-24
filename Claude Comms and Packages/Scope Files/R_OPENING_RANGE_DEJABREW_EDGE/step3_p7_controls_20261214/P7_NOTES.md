@@ -552,3 +552,40 @@ its docstring (dropping the key-SET compare alone: every set difference is also 
 
 **Still not wired (unchanged from §11 (f)):** the P7a quotes. With today's merged file every no-event leg is
 `outside_extraction` by construction, so a staging run now would only re-prove the rule side. No staging slot is asked.
+
+## 13. P7a route substitution: ten hot leaves aged out (Dec 24, for review before any acquisition)
+
+**Why this section exists.** `P7A_EXTRACTION_PLAN.md:8` says a changed route goes back to review. A catalog-only read at
+09:50Z (read-only transaction, 5 s statement timeout) found 10 of the 28 frozen hot leaves gone: `crypto_perp_ticker_snap`
+and `xstock_spot_ticker_snap`, Nov 17, 18, 19, 20 and 23. The other 18 are attached with their expected bounds.
+`hot_retention_days` is 30 on all four tables, so the remaining daily leaves keep aging out, and every one is gone by
+about Jan 1.
+
+**The read that names the replacements.** The reviewed metadata SQL in §7 (3,529 LF bytes, SHA-256
+`20ce7d882817736b31e7c8682f5a596a89bb80aa98a4694d8d6920e14a1ea861`, byte-identical to the Dec 17 run) ran once
+through the installed `dt-sql --csv` from 09:59:32.4 to 09:59:34.0 UTC, exit 0, with `dt-sql --status` "not locked"
+first. Output: `p7a_metadata_20261224.txt`, SHA-256 `601e46dfbcc180cf9786bad93eaa653fa7f10a2735bb7203bfac0ffca5ad8905`.
+It lists 405 active warm objects (391 on Dec 17).
+
+**The ten replacement objects** are all `source-count-matched`, with evidence identity and checksum matching, and a
+manifest row count equal to the downloaded row count. Together they are 1,357,960,388 B compressed; the largest is
+211,336,577 B (xStock spot Nov 20).
+
+**The re-route.** `p7a_routes.py` refuses this input by design: it pins the Dec 17 blob and the reviewed counts. The
+proposal was therefore computed in scratch from a copy with only those two locks lifted, and it is NOT a reviewed
+route plan. Result against the frozen plan:
+- hot 283 → 236;
+- count-matched archive 731 → 778;
+- unverified archive 1,307 unchanged;
+- unresolved 12 unchanged;
+- the window set is identical (2,333).
+Exactly 47 windows changed route, each from one aged-out leaf to the same-date archive label: crypto perp 2 per day x 5,
+and xStock spot 7, 7, 7, 8, 8. No other window moved, and no window gained a competing or partial source.
+`p7a_rerouted_20261224.csv` lists all 47 with the old leaf, the new label, checksum, size and row count.
+
+**What review is asked to decide:**
+1. Whether these 47 windows may be read from the named archive objects under the same warm-read rules as the other
+   778. They also sit behind the gate (a) ruling now with Langston (`1585595652728160267`).
+2. Whether the route builder should take a fresh metadata pin and recount, or this substitution list, as its input.
+3. Given rolling aging, whether the 236 still-hot windows are routed to the archive as they age, through this same
+   substitution, rather than by a rushed database slot. PM: do not rush a slot; they stay readable from the archive.
