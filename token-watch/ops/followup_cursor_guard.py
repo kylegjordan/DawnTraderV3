@@ -55,11 +55,13 @@ READBACK_TRIES = 10
 READBACK_PAUSE_S = 0.5
 # The stop and its read-back share ONE wall-clock budget (Langston, review of 692cbefd5): bounded on tries alone the
 # worst case was 30 + 10 x (30 + 0.5) = 335 s, more than the unit's whole TimeoutStopSec=5min before the stop-post
-# and the 120 s page. 60 s here + the page's 120 s + the stop-post's seconds stays inside 300 s.
+# and the 120 s page. ~61.5 s worst case here (the last call's 1 s floor plus one 0.5 s pause can overshoot a nearly
+# spent 60 s budget -- a soft cap, not a hard one; Langston) + the page's 120 s + the stop-post's seconds < 300 s.
 STOP_BUDGET_S = 60.0
 CALL_TIMEOUT_S = 15.0
-# ★ THE HOLD (Langston item 5, review of 692cbefd5). The timer stop alone is not durable: a reboot or an
-# install_storage.sh run starts the timer again. The unit carries `ConditionPathExists=!` this path, so while the file
+# ★ THE HOLD (Langston item 5, review of 692cbefd5). The timer stop alone is not durable: a reboot (the timer is
+# WantedBy=timers.target, Persistent=true) or a hand `systemctl enable --now`/`start` starts it again --
+# install_storage.sh does NOT (it only daemon-reloads, its own line 287; corrected per Langston, review of 2d7074760). The unit carries `ConditionPathExists=!` this path, so while the file
 # exists every triggered run ends condition-failed BEFORE ExecStart= -- no lineage extends, from any re-arm path.
 # Root-owned, outside TOKEN_WATCH_ROOT, so the study's own account can neither write nor remove it. The repair removes
 # it as its last step but one.
@@ -185,10 +187,13 @@ def act(rec, env, mint=alert_mint.mint, sleep=time.sleep, hold=HOLD):
                 "record: last_bucket = the newest bucket the last good run read, consumed_from = the old lineage's, "
                 "from the before-copy of state/; (3) the re-read is (restored last_bucket -> now) in hours and the "
                 "liquidity carve is spent once more per re-read hour: compute that count at repair time from the lost "
-                "lineage's own cursor and publish it; (4) remove %s; (5) start the timer." % hold,
+                "lineage's own cursor and publish it; (4) remove %s; (5) start the timer; (6) wait for one natural run that "
+                "writes its stop-post record and grades normal; (7) ONLY THEN resolve this alert -- its last step. "
+                "While the hold exists this row stays active: it is the ONLY trace, because a condition-failed start "
+                "is not a failure and OnFailure= never fires, so an early resolve leaves the job silently dead." % hold,
                 "",
                 "⚠️ THE TIMER STOP IS NOT DURABLE (Langston item 5): the timer is WantedBy=timers.target with "
-                "Persistent=true, so the next reboot or the next install_storage.sh run starts it again and fires the "
+                "Persistent=true, so the next reboot (or a hand enable --now/start) starts it again and fires the "
                 "missed window at once, with no fresh page while this alert stays active. What holds the one-hour "
                 "bound is the hold file above (the unit's ConditionPathExists=!): keep it until the repair.",
                 "Owner: Infra Claude (CC-INFRA). Source: token-watch/ops/followup_cursor_guard.py (B-TOKEN-WATCH-FOLLOWUP-MEMORY P10).",

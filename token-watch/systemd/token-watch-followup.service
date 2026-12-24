@@ -3,8 +3,10 @@ Description=token-watch follow-up checkpoint sweep (one hour bucket)
 # B-TOKEN-WATCH-STORAGE OBJ-4 (#1132): a failure pages instead of passing silently.
 OnFailure=token-watch-failed@%n.service
 # B-TOKEN-WATCH-FOLLOWUP-MEMORY P10 (Langston item 5): the cursor-lost guard writes this file when a run starts with
-# no cursor; while it exists every triggered run ends condition-failed before ExecStart=, so neither a reboot nor an
-# install_storage.sh re-arm can extend the new lineage. The repair removes it (ops/followup_cursor_guard.py, HOLD).
+# no cursor; while it exists every triggered run ends condition-failed before ExecStart=, so neither a reboot nor a
+# hand enable/start can extend the new lineage (install_storage.sh only daemon-reloads). A condition-failed start is
+# NOT a failure: OnFailure= stays silent while the hold stands, so the guard's critical row is its only trace and is
+# resolved last. The repair removes it (ops/followup_cursor_guard.py, HOLD).
 ConditionPathExists=!/var/lib/token-watch-guard/followup-cursor-lost.hold
 
 [Service]

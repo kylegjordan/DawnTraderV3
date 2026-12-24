@@ -71,7 +71,7 @@ MUTANTS = [
     ("parent: last sample, not the maximum", "measured_run.py",
      "self.anon_max = anon if self.anon_max is None else max(self.anon_max, anon)", "self.anon_max = anon", True),
     ("parent: a missing term reads as zero", "measured_run.py", "four = sum(st[k] for k in FOUR_TERMS)",
-     "four = sum(st.get(k, 0) for k in FOUR_TERMS)", True),
+     "four = sum(st.get(k, 0) for k in FOUR_TERMS)", False),   # portable since S2 (Langston (c), 2d7074760)
     ("parent: TERM never forwarded (F-2)", "measured_run.py", "                os.kill(pid, signal.SIGTERM)", "                pass", True),
     ("parent: no SIGKILL after the grace (F-2)", "measured_run.py", "                os.kill(pid, signal.SIGKILL)", "                pass", True),
     ("parent: receipts never pruned", "measured_run.py", "    for e in files[keep:]:", "    for e in files[len(files):]:", True),
@@ -142,6 +142,8 @@ MUTANTS = [
      '    if sk is True and es == "75":', "    if False:", False),
     ("guard: the hold is never written", "ops/followup_cursor_guard.py",
      '            out["held"], hold_detail = write_hold(inv, hold)', '            out["held"], hold_detail = True, "not written"', False),
+    ("guard: the page lets the alert be resolved before the job runs again", "ops/followup_cursor_guard.py",
+     '(7) ONLY THEN resolve this alert', '(7) resolve this alert', False),
     ("guard: the stop ignores its wall-clock budget", "ops/followup_cursor_guard.py",
      "        if left <= 0:", "        if False:", False),
     ("guard: a read-back call is not cut to the time left", "ops/followup_cursor_guard.py",

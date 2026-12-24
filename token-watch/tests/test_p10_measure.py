@@ -509,6 +509,27 @@ try:
 finally:
     shutil.rmtree(d, ignore_errors=True)
 
+print(NL + "=== S. THE SAMPLER (portable): a missing memory.stat term is counted as an error, never read as zero")
+d = tempfile.mkdtemp(prefix="tw-p10s-")
+try:
+    _full = {"anon": 1000, "slab_unreclaimable": 20, "kernel_stack": 30, "pagetables": 40}
+    with open(os.path.join(d, "memory.stat"), "w", encoding="ascii") as fh:
+        fh.write("".join("%s %d\n" % kv for kv in _full.items()) + "file 999\n")
+    _s = mr.Sampler(d)
+    _s.sample(1.0)
+    check("S1 POSITIVE CONTROL: a full memory.stat is one sample whose four-term value is the sum of the four",
+          _s.samples == 1 and _s.errors == 0 and _s.four_term_max == sum(_full[k] for k in mr.FOUR_TERMS), vars(_s))
+    for _drop in mr.FOUR_TERMS:
+        with open(os.path.join(d, "memory.stat"), "w", encoding="ascii") as fh:
+            fh.write("".join("%s %d\n" % kv for kv in _full.items() if kv[0] != _drop))
+        _s = mr.Sampler(d)
+        _s.sample(1.0)
+        check("S2 memory.stat without %s is an ERROR, not a sample with that term at zero (leg 3's quantity)" % _drop,
+              _s.samples == 0 and _s.errors == 1 and _s.four_term_max is None and "KeyError" in (_s.first_error or ""),
+              vars(_s))
+finally:
+    shutil.rmtree(d, ignore_errors=True)
+
 print(NL + "=== F. THE CURSOR-LOST GUARD (ops/followup_cursor_guard.py): three states, a stop that is read back, a page that names which (ruling B)")
 
 
@@ -641,6 +662,10 @@ try:
     check("F11b LOST writes the HOLD (naming the invocation) and the page says so and makes its removal a repair step",
           _did.get("held") is True and INV in _hb and "Hold WRITTEN" in _mints[0]["body"]
           and ("(4) remove %s" % _HOLD) in _mints[0]["body"], (_did, _hb))
+    _b = _mints[0]["body"]
+    check("F11d the alert is resolved LAST, after the timer start and a normal record-producing run, and the page says "
+          "the row is the hold's only trace (Langston (e))", 0 <= _b.find("(5) start the timer") < _b.find("(7) ONLY THEN resolve")
+          and "OnFailure= never fires" in _b and "install_storage" not in _b, _b[-900:])
     os.remove(_HOLD)
     _mints = []
     fg.subprocess = _Fake([_R(0), _R(0, _ok)])
