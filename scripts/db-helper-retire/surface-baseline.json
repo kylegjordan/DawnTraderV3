@@ -27,6 +27,12 @@
       }
     },
     {
+      "path": "comms-infra/laptop/conversation-index/ci_gate.py",
+      "markers": {
+        "database_url": 2
+      }
+    },
+    {
       "path": "comms-infra/laptop/transcript-archive/dt_secret_hashes.py",
       "markers": {
         "database_url": 1
