@@ -1,5 +1,5 @@
 # HEADER — these '#' lines are not checker output. Everything below the last '#' line is path_check.py stdout+stderr, unfiltered.
-# RUN pc84, 2026-12-24, pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded.
+# RUN pc86, 2026-12-24, pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded.
 # RE-DERIVE: the pin must be a git repo holding EVERY file the cards cite, because path_check resolves bare basenames
 #   through `git ls-files` (source(), path_check.py). A partial pin FAILS LOUD: Langston's first re-run gave 67 instead
 #   of 56 from a pin missing 19 basename-cited files and CARRY_WIDE.tsv (1585721034718585087). Build it from the pin
@@ -15,6 +15,8 @@
 #   HYPOTHESIS 117 = 13 + 104; other-function 23/12/11) are dropped; the per-level keys and NOT-REACHED lines carry them.
 #   Output otherwise identical to pc82. The pc82 copy of this file also carried one stray checker line (its first WARN)
 #   inside the header; removed, so every line above the output is a '#' line.
+#   pc86: C2.17#1 gains forks F5/F6 (valid but misordered prices return at signal-orchestrator.ts:3854 / :3856 before
+#   confidence is read; SHARED_CELLS_HAND_READ.md). Cell clauses 2776 -> 2780, typed negative 85 -> 89; otherwise identical to pc84.
 WARN PATH_CARDS_C01_FILLED.md C2.9#1 server/services/market-context-engine.ts:1332 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/services/signal-orchestrator.ts:3790)'
 WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
 WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A2: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
@@ -339,7 +341,7 @@ MECH ARRIVES same-line: 9
 MECH ARRIVES terminator: 618
 MECH call-throw HYPOTHESIS cell-level: 104
 MECH call-throw HYPOTHESIS read-level: 13
-MECH cell clauses: 2776
+MECH cell clauses: 2780
 MECH cell converge marker (the cells share the next clause): 143
 MECH cell dropped: no form: 17
 MECH cell hole: 87
@@ -353,7 +355,7 @@ MECH cell not reached terminator: 586
 MECH cell raw absence: 135
 MECH cell substituted value: 146
 MECH cell throw: 12
-MECH cell typed negative: 85
+MECH cell typed negative: 89
 MECH cell unaffected: 502
 MECH interposition not checked: cross-file: 6
 MECH other-function cell-level: 11
