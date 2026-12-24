@@ -145,11 +145,31 @@ Readers of the two bounds at the ref: the classifier clamp `market-regime.ts:360
 
 **Read 1 — expected use, written and pushed before it runs (PM `1585688234090958889` item 4).** Read 1 counts, per asset class and UTC day over the last seven full days, pair-scan archive rows whose `regime_confidence` (written from `regimeResult.confidence` at `market-context-engine.ts:1569`, the classifier's post-multiply, post-clamp output) is exactly the floor (0.45) or exactly the ceiling (1.0), and the same on closed trades' `regime_confidence_raw` and `regime_confidence_modulated`. **Its only use is the "before" figure of objective 9(e).** After the multiply is removed, the same count on post-deploy rows is the "after"; the expected change is that the floor share goes to zero at the live seeds (scope §3c step 1: no raw branch reaches 0.45) and the ceiling share moves by however often the multiply pushed a value to 1.0. **It decides nothing**: no plan item, threshold or bound disposition depends on it. If the floor share is already zero, objective 9(e)'s floor half is recorded as vacuous, not as a pass.
 
-### B4. Step-2 database reads — PM window 16:25-17:00Z (2026-12-24), one at a time, `dt-sql`, day by day — *results pending*
-1. Regime confidence at 0.45 / 1.0 (B3.1).
-2. Macro feed, database half: rows per UTC day since Nov 1, stale minutes beyond 300 s, `fallback_active` minutes.
-3. Crypto trading universe: distinct crypto symbols in the pair-scan archive over the last 24 h, beside the recorder's 357.
-4. App-to-database clock difference.
-5. Macro modifier values on xStock closed trades (the r3 mis-attribution, counted).
+### B4. Step-2 database reads — PM window 16:25-17:00Z, 2026-12-24 (START 16:25Z, FINISH 16:28Z; PM `1585688234090958889`)
+Every read through `dt-sql` (database-enforced `dt_reader`), one statement at a time, on its default limits; read 1 one UTC day per statement (8-20 s each); the rest under 4 s each. No `Database connection waits on dawntrader_main` alert active at 16:25:02Z (instrument control: 472 resolved rows of that title in the file). One refused attempt (the reader could not open a file under `/root`) failed before connecting; `dt-sql --status` read `not locked` before and after. Query text: staging `/root/r124c/`.
+
+**Read 1 — the objective 9(e) "before" (its use was pushed first at `e4b15b1fd`, B3.1).** Object: `pair_scan_archive.regime_confidence`, the classifier's post-multiply, post-clamp output (`market-context-engine.ts:1569`). Population: every row, Dec 17-23 UTC, per class. Live floor seed: `regime_classifier` `b67_5_post_composition_floor` = 0.45 for `*` (updated 2026-05-15 by `b-new-39-phase1-floor-revert`) and for `xstock_spot` (2026-05-25, `b79.0n.confidence-chain-seed`).
+
+| day | crypto rows | at 0.45 | share | at 1.0 | below 0.45 | crypto max | xStock rows | xStock at 0.45 / 1.0 | xStock min-max |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 12-17 | 164,748 | 6,369 | 3.87% | 0 | 0 | 0.995026 | 136,160 | 0 / 0 | 0.500044-0.882576 |
+| 12-18 | 151,491 | 3,561 | 2.35% | 206 | 0 | 1.000000 | 140,465 | 0 / 0 | 0.500031-0.879714 |
+| 12-19 | 141,033 | 4,975 | 3.53% | 1 | 0 | 1.000000 | 6,058 | 0 / 0 | 0.500491-0.872639 |
+| 12-20 | 116,613 | 2,689 | 2.31% | 0 | 0 | 0.938108 | 0 (weekend) | — | — |
+| 12-21 | 80,312 | 527 | 0.66% | 0 | 0 | 0.938189 | 136,396 | 0 / 0 | 0.500000-0.878989 |
+| 12-22 | 93,450 | 6,428 | 6.88% | 0 | 0 | 0.938191 | 143,224 | 0 / 0 | 0.500135-0.884255 |
+| 12-23 | 114,037 | 4,384 | 3.84% | 0 | 0 | 0.941101 | 145,272 | 0 / 0 | 0.500057-0.885861 |
+| **week** | **861,684** | **28,933** | **3.36%** | **207 (0.024%)** | **0** | | **707,575** | **0 / 0** | |
+
+Closed trades closed Dec 17-23 (`regime_confidence_raw`, `regime_confidence_modulated`, both `real`, compared within 1e-6): crypto 19 rows (raw non-null 15, range 0.561-0.926), xStock 114 (raw non-null 34, range 0.515-0.980) — **zero at 0.45 or 1.0, raw or modulated.**
+**What it says for objective 9(e):** the floor half is **not vacuous for crypto** — 3.36% of crypto pair-scan rows sit exactly on the floor, and 207 rows on the ceiling (206 of them on 12-18). The xStock half is vacuous on both bounds (minimum 0.500000) and is recorded as such. The expected "after" (scope §3c step 1: no raw branch reaches 0.45, so the floor rows are raw × macro products below it) is the prediction 9(e) tests; this read decides nothing now.
+
+**Read 2 — macro feed, database half (Nov 1 00:00Z → Dec 24 16:2xZ).** Object: `macro_feed_archive`; one source in the whole range, `coingecko-pro-global`. Per UTC day: 1,381-1,443 rows (1,440 is one a minute); `fallback_active` rows 18 in total (largest day 12-05, 5); **rows whose `snapshot.lastSuccessAt` is more than 300 s behind `captured_at`: 0**; rows with no usable `lastSuccessAt`: 0; **gaps over 300 s between rows: 2** — 11-04 (688 s) and 11-16 (3,660 s). Control for the zero: the largest age the same expression returned is 132 s (11-26 14:57:26Z, a fallback row), then 60 s, so the count sees real ages. `modifier_value` is NULL by design (`external-macro-feed.ts:490` passes `undefined`; scope §3d already flags the System Manual row). The warm half (May 4 → Oct 31) is the loader's first output (Previously-vs-now item 3).
+
+**Read 3 — crypto trading universe.** `count(distinct symbol)` in `pair_scan_archive`, `asset_class = 'crypto_spot'`, last 24 h to ~16:27Z: **260** symbols over 138,528 rows, against the recorder universe of 357. Per day Dec 17-23 it ranged 119-273 (read 1's `syms` column).
+
+**Read 4 — app-host-to-database clock.** Three brackets: host `date -u +%s.%N` before and after `dt-sql -c "select extract(epoch from clock_timestamp())"` on staging, which is the host the app runs on. The database time fell **inside every bracket** (widths 0.430, 0.394, 0.406 s). ⇒ **|host − database| ≤ 0.43 s**, bounded by the bracket width, not finer. The database time sits 0.167-0.185 s after each bracket midpoint, but the reader's connection setup comes before the query, so the bracket is asymmetric and the midpoint is not the offset. The margin's clock leg uses the 0.43 s bound unless a finer instrument is built at Half B's Step 2.
+
+**Read 5 — macro modifier on xStock closed trades (the r3 mis-attribution, counted).** `closed_trades`, `asset_class = 'xstock_spot'`, `closed_at` not null, every month on file: **1,877 rows, 1,875 carry `macro_modifier_value` ≠ 1.0** (all but 2 in July), range 0.85-1.05 — the crypto modifier's range — while the xStock classifier output never touched either clamp (read 1). Objective 9's record change 3 removes this.
 
 ### B5-B12 — *drafting:* study plan record (`STUDY_FRAMEWORK.md`), family-size reconciliation and the deciding three, KD-207 r4 declaration, Half-B source-independent answers, AUDIT AIDS RUN, the plan, observation windows, plain-language summary.
