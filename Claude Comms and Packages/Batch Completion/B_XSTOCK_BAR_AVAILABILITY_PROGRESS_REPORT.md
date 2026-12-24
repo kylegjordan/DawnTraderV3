@@ -126,6 +126,8 @@ An exactness-cap refusal, unreadable evidence source, incomplete stored result, 
 - The first complete end-to-end unattended CLI runtime, including its lighter catalog and certification legs, is measured by R2prime itself; the 471,843 ms result covered the four heavy legs only.
 - **Open item added 2026-12-04 (Langston ruling 6 on `B-XSTOCK-INTAKE-SELF-RECOVERY`): what a post-loss writer handoff should record.** After a PERMANENT flush drop the durable `orphanAdmissions !== 0` check throws at the next shutdown, losing only the clean-handoff record and the next boot’s predecessor chain. The throw stays; the open question is a decision, owed before Step 11. Record: `RUNNING_ISSUES` #707, 2026-12-04 note.
 
+- **Open item added 2026-12-24 (NEW Claude, from Langston's row 107 gate-2 ruling): the legacy snapshot write-back can de-certify a certified bucket.** It overwrites prices and leaves the availability columns; the live reader catches the mismatch and downgrades the bar, so no false certificate. No reach today (0 certified snapshot rows, 0 revisions, 2026-12-24). Must be closed before any phase writes certified snapshot rows. Detail: `RUNNING_ISSUES` #707, 2026-12-24 item.
+
 ## 7. Active observation controls
 
 - Event-wait alert `48fce948-f9e5-4540-bee5-a94665de8993` (R2prime, triggered 2026-12-10T00:45:00Z): its event, the read-back and Langston's ruling, has happened; it is resolved with evidence at the R2'' deploy and superseded by a new event-wait triggering about 2026-12-26T00:45:00Z. Never acknowledged.
