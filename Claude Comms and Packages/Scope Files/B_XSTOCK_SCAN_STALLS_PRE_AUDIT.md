@@ -4,8 +4,9 @@ change-class: architecture
 
 - **Owner:** CC-C (ANALYST Claude). **Reviewer:** Langston. **Scope:** r2 `4f23e53f0` (Step 1 APPROVED).
 - **Evidence date:** 2026-12-24, about 11:30-13:00Z. Code is quoted at the build that served each episode (scope F-3): `5ecd7ee24` for Nov 26-28, `8f97c294e` for Nov 28-Dec 2. The working tree for the aids was `b6c401135`. Staging now serves `bf656884c`.
-- **The database is HELD** (PM, until NEW's row 107 run 2 finishes). Nothing here reads it. §6 lists every read that waits for it.
-- **No code at Step 2. No code until row 124b's code lands** (KD-266, C-K1).
+- **The database:** held at r1; PM reopened it to CC-C 13:06-13:14Z on 2026-12-24 (start 1585645416660078617, finish 1585646925074538659). What those reads found is in §6. A further read needs PM again.
+- **No app code at Step 2. No app code until row 124b's code lands** (KD-266, C-K1). The two replay tools under `scripts/kd266/` are committed measurement scripts, not app code (Langston, minor).
+- **r2 (2026-12-24 ~13:45Z) folds Langston's Step-2 PROCEED (1585644710662504592): corrections 1-5, the P-3 upgrade, two forecast tightenings and three minor items.** Rows 5-9 of §0 list what moved.
 
 ## 0. PREVIOUSLY STATED vs NOW
 
@@ -15,6 +16,12 @@ change-class: architecture
 | 2 | Freeze leg, scope §2.5: "no cause; leads are time of day, the universe refresh, Thanksgiving" | **one mechanism fits all six ≥ 10 s episodes**: a burst of writes to the system-alerts file, each a synchronous whole-file read and rewrite, set off by a US market holiday or half-day (§2) | measured below. The universe-refresh lead stays open, but only for the 4.5 s line at Nov 26 03:02. |
 | 3 | Scope §2.4: "freezes ≥ 10 s confirmed only Nov 26-30; before that unknown" | unchanged as a **measurement**. The mechanism adds a **reason**: the trigger first became possible on Nov 26 (§2.6) | it is an explanation, not a new reading of the Jul-Nov gap. |
 | 4 | Scope §2.3: 43 scan timeouts | 43, now classified: 33 ended in a Postgres statement cancel, 2 finished late, 8 have no out-log reach (§4) | new classification, same count |
+| 5 | r1 §2.4: Nov 26 11:49, 12:32 and 21:30 had "no alert-file burst" | **each had 15 rows minted in that minute** (the venue-quiet duration family); so did 03:02 (15), 01:45 (11) and 14:30-31 (17) | r1's detector counted only minutes with 60 or more operations, so a 15-row burst read as none. A false absence at my own instrument (Langston correction 1). |
+| 6 | r1 §2.2: every ≥ 10 s episode has 60+ operations; the cost per operation implied at ≈ 200-430 ms | **every drift of 1 s or more on Nov 26 sits in a minute with 11+ mints, and every 10+-mint minute carries one: 7 of 7, both ways; the drift equals the burst's `created_at` span to within about 10%;** median gap at 14:56 is 148 ms against the replay's 140 ms | `created_at` is stamped before the lock and each write is awaited, so the gaps are the cost (Langston correction 2, §2.2b) |
+| 7 | r1 §2.2: "no large burst, no freeze case exists" | **one exists:** Dec 7, two 12-mint minutes (7.9 s, 7.4 s spans) from the deploy tooling, outside the app process, and zero drift of 1 s or more all day; and Oct-early Nov has 11-74-mint minutes whose drift is outside the log's reach | Langston correction 3 |
+| 8 | r1: universe-refresh lead open for Nov 26 03:02 | **withdrawn:** 03:02 is a 15-mint burst, 4.746 s span, 4,499 ms drift | explained by the same mechanism (Langston correction 2); plan item P-4 dropped |
+| 9 | r1 P-5: recommend A + B | **B fixes the class, A fixes the largest instance; keep both, and A widens to every per-symbol or per-trade family** | the 15-mint bursts are the venue-quiet sweep, which (A) as written does not touch (Langston correction 5) |
+| 10 | r1 §2.2: Nov 27 18:25-26 "only 2 rows minted" | 5 (1 + 4) | recount (Langston, minor); not load-bearing |
 
 ## 1. SOURCES READ (the six, named)
 
@@ -31,7 +38,7 @@ change-class: architecture
 
 ### 2.1 The mechanism, with the lines that implement it (at `5ecd7ee24`)
 
-- **Every alert write rewrites the whole file, synchronously.** `addAlert` (`system-alerts.ts:552-595`) takes the lock, calls `readAllAlerts()` (`readFileSync` + split + `JSON.parse` per line, `:474`), pushes one row and calls `writeAllAlertsAtomic(all)` (`writeFileSync` tmp + rename, `:515-518`). `mergeAlertMetadata` does the same read-modify-rewrite on every call. A dedupe hit in `addAlert` returns after the read, so it costs the read without the write.
+- **Every alert write rewrites the whole file, synchronously.** `addAlert` (`system-alerts.ts:552-595`) takes the lock, calls `readAllAlerts()` (`readFileSync` + split + `JSON.parse` per line: `const raw = fs.readFileSync(ALERTS_FILE, 'utf-8');` at `:472` in `5ecd7ee24`, `:474` in `bf656884c`), pushes one row and calls `writeAllAlertsAtomic(all)` (`writeFileSync` tmp + rename, `:515-518`). `mergeAlertMetadata` does the same read-modify-rewrite on every call. A dedupe hit in `addAlert` returns after the read, so it costs the read without the write.
 - **The uncontended lock does not yield.** `acquireLock` (`:401-430`) succeeds on its first `openSync` with no timer, so a chain of awaited writes runs without a macrotask boundary.
 - **The contended lock does not yield to the engine clock either.** A writer that finds the lock held waits on `setTimeout(LOCK_RETRY_DELAY_MS)`. Writers started together all wait on timers of the **same duration**, and Node runs same-duration timers back to back in one pass. Each retry's continuation takes the lock its predecessor just released and does its whole synchronous read and rewrite before the next retry runs. The engine clock's interval timer sits in a different list and waits for the pass to end. **This answers the fresh reader's objection** that the retry timer is a yield (REVIEWER line, §2.7). It is **measured**, not argued: §2.3.
 - **The VTS no-decision rail writes one alert operation per trade, and on a market holiday all open xStock trades cross at once.** `vts-runner.ts:4112-4118`: on the crossing, `[8a-P3][VTS_NO_TRIGGER_ESCALATION]` is logged and `await onCrossing(...)` writes the trade's alert. `vts-runner.ts:4103`: when a decision returns, `markDecided(tradeId, …)` merges a decided mark into each open row and membership (fire-and-forget; `vts-rail-reporting.ts:125` says *"each mark is one whole-file rewrite of the alert file"*).
@@ -46,11 +53,32 @@ Freeze sizes are from scope §2.2 (S1). Operation counts are from today's `syste
 | Nov 26 14:57 (Thanksgiving) | ≈ 91 s (74,513 + 16,458 ms) | **450 rail rows minted** 14:56-14:57; 450 `ESCALATION` lines 14:56:11 → 14:57:43 | ≈ 200 ms |
 | Nov 27 01:35 (the overnight session resumes) | ≈ 42 s (20,909 + 20,815) | **97 decided marks** at 01:35 (floor), 97 `NO_TRIGGER_END` lines | ≤ 430 ms; ≈ 215 ms if each trade wrote a row mark and a member mark |
 | Nov 27 14:45 (regular session flips) | ≈ 25 s (12,218 + 12,779) | **66 + 25 decided marks** at 14:45-14:46 | ≈ 270 ms (floor count) |
-| Nov 27 18:26 (half-day close 13:00 ET) | ≈ 67 s (42,035 + 24,950) | 283 `ESCALATION` lines but only 2 rows minted in those minutes: **standing-record joins**, each a dedupe read plus a metadata rewrite (reader's inference, consistent with the code) | not separable |
+| Nov 27 18:26 (half-day close 13:00 ET) | ≈ 67 s (42,035 + 24,950) | 283 `ESCALATION` lines but only 5 rows minted in those minutes (1 + 4): **standing-record joins**, each a dedupe read plus a metadata rewrite (reader's inference, consistent with the code) | not separable |
 | Nov 27 18:36 | ≈ 26 s (25,563) | 70 rows minted at 18:36, 61 at 18:46 (the 9,821 ms line); 2-9 s drifts each minute between. **Hypothesis:** the minute sweep paging standing-record members through its own key, not the per-trade crossing | ≈ 365 ms |
 | Nov 30 14:45 (Monday after the long weekend) | ≈ 21 s (10,612 + 10,864) | **60 + 28 decided marks** at 14:45-14:46 | ≈ 240 ms |
 
-**The control:** on **Dec 1, 2, 3, 4, 7 and 8** the same 14:44:30-14:47:30 window held **124-233 `NO_TRIGGER_END` lines and ZERO decided marks**, and the largest drift was 249 ms. Nov 25 had 160 END lines, 0 marks, no drift. **So the exit loop's work and log volume at the 09:45 ET flip do not freeze the engine; the alert-file writes do.** Every ≥ 10 s episode has at least 60 alert-file operations in its minute. No day after Nov 30 has a burst of that size, so no "large burst, no freeze" case exists to test against (dose-response stated as untested in that direction).
+**The control:** on **Dec 1, 2, 3, 4, 7 and 8** the same 14:44:30-14:47:30 window held **124-233 `NO_TRIGGER_END` lines and ZERO decided marks**, and the largest drift was 249 ms. Nov 25 had 160 END lines, 0 marks, no drift. **So the exit loop's work and log volume at the 09:45 ET flip do not freeze the engine; the alert-file writes do.** Every ≥ 10 s episode has at least 60 alert-file operations in its minute.
+
+### 2.2b Drift equals burst span (Langston's join, re-checkable from the same two files)
+
+Every `DRIFT_WARNING` of 1,000 ms or more on Nov 26, joined to the `created_at` span of the alert rows minted in its minute. `created_at` is stamped when `addAlert` is entered, before the lock, and each writer awaits its write, so the gaps between consecutive rows are the per-write cost.
+
+| minute (Nov 26 unless dated) | rows minted | `created_at` span | drift | writer |
+|---|---|---|---|---|
+| 01:45 | 11 | 2.395 s | 1,685 ms | in-process |
+| 03:02 | 15 | 4.746 s | 4,499 ms | in-process |
+| 11:49 | 15 | 5.474 s | 5,159 ms | in-process, venue-quiet duration sweep |
+| 12:32 | 15 | 5.715 s | 5,554 ms | in-process, venue-quiet duration sweep |
+| 14:30-31 | 17 | 3.257 s | 3,565 + 2,272 ms | in-process, "mark older than ceiling" (active engine) |
+| 14:56-57 | 452 (450 the rail) | 92.9 s | 74,513 + 16,458 ms | in-process, VTS rail |
+| 21:30 | 15 | 7.132 s | 7,145 ms | in-process, venue-quiet duration sweep |
+| Nov 27 14:45 | 66 decided marks | 12.520 s | 12,779 ms | in-process, the rail clearing (Langston re-derived, 1585653048154259528) |
+| Nov 30 14:45 | 60 decided marks | 11.331 s | 10,864 ms | in-process, the rail clearing (same) |
+
+**Nine of nine on two families (mints and marks); the first seven both directions:** every drift of 1 s or more sits in a minute with 11 or more mints, and every minute with 10 or more mints carries one. Median gap at 14:56 is 148 ms, against replay (a)'s 140 ms at 3,754 rows (§2.3). This replaces §2.2's "implied cost" column, which was a coarser derivation.
+
+**Negative control, out of process (Langston correction 3):** Dec 7 has two 12-mint minutes (spans 7.9 s and 7.4 s, median gaps 0.67 s and 0.64 s), an arrival profile like Nov 26 21:30. Both are "Deploy <sha>" rows written by the deploy tooling from outside the app process. Dec 7's 756 `DRIFT_WARNING` lines include **none** of 1 s or more. **So the freeze is the in-process synchronous write, not the file, the disk or the row count.** Every forecast burst now records its writer (§3).
+**Reach, stated:** 20+ days in Oct-early Nov carry 11-74-mint minutes at 13:40/14:40Z, but the error log starts at `error__2026-11-25`, so their drift cannot be read. A dose population exists there whose response is outside the log's reach; it neither supports nor refutes.
 
 ### 2.3 Two replays (positive controls for the mechanism)
 
@@ -64,7 +92,8 @@ Freeze sizes are from scope §2.2 (S1). Operation counts are from today's `syste
   | 5,764 (today) | 11.16 MB | 196 / 272 / 318 ms (measured earlier today) |
 
   The live implied cost (200-430 ms) is up to twice the replay. That is expected with a loaded engine, the decided-mark floor, and today's rows standing in for November's. The truncation uses today's versions of those rows, so the sizes are approximate.
-- **(b) Does a contended lock yield to the clock?** A short script reproduces the lock and retry from `system-alerts.ts:401-430` and a 1 s interval clock that measures drift the way `central-clock.ts` does: `scripts/kd266/alert-lock-drift-replay.mjs <N> <ms> forget|await`. Replay (a) is `scripts/kd266/alert-write-cost.mjs <copy> <rows>`, run on a copy in `/tmp` that is deleted afterwards.
+- **(b) Does a contended lock yield to the clock?** A short script reproduces the lock and retry of the **serving builds' in-file lock** — `async function acquireLock()` in `system-alerts.ts` (`:401-430` at `5ecd7ee24`; `:403-437` at `bf656884c`, throw `failed to acquire lock after ${LOCK_RETRY_MAX} retries` at `:436`): `openSync` with `O_EXCL`, on `EEXIST` a `statSync` stale check and `await new Promise(... setTimeout(resolve, LOCK_RETRY_DELAY_MS))`, 50 × 100 ms — and a 1 s interval clock that measures drift the way `central-clock.ts` does: `scripts/kd266/alert-lock-drift-replay.mjs <N> <ms> forget|await`. Replay (a) is `scripts/kd266/alert-write-cost.mjs <copy> <rows>`, run on a copy in `/tmp` that is deleted afterwards.
+  - **Which lock, stated (r2, Langston 1585653345882865818).** The branch head has a different lock: `server/services/system-alert-file-lock.mjs` (added `35fa803be`, 2026-11-27; `WAIT_MS = 5_000` `:11`, `RETRY_MS = 100` `:12`, `deadline` `:188`, throw `:212` at `c29ef2960`). **It is in neither `bf656884c` (serving) nor `cb572666b` (the Dec 25 release)**, so it does not run through F1-F4 and the replay does not model it. Its retry differs: each failed attempt calls `readReclaimableOwner` (a file read) until an owner is found reclaimable, and then runs one reaper spawn per acquisition (`if (!reaped && …)`, `:201-203`). That adds file work per retry the replay omits, so on the head a real burst would be at least as bad as the replay. **Nothing may tune `WAIT_MS` or `RETRY_MS` from this replay** until a replay of the head's lock exists.
   - 40 fire-and-forget writers of 200 ms each: **one drift line of 7,197 ms** on staging (7,331 ms locally on v22).
   - 40 awaited writers: 7,327 ms.
   - 97 fire-and-forget writers: **one drift line of 18,868 ms**, against Nov 27 01:35's 20,909 ms for 97 marks.
@@ -73,8 +102,7 @@ Freeze sizes are from scope §2.2 (S1). Operation counts are from today's `syste
 
 ### 2.4 What this does NOT explain (stated, not hidden)
 
-- **Nov 26 03:02:28 (4,499 ms)**, the universe refresh's first successful run (scope §2.5, F-2). It stays a separate lead for Step 3 measurement.
-- **Nov 26 11:49 (5.2 s), 12:32 (5.6 s), 21:30 (7.1 s):** no alert-file burst was found. Unattributed. GC is untested (no heap data); alert-file parse churn could itself drive GC.
+- *(r2: Nov 26 03:02, 11:49, 12:32 and 21:30 moved to §2.2b. Each is a 15-mint burst whose span matches its drift. r1 said "no alert-file burst was found" for the last three, a false absence: the detector counted only minutes with 60 or more operations.)*
 - **Oct 8-9 (S4):** a blocked loop of unknown size, before the per-trade rail had marks (row 2 increment 4a deployed Oct 16). Not explained by this.
 - **Other work at the resume moments.** At 01:35 and 14:45 the venue resumes, and the sigma refill, quote handling and the evaluation loop all run. Their share is not separated from the marks'. The replay shows the marks alone are enough for the size seen; it does not show the rest contributes nothing.
 - **The 150-500 ms tripwire stalls** (26,595 lines since Dec 17, S2) could be single alert writes, since one write now costs 196-318 ms. **Untested lead** (plan item P-3).
@@ -106,6 +134,11 @@ Both builds that will run share the predicate and the store unchanged: `bf656884
 | F2 | Dec 25 14:53-15:00 | a mass mint (all open xStock VTS trades) and a drift ≥ 10 s; plausibly 60-120 s at today's file size | as F1 |
 | F3 | Dec 28 ≈ 01:00-01:40, and **14:44-14:48** | decided-mark bursts and a drift ≥ 10 s, if rail rows from F1/F2 are still open | as F1 |
 | F4 | Jan 1 14:53-15:00; Jan 4 ≈ 01:00-01:40 and **14:44-14:48** | as F2 and F3 | as F1 |
+
+**r2 tightenings, written 2026-12-24 ~13:50Z, before F1 opens (Langston 1585644710662504592):**
+- **Shape, not only size.** For each burst in a window: the summed `DRIFT_WARNING` ms of the minutes it covers is predicted to be **within 20% of the burst's `created_at` span** (first to last in-process row in the burst). §2.2b's seven cases sit within about 10%. A burst of 10 or more in-process rows whose summed drift is more than 20% away from its span **refutes the shape**, even if a drift of 10 s or more is seen.
+- **Writer, every burst.** Each burst's rows are classed in-process (the app: rail, venue-quiet, active engine, pool) or out-of-process (CLI, deploy tooling, checker), from the row's title and `source`/`metadata`. **Only in-process rows count toward a prediction.** An out-of-process burst with no drift inside a window (for example a deploy or the KD-262 sweep) is recorded as a control, not as a refutation.
+- **Writes, all kinds.** Mints, decided marks, joins and resolves all count as alert-file writes (PM 1585648035155808422).
 
 - **Reading:** from the error log, after the KD-262 hold (Dec 28 14:45Z), unless PM rules that a log read of the engine clock is not an xStock read. The error log keeps 30 days, so nothing is lost by waiting.
 - **Three consequences, each with its owner:**
@@ -151,16 +184,17 @@ Both builds that will run share the predicate and the store unchanged: `bf656884
 |---|---|---|
 | clock subscribers: three in the System Manual, five in the map | System Manual §2 | written from OBJ-2's own enumeration (§7) |
 | neither document says what a freeze does to the system, or what the scan timeout does to a running cycle | both | §2.1 and §4.1 |
-| **the alert file is not described as a shared synchronous resource whose per-write cost grows with its size** | System Impact Map system-alerts entry | blast radius: every writer blocks the event loop for one full read-and-rewrite (196-318 ms today) |
+| **the alert file is not described as a shared synchronous resource whose per-write cost grows with its size** | System Impact Map system-alerts entry | blast radius: every writer blocks the event loop for one full read-and-rewrite (196-318 ms today). **And a burst can silence other alerts:** a contending writer retries `LOCK_RETRY_MAX` 50 × `LOCK_RETRY_DELAY_MS` 100 ms, about 5 s, then throws (`:434` at `5ecd7ee24`), and the Nov 26 burst held the file for 92 s. Latent, not observed: zero `failed to acquire lock` lines Nov 26-27, with the module's output shown reachable by the one `stale lock detected` line in `error__2026-12-01`. The thing that would report the freeze is the thing the freeze can disable (Langston correction 4). |
 | the `vts-rail` entry does not say its writes are per trade, or that a holiday makes them all-at-once | System Impact Map `vts-rail` entry | add |
 | `bridge/canonical/` has no coverage of the alert file or the VTS rail | — | record only; it postdates the corpus |
 
 ## 6. READS THAT WAIT FOR THE DATABASE (PM's word), in order
 
-1. Warm-storage crypto archive months Jul-Oct (OBJ-1, S6 extended); whether the crypto archiver shares the Node process.
-2. `#1037` am.8 re-derived: the pool-wait rows per timeout day, and which statement each names.
-3. Database-side activity at the 06:45Z and 00:00Z clusters, if the managed database exposes it.
-4. The universe refresh run row on Nov 26 (its size, for the 03:02 lead).
+*(r2: PM reopened the database to CC-C 13:06-13:14Z; results per item. `dt-sql` as `dt_reader`, one statement at a time.)*
+1. Warm-storage crypto archive months Jul-Oct (OBJ-1, S6 extended); whether the crypto archiver shares the Node process. **Listing DONE:** `data_archive_manifest`, tier warm, state active: `crypto_spot_ohlc_1m` 7 objects 2026-04-28 → 10-31 (23.7M rows), `crypto_spot_ticker_snap` 36 objects 04-30 → 10-31 (54.7M rows), `crypto_perp_ohlc_1m` and `crypto_perp_ticker_snap` 98 objects each 08-18 → 11-23. **Still owed:** reading an object's contents for the Jul-Oct months, and the same-process question, which is a code read, not a database read.
+2. `#1037` am.8 re-derived: the pool-wait rows per timeout day, and which statement each names. **Read from the alert file, not the database** (`system-alerts.jsonl`, dedupe prefix `db-pool-wait:dawntrader_main`, 470 rows; 457 name `sql:with:xstock_spot_ticker_snap` as `maxWaitSite`). **Waits over 5 s occurred only on Nov 26 (18, max 75,336 ms), Nov 27 (179, max 42,899 ms) and Nov 30 (161, max 11,512 ms), the freeze days;** every later day has none, with daily maxima of 1-3.8 s. Nov 26's 75.3 s matches its 74.5 s freeze. **So the long pool waits look like an effect of the freeze** (a frozen loop cannot release connections), not a second cause. That is a lead for P-6, not a verdict.
+3. Database-side activity at the 06:45Z and 00:00Z clusters, if the managed database exposes it. **Partly:** `pg_stat_statements` 1.11 is installed (schema `extensions`) and readable by `dt_reader`, but it is **cumulative since 2026-03-30 15:53:47Z**, so a window can be read only by taking a snapshot before and after it. The xStock ticker `WITH` query shows 28.9M calls, mean 0.5 ms, max 15.2 s, a lifetime figure that cannot be placed in a window. **Owed:** bracketing snapshots around one 06:45Z and one 00:00Z cluster, on PM's next database window.
+4. *(r2: dropped; Nov 26 03:02 is explained, §2.2b.)*
 
 **No longer needs the database:** the alert-file size history (reconstructed from row `created_at`, §2.3). The code diff of the alert store across `e3a96a812` → `8f97c294e` → `dffd30c0e` is a git read, done in §3.
 
@@ -175,7 +209,7 @@ Both builds that will run share the predicate and the store unchanged: `bf656884
 
 | aid | command | header | hits |
 |---|---|---|---|
-| census | `node scripts/crew-tooling/census.mjs --symbol mergeAlertMetadata --file server/services/system-alerts.ts` | `CENSUS mergeAlertMetadata at b6c401135 (working tree)` | 9 uses in 7 files. Reached: `db-pool-alerts`, active execution engine, `paper-no-trigger-clear`, `xstock-bar-availability`, `system-alerts`, `vts-rail-reporting` (the rail, followed in §2). The others are bounded per event, not per trade, and are not part of the burst (noted). One test is not reached. 0 entry points. |
+| census | `node scripts/crew-tooling/census.mjs --symbol mergeAlertMetadata --file server/services/system-alerts.ts` | `CENSUS mergeAlertMetadata at b6c401135 (working tree)` | 9 uses in 7 files. Reached: `db-pool-alerts`, active execution engine, `paper-no-trigger-clear`, `xstock-bar-availability`, `system-alerts`, `vts-rail-reporting` (the rail, followed in §2). r1 said the others "are bounded per event, not per trade, and are not part of the burst". **r2: that is refuted for the per-symbol families:** the venue-quiet duration sweep (`venue-quiet-alerting.ts:377`, one awaited `addAlert` per position) and the active engine's "mark older than ceiling" row (`active-execution-engine.ts:514`) arrive all at once for the same reason the rail does (§2.2b). One test is not reached. 0 entry points. |
 | census | `… --symbol addAlert --file server/services/system-alerts.ts` | `CENSUS addAlert at b6c401135 (working tree)` | 165 uses in 59 files; 38 reached. Only the rail fires per trade in one pass (followed). The rest are per event, noted as the blast radius in §5 and not followed one by one. 21 are hand-run scripts or tests. |
 | census | `… --symbol markDecided --file server/services/vts-rail-reporting.ts` | `CENSUS markDecided at b6c401135 (working tree)` | 13 uses in 3 files; caller `vts-runner.ts` (followed, `:4103`) |
 | census | `… --symbol isXstockRailPagingTime --file server/asset_classes/xstock_spot/market-hours.ts` | `CENSUS isXstockRailPagingTime at b6c401135 (working tree)` | 18 uses in 4 files: `vts-runner`, `vts-rail-reporting` (followed); `trailing-exit-controller` imports the module (not this predicate's caller path for the rail; noted) |
@@ -200,9 +234,9 @@ Both builds that will run share the predicate and the store unchanged: `bf656884
 |---|---|---|---|---|
 | P-1 | Read F1-F4 against their pre-registered criteria; record each as seen, refuted or no-burst | §3 | OBJ-3 | after the KD-262 hold, or sooner if PM rules |
 | P-2 | **Mechanism test in code:** a unit test replaying N whole-file writes against a timer clock (replay (b)), committed with the fix so the fix is mutation-proved against it | §2.3 | OBJ-3/OBJ-5 | Step 3 |
-| P-3 | Correlate the `[4.6B][STALL]` 150-500 ms lines with alert-file writes (the file's own row timestamps, Dec 17 → now) | §2.4 | OBJ-3 | Step 2 refresh, no database |
-| P-4 | Separate the universe refresh's first-run cost (Nov 26 03:02) | scope §2.5, §2.4 | OBJ-3 | after the database reopens (§6 item 4) |
-| P-5 | **Options paper for Kyle on burst cost**, before any code. (A) batch the rail's alert writes, one read and rewrite per pass instead of per trade. (B) stop the per-write cost growing with the file's history (archive resolved rows out of the live file, or an append-only store with an index). (C) unpark `#392`'s holiday calendar: removes the holiday trigger only. (D) yield between writes: shortens each drift line but not the total stall. **My recommendation: A + B. C stays Kyle's parked call.** | §2.5, §2.7 | OBJ-6 | Step 2 deliverable, goes to PM for Kyle |
+| P-3 | **r2, upgraded:** run §2.2b's join (drift of 1 s or more against per-minute mint span) over the full 30-day error-log reach, Nov 24 onward, not Dec 17 onward; then the `[4.6B][STALL]` 150-500 ms lines against single writes. One pass either extends seven-for-seven or finds the exception | §2.2b, §2.4 | OBJ-3 | before Step 3, no database |
+| P-4 | *(r2: dropped. Nov 26 03:02 is a 15-mint burst whose span matches its drift, §2.2b.)* | §0 row 8 | — | — |
+| P-5 | **Options paper for Kyle on burst cost**, before any code. (A) batch the alert writes of **every per-symbol or per-trade family** (the VTS rail, the venue-quiet duration sweep, the active engine's mark-ceiling row), one read and rewrite per pass instead of one per item. (B) stop the per-write cost growing with the file's history (archive resolved rows out of the live file, or an append-only store with an index). (C) unpark `#392`'s holiday calendar: removes the holiday trigger only. (D) yield between writes: shortens each drift line but not the total stall. **My recommendation: A + B, and the paper says which does which: B fixes the class (any burst, any writer); A fixes the largest instances. C stays Kyle's parked call.** **r2 (Langston 1585653048154259528):** seven write sites share one function — `addAlert`, `resolveAlert`, `ackAlert`, `fireDue`, `markResurfaced` and `mergeAlertMetadata` all go through `readAllAlerts` → `writeAllAlertsAtomic` — and the clearing side multiplies per row: `resolveAlertsByDedupeKey` and its prefix variant call `resolveAlert` once per target, so clearing N rows is N whole-file rewrites, the 66/60-mark shape. **A fix batched only at the mint path misses the clearing half;** the narrowest surface that covers every writer is `writeAllAlertsAtomic` and the store under it, which is option B's home. The paper says so. | §2.5, §2.7 | OBJ-6 | Step 2 deliverable, goes to PM for Kyle |
 | P-6 | Timeout leg: re-derive `#1037` am.8; name the cancelled statement; options paper (index or narrower read, split the OHLC read out of the timed span, a statement budget below the scan budget). **Raising the 25 s budget is not a default.** | §4 | OBJ-4 | after the database reopens |
 | P-7 | `#99b (RUNNING_ISSUES:937)` re-homed on this batch, its claim corrected; `#392` gets the new cost recorded | §4.1, §2.5 | OBJ-4/OBJ-6 | this Step-2 commit's governance follow-up |
 | P-8 | **OBJ-5 order:** 124b's code first (scan path). This batch's code touches the alert store and the rail, **not the scan path**, so the two do not change one population twice. Population boundaries: 124b's deploy, the Dec 25 release, and this batch's deploy. | scope OBJ-5 | OBJ-5 | stated |
