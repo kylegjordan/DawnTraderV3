@@ -1888,3 +1888,61 @@ Deleting the candidate copy leaves `tools/p10_measured_replay.py:168,174` pinnin
 - **Laptop:** `test_pipeline` ALL CHECKS PASSED; `test_p10_measure` PASS 38 FAIL 0 SKIP 23; mutate 34, 0 not killed (16 Linux-only
   skipped); `test_due_storage` 120/0, `test_ops_boundary` 14/0, `test_birthcap` 244/0; `mutation-anchor-check --ci` 0 findings.
   The Linux halves (B1–B10, C1–C13, 16 mutants) are still unrun anywhere.
+
+#### Step 9 — P10 build, iteration 3: leg 2 rebuilt to Langston's C-1..C-4, ONE revertable commit (Infra Claude, 2026-12-24 ~17:xxZ)
+**Authority:** Langston `1585679870808039666` (mechanism CONFIRMED, conditions C-1..C-4), `1585681596462141544` (three adjusted terms),
+`1585686147299016846` (C-1 governs; the three-name list on PREFIX; publish N from the §V state copy). PM `1585681544553570488`: build on
+the topic now, nothing to the shared branch, staging or a run until Kyle answers and PM posts the slot; **keep it in its own commit so
+keeping Kyle's original terms is one `git revert`.** That commit holds code and tests only; this record is a separate docs commit and
+survives the revert.
+
+- **C-1 — the carrier.** `follow_up.py` `write_outcome()`, called from `__main__` after `exit_code()` and before `sys.exit()` — i.e. after
+  `run_hour` returns, so after every `stage_errors` writer (the deferral record at `:953` precedes four of them; Langston's catch). It writes
+  `$TOKEN_WATCH_ROOT/measure/<INVOCATION_ID>.outcome` (tmp + fsync + `os.replace`, 0640): `v`, `invocation`, `exit_code`, and
+  `OUTCOME_KEYS` = skipped, pages, stage_errors, tombstone_bad_lines, error_abandoned, buckets_behind, buckets_skipped_too_old,
+  buckets_read, cursor_before. It writes only when systemd's `INVOCATION_ID` and the unit's `TOKEN_WATCH_ROOT` are both set; a write fault
+  is logged and the run's exit code is unchanged. `measured_run.py` `read_outcome()` reads it (cap 16,384 B), removes it, and puts it in the
+  receipt as `child_outcome`; the stop-post copies the receipt whole to the mirror. Any fault (absent, torn, over the cap, not an object)
+  is named in the receipt's `faults`.
+- **Grade (`tools/p10_r3_grade.py`).** The record must be a JSON object for THIS invocation, carry the same exit code as systemd and the
+  child, and have the declared types; otherwise **NO-RECEIPT**, never PASS. Leg 2 = exit 0, or exit 1 whose only cause is the catch-up page:
+  no skip, `stage_errors`/`tombstone_bad_lines`/`error_abandoned` empty, a `buckets_behind` page present, and every page prefix
+  (`p.split(":", 1)[0]`, the expression `exit_code` uses) in **{buckets_behind, deferral_rising, deferral_age}**. `requeue_streak` and
+  `requeue_ratio` still fail (C-3). An exit status other than 0 or 1 is LIVENESS-FAILED from systemd alone.
+- **C-2 — a lost cursor.** The record carries `cursor_before` (the cursor this run started from). `None` grades **CURSOR-LOST**: counted,
+  never PASS, so the verdict is NOT-FIXED; **not a restore trigger** — that is Kyle's term and goes to him via PM. `--predict
+  --cursor-file <§V copy of state/follow_up_cursor.json> --first-run <time>` publishes N before run 1; `--expect-catchup N` makes the grade
+  compare N with the catch-up runs observed up to the first normal run.
+- **C-4 — kinds and the close.** Each graded run is named `catch-up` (buckets_behind or buckets_skipped_too_old non-zero), `normal`, or
+  `cursor-lost`. `close_ready` is true only when the verdict is FIXED and at least one `normal` run passed. Not an install blocker.
+- **Previously graded, now different:** A4b (`exit 1` with no parent receipt) was LIVENESS-FAILED from systemd alone; it is now
+  **NO-RECEIPT**, because under C-1 the cause of an exit 1 cannot be read without the record. An exit 0 with no record is NO-RECEIPT too
+  (the cursor cannot be checked).
+
+**Prediction, from the grader's own simulation on `last_bucket` 2026-12-15T13** (PM read on staging; ⚠️ **RULED ON REPORTED FACT — I have
+not read the cursor; N is published from the §V copy, not from this table**). Assumes one run starts each hour, on time:
+
+| first run starts | unread buckets | catch-up runs | of them paging (exit 1) | first normal run |
+|---|---|---|---|---|
+| 12-24 15:05Z | 218 | 5 | 5 | 6 |
+| 12-25 09:05Z | 236 | 5 | 5 | 6 |
+| 12-25 10:05Z | 237 | 6 | 5 | 7 |
+| 12-25 11:05Z | 238 | 6 | 5 | 7 |
+| 12-25 12:05Z | 239 | 6 | 6 | 7 |
+
+The two counts differ from 10:xxZ: the last catch-up run is 1–2 buckets behind, below the page threshold of 3, so it exits 0 but is still
+a catch-up run, not normal. PM's "five if by about 11:00Z, six after" matches the **paging** count; the **catch-up** count is six from
+10:xxZ. The published N is the catch-up count.
+
+**Not changed, and owed elsewhere:** leg 3's line (four-term < 268,435,456 B) against the live anon high-water (Langston `1585686147299016846`
+point 4: 271.6 / 273 / 255.4 MiB on natural runs) — figure-before-run-1, re-derive, or record-not-gate is Kyle's term via PM; nothing in
+this commit gates differently. `buckets_behind` into `BACKLOG_PAGES` is a P10 item after the window (not done).
+
+**Tests (laptop, Windows):** `test_p10_measure` PASS 80 FAIL 0 SKIP 24 (A30–A51 leg 2, NO-RECEIPT, CURSOR-LOST, kinds, close, prediction,
+constants equal `follow_up.py`'s read by AST, CLI; E1–E4 `read_outcome`; E5 Linux-only). `mutate_p10_measure` 47 mutants, 0 not killed
+(16 Linux-only skipped) — 13 new, 2 re-anchored. `test_p10_bound_exit` B12 (cursor recorded / None, record contents, no tmp left, nothing
+written outside systemd, write fault returns None, entry-point order by AST); 3 new mutants in `mutate_p10_bound_exit`, each confirmed
+killed by a B12 check. Manifest: entry 33 declared 39→42, entry 57 34→47; `mutation-anchor-check --ci` 0 findings over 55 harnesses.
+⚠️ `test_p10_bound_exit` (B1), `test_p10_refile_trim`, `test_install_cap_guard`, `test_install_history` and `test_measure_followup_memory`
+also fail on the laptop **at the unchanged parent commit** — Windows-only, not this change; CI on Linux is the grade. The Linux halves
+(B1–B10, C1–C13, E5, 16 Linux-only mutants) are still unrun anywhere.
