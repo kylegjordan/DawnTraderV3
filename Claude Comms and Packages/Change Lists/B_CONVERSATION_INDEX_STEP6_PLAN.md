@@ -471,8 +471,9 @@ r1-r9 stand except where this section says otherwise. Every cite below was re-re
 
 **BLOCKER-10 — not accepted as stated: the fences grade the tree AFTER C-7, and there the run contract is a 3-tuple.**
 Your reading of today's code is right: `nightly:260` and `precompact_run:284` unpack two, `run_once` passes `ar.run`'s
-2-tuple through (`:241`), its escape arm returns two (`:243`), and the seven fakes return two. But C-7 (r5, confirmed
-as written in your r5 review: *"C-7 was confirmed as written, including the 20 sites"*) changes exactly those sites:
+2-tuple through (`:241`), its escape arm returns two (`:243`), and the seven fakes return two. But C-7 (r5; r6 records it as
+confirmed in your review of r5, 1585579528078495896, and that wording is mine, not a quote of you) changes exactly those
+sites:
 - `run()` returns `(code, line, capture)`;
 - `:243` becomes `(8, line, None)`;
 - `:260` and `:284` unpack three;
