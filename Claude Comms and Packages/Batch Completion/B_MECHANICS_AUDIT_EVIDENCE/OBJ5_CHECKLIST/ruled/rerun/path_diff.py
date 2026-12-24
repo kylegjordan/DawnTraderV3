@@ -107,7 +107,7 @@ def main():
     done = [c for c in chunks if (rr / f'PATH_CARDS_{c}_FILLED.md').exists()]
     if not partial and done != chunks:
         sys.exit(f'REFUSED: filled cards missing for {sorted(set(chunks) - set(done))} (use --partial)')
-    diffs, n, bad, conv, conv_r6 = [], {'exit': 0, 'read': 0}, [], [], []
+    diffs, n, bad, conv, conv_r6, conv_c = [], {'exit': 0, 'read': 0}, [], [], [], []
     for ch in done:
         fill, anc, cls, pos = {}, None, None, 0
         for line in (root / 'ruled' / 'fill' / f'{ch}_FILLED.md').read_text(encoding='utf-8').split('\n'):
@@ -150,15 +150,23 @@ def main():
                     bad.append(f'{ch} {anc} {rid}: line mismatch card {loc} fill {f[0]}')
                     continue
                 ck, fk = exit_kind(klass, True), exit_kind(f[1], False)
+                if fk == 'diverted' and ck.startswith('taken'):
+                    # Langston 1585573535256936550 R2 shape (c): the card reaches the exit on a fork; the fill's single
+                    # path says this absence diverts. Recorded on the card side with its count, not scored - but only
+                    # once the fork's condition is confirmed at the pin as NOT the absent input (listed below).
+                    conv_c.append((ch, anc, rid, loc, f'fill ARM: {f[1]}', f'card CLASS: {klass}'))
+                    continue
                 if ck != fk:
                     delta.append(f'arm: fill `{fk}` · card `{ck}`')
                 if r6kinds(r6) != r6kinds(f[2]):
-                    if ck.startswith('taken') and fk.startswith('taken'):
-                        delta.append(f'R6: fill {sorted(r6kinds(f[2]))} · card {sorted(r6kinds(r6))}')
-                    else:
-                        # method step 2.3: a not-taken exit's R6 is what the absence actually produces; the fill gave
-                        # the exit's own observable. Counted, not scored.
+                    if ck != fk:
+                        # Langston 1585573535256936550 R1: an R6 difference on an exit whose ARM already differs is
+                        # entailed by that one error; scoring it too would count the error twice. Counted, not scored.
                         conv_r6.append((ch, anc, rid))
+                    else:
+                        # both sides agree on the arm (taken, or both not taken): the brief's own R6 rule (a not-taken
+                        # exit's R6 is what the absence actually produces) bound the fill too, so it is scored.
+                        delta.append(f'R6: fill {sorted(r6kinds(f[2]))} · card {sorted(r6kinds(r6))}')
                 if delta:
                     diffs.append((ch, anc, rid, loc, delta, f'fill ARM: {f[1]} · R6: {f[2]}', f'card CLASS: {klass} · R6: {r6}'))
             else:
@@ -167,11 +175,11 @@ def main():
                 loc = f[0]
                 cl, fl = read_letter(arm), read_letter(f[1])
                 if fl == 'none' and arrives.strip().startswith('not reached') and cl in 'PSRT':
-                    # method convention (PATH_CARD_METHOD step 2.4: `none` only with `unaffected`): the card letters a
-                    # not-reached read by the exit that stops the path; the fill wrote `none`. Counted, not scored.
+                    # method convention (PATH_CARD_METHOD step 2.4, `none` only with `unaffected`, arrived after the
+                    # fill): the ARM cell alone is not scored. SINK and R6 are not governed by it and are compared
+                    # below (Langston 1585573535256936550 R1: the skip is the cell, not the row).
                     conv.append((ch, anc, rid, cl))
-                    continue
-                if cl != fl:
+                elif cl != fl:
                     delta.append(f'arm: fill `{fl}` · card `{cl}`')
                 if not (cl == 'none' and fl == 'none'):
                     if sinkkey(sink, near) != sinkkey(f[2], near):
@@ -190,16 +198,21 @@ def main():
     lines = [f'# OBJ-5 path-card re-run, step 4 diff - chunks {", ".join(done)}' + (' (PARTIAL)' if done != chunks else ''),
              '', f'Compared: {n["exit"]} exits, {n["read"]} reads · differences: {len(diffs)} items. '
              'Each difference is a lead, confirmed at the pin before any fill line changes.',
-             f'Not scored (method convention, fill `none` / card not-reached with a letter): {len(conv)} reads.',
-             f'Not scored (method convention, R6 on an exit not taken on either side): {len(conv_r6)} exits.', '']
+             f'ARM cell not scored (method convention, fill `none` / card not-reached with a letter; SINK and R6 still compared): {len(conv)} of {n["read"]} reads ({100*len(conv)//max(n["read"],1)} %).',
+             f'R6 not scored because the exit\'s ARM already differs (entailed): {len(conv_r6)} exits.',
+             f'Shape (c), listed at the end, not scored pending the fork check: {len(conv_c)} exits.', '']
     for ch, anc, rid, loc, delta, fa, ca in diffs:
         lines += [f'### {ch} {anc} · {rid} {loc}', *[f'- {d}' for d in delta], f'  - {fa}', f'  - {ca}', '']
+    lines += ['## Shape (c), card side: fill `diverted`, card `taken` on a fork - unscored once the fork condition is '
+              f'confirmed at the pin as not the absent input ({len(conv_c)})', '']
+    for ch, anc, rid, loc, fa, ca in conv_c:
+        lines += [f'### {ch} {anc} · {rid} {loc}', f'  - {fa}', f'  - {ca}', '']
     out.write_text('\n'.join(lines), encoding='utf-8')
     kinds = {}
     for d in diffs:
         for x in d[4]:
             kinds[x.split(':', 1)[0]] = kinds.get(x.split(':', 1)[0], 0) + 1
-    print(f'chunks {done} · exits {n["exit"]} · reads {n["read"]} · items differing {len(diffs)} · not-reached convention {len(conv)} · not-taken R6 convention {len(conv_r6)} · by field {kinds} · wrote {out.name}')
+    print(f'chunks {done} · exits {n["exit"]} · reads {n["read"]} · items differing {len(diffs)} · not-reached ARM-cell convention {len(conv)} · R6 entailed by arm {len(conv_r6)} · shape (c) {len(conv_c)} · by field {kinds} · wrote {out.name}')
 
 
 if __name__ == '__main__':
