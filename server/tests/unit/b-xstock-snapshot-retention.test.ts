@@ -254,6 +254,13 @@ describe('B-XSTOCK-SNAPSHOT-RETENTION ranked selector', () => {
     expect(aggregateLegacySymbol).toHaveBeenCalledTimes(2);
     expect(upsertLegacySnapshot).toHaveBeenCalledTimes(2);
     expect(prewarmAvailabilitySnapshot).toHaveBeenCalledTimes(2);
+
+    // B-XSTOCK-BAR-AVAILABILITY Step 9 (#707): a bucket the shared legacy statement skipped (a certified row) is
+    // counted as skipped, not as written. The run above is the control: every bucket written, zero skipped.
+    upsertLegacySnapshot.mockResolvedValueOnce(0);
+    await expect(runPrewarm(options)).resolves.toMatchObject({ totalUpserts: 1, skippedCertified: 1 });
+    await expect(runPrewarm(options)).resolves.toMatchObject({ totalUpserts: 2, skippedCertified: 0 });
+    await expect(runPrewarm({ ...options, dryRun: true })).resolves.toMatchObject({ skippedCertified: 0 });
   });
 
   it('freezes the cutoff at the complete UTC-day boundary', () => {

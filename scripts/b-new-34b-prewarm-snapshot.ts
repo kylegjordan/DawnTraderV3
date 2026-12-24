@@ -282,6 +282,11 @@ export interface RunPrewarmResult {
   totalUpserts: number;
   /** B.4 foundation: rows upserted per snapshot interval label ('60m','15m'). */
   upsertsByInterval?: Record<string, number>;
+  /**
+   * B-XSTOCK-BAR-AVAILABILITY Step 9 (#707, Langston Step-4 finding): legacy rows the shared statement skipped because
+   * the stored row already carries an availability certificate (aggregated buckets minus rows written, live runs only).
+   */
+  skippedCertified?: number;
   dryRun: boolean;
 }
 
@@ -321,6 +326,7 @@ export async function runPrewarm(options: RunPrewarmOptions = {}): Promise<RunPr
   attachPoolGuards(pool, 'b-new-34b-prewarm');
   let totalBuckets = 0;
   let totalUpserts = 0;
+  let skippedCertified = 0;
   let symbolsWithData = 0;
   let symbolsEmpty = 0;
   let symbolErrors = 0;
@@ -352,6 +358,7 @@ export async function runPrewarm(options: RunPrewarmOptions = {}): Promise<RunPr
             : await upsertLegacy(pool, symbol, bars, interval.table);
           totalUpserts += written;
           upsertsByInterval[interval.label] += written;
+          if (!dryRun) skippedCertified += Math.max(0, bars.length - written);
         } catch (error) {
           symbolErrors++;
           console.warn(
@@ -374,6 +381,7 @@ export async function runPrewarm(options: RunPrewarmOptions = {}): Promise<RunPr
     totalBuckets,
     totalUpserts,
     upsertsByInterval,
+    skippedCertified,
     dryRun,
   };
 }

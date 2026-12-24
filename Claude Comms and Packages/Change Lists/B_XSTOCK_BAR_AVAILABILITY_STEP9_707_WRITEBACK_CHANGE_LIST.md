@@ -69,3 +69,15 @@ Local: tsc baseline 313 = 313. The changed-area unit files all passed (44). Vali
 3. **Prewarm rowCount drops by the skipped rows.** It feeds the prewarm's own totals and log, the lifecycle log line `[B-NEW-36][PREWARM_<tag>] OK upserts=`, and `meta.prewarmTotalUpserts` in the session-lifecycle record (`session-lifecycle-controller.ts:151`, `:380`, `:433`). Nothing compares or gates on it (searched `server/` and `scripts/`, tests excluded). A skip now reads as "fewer rows written", not as an error.
 4. **Moving the certified statement into the builder.** It is not needed for the fix. I moved it so the collision test runs the shipped text in both orders. The only textual change is the qualifier becoming the alias.
 5. **Not covered:** the float round-trip (JS number to numeric) can make a "same" legacy value differ. That no longer matters for certified rows, since they are skipped whatever the value.
+
+## Addendum — Langston's Step-4 finding folded in (PROCEED 1585524237597151293, disposition 1)
+**Finding:** the live write-back counted rows ATTEMPTED (`snapshotWriteBackCount`, `rows=`), the prewarm counted rows WRITTEN, and nothing counted a skip.
+**Change:**
+- `xstock-ohlc-cache.ts` writeBackSnapshot reads the statement's `rowCount`. Log line: `rows_attempted= rows_written= rows_skipped_certified=`. `snapshotWriteBackCount` now counts rows written, and the new `snapshotWriteBackSkipped` (in `getStats()`) counts skips. A missing, null or out-of-range `rowCount` logs `unknown` and counts nothing; it is never guessed.
+- `scripts/b-new-34b-prewarm-snapshot.ts`: `RunPrewarmResult.skippedCertified` = aggregated buckets minus rows written, live runs only (a dry run reports 0).
+- `session-lifecycle-controller.ts`: the `[B-NEW-36][PREWARM_<tag>] OK` line adds `skipped_certified=`.
+- Tests:
+  - NEW `server/tests/unit/b-xstock-snapshot-writeback-telemetry.test.ts`: 1 of 3 written, so 2 skipped; the control (3 of 3, 0 skipped); and missing, null and over-range row counts, which log unknown.
+  - `b-xstock-snapshot-retention.test.ts`: a prewarm run with one bucket skipped, a control run with zero skipped, and a dry run.
+**Note for the record:** `scanner.ts:725` reads `getStats()` but prints only the hit rate and size, so the write-back counters reach no scanner log line. The `[SNAPSHOT_WRITEBACK]` line above is where the skip shows up.
+**Call 2, for Step 10:** the SIM line will carry your stronger reason. Refreshing `captured_at` on a certified row is impossible once its revision is archived. It is also unwanted, because the retention proof hashes `captured_at` and the locked delete needs `full_row_sha256` to match.
