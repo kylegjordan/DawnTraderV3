@@ -1,13 +1,13 @@
 card	read	tags	note
 C1.3#1	A9	CARD-DIFF	CARD-DIFF: on a present row whose minLiquidity is null (global-field member, E11) :738 reads that null and puts NaN, so the read does carry the absent input
 C1.3#1	A10	CARD-DIFF	CARD-DIFF: on a present row whose minMarketCap is null (global-field member, E11) :739 reads that null and puts NaN, so the read does carry the absent input
-C1.5#1	A3	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the line prints dbsScore.toFixed(3), which is the absent member or its stand-in, so the read carries the absent input | LOG-CARRIES: fx5-scanner.ts:1104 ${dbsScore.toFixed(3)}
-C2.1#1	A1	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the read is of vnMaxVeto itself, the substitute, not an unrelated value | LOG-CARRIES: signal-orchestrator.ts:2336 ${vnMaxVeto}
+C1.5#1	A3	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the line prints dbsScore.toFixed(3), which is the absent member or its stand-in, so the read carries the absent input | LOG-CARRIES: fx5-scanner.ts:1104 ${dbsScore.toFixed(3)} | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
+C2.1#1	A1	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the read is of vnMaxVeto itself, the substitute, not an unrelated value | LOG-CARRIES: signal-orchestrator.ts:2336 ${vnMaxVeto} | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
 C2.8#1	A1	CARD-DIFF	CARD-DIFF: the argument passed at this read is the substituted 0 on the slope-nullish member; only the callee ignoring it makes it harmless
-C2.8#2	A3	CARD-DIFF	CARD-DIFF: with the row absent the score read here is itself absent; and the card E7 row-absent shape ignores the crypto throw at market-context-engine.ts:1300 (only a cache hit at :1271 gets past it)
-C2.8#3	A2	CARD-DIFF	CARD-DIFF: score reads undefined on the row-absent member; the card row-absent shape ignores the crypto throw at market-context-engine.ts:1300 (only a cache hit at :1271 gets to this line)
-C2.8#3	A3	CARD-DIFF	CARD-DIFF: the read copies the NEUTRAL substitute on the category member (and undefined on row-absent), so it carries the absent input whether or not a detector reads it; the card row-absent shape ignores the crypto throw at market-context-engine.ts:1300 (only a cache hit at :1271 gets to this line)
-C2.8#3	A6	CARD-DIFF	CARD-DIFF: score reads undefined on the row-absent member; the card row-absent shape ignores the crypto throw at market-context-engine.ts:1300 (only a cache hit at :1271 gets to this line)
+C2.8#2	A3	CARD-DIFF	CARD-DIFF: with the row absent the score read here is itself absent; and the card E7 row-absent shape ignores the crypto throw at market-context-engine.ts:1300 (only a cache hit at :1271 gets past it) | APPLIED 2026-12-24: the card forks on the fill state (Langston 1585678115433226324); the row-absent member reads raw absence on fill state (b), and fill state (a) does not reach this read
+C2.8#3	A2	CARD-DIFF	CARD-DIFF: score reads undefined on the row-absent member; the card row-absent shape ignores the crypto throw at market-context-engine.ts:1300 (only a cache hit at :1271 gets to this line) | APPLIED 2026-12-24: the card forks on the fill state (Langston 1585678115433226324); the row-absent member reads raw absence on fill state (b), and fill state (a) does not reach this read
+C2.8#3	A3	CARD-DIFF	CARD-DIFF: the read copies the NEUTRAL substitute on the category member (and undefined on row-absent), so it carries the absent input whether or not a detector reads it; the card row-absent shape ignores the crypto throw at market-context-engine.ts:1300 (only a cache hit at :1271 gets to this line) | APPLIED 2026-12-24: the card forks on the fill state (Langston 1585678115433226324); the row-absent member reads raw absence on fill state (b), and fill state (a) does not reach this read
+C2.8#3	A6	CARD-DIFF	CARD-DIFF: score reads undefined on the row-absent member; the card row-absent shape ignores the crypto throw at market-context-engine.ts:1300 (only a cache hit at :1271 gets to this line) | APPLIED 2026-12-24: the card forks on the fill state (Langston 1585678115433226324); the row-absent member reads raw absence on fill state (b), and fill state (a) does not reach this read
 C2.16#1	A2	CARD-DIFF	CARD-DIFF: the card F1 path (:2567 to :2707) passes through computeContext, which throws for crypto with no propagatedDbs (market-context-engine.ts:1300) unless cached
 C2.16#2	A2	CARD-DIFF	CARD-DIFF: the card F1 path (:2870 to :3129) passes computeContext at :2889, which throws for crypto with no orchestratorDbs (market-context-engine.ts:1300) unless cached
 C2.16#2	A4	CARD-DIFF	CARD-DIFF: the card F1 path (:2870 to :3129) passes computeContext at :2889, which throws for crypto with no orchestratorDbs (market-context-engine.ts:1300) unless cached
@@ -27,30 +27,30 @@ C2.16#2	A30	CARD-DIFF	CARD-DIFF: the card F1 path (:2870 to :3129) passes comput
 C2.16#2	A32	CARD-DIFF	CARD-DIFF: the card F1 path (:2870 to :3129) passes computeContext at :2889, which throws for crypto with no orchestratorDbs (market-context-engine.ts:1300) unless cached
 C2.16#2	A34	CARD-DIFF	CARD-DIFF: the card F1 path (:2870 to :3129) passes computeContext at :2889, which throws for crypto with no orchestratorDbs (market-context-engine.ts:1300) unless cached
 C2.16#2	A36	NO-CELL-RUNS,ANCHOR-FINDING	NO-CELL-RUNS: ORB is xStock-only, so this read runs on no cell of this crypto card; ANCHOR-FINDING: off-cell line(s) signal-orchestrator.ts:3611 not on the card's PATH or exit table
-C3.5#1	A2	LOG-CARRIES	LOG-CARRIES: active-position-sizing.ts:198 ${entryPrice}
-C3.5#1	A4	LOG-CARRIES	LOG-CARRIES: active-position-sizing.ts:203 ${stopPrice}
-C3.5#1	A8	LOG-CARRIES	LOG-CARRIES: active-position-sizing.ts:233 raw=${String(raw)}
+C3.5#1	A2	LOG-CARRIES	LOG-CARRIES: active-position-sizing.ts:198 ${entryPrice} | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
+C3.5#1	A4	LOG-CARRIES	LOG-CARRIES: active-position-sizing.ts:203 ${stopPrice} | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
+C3.5#1	A8	LOG-CARRIES	LOG-CARRIES: active-position-sizing.ts:233 raw=${String(raw)} | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
 C3.5#1	A11	NO-CELL-RUNS	NO-CELL-RUNS: every cell of this card returns before this line, so the existing unaffected holds on no cell
 C3.5#1	A12	NO-CELL-RUNS	NO-CELL-RUNS: every cell of this card returns before this line, so the existing unaffected holds on no cell
 C3.5#1	A15	NO-CELL-RUNS	NO-CELL-RUNS: every cell of this card returns before this line, so the existing unaffected holds on no cell
 C3.5#1	A16	NO-CELL-RUNS	NO-CELL-RUNS: every cell of this card returns before this line, so the existing unaffected holds on no cell
 C3.5#1	A17	NO-CELL-RUNS	NO-CELL-RUNS: every cell of this card returns before this line, so the existing unaffected holds on no cell
 C3.5#1	A18	NO-CELL-RUNS	NO-CELL-RUNS: every cell of this card returns before this line, so the existing unaffected holds on no cell
-C5.6#3	A1	CARD-DIFF,LOG-CARRIES	CARD-DIFF: on the entry member the read is the absent field itself | LOG-CARRIES: ready_to_buy_service.ts:2498 ${_e}
-C5.6#3	A2	CARD-DIFF,LOG-CARRIES	CARD-DIFF: on the stop member the read is the absent field itself | LOG-CARRIES: ready_to_buy_service.ts:2498 ${_st}
-C5.6#3	A4	LOG-CARRIES	LOG-CARRIES: ready_to_buy_service.ts:2498 entry=${_e} stop=${_st}
-C5.6#3	A5	LOG-CARRIES	LOG-CARRIES: ready_to_buy_service.ts:2498 entry=${_e} stop=${_st}
-C6.5#1	A2	CARD-DIFF,LOG-CARRIES	CARD-DIFF: on F5 this line prints the invalid setting itself | LOG-CARRIES: ready_to_buy_service.ts:1905 limit=${String(_p11Limit)}
+C5.6#3	A1	CARD-DIFF,LOG-CARRIES	CARD-DIFF: on the entry member the read is the absent field itself | LOG-CARRIES: ready_to_buy_service.ts:2498 ${_e} | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
+C5.6#3	A2	CARD-DIFF,LOG-CARRIES	CARD-DIFF: on the stop member the read is the absent field itself | LOG-CARRIES: ready_to_buy_service.ts:2498 ${_st} | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
+C5.6#3	A4	LOG-CARRIES	LOG-CARRIES: ready_to_buy_service.ts:2498 entry=${_e} stop=${_st} | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
+C5.6#3	A5	LOG-CARRIES	LOG-CARRIES: ready_to_buy_service.ts:2498 entry=${_e} stop=${_st} | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
+C6.5#1	A2	CARD-DIFF,LOG-CARRIES	CARD-DIFF: on F5 this line prints the invalid setting itself | LOG-CARRIES: ready_to_buy_service.ts:1905 limit=${String(_p11Limit)} | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
 C6.7#1	A2	CARD-DIFF,LOG-CARRIES	CARD-DIFF: on F1 the call carries the absent quantity and estimatedValue | LOG-CARRIES: aj19-max-position-diagnostic.ts:217 EstValue/Qty print N/A for them (passed at active-execution-engine.ts:7660)
-C7.2#1	A20	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the line prints DI, so the read carries the substitute | LOG-CARRIES: expectancy.ts:650 ${DI.toFixed()}
-C7.2#1	A21	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the line prints VolNoise, so the read carries the substitute | LOG-CARRIES: expectancy.ts:650 ${VolNoise.toFixed()}
+C7.2#1	A20	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the line prints DI, so the read carries the substitute | LOG-CARRIES: expectancy.ts:650 ${DI.toFixed()} | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
+C7.2#1	A21	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the line prints VolNoise, so the read carries the substitute | LOG-CARRIES: expectancy.ts:650 ${VolNoise.toFixed()} | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
 C10.3#3	A9	CARD-DIFF	CARD-DIFF: the read is of _fillArm, whose value here is derived from the absent book
-C10.12#2	A10	LOG-CARRIES	LOG-CARRIES: trade-safety.ts:339 ${_msg} and the error object (the thrown guardrail read)
-C10.12#2	A11	LOG-CARRIES	LOG-CARRIES: trade-safety.ts:339 ${_msg} and the error object (the thrown guardrail read)
-X2.1#1	A5	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the line prints directionalBias.score, the neutral stand-in | LOG-CARRIES: market-context-engine.ts:1511 ${directionalBias.score.toFixed(3)}
-X2.1#1	A6	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the line prints directionalBias.category, the neutral stand-in | LOG-CARRIES: market-context-engine.ts:1511 ${directionalBias.category}
-X3.4#1	A24	LOG-CARRIES	LOG-CARRIES: active-dispatch.ts:301 ${err?.message} (on F1 it carries predictiveConfidence undefined or NaN)
-X3.4#1	A25	LOG-CARRIES	LOG-CARRIES: active-dispatch.ts:301 ${err?.message} (on F1 it carries predictiveConfidence undefined or NaN)
+C10.12#2	A10	LOG-CARRIES	LOG-CARRIES: trade-safety.ts:339 ${_msg} and the error object (the thrown guardrail read) | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
+C10.12#2	A11	LOG-CARRIES	LOG-CARRIES: trade-safety.ts:339 ${_msg} and the error object (the thrown guardrail read) | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
+X2.1#1	A5	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the line prints directionalBias.score, the neutral stand-in | LOG-CARRIES: market-context-engine.ts:1511 ${directionalBias.score.toFixed(3)} | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
+X2.1#1	A6	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the line prints directionalBias.category, the neutral stand-in | LOG-CARRIES: market-context-engine.ts:1511 ${directionalBias.category} | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
+X3.4#1	A24	LOG-CARRIES	LOG-CARRIES: active-dispatch.ts:301 ${err?.message} (on F1 it carries predictiveConfidence undefined or NaN) | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
+X3.4#1	A25	LOG-CARRIES	LOG-CARRIES: active-dispatch.ts:301 ${err?.message} (on F1 it carries predictiveConfidence undefined or NaN) | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
 X3.9#2	A1	CARD-DIFF	CARD-DIFF: the read is of resolvedDbsScoreAtQueue itself; the kernel ignoring it for xStock pools is where the value goes, not whether the absence arrives
 X4.3#1	A4	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the read is of _ceiling, derived from the absent sigma, on the observed-and-old cell | LOG-CARRIES: active-execution-engine.ts:3598 basis=${_ceiling.basis} and the UNAVAILABLE floor label for the absent sigma
 X4.3#1	A5	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the read is of _ceiling, derived from the absent sigma, on the observed-and-old cell | LOG-CARRIES: active-execution-engine.ts:3598 basis=${_ceiling.basis} and the UNAVAILABLE floor label for the absent sigma
@@ -60,8 +60,8 @@ X4.3#1	A8	CARD-DIFF,LOG-CARRIES	CARD-DIFF: the read is of _ceiling, derived from
 X4.9#1	A4	NO-CELL-RUNS	NO-CELL-RUNS: the other-class return runs on no xStock cell
 X4.9#1	A5	NO-CELL-RUNS	NO-CELL-RUNS: the other-class return runs on no xStock cell
 N1#1	A8	LOG-CARRIES	LOG-CARRIES: fx5-scanner.ts:754 ${quantFilterPath} (names the absent vts_quant row)
-N1#1	A25	LOG-CARRIES	LOG-CARRIES: fx5-scanner.ts:966 lqMin=${filters.lqMin}, vnMax=${filters.vnMax} (on F13 these are the nulls)
-N1#1	A76	LOG-CARRIES	LOG-CARRIES: fx5-scanner.ts:1807 error (on F12 the rejected vts_quant read)
+N1#1	A25	LOG-CARRIES	LOG-CARRIES: fx5-scanner.ts:966 lqMin=${filters.lqMin}, vnMax=${filters.vnMax} (on F13 these are the nulls) | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
+N1#1	A76	LOG-CARRIES	LOG-CARRIES: fx5-scanner.ts:1807 error (on F12 the rejected vts_quant read) | APPLIED 2026-12-24: the card row is re-lettered under the R3 rulings (Langston 15:07Z and 1585677079574220831); read the card row
 X4.8#1	A1	F5-ADDED	F5 segment added by hand 2026-12-24 (cell added at 2ef534a54 after the clause was written)
 X4.8#1	A2	F5-ADDED	F5 segment added by hand 2026-12-24 (cell added at 2ef534a54 after the clause was written)
 X4.8#1	A3	F5-ADDED	F5 segment added by hand 2026-12-24 (cell added at 2ef534a54 after the clause was written)

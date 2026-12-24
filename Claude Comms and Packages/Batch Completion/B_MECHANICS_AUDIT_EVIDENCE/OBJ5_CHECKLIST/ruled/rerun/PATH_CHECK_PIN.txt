@@ -237,10 +237,8 @@ CARRY PATH_CARDS_C01_FILLED.md C1.8#1 server/services/active-filter-pool.ts:346 
 NOTE carry C1.8#1 'dbs fields undefined': 0 gating locs on the PATH; condition 2 rests on the file-wide read
 CARRY PATH_CARDS_C01_FILLED.md C1.8#1 server/services/active-filter-pool.ts:346 · DI undefined · server/services/active-filter-pool.ts:388 · DI · PATH 0 of 4 locs gating · file 61 gating lines · 0 name it · all-carry cell E1: condition 2 is the whole evidence
 NOTE carry C1.8#1 'DI undefined': 0 gating locs on the PATH; condition 2 rests on the file-wide read
-CARRY PATH_CARDS_C01_FILLED.md C2.8#2 server/services/signal-orchestrator.ts:2569 · slope undefined · server/services/signal-orchestrator.ts:2570 · dbsSlope · PATH 0 of 3 locs gating · file 365 gating lines · 0 name it
-NOTE carry C2.8#2 'slope undefined': 0 gating locs on the PATH; condition 2 rests on the file-wide read
-CARRY PATH_CARDS_C01_FILLED.md C2.8#3 server/services/signal-orchestrator.ts:2872 · slope undefined · server/services/signal-orchestrator.ts:2873 · dbsSlope · PATH 0 of 4 locs gating · file 365 gating lines · 0 name it
-NOTE carry C2.8#3 'slope undefined': 0 gating locs on the PATH; condition 2 rests on the file-wide read
+CARRY PATH_CARDS_C01_FILLED.md C2.8#2 server/services/signal-orchestrator.ts:2569 · slope undefined · server/services/signal-orchestrator.ts:2570 · dbsSlope · PATH 3 of 11 locs gating · file 365 gating lines · 0 name it
+CARRY PATH_CARDS_C01_FILLED.md C2.8#3 server/services/signal-orchestrator.ts:2872 · slope undefined · server/services/signal-orchestrator.ts:2873 · dbsSlope · PATH 3 of 11 locs gating · file 365 gating lines · 0 name it
 CARRY PATH_CARDS_C01_FILLED.md C2.10#1 server/services/signal-orchestrator.ts:2391 · smaLength not supplied · server/services/signal-orchestrator.ts:2391 · smaLength · PATH 0 of 3 locs gating · file 365 gating lines · 0 name it · all-carry cell E11: condition 2 is the whole evidence
 NOTE carry C2.10#1 'smaLength not supplied': 0 gating locs on the PATH; condition 2 rests on the file-wide read
 CARRY PATH_CARDS_C04_FILLED.md C6.7#1 server/services/active-execution-engine.ts:7647 · estimatedValue nullish · server/services/active-execution-engine.ts:7646 · estimatedValue · PATH 7 of 12 locs gating · file 904 gating lines · 1 name it · all-carry cell E33: condition 2 is the whole evidence
@@ -250,8 +248,77 @@ WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:1342 · other
 WIDE C1.3#1 · IMF field nullish · server/services/fx5-scanner.ts:1344 · other-object · evidence server/services/fx5-scanner.ts:1311
 WIDE C6.7#1 · estimatedValue nullish · server/services/active-execution-engine.ts:9270 · log-only · evidence server/services/active-execution-engine.ts:9279
 NOTE carries: 7 (R2: enumerated above); file-wide hits dispositioned by hand: 5
+SHARED PATH_CARDS_C01_FILLED.md C1.5#1 server/services/fx5-scanner.ts:1077 · cell 1 (F1) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C01_FILLED.md C1.5#1 server/services/fx5-scanner.ts:1077 · cell 2 (F2) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C01_FILLED.md C1.5#1 server/services/fx5-scanner.ts:1077 · cell 3 (F1/F2) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.16#1 server/services/signal-orchestrator.ts:2707 · cell 1 (F1) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.16#1 server/services/signal-orchestrator.ts:2707 · cell 2 (F2) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.16#1 server/services/signal-orchestrator.ts:2707 · cell 3 (F1/F2) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 · cell 1 (F1) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 · cell 2 (F2) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 · cell 3 (F1/F2) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.17#1 server/services/signal-orchestrator.ts:2458 · cell 1 (F1) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.17#1 server/services/signal-orchestrator.ts:2458 · cell 2 (F2) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.17#1 server/services/signal-orchestrator.ts:2458 · cell 3 (F3) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.17#1 server/services/signal-orchestrator.ts:2458 · cell 4 (F1/F2) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C02_FILLED.md C2.17#1 server/services/signal-orchestrator.ts:2458 · cell 6 (F1/F2/F3) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C04_FILLED.md C7.2#1 server/core/calculations/expectancy.ts:557 · cell 1 (F3) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C04_FILLED.md C7.2#1 server/core/calculations/expectancy.ts:557 · cell 2 (F4) has no fork label of its own: a clause for another cell clears it
+SHARED PATH_CARDS_C04_FILLED.md C7.2#1 server/core/calculations/expectancy.ts:557 · cell 3 (F3/F4) has no fork label of its own: a clause for another cell clears it
+NOTE shared-label cells (overlap, not identical): 17 on 5 cards
+NOCELL PATH_CARDS_C02_FILLED.md C2.16#2 server/services/signal-orchestrator.ts:3129 A36
+NOCELL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A6
+NOCELL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A11
+NOCELL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A12
+NOCELL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A15
+NOCELL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A16
+NOCELL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A17
+NOCELL PATH_CARDS_C02_FILLED.md C3.5#1 server/services/active-position-sizing.ts:192 A18
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 A23
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 A24
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B1
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B2
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B3
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B4
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B5
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B8
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B10
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B11
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B14
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B15
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B16
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B17
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B21
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B25
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B26
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B27
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B31
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B32
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B33
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B34
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B35
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B36
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B37
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B38
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B39
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B40
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B41
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B42
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B43
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B44
+NOCELL PATH_CARDS_C05_FILLED.md C9.8#1 server/services/active-execution-engine.ts:4722 B45
+NOCELL PATH_CARDS_C08_FILLED.md X4.8#1 server/services/active-execution-engine.ts:3635 A4
+NOCELL PATH_CARDS_C08_FILLED.md X4.8#1 server/services/active-execution-engine.ts:3635 A5
+NOCELL PATH_CARDS_C08_FILLED.md X4.9#1 server/core/trading/exit-trigger.ts:76 A4
+NOCELL PATH_CARDS_C08_FILLED.md X4.9#1 server/core/trading/exit-trigger.ts:76 A5
+NOCELL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A12
+NOCELL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A28
+NOCELL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A31
+NOCELL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A40
+NOCELL PATH_CARDS_C08_FILLED.md N1#1 server/services/fx5-scanner.ts:706 A41
+NOTE reads whose ARRIVES is not `not reached` yet run on no cell (every per-cell segment not reached; R2 class): 50 on 6 cards
 PRESITE PATH_CARDS_C01_FILLED.md C2.8#1 server/services/market-context-engine.ts:1381 · PS [propagatedDbs absent] · guard server/services/market-context-engine.ts:1299 · exit server/services/market-context-engine.ts:1300 · INFERRED (guard depth 6 deeper than site depth 4)
 PRESITE PATH_CARDS_C06_FILLED.md C10.3#2 server/services/active-execution-engine.ts:6140 · PS [snapshot null; bids empty] · guard server/services/active-execution-engine.ts:6094 · exit server/services/active-execution-engine.ts:6102 via server/services/execution/order-placer.ts:146 · INFERRED (predicate names none of ['_closeSnap', 'bids', 'rawExitFill']; guard depth 6 deeper than site depth 4; the refusal is implemented in the callee server/services/execution/order-placer.ts:146)
 PRESITE PATH_CARDS_C06_FILLED.md C10.3#3 server/services/active-execution-engine.ts:6146 · PS [snapshot null; bids empty] · guard server/services/active-execution-engine.ts:6094 · exit server/services/active-execution-engine.ts:6102 via server/services/execution/order-placer.ts:146 · INFERRED (predicate names none of ['_closeSnap', 'bids', 'rawExitFill']; the guard block is left at :6108 before the site; the refusal is implemented in the callee server/services/execution/order-placer.ts:146)
 NOTE pre-site cells: 3, VERIFIED 0, INFERRED 3 (R3: INFERRED is not stamped verified)
-cards 218 · exits 1666 · failures 0
+cards 218 · exits 1666 (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures 0

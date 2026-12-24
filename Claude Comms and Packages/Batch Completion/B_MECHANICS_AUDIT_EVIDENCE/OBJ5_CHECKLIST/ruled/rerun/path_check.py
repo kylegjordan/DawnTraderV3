@@ -807,7 +807,7 @@ def main():
         print(f'PRESITE {p[0]} · {p[1]} [{p[2]}] · guard {p[3]} · exit {p[4]}{" via " + p[5] if p[5] else ""} · {p[6]} ({p[7]})')
     print(f'NOTE pre-site cells: {len(PRESITE)}, VERIFIED {sum(p[6] == "VERIFIED" for p in PRESITE)}, '
           f'INFERRED {sum(p[6] == "INFERRED" for p in PRESITE)} (R3: INFERRED is not stamped verified)')
-    print(f'cards {ncards} · exits {nexits} · failures {len(errs)}')
+    print(f'cards {ncards} · exits {nexits} (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures {len(errs)}')
     sys.exit(1 if errs else 0)
 
 
