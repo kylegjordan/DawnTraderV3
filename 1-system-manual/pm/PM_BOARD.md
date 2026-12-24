@@ -17,6 +17,7 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
 
+- 2026-12-24 07:17 UTC S10 hourly guard. Weekly allowance 60%. Comms fine, alerts COUNT 35/5752/0, plan sync COUNT 4/0. OLD, NEW, INFRA moving. ANALYST waits on Kyle or the release: #707 repair approved (1585557060580409390), parked on its topic, PM places it after the first release window. Release: one reminder sent 07:07Z, no answer yet; no yes by 09:00Z moves it. Row 114 parked before Step 6.
 - 2026-12-24 06:17 UTC S10 hourly guard. Weekly allowance 59%. Comms fine, alerts COUNT 37/5750/0, plan sync COUNT 4/0. Three moving, ANALYST waiting on Langston.
 - 2026-12-24 05:17 UTC S10 hourly guard. Weekly allowance 57%. Comms fine, alerts COUNT 36/5739/0, plan sync COUNT 4/0. All four moving.
 - 2026-12-24 04:17 UTC S10 hourly guard. Weekly allowance 56%. Comms fine, alerts COUNT 37/5738/0, plan sync COUNT 4/0. OLD, NEW, INFRA moving; ANALYST waiting on CI for the #707 repair.
