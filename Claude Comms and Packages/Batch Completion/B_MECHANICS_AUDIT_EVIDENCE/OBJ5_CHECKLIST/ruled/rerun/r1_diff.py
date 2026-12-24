@@ -131,7 +131,14 @@ def main():
                 n += 1
                 fill[(ch, anc, n)] = line
     items = list(csv.DictReader(open(rr / 'R1_ITEMS.tsv', encoding='utf-8'), delimiter='\t'))
-    out, ndiff, skipped, nmiss, groups = [], 0, 0, [], {}
+    callee_ans, cur = {}, None
+    for line in (rr / 'R1_CALLEES_FILLED.md').read_text(encoding='utf-8').split('\n'):
+        if line.startswith('## '):
+            cur = line[3:].strip()
+        elif cur and line.startswith('REACHES THE CALL:'):
+            callee_ans[cur] = line.split(':', 1)[1].strip().split(':', 1)[0].strip().lower()
+            cur = None
+    out, ndiff, skipped, nmiss, groups, units = [], 0, 0, [], {}, {}
     counts = {'letter': 0, 'sink': 0, 'r6': 0}
     for it in items:
         key = (it['chunk'], it['anchor'], int(it['item']))
@@ -167,6 +174,18 @@ def main():
             counts['r6'] += 1
         if d:
             ndiff += 1
+            # kind of difference and the object it is confirmed on (one confirmation per unit, at the pin)
+            ca = callee_ans.get(it['callee'], '?')
+            la, lb = letter(a[0]), letter(b[0])
+            if la != lb and ca in ('no', 'partly'):
+                kind, unit = f'E1 callee {ca}: fill {la}, re-run {lb}', f"callee {it['callee']}"
+            elif la != lb and la == 'T':
+                kind, unit = f'T-bare fill vs landing letter {lb}', f"handler {it['handler']}"
+            elif la != lb:
+                kind, unit = f'letter {la} vs {lb}', f"handler {it['handler']}" + ('' if src == 'handler' else f" · item {key[0]} {key[1].split()[0]} #{key[2]}")
+            else:
+                kind, unit = 'sink/R6 only', f"handler {it['handler']}" + ('' if src == 'handler' else f" · item {key[0]} {key[1].split()[0]} #{key[2]}")
+            units.setdefault((kind.split(':')[0].split(' fill')[0] if kind.startswith('E1') else kind, unit), []).append(key)
             g = (it['handler'], src, '; '.join(d))
             groups.setdefault(g, []).append(f'{key[0]} {key[1].split()[0]} #{key[2]}')
             out.append(f'\n### {key[0]} {key[1]} · item {key[2]} · call {it["call"]} · re-run from {src}\n'
@@ -182,6 +201,15 @@ def main():
     for (h, src, sig), ks in sorted(groups.items(), key=lambda kv: -len(kv[1])):
         summ.append(f'- {len(ks)} × `{h}` · from {src} · {sig} · e.g. {", ".join(ks[:3])}\n')
     head = head + f'Groups: {len(groups)}\n'
+    ukinds = {}
+    for (k, u), ks in units.items():
+        base = 'E1 callee' if k.startswith('E1') else ('T-bare' if k.startswith('T-bare') else ('letter' if k.startswith('letter') else 'sink/R6 only'))
+        ukinds.setdefault(base, [0, 0]); ukinds[base][0] += 1; ukinds[base][1] += len(ks)
+    head += 'Confirmation units (kind: units / items): ' + ' · '.join(f'{k}: {v[0]} / {v[1]}' for k, v in sorted(ukinds.items())) + '\n'
+    ulines = ['\n## Confirmation units: one read at the pin per unit\n']
+    for (k, u), ks in sorted(units.items(), key=lambda kv: (kv[0][0], -len(kv[1]))):
+        ulines.append(f'- [{k}] {u} · {len(ks)} items · confirmed: ___\n')
+    summ = ulines + summ
     (rr / 'R1_DIFF.md').write_text(head + ''.join(summ) + '\n## Items\n' + ''.join(out), encoding='utf-8', newline='\n')
     print(head.split('\n')[0])
 
