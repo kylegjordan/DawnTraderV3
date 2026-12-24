@@ -97,3 +97,14 @@ One helper at a time (PM order). Order: step 2 reader (64 or 154 callees), then 
   - **R alone stands at aee:7431, with one condition, now met.** The retained `pendingDeletes` entry is a real state difference, so it is now in those 4 items' SINK and R6 (rtb:2185 retained entry, retried at the next finalize; rtb:2192 `DELETE_RETRY_FAILED`), not only a note.
   - **The 8 `_birthPriced` corrections are accepted.** None of the 20 widen-drawn items is among them: the call line so:1378 appears 0 times in either draw input, against a control of 4 so: lines in each. Condition (4) stands.
   - **FORWARD-BINDING:** the deterministic full-population check is the instrument of record for this column; a sample checks the checker, not the column. **Condition on the Y draw: run `consC.py` over every R2 answer file before the Y draw, and read the Y result against a column that check has already swept.**
+- **Part 5 (150 items):** fresh reader, 0 UNTRACED. Raw output: `REPASS_R2_PART5_RAW.md`. Written: `R2_PERITEM_P5_FILLED.md`, unchanged from the reader. The check gives 0 mismatches.
+  - The reader generated the answers by a script keyed on section and call line. Measured: 150 items over 32 distinct (handler, call) pairs, one answer per pair, all 32 distinct. Items sharing a handler and a call share a failure path, so identical answers are expected.
+  - The reader also added `R4 out-of-function:` and `Cannot see:` lines per section (10 and 6), as the rules file asks. The check ignores them.
+  - Differences the reader recorded, kept as per-item first-sink readings:
+    - `observePendingMaker` (aee:2617/2626) comes before the skip-streak test for a pending maker;
+    - the boot-path decision at tec:1474 comes before tec:1561;
+    - `getPriceWithFallback` with a stale cache returns it tagged `last_known_good`, P because the venue test at aee:4044 tells the tag apart;
+    - the aee:5031 missing-class throw is answered but unreachable in practice (the caller skips a null class at aee:3506);
+    - the hit counters move before the close throws (aee:4581, :4689-4690).
+  - **The reader did not settle the `_recordPriceSkip` callee row ("no"), so I checked it at the pin.** Its statements outside a try are: the streak and reason map updates; `asValidAssetClass` (shared/asset-classes.ts:175, returns null); `classifyKnobError`; `xstockCountColdHoldsEscalation`; `buildPriceSkipAlertCopy` (aee:786, no `throw` in aee:786-860); `reasonFamilyOf`/`familiesOf`/`measureXstockTicking`/`joinsStandingRecord` (venue-quiet-alerting.ts, which contains no `throw` statement); and `_joinVenueQuietStanding`, whose body is its own try/catch.
+    - Worded per Langston 1585487865020809227: **no throw site found at the pin across these enumerated calls.** A runtime fault inside them (a property read on undefined) is not excluded by this read. NOT RE-READ.
