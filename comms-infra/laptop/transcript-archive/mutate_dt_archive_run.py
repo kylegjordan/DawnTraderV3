@@ -8,7 +8,13 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(HERE, "dt_archive_run.py"), encoding="utf-8").read()
-COPIED = ("test_dt_archive_run.py", "dt_archive.py", "dt_index.py", "dt_transcript.py", "dt_secret_hashes.py")
+CI = os.path.join(HERE, os.pardir, "conversation-index")
+# C-25: (directory, name) pairs. The capture members are the AST closure of ci_codex_capture + ci_build (plan r7
+# C-15(a)); copied FLAT beside the run, which is the installed layout (C-11), so every pass exercises it.
+COPIED = tuple((HERE, f) for f in ("test_dt_archive_run.py", "dt_archive.py", "dt_index.py", "dt_transcript.py",
+                                   "dt_secret_hashes.py")) + \
+    tuple((CI, f) for f in ("ci_build.py", "ci_class6.py", "ci_codex.py", "ci_codex_capture.py", "ci_index.py",
+                            "ci_redact.py", "ci_remote.py", "ci_text.py"))
 RUNLOCK = open(os.path.join(HERE, "dt_runlock.py"), encoding="utf-8").read()
 
 
@@ -34,7 +40,7 @@ MUTATIONS = [
     ("P5 r4: an absent .state raises (first run dies)", replace(
         "    if not os.path.lexists(top):", "    if False:")),
     ("P5 r4: an unexpected failure escapes main as a traceback", replace(
-        "    except Exception as e:     # noqa: BLE001", "    except KeyboardInterrupt as e:     # noqa: BLE001")),
+        "    except Exception as e:     # noqa: BLE001 - the last line", "    except KeyboardInterrupt as e:     # noqa: BLE001 - the last line")),
     ("REREAD not named in the run's result line", replace('rr = [os.path.basename(r["raw"]) for r in results if r.get("reread")]', "rr = []")),
     # Langston P10 counts leg: an unmapped Dawn Trader folder is loud
     ("UNMAPPED: a Dawn Trader folder neither read nor excluded passes quietly", replace("    if unmapped:\n        return 7,", "    if False:\n        return 7,")),
@@ -55,6 +61,33 @@ MUTATIONS = [
                                                              "    if False:\n        raise RuntimeError(")),
     ("C-3: main runs over a held lock", replace("        if not held:\n            try:", "        if False:\n            try:")),
     ("C-3: main never drops its lock", replace("    finally:\n        if held:\n            rl.drop_lock(root)", "    finally:\n        pass")),
+    # the Codex capture inside the run (plan r10 BLOCKER-12, r11 BLOCKER-13, r12 BLOCKER-14, r15 C-40(b), C-28)
+    ("BLOCKER-12: capture never called (status absent forever)", replace(
+        "        cap = codex_capture(root, red, dry, CODEX_ROOT if codex_root is None else codex_root)",
+        '        cap = {"status": "absent"}')),
+    ("C-28: an explicit codex_root ignored", replace("CODEX_ROOT if codex_root is None else codex_root", "CODEX_ROOT")),
+    ("C-40(b): a raising capture escapes the run", replace(
+        "    except Exception as e:     # noqa: BLE001 - C-40(b): a raising capture is a 'failed' record, and the run goes on",
+        "    except KeyboardInterrupt as e:     # noqa: BLE001 - C-40(b): a raising capture is a 'failed' record, and the run goes on")),
+    ("C-40(b)(1): the failure text not cut", replace(
+        '        return {"status": "failed", "detail": ("%s: %s" % (type(e).__name__, e))[:CUT]}',
+        '        return {"status": "failed", "detail": ("%s: %s" % (type(e).__name__, e))}')),
+    ("C-19: absent read as ok (no check before import)", replace(
+        '    if not any(os.path.exists(os.path.join(d, "ci_codex_capture.py")) for d in CAPTURE_DIRS):', "    if False:")),
+    ("C-19: an import raise escapes the run", replace(
+        "    except Exception as e:     # noqa: BLE001 - any raise on import is the 'unavailable' arm, named, never a crash",
+        "    except KeyboardInterrupt as e:     # noqa: BLE001 - any raise on import is the 'unavailable' arm, named, never a crash")),
+    ("layer (c): capture redacts with no redactor at all, not the run's", replace(
+        "ci_build.redact_all(red, {})", "ci_build.redact_all(lambda t: t, {})")),
+    ("C-11: the flat installed layout not searched", replace("CAPTURE_DIRS = (HERE, CODEX_DIR)", "CAPTURE_DIRS = (CODEX_DIR,)")),
+    ("BLOCKER-13: the clause left off the OK line", replace(' + body + capture_clause(cap), cap', ' + body, cap')),
+    ("C-29: a failed run still carries a clause", replace('    if cap is None:\n        return ""', '    if cap is None:\n        return "; codex capture: not installed"')),
+    ("BLOCKER-14: refused not counted on the line", replace("        head, len(cap[\"refused\"]),", "        head, 0,")),
+    ("r11: repaired not counted on the line", replace('len(cap["unmapped"]), len(cap["repaired"]))', 'len(cap["unmapped"]), 0)')),
+    ("C-35: unmapped not counted on the line", replace('len(cap["unmapped"]), len(cap["repaired"]))', '0, len(cap["repaired"]))')),
+    ("absent: the clause does not say not installed", replace('        return "; codex capture: not installed"', '        return ""')),
+    ("C-40(b)(1): failed and unavailable carry no detail", replace(
+        '        return "; codex capture: %s: %s" % (st, cap.get("detail", ""))', '        return "; codex capture: %s" % (st,)')),
 ]
 
 # Mutants of dt_runlock.py (ruling 1585625920075726902 condition (c)): the relocated trigger `:52` and the C-8 arms,
@@ -80,8 +113,8 @@ def suite(src, runlock=RUNLOCK):
     try:
         open(os.path.join(d, "dt_archive_run.py"), "w", encoding="utf-8").write(src)
         open(os.path.join(d, "dt_runlock.py"), "w", encoding="utf-8").write(runlock)
-        for f in COPIED:
-            shutil.copy(os.path.join(HERE, f), d)
+        for where, f in COPIED:
+            shutil.copy(os.path.join(where, f), d)
         p = subprocess.run([sys.executable, "-I", os.path.join(d, "test_dt_archive_run.py")], capture_output=True, cwd=d, timeout=600)
         tail = [l for l in p.stdout.decode("utf-8", "replace").splitlines() if l.endswith(" failed")]
         return p.returncode, (tail[-1] if tail else None)
@@ -89,7 +122,23 @@ def suite(src, runlock=RUNLOCK):
         shutil.rmtree(d, ignore_errors=True)
 
 
-rc0, line0 = suite(SRC)
+try:
+    rc0, line0 = suite(SRC)
+    flat = tempfile.mkdtemp(prefix="dt-rmut-flat-")
+    try:
+        for where, f in COPIED + ((HERE, "dt_runlock.py"),):
+            shutil.copy(os.path.join(where, f), flat)
+        imp = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import ci_codex_capture",
+                              flat], capture_output=True, timeout=120)
+    finally:
+        shutil.rmtree(flat, ignore_errors=True)
+except Exception as e:     # noqa: BLE001 - a copy error is a broken harness, said as one (C-25)
+    print("HARNESS BROKEN: %s: %s" % (type(e).__name__, e))
+    sys.exit(2)
+if imp.returncode != 0:
+    print("HARNESS BROKEN: ci_codex_capture does not import in the flat scratch layout: %s"
+          % imp.stderr.decode("utf-8", "replace")[-300:])
+    sys.exit(2)
 if rc0 != 0 or line0 != "0 failed":
     print("HARNESS BROKEN: the unmutated run does not pass in the scratch layout (rc=%s, %r)" % (rc0, line0))
     sys.exit(2)

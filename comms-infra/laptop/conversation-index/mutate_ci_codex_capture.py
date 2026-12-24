@@ -91,6 +91,10 @@ MUTANTS = [
      "11 manifest"),
     ("M25 a current unit is not listed as checked", CI, "ci_codex_capture.py",
      '                    rec["checked"].append(sid)', "                    pass", "11 clean"),
+    ("M26 capture runs without the run lock (C-2)", CI, "ci_codex_capture.py",
+     "    if not dt_runlock.holds_run_lock(archive_root):", "    if False:", "12 capture() ran without the run lock"),
+    ("M27 the standalone capture command is not refused (C-38 b)", CI, "ci_codex_capture.py",
+     '    if argv[1:2] == ["capture"]:', "    if False:", "12 the standalone capture command"),
 ]
 
 

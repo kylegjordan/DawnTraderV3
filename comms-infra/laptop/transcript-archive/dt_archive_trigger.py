@@ -218,7 +218,7 @@ def run_once(projects, root, shared):
     try:
         return ar.run(projects, root, shared)
     except Exception as e:  # noqa: BLE001 - every attempt ends on a result, never a traceback
-        return 8, "ARCHIVE RUN FAILED — unexpected %s: %s" % (type(e).__name__, str(e)[:300])
+        return 8, "ARCHIVE RUN FAILED — unexpected %s: %s" % (type(e).__name__, str(e)[:300]), None
 
 
 def nightly(projects, root, shared, remote=remote_alerts, runner=run_once, wait_s=NIGHTLY_WAIT_S, sleep=time.sleep,
@@ -235,8 +235,9 @@ def nightly(projects, root, shared, remote=remote_alerts, runner=run_once, wait_
         held = True
     try:
         if held:
-            code, line = runner(projects, root, shared)
+            code, line, cap = runner(projects, root, shared)
         else:
+            cap = None
             code, line = 9, ("ARCHIVE RUN FAILED — another run has held %s for over %d min; read its pid and stamp, "
                              "confirm no run is alive, then delete it" % (os.path.join(root, ".run.lock"), wait_s // 60))
         n = log_line(root, "nightly", code, line)
@@ -259,8 +260,8 @@ def precompact_run(projects, root, shared, runner=run_once, clock=time.time):
         log_line(root, "precompact", "-", "SKIPPED — a run is already in progress")
         return None
     try:
-        code, line = runner(projects, root, shared)
-    finally:
+        code, line, _ = runner(projects, root, shared)   # the capture record raises nothing on PreCompact (r3): its
+    finally:                                              # clause is already on `line`, which goes to RUNS.log
         drop_lock(root)
     log_line(root, "precompact", code, line)
     return code, line

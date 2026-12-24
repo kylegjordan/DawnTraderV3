@@ -48,15 +48,23 @@ def tree():
     return base, proj, root, shared, machines
 
 
+EMPTY_CODEX = tempfile.mkdtemp(prefix="dt-run-codex-empty-")
+# EVERY path in this suite that reaches run() without naming a codex_root (main(), a direct ar.run) would read the real
+# ~/.codex/sessions and copy it, unredacted, into a temporary tree: measured once, 2.7 GB in 4 min. So the module
+# default is pointed at an empty folder BEFORE any test runs, and section 6 asserts it stayed there.
+ar.CODEX_ROOT = EMPTY_CODEX
+
+
 def run_(*a, **kw):
     """ar.run, with an escape turned into a FAILED result: run() promises never to raise for an expected failure,
     and a fresh tree (no .state yet) is every first run - an escape there must fail a check, not crash the suite."""
     root = a[1] if len(a) > 1 else kw["root"]
+    kw.setdefault("codex_root", EMPTY_CODEX)   # C-27: never the real Codex store; a test that names a root keeps it
     took = rl.take_lock(root)          # run()'s stated precondition (C-40(a)); a test that wants it unheld calls ar.run
     try:
         return ar.run(*a, **kw)
     except Exception as e:  # noqa: BLE001
-        return "escaped", "%s: %s" % (type(e).__name__, e)
+        return "escaped", "%s: %s" % (type(e).__name__, e), None
     finally:
         if took:
             rl.drop_lock(root)
@@ -72,7 +80,7 @@ def spy(host, args, copy):
 
 print("1. a clean run")
 base, proj, root, shared, machines = tree()
-code, line = run_(proj, root, shared, machines=machines, runner=spy)
+code, line, _cap = run_(proj, root, shared, machines=machines, runner=spy)
 ok("exit 0 and the OK line", code == 0 and line.startswith("ARCHIVE RUN OK") and "layer (c) 2 values" in line, line)
 day = os.path.join(root, "CC-B", "2026-11-06_0fe1c46a.md")
 t = open(day, encoding="utf-8").read() if os.path.exists(day) else ""
@@ -86,7 +94,7 @@ ok("the key is never on any command line", k1 is not None and all(k1.decode() no
 ok("the key is written nowhere under the archive or the shared folder", k1 is not None and
    all(k1 not in open(os.path.join(dp, f), "rb").read() for d in (root, shared) for dp, _x, fs in os.walk(d) for f in fs))
 SEEN.clear()
-code2, _l = run_(proj, root, shared, machines=machines, runner=spy)
+code2, _l, _cap = run_(proj, root, shared, machines=machines, runner=spy)
 k2 = SEEN[0][2].split(b'RUN_KEY_HEX = "')[1][:64] if SEEN else None
 ok("a second run uses a DIFFERENT throwaway key", code2 == 0 and k1 is not None and k2 not in (None, k1))
 shutil.rmtree(base)
@@ -94,33 +102,33 @@ shutil.rmtree(base)
 print("2. fails loud")
 base, proj, root, shared, machines = tree()
 machines["two"] = (None, ["--file", "SOME_KEY=" + os.path.join(base, "missing")])
-code, line = run_(proj, root, shared, machines=machines)
+code, line, _cap = run_(proj, root, shared, machines=machines)
 ok("one machine that cannot answer -> exit 3, nothing archived", code == 3 and "fingerprints incomplete" in line
    and "two" in line and not os.path.exists(os.path.join(root, "CC-B")), line)
 shutil.rmtree(base)
 base, proj, root, shared, machines = tree()
 open(os.path.join(proj, "C--DawnTraderV3-new", SID[:8] + "-ffff-ffff-ffff-ffffffffffff.jsonl"), "w").write("")
-code, line = run_(proj, root, shared, machines=machines)
+code, line, _cap = run_(proj, root, shared, machines=machines)
 ok("a name collision -> exit 4", code == 4 and "collision" in line, line)
 shutil.rmtree(base)
 base, proj, root, shared, machines = tree()
-code, _l = run_(proj, root, shared, machines=machines)
+code, _l, _cap = run_(proj, root, shared, machines=machines)
 sps = [os.path.join(dp, f) for dp, _d, fs in os.walk(os.path.join(root, ".state")) for f in fs if f.endswith(".json")]
 ok("the setup run for the lock checks left a state file", code == 0 and len(sps) == 1, (code, _l, sps))
 if sps:                       # without one the two lock checks below cannot be staged: the line above already FAILED
     sp = sps[0]
     open(sp + ".lock", "w").write("123 2026-11-01T00:00:00Z\n")
-    code, line = run_(proj, root, shared, machines=machines)
+    code, line, _cap = run_(proj, root, shared, machines=machines)
     ok("a FRESH lock -> that file refused, exit 5", code == 5 and "refused" in line, line)
     old = time.time() - 26 * 3600
     os.utime(sp + ".lock", (old, old))
-    code, line = run_(proj, root, shared, machines=machines)
+    code, line, _cap = run_(proj, root, shared, machines=machines)
     ok("a lock OLDER than one interval -> exit 6, naming it and what a human must do", code == 6 and sp + ".lock" in line
        and "confirm no run is alive" in line, line)
 shutil.rmtree(base)
 base, proj, root, shared, machines = tree()
 os.makedirs(os.path.join(proj, "C--DawnTraderV3-old"))           # present, but no conversations in it
-code, line = run_(proj, root, shared, machines=machines)
+code, line, _cap = run_(proj, root, shared, machines=machines)
 ok("a session folder present but EMPTY -> exit 7, naming it, nothing archived", code == 7 and "C--DawnTraderV3-old" in line
    and not os.path.exists(os.path.join(root, "CC-B")), line)
 shutil.rmtree(base)
@@ -141,7 +149,7 @@ for label, folder, rel, want in (
         os.makedirs(os.path.dirname(p), exist_ok=True)
         open(p, "w", newline="\n").write(json.dumps({"type": "user", "uuid": "z9", "timestamp": "2026-11-06T11:00:00Z",
                                                       "message": {"content": "UNMAPPED-MARKER"}}) + "\n")
-    code, line = run_(proj, root, shared, machines=machines)
+    code, line, _cap = run_(proj, root, shared, machines=machines)
     arch = "".join(open(os.path.join(r, f), encoding="utf-8").read() for r, _d, fs in os.walk(root) for f in fs
                    if f.endswith(".md"))
     ok(label, code == want and (want == 0 or folder in line) and "UNMAPPED-MARKER" not in arch, (code, line))
@@ -161,7 +169,7 @@ for label, entries, want in (("C-1: no heartbeat folder at all -> `HEARTBEAT: 0 
         if entries:
             open(os.path.join(proj, HBF, "b2000000-0000-0000-0000-000000000000.jsonl"), "w", newline="\n").write(
                 "".join(json.dumps(e) + "\n" for e in entries))
-    code, line = run_(proj, root, shared, machines=machines)
+    code, line, _cap = run_(proj, root, shared, machines=machines)
     ok(label, code == 0 and want in line, line)
     shutil.rmtree(base)
 # Langston P10 r4: the QUIET class - named in the run line and the laptop index, a COUNT in the git-mirrored copy
@@ -169,7 +177,7 @@ OTHER = "G--My-Drive-Kasia-Projects"
 base, proj, root, shared, machines = tree()
 os.makedirs(os.path.join(proj, OTHER))
 open(os.path.join(proj, OTHER, "s.jsonl"), "w").write("{}\n")
-code, line = run_(proj, root, shared, machines=machines)
+code, line, _cap = run_(proj, root, shared, machines=machines)
 idx, lean = (open(os.path.join(d, f), encoding="utf-8").read() if os.path.exists(os.path.join(d, f)) else ""
              for d, f in ((root, "INDEX.md"), (shared, "TRANSCRIPT_INDEX.md")))
 ok("a folder on no list -> exit 0, NAMED in the result line", code == 0 and "1 folder(s) on no list: " + OTHER in line, line)
@@ -177,15 +185,15 @@ ok("...named in the laptop-local index", OTHER in idx, idx[:600])
 ok("...the git-mirrored index carries a COUNT and never the name", OTHER not in lean and "1 folder(s) on no list" in lean, lean[:600])
 ok("...both indexes state the coverage bound", "COVERAGE, and its bound" in idx and "COVERAGE, and its bound" in lean)
 open(os.path.join(root, "outside-folders.txt"), "w", encoding="utf-8").write("# Kyle's other work\n%s\tKasia's project\n" % OTHER)
-code, line = run_(proj, root, shared, machines=machines)
+code, line, _cap = run_(proj, root, shared, machines=machines)
 ok("once it is on the laptop-local outside list, it is no longer named", code == 0 and "on no list" not in line, line)
 open(os.path.join(root, "outside-folders.txt"), "a", encoding="utf-8").write("C--DawnTraderV3-sixth\ttrying to quiet it\n")
-code, line = run_(proj, root, shared, machines=machines)
+code, line, _cap = run_(proj, root, shared, machines=machines)
 ok("a Dawn Trader name on the outside list is REFUSED (exit 7) - the list can never mute the loud class",
    code == 7 and "C--DawnTraderV3-sixth" in line and "never quiet" in line, line)
 shutil.rmtree(base)
 base, proj, root, shared, machines = tree()
-code, line = run_(proj, root, shared, dry=True, machines=machines)
+code, line, _cap = run_(proj, root, shared, dry=True, machines=machines)
 ok("a dry run -> OK, and the archive and shared folders stay empty", code == 0 and "dry run" in line
    and os.listdir(root) == [] and os.listdir(shared) == [], (line, os.listdir(root)))
 shutil.rmtree(base)
@@ -204,7 +212,7 @@ def main_out(argv):
 
 
 base, proj, root, shared, machines = tree()
-code, _l = run_(proj, root, shared, machines=machines)
+code, _l, _cap = run_(proj, root, shared, machines=machines)
 real_walk = ar.os.walk
 
 
@@ -252,23 +260,23 @@ shutil.rmtree(base)
 
 # Langston's cap ruling (2026-11-07): the shared index has NO cap; its size is on the OK line on every run
 base, proj, root, shared, machines = tree()
-code, line = run_(proj, root, shared, machines=machines)
+code, line, _cap = run_(proj, root, shared, machines=machines)
 sz = os.path.getsize(os.path.join(shared, "TRANSCRIPT_INDEX.md")) if os.path.exists(os.path.join(shared, "TRANSCRIPT_INDEX.md")) else -1
 ok("the OK line carries the shared index's size, and it is the file's real size",
    code == 0 and ("shared index %d bytes" % sz) in line, (code, line, sz))
-code, line = run_(proj, root, shared, dry=True, machines=machines)
+code, line, _cap = run_(proj, root, shared, dry=True, machines=machines)
 ok("...a dry run builds no index, so it claims no size", code == 0 and "shared index" not in line, line)
 shutil.rmtree(base)
 
 print("4. a raw file rewritten in place is RE-READ, and the result line says so")
 base, proj, root, shared, machines = tree()
-code, line = run_(proj, root, shared, machines=machines)
+code, line, _cap = run_(proj, root, shared, machines=machines)
 rawp = os.path.join(proj, "C--DawnTraderV3-new", SID + ".jsonl")
 open(rawp, "w", newline="\n").write(json.dumps({"type": "user", "uuid": "u1", "timestamp": "2026-11-06T10:00:00Z",
                                                 "message": {"content": "short"}}) + "\n")
-code, line = run_(proj, root, shared, machines=machines)
+code, line, _cap = run_(proj, root, shared, machines=machines)
 ok("the OK line names the re-read file", code == 0 and ("1 REREAD after an in-place rewrite: " + SID + ".jsonl") in line, line)
-code, line = run_(proj, root, shared, machines=machines)
+code, line, _cap = run_(proj, root, shared, machines=machines)
 ok("...and the next run's line does not", code == 0 and "REREAD" not in line, line)
 shutil.rmtree(base)
 
@@ -305,7 +313,7 @@ ok("...a dry run is refused the same way", code == 11, (code, out))
 rl.drop_lock(root)                     # tolerant: a mutant that broke the lock has already removed it
 real_run = ar.run
 seen = []
-ar.run = lambda p, r, s, dry=False: (seen.append(rl.holds_run_lock(r)), (0, "ARCHIVE RUN OK — stub"))[1]
+ar.run = lambda p, r, s, dry=False: (seen.append(rl.holds_run_lock(r)), (0, "ARCHIVE RUN OK — stub", None))[1]
 try:
     code, out = main_out(["dt_archive_run.py", "--projects", proj, "--root", root, "--shared", shared, "--dry-run"])
 finally:
@@ -337,5 +345,171 @@ ok("C-38(b) positive control: the reader sees dt_archive_run's first-party impor
 ok("C-38(b): dt_runlock imports no first-party module", not (_imports(os.path.join(HERE, "dt_runlock.py")) & _first),
    _imports(os.path.join(HERE, "dt_runlock.py")) & _first)
 
+print("6. the Codex capture inside the run (plan r10 BLOCKER-12, r11 BLOCKER-13, r12, r13 C-30/C-32/C-35, r15 C-40(b))")
+CLAUSE = "; codex capture: "
+CSID = "c0dec0de-1111-4222-8333-444455556666"
+
+
+def codex_tree(cwd=r"C:\DawnTraderV3-infra", sid=CSID):
+    d = tempfile.mkdtemp(prefix="dt-run-codex-")
+    os.makedirs(os.path.join(d, "2026", "12", "24"))
+    with open(os.path.join(d, "2026", "12", "24", "rollout.jsonl"), "w", newline="\n") as fh:
+        fh.write(json.dumps({"type": "session_meta", "timestamp": "2026-12-24T10:00:00Z",
+                             "payload": {"id": sid, "cwd": cwd}}) + "\n")
+        fh.write(json.dumps({"type": "response_item", "timestamp": "2026-12-24T10:00:01Z",
+                             "payload": {"type": "message", "role": "user",
+                                         "content": [{"type": "input_text", "text": "hello " + SECRET}]}}) + "\n")
+    return d
+
+
+ok("the suite's default Codex root is still the empty folder (no test can read the real store)",
+   ar.CODEX_ROOT == EMPTY_CODEX and os.listdir(EMPTY_CODEX) == [], ar.CODEX_ROOT)
+
+base, proj, root, shared, machines = tree()
+code, line, cap = run_(proj, root, shared, machines=machines)
+ok("present, empty root: exit 0, the OK line, status ok and the zero clause with all four counts",
+   code == 0 and line.startswith("ARCHIVE RUN OK") and isinstance(cap, dict) and cap.get("status") == "ok"
+   and line.endswith(CLAUSE + "0 files read, refused 0, headerless 0, unmapped 0, repaired 0"), line)
+ok("the clause comes after the shared index size (C-40(b)(3) order)",
+   "; shared index " in line and CLAUSE in line and line.index("; shared index ") < line.index(CLAUSE), line)
+shutil.rmtree(base)
+
+# C-28 / C-30: an explicit codex_root is kept, and its INFRA unit counts
+base, proj, root, shared, machines = tree()
+croot = codex_tree()
+code, line, cap = run_(proj, root, shared, machines=machines, codex_root=croot)
+ok("C-28/C-30: an explicit codex_root is kept and its unit is seen",
+   code == 0 and line.endswith(CLAUSE + "1 units seen in 1 files, refused 0, headerless 0, unmapped 0, repaired 0"), line)
+md = os.path.join(root, "codex-readable", "INFRA", CSID + ".md")
+ok("the readable Codex copy was written with the RUN's redactor (layer c: the shapeless secret is gone)",
+   os.path.exists(md) and SECRET not in open(md, encoding="utf-8").read(), md)
+# r11: repaired is on the line. Delete the readable copy; the next run rewrites it and counts it
+if os.path.exists(md):      # absent already fails the check above; the next checks still run, never crash
+    os.remove(md)
+code, line, cap = run_(proj, root, shared, machines=machines, codex_root=croot)
+ok("a deleted readable copy is repaired and the line says repaired 1",
+   code == 0 and line.endswith(CLAUSE + "1 units seen in 1 files, refused 0, headerless 0, unmapped 0, repaired 1"), line)
+# r12 BLOCKER-14: a stored copy that is not a prefix of its session is refused, the code stays 0, refused 1 on the line
+raw = os.path.join(root, "codex-raw", "INFRA", CSID + ".jsonl")
+os.makedirs(os.path.dirname(raw), exist_ok=True)
+with open(raw, "wb") as fh:
+    fh.write(b'{"type": "session_meta", "rewritten": true}\n')
+code, line, cap = run_(proj, root, shared, machines=machines, codex_root=croot)
+ok("BLOCKER-14: a refused unit leaves exit 0 and the OK line, and the clause says refused 1",
+   code == 0 and line.startswith("ARCHIVE RUN OK") and CLAUSE + "1 units seen in 1 files, refused 1," in line, line)
+shutil.rmtree(croot)
+shutil.rmtree(base)
+
+# C-35: the control - a cwd outside the five roles is unmapped, never counted
+base, proj, root, shared, machines = tree()
+croot = codex_tree(cwd=r"C:\elsewhere")
+code, line, cap = run_(proj, root, shared, machines=machines, codex_root=croot)
+ok("C-35: a cwd outside the five is unmapped 1 and 0 units seen",
+   code == 0 and line.endswith(CLAUSE + "0 units seen in 1 files, refused 0, headerless 0, unmapped 1, repaired 0"), line)
+shutil.rmtree(croot)
+shutil.rmtree(base)
+
+# absent: no ci_codex_capture.py in either layout -> exit 0, the OK line, status absent, `not installed`
+base, proj, root, shared, machines = tree()
+saved_dirs = ar.CAPTURE_DIRS
+ar.CAPTURE_DIRS = (os.path.join(base, "no-bin"), os.path.join(base, "no-conversation-index"))
+try:
+    code, line, cap = run_(proj, root, shared, machines=machines)
+finally:
+    ar.CAPTURE_DIRS = saved_dirs
+ok("absent: exit 0, the OK line, status absent and the clause `not installed`",
+   code == 0 and line.startswith("ARCHIVE RUN OK") and (cap or {}).get("status") == "absent"
+   and line.endswith(CLAUSE + "not installed"), (line, cap))
+shutil.rmtree(base)
+
+# unavailable: present, but the import raises
+base, proj, root, shared, machines = tree()
+saved_mod = sys.modules.get("ci_codex_capture")
+sys.modules["ci_codex_capture"] = None     # makes `import ci_codex_capture` raise ImportError
+try:
+    code, line, cap = run_(proj, root, shared, machines=machines)
+finally:
+    if saved_mod is None:
+        sys.modules.pop("ci_codex_capture", None)
+    else:
+        sys.modules["ci_codex_capture"] = saved_mod
+ok("unavailable: exit 0, the OK line, status unavailable and the ImportError named in the clause",
+   code == 0 and line.startswith("ARCHIVE RUN OK") and (cap or {}).get("status") == "unavailable"
+   and CLAUSE + "unavailable: ModuleNotFoundError: import of ci_codex_capture halted" in line, (line, cap))
+shutil.rmtree(base)
+
+# C-40(b): a RAISING capture is a `failed` dict, the index is still built, the clause names it, the code stays 0
+base, proj, root, shared, machines = tree()
+if os.path.isdir(ar.CODEX_DIR) and ar.CODEX_DIR not in sys.path:
+    sys.path.insert(1, ar.CODEX_DIR)   # the repo layout; in the flat (installed / mutation) layout it sits in HERE
+import ci_codex_capture as _cc   # noqa: E402 - the SAME module object run() imports (sys.modules)
+real_capture = _cc.capture
+
+
+def raising(*a, **kw):
+    raise _cc.CaptureRefused("unsafe session id '../x'")
+
+
+_cc.capture = raising
+try:
+    code, line, cap = run_(proj, root, shared, machines=machines)
+finally:
+    _cc.capture = real_capture
+ok("C-40(b)(2): a raising capture gives a dict with status failed, never None",
+   isinstance(cap, dict) and cap.get("status") == "failed", cap)
+ok("C-40(b)(3): the index is still built after a caught capture raise and the line carries its size",
+   code == 0 and "; shared index " in line and os.path.exists(os.path.join(shared, "TRANSCRIPT_INDEX.md")), line)
+ok("C-40(b)(1): the clause is `failed: <text>`",
+   line.endswith(CLAUSE + "failed: CaptureRefused: unsafe session id '../x'"), line)
+long_text = "y" * 500
+_cc.capture = lambda *a, **kw: (_ for _ in ()).throw(RuntimeError(long_text))
+try:
+    code, line, cap = run_(proj, root, shared, machines=machines)
+finally:
+    _cc.capture = real_capture
+ok("C-40(b)(1): the failure text is cut at 200 characters", len((cap or {}).get("detail", "")) == 200
+   and line.endswith(CLAUSE + "failed: " + ("RuntimeError: " + long_text)[:200]), ((cap or {}).get("detail"), line[-60:]))
+shutil.rmtree(base)
+
+# C-29: capture_clause(None) adds nothing - the record a failed run hands its caller (the trigger reads it); and a
+# status nobody named is said as one, never as a count line
+ok("C-29: capture_clause(None) is empty", ar.capture_clause(None) == "", ar.capture_clause(None))
+ok("an unknown status is named on the line", ar.capture_clause({"status": "odd"}) == CLAUSE + "unknown status 'odd'",
+   ar.capture_clause({"status": "odd"}))
+# C-29: a run that fails before capture carries no clause and no record
+base, proj, root, shared, machines = tree()
+os.remove(os.path.join(proj, "C--DawnTraderV3-new", SID + ".jsonl"))
+code, line, cap = run_(proj, root, shared, machines=machines)
+ok("C-29: a run failing before capture (exit 7) has no capture clause and no record",
+   code == 7 and line.startswith("ARCHIVE RUN FAILED") and CLAUSE not in line and cap is None, (code, line, cap))
+shutil.rmtree(base)
+
+# r11: a direct main() run prints the clause
+base, proj, root, shared, machines = tree()
+saved_m = ar.MACHINES
+ar.MACHINES = machines
+try:
+    mcode, out = main_out(["dt_archive_run.py", "--projects", proj, "--root", root, "--shared", shared])
+finally:
+    ar.MACHINES = saved_m
+ok("r11: a direct main() run prints the clause on its last line",
+   mcode == 0 and out.strip().splitlines()[-1].endswith(CLAUSE + "0 files read, refused 0, headerless 0, unmapped 0, repaired 0"),
+   (mcode, out[-200:]))
+shutil.rmtree(base)
+
+# C-20: dt_archive_run imports from a folder holding no ci_* module (the check and the import live inside run())
+flat = tempfile.mkdtemp(prefix="dt-run-flat-")
+for f in os.listdir(HERE):
+    if f.endswith(".py") and not f.startswith(("test_", "mutate_")):
+        shutil.copy(os.path.join(HERE, f), flat)
+import subprocess as _sp   # noqa: E402
+p = _sp.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import dt_archive_run; "
+             "print(dt_archive_run.__file__)", flat], capture_output=True, text=True)
+ok("C-20: dt_archive_run imports with no ci_* module beside it (positive control: from the flat copy)",
+   p.returncode == 0 and os.path.dirname(p.stdout.strip()) == os.path.realpath(flat).rstrip(os.sep)
+   or p.returncode == 0 and os.path.samefile(os.path.dirname(p.stdout.strip()), flat), (p.stdout[-200:], p.stderr[-300:]))
+shutil.rmtree(flat)
+
+shutil.rmtree(EMPTY_CODEX, ignore_errors=True)
 print("\n%d failed" % len(FAILS))
 sys.exit(1 if FAILS else 0)

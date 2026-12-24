@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """ci_codex_capture — B-CONVERSATION-INDEX plan item 6: capture the Codex crew's conversations into the archive tree.
 
-    python -I ci_codex_capture.py capture --sessions <~/.codex/sessions> --archive <archive root> [--dry-run]
+    python -I ci_codex_capture.py capture ...   REFUSES (plan r15, C-38 option (b)): capture runs only inside
+                                                dt_archive_run.py, under its run lock, with every machine's fingerprints
     python -I ci_codex_capture.py restore --store <codex-raw root or a named snapshot of it> --role <ROLE> --dest <dir>
 
 WHAT IT WRITES, under the archive root (the ruled destination, pre-audit A61/A64):
@@ -34,8 +35,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)   # C-1: `python -I` keeps the script's own folder off sys.path
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "transcript-archive"))
 import ci_codex   # noqa: E402
+import dt_runlock   # noqa: E402 - a leaf (imports os and time only), so this module's closure stays small (C-2, C-38)
 
 RAW_DIR, READABLE_DIR = "codex-raw", "codex-readable"
+STANDALONE_REFUSED = ("REFUSED: layer (c) needs every machine's fingerprints; run dt_archive_run.py, which captures "
+                      "Codex inside its lock")
 ROLES = tuple(sorted(set(ci_codex.ROLE_BY_FOLDER.values())))
 
 
@@ -89,6 +93,9 @@ def capture(sessions_root, archive_root, redact, dry=False):
     manifest describes a shorter (or no) copy. The manifest and the readable copy are pure functions of the unit in hand,
     so an unchanged copy whose manifest disagrees with it in content is REWRITTEN and named under `repaired`, never
     counted unchanged; otherwise the restore would refuse the whole role forever, reading a crash as damage."""
+    if not dt_runlock.holds_run_lock(archive_root):
+        raise CaptureRefused("capture needs this process to hold the run lock %s (C-2); run dt_archive_run.py"
+                             % os.path.join(archive_root, dt_runlock.LOCK_NAME))
     rec = {"units": 0, "new": 0, "appended": 0, "unchanged": 0, "repaired": [], "bytes": 0, "headerless": [],
            "unmapped": [], "refused": [], "files": 0, "checked": []}
     for path in sorted(glob.glob(os.path.join(sessions_root, "**", "*.jsonl"), recursive=True)):
@@ -268,22 +275,18 @@ def restore(store, role, dest):
 def main(argv):
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
-    c = sub.add_parser("capture")
-    c.add_argument("--sessions", required=True)
-    c.add_argument("--archive", required=True)
-    c.add_argument("--dry-run", action="store_true")
     r = sub.add_parser("restore")
     r.add_argument("--store", required=True)
     r.add_argument("--role", required=True, choices=ROLES)
     r.add_argument("--dest", required=True)
+    if argv[1:2] == ["capture"]:
+        # C-38 option (b): the standalone command is not a layer-(c) entry point in Step 6. It refuses before parsing
+        # anything, so it needs neither the lock nor the predicate (C-3's LOCK_HELD = 3 and C-42's exit 4 retired).
+        print(STANDALONE_REFUSED)
+        return 2
     a = ap.parse_args(argv[1:])
     try:
-        if a.cmd == "capture":
-            import ci_build
-            import dt_transcript
-            out = capture(a.sessions, a.archive, ci_build.redact_all(dt_transcript.Redactor(), {}), dry=a.dry_run)
-        else:
-            out = restore(a.store, a.role, a.dest)
+        out = restore(a.store, a.role, a.dest)
     except CaptureRefused as e:
         print("REFUSED: %s" % e)
         return 2

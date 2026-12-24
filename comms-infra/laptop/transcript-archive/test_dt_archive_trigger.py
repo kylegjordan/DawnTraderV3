@@ -107,8 +107,8 @@ def bounded_sleep(limit=200, record=None):
     return f
 
 
-OKRUN = lambda *a: (0, "ARCHIVE RUN OK — 3 raw files, 9 lines")      # noqa: E731
-BADRUN = lambda *a: (5, "ARCHIVE RUN FAILED — 1 file(s) refused: x")  # noqa: E731
+OKRUN = lambda *a: (0, "ARCHIVE RUN OK — 3 raw files, 9 lines", None)      # noqa: E731
+BADRUN = lambda *a: (5, "ARCHIVE RUN FAILED — 1 file(s) refused: x", None)  # noqa: E731
 
 
 def night(st, root, t, runner=OKRUN, **kw):
@@ -226,7 +226,7 @@ base, root = fresh()
 os.makedirs(root)
 open(os.path.join(root, ".run.lock"), "w").write("4242 2026-11-07T01:00:00Z" + chr(10))
 st, slept, ran = Staging(root=root), [], []
-r = night(st, root, NOW, runner=lambda *a: ran.append(1) or (0, "x"), sleep=bounded_sleep(record=slept))
+r = night(st, root, NOW, runner=lambda *a: ran.append(1) or (0, "x", None), sleep=bounded_sleep(record=slept))
 ok("nightly waits, then FAILS with exit 9 naming the lock", r[0] == 9 and ".run.lock" in r[1] and sum(slept) == 60, (r, slept))
 ok("the run itself never started", ran == [])
 ok("the failure is alerted", len(st.failing()) == 1 and "FAILED (exit 9)" in (st.failing() or [EMPTY])[0]["title"], st.rows)
@@ -235,7 +235,7 @@ ok("the other run's lock is NOT removed", os.path.exists(os.path.join(root, ".ru
 if not os.path.exists(os.path.join(root, ".run.lock")):
     open(os.path.join(root, ".run.lock"), "w").write("4242 2026-11-07T01:00:00Z" + chr(10))
 ran = []
-r = call(tr.precompact_run, "p", root, "s", runner=lambda *a: ran.append(1) or (0, "x"), clock=lambda: NOW)
+r = call(tr.precompact_run, "p", root, "s", runner=lambda *a: ran.append(1) or (0, "x", None), clock=lambda: NOW)
 ok("precompact SKIPS while it is held, without running", r is None and ran == [] and "already in progress" in runs(root)[-1], (r, runs(root)))
 ok("...and did not take or remove it", os.path.exists(os.path.join(root, ".run.lock"))
    and open(os.path.join(root, ".run.lock")).read().startswith("4242"))
@@ -257,6 +257,7 @@ try:
 finally:
     tr.ar.run = saved
 ok("run_once turns an escape into exit 8 and the FAILED line", r[0] == 8 and r[1].startswith("ARCHIVE RUN FAILED — unexpected PermissionError"), r)
+ok("run_once's escape arm is a 3-tuple with no capture record (C-17)", len(r) == 3 and r[2] is None, r)
 r = night(Staging(root=root), root, NOW, runner=boom)
 ok("even a runner that raises leaves no lock behind", not os.path.exists(os.path.join(root, ".run.lock")), r)
 shutil.rmtree(base)
@@ -267,9 +268,9 @@ os.makedirs(root)
 tr.log_line(root, "nightly", 0, "ARCHIVE RUN OK")
 t_ok = tr.last_success(root)
 ran = []
-r = call(tr.precompact_run, "p", root, "s", runner=lambda *a: ran.append(1) or (0, "x"), clock=lambda: t_ok + 10 * 60)
+r = call(tr.precompact_run, "p", root, "s", runner=lambda *a: ran.append(1) or (0, "x", None), clock=lambda: t_ok + 10 * 60)
 ok("a success 10 min ago: SKIPPED, logged, not run", r is None and ran == [] and "under 30 min ago" in runs(root)[-1], (r, runs(root)))
-r = call(tr.precompact_run, "p", root, "s", runner=lambda *a: ran.append(1) or (0, "ARCHIVE RUN OK — 1 raw files, 2 lines"),
+r = call(tr.precompact_run, "p", root, "s", runner=lambda *a: ran.append(1) or (0, "ARCHIVE RUN OK — 1 raw files, 2 lines", None),
          clock=lambda: t_ok + 31 * 60)
 ok("a success 31 min ago: runs, logs, releases the lock", r == (0, "ARCHIVE RUN OK — 1 raw files, 2 lines") and ran == [1]
    and "\tprecompact\t0\t" in runs(root)[-1] and not os.path.exists(os.path.join(root, ".run.lock")), (r, runs(root)))
@@ -281,7 +282,7 @@ with open(os.path.join(root, "RUNS.log"), "a", encoding="utf-8", newline=chr(10)
 ok("a FAILED run is not a success for the floor", t_last is not None and t_last < t_ok + 3600 and tr.last_success(root) == t_last,
    (tr.last_success(root), t_last, t_ok))
 ran = []
-r = call(tr.precompact_run, "p", root, "s", runner=lambda *a: ran.append(1) or (0, "x"), clock=lambda: t_ok + 3600 + 5 * 60)
+r = call(tr.precompact_run, "p", root, "s", runner=lambda *a: ran.append(1) or (0, "x", None), clock=lambda: t_ok + 3600 + 5 * 60)
 ok("...so a failure 5 min ago does not suppress the PreCompact run", ran == [1], (r, runs(root)))
 shutil.rmtree(base)
 

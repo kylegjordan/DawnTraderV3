@@ -8,7 +8,9 @@ hook, the restart handoff). It owns the key handoff P3(c) promised and the stale
 2. The fingerprint producer streamed to each machine as a COPY with RUN_KEY_HEX set (ssh stdin; the laptop in-process
    via a pipe): staging, Helsinki, the laptop - the per-machine arguments of the P3(c) table. EVERY machine must answer;
    one that cannot -> the run REFUSES (exit 3): a partial fingerprint set would read as full coverage.
-3. dt_archive.archive_all with the redactor built from those fingerprints; then dt_index.build.
+3. dt_archive.archive_all with the redactor built from those fingerprints; then the Codex capture
+   (ci_codex_capture, B-CONVERSATION-INDEX) with the same redactor; then dt_index.build. The capture's outcome is a
+   clause on the OK line (`; codex capture: ...`) and the run's third return value; it never changes the exit code.
 4. A LOUD RESULT: exit 0 clean · 3 fingerprints incomplete · 4 a name collision (C-5) or an unreadable projects folder · 5 a file refused (a held lock, a
    shorter-than-committed file) · 6 a LOCK OLDER THAN ONE INTERVAL (25 h) - a run that died and left it; the writer
    never breaks a lock, so a human must: read the pid and stamp inside, confirm no run is alive, then delete it ·
@@ -138,8 +140,61 @@ def holds_conversation(folder):
     return False
 
 
-def run(projects, root, shared, dry=False, now=None, machines=None, runner=run_machine):
-    """Returns (exit_code, last_line). Never raises for an expected failure. The caller MUST hold the run lock
+CODEX_DIR = os.path.join(os.path.dirname(HERE), "conversation-index")   # the repo layout; the installed bin is flat
+CAPTURE_DIRS = (HERE, CODEX_DIR)   # C-11: where ci_codex_capture.py may sit - the flat installed bin, then the repo
+CODEX_ROOT = os.path.join(HOME, ".codex", "sessions")
+CUT = 200
+
+
+def codex_capture(root, red, dry, codex_root):
+    """The Codex crew's conversations, captured INSIDE the run (B-CONVERSATION-INDEX Step 6 plan r1 obligation 1, r10
+    BLOCKER-12, r15 C-40(b)): after archive_all, before the index build, under the run lock and with the run's own
+    redactor, so layer (c) is always loaded. Returns the capture record, never raises, and never decides the run's
+    exit: the trigger owns exit 10 and the capture alert keys (plan r10), reading `status`:
+      absent       no ci_codex_capture.py beside the run in either layout (C-19), checked before importing (C-20: the
+                   check and the import live here, never at module scope, so this module imports with no ci_* present)
+      unavailable  present but raising on import (C-19, C-15(b))
+      failed       capture() raised, CaptureRefused included (C-40(b)); the run still builds the index
+      ok           capture() returned; the record is its receipt"""
+    if not any(os.path.exists(os.path.join(d, "ci_codex_capture.py")) for d in CAPTURE_DIRS):
+        return {"status": "absent", "detail": "ci_codex_capture.py is in none of %s" % ", ".join(CAPTURE_DIRS)}
+    if os.path.isdir(CODEX_DIR) and CODEX_DIR not in sys.path:
+        sys.path.insert(1, CODEX_DIR)
+    try:
+        import ci_build
+        import ci_codex_capture
+    except Exception as e:     # noqa: BLE001 - any raise on import is the 'unavailable' arm, named, never a crash
+        return {"status": "unavailable", "detail": ("%s: %s" % (type(e).__name__, e))[:CUT]}
+    try:
+        rec = ci_codex_capture.capture(codex_root, root, ci_build.redact_all(red, {}), dry=dry)
+    except Exception as e:     # noqa: BLE001 - C-40(b): a raising capture is a 'failed' record, and the run goes on
+        return {"status": "failed", "detail": ("%s: %s" % (type(e).__name__, e))[:CUT]}
+    rec["status"] = "ok"
+    return rec
+
+
+def capture_clause(cap):
+    """The capture record on the run's own last line (r11 BLOCKER-13, r12 BLOCKER-14, r13 C-32, r15 C-40(b)(1)), so
+    the PreCompact and direct paths, which raise no alert, still say what capture did. `None` (the run failed before
+    capture was reached, C-29) adds nothing. All four counts always print, even at zero; `refused` comes first."""
+    if cap is None:
+        return ""
+    st = cap.get("status")
+    if st == "absent":
+        return "; codex capture: not installed"
+    if st in ("unavailable", "failed"):
+        return "; codex capture: %s: %s" % (st, cap.get("detail", ""))
+    if st != "ok":
+        return "; codex capture: unknown status %r" % (st,)
+    head = "0 files read" if cap["files"] == 0 else "%d units seen in %d files" % (cap["units"], cap["files"])
+    return "; codex capture: %s, refused %d, headerless %d, unmapped %d, repaired %d" % (
+        head, len(cap["refused"]), len(cap["headerless"]), len(cap["unmapped"]), len(cap["repaired"]))
+
+
+def run(projects, root, shared, dry=False, now=None, machines=None, runner=run_machine, codex_root=None):
+    """Returns (exit_code, last_line, capture). `capture` is the codex_capture record, or None when the run failed
+    before capture was reached (every non-zero code); capture never changes the code. Never raises for an expected
+    failure. `codex_root` defaults to ~/.codex/sessions (C-42). The caller MUST hold the run lock
     (C-40(a), ruling 1585625920075726902): every production path does (the trigger, and main), and a caller that does
     not is a bug, so it raises and main reports it as exit 8 rather than letting an unlocked run write."""
     if not rl.holds_run_lock(root):
@@ -148,18 +203,18 @@ def run(projects, root, shared, dry=False, now=None, machines=None, runner=run_m
     stale = old_locks(root, now)
     if stale:
         return 6, ("ARCHIVE RUN FAILED — %d lock(s) older than %d h: %s - a run died and left it; confirm no run is "
-                   "alive (pid and stamp are inside), then delete it" % (len(stale), LOCK_MAX_S // 3600, ", ".join(stale)))
+                   "alive (pid and stamp are inside), then delete it" % (len(stale), LOCK_MAX_S // 3600, ", ".join(stale))), None
     # A session folder that is PRESENT but yields ZERO raw files is loud, never a silent empty (Langston P5 r3 §13 item,
     # folded here because the unattended nightly run is where it earns its keep; the real dry run measured all five
     # non-empty, 1,090 files). Read failures inside raw_files already refuse (exit 4).
     try:
         rfs = da.raw_files(projects)
     except da.Refused as e:
-        return 4, "ARCHIVE RUN FAILED — %s" % e
+        return 4, "ARCHIVE RUN FAILED — %s" % e, None
     empty = [slug for slug, alias in sorted(da.SLUG_ALIAS.items())
              if os.path.isdir(os.path.join(projects, slug)) and not any(r[0] == alias for r in rfs)]
     if empty:
-        return 7, "ARCHIVE RUN FAILED — session folder(s) present but holding no conversations: %s" % ", ".join(empty)
+        return 7, "ARCHIVE RUN FAILED — session folder(s) present but holding no conversations: %s" % ", ".join(empty), None
     # A Dawn Trader folder the archive neither reads nor has excluded, holding a conversation, is loud too: the writer
     # reads only SLUG_ALIAS, so a NEW crew folder would otherwise go unarchived in silence (Langston, P10 counts leg -
     # how the spare clone reached P10). An empty one stays quiet.
@@ -167,11 +222,11 @@ def run(projects, root, shared, dry=False, now=None, machines=None, runner=run_m
         unmapped = [s for s in sorted(os.listdir(projects))
                     if da.dt_folder_class(s) == "UNMAPPED" and holds_conversation(os.path.join(projects, s))]
     except OSError as e:
-        return 4, "ARCHIVE RUN FAILED — the projects folder could not be listed: %s" % e
+        return 4, "ARCHIVE RUN FAILED — the projects folder could not be listed: %s" % e, None
     if unmapped:
         return 7, ("ARCHIVE RUN FAILED — Dawn Trader folder(s) holding conversations that the archive neither reads nor "
                    "excludes: %s - map each to a session (SLUG_ALIAS) or exclude it with its measured class (EXCLUDED)"
-                   % ", ".join(unmapped))
+                   % ", ".join(unmapped)), None
     # The QUIET class (Langston P10 r4, Kyle's other work): a folder NOT named Dawn Trader's, on no list, holding a
     # conversation is NAMED in the result line and the laptop-local index - never a failure, never in git. Its files
     # are never OPENED, but its folder tree IS walked (names and extensions only) to see whether it holds a .jsonl
@@ -180,29 +235,29 @@ def run(projects, root, shared, dry=False, now=None, machines=None, runner=run_m
     try:
         outside = outside_folders(root)
     except ValueError as e:
-        return 7, "ARCHIVE RUN FAILED — %s" % e
+        return 7, "ARCHIVE RUN FAILED — %s" % e, None
     try:
         unlisted = [s for s in sorted(os.listdir(projects))
                     if da.dt_folder_class(s) == "outside" and s not in da.KNOWN_OUTSIDE and s not in outside
                     and holds_conversation(os.path.join(projects, s))]
     except OSError as e:
-        return 4, "ARCHIVE RUN FAILED — the projects folder could not be read: %s" % e
+        return 4, "ARCHIVE RUN FAILED — the projects folder could not be read: %s" % e, None
     key = os.urandom(32)
     try:
         hs, failed = fingerprints(key, machines, runner)
         if failed:
-            return 3, "ARCHIVE RUN FAILED — fingerprints incomplete, nothing archived: " + "; ".join(failed)
+            return 3, "ARCHIVE RUN FAILED — fingerprints incomplete, nothing archived: " + "; ".join(failed), None
         red = dt.Redactor(hs, key=key)
         unusable = dt.fingerprints_unusable(red)
         if unusable:
-            return 3, "ARCHIVE RUN FAILED — fingerprints unusable (%s)" % unusable
+            return 3, "ARCHIVE RUN FAILED — fingerprints unusable (%s)" % unusable, None
         try:
             gate = da.Gate(root, dry=dry)
             results, refused = da.archive_all(root, projects, red, dry=dry, gate=gate)
         except da.Refused as e:
-            return 4, "ARCHIVE RUN FAILED — %s" % e
+            return 4, "ARCHIVE RUN FAILED — %s" % e, None
         if refused:
-            return 5, "ARCHIVE RUN FAILED — %d file(s) refused: %s" % (len(refused), "; ".join(refused)[:400])
+            return 5, "ARCHIVE RUN FAILED — %d file(s) refused: %s" % (len(refused), "; ".join(refused)[:400]), None
         n = sum(r["lines"] for r in results)
         rr = [os.path.basename(r["raw"]) for r in results if r.get("reread")]
         # every GATED folder's counts, ALWAYS - an emptied or blind gated folder must not print a line identical to a
@@ -213,10 +268,11 @@ def run(projects, root, shared, dry=False, now=None, machines=None, runner=run_m
             len(results), n, " (dry run)" if dry else "", red.layer_c_names, gated,
             ("; %d REREAD after an in-place rewrite: %s" % (len(rr), ", ".join(rr[:10]))) if rr else "",
             ("; %d folder(s) on no list: %s" % (len(unlisted), ", ".join(unlisted))) if unlisted else "")
+        cap = codex_capture(root, red, dry, CODEX_ROOT if codex_root is None else codex_root)
         if not dry:
             ix = di.build(root, shared, unlisted=unlisted)
             body += "; shared index %d bytes" % ix["shared_bytes"]   # growth stays visible (the cap is gone, Langston)
-        return 0, "ARCHIVE RUN OK — " + body
+        return 0, "ARCHIVE RUN OK — " + body + capture_clause(cap), cap
     finally:
         del key
 
@@ -253,7 +309,7 @@ def main(argv):
             code, line = LOCK_HELD, "ARCHIVE RUN FAILED — REFUSED: run lock held at %s (%s)" % (
                 os.path.join(root, rl.LOCK_NAME), first)
         else:
-            code, line = run(projects, root, shared, dry=bool(opts.get("--dry-run")))
+            code, line, _cap = run(projects, root, shared, dry=bool(opts.get("--dry-run")))
     except Exception as e:     # noqa: BLE001 - the last line is ALWAYS one of the two, even on a failure nobody named
         code, line = 8, "ARCHIVE RUN FAILED — unexpected %s: %s" % (type(e).__name__, str(e)[:300])
     finally:

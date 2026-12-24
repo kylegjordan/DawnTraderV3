@@ -51,9 +51,20 @@ import ci_readers        # noqa: E402
 import dt_archive        # noqa: E402
 import dt_index          # noqa: E402
 import dt_transcript     # noqa: E402
+import dt_runlock        # noqa: E402
 
 FAILS = []
 SECRET = "zsecretvalueplanted0123"
+
+
+def capture_(sessions, archive, redact, **kw):
+    """capture() under the run lock it requires (C-2), as dt_archive_run gives it; dropped even when capture raises."""
+    took = dt_runlock.take_lock(archive)
+    try:
+        return cap.capture(sessions, archive, redact, **kw)
+    finally:
+        if took:
+            dt_runlock.drop_lock(archive)
 
 
 def check(cond, what):
@@ -93,7 +104,7 @@ def main():
         write(f1, ["{\"type\":\"orphan\"}"] + u1 + u2, tail='{"type":"response_item","partial')
         write(os.path.join(sess, "2026", "12", "20", "rollout-b.jsonl"),
               [meta("sess-odd-1", "/home/someone/elsewhere"), msg("user", "not ours")])
-        rec = cap.capture(sess, arch, red())
+        rec = capture_(sess, arch, red())
         check(rec["units"] == 2 and rec["new"] == 2, "1 split: expected 2 new units, got %r" % rec)
         check(len(rec["headerless"]) == 1 and len(rec["unmapped"]) == 1, "1 selector: headerless/unmapped not reported")
         # the write path redacts on its own: a later run's re-render check would heal an unredacted copy, which must
@@ -113,13 +124,13 @@ def main():
               "2 manifest: counts or shas disagree")
         # 3 append vs rewrite
         write(f1, ["{\"type\":\"orphan\"}"] + u1 + u2 + [msg("assistant", "pm answer")])
-        rec = cap.capture(sess, arch, red())
+        rec = capture_(sess, arch, red())
         check(rec["appended"] == 1 and rec["unchanged"] == 1, "3 append: expected 1 appended + 1 unchanged, %r" % rec)
         check(open(p_pm, "rb").read().startswith(want), "3 append: stored prefix changed")
         before = open(p_inf, "rb").read()
         write(f1, ["{\"type\":\"orphan\"}"] + [u1[0], msg("user", "rewritten history"), u1[2]] + u2
               + [msg("assistant", "pm answer")])
-        rec = cap.capture(sess, arch, red())
+        rec = capture_(sess, arch, red())
         check(len(rec["refused"]) == 1 and open(p_inf, "rb").read() == before, "3 rewrite: not refused or copy changed")
         # 4 readable redacted
         hum = open(os.path.join(arch, "codex-readable", "INFRA", "sess-infra-1.md"), encoding="utf-8").read()
@@ -272,7 +283,7 @@ def main():
         f10 = os.path.join(s10, "2026", "12", "24", "rollout-c.jsonl")
         base = [meta("sess-pm-9", "/c/DawnTraderV3-pm"), msg("user", "first")]
         write(f10, base)
-        r = cap.capture(s10, a10, red())
+        r = capture_(s10, a10, red())
         check(r["new"] == 1 and r["bytes"] > 0, "10 crash: first capture %r" % r)
         write(f10, base + [msg("assistant", "second")])
         orep = os.replace
@@ -283,7 +294,7 @@ def main():
             return orep(src, dst)
         os.replace = boom
         try:
-            cap.capture(s10, a10, red())
+            capture_(s10, a10, red())
             check(False, "10 crash: the simulated crash did not happen")
         except OSError:
             pass
@@ -295,7 +306,7 @@ def main():
             check(False, "10 crash: positive control, the restore did not refuse the crashed copy")
         except cap.CaptureRefused:
             pass
-        r = cap.capture(s10, a10, red())
+        r = capture_(s10, a10, red())
         check(len(r["repaired"]) == 1 and r["unchanged"] == 0 and r["bytes"] == 0
               and "manifest did not describe the stored copy" in r["repaired"][0],
               "10 crash: the next run did not repair the manifest %r" % r)
@@ -304,11 +315,11 @@ def main():
             check(got10["records"] == 3, "10 crash: restored %r" % got10)
         except cap.CaptureRefused as e:
             check(False, "10 crash: the restore still refuses after the repair: %s" % e)
-        r = cap.capture(s10, a10, red())
+        r = capture_(s10, a10, red())
         check(r["unchanged"] == 1 and not r["repaired"] and r["bytes"] == 0, "10 crash: a clean rerun %r" % r)
         third = msg("user", "third")
         write(f10, base + [msg("assistant", "second"), third])
-        r = cap.capture(s10, a10, red())
+        r = capture_(s10, a10, red())
         check(r["appended"] == 1 and r["bytes"] == len(third.encode("utf-8")) + 1,
               "10 crash: append bytes %r, want %d" % (r, len(third.encode("utf-8")) + 1))
         # 10b crash at the readable() call, after the raw append (C-3: the manifest is the commit marker)
@@ -322,7 +333,7 @@ def main():
             raise OSError("simulated crash in the readable write")
         cap.readable = rboom
         try:
-            cap.capture(s10, a10, red())
+            capture_(s10, a10, red())
             check(False, "10b crash: the simulated crash did not happen")
         except OSError:
             pass
@@ -330,7 +341,7 @@ def main():
             cap.readable = oread
         check(open(mpath, encoding="utf-8").read() == before,
               "10b crash: positive control, the manifest was committed before the readable copy")
-        r = cap.capture(s10, a10, red())
+        r = capture_(s10, a10, red())
         check(len(r["repaired"]) == 1 and r["unchanged"] == 0 and r["bytes"] == 0,
               "10b crash: the next run did not repair after a readable-copy crash %r" % r)
         md = os.path.join(a10, cap.READABLE_DIR, "PM", "sess-pm-9.md")
@@ -361,7 +372,7 @@ def main():
             return Truncating(fh) if str(path).endswith(".md.tmp") and "w" in mode else fh
         cap.open = topen
         try:
-            cap.capture(s10, a10, red())
+            capture_(s10, a10, red())
             check(False, "10c crash: the simulated truncation did not happen")
         except OSError:
             pass
@@ -373,7 +384,7 @@ def main():
               "10c crash: the stored readable copy did not survive a crash in its write")
         check(open(mpath, encoding="utf-8").read() == before,
               "10c crash: positive control, the manifest was committed before the readable copy")
-        r = cap.capture(s10, a10, red())
+        r = capture_(s10, a10, red())
         check(len(r["repaired"]) == 1 and r["unchanged"] == 0 and r["bytes"] == 0,
               "10c crash: the next run did not repair after a truncated readable copy %r" % r)
         text = open(md, encoding="utf-8").read() if os.path.exists(md) else ""
@@ -387,7 +398,7 @@ def main():
         real_fsync = cap.os.fsync
         cap.os.fsync = lambda fd: (calls.append(fd), real_fsync(fd))[1]
         try:
-            r = cap.capture(s11, a11, red())
+            r = capture_(s11, a11, red())
         finally:
             cap.os.fsync = real_fsync
         dirs = 2 if os.name == "posix" else 0
@@ -399,16 +410,16 @@ def main():
         good = open(md11, encoding="utf-8", newline="").read()
         check(json.load(open(man11, encoding="utf-8")).get("readable_sha256")
               == hashlib.sha256(good.encode("utf-8")).hexdigest(), "11 manifest: readable_sha256 not recorded")
-        r = cap.capture(s11, a11, red())
+        r = capture_(s11, a11, red())
         check(r["unchanged"] == 1 and r["repaired"] == [] and r["checked"] == ["sess-pm-11"],
               "11 clean: positive control, a current copy was not left alone %r" % r)
 
         def reason(label):
-            rr = cap.capture(s11, a11, red())
+            rr = capture_(s11, a11, red())
             ok = len(rr["repaired"]) == 1 and label in rr["repaired"][0] and rr["unchanged"] == 0
             check(ok and open(md11, encoding="utf-8", newline="").read() == good,
                   "11 %s: not repaired under that reason %r" % (label, rr))
-            again = cap.capture(s11, a11, red())
+            again = capture_(s11, a11, red())
             check(again["unchanged"] == 1 and again["repaired"] == [], "11 %s: the run after the repair %r"
                   % (label, again))
         os.remove(md11)
@@ -422,12 +433,42 @@ def main():
         real_readable = cap.readable
         cap.readable = lambda unit, redact: real_readable(unit, redact) + "\nrenderer v2"
         try:
-            rr = cap.capture(s11, a11, red())
+            rr = capture_(s11, a11, red())
         finally:
             cap.readable = real_readable
         check(len(rr["repaired"]) == 1 and "render changed" in rr["repaired"][0]
               and "manifest did not describe" not in rr["repaired"][0],
               "11 render changed: a matching manifest with a new render was not reported as such %r" % rr)
+        # 12 THE RUN LOCK AND THE STANDALONE COMMAND (plan r3 C-2, r15 C-38 option (b)). capture() refuses unless THIS
+        # process holds <archive>/.run.lock; positive control: the same call under the lock captures. The standalone
+        # `capture` command refuses with the line naming the archive run, exit 2, before parsing anything.
+        s12, a12 = os.path.join(tmp, "s12"), os.path.join(tmp, "a12")
+        os.makedirs(os.path.join(s12, "2026", "12", "24"))
+        with open(os.path.join(s12, "2026", "12", "24", "r.jsonl"), "w", newline="\n") as fh:
+            fh.write(meta("e" * 8 + "-1111-2222-3333-444455556666", r"C:\DawnTraderV3-infra", "2026-12-24T10:00:00Z") + "\n")
+        try:
+            cap.capture(s12, a12, red())
+            unlocked = None
+        except cap.CaptureRefused as e:
+            unlocked = str(e)
+        check(unlocked is not None and ".run.lock" in unlocked, "12 capture() ran without the run lock: %r" % unlocked)
+        check(not os.path.exists(os.path.join(a12, cap.RAW_DIR)), "12 the refused unlocked capture wrote a raw copy")
+        os.makedirs(a12, exist_ok=True)
+        with open(os.path.join(a12, dt_runlock.LOCK_NAME), "w") as fh:
+            fh.write("%d 2026-12-24T10:00:00Z\n" % (os.getpid() + 1))
+        try:
+            cap.capture(s12, a12, red())
+            other = None
+        except cap.CaptureRefused as e:
+            other = str(e)
+        check(other is not None, "12 capture() ran under a lock naming another pid")
+        os.remove(os.path.join(a12, dt_runlock.LOCK_NAME))
+        r12 = capture_(s12, a12, red())
+        check(r12["units"] == 1 and r12["new"] == 1, "12 positive control: capture under the lock captured %r" % r12)
+        p = subprocess.run([sys.executable, "-I", os.path.join(HERE, "ci_codex_capture.py"), "capture", "--sessions",
+                            s12, "--archive", a12], capture_output=True, text=True)
+        check(p.returncode == 2 and p.stdout.strip() == cap.STANDALONE_REFUSED,
+              "12 the standalone capture command did not refuse with exit 2 and the line: %r %r" % (p.returncode, p.stdout))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("test_ci_codex_capture: %s (%d failure(s))" % ("PASS" if not FAILS else "FAIL", len(FAILS)))
