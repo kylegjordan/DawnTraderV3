@@ -28,3 +28,9 @@ Nothing restarts without Kyle's yes. The question to him: "Restart the crew at t
 
 ## Dec 25 clock if resumed
 08:30Z INFRA checker read · 08:40Z PM go/no-go on the checker pause · 08:55Z pause · 09:00-10:00Z release · 12:25Z stale-fill row cleared before this.
+
+## Update 2026-12-25 15:03Z
+- No answer yet; the Dec 25 release did not run. Its clock above is void. A new date needs Kyle's own yes (KD-268 approved this one), must clear the Dec 28 14:35Z drill, and must land before Dec 29 14:28Z or Gate D's four sessions are re-planned.
+- Needed by Mon Dec 28 01:19Z: ANALYST awake for the closure sweep (`7438909f`) before the feed families leave the hold at 01:45Z; then the 14:35Z drill, and INFRA after 15:30Z to remove the hold.
+- For ANALYST: GLXY/USD resting virtual orders repeat about every 63 minutes on a frozen price; they fill nothing but enter the maker fill-rate denominator (label or exclude Dec 24 22:15Z to Dec 28 01:15Z; row 166b1).
+- For OLD: worst connection wait per minute is now about 0.8-1.3 s, up from 0.25-0.6 s on Dec 24 evening (#1239). For the freeze paper: one more predicted freeze, 72.7 s at 14:57:25Z.
