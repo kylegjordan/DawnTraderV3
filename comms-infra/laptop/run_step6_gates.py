@@ -6,7 +6,8 @@ in CI (ci.yml is under the 5h2 hold), so this receipt IS the evidence a Step-4 d
 
 WHAT IT RUNS - derived, never a hand list, except the three Step-6 files that grade no closure module by name:
   for every module in the first-party import closure of dt_archive_trigger.py (test_step6_fences.closure, the same
-  closure C-15 fences), its `test_<module>.py` and `mutate_<module>.py` where they exist beside it; plus
+  closure C-15 fences) and every data file that closure reads by path (dt_secret_hashes.py), its `test_<name>.py` and
+  `mutate_<name>.py` where they exist beside it; plus
   test_install_bin.py, test_step6_fences.py (runner=/arity, closure, import-set and render-path fences) and
   mutate_step6_fences.py. Each runs as `python -I <file>` in its own folder; its exit code is the verdict, never a
   grep of its output.
@@ -75,9 +76,12 @@ def loaded_modules(names):
     return json.loads(p.stdout.decode("utf-8").strip().splitlines()[-1])
 
 
-def gates_for(clos):
+def gates_for(clos, data=()):
+    """test_/mutate_ beside every graded first-party file: the closure modules AND the data files they read by path."""
     out = []
-    for m, path in sorted(clos.items()):
+    graded = dict(clos)
+    graded.update({os.path.splitext(os.path.basename(p))[0]: p for p in data})
+    for m, path in sorted(graded.items()):
         d = os.path.dirname(path)
         for kind in ("test", "mutate"):
             g = os.path.join(d, "%s_%s.py" % (kind, m))
@@ -114,7 +118,7 @@ def main(argv):
     head = git("rev-parse", "HEAD")[1].decode().strip()
     clos, data = closure_and_data()
     mods = loaded_modules(list(clos))
-    gates = gates_for(clos)
+    gates = gates_for(clos, data)
     graded = sorted({os.path.abspath(p) for p in list(mods.values()) + list(data) + list(EXTRA_GRADED) + gates
                      + [os.path.abspath(__file__)]})
     before = {p: sha_file(p) for p in graded}
