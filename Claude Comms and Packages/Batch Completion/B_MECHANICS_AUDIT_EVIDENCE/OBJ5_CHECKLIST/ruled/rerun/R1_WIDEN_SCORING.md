@@ -2,7 +2,7 @@
 
 Registered in `R1_RERUN_METHOD.md`, "The widen, registered now (§3.2 re-pointed)", before the re-pass started. Pin `8c8b46bf6ca88ab29d0cc719d508b5a646192ded`.
 
-- **The draw.** U was drawn with the registered command after the re-pass finished (`0ac995c57`). It re-creates the Z draw and excludes it, so there is no overlap.
+- **The draw.** U was drawn with the registered command after the re-pass finished (`a3c9b93d1`; `0ac995c57` was its local hash before the rebase). It re-creates the Z draw and excludes it, so there is no overlap.
   - Input: `R1_WIDEN_U_READER_INPUT.md`.
   - The original fill lines are held back in `R1_WIDEN_U_FILL_KEY.md`.
 - **The reader.** One fresh helper, 2026-12-24, which was neither a re-run reader nor a re-pass reader.

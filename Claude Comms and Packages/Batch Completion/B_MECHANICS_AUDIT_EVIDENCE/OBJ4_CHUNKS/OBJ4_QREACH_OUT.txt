@@ -1,0 +1,6 @@
+# records 146 class totals {'UNREACHED-ASSERTED': 60, 'ABSORBED': 39, 'NOT ABSORBED': 31, 'PARTIAL': 16}
+# population (class != UNREACHED-ASSERTED): 86 by chunk {'T2': 13, 'T3': 11, 'T4': 12, 'T5': 13, 'T6': 10, 'T7': 16, 'T8': 11}
+# read by a Q-C/Q-X reader (table row): 85
+# not read: 1
+  U62	T3	NOT ABSORBED	T1-T3 guard pass row: yes
+# control: UNREACHED-ASSERTED rows with a Q reader table row: ['K1', 'K12', 'K22', 'K35', 'K36', 'K4', 'K50', 'U10', 'U11', 'U150', 'U162', 'U169', 'U3', 'U4', 'U5', 'U6', 'U7', 'U8', 'U9']

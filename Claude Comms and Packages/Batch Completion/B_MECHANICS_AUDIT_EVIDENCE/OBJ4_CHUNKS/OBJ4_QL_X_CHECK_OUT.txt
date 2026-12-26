@@ -1,0 +1,84 @@
+# OBJ4_QL_X_CHECK at pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded
+# X rows 80 by verdict {'PASS': 69, 'FLAG': 6, 'NOCITE': 5} by row id {'U41': 80}
+# cited catches 119 flagged catches 6
+# script files on X paths ['server/scripts/audit_friction_balance.ts', 'server/scripts/audit_symbol_normalization.ts', 'server/scripts/diagnostic-11.4G-2.ts', 'server/scripts/diagnostic-11.4G.ts', 'server/scripts/generate-kraken-docs.ts'] with process.exit/exitCode token: ['server/scripts/diagnostic-11.4G-2.ts']
+80	U41	server/services/reb-2-14-historical-test.ts:217	PASS	server/services/reb-2-14-historical-test.ts:227 PASS
+81	U41	server/routes.ts:3471	PASS	server/routes.ts:3475 PASS
+85	U41	server/services/asset-capabilities.ts:67	FLAG	server/services/asset-capabilities.ts:151 FLAG (throw in catch body); server/routes.ts:18133 PASS
+86	U41	server/scripts/audit_friction_balance.ts:63	PASS	server/scripts/audit_friction_balance.ts:87 PASS
+87	U41	server/scripts/audit_symbol_normalization.ts:77	PASS	server/scripts/audit_symbol_normalization.ts:80 PASS
+88	U41	server/scripts/diagnostic-11.4G.ts:86	PASS	server/scripts/diagnostic-11.4G.ts:91 PASS
+90	U41	server/services/active-engine-service.ts:256	FLAG	server/services/active-engine-service.ts:314 PASS; server/services/active-engine-service.ts:937 FLAG (no catch on line: console.error('[32.D-Fix.6] Background watchlist population failed:', )
+91	U41	server/services/unified-filter-gateway.ts:152	PASS	server/services/unified-filter-gateway.ts:183 PASS
+92	U41	server/routes.ts:14518	PASS	server/routes.ts:14526 PASS
+93	U41	server/services/active-scan-diagnostic.ts:121	FLAG	server/services/cache.ts:2510 FLAG (line out of range); server/routes.ts:13276 PASS
+94	U41	server/routes.ts:2440	PASS	server/routes.ts:2510 PASS
+95	U41	server/routes.ts:13263	PASS	server/routes.ts:13276 PASS
+96	U41	server/services/market-scanner.ts:553	PASS	server/services/fx5-scanner.ts:1806 PASS; server/services/fx5-scanner.ts:623 PASS
+97	U41	server/services/fx5-scanner.ts:821	PASS	server/services/fx5-scanner.ts:1806 PASS; server/services/fx5-scanner.ts:623 PASS
+131	U41	server/services/reb-2-14-historical-test.ts:131	PASS	server/routes.ts:6626 PASS; server/routes.ts:6698 PASS
+132	U41	server/routes.ts:6623	PASS	server/routes.ts:6626 PASS
+133	U41	server/routes.ts:6674	PASS	server/routes.ts:6698 PASS
+134	U41	server/services/reb-2-15-certification.ts:253	PASS	server/services/reb-2-15-certification.ts:170 PASS; server/routes.ts:6651 PASS; server/routes.ts:6698 PASS
+135	U41	server/services/reb-2-15-certification.ts:153	PASS	server/services/reb-2-15-certification.ts:170 PASS
+139	U41	server/services/price-cache.ts:379	PASS	server/services/price-cache.ts:383 PASS
+140	U41	server/services/price-cache.ts:746	PASS	server/services/price-cache.ts:752 PASS
+141	U41	server/services/monitoring/mini-book-integrity-monitor.ts:174	PASS	server/services/monitoring/mini-book-integrity-monitor.ts:223 PASS; server/routes.ts:870 PASS
+142	U41	server/services/active-scan-diagnostic.ts:120	PASS	server/routes.ts:2510 PASS; server/routes.ts:13276 PASS
+143	U41	server/services/active-scan-diagnostic.ts:393	PASS	server/services/active-scan-diagnostic.ts:319 PASS; server/routes.ts:2510 PASS; server/routes.ts:13276 PASS
+144	U41	server/services/active-scan-diagnostic.ts:310	PASS	server/services/active-scan-diagnostic.ts:319 PASS
+145	U41	server/services/market-scanner.ts:552	PASS	server/services/fx5-scanner.ts:1806 PASS; server/services/fx5-scanner.ts:623 PASS
+148	U41	server/services/market-data/engine-rest-fallback.ts:57	PASS	server/services/market-data/engine-rest-fallback.ts:58 PASS; server/services/active-execution-engine.ts:4166 PASS; server/services/active-execution-engine.ts:4722 PASS; server/services/active-execution-engine.ts:2561 PASS
+149	U41	server/services/trading-engine.ts:609	PASS	server/routes.ts:4650 PASS
+151	U41	server/services/command-router.ts:240	PASS	server/services/command-router.ts:141 PASS
+152	U41	server/services/command-router.ts:128	PASS	server/services/command-router.ts:141 PASS
+153	U41	server/routes.ts:4646	PASS	server/routes.ts:4650 PASS
+156	U41	server/services/reb-2-14-historical-test.ts:132	PASS	server/routes.ts:6626 PASS; server/routes.ts:6698 PASS
+157	U41	server/services/reb-2-15-certification.ts:252	PASS	server/services/reb-2-15-certification.ts:170 PASS; server/routes.ts:6651 PASS; server/routes.ts:6698 PASS
+158	U41	server/services/market-data/volume-classifier.ts:120	PASS	server/services/market-data/volume-classifier.ts:132 PASS
+159	U41	server/exchanges/kraken/kraken-data-documenter.ts:181	PASS	server/exchanges/kraken/kraken-data-documenter.ts:195 PASS; server/routes.ts:20651 PASS; server/scripts/generate-kraken-docs.ts:28 PASS
+160	U41	server/routes.ts:4790	PASS	server/routes.ts:4792 PASS
+161	U41	server/scripts/diagnostic-11.4G-2.ts:51	PASS	server/scripts/diagnostic-11.4G-2.ts:64 PASS
+166	U41	server/services/active-scan-diagnostic.ts:424	PASS	server/services/active-scan-diagnostic.ts:319 PASS; server/routes.ts:2510 PASS; server/routes.ts:13276 PASS
+167	U41	server/services/ohlc-cache.ts:91	NOCITE	
+168	U41	server/core/metrics/pair-correlation.ts:116	PASS	server/services/vts-runner.ts:3046 PASS; server/services/signal-orchestrator.ts:2020 PASS; server/asset_classes/xstock_spot/eval-cycle.ts:1435 PASS
+170	U41	server/core/metrics/pair-correlation.ts:189	PASS	server/services/vts-runner.ts:3046 PASS; server/services/signal-orchestrator.ts:2020 PASS; server/asset_classes/xstock_spot/eval-cycle.ts:1435 PASS
+171	U41	server/services/vts-runner.ts:3021	PASS	server/services/vts-runner.ts:3046 PASS
+172	U41	server/services/signal-orchestrator.ts:1995	PASS	server/services/signal-orchestrator.ts:2020 PASS
+173	U41	server/asset_classes/xstock_spot/eval-cycle.ts:1412	PASS	server/asset_classes/xstock_spot/eval-cycle.ts:1435 PASS
+174	U41	server/core/metrics/regime-inputs.ts:149	PASS	server/core/metrics/regime-inputs.ts:161 PASS
+175	U41	server/services/exit-strategy-replay-service.ts:188	NOCITE	
+176	U41	server/services/exit-strategy-replay-service.ts:338	NOCITE	
+177	U41	server/services/vts-service.ts:1168	NOCITE	
+178	U41	server/services/market-scanner.ts:733	PASS	server/services/market-scanner.ts:758 PASS
+179	U41	server/services/fx5-scanner.ts:895	PASS	server/services/fx5-scanner.ts:917 PASS
+180	U41	server/services/fx5-scanner.ts:935	PASS	server/services/fx5-scanner.ts:956 PASS
+181	U41	server/services/vts-runner.ts:1485	PASS	server/services/vts-runner.ts:1509 PASS
+182	U41	server/services/vts-runner.ts:3066	PASS	server/services/vts-runner.ts:3093 PASS
+183	U41	server/services/vts-runner.ts:5754	PASS	server/services/vts-runner.ts:5766 PASS; server/services/vts-runner.ts:6488 PASS; server/services/vts-runner.ts:6513 PASS
+184	U41	server/services/signal-orchestrator.ts:2060	PASS	server/services/signal-orchestrator.ts:2088 PASS
+185	U41	server/services/signal-orchestrator.ts:2556	PASS	server/services/signal-orchestrator.ts:2746 PASS
+186	U41	server/services/signal-orchestrator.ts:2808	PASS	server/services/signal-orchestrator.ts:3781 PASS; server/services/signal-orchestrator.ts:2525 PASS
+187	U41	server/services/ohlc-cache.ts:103	NOCITE	
+188	U41	server/services/multi-timeframe-scanner.ts:142	PASS	server/services/multi-timeframe-scanner.ts:163 PASS
+189	U41	server/services/active-execution-engine.ts:2144	PASS	server/services/active-execution-engine.ts:2150 PASS
+191	U41	server/services/reb-2-14-historical-test.ts:256	PASS	server/services/reb-2-14-historical-test.ts:395 PASS
+193	U41	server/services/stage-b-validator.ts:245	PASS	server/services/stage-b-validator.ts:381 PASS; server/services/stage-b-validator.ts:112 PASS
+194	U41	server/services/historic-signal-generator.ts:133	PASS	server/services/historic-signal-generator.ts:209 PASS; server/routes.ts:18005 PASS
+195	U41	server/routes.ts:14622	PASS	server/routes.ts:14671 PASS; server/routes.ts:14682 PASS
+196	U41	server/scripts/diagnostic-11.4G.ts:62	PASS	server/scripts/diagnostic-11.4G.ts:73 PASS; server/scripts/diagnostic-11.4G.ts:305 PASS
+201	U41	server/scripts/audit_friction_balance.ts:70	PASS	server/scripts/audit_friction_balance.ts:79 PASS; server/scripts/audit_friction_balance.ts:87 PASS; server/scripts/audit_friction_balance.ts:180 PASS
+204	U41	server/services/kraken-mirror-balance.ts:78	FLAG	server/services/kraken-mirror-balance.ts:79 FLAG (throw in catch body); server/routes.ts:10939 PASS; server/routes.ts:11015 PASS; server/services/friction-divergence-evaluator.ts:117 PASS; server/services/friction-divergence-evaluator.ts:198 PASS
+205	U41	server/services/trading-state-sync.ts:280	PASS	server/services/trading-state-sync.ts:301 PASS; server/services/trading-state-sync.ts:306 PASS
+206	U41	server/routes.ts:4202	PASS	server/routes.ts:4235 PASS; server/routes.ts:4318 PASS
+207	U41	server/routes.ts:14785	PASS	server/routes.ts:14792 PASS
+208	U41	server/startup/portfolio-initializer.ts:33	PASS	server/startup/portfolio-initializer.ts:39 PASS
+214	U41	server/services/execution/venue-validate.ts:148	PASS	server/services/execution/venue-validate.ts:152 PASS
+215	U41	server/services/trading-engine.ts:327	PASS	server/services/trading-engine.ts:290 PASS
+216	U41	server/services/trading-engine.ts:282	PASS	server/services/trading-engine.ts:290 PASS
+217	U41	server/services/trading-engine.ts:542	FLAG	server/services/trading-engine.ts:572 FLAG (throw in catch body); server/services/trading-engine.ts:290 PASS
+218	U41	server/services/trading-engine.ts:554	FLAG	server/services/trading-engine.ts:572 FLAG (throw in catch body); server/services/trading-engine.ts:290 PASS
+219	U41	server/services/trading-engine.ts:633	PASS	server/routes.ts:4650 PASS
+221	U41	server/services/trading-engine.ts:583	PASS	server/services/trading-engine.ts:585 PASS
+222	U41	server/services/trading-engine.ts:619	PASS	server/services/trading-engine.ts:620 PASS
+223	U41	server/services/trading-engine.ts:626	PASS	server/services/trading-engine.ts:627 PASS
