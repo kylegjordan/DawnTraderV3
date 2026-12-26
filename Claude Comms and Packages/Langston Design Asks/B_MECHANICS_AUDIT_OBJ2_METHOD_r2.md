@@ -9,7 +9,7 @@
 | P2: B never sees A; I diff | unchanged, plus a published **settled-for-A / settled-for-B** count, with a stop rule | r6 Q1, second condition |
 | §3 stratum N "returns undefined or omits", use site only | N rows **also take the catch walk**, and each names which failure its class is about | r6 required change |
 | Q2 NOT-FAIL-CLOSED "name the first use" | first use with a **four-way terminator**; no nameable first use = **UNREADABLE** | r6 Q2 |
-| Q3 logged/silent mark | approved; always published as **51 = 31 silent + 20 logged or counted** | r6 Q3 |
+| Q3 logged/silent mark | approved; always published as silent + logged (the lead's 31/20 header does not reconcile with its rows: see §4) | r6 Q3 |
 | Q4 hop column from the hop table | confirmed, **plus** the hop table's run settles the B/C/D reach cells under r5 | r6 Q4 |
 | §3 "Lead: 149 A-CONFIRMED, 12 RECLASS-C" | **150 + 12 = 162** | r6 record correction 1 |
 | `OBJ2_ENCFN.cjs` required TypeScript from my clone's absolute path | portable (see §5) | r6 record correction 2 |
@@ -41,7 +41,7 @@ The brief is per **row**, not per chunk: 6 functions hold both strata.
 
 ## 4. The verdict classes (r6 Q2, Q3)
 - **A-CONFIRMED**: the absent value refuses, throws to a caller that does not substitute, or the dependent action does not happen.
-- **RECLASS-C**: a literal, stored or default behaviour is used in its place. **Mark, not class: `silent` or `logged`.** `logged` names the emitting call and its stream (console.warn, console.error, a counter). Published always as **51 = 31 silent + 20 logged or counted** (the lead's split, to be re-derived), never a bare 51 against a brief whose test says "silently". **This mark is not the OBJ-4 COUNTED value-reader test and must not be read as one: OBJ-4 asks whether a counter's value is consumed; this asks only whether the substitution leaves a trace.**
+- **RECLASS-C**: a literal, stored or default behaviour is used in its place. **Mark, not class: `silent` or `logged`.** `logged` names the emitting call and its stream (console.warn, console.error, a counter). Published always as silent + logged, never a bare 51. **The lead's header split (31 silent + 20 logged or counted, `OBJ2_RERUN_PIN.md`:18) does not reconcile with its own rows:** read row by row, its 51 notes give 32 silent (A200 and A201 say `silent` though the value feeds a log line), 17 logged or counted, 1 both (A087: absent row silent, throw logged) and 1 unmarked (A147). So no split is quoted until the chunks re-derive it, against a brief whose test says "silently". **This mark is not the OBJ-4 COUNTED value-reader test and must not be read as one: OBJ-4 asks whether a counter's value is consumed; this asks only whether the substitution leaves a trace.**
 - **NOT-FAIL-CLOSED**: no value is supplied in code and nothing refuses. **The row names the first use, and the walk stops at the first of:** (1) a branch condition; (2) an arithmetic or comparison result that becomes a level, score or size; (3) a durable write or an emitted message; (4) a return out of the enclosing function. The row says which of the four. All 18 lead rows sit in stratum N (r6 re-derived).
 - **UNREADABLE**: no first use can be named. It is reported as unfinished, not as a finding.
 
@@ -57,4 +57,4 @@ The Part 2 hop column (150 B/C/D rows) is filled from the functions hop table al
 - Database rows: whether any row is absent, so whether any substitution ever fires.
 - Function-level reach: a branch inside a reached function may never run.
 - `OBJ2_ENCFN.cjs` takes the innermost function around the accessor's first occurrence on the cited line.
-- Any figure above taken from the lead (the 150/12, 73/39/18 and 31/20 splits) is the lead's own count, re-counted by me from its table, not re-derived at the code. The chunks re-derive it.
+- Any figure above taken from the lead (the 150/12 and 73/39/18 splits, and the per-row 32/17/1/1 mark count) is the lead's own count, re-counted by me from its table, not re-derived at the code. The chunks re-derive it.
