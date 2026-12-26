@@ -9,8 +9,9 @@ WHAT IT WRITES, under the archive root (the ruled destination, pre-audit A61/A64
   codex-raw/<ROLE>/<session-id>.jsonl          a BYTE-EXACT copy of one session UNIT (header-keyed, `ci_codex.units`:
                                                a file with several `session_meta` headers is split at each one)
   codex-raw/<ROLE>/<session-id>.manifest.json  {session_id, role, source, days, records, bytes, sha256, per_record:
-                                               [[bytes, sha256], ...]} — the record count, byte length and sha of
-                                               every record, so a restore proves itself record by record
+                                               [[bytes, sha256], ...], readable_sha256, redactor} — the record
+                                               count, byte length and sha of every record, so a restore proves itself
+                                               record by record; `redactor` says which redactor wrote the readable copy
   codex-readable/<ROLE>/<session-id>.md        the REDACTED readable copy, built with ci_codex's keep/drop rule and
                                                the same redaction chain as the index
 `codex-raw/` holds UNREDACTED text, inside a tree whose other readers assume it is redacted. So `dt_index.scan` never
@@ -45,6 +46,37 @@ ROLES = tuple(sorted(set(ci_codex.ROLE_BY_FOLDER.values())))
 
 class CaptureRefused(Exception):
     pass
+
+
+# THE REDACTOR DIGEST (plan r1 item 2, r2 L56-57, r15 C-37): which redaction produced a readable copy, recorded in its
+# manifest as PROVENANCE. It is not the repair trigger - re-render-and-compare is (r2) - unless the C-4 measurement puts
+# the nightly check on the fallback branch, where a changed digest is what orders the re-render. Inputs:
+#   the sha256 of the source bytes of every first-party module on the render path, read from the file each loaded
+#   module came from (RENDER_MODULES: test_step6_fences.py proves it equals the modules a fresh
+#   `import ci_build, ci_codex_capture` loads from conversation-index/ and transcript-archive/);
+#   the sorted [name, length] of every loaded layer-(c) entry; and the sorted unreachable names.
+# KEY-INDEPENDENT on purpose: the HMAC key is fresh every run, so a digest over the macs would change every night. A
+# rotated value under the same name and length leaves it unchanged; re-render-and-compare does not depend on it.
+# It does not cover the Python interpreter or any third-party module (r15 C-4 limit, stated for the receipt).
+RENDER_MODULES = ("ci_build", "ci_class6", "ci_codex", "ci_codex_capture", "ci_index", "ci_redact", "ci_remote",
+                  "ci_text", "dt_runlock", "dt_transcript")
+
+
+def redactor_digest(red):
+    """sha256 hex over the render-path sources and `red`'s layer-(c) names, lengths and unreachable names. A module on
+    the list that is not loaded, or has no file, REFUSES: a digest over fewer sources reads as a complete one."""
+    mods = []
+    for name in RENDER_MODULES:
+        path = getattr(sys.modules.get(name), "__file__", None)
+        if not path:
+            raise CaptureRefused("redactor digest: %s is not loaded from a file" % name)
+        with open(path, "rb") as fh:
+            mods.append([name, hashlib.sha256(fh.read()).hexdigest()])
+    layer_c = sorted([n, ln] for ln, macs in red.by_len.items() for n in macs.values())
+    unreachable = sorted({u.partition(" (")[0] for u in red.layer_c_unreachable})
+    blob = json.dumps({"modules": mods, "layer_c": layer_c, "unreachable": unreachable}, sort_keys=True,
+                      separators=(",", ":"))
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
 def _unit_bytes(unit):
@@ -91,19 +123,22 @@ def _item(rec, kind, name):
         rec["items"][kind].append(name)
 
 
-def capture(sessions_root, archive_root, redact, dry=False):
+def capture(sessions_root, archive_root, redact, dry=False, red=None):
     """Returns a receipt: captured / appended / unchanged / repaired units, refused and unmapped ones, and `bytes`, the
     bytes APPENDED to raw copies by this run (would be appended, under --dry-run).
     REPAIR (C-2, Langston Step 4 part B): a crash between the raw append and the manifest write leaves a copy whose
     manifest describes a shorter (or no) copy. The manifest and the readable copy are pure functions of the unit in hand,
     so an unchanged copy whose manifest disagrees with it in content is REWRITTEN and named under `repaired`, never
-    counted unchanged; otherwise the restore would refuse the whole role forever, reading a crash as damage."""
+    counted unchanged; otherwise the restore would refuse the whole role forever, reading a crash as damage.
+    `red`, the Redactor behind `redact`, gives the receipt and every manifest written its `redactor` digest; a unit left
+    unchanged keeps the digest of the run that last wrote it (provenance of that write, not of tonight)."""
     if not dt_runlock.holds_run_lock(archive_root):
         raise CaptureRefused("capture needs this process to hold the run lock %s (C-2); run dt_archive_run.py"
                              % os.path.join(archive_root, dt_runlock.LOCK_NAME))
     rec = {"units": 0, "new": 0, "appended": 0, "unchanged": 0, "repaired": [], "bytes": 0, "headerless": [],
            "unmapped": [], "refused": [], "files": 0, "checked": [], "read": [],
            "items": {"refused": [], "unmapped": [], "headerless": []}}
+    digest = rec["redactor"] = None if red is None else redactor_digest(red)
     # `read`, `checked` and `items` are for the nightly trigger's capture keys (plan r5 C-9, r7): the bare session ids
     # and file paths it holds open and later re-reads clean. The texts above stay the human record.
     for path in sorted(glob.glob(os.path.join(sessions_root, "**", "*.jsonl"), recursive=True)):
@@ -142,12 +177,12 @@ def capture(sessions_root, archive_root, redact, dry=False):
                         continue
                     rec["repaired"].append("%s/%s: %s; rewritten" % (u["role"], sid, why))
                     if not dry:
-                        _write_meta(archive_root, rdir, sid, u, rel, redact, text=text)
+                        _write_meta(archive_root, rdir, sid, u, rel, redact, text=text, digest=digest)
                     continue
                 rec["checked"].append(sid)
                 rec["repaired"].append("%s/%s: manifest did not describe the stored copy; rewritten" % (u["role"], sid))
                 if not dry:
-                    _write_meta(archive_root, rdir, sid, u, rel, redact)
+                    _write_meta(archive_root, rdir, sid, u, rel, redact, digest=digest)
                 continue
             if have and not data.startswith(have):
                 rec["refused"].append("%s: stored copy is not a prefix of the session (rewritten in place?)" % sid)
@@ -164,7 +199,7 @@ def capture(sessions_root, archive_root, redact, dry=False):
                 fh.write(data[len(have):])
                 fh.flush()
                 os.fsync(fh.fileno())   # the raw append
-            _write_meta(archive_root, rdir, sid, u, rel, redact)
+            _write_meta(archive_root, rdir, sid, u, rel, redact, digest=digest)
     return rec
 
 
@@ -225,7 +260,7 @@ def _manifest_matches(rdir, sid, unit):
     return all(cur.get(k) == want[k] for k in MANIFEST_CONTENT_KEYS)
 
 
-def _write_meta(archive_root, rdir, sid, unit, rel, redact, text=None):
+def _write_meta(archive_root, rdir, sid, unit, rel, redact, text=None, digest=None):
     """The readable copy, then the manifest, both derived from the unit alone. The manifest is replaced LAST, so it is
     the commit marker for the pair (C-3): a crash anywhere before that replace leaves a manifest that does not describe
     the stored copy, and the next run's repair branch rewrites both. Replacing it first left a window in which the
@@ -240,6 +275,8 @@ def _write_meta(archive_root, rdir, sid, unit, rel, redact, text=None):
         os.fsync(fh.fileno())   # the readable copy's temp file
     os.replace(md + ".tmp", md)
     man = dict(_manifest(unit, rel), readable_sha256=_sha(text))
+    if digest is not None:
+        man["redactor"] = digest
     tmp = os.path.join(rdir, sid + ".manifest.json.tmp")
     with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(man, fh)

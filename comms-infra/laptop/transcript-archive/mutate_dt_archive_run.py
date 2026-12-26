@@ -80,6 +80,10 @@ MUTATIONS = [
     ("layer (c): capture redacts with no redactor at all, not the run's", replace(
         "ci_build.redact_all(red, {})", "ci_build.redact_all(lambda t: t, {})")),
     ("C-11: the flat installed layout not searched", replace("CAPTURE_DIRS = (HERE, CODEX_DIR)", "CAPTURE_DIRS = (CODEX_DIR,)")),
+    ("r1 item 2: the run's redactor not handed to capture (no digest)", replace(
+        "dry=dry, red=red)", "dry=dry)")),
+    ("r1 item 2: capture handed a redactor without layer (c) for its digest", replace(
+        "dry=dry, red=red)", "dry=dry, red=dt.Redactor())")),
     ("BLOCKER-13: the clause left off the OK line", replace(' + body + capture_clause(cap), cap', ' + body, cap')),
     ("C-29: a failed run still carries a clause", replace('    if cap is None:\n        return ""', '    if cap is None:\n        return "; codex capture: not installed"')),
     ("BLOCKER-14: refused not counted on the line", replace("        head, len(cap[\"refused\"]),", "        head, 0,")),

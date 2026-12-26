@@ -33,6 +33,7 @@
 10c THE TRUNCATION ARM (C-3, Langston's probe): the readable file opens (truncating it to 0 bytes) and the write then
   fails. Same outcome: old manifest, repaired on the next run, readable copy whole again.
 """
+import glob
 import hashlib
 import json
 import os
@@ -479,6 +480,77 @@ def main():
                             s12, "--archive", a12], capture_output=True, text=True)
         check(p.returncode == 2 and p.stdout.strip() == cap.STANDALONE_REFUSED,
               "12 the standalone capture command did not refuse with exit 2 and the line: %r %r" % (p.returncode, p.stdout))
+
+        # 13 THE REDACTOR DIGEST (plan r1 item 2, r2 L56-57, r15 C-37/C-42): provenance in the receipt and every manifest
+        # written; key-independent; moved by a layer-(c) name or length, an unreachable name, or a render-path source;
+        # a module on the list that is not loaded refuses; an unchanged unit keeps the digest of its last write.
+        def mkred(key, entries, unreachable=()):
+            kid = dt_transcript.key_id(key)
+            hs = [{"name": n, "length": ln, "hmac": hashlib.sha256((n + key.hex()).encode()).hexdigest(), "key_id": kid}
+                  for n, ln in entries]
+            return dt_transcript.Redactor(hs + [{"name": n, "reachable": False, "reason": why} for n, why in unreachable],
+                                          key)
+        k1, k2 = b"k" * 32, b"q" * 32
+        base = mkred(k1, [("DB_URL", 40), ("TOKEN_A", 24)], [("HELIUS", "file missing")])
+        d0 = cap.redactor_digest(base)
+        check(len(d0) == 64 and all(c in "0123456789abcdef" for c in d0), "13 the digest is not a sha256 hex: %r" % d0)
+        check(cap.redactor_digest(mkred(k2, [("DB_URL", 40), ("TOKEN_A", 24)], [("HELIUS", "file missing")])) == d0,
+              "13 the digest changed with the HMAC key alone (it must be key-independent)")
+        check(cap.redactor_digest(mkred(k1, [("TOKEN_A", 24), ("DB_URL", 40)], [("HELIUS", "file missing")])) == d0,
+              "13 the digest depends on entry order")
+        check(cap.redactor_digest(mkred(k1, [("DB_URL", 40), ("TOKEN_A", 24)], [("HELIUS", "other reason")])) == d0,
+              "13 the digest moved on an unreachable REASON (names only)")
+        moved = {"an added layer-(c) entry": mkred(k1, [("DB_URL", 40), ("TOKEN_A", 24), ("B2_KEY", 31)],
+                                                   [("HELIUS", "file missing")]),
+                 "a changed length": mkred(k1, [("DB_URL", 41), ("TOKEN_A", 24)], [("HELIUS", "file missing")]),
+                 "a renamed entry": mkred(k1, [("DB_URL2", 40), ("TOKEN_A", 24)], [("HELIUS", "file missing")]),
+                 "an added unreachable name": mkred(k1, [("DB_URL", 40), ("TOKEN_A", 24)],
+                                                    [("HELIUS", "file missing"), ("SMTP", "no host")]),
+                 "no layer (c) at all": dt_transcript.Redactor()}
+        for what, r in moved.items():
+            check(cap.redactor_digest(r) != d0, "13 the digest did not move on %s" % what)
+        mod = sys.modules["ci_text"]
+        orig = mod.__file__
+        alt = os.path.join(tmp, "ci_text_changed.py")
+        with open(orig, "rb") as fh, open(alt, "wb") as out:
+            out.write(fh.read() + b"\n# one byte more\n")
+        try:
+            mod.__file__ = alt
+            check(cap.redactor_digest(base) != d0, "13 the digest did not move on a render-path source change")
+        finally:
+            mod.__file__ = orig
+        check(cap.redactor_digest(base) == d0, "13 positive control: the restored source gives the first digest back")
+        gone = sys.modules.pop("ci_remote")
+        try:
+            try:
+                cap.redactor_digest(base)
+                refused = None
+            except cap.CaptureRefused as e:
+                refused = str(e)
+        finally:
+            sys.modules["ci_remote"] = gone
+        check(refused is not None and "ci_remote" in refused, "13 a render-path module not loaded did not refuse: %r"
+              % refused)
+        s13, a13 = os.path.join(tmp, "s13"), os.path.join(tmp, "a13")
+        write(os.path.join(s13, "2026", "12", "26", "r.jsonl"),
+              [meta("f" * 8 + "-1111-2222-3333-444455556666", r"C:\DawnTraderV3-infra", "2026-12-26T10:00:00Z"),
+               msg("user", "hello", "2026-12-26T10:01:00Z")])
+        r13 = capture_(s13, a13, ci_build.redact_all(base, {}), red=base)
+        mans = glob.glob(os.path.join(a13, cap.RAW_DIR, "*", "*.manifest.json"))
+        got = [json.load(open(m, encoding="utf-8")).get("redactor") for m in mans]
+        check(r13["new"] == 1 and r13["redactor"] == d0 and got == [d0],
+              "13 the receipt and the manifest did not carry the run's digest: %r %r" % (r13.get("redactor"), got))
+        other = moved["an added layer-(c) entry"]
+        r13b = capture_(s13, a13, ci_build.redact_all(other, {}), red=other)
+        got = [json.load(open(m, encoding="utf-8")).get("redactor") for m in mans]
+        check(r13b["unchanged"] == 1 and r13b["redactor"] == cap.redactor_digest(other) and got == [d0],
+              "13 an unchanged unit's manifest was rewritten for a new digest alone (C-42): %r %r" % (r13b, got))
+        s13n, a13n = os.path.join(tmp, "s13n"), os.path.join(tmp, "a13n")
+        shutil.copytree(s13, s13n)
+        r13n = capture_(s13n, a13n, red())
+        mans = glob.glob(os.path.join(a13n, cap.RAW_DIR, "*", "*.manifest.json"))
+        check(r13n["redactor"] is None and len(mans) == 1 and "redactor" not in json.load(open(mans[0], encoding="utf-8")),
+              "13 a capture given no redactor invented a digest")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("test_ci_codex_capture: %s (%d failure(s))" % ("PASS" if not FAILS else "FAIL", len(FAILS)))

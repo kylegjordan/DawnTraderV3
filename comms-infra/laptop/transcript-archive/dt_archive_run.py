@@ -166,7 +166,7 @@ def codex_capture(root, red, dry, codex_root):
     except Exception as e:     # noqa: BLE001 - any raise on import is the 'unavailable' arm, named, never a crash
         return {"status": "unavailable", "detail": ("%s: %s" % (type(e).__name__, e))[:CUT]}
     try:
-        rec = ci_codex_capture.capture(codex_root, root, ci_build.redact_all(red, {}), dry=dry)
+        rec = ci_codex_capture.capture(codex_root, root, ci_build.redact_all(red, {}), dry=dry, red=red)
     except Exception as e:     # noqa: BLE001 - C-40(b): a raising capture is a 'failed' record, and the run goes on
         return {"status": "failed", "detail": ("%s: %s" % (type(e).__name__, e))[:CUT]}
     rec["status"] = "ok"

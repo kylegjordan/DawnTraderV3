@@ -471,6 +471,23 @@ ok("C-40(b)(1): the failure text is cut at 200 characters", len((cap or {}).get(
    and line.endswith(CLAUSE + "failed: " + ("RuntimeError: " + long_text)[:200]), ((cap or {}).get("detail"), line[-60:]))
 shutil.rmtree(base)
 
+# r1 item 2 / r2 L56 / C-37: the run hands capture ITS OWN redactor, so the receipt and the manifest carry the digest of
+# the redactor that holds layer (c) - never None, and never the digest of a redactor with no layer (c)
+base, proj, root, shared, machines = tree()
+croot = codex_tree()
+code, line, cap = run_(proj, root, shared, machines=machines, codex_root=croot)
+import dt_transcript as _dtt   # noqa: E402
+dig = (cap or {}).get("redactor")
+mans = [os.path.join(dp, f) for dp, _, fs in os.walk(os.path.join(root, _cc.RAW_DIR)) for f in fs
+        if f.endswith(".manifest.json")]
+stamped = [json.load(open(m, encoding="utf-8")).get("redactor") for m in mans]
+ok("the run passes its redactor: a 64-hex digest in the receipt, the same one in the manifest it wrote",
+   code == 0 and isinstance(dig, str) and len(dig) == 64 and stamped == [dig], (code, dig, stamped))
+ok("...and it is the digest of a redactor WITH layer (c), not of an empty one",
+   dig is not None and dig != _cc.redactor_digest(_dtt.Redactor()), dig)
+shutil.rmtree(croot)
+shutil.rmtree(base)
+
 # C-29: capture_clause(None) adds nothing - the record a failed run hands its caller (the trigger reads it); and a
 # status nobody named is said as one, never as a count line
 ok("C-29: capture_clause(None) is empty", ar.capture_clause(None) == "", ar.capture_clause(None))

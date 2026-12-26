@@ -246,7 +246,7 @@
      "find": 0
     }
    ],
-   "declared": 41,
+   "declared": 43,
    "introduced": "dc1147734",
    "batch": "B-TRANSCRIPT-ARCHIVE",
    "ci": null,
@@ -257,7 +257,7 @@
    "harness": "comms-infra/laptop/transcript-archive/mutate_dt_archive_run.py",
    "lang": "py",
    "container": "RUNLOCK_MUTATIONS",
-   "container_line": 95,
+   "container_line": 99,
    "forms": [
     {
      "at": 1,
@@ -989,7 +989,7 @@
      "target": 2
     }
    ],
-   "declared": 28,
+   "declared": 37,
    "introduced": "dc412e05a",
    "batch": "B-CONVERSATION-INDEX",
    "ci": null,

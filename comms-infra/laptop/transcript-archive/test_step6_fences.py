@@ -30,6 +30,7 @@ THE CLOSURE FENCE (C-15, C-18, C-43). install_bin.py's frozen list must equal, b
 THE RENDER-PATH FENCE (C-37): the first-party modules in sys.modules after a fresh `import ci_build, ci_codex_capture`
   must equal the static AST closure of those two. Two instruments, one answer: a module reached only at run time
   (importlib, __import__) shows in the first and not the second, a dead import the other way.
+  ci_codex_capture.RENDER_MODULES, the redactor digest's source list, must equal that same set (r2 L57).
 Controls: a planted function-level import is found; a planted path-read script is found; a list one short fails.
 `--runner-only` runs legs 1-3 alone: mutate_step6_fences.py works in a temporary copy with no git, where leg 4's
 temporary install has no commit to read. The gates run the whole file.
@@ -358,6 +359,11 @@ def main(runner_only=False):
            live == static, ("runtime only", sorted(set(live) - set(static)), "static only", sorted(set(static) - set(live))))
         ok("the render path sits inside the installed list", set(static.values()) <= frozen_mods,
            sorted(set(static.values()) - frozen_mods))
+        sys.path.insert(0, CI)
+        import ci_codex_capture as cc
+        ok("the redactor digest's module list (ci_codex_capture.RENDER_MODULES) is exactly the render path (r2 L57)",
+           sorted(cc.RENDER_MODULES) == sorted(static), ("list only", sorted(set(cc.RENDER_MODULES) - set(static)),
+                                                         "render only", sorted(set(static) - set(cc.RENDER_MODULES))))
 
     print("6. controls: the closure instruments can see what they claim to")
     t = tempfile.mkdtemp(prefix="step6-closure-ctl-")
