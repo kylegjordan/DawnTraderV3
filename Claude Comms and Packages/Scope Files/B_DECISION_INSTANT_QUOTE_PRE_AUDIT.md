@@ -147,22 +147,36 @@ The method ruling at `4ebbbca37` and its corrected audit at `268b42d4c` govern t
 
 **What this does not do.** It is a current-state read, not a receipt for a selected hour. The candidate first release (December 24, 09:00–10:00 UTC, not approved and not booked) would replace the serving build, and the freeze must re-read build, boot and writer at the chosen hour. No outcome, trade row or archive row was read. The staging reads were the deploy record, `BUILD_SHA` and the PM2 process list. Nothing is booked.
 
-### December 26 re-pin against shared `ade395518` (offline, no staging read)
+### December 26 re-pin against shared `ade395518` (offline, no staging read) — r2
 
-**December 26, 2026, about 10:40 UTC · ANALYST Claude (S10).** PM Claude's 10:23Z instruction: MASTER_PLAN §2 item 6, offline part only. Shared now stands at `ade3955180d1703405d1cf2f28751240e274f585`. For each file cited above, I counted the commits in `git log 7b7413e81..ade395518 -- <path>` and compared each moved range by hashing it at both refs.
+**December 26, 2026, about 11:10 UTC · ANALYST Claude (S10).** PM Claude's 10:23Z instruction: MASTER_PLAN §2 item 6, offline part only. Shared now stands at `ade3955180d1703405d1cf2f28751240e274f585`, **609 commits** after `7b7413e81`. r1 of this section (`4ef9cdbc4`) was sent back by Langston (1586331791223169055). It reported `active-execution-engine.ts` as unchanged, because my path lookup took the first tree match for each file name. It also checked only the files the December 23 table named. r2 replaces both with two committed scripts:
+- `scripts/analysis/row112-repin-census.py` finds every `.ts` name this audit cites. It resolves each name to every path that carries it at both refs, excluding archive copies, then reports the commit count in range and the blob at each ref.
+- `scripts/analysis/row112-repin-lines.py` maps every cited line number in a changed file from the audit pin `6de53ac23` through `7b7413e81` to `ade395518` by matching file content. A cite counts as unchanged only when its line text is identical at the new number.
 
-| Cited source | Commits since `7b7413e81` | Effect on this audit |
+Both are re-runnable from a checkout:
+```
+python3 scripts/analysis/row112-repin-census.py "<this file>" 7b7413e81 ade395518 6de53ac23
+python3 scripts/analysis/row112-repin-lines.py "<this file>" 6de53ac23 7b7413e81 ade395518 <path> …
+```
+
+**Population.** 110 cited file names resolve to 122 paths. 113 of them have no commit in range and the same blob at both refs. Nine changed:
+
+| Changed path | Commits in range | Cited lines that moved (audit pin → `7b7413e81` → `ade395518`) |
 | --- | --- | --- |
-| `active-execution-engine.ts`, `storage.ts`, `exit-trigger.ts`, `touch-price.ts`, `paper-xstock-exit-quote.ts`, `exit-decision-archiver.ts`, `equity-spot-archiver.ts`, `active-portfolio-manager.ts`, `active-engine-service.ts`, `position-close-latch.ts`, `reserve-row-tripwire.ts`, `active-session-reset.ts`, `c14-validation-service.ts`, `passive-archive-bootstrap.ts`, `archive-batch-writer.ts`, `outcome-corpus-ledger.ts` | 0 each | Every cite in the December 23 re-pin stands unchanged. |
-| `routes.ts` | 2 (`9a2f6ca7f`, `11c3d33cc`, row 123 `B-PROVENANCE-LOSS-CENSUS`: cost-cache provenance and a refusal count on the filter-diagnostics route) | Every hunk sits at or before old line 8534, a net +22 lines (32 added, 10 removed). The cited ranges are byte-identical at +22, checked by hashing both sides: reset `:11373`→`:11395`, `:11643`→`:11665`; single close `:12487–12506`→`:12509–12528`; close-all `:13026–13051`→`:13048–13073`. No close route or closed-trade write is added or removed. |
+| `active-execution-engine.ts` | 1: `84f1dda02`, row 124c objective 9 (mine), net −2 lines | 23 cited ranges (A1–A6 and the aid rows) are content-identical at unchanged numbers. Three lines move: the opening-race deletion `8935 → 8942 → 8937`, and two aid-table lines `8894 → 8901 → 8897` and `8928 → 8935 → 8930`. |
+| `routes.ts` | 2: row 123 (`9a2f6ca7f`, `11c3d33cc`), net +22 | 20 of 21 cited lines move: +4 before old `:8523` (`7986→7990`, `8018→8022`) and +22 after it. The four close-path ranges are hash-identical at +22: reset `11373→11395` and `11643→11665`, single close `12487–12506→12509–12528`, close-all `13026–13051→13048–13073`. |
+| `vts-runner.ts` | 4 (`5648af22e`, `4ff6517e4` row 114; `84f1dda02`, `dae8d2b60` row 124c) | 12 of 15 aid-table lines move, for example `4704→4691→4685` and `3427→3414→3410`. The full list is in the script output. |
+| `signal-orchestrator.ts` | 4 (`5648af22e` row 114; `84f1dda02`, `dae8d2b60`, `e38706247` row 124c) | 1 of 4: `1737 → 1752 → 1757`. |
+| `scanner.ts` (xStock) | 2 (`b96c2537e` T-W20C, `6681ff396` row 123) | The ticker read `646 → 632` and the depth read `701 → 687` (unchanged at `7b7413e81`). |
+| `ready_to_buy_service.ts` | 1 (`1a486f38f` Entry Gate inc E) | `2903 → 3003 → 3009`. |
+| `b-entry-consumption-freshness-engine.test.ts` | 1 (`84f1dda02`) | Its one cited line is unchanged. |
+| `exit-strategy-replay-service.ts`, `signal-eval-archiver.ts` | 1 and 2 (row 114) | Cited only in this section. Neither writes a close or an exit-archive row. |
 
-**New-writer check over the whole `server/` and `shared/` diff** (96 files, `7b7413e81..ade395518`). No added line names `updateClosedTrade`, `deleteClosedTrade`, an insert, update or delete on `closedTrades`, `exit_decision_archive`, `recordExitArchiveAttempt` or the exit-decision enqueue. Two changed files carry exit or archive in their name, and neither is a close or exit-archive writer:
-- `exit-strategy-replay-service.ts`: row 114 joinability ids;
-- `signal-eval-archiver.ts`: the entry side, row 114.
+**A correction to the ruling's two aid-table numbers, checked against file content.** At `ade395518`, line `8930` holds the orphaned-record comment that the audit pin had at `8928`, and line `8897` holds the label comment the pin had at `8894`. Lines `8923` and `8890` hold other text: the P6.7 stamp comment and the `di_provenance` field. So those two cites read `8930` and `8897`. The deletion line is `8937`, as the ruling said.
 
-This is a grep over added lines, so it is a lead and not a census. A writer renamed or reached through a new indirection would not match.
+**Effect on the audit.** Every A1–A6 cite stands in content. Only the numbers above change. No cited close route, closed-trade write or exit-archive write was added or removed. Langston's content census at both refs agrees, symbol by symbol (`closedTrades`, `exit_decision_archive`, `archiveExitDecision`, `recordExitArchiveAttempt`, and the create, update and delete closed-trade calls). The added-line grep over the 96-file `server/` and `shared/` diff remains a lead, not a census, because it cannot see a writer that was renamed or reached through a new indirection.
 
-**What changes on December 27.** Kyle approved the first staging release for December 27, 09:00–10:00 UTC (KD-273, conditional on Langston clearing procedure r29). That release replaces the serving build `bf656884c` recorded above. If it carries the guarded quote file, the exit-archive attempt ledger, or rows 119 and 120's writer accounting, the serving-receipt and retention-table findings above change at that moment. The freeze must therefore re-read build, boot and writer after the release, not before it. No staging read was made here, and nothing is booked.
+**What changes on December 27.** Kyle approved the first staging release for December 27, 09:00–10:00 UTC (KD-273, conditional on Langston clearing procedure r29). That release replaces the serving build `bf656884c` recorded above. If it carries the guarded quote file, the exit-archive attempt ledger, or the writer accounting from rows 119 and 120, the serving-receipt and retention-table findings above change at that moment. The freeze must therefore re-read build, boot and writer after the release, not before. No staging read was made here, and nothing is booked.
 
 ### Candidate winning-write contract and parity (A1–A6)
 
