@@ -1,7 +1,9 @@
 # B-CHECKER-REPACK-KILL — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 change-class: non_architecture (as declared in the scope, `45abe5861`)
-Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r8 (12-26) — Langston's r7 CHANGES-NEEDED folded: the summary exclusion re-sourced to the HEALTHY period (Dec 2–15 journal);
+Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r9 (12-26) — Langston's r8 CHANGES-NEEDED folded: summary leg re-measured from a fully classified journal (copy deploy-readable),
+r8's "peak not logged" corrected, a gc-side `ExecCondition` makes the exclusion structural on the start path; gc page per-occurrence and exercised;
+resolve-only rule in P7 and in the `gov-staleopen` alert body (P4c); comment span cite fixed. r8: Langston's r7 CHANGES-NEEDED folded: the summary exclusion re-sourced to the HEALTHY period (Dec 2–15 journal);
 P4b states checker rows become resolve-only; his `7051cf96` disposition recorded; A7's forward sentence cut; sequencing → PM. r7: Langston's r6 CHANGES-NEEDED folded: P7's acknowledged-row sentence withdrawn (wrong on both legs); P4 gains
 a coverage gap and P4b (the 24 open checker conditions carry no column key); A2/A7 bodies corrected; P6(b)'s bar sources the summary exclusion.
 r6: his three r5 items folded (P7 carries the acknowledged-row mutes; A7's release-hour projection refuted; P6(b)'s pass bar named before the arm). r5: Langston's rulings on r4 folded: P4 FOLDS here with four conditions; P6 takes option (b) with five;
@@ -233,7 +235,7 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   returns the old row and the escalation is lost while `state.fetchFailSev` says warning (the sink at `:640-647` only warns). **Needs an
   exercised fence**, not inspection. **(3)** ~~the three acknowledged rows become mutes that survive a state-file loss~~ — **WITHDRAWN r7 (Langston, re-derived at
   `312f884d6`):** the guard compares the column only (`system-alerts.ts:531-533`) and all 24 open checker rows have it null, so it cannot
-  see them; `liveAlertIds` (**`scripts/governance-checker/poller.mjs:656-670`**, a different file from the guard; its comment at `:650-653`) reconciles by alert id and never adopts a missing live alert (A4). After P4 a state-file loss
+  see them; `liveAlertIds` (**`scripts/governance-checker/poller.mjs:656-670`**, a different file from the guard; its comment at `:649-655` at `d950b62fb`, ending "a store-read hiccup must never blind-prune a genuinely-open alert") reconciles by alert id and never adopts a missing live alert (A4). After P4 a state-file loss
   re-adds and mints a NEW column-keyed row beside an acknowledged one — the ack stops muting. See P4's coverage gap and P4b. **(4)** Queue-side idempotency **instead of** copying `:998`'s mid-tick save to the eight: the queue
   fix also adopts an already-orphaned row **that carries a column key**, which a mid-tick save cannot (r7: narrowed — today no open checker
   row does).
@@ -287,23 +289,45 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   with pushes, not the clock — r6: Langston retracted his "~1.46/h"; the count at Step 3 cannot be forecast, so the copy is made at the
   arm, in the same hour; peak tracks object count). **(3)** "loses nothing" was overstated: a killed gc is what produced the 15 held files and 4.35 GiB
   of `size-garbage`, and the two-week prune will not reach the Dec 23 files until ~Jan 6. Recoverable and better than losing the app, not
-  free ⇒ **an OOM or MemoryMax kill of the gc unit must page** (its `OnFailure` path, specified at Step 3). **(4)** named coupling: the 512
+  free ⇒ **an OOM or MemoryMax kill of the gc unit must page** (its `OnFailure` path, specified at Step 3). **r9 (Langston r8 item 2):** the
+  Token Watch pager keys per unit, so a second failure while the first row is open mints nothing — measured, 9 summary exit-75 failures made
+  5 rows, and the summary and follow-up keys have sat open since 12-15 (`b1fc5853`, `1ab8d08e`, both mine in the Token Watch batch). The gc's page
+  is new in this batch, so its key is **per occurrence** (unit + systemd invocation id): every kill pages. And it is **exercised before close**:
+  one gc run killed under its cap on purpose, the row shown, then resolved. Inspection cannot prove a page (#661 leg 3). **(4)** named coupling: the 512
   MiB leg is `token-watch-followup`'s cap, the subject of a live batch (KD-271, alert `1ab8d08e`); if that batch moves the cap, re-derive
   P6's headroom before close. **(5)** take the app's resident size twice at the arm-D read, so one sample is not read as a level when it may
   be a ramp. `MemoryMax=1536M` is 1.63× the corrected 940 MiB peak and stands.
   **r6 — THE PASS BAR, NAMED BEFORE THE ARM RUNS (pre-registered):** from the 2,210 MiB available sample, ≥ 1 GiB worst case with a
-  healthy follow-up needs a one-thread peak **≤ 674 MiB** (2,210 − 512 − 1,024), a 28% cut on 940. **r7: the summary's 384 MiB is
-  excluded on the HEALTHY period's record, not today's** (r8: the 12:12 sub-second run Langston and I cited is a FAILING unit, exit 75 since
-  12-15, so it measured nothing). Source, staging journal as root, `token-watch-summary.service` 2026-12-02 → 12-15 14:30Z (read 13:24Z 12-26,
-  `/root/ic_1j2_sum*.txt`): **276 runs logged "skipped; the published summary is … old"** (the follow-up holds the lock and publishes), **9 exited
-  75**, and **2 built**: 12-04 10:12:00→10:12:11Z (9.886 s CPU) and an off-timer start 12-11 01:37:44Z (11.375 s CPU, exit 3) at the P10 install.
-  So a healthy summary unit either skips in about a second or builds in ~11 s, starting at :12 — it cannot overlap a :40 gc. Its memory peak is
-  **not logged** (no peak line in that journal); the exclusion rests on timing, not size. Counting it would make the denominator 290 MiB and fail
-  (b) by construction. **Rider on P6(4):** the KD-271 install changes this batch's neighbour, so timing is re-read after its first three runs. A peak above 674 MiB **fails (b) on its
+  healthy follow-up needs a one-thread peak **≤ 674 MiB** (2,210 − 512 − 1,024), a 28% cut on 940. **r9 — THE SUMMARY LEG, RE-MEASURED (Langston r8 item 1; r7/r8 text replaced, not stacked).** PREVIOUSLY STATED (r8): its memory peak
+  is not logged; 2 builds; a 12-11 start at 01:37:44Z. NOW: the summary logs its own peak; 1 completed build; that run started 01:37:32Z. REASON: r8
+  read CPU lines and one log class, not every run. Source: staging journal as root; **the whole journal starts 2026-12-03 14:12Z**, so the window
+  is 12-03 15:12Z → 12-15 14:12Z, **288 timer hours** (this, not 327, is why r8's three classes looked short — the 12-02 hours are not in any journal).
+  Deploy-readable copy for re-derivation: `/home/deploy/ic1j2_sum/` (journal sha256 `dfe287e4…`, classifier `ic_sumclass.py` `b01478c4…`).
+  **287 starts, every one classified, none without an end line:** 285 timer + 2 off-timer. Outcomes: 276 lock-skip exit 0, 9 lock-skip exit 75
+  (stale > 2 h), 1 build exit 0, 1 build exit 3. **3 timer hours have no start:** 12-11 00:12 and 01:12 (the P10 install; its hand start at
+  01:37:32Z stands in), and 12-07 10:12, where an off-timer start at **10:40:01Z** stands in (a 0.18 s lock-skip; who started it is NOT ESTABLISHED).
+  **Wall clock, systemd's own Starting/exit pair:** the one completed build 12-04 10:12:01.27→10:12:11.23Z = 10.0 s (9.9 s CPU); the 12-11 run
+  01:37:32.36→01:37:44.25Z = 11.9 s and **exit 3 is a failure by construction** — the summary's own memory page, 3 when its peak passes
+  `MEM_WARN_SHARE = 0.7` of its cap (`token-watch/summary.py:766`, `:789-794`), and it paged (`0c9976a6`). Skips: median 0.06 s wall.
+  **Peaks the summary logged:** 243.5 MiB (12-04) and 279.3 MiB (12-11), cap 384 MiB (`MemoryMax=402653184`). n=2, stated.
+  **PREVENTED, NOT MERELY UNLIKELY — on the start path:** the record holds a hand start at :40, the gc's own minute, so a schedule argument
+  alone does not hold. Step 3 gives the gc unit an `ExecCondition=` that skips the run — exit 1-254 on ExecCondition is a skip, not a
+  failure, so no page — while `token-watch-summary.service` is active. **Residual, stated:** a summary that starts *while the gc runs* — a
+  timer start needs a gc longer than 32 min (:40 → :12), so arm D's wall time is recorded and a run over 25 min sends P6 back; a hand
+  start can come at any minute, and for it the KD-271 procedure checks the gc unit is inactive first (a procedure step — weaker, said so).
+  In that residual the gc's `OOMScoreAdjust=500` makes it the kernel's first choice, so the app is not the one killed and the kill pages
+  (P6(3)). On that footing the summary stays out of the bar; counting it at its cap would make the denominator 290 MiB, at its measured
+  279 MiB, 395 MiB. **Rider on P6(4):** re-read the summary's peak and timing after KD-271's first three runs; a peak past 384 MiB × 0.7 is
+  itself a page from the summary. A peak above 674 MiB **fails (b) on its
   own test and the plan comes back** — it is not re-read as close enough. `MemAvailable` is read twice beside the app's resident size at
   the arm, since available memory is the denominator; if it has moved, the bar is re-derived from the new reading **before** the peak is
   looked at.
 - **P7 ← A8.** System Impact Map: a "checker clone upkeep" entry beside the B-GOV block — the two units, the shared lock, what
   each writes, the gc's memory and timer, and the alert that sees a failure. **r7:** the r6 acknowledged-row sentence is withdrawn (P4(3));
-  instead P7 records that the guard keys on the column only, which open conditions P4/P4b cover, and any left uncovered.
+  instead P7 records that the guard keys on the column only, which open conditions P4/P4b cover, and any left uncovered. **r9:** and it
+  states the rule itself — **after install, checker governance rows are resolve-only; an ack silences that condition for good.**
+- **P4c ← Langston r8 item 4 (folded into this batch).** The person triaging reads the alert, not the System Impact Map. The `gov-staleopen`
+  body (`poller.mjs:332` at `d950b62fb`) ends "Confirm it is still legitimately open or close it." — after P4b that invites the permanent
+  mute. Step 3 rewrites the line: still open ⇒ leave it active and record it in `GOVERNANCE_EXCEPTIONS`; closed ⇒ resolve it; **do not
+  acknowledge — an ack silences this condition permanently.** Ships with P4 (checker code). Same check for every other checker body P4 keys.
 - **UNAUDITED:** the scope's objective-3 alert controls; the `dt-deploy` ssh-logout question (A5) — read, not folded.
