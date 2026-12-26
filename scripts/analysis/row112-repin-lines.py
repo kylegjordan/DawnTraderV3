@@ -28,5 +28,6 @@ for p in files:
     out=[]
     for x in sorted(nums):
         a=mpa.get(x); b=mab.get(a) if a else None
-        if a is None or b is None or a!=b: out.append(f'{x}->{a}->{b}')
-    print(f'{p}: {len(nums)} cited lines; shifted or unmatched between {A[:9]} and {B[:9]}: {out if out else "none"}')
+        # a cite is unchanged only when its pin line is content-matched to the SAME number at the newest ref
+        if a is None or b is None or x!=b: out.append(f'{x}->{a}->{b}')
+    print(f'{p}: {len(nums)} cited lines, {len(nums)-len(out)} unchanged pin->{B[:9]}; moved or unmatched (pin->{A[:9]}->{B[:9]}): {out if out else "none"}')

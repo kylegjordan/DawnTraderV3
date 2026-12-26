@@ -147,7 +147,7 @@ The method ruling at `4ebbbca37` and its corrected audit at `268b42d4c` govern t
 
 **What this does not do.** It is a current-state read, not a receipt for a selected hour. The candidate first release (December 24, 09:00–10:00 UTC, not approved and not booked) would replace the serving build, and the freeze must re-read build, boot and writer at the chosen hour. No outcome, trade row or archive row was read. The staging reads were the deploy record, `BUILD_SHA` and the PM2 process list. Nothing is booked.
 
-### December 26 re-pin against shared `ade395518` (offline, no staging read) — r2
+### December 26 re-pin against shared `ade395518` (offline, no staging read) — r3
 
 **December 26, 2026, about 11:10 UTC · ANALYST Claude (S10).** PM Claude's 10:23Z instruction: MASTER_PLAN §2 item 6, offline part only. Shared now stands at `ade3955180d1703405d1cf2f28751240e274f585`, **609 commits** after `7b7413e81`. r1 of this section (`4ef9cdbc4`) was sent back by Langston (1586331791223169055). It reported `active-execution-engine.ts` as unchanged, because my path lookup took the first tree match for each file name. It also checked only the files the December 23 table named. r2 replaces both with two committed scripts:
 - `scripts/analysis/row112-repin-census.py` finds every `.ts` name this audit cites. It resolves each name to every path that carries it at both refs, excluding archive copies, then reports the commit count in range and the blob at each ref.
@@ -159,18 +159,22 @@ python3 scripts/analysis/row112-repin-census.py "<this file>" 7b7413e81 ade39551
 python3 scripts/analysis/row112-repin-lines.py "<this file>" 6de53ac23 7b7413e81 ade395518 <path> …
 ```
 
-**Population.** 110 cited file names resolve to 122 paths. 113 of them have no commit in range and the same blob at both refs. Nine changed:
+r3 (Langston 1586340273863004251): the line script compared only `7b7413e81` with `ade395518`, so a cite that had already moved between the audit pin and `7b7413e81` was invisible. It now compares the audit pin with `ade395518`. Six cites surfaced: engine `8592`, routes `7369`, vts-runner `106` and `285`, orchestrator `187` and `1460`. r3 reports every cite as pin → `7b7413e81` → `ade395518`.
 
-| Changed path | Commits in range | Cited lines that moved (audit pin → `7b7413e81` → `ade395518`) |
+**Population.** 110 cited file names resolve to 122 paths. 113 of them have no commit in range and the same blob at both refs. Nine changed. "Cited lines" below counts the distinct line numbers the script extracts from the audit body (outside this section) for that file:
+
+| Changed path | Commits in range | Cited lines, and each one that moved (audit pin → `7b7413e81` → `ade395518`) |
 | --- | --- | --- |
-| `active-execution-engine.ts` | 1: `84f1dda02`, row 124c objective 9 (mine), net −2 lines | 23 cited ranges (A1–A6 and the aid rows) are content-identical at unchanged numbers. Three lines move: the opening-race deletion `8935 → 8942 → 8937`, and two aid-table lines `8894 → 8901 → 8897` and `8928 → 8935 → 8930`. |
-| `routes.ts` | 2: row 123 (`9a2f6ca7f`, `11c3d33cc`), net +22 | 20 of 21 cited lines move: +4 before old `:8523` (`7986→7990`, `8018→8022`) and +22 after it. The four close-path ranges are hash-identical at +22: reset `11373→11395` and `11643→11665`, single close `12487–12506→12509–12528`, close-all `13026–13051→13048–13073`. |
-| `vts-runner.ts` | 4 (`5648af22e`, `4ff6517e4` row 114; `84f1dda02`, `dae8d2b60` row 124c) | 12 of 15 aid-table lines move, for example `4704→4691→4685` and `3427→3414→3410`. The full list is in the script output. |
-| `signal-orchestrator.ts` | 4 (`5648af22e` row 114; `84f1dda02`, `dae8d2b60`, `e38706247` row 124c) | 1 of 4: `1737 → 1752 → 1757`. |
-| `scanner.ts` (xStock) | 2 (`b96c2537e` T-W20C, `6681ff396` row 123) | The ticker read `646 → 632` and the depth read `701 → 687` (unchanged at `7b7413e81`). |
-| `ready_to_buy_service.ts` | 1 (`1a486f38f` Entry Gate inc E) | `2903 → 3003 → 3009`. |
-| `b-entry-consumption-freshness-engine.test.ts` | 1 (`84f1dda02`) | Its one cited line is unchanged. |
+| `active-execution-engine.ts` | 1: `84f1dda02`, row 124c objective 9 (mine) | 71 cited; 67 hold the same text at the same number. Four move: `8592 → 8599 → 8599` (aid table, doc `:303`; it had already moved before `7b7413e81`), the opening-race deletion `8935 → 8942 → 8937`, and aid-table lines `8894 → 8901 → 8897` and `8928 → 8935 → 8930`. |
+| `routes.ts` | 2: row 123 (`9a2f6ca7f`, `11c3d33cc`) | All 21 move: `7369 → 7231`, `8124 → 7990`, `8156 → 8022`, `9618 → 9543`, `9663 → 9588`, `9696 → 9621`, `9727 → 9652`, `9920 → 9845`, `9935 → 9860`, `11470 → 11395`, `11740 → 11665`, `11906 → 11831`, `12186 → 12111`, `12456 → 12381`, `12577 → 12502`, `12584 → 12509`, `12603 → 12528`, `12830 → 12755`, `13310 → 13235`, `13311 → 13236`, `13606 → 13551`. **The pin → `7b7413e81` shift is not uniform**: −138 for `7369` and `8124`, −97 from `9618` on. So the December 23 note "byte-identical at −97" is wrong for the early cites; use the numbers here. The four close-path ranges are block-identical at +22 between the two newer refs. |
+| `vts-runner.ts` | 4 (`5648af22e`, `4ff6517e4` row 114; `84f1dda02`, `dae8d2b60` row 124c) | 15 cited; 14 move: `106 → 107`, `285 → 286`, `1857 → 1846`, `3427 → 3410`, `3759 → 3741`, `3792 → 3774`, `3813 → 3795`, `3885 → 3867`, `4115 → 4097`, `4704 → 4685`, `4846 → 4827`, `4921 → 4902`, `6884 → 6874`, `6900 → 6890`. |
+| `signal-orchestrator.ts` | 4 (`5648af22e` row 114; `84f1dda02`, `dae8d2b60`, `e38706247` row 124c) | 4 cited; 3 move: `187 → 188`, `1460 → 1475`, `1737 → 1757`. |
+| `scanner.ts` (xStock) | 2 (`b96c2537e` T-W20C, `6681ff396` row 123) | 3 cited; 2 move: the ticker read `646 → 632` and the depth read `701 → 687`. |
+| `ready_to_buy_service.ts` | 1 (`1a486f38f` Entry Gate inc E) | 1 cited; it moves: `2903 → 3009`. |
+| `b-entry-consumption-freshness-engine.test.ts` | 1 (`84f1dda02`) | 1 cited; unchanged. |
 | `exit-strategy-replay-service.ts`, `signal-eval-archiver.ts` | 1 and 2 (row 114) | Cited only in this section. Neither writes a close or an exit-archive row. |
+
+Not in the census, and it does not need to be: `fg2-shadow-arm-aee.ts.removed:88-135` (doc `:45`) is an archived `.removed` copy, and its blob is identical at all three refs.
 
 **A correction to the ruling's two aid-table numbers, checked against file content.** At `ade395518`, line `8930` holds the orphaned-record comment that the audit pin had at `8928`, and line `8897` holds the label comment the pin had at `8894`. Lines `8923` and `8890` hold other text: the P6.7 stamp comment and the `di_provenance` field. So those two cites read `8930` and `8897`. The deletion line is `8937`, as the ruling said.
 
