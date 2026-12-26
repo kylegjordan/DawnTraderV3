@@ -272,6 +272,25 @@
    "target": "comms-infra/laptop/transcript-archive/dt_runlock.py"
   },
   {
+   "id": 63,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_step6_fences.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 29,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 5,
+   "introduced": "B-CONVERSATION-INDEX Step 6",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/test_dt_archive_trigger.py"
+  },
+  {
    "id": 14,
    "harness": "comms-infra/laptop/transcript-archive/mutate_dt_archive_trigger.py",
    "lang": "py",
