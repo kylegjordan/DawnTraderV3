@@ -70,12 +70,12 @@ A detector that reads its levers in one bulk call and compares them raw has no h
 - `server/startup/b72-warmup.ts:403` logs `'[P19-B8.5e][warmup] mark_staleness knobs verified for xstock_spot (10 rows + floor<cap, 0<budget_k<1, refresh<maxAge)'`. The `:365-370` list asserts **11** names: the count outlived its premise when `cold_mark_max_ms` was added at `:369`. It has no behavioural effect. The one-line fix is outside this batch; Langston proposes it for Kyle's list and does not place it (1586454490037489795).
 **F-0 (narrowed, amendment 1):**
 - A boot prefetch failure never yields a running server with a cold module.
-- The live upstream of a cold-module throw is a module read sync but absent from `PREFETCH_MODULES` (the list at `server/startup/b72-warmup.ts:29-200`), plus the cold-start window.
+- The live upstream of a cold-module throw is a module read sync but absent from `PREFETCH_MODULES` (the list at `server/startup/b72-warmup.ts:29-199`, from `const PREFETCH_MODULES = [` to its closing `];`), plus the cold-start window.
 
 ## 7. Configuration lines (rule 15; bug-taxonomy outcome 2, working as designed and unaddressed; recorded only)
 - Crypto and xStock share `expectancy_kernel.pwin_floor` (0.40), `pwin_ceiling` (0.60) and `directional_integrity.di_pwin_factor` (200): all-`*` live rows only (Q01).
 - Crypto live mode reads the global `calibration_epoch` row (Q04 A065).
-- Crypto reads the all-`*` row for every `macro_modifier` and `regime_phase` constant in Q08. The per-class seed wrote the xStock row only, against the code comment's per-class description (`server/services/market-context-engine.ts:571-574`). Whether that is deliberate is a provenance question.
+- Crypto reads the all-`*` row for every `macro_modifier` and `regime_phase` constant in Q08. The per-class seed wrote the xStock row only, against the code comment's per-class description (`server/services/market-context-engine.ts:571-574` at the pin `8c8b46bf6`, the `refreshPhaseConfig` doc comment: *"per-class JSONB blob — crypto_spot has 18 strategies × 3 phases"*; at `44fae70e3` the same text sits at `:438-440`). Whether that is deliberate is a provenance question.
 - The crypto spot and Kraken futures recorders share one all-`*` row for each of the five recorder-watch settings (Q11).
 - Strategy max-hold and detector levers exist only as `(*,*,<strategy>,*)` rows (Q13, Q16).
 
