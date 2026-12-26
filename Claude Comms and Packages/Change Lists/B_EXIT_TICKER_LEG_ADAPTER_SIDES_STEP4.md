@@ -26,7 +26,7 @@
 ## Checks
 - `node scripts/check-tsc-baseline.mjs`: 313 = 313.
 - Related suites (p7i, staleness display, this test, price-source diagnostics, rest-sides inc2): 5 files pass.
-- **C-b sweep** (`git grep -niE "clean ticker print|ticker print|clean print|last-trade print|clean feed's badge" -- server shared client 1-system-manual ':!1-system-manual/_archive'`): **18 lines, exactly the expected surviving set** — `aee:5853` (the exemplar, moved one line by the `:2660` reword), SIM:411, ACTIVE_PATH_FLOW:324, RUNNING_ISSUES ×9, PHASE_19_PLAN:47, EXIT_PATH audit ×4, OPEN_BATCH_REGISTER:91.
+- **C-b sweep** (`git grep -niE "clean ticker print|ticker print|clean print|last-trade print|clean feed's badge" -- server shared client 1-system-manual ':!1-system-manual/_archive'`): **18 lines, exactly the expected surviving set** — `aee:5853` (the exemplar, moved one line by the `:2660` reword), SIM:411, ACTIVE_PATH_FLOW:324, RUNNING_ISSUES ×9, PHASE_19_PLAN:47, EXIT_PATH audit ×4, OPEN_BATCH_REGISTER:92 (Langston re-measured; :91 in my first list).
 
 ## Judgement calls to attack
 1. A short comment at the old field site saying the row carries no sides and pointing at the removal record. Rule 18 forbids lingering code, not an explanation of an absence; I kept it because the next reader of `getPriceWithFallback` will otherwise look for sides here.
