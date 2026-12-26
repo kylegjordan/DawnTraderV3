@@ -5988,3 +5988,33 @@ Sources: Supabase dashboard in Kyle's Chrome after his own sign-in (look only), 
 | 2026-12-26T15:30:43Z | PM Claude | none | alert-followup 2c00615c | KD-262 held xStock; Dec 28 sweep | - | - | - |
 | 2026-12-26T15:30:43Z | PM Claude | none | alert-followup 6d066085 | KD-262 held xStock; Dec 28 sweep | - | - | - |
 | 2026-12-26T15:32Z | PM Claude | all | PM HOURLY GUARD (pm-crew-check, pm-scribe) | Usage 10%. Bridges active; down check log 15:30Z; control 5 of 5. ANALYST's watcher stopped 15:11:31Z while it worked: messaged once 15:31Z, back 15:31:39Z; message carried Langston 1586402063108145297 and alert ac891fa0. Alert check: 174 follow-ups, all xStock rows created 14:48-15:23Z Dec 25 in families held by KD-262 (163 no-trigger-vts, 11 vts-unpriced-close), home is the Dec 28 sweep 7438909f and its clean-up row in HOLIDAY_NOTE, so nobody messaged; their 174 log rows shortened. New alerts: ac891fa0 (CC-C), 0d333b43 (CC-B, re-raised after 2bd0f410 was resolved; NEW leaves it active), 18aefa4d (pool waits, self-cleared). Last finished CI 56c38dc4a 4/4 (51963195251). Staging restart 730, 34 packs, hold not tripped. Plan sync 4/0. | - |
+| 2026-12-26T15:51Z | PM Claude | INFRA, NEW | pm-crew-check on a wake | INFRA idle from 15:46Z: 1j2 Step 2 (r12 a1fb8e119) waits only on the deploy-window row, frozen until release-done; sent back to row 5b Step 6 offline code per MASTER_PLAN item 7b (nudge 1 of 2). NEW messaged with Langston 1586410554623262741 (alert c689e5c1, class stands, ruling row owed) and 1586410158714519780. 52a Step 4 PROCEED 1586407970005061662, folds ffc565236. Langston's post to Kyle asks nothing of Kyle. | see next hourly check |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup f47586c5 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 10e59037 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup b036ad96 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup cc77f9d8 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 14e0e4fc | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 73164cd8 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 2ae50ada | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 868d91bf | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 56b7abe7 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 3542bcdf | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup b3a641a8 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 76a7daaa | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 67c7eb8b | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 96aa6caa | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup c99cb84a | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup da3a5044 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup b3a703a0 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 91b7d148 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 9afa1c88 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 902358c9 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 6fee88f4 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup effaa6d0 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup f25f53dc | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 1049a062 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 6bf4c637 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup d2a7bdb6 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup 0b5e3890 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:30:49Z | PM Claude | none | alert-followup bffbe712 | KD-262 held xStock; Dec 28 sweep | - | - | - |
+| 2026-12-26T16:32Z | PM Claude | all | pm-crew-check, pm-plan-change, pm-scribe (hourly guard) | Usage 11%. OLD moving (1179c572e). NEW waiting on CI for 52a, then row 115 Step 1 (MASTER_PLAN 5d). ANALYST idle since 16:15Z waiting on a window: given, read-only, to 22:00Z. INFRA moving, 1j2 PROCEED 1586419496355106870. 28 follow-ups checked by id, all held xStock. Down-check 16:30:02Z report-only. No trip file; no new crypto no-trigger rows of note (EVAA/USD a004c6a7, self-cleared). | next guard 17:17Z |
