@@ -254,6 +254,8 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
                                  f'{HS_MIN_N} earlier weeks before a fallback can be priced; the early weeks fall to unpriced, and '
                                  'because the study splits by day that gradient lands on the train split. per_month_real_share shows it.'},
         'coin_hours': c,
+        # Langston (1(b) close): the all-unknown refusal is exact, so a 99%-unknown export passes; state the share outright
+        'regime_unknown_share': round(c['regime_unknown'] / c['coin_hours_in_universe'], 4) if c['coin_hours_in_universe'] else None,
         'exclusion_lines': {'substituted_coin_hours': c['substituted'],
                             'unpriced_coin_hours': c['unpriced_no_close'] + c['unpriced_hs_population']},
         'half_spread_population': {'estimates': len(n_used), 'min_n': min(n_used, default=0),
@@ -274,6 +276,7 @@ def write(out, side, out_path, side_path):
     worst = min(((v['real_share'], k) for k, v in side['per_month_real_share'].items() if v['real_share'] is not None), default=None)
     print(f"WROTE {len(out)} rows sha256={side['output']['sha256'][:16]}; substituted={side['exclusion_lines']['substituted_coin_hours']} "
           f"unpriced={side['exclusion_lines']['unpriced_coin_hours']}; lowest monthly real-snapshot share={worst}")
+    print(f"REGIME unknown share of in-universe coin-hours = {side['regime_unknown_share']} (state it in the PM run report)")
     print('COVERAGE goes to Langston before the study load phase (B5 condition (iv)); see per_month_real_share in the sidecar.')
 
 # ----------------------------- selftest (synthetic only) -----------------------------
@@ -405,6 +408,8 @@ def selftest():
               f"no_eligible={side3['bar_symbols_with_no_eligible_snapshot']} overlap={side3['symbol_overlap']}")
         # condition 4: serving ages reported (snapshots 20 s before the hour, scans 60 s)
         ag = side['serving_age_s']
+        check('the regime-unknown share is stated outright', side['regime_unknown_share'] == 0.0 and
+              side3['regime_unknown_share'] is not None and side3['regime_unknown_share'] > 0, str(side3['regime_unknown_share']))
         check('serving age of the snapshot and the scan label is reported', ag['snapshot']['p50'] == 20 and ag['scan_label']['p50'] == 60
               and ag['snapshot']['n'] == side['coin_hours']['real'], json.dumps(ag))
         # conditions 5-6: the close-as-mid assumption and the coverage gradient are written in the sidecar
