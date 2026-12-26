@@ -1,7 +1,8 @@
 # B-CHECKER-REPACK-KILL — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 change-class: non_architecture (as declared in the scope, `45abe5861`)
-Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r10 (12-26) — Langston's r9 items folded: F1 figure corrected (3 of 9, not 5), F2 per-occurrence cap, F3 condition-failure
+Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r11 (12-26) — Langston's r10 F2/F3 conditions folded: key bound restated (3 + 1 per resolve), fold key carries the result,
+counter counted from the whole store; templated OnFailure with a new handler; no ExecStopPost. r10 (12-26) — Langston's r9 items folded: F1 figure corrected (3 of 9, not 5), F2 per-occurrence cap, F3 condition-failure
 page distinction. r9 (12-26) — Langston's r8 CHANGES-NEEDED folded: summary leg re-measured from a fully classified journal (copy deploy-readable),
 r8's "peak not logged" corrected, a gc-side `ExecCondition` makes the exclusion structural on the start path; gc page per-occurrence and exercised;
 resolve-only rule in P7 and in the `gov-staleopen` alert body (P4c); comment span cite fixed. r8: Langston's r7 CHANGES-NEEDED folded: the summary exclusion re-sourced to the HEALTHY period (Dec 2–15 journal);
@@ -296,15 +297,23 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   rows on other keys those days), and the summary and follow-up keys have sat open since 12-15 (`b1fc5853`, `1ab8d08e`, both mine in the Token Watch batch). The gc's page
   is new in this batch, so its key is **per occurrence** (unit + systemd invocation id): every kill pages. And it is **exercised before close**:
   one gc run killed under its cap on purpose, the row shown, then resolved. Inspection cannot prove a page (#661 leg 3).
-  **r10 F2 — the per-occurrence key is bounded:** the timer allows ~21 runs/day, so a persistent memory condition could mint ~21 rows a day
-  into the queue every session reads. The key is per occurrence for the **first 3 kills in a UTC day**; from the 4th it is
-  `<unit>:<UTC date>`, so further kills that day fold into one open row (dedupe while non-terminal) and the 4th page says the run is now
-  failing repeatedly. Worst case: 4 rows a day. **r10 F3 — a failed condition must not read as a memory kill:** per systemd 255
-  (`man systemd.service`, read by Langston on staging), an `ExecCondition=` exit of 255, a timeout or a signal marks the unit failed and reaches
-  `OnFailure`. So: (i) the condition is `sh -c '! systemctl is-active --quiet token-watch-summary.service'`, which exits only 0 or 1; (ii) the
-  page body carries systemd's result for the failed run (`oom-kill`, `timeout`, `signal`, `exit-code` plus status), and Step 3 proves the
-  two cases read differently — one condition killed by a signal, one gc killed by its cap — before close. NOT RE-READ: that systemd 255 hands
-  the `OnFailure` unit the failed unit's result through its `MONITOR_*` variables; Step 3 reads the man page on the box before relying on it. **(4)** named coupling: the 512
+  **r11 — THE gc PAGE, AS NOW SPECIFIED (r10 text replaced; Langston r10 F2/F3).** Keys, with `<date>` the UTC date of the kill:
+  the first 3 kills of a day page per occurrence, `<unit>:<date>:occ:<invocation id>`; from the 4th the key is `<unit>:<date>:<result>`, so
+  repeats with the same systemd result fold into one open row, and a kill with a *different* result (`signal` where it was `oom-kill`)
+  still pages — a suppressed add returns the existing row unchanged (`server/services/system-alerts.ts:531-537`), so folding on unit+date
+  alone would freeze the body and hide it. **Bound, stated honestly: 3 + 1 per distinct result + 1 per resolve** — resolving a folded row
+  (the required handling, P4c/P7) frees its key, so the next kill that day mints again. That is accepted: each extra row follows a human
+  resolve. **The day's count** comes from the alert store itself — every row, any state, whose key starts `<unit>:<date>:occ:` — so a
+  resolve or a reboot cannot reset it; if the store cannot be read, the handler pages per occurrence (it fails toward paging, never toward
+  silence). **The handler:** a templated `OnFailure=checker-gc-failed@%n.service` — per `systemd.exec(5)` on the box (Langston read it), the
+  `$MONITOR_SERVICE_RESULT`/`EXIT_CODE`/`EXIT_STATUS`/`INVOCATION_ID` variables are not passed to a handler shared by several units, so a
+  plain handler would carry nothing, silently. It is **new code in this batch**, not the Token Watch pager: that one (`unit_failed.py %i`)
+  takes the unit name alone and its body is a tail of the unit's recent error lines, not the failing run's, and nothing here has yet consumed
+  `MONITOR_*`. So Step 3 proves, on this handler's own body, a signalled condition and a cap kill reading differently before close.
+  **The condition:** `ExecCondition=sh -c '! systemctl is-active --quiet token-watch-summary.service'`, exits only 0 or 1, and per
+  `systemd.service(5)` on the box an exit of 1–254 skips the run without marking the unit failed; 255, a timeout or a signal does mark it
+  failed and pages, by the result above. **No `ExecStopPost=` on the gc unit** — a skipped run still runs ExecStopPost while stopping, so
+  any free-space logging there would emit a spurious pair; the free-space read belongs in the gc's own `ExecStart` wrapper. **(4)** named coupling: the 512
   MiB leg is `token-watch-followup`'s cap, the subject of a live batch (KD-271, alert `1ab8d08e`); if that batch moves the cap, re-derive
   P6's headroom before close. **(5)** take the app's resident size twice at the arm-D read, so one sample is not read as a level when it may
   be a ramp. `MemoryMax=1536M` is 1.63× the corrected 940 MiB peak and stands.
