@@ -552,11 +552,14 @@ def sigma_d(study, seed=SEED):
                       'same windows, blocks 1 and 2); times the cell factor from the validation shares on the frozen train '
                       'bounds. Any measurement in measurements_unavailable (a test split of 14 days or less leaves the '
                       'placebo sub-windows empty) is NOT in that max. min_retainable_gap = HURDLE_PP + (z two-sided 98.3% '
-                      '+ z 80% power) x se_test_used: the true spread at which the SPREAD LEG of the retain rule '
-                      '(lo > HURDLE_PP at block 1 AND block 2) has about 80% power. It does NOT price the other three '
-                      'conjuncts of retain (decide): sign agreement with validation, block 2 failing on its own, and the '
-                      'worse absolute leg lo > 0, which depends on fees and drift, not on the gap - no gap value buys '
-                      'retain power when fees block the absolute leg. LOWER BOUND: the circular wrap (one artificial seam '
+                      '+ z 80% power) x se_test_used. PRICED: a single-SE one-sided test of the SPREAD LEG at the hurdle '
+                      '(about 80% power for lo > HURDLE_PP). NOT PRICED, all conjuncts of retain in decide(): the AND '
+                      'across block lengths 1 and 2, sign agreement with validation, the worse absolute leg lo > 0 '
+                      '(fees and drift, not the gap - no gap value buys retain power when fees block it), and the '
+                      'missing-look refusal (any absent look refuses regardless of gap). Outside decide(), the test '
+                      'phase\'s void gate (a misbehaving positive or negative control voids every decision) is also not '
+                      'priced. The test phase publishes a POST HOC decision_interval_check beside this figure, never '
+                      'folded into it. LOWER BOUND: the circular wrap (one artificial seam '
                       'per shift) and test-day dependence beyond the sub-window measurement make the null narrower; a '
                       'placebo mean far from zero against se_train flags residual alignment at short shifts, which would '
                       'make it wider.')}
@@ -658,14 +661,25 @@ def main(argv=None):
         def di_se(res): return (res['hi'] - res['lo']) / (2 * Z_DECISION) if res and res.get('lo') is not None else None
         di_check = {}
         for k in INPUTS:
-            used = (sig.get('placebo', {}).get(k) or {}).get('se_test_used_pp')
+            pk = sig.get('placebo', {}).get(k) or {}
+            used, mdg0_k = pk.get('se_test_used_pp'), pk.get('min_detectable_gap_vs_zero_pp')
             obs = {f"decision_block{L['result']['block_days']}": di_se(L['result']) for d in decisions if d['input'] == k
                    for L in d.get('looks', [])[:2] if L.get('result')}
             obs['negative_control'] = di_se(controls['negative'].get(k, {}).get('result'))
-            di_check[k] = {'se_test_used_pp': used, 'observed_se_pp': obs,
-                           'ratio_to_used': {n: (v / used if v is not None and used else None) for n, v in obs.items()}}
-        di_check['label'] = ('POST HOC, after the decision: the realized decision-interval SE against the SE the minimum '
-                             'gap was priced on; a ratio above 1 means the published gap understated the real minimum.')
+            ratio = {n: (v / used if v is not None and used else None) for n, v in obs.items()}
+            di_check[k] = {'se_test_used_pp': used, 'observed_se_pp': obs, 'ratio_to_used': ratio,
+                           'published_min_retainable_gap_pp': HURDLE_PP + mdg0_k if mdg0_k is not None else None,
+                           # the ratio corrects the SE term only: HURDLE_PP + r x mdg0, never r x the whole figure
+                           'gap_if_se_scaled_by_ratio_pp': {n: (HURDLE_PP + r * mdg0_k if r is not None and mdg0_k is not None
+                                                                else None) for n, r in ratio.items()}}
+        di_check['label'] = ('POST HOC, after the decision; NOT folded into se_test_used (that would condition the '
+                             'pre-registered sigma-phase figure on the test split). Ratios are published PER COMPARATOR, '
+                             'PER INPUT, never as one max. negative_control is a null-shuffle interval and is the like-for-like '
+                             'comparator for se_test_used, which claims to be a null SE; decision_block1/2 are intervals around '
+                             'the realized spread, a different instrument. A ratio r corrects only the SE term: the implied '
+                             'gap is HURDLE_PP + r x min_detectable_gap_vs_zero (gap_if_se_scaled_by_ratio_pp), which is '
+                             'smaller than r x the published gap. Each ratio is ONE observation on this run; it does not '
+                             'establish the magnitude, or the sign, on another population.')
         index_append(a.index, ix, {'phase': 'test', 'pin': pin, 'force_reason': a.force_reason, 'controls': controls, 'void': void,
                      'decisions': decisions, 'decision_interval_check': di_check,
                      'refits': [st.refit(b, k) for k in INPUTS], 'family': st.family(b),
@@ -825,7 +839,10 @@ def selftest():
         dic = test.get('decision_interval_check', {})
         check('test records the realized decision-interval SE against the pre-registered one (post hoc, labelled)',
               all(set(dic.get(k, {}).get('observed_se_pp', {})) == {'decision_block1', 'decision_block2', 'negative_control'}
-                  and all(v is not None for v in dic[k]['ratio_to_used'].values()) for k in INPUTS) and 'POST HOC' in dic.get('label', ''),
+                  and all(v is not None for v in dic[k]['ratio_to_used'].values())
+                  and all(abs(dic[k]['gap_if_se_scaled_by_ratio_pp'][n] - (HURDLE_PP + r * (dic[k]['published_min_retainable_gap_pp'] - HURDLE_PP))) < 1e-9
+                          for n, r in dic[k]['ratio_to_used'].items())
+                  for k in INPUTS) and 'POST HOC' in dic.get('label', '') and 'PER COMPARATOR' in dic.get('label', ''),
               json.dumps({k: {n: round(v, 2) for n, v in dic[k]['ratio_to_used'].items()} for k in INPUTS if k in dic}))
         fam = test['family']
         check('family has 144 looks, three decide', len(fam) == 144 and
@@ -845,7 +862,8 @@ def selftest():
                   and pl[k]['placebo_mean_pp'] is not None and pl[k]['validation_cell_shares']
                   and len(pl[k]['se_from_decision_interval_pp']['per_window_block']) == 6
                   and pl[k]['se_test_used_pp'] >= pl[k]['se_from_decision_interval_pp']['max_pp'] * pl[k]['cell_factor'] - 1e-12
-                  and pl[k]['measurements_unavailable'] == [] and 'SPREAD LEG' in pl[k]['label'] for k in INPUTS),
+                  and pl[k]['measurements_unavailable'] == [] and 'SPREAD LEG' in pl[k]['label']
+                  and 'missing-look refusal' in pl[k]['label'] and 'void gate' in pl[k]['label'] for k in INPUTS),
               json.dumps({k: {'scaled': round(pl[k]['se_test_scaled_sqrt_pp'], 3),
                               'decision_interval_max': round(pl[k]['se_from_decision_interval_pp']['max_pp'], 3),
                               'cell_factor': round(pl[k]['cell_factor'], 4),
