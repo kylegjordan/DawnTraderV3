@@ -49,7 +49,7 @@ clause as R1-G9 (A2) and G2-8 (A4), already hand-read as form errors: one clause
 | 12 H one-line guards (H5, H11 and 10 more) | errors: the read is not inside the construct | round 1, same |
 | 4 cells of the :3270 clause (R1-G9, G2-8, and A1/A3 above) | errors: cut and read in different functions | round 1 corrected, round 2, this file |
 | 1: C6.5#2 A8 F2 at :7400 | error: wrong census class | this file, for Langston's ruling |
-| 59: the 56 rows at :676 F1, G2-5, R1-G6, R1-H3 | hold: matcher false disagreements | this file; rounds 1 and 2 |
+| 59 holding (NOT the never-read 59 of line 3, which is 56 + 1 + 2 and holds 3 errors): the 56 rows at :676 F1, G2-5, R1-G6, R1-H3; G2-5 and R1-G6 were already hand-read as holding (`FORM_MATCHER_POPULATION_COUNT.md`:24), so this set is not the never-read set (label fixed per Langston `1586394319273730169`) | hold: matcher false disagreements, 0 errors | this file; rounds 1 and 2 |
 
 - **Distinct erroneous clauses: 5 shapes.** Same-line G reads, one-line H guards, the :3270 cross-function clause, and
   the :7400 F2 class error. The clause text holds in every case: the errors are in the class or the anchor, not the reason.
