@@ -12,8 +12,22 @@ a coverage gap and P4b (the 24 open checker conditions carry no column key); A2/
 r6: his three r5 items folded (P7 carries the acknowledged-row mutes; A7's release-hour projection refuted; P6(b)'s pass bar named before the arm). r5: Langston's rulings on r4 folded: P4 FOLDS here with four conditions; P6 takes option (b) with five;
 P1 and P5 amended. The DEPLOY_WINDOWS row is still owed (below), so the PROCEED cannot land until it does (his agreement, not a send-back).** `#1278`'s HOME now points at this row (item 3).
 
-**DEPLOY_WINDOWS row: OWED.** PM froze new `open` rows from 20:00Z Dec 24 until the release-done post (1585641629174202401).
-The Step-2 PROCEED is held until that row lands.
+**DEPLOY_WINDOWS row: OWED, and r13 moves WHERE it lands, not whether (Langston `1586419496355106870`).** The Step-2 PROCEED stands
+now. The rule: the `open` row is on the branch before the edge that installs the thing it observes. For checker code that edge is the
+merge onto `migration/aws-supabase` (the clone pulls it within 30 minutes, P4b r13), and `dt-deploy` reads the register from that branch
+(`scripts/obs-windows.py`), so a row on this topic branch is not filed. ⇒ **the row is in, or before, the commit that carries the checker
+code onto the review branch.** That merge waits for PM's release-done anyway (new `open` rows frozen since 1585641629174202401), so the two
+gates are one. Its shape, drafted for that commit and not filed yet:
+- `type` open · `batch` B-CHECKER-REPACK-KILL · `owner` CC-INFRA · `opened_at` the merge time · `review_by` the merge + 7 days;
+- **`until_event`, not `end`:** *"the first foreground cleanup in the checker clone completes under the new unit, and the clone is back to
+  1-2 packs"* — an event measured from the clone, never a date; `expected_by` is the latest time that event should have happened, after
+  which the window reads stale and the owner is woken;
+- `disturbs`: what a deploy inside it costs — it does not touch the checker clone, so it disturbs nothing directly; it is filed so the
+  window is visible, with an owner, on a 2-CPU / 4 GB box against the measured gc peak (A10);
+- **its limit, stated:** pack growth follows pushes and nothing gates pushes, so the row covers `dt-deploy` and visibility only, not the
+  thing that moves the pack count (Langston).
+Step 4 is reviewed at this topic's sha, re-hashed, with OFF-BRANCH provenance stated in his ruling: for this component the graded ref is
+the install, so §4's order cannot be met as written, and holding the merge is the lever.
 
 ## 0. Previously stated vs now
 
@@ -29,6 +43,9 @@ The Step-2 PROCEED is held until that row lands.
   no new pack. The Dec 25 slot did not run, so its quiet hour is **not** evidence the pause plan works. A7's mechanism stands.
 - **PREVIOUSLY STATED (r4, A10):** worst-case headroom 746 MiB. **NOW:** 758 MiB. **REASON:** r4 double-converted the gc peak;
   arm D's 962,748 KB is 940.2 MiB (Langston). Still under the 1 GiB line; P6's ruling is unchanged.
+- **PREVIOUSLY STATED (r12, P4b):** install is one moment. **NOW:** two. The checker code installs itself on the next tick after
+  the merge; the units and P4b's backfill are hand-run, and P4b runs only after a check that the checker clone holds the P4/P4c commit.
+  **REASON:** Langston `1586419496355106870`, from the clone's auto-redeploy drop-in, read live.
 - **PREVIOUSLY STATED (scope §2, item 6, F5):** a second site with the defect, if found, folds into this batch. **NOW:** one was
   found, the weekly database-map job (A5). **REASON:** census.
 
@@ -266,6 +283,26 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   new reviewed one-time function of that shape (no-clobber: only rows whose column is null, metadata key present, state `active`, checker
   producer), reached through the `system-alerts` CLI. ⚠️ **Coupling named:** that CLI runs the app checkout on staging, so P4b's code reaches
   staging only with an app deploy (`dt-deploy`) — it rides one, or the fallback (declare uncovered) applies. Which, is decided at Step 3 with PM.
+  **r13 — INSTALL IS TWO MOMENTS, AND P4b RUNS LAST, ON AN ASSERTION, NEVER ON THE CLOCK (Langston `1586419496355106870`, Step-3 condition):**
+  - **The code half installs itself.** P4 (the eight add sites in `poller.mjs`) and P4c (the `gov-staleopen` body) are checker code; the
+    checker clone fetches and fast-forwards `origin/migration/aws-supabase` in `ExecStartPre` on every 30-minute tick
+    (`20-auto-redeploy.conf`, Langston's live read 16:19:45Z Dec 26), so **the merge onto the review branch IS their install**, with no
+    `dt-deploy` and no human step. The merge waits for PM's release-done; the observation-window row lands on the review branch in or before
+    the commit carrying the checker code (the DEPLOY_WINDOWS note at the top).
+  - **The unit half is hand-run** in PM's slot: P1 (`tick.sh` environment), P2/P3/P6 (the gc unit, its timer, its memory and OOM settings) and
+    P5's runner (held under #1277 until PM answers). None of these reads the new poller code, so their order against the merge is free (my
+    reading; Langston to confirm at Step 4). P4b is not in this half's free order: it is last.
+  - **P4b's preconditions, each checked, in this order, any failure stops P4b with nothing written:**
+    (1) **the checker clone contains the P4/P4c commit** — `git -C /opt/governance-checker merge-base --is-ancestor <P4 sha> HEAD` exits 0.
+    Exit 1 means no tick has merged it yet: wait for the next tick and re-run the check, never assume the 30 minutes. Any other exit
+    (a `safe.directory` refusal, an unreadable clone) is an instrument failure and stops P4b; it is never read as "not merged yet";
+    (2) **the app checkout carries the backfill function** — the deploy record's sha contains P4b's commit (`merge-base --is-ancestor`
+    against `/home/deploy/dawntrader-deploy.record`'s sha), or P4b's fallback (declared uncovered) applies;
+    (3) P4(1)'s collision check re-run at that moment, 0 shared keys;
+    (4) the acknowledged rows re-listed and excluded by id, as above.
+  - **Why the order matters:** the backfill is what makes an ack on those rows permanent (`system-alerts.ts:531-533` at `86bdee197`,
+    Langston's re-read), and P4c's body is what tells the person triaging not to ack. A backfill before P4c is live leaves rows that
+    mute forever on one ack, with the old body inviting it.
 - **P5 ← A5.** Fold the database-map job into this batch: its runner gets the same variables on its fetch, and it takes the
   checker's lock with `flock -n` (skip on a tick, as the gc does). **r5 (Langston): NOT `-n` — a bounded wait `flock -w` (the gc is
   9–10 s): a skipped tick retries in 30 min, a skipped weekly map loses the week.** The P5 order to PM also carries the database-map
