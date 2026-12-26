@@ -38,7 +38,7 @@
 ⇒ **A class with no row of its own resolves the wildcard.** That is why the restart needs no creation rows (A6).
 
 ### A2. Census — who writes, reads, mutates, deletes, schedules
-**Writers of the epoch VALUE (the `calibration_epoch` module rows): migrations only.** Every runtime writer of `module_constants` was enumerated by `git grep` over `server/` at the ref, tests excluded, and **none names module `calibration_epoch`**:
+**Writers of the epoch VALUE (the `calibration_epoch` module rows): no APPLICATION code writes them; reviewed SQL files do** — forward migrations through the runner, and rollback files run by hand (the runner refuses rollbacks, `scripts/db-migrate.ts:118-124`; the ledger books them as basis `operator-run`). Files carrying `-- db-migrate:skip` (`db-migrate.ts:168-172`) are recorded by the runner and applied by hand. **A direct database edit is not prevented, only DETECTED** — by the boot ledger check, which warns and never refuses (A5). Every runtime writer of `module_constants` was enumerated by `git grep` over `server/` at the ref, tests excluded, and **none names module `calibration_epoch`**:
 | writer | module it writes |
 |---|---|
 | `module-constants-service.ts:575` `setConstant` (callers `passive-archive/universe-loader.ts:655,:656,:679,:680` only) | perp universe |
@@ -46,7 +46,7 @@
 | `server/scripts/perpfeed-daily-probe.ts:81,:88` | perp feed probe |
 | `server/scripts/b75-retention-sweep.ts:2000` | `exploration_lane` |
 | `guardrail-settings.ts:161-166` | reads `data_lifecycle` only |
-⚠️ **An absence claim — NOT RE-READ by a fresh reader yet** (owed before dispatch, §8). Its limit: a module name built at run time would not match; the boot check (A5) is the runtime net for that.
+⚠️ **Limits of this absence (fresh reader r1, §8):** a module name built at run time would not match; `setConstant` is a generic upsert (any module) whose only callers today pass the perp module — a future caller is not prevented; `dt-deploy --pre-restart <npm script>` (`scripts/dt-deploy.sh:535-537`) runs a package script not audited here; no trigger or grant guards the rows. The boot check (A5) is the runtime net for all of these.
 **Deleters:** none at runtime; rule 9 forbids a migration delete (fence arm (b)).
 **Readers / stamp writers — six RESOLVE sites** (code-refs, 16 uses in 8 files, 7 with uses; one test file):
 1. `active-execution-engine.ts` ~:6764 — `outcomeFeedbackStore.updateEma(..., getCalibrationEpoch(tradingModeToRunMode(mode), class))` (the learning store key, A8)
@@ -92,7 +92,7 @@ Columns: source, asset_class, from_epoch, to_epoch, parent_epoch, kind, kd207_ve
 **Re-run and #1045.** The re-run guard must not key on `updated_by` (a later write overwrites it — `#1045`). It keys on the ledger: refuse if, for any cell, the highest-`to_epoch` row is already this migration's own bump (applied and not since rolled back). After a rollback the highest row is the rollback's, so a redeploy is allowed and bumps again, as rule 9.4 says it should.
 
 ### A7. The rollback — required, because the deploy wall is real
-`dt-deploy.sh:10-24`: a deploy to an older sha refuses on any applied migration the target lacks, and **a migration named in `calibration_epoch_boundaries.migration_file` can NEVER be overridden — its rollback file must run.** The restart's forward file will be in the ledger. **With no rollback file, no deploy could ever go back past the restart.** The four forward bumps with no rollback (`b-rollback-epoch-forward-fence.test.ts` header P4: the 06-10 seed, 06-11c, 06-12a, 09-02) are all pre-ledger, so the wall never applied to them.
+`dt-deploy.sh:10-24`: a deploy refuses on any applied migration missing from the TARGET's manifest (the test is the manifest, not ancestry), and **a migration named in `calibration_epoch_boundaries.migration_file` can never be let through by `--allow-unmatched`.** It stops being unmatched only when its `_migrations` row is gone — which its rollback file does, and which a hand-typed delete would also do, unseen by the rollback fence (`b-rollback-epoch-forward-fence.test.ts:24`). The restart's forward file will be in the ledger. **With no rollback file there is no governed way back past the restart: the only route left is an unreviewed hand delete.** ⚠️ **The wall already stands further back:** three of the four forward bumps with no rollback (06-11c, 06-12a, 09-02; fence header P4) are named in the fence-a back-fill (`2026-12-07-b-epoch-parity-fence-a.sql:90-92,:215-224`), so no governed deploy can go back past 2026-09-02 today; the 06-10 seed's back-fill rows carry no file name (:201-205). A restart with no rollback would move the newest wall up from 09-02 to the restart, closing off every governed backward deploy into the three-plus months between.
 ⇒ **A rollback file is needed**, on the rule 9 template (`2026-09-15-b-price-side-8a-p3-vts-crypto-epoch-rollback.sql` plus the ledger read and insert): per cell, the highest-`to_epoch` ledger row must be this restart's own bump (matched on `migration_file`, never `updated_by`), else RAISE; before-image; `+1` (never −1, never a delete); one ledger row per cell, `kind='bump'`, verdict copied, `deployed_at_basis='operator-run'`, `deploy_sha` NULL, citation saying the verdict is copied; delete the forward file's `_migrations` row; assert the post-state with RAISE; one transaction. Graded by the rollback fence's six arms.
 ⚠️ **What a rollback of a restart MEANS** (rule 9.1): it draws another line, it does not erase one. Outcomes booked between the restart and its rollback become their own band. The reader rule says so (R-5).
 
@@ -217,7 +217,7 @@ Fixing any prerequisite · choosing any floor · the paper balance reset · any 
 - **Q-C:** the REJECTED surfaces' fourth band (NULL) — confirm it is excluded and counted, never coerced to 0.
 
 ## 8. Fresh-reader record
-`REVIEWER:` **none yet — owed before dispatch.** Load-bearing claims marked **NOT RE-READ**: the A2 absence claim (no runtime writer of the epoch module — claim-only mode mandatory); the A7 deploy-wall reading of `dt-deploy.sh`; the A12 straddler fall-out.
+`REVIEWER r1: claim-only · what other states are consistent with the deploy-wall claim · hits: the test is the target manifest; the wall clears on any _migrations delete including a hand one; three no-rollback files ARE ledger-named (wall already at 09-02) · re-derived y (fence-a :89-92, :215-224) — A7 corrected.` `REVIEWER r1: claim-only · what other states are consistent with the A2 writer-absence claim · hits: hand-run rollbacks and db-migrate:skip files write the rows outside the runner; ad hoc DB edits are detected not prevented; setConstant is generic; --pre-restart unaudited · re-derived y (db-migrate.ts:118-124, :168-172) — A2 narrowed to 'no application writer'.` Still **NOT RE-READ**: the A12 straddler fall-out. A second round on the corrected A7 is owed before dispatch.
 
 ## 9. OWED — waits on the prerequisites, 101m, or staging
 | # | item | waits for |
