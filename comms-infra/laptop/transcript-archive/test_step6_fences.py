@@ -19,6 +19,20 @@ Leg 2, CALL IN ISOLATION: each suite runs in its own process under a profiler th
   `run_machine` by the run suite.
 Leg 3, CONTROLS: a planted `runner=` on an unassigned callee fails; a planted parameter fails; a run fake returning a
   2-tuple fails; a machine fake returning a tuple fails; a run fake with a problem string third fails.
+
+THE CLOSURE FENCE (C-15, C-18, C-43). install_bin.py's frozen list must equal, by AST and never by a hand list:
+  modules  the first-party import closure of dt_archive_trigger.py, function-level imports included (the capture
+           imports live inside codex_capture, C-20, so a module-scope-only walk would miss the whole capture leg)
+  data     the `<name>.py` files the closure opens by path (os.path.join(..., "x.py")) that are not modules
+  capture  the conversation-index members of mutate_dt_archive_run.py's COPIED (its flat-bin import check copies
+           exactly those, so a module missing there is a module the harness never proves importable)
+  record   the file lines of an INSTALLED_FROM.txt written by a real install_bin.install into a temporary folder
+THE RENDER-PATH FENCE (C-37): the first-party modules in sys.modules after a fresh `import ci_build, ci_codex_capture`
+  must equal the static AST closure of those two. Two instruments, one answer: a module reached only at run time
+  (importlib, __import__) shows in the first and not the second, a dead import the other way.
+Controls: a planted function-level import is found; a planted path-read script is found; a list one short fails.
+`--runner-only` runs legs 1-3 alone: mutate_step6_fences.py works in a temporary copy with no git, where leg 4's
+temporary install has no commit to read. The gates run the whole file.
 Exit 0 only when every leg holds.
 """
 import ast
@@ -176,7 +190,64 @@ def suite_child(suite):
                       "results": results, "defaults": defaults}))
 
 
-def main():
+def _first_party(name, dirs):
+    for d in dirs:
+        if os.path.exists(os.path.join(d, name + ".py")):
+            return os.path.join(d, name + ".py")
+    return None
+
+
+def closure(roots, dirs):
+    """{module: path} - every first-party module reachable from `roots` by any import statement ANYWHERE in a file
+    (module scope or inside a function), absolute imports only (the laptop code uses no relative ones)."""
+    seen, todo = {}, list(roots)
+    while todo:
+        m = todo.pop()
+        p = _first_party(m, dirs)
+        if m in seen or not p:
+            continue
+        seen[m] = p
+        for n in ast.walk(ast.parse(open(p, encoding="utf-8").read())):
+            if isinstance(n, ast.Import):
+                todo += [a.name.split(".")[0] for a in n.names]
+            elif isinstance(n, ast.ImportFrom) and n.module and not n.level:
+                todo.append(n.module.split(".")[0])
+    return seen
+
+
+def path_reads(paths):
+    """{`x.py`} - string literals ending in .py passed to an os.path.join call in these files."""
+    out = set()
+    for p in paths:
+        for n in ast.walk(ast.parse(open(p, encoding="utf-8").read())):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "join":
+                out |= {a.value for a in n.args if isinstance(a, ast.Constant) and isinstance(a.value, str)
+                        and a.value.endswith(".py") and os.sep not in a.value and "/" not in a.value}
+    return out
+
+
+def copied_capture(path):
+    """the ci_* names in mutate_dt_archive_run.py's COPIED assignment, read by AST (the harness is not imported)."""
+    for n in ast.walk(ast.parse(open(path, encoding="utf-8").read())):
+        if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "COPIED" for t in n.targets):
+            return {c.value for c in ast.walk(n.value) if isinstance(c, ast.Constant) and isinstance(c.value, str)
+                    and c.value.startswith("ci_")}
+    return None
+
+
+def render_path(dirs):
+    """{module: path} of first-party modules loaded by a fresh `import ci_build, ci_codex_capture`."""
+    code = ("import json, os, sys\nsys.path[:0] = sys.argv[1:]\nimport ci_build, ci_codex_capture\n"
+            "roots = [os.path.normcase(os.path.abspath(d)) for d in sys.argv[1:]]\n"
+            "print(json.dumps({k: m.__file__ for k, m in sys.modules.items() if getattr(m, '__file__', None) and "
+            "os.path.normcase(os.path.dirname(os.path.abspath(m.__file__))) in roots}))\n")
+    p = subprocess.run([sys.executable, "-I", "-B", "-c", code] + list(dirs), capture_output=True, timeout=120)
+    if p.returncode != 0:
+        raise RuntimeError(p.stderr.decode("utf-8", "replace")[-400:])
+    return json.loads(p.stdout.decode("utf-8").strip().splitlines()[-1])
+
+
+def main(runner_only=False):
     print("1. classify every runner site (BLOCKER-11, C-26)")
     sites = []
     for f in FILES:
@@ -240,6 +311,71 @@ def main():
     ok("positive control: a run fake returning (0, str, None) passes", check_callable("run", lambda *a: (0, "x", None), t)
        is None)
     ok("positive control: a raising fake passes (\"or raises\")", check_callable("run", lambda *a: 1 / 0, t) is None)
+    if runner_only:
+        print("\n(--runner-only: legs 4-6 not run)\n%d failed" % len(FAILS))
+        return 1 if FAILS else 0
+
+    print("4. the installer's frozen list is the closure (C-15, C-18, C-43)")
+    import shutil
+    sys.path.insert(0, HERE)
+    import install_bin as ib
+    dirs = (HERE, CI)
+    clos = closure(["dt_archive_trigger"], dirs)
+    mods = {os.path.basename(p) for p in clos.values()}
+    frozen_mods = set(ib.TA_MODULES + ib.CI_MODULES)
+    ok("modules: the AST closure of dt_archive_trigger.py equals the frozen list (%d)" % len(mods), mods == frozen_mods,
+       ("closure only", sorted(mods - frozen_mods), "list only", sorted(frozen_mods - mods)))
+    data = path_reads(clos.values()) - mods
+    ok("data: the scripts the closure opens by path equal the frozen data list (%s)" % ", ".join(sorted(data)),
+       data == set(ib.TA_DATA), (sorted(data), ib.TA_DATA))
+    cap = copied_capture(os.path.join(HERE, "mutate_dt_archive_run.py"))
+    ok("capture: COPIED's conversation-index members equal the frozen list's (%d)" % len(cap or ()),
+       cap == set(ib.CI_MODULES), (sorted(cap or ()), ib.CI_MODULES))
+    task = open(os.path.join(HERE, ib.TA_TASK[0]), encoding="utf-8").read()
+    ok("the task runs the INSTALLED trigger, which is on the list", "transcript-archive-bin\\dt_archive_trigger.py"
+       in task and "dt_archive_trigger.py" in ib.TA_MODULES)
+    head = subprocess.run(["git", "-C", HERE, "rev-parse", "HEAD"], capture_output=True).stdout.decode().strip()
+    t = tempfile.mkdtemp(prefix="step6-closure-")
+    try:
+        ib.install(head, "fence", os.path.join(t, "bin"), os.path.join(t, "root"))
+        rec = set(ib.read_record(os.path.join(t, "bin"))[1])
+        ok("record: a real temporary install's INSTALLED_FROM.txt lists exactly closure + data + task (%d)" % len(rec),
+           rec == mods | data | set(ib.TA_TASK), sorted(rec ^ (mods | data | set(ib.TA_TASK))))
+    except ib.InstallRefused as e:
+        ok("record: a real temporary install ran", False, e)
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
+
+    print("5. the render path is the static closure (C-37)")
+    try:
+        live = {k: os.path.basename(v) for k, v in render_path(dirs).items()}
+    except RuntimeError as e:
+        live = None
+        ok("a fresh import of ci_build + ci_codex_capture ran", False, e)
+    if live is not None:
+        static = {k: os.path.basename(v) for k, v in closure(["ci_build", "ci_codex_capture"], dirs).items()}
+        ok("sys.modules after a fresh import equals the AST closure (%d: %s)" % (len(static), ", ".join(sorted(static))),
+           live == static, ("runtime only", sorted(set(live) - set(static)), "static only", sorted(set(static) - set(live))))
+        ok("the render path sits inside the installed list", set(static.values()) <= frozen_mods,
+           sorted(set(static.values()) - frozen_mods))
+
+    print("6. controls: the closure instruments can see what they claim to")
+    t = tempfile.mkdtemp(prefix="step6-closure-ctl-")
+    try:
+        ta, ci = os.path.join(t, "ta"), os.path.join(t, "ci")
+        shutil.copytree(HERE, ta, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(CI, ci, ignore=shutil.ignore_patterns("__pycache__", "*.json*"))
+        with open(os.path.join(ta, "dt_archive_run.py"), "a", encoding="utf-8") as fh:
+            fh.write("\n\ndef _planted():\n    import dt_offset_census\n    return os.path.join(HERE, 'dt_dupes.py')\n")
+        c2 = closure(["dt_archive_trigger"], (ta, ci))
+        ok("a planted FUNCTION-LEVEL import is in the closure", "dt_offset_census" in c2, sorted(c2))
+        ok("a planted path-read script is found", "dt_dupes.py" in path_reads(c2.values()))
+        ok("so the frozen list would then fail the module check",
+           {os.path.basename(p) for p in c2.values()} != frozen_mods)
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
+    ok("a capture list one short fails", copied_capture(os.path.join(HERE, "mutate_dt_archive_run.py"))
+       != set(ib.CI_MODULES[:-1]))
     print("\n%d failed" % len(FAILS))
     return 1 if FAILS else 0
 
@@ -248,4 +384,4 @@ if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--suite":
         suite_child(sys.argv[2])
         sys.exit(0)
-    sys.exit(main())
+    sys.exit(main(runner_only="--runner-only" in sys.argv[1:]))

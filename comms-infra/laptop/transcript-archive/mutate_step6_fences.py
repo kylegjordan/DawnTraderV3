@@ -3,7 +3,7 @@
 
 Each mutant plants, in a scratch copy of the trigger suite, a runner that the suite itself never notices: a fake on an
 arm that never calls it, a site that never executes, or a runner aimed at a function with no contract. A mutant is
-CAUGHT only when the fence exits non-zero AND the suite still passed under the profiler - so the catch is the fence's,
+CAUGHT only when the fence (legs 1-3, `--runner-only`: the copy has no git for leg 4's install) exits non-zero AND the suite still passed under the profiler - so the catch is the fence's,
 not the suite's. Judged by exit code and that one line, never by grepping for FAIL.
 """
 import os
@@ -48,7 +48,8 @@ def tree():
 
 
 def fence(t):
-    p = subprocess.run([sys.executable, "-I", os.path.join(t, "transcript-archive", "test_step6_fences.py")],
+    p = subprocess.run([sys.executable, "-I", os.path.join(t, "transcript-archive", "test_step6_fences.py"),
+                        "--runner-only"],
                        capture_output=True, timeout=900)
     return p.returncode, p.stdout.decode("utf-8", "replace")
 
