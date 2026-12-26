@@ -3929,7 +3929,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       
       // Get DB state before mode change
       if (DIAGNOSTIC_MODE) {
-        const contextBefore = await storage.getSystemContext(userId);
+        const contextBefore = await storage.getSystemContext(mode); // B-SYSTEM-CONTEXT-ROW-INVARIANT P-11: keyed by mode, not user
         console.log(`[DX-TRADING] system_context.before:`, JSON.stringify(contextBefore, null, 2));
       }
       
@@ -3943,7 +3943,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       
       // Get DB state after mode change
       if (DIAGNOSTIC_MODE) {
-        const contextAfter = await storage.getSystemContext(userId);
+        const contextAfter = await storage.getSystemContext(mode); // B-SYSTEM-CONTEXT-ROW-INVARIANT P-11
         console.log(`[DX-TRADING] system_context.after:`, JSON.stringify(contextAfter, null, 2));
       }
       
@@ -11127,13 +11127,15 @@ total_active: auditResult.total,
             await metricsCore.reset('paper');
             console.log('[27.F.15.C][MSI] ✅ Paper mode metrics reset complete');
 
-            // Phase 27.F.14.J: Reset LATTI baseline for paper mode (per_simulation baseline)
+            // Phase 27.F.14.J: set the paper baseline mode to per_simulation.
+            // B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, P-10, pre-audit F-4): the `lattiLastAnchorTime` key this write also
+            // carried is not a column of the drizzle table, so the update builder dropped it and no anchor was ever
+            // written — the "Baseline reset successfully" log reported a write that never happened. Key and log removed;
+            // whether the LATTI baseline should exist at all is a decision item on #1166 for Kyle's list.
             await storage.updateSystemContext('paper', {
-              baselineMode: 'per_simulation',
-              lattiLastAnchorTime: new Date()
+              baselineMode: 'per_simulation'
             });
             console.log('[LATTI][Paper] Baseline mode: per_simulation');
-            console.log('[LATTI][Paper] Baseline reset successfully');
 
             // Phase 27.F.14.J: Reset trading pace to defaults (guardrails and filters preserved)
             console.log('[LATTI][Paper] Resetting trading pace to baseline (preserving user guardrails and filters)...');
@@ -11183,11 +11185,10 @@ total_active: auditResult.total,
           console.log(`[LATTI][Paper] Baseline mode: ${baselineMode}`);
 
           if (baselineMode === 'per_simulation') {
-            // Reset baseline for new simulation
-            await storage.updateSystemContext('paper', {
-              lattiLastAnchorTime: new Date()
-            });
-            console.log('[LATTI][Paper] Baseline reset for per_simulation mode');
+            // B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, P-10, pre-audit F-4): the write that stood here carried only
+            // `lattiLastAnchorTime`, which is not a column of the drizzle table, so it updated nothing but updated_at and
+            // its "Baseline reset" log was false. Removed; nothing is reset on this path.
+            console.log('[LATTI][Paper] Baseline mode per_simulation (no baseline anchor is stored)');
           } else if (baselineMode === 'cumulative') {
             // Reload previous baseline, append new metrics
             console.log('[LATTI][Paper] Baseline resumed successfully (cumulative mode)');

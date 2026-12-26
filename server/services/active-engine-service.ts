@@ -123,8 +123,10 @@ export async function healOrphanManagerQueued(): Promise<boolean> {
  *  a genuine failure followed by a legitimate opposite flip re-reads the NEW value, and every body is phrased about the
  *  flag's current value ("is not true" / "reads … as intended"), so no body gives a wrong instruction. Do not turn it
  *  into an outcome claim. Callers pass their own `mode` (condition 1) so the re-read and the key follow the write.
- *  KNOWN LIMIT: `storage.updateSystemContext` is a bare UPDATE — with no row for the mode it writes nothing and does not
- *  throw, so no alert fires (#1166, row 2a0j). */
+ *  Since B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, row 2a0j, P-7) `storage.updateSystemContext` THROWS
+ *  `[SystemContextRowMissing]` when the mode has no row, so a write to a missing row reaches this alert in its
+ *  conservative form ("no system_context row was found on re-read") — and the row's absence also raises its own
+ *  `system-context-row-missing:<mode>` alert at boot. */
 async function raiseEngineFlagWriteAlert(which: 'start' | 'stop', err: unknown, mode: ActiveEngineMode = 'paper'): Promise<void> {
   const msg = (err as any)?.message ?? String(err);
   const intended = which === 'start';

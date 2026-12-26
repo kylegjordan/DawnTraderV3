@@ -185,7 +185,10 @@ import {
 import { db } from "./db";
 import { PaperEntryDrainIncomplete, paperEntryPublication } from './services/paper-entry-publication.js';
 import type { PaperMakerRefusalEvidence } from './core/trading/paper-maker-refusal-evidence.js';
-import { eq, desc, asc, and, or, gte, gt, lte, inArray, sql, isNotNull, isNull } from "drizzle-orm";
+import { eq, desc, asc, and, or, gte, gt, lte, inArray, sql, isNotNull, isNull, getTableColumns } from "drizzle-orm";
+
+/** B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166): the error tag `updateSystemContext` throws when no row exists for the mode. */
+export const SYSTEM_CONTEXT_ROW_MISSING_TAG = '[SystemContextRowMissing]';
 import type { SQL } from "drizzle-orm";
 import { NON_OUTCOME_CLOSE_REASONS, BOOKED_CLOSE_REASONS } from "./services/trade-close-reason";
 import type { TradeCloseReason } from "./services/trade-close-reason";
@@ -4969,31 +4972,39 @@ export class DatabaseStorage implements IStorage {
     return context || undefined;
   }
 
+  /** B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, P-3; Langston Q-1 keep, C-4): ONE statement, keyed on the
+   *  `system_context_trading_mode_key` unique constraint — no read-then-write window. Used by `setTradingMode` and
+   *  `emergencyStop`, whose safety path must not throw on a missing row. With the key in place a row can only be
+   *  missing after a hand delete, so a genuine INSERT (`xmax = 0`) is the invariant breaking: it is made LOUD with a
+   *  critical alert, never silent. The re-created row takes column defaults for everything not in `data`. */
   async upsertSystemContext(data: Partial<InsertSystemContext> & { tradingMode: 'live' | 'paper' }): Promise<SystemContext> {
-    const existing = await this.getSystemContext(data.tradingMode);
-    
-    if (existing) {
-      const [updated] = await db
-        .update(systemContext)
-        .set({ ...data, updatedAt: new Date() })
-        .where(eq(systemContext.tradingMode, data.tradingMode))
-        .returning();
-      return updated;
-    }
-    
-    const [created] = await db
+    const [row] = await db
       .insert(systemContext)
       .values(data as InsertSystemContext)
-      .returning();
-    return created;
+      .onConflictDoUpdate({ target: systemContext.tradingMode, set: { ...data, updatedAt: new Date() } })
+      .returning({ ...getTableColumns(systemContext), inserted: sql<boolean>`(xmax = 0)` });
+    const { inserted, ...context } = row;
+    if (inserted) {
+      console.error(`[B-SYSTEM-CONTEXT-ROW-INVARIANT][ROW_REINSERTED] system_context row for mode=${data.tradingMode} was missing and has been re-created by upsertSystemContext`);
+      const { raiseSystemContextRowReinsertedAlert } = await import('./services/system-context-alerts.js');
+      await raiseSystemContextRowReinsertedAlert(data.tradingMode, Object.keys(data));
+    }
+    return context as SystemContext;
   }
 
+  /** B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, P-3): an UPDATE that matches no row used to return `undefined` under a
+   *  `Promise<SystemContext>` type, so a start, stop or kill-switch write to a missing row vanished silently. It now
+   *  THROWS, tagged `[SystemContextRowMissing]`, a plain Error so the boot-retry classifier never mistakes it for a
+   *  database outage. */
   async updateSystemContext(mode: 'live' | 'paper', updates: Partial<SystemContext>): Promise<SystemContext> {
     const [updated] = await db
       .update(systemContext)
       .set({ ...updates, updatedAt: new Date() })
       .where(eq(systemContext.tradingMode, mode))
       .returning();
+    if (!updated) {
+      throw new Error(`${SYSTEM_CONTEXT_ROW_MISSING_TAG} no system_context row for mode=${mode}; refused to write ${Object.keys(updates).join(', ') || '(no fields)'}`);
+    }
     return updated;
   }
   

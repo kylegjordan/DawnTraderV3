@@ -8,6 +8,7 @@
 import { storage } from '../storage.js';
 import { clusterBus } from './cluster-bus.js';
 import { contextBridge } from './context-bridge.js';
+import { raiseSystemContextRowMissingAlert } from './system-context-alerts.js';
 import type { SystemContext } from '@shared/schema';
 import type { AssetClass } from '@shared/asset-classes';
 // P19-B8.5 (gate-12): the strategy-gate row count backing the activation refusal.
@@ -121,28 +122,25 @@ export class TradingStateSync {
         storage.getSystemContext('live')
       ]);
       
-      // Determine which mode was last active based on timestamps
-      let activeMode: 'paper' | 'live' = 'paper'; // default
-      let activeContext = paperContext;
-      
-      if (liveContext && paperContext) {
-        // Compare last mode change timestamps to find most recent
-        const liveTimestamp = liveContext.lastModeChange?.getTime() || 0;
-        const paperTimestamp = paperContext.lastModeChange?.getTime() || 0;
-        if (liveTimestamp > paperTimestamp) {
-          activeMode = 'live';
-          activeContext = liveContext;
-        }
-      } else if (liveContext && !paperContext) {
-        activeMode = 'live';
-        activeContext = liveContext;
-      }
-      
-      if (activeContext) {
+      // B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, P-5; Langston ruling 1586496475351744605): a missing row is ALERTED and
+      // nothing is adopted or created. It used to (a) adopt live when only the paper row was missing, and (b) create a
+      // paper row through setTradingMode when both were missing — papering over the breach the boot check now names.
+      // The alert is raised first, before anything here that can throw, so a missing row cannot reach the fail-safe
+      // catch below unalerted (Langston Step-1 C-3). Mode stays paper in memory; never live because paper is absent.
+      const missing = (['paper', 'live'] as const).filter((m) => !(m === 'paper' ? paperContext : liveContext));
+      if (missing.length > 0) {
+        for (const m of missing) await raiseSystemContextRowMissingAlert(m, 'tradingStateSync.initialize');
+        this.currentMode.set(userId, 'paper');
+        console.error(`[TradingStateSync] Initialized (mode=paper, in memory only) — system_context row missing for: ${missing.join(', ')}; nothing created, alert raised`);
+      } else {
+        // Both rows present: the more recent lastModeChange decides the mode (unchanged).
+        const liveTimestamp = liveContext!.lastModeChange?.getTime() || 0;
+        const paperTimestamp = paperContext!.lastModeChange?.getTime() || 0;
+        const activeContext = liveTimestamp > paperTimestamp ? liveContext! : paperContext!;
         // Global mode architecture: all users share same mode per instance
         this.currentMode.set(userId, activeContext.tradingMode);
         console.log(`[TradingStateSync] Initialized (mode=${activeContext.tradingMode})`);
-        
+
         // Emit recovery event
         clusterBus.emit('trading_state_recovered', {
           userId,
@@ -150,10 +148,6 @@ export class TradingStateSync {
           lastChange: activeContext.lastModeChange,
           timestamp: new Date()
         });
-      } else {
-        // Initialize with default paper mode if no contexts exist
-        await this.setTradingMode(userId, 'paper', 'system', 'Initial setup');
-        console.log(`[TradingStateSync] Initialized (mode=paper)`);
       }
       
       this.initialized = true;

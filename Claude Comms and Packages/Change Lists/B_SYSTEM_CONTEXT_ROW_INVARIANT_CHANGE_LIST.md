@@ -1,0 +1,88 @@
+# B-SYSTEM-CONTEXT-ROW-INVARIANT (row 2a0j, #1166) — Step 4 change list
+
+**READY AT:** `origin/migration/aws-supabase` @ `<filled at push>` (one batch commit, `B-SYSTEM-CONTEXT-ROW-INVARIANT Step 3`).
+**Diff:** `git diff <batch-commit>^ <batch-commit>` — 18 paths (13 code/migration, 3 test files, the pre-audit §9.1 record line, this change list). No untracked file outside the change set (`git status --porcelain` shows only `.claude/launch.json`, local config).
+
+## ⛔ BEFORE ANY RELEASE THAT CONTAINS THIS CODE (PM, `1586501062037344338`)
+**R-1 (rows per trading mode) and R-2 (system_context's unique rules and constraints) must be read on staging and recorded BEFORE ANY release that contains this code goes out — not only this batch's own deploy.** The migration REFUSES on a duplicate row for a mode, and a refusal stops whichever deploy carries it, including someone else's. The same line is in the migration header.
+
+## Dispatch header
+| # | field | value |
+|---|---|---|
+| i | DECLARED CHANGE-CLASS | `architecture` (scope header) |
+| ii | DOC SET | SCOPE present · PRE_AUDIT present (Step 2 PROCEED `1586499956196249745` at `c894ef0e1`, confirmed at `450655bac` by `1586503245549928617`) · COMPLETION_REPORT absent (Step 11) · BATCH_CATALOG / PHASE_HISTORY / PHASE_19_PLAN absent (Step 10) · SYSTEM_MANUAL + SYSTEM_IMPACT_MAP REQUIRED at Step 10 (architecture) · memory: position block at this push |
+| iii | PM TERMS | Steps 3-5 offline (`1586501062037344338`): code, unit tests, Step 4, Step 5 CI. **Parks before Step 6.** No staging or database read and no deploy before PM's release-done post; the migration is not run anywhere on staging. On release-done: row 107 Step 9 first, then R-1..R-5. |
+
+## 1. Langston's Step-2 conditions → where each landed
+| # | condition | landed |
+|---|---|---|
+| **C-1** | the migration guard accepts the target state, so a re-run after a commit-then-ledger failure is safe | migration `$guard$`: refuses only when the non-primary unique set is non-null AND not exactly `{system_context_trading_mode_key}`; if the key exists its def must be `UNIQUE (trading_mode)`; seed, `ADD CONSTRAINT` and `DROP INDEX` are all conditional. Test **D-1** re-runs the file on the CI database (already migrated by the manifest) inside a rolled-back transaction. |
+| **C-2** | the key-absent arm gets its own dedupe key | `system-context-alerts.ts`: `SYSTEM_CONTEXT_MODE_KEY_ABSENT_KEY = 'system-context-mode-key-absent'`, distinct from `system-context-duplicate-rows`; tests **I-3/I-4** (each arm raises only its own alert) and **C-2** (all four keys pinned). |
+| **C-3** | the rollback header says revert the code first | rollback file header: code first, because the boot check refuses to start without the key; then the file. |
+| **C-4** | a genuine insert from the upsert is loud | `upsertSystemContext` returns `inserted: sql\`(xmax = 0)\`` beside the columns; `inserted` ⇒ `[ROW_REINSERTED]` log + critical `system-context-row-reinserted:<mode>` alert naming the written fields; `inserted` is stripped from the returned row. Tests **S-4** (no alert on update, no `inserted` key) and **S-5** (alert on insert). Precedent: `alerts-service.ts:91`. |
+| **C-5** | correct the trip-failed body in daily-loss-budget | `daily-loss-budget.ts` ~:344: "The system will retry on the next closed trade" replaced — if the kill switch was saved tripped, nothing retries it. |
+| **ruled on reported fact** | prove drizzle drops a non-column key | test **S-3**: the REAL `updateSystemContext`, built by drizzle's own mock driver, emits `update "system_context" set "baseline_mode" = $1, "updated_at" = $2 …` for `{ baselineMode, lattiLastAnchorTime }` — no `latti` anywhere in the emitted SQL. This is why P-10 removed the field rather than "fixing" its write. |
+| Q-1 / Q-2 | KEEP the ON CONFLICT upsert; KEEP the key-absent arm fail-closed | both kept as ruled. |
+
+## 2. What each plan item became (pre-audit §6)
+**P-1 — migration** `drizzle/migrations/2026-12-26-b-system-context-row-invariant.sql` (NEW, registered in `MANIFEST.txt`) + `…-rollback.sql` (NEW, tracked, not in the manifest). One transaction, `lock_timeout 5s`, `SHARE ROW EXCLUSIVE` from the duplicate check to COMMIT. Refuses on duplicates (never picks a survivor); seeds a missing paper/live row with column defaults (`is_engine_active=false`); adds `UNIQUE (trading_mode)`; drops `system_context_trading_mode_idx`; a final check block asserts paper=1, live=1 and the key's def.
+
+**P-2 — schema** `shared/schema.ts`: `tradingModeIdx` → `tradingModeKey: unique("system_context_trading_mode_key").on(table.tradingMode)`; `isEngineActiveIdx` removed (the database never had it: `2026-04-22-initial-schema.sql` creates only `last_mode_change_idx` and `trading_mode_idx`); header comment corrected.
+
+**P-3 — storage** `server/storage.ts`:
+```ts
+// BEFORE (updateSystemContext)
+    const [updated] = await db.update(systemContext).set({ ...updates, updatedAt: new Date() })
+      .where(eq(systemContext.tradingMode, mode)).returning();
+    return updated;
+// AFTER
+    ...returning();
+    if (!updated) {
+      throw new Error(`${SYSTEM_CONTEXT_ROW_MISSING_TAG} no system_context row for mode=${mode}; refused to write ${Object.keys(updates).join(', ') || '(no fields)'}`);
+    }
+    return updated;
+```
+```ts
+// BEFORE (upsertSystemContext): select by mode, then update or insert — two statements, racy
+// AFTER: one statement
+    const [row] = await db.insert(systemContext).values(data as InsertSystemContext)
+      .onConflictDoUpdate({ target: systemContext.tradingMode, set: { ...data, updatedAt: new Date() } })
+      .returning({ ...getTableColumns(systemContext), inserted: sql<boolean>`(xmax = 0)` });
+    const { inserted, ...context } = row;
+    if (inserted) { console.error(`[B-SYSTEM-CONTEXT-ROW-INVARIANT][ROW_REINSERTED] …`); await raiseSystemContextRowReinsertedAlert(data.tradingMode, Object.keys(data)); }
+    return context as SystemContext;
+```
+
+**P-4 — tripKillSwitch** `guardrail-policy.ts`: step 2's flag write is wrapped; on failure `[FLAG_WRITE_FAILED]` + critical `kill-switch-flag-write-failed:<mode>` and the trip CONTINUES to the pool clear and `stopActiveEngine`. Before, an uncaught throw aborted steps 3-6 after step 1 had persisted the trip — an unflattened book that the daily-loss evaluator then never re-trips. The live-branch warn now reports whether the flag was written (`flagWritten`), so it cannot claim `isEngineActive=false` after a failed write.
+
+**P-5 — boot check + initialize.**
+- `server/startup/invariants.ts`: `assertSystemContextRows(deps?)` — duplicates or no unique key on `trading_mode` ⇒ alert, then throw `[SystemContextRowViolation] … — refusing to start`; a missing row ⇒ `system-context-row-missing:<mode>` alert and boot continues. Not gated by `SINGLE_TENANT`. The key read checks `pg_index` for a unique, non-primary, single-column, non-partial index on `trading_mode`.
+- `server/index.ts`: called right after the B72 warm-up, through `withBootRetry` (re-runs only on connection-class errors; the violation is a plain Error, so it exits), own catch with `process.exit(1)` — before the VTS start, the paper-engine resume and `tradingStateSync.initialize`.
+- `trading-state-sync.ts` `initialize`: any missing row ⇒ alert per mode, mode paper in memory, **nothing created and nothing adopted** (before: live was adopted when only paper was missing; both missing ⇒ `setTradingMode` created a paper row). Both present ⇒ unchanged.
+
+**P-6 — `setAssetClassActive` KEPT** (Langston's grade): a missing row now rejects with the row-missing error before the broadcast. Test **P-1**.
+
+**P-7 — `active-engine-service.ts`**: the KNOWN LIMIT comment in `raiseEngineFlagWriteAlert`'s doc replaced — the update now throws `[SystemContextRowMissing]` and reaches the conservative alert form.
+
+**P-10 — `routes.ts` new-simulation path**: writes only `{ baselineMode: 'per_simulation' }`; the false "Baseline reset successfully" log removed (no anchor is stored, S-3 proves the field never reached SQL). The continue path's per_simulation branch no longer writes.
+
+**P-11 — `routes.ts`**: the two DIAGNOSTIC reads use `getSystemContext(mode)`.
+
+## 3. Tests (P-8)
+| file | cases | what it runs against |
+|---|---|---|
+| `server/tests/unit/b-system-context-row-invariant.test.ts` (NEW, 15) | S-1..S-5 storage, I-1..I-7 + C-2 boot check, B-1 boot order | the REAL storage methods over drizzle's `drizzle.mock()` builders behind a recording proxy, so each assertion reads the SQL drizzle would send (`.toSQL()`); the boot check with injected reads/raisers; `index.ts` source order |
+| `server/tests/unit/b-system-context-row-invariant-callers.test.ts` (NEW, 7) | T-1, T-1b, T-2 initialize · K-1, K-2 tripKillSwitch · P-1, P-1b setAssetClassActive | the real services; storage stubbed to throw the same tag error the storage contract emits |
+| `server/tests/integration/b-system-context-row-invariant-migration-db.test.ts` (NEW, 7) | D-0..D-6 | **CI Postgres** (`isTestDb` guard; hard-fails in CI if unreachable). Each case in one transaction, ROLLED BACK; the file's BEGIN/COMMIT stripped. **Skips locally — no Postgres on this laptop. Its first real run is this push's CI.** |
+
+**Mutation checks** (each mutated, run, file restored — all six failed as intended): revert the update throw ⇒ S-1 fails · re-add a pre-read to the upsert ⇒ S-4 fails · make the missing-row arm throw ⇒ I-2 fails · wrap the check in a `SINGLE_TENANT` guard ⇒ I-5 fails · move the boot call below the resume ⇒ B-1 fails · rethrow in the tripKillSwitch catch ⇒ K-1 fails.
+
+**Existing suites re-run green** (8 files): b-engine-heartbeat-dead-paths, b-engine-stop-duration-column, b-xstock-paper-reset-routes, p19-b6-5a, p19-b6-5b, p19-b8-2, p19-b6-daily-loss-budget, b-tec-prime-boot-race. None asserted the old silent behaviour. Full local suite: `<filled at push>`.
+
+## 4. tsc baseline
+`node scripts/check-tsc-baseline.mjs`: **309 vs baseline 313, "OK — no regressions"**. The four that went: `routes.ts` TS2345 3→1 and TS2353 2→0 — the `lattiLastAnchorTime` write and the per_simulation writes P-10 removed, as predicted at Step 2. tsc still reports other `routes.ts` errors, so it is reading the file and the drop is genuine.
+
+## 5. Not established by this push
+- The migration has run only against CI's freshly built database, never against staging's real rows — that is R-1/R-2, after release-done.
+- K-1 proves the trip continues past a failed flag write in a unit test; a real failed write on staging is not exercised.
+- The boot check's production reads (`readCounts`, `readModeKeyPresent`) are covered by code review only; the unit tests inject them, and no test runs their SQL against Postgres.

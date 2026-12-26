@@ -4737,7 +4737,8 @@ export const parameterBaseline = pgTable("parameter_baseline", {
 // Phase 27.F.13.O: Global Engine Unification - system_context is now global-per-mode
 // IMPORTANT: userId preserved for audit trail only, NOT used for business logic
 // Primary isolation: tradingMode ('live' | 'paper')
-// Exactly 2 rows total: 1 for paper mode, 1 for live mode
+// Exactly 2 rows total: 1 for paper mode, 1 for live mode — enforced since B-SYSTEM-CONTEXT-ROW-INVARIANT by the
+// unique key below, the boot check in server/startup/invariants.ts and a throwing updateSystemContext.
 // Phase 2C: Single-tenant - userId removed
 export const systemContext = pgTable("system_context", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -4780,9 +4781,11 @@ export const systemContext = pgTable("system_context", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({
-  tradingModeIdx: index("system_context_trading_mode_idx").on(table.tradingMode),
+  // B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, OBJ-2): exactly one row per mode, enforced by the database. Replaces the
+  // plain system_context_trading_mode_idx (its own index serves the same lookups). The old
+  // system_context_is_engine_active_idx declaration is removed: it was never in the applied lineage (pre-audit F-7).
+  tradingModeKey: unique("system_context_trading_mode_key").on(table.tradingMode),
   lastModeChangeIdx: index("system_context_last_mode_change_idx").on(table.lastModeChange),
-  isEngineActiveIdx: index("system_context_is_engine_active_idx").on(table.isEngineActive),
 }));
 
 

@@ -267,7 +267,7 @@ The offline parts of this document go to Langston without R-1..R-4 (PM item 2).
 
 ---
 
-### 9.1 Step 2 ruling — Langston PROCEED to Step 3, `1586499956196249745` (graded at `450655bac`; card Review = Approved)
+### 9.1 Step 2 ruling — Langston PROCEED to Step 3, `1586499956196249745` (PROCEED rendered at `c894ef0e1`; confirmed at `450655bac` by `1586503245549928617`, which also graded the setter KEEP for the first time; card Review = Approved)
 **Q-1: KEEP** the single `ON CONFLICT` upsert (retiring it would put a throw inside `emergencyStop`, a second F-2). **Q-2: KEEP the missing-key arm fail-closed** (without the key `ON CONFLICT (trading_mode)` is a Postgres error, so `setTradingMode` and `emergencyStop` are broken).
 **Conditions, folded at Step 3 (each re-read at the ref before it is coded):**
 - **C-1 (P-1):** the "refuse if a non-primary unique index exists" guard excludes `system_context_trading_mode_key` itself — `scripts/db-migrate.ts:193-195` writes the ledger row after the file's own COMMIT, so a re-run must pass on a database already in the target state.

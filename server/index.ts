@@ -316,6 +316,19 @@ installUnhandledRejectionBackstop();
     throw b72Err;
   }
 
+  // B-SYSTEM-CONTEXT-ROW-INVARIANT (row 2a0j, #1166, P-5; Langston ruling 1586496475351744605): exactly one
+  // system_context row per trading mode, checked HERE — above every step that acts on the engine flag (the VTS start,
+  // the paper-engine resume, tradingStateSync.initialize) and NOT behind SINGLE_TENANT. Duplicate rows or a missing
+  // unique key throw [SystemContextRowViolation] and the app exits; a missing row raises a critical alert and boot
+  // continues (that mode stays refused). The single-tenant site's pattern, reused — not its function.
+  try {
+    const { assertSystemContextRows } = await import('./startup/invariants.js');
+    await withBootRetry('system-context rows check', () => assertSystemContextRows(), bootWaitDeps);
+  } catch (error) {
+    console.error('[BOOT] ❌ system_context row check failed:', error);
+    process.exit(1);
+  }
+
   // ─── B79.TEC: TEC bootstrap sequence (HARD-FAIL gates) ──────────────────
   // Sequence (Langston Q3 review): primeTECConfig BEFORE loadTrailingStates,
   // and BOTH BEFORE the first exit pass — the VTS start
