@@ -78,17 +78,20 @@ def macro_days(paths):
     for a, b in zip(times, times[1:]):
         if a.date() == b.date(): by_day.setdefault(a.date().isoformat(), []).append((b - a).total_seconds())
     days = {}
+    edges = (min(cov), max(cov)) if cov else ()
     for d, c in cov.items():
         iv = by_day.get(d, [])
         modal = Counter(round(x) for x in iv if x > 0).most_common(1)
         ms = (sum(1 for x in iv if abs(x - modal[0][0]) <= 0.1 * modal[0][0]) / len(iv)) if modal else None
         days[d] = {'max_gap_s': c['max_gap_s'], 'gaps_gt90s': c['gaps_gt90s'], 'gaps_gt300s': c['gaps_gt300s'],
                    'stale_share': c['stale'] / c['minutes'] if c['minutes'] else None,
-                   'missing_minutes': max(0, 1440 - c['minutes']),
+                   # the store's first and last covered day are partial by construction, not loss (Langston finding 3)
+                   'missing_minutes': None if d in edges else max(0, 1440 - c['minutes']),
                    'modal_s': modal[0][0] if modal else None, 'neg_modal_share': -ms if ms is not None else None,
                    'mcap_change_60m_exact_zero_share': c.get('mcap_change_60m_exact_zero_share')}
     return days
 
+# fleet statistics are a snapshot-store concern; the macro store is one series, so its own gaps play that role
 MACRO_STATS = ('max_gap_s', 'gaps_gt90s', 'gaps_gt300s', 'stale_share', 'missing_minutes', 'neg_modal_share',
                'mcap_change_60m_exact_zero_share')
 

@@ -10,7 +10,7 @@
 - F1 `coverage()` per day: `mcap_change_60m_known`, `_exact_zero`, `_exact_zero_share`. Synthetic vendor total holds 10 min (2 h on day 4). Selftest compares 05-19 (frozen, zeros > 0) with **05-21** (05-20's first hour still reaches back into the frozen day, so it is not a clean control; found when the first run failed on it).
 - F2 `inconsistent` exercised three ways (real interval consistent; sign flip overlapping inconsistent; disjoint same sign inconsistent). Label: consistent = not contradicted at this precision.
 - F3 refusal on another input list; F4 label; F5 `symbol_overlap_min_snapshots`; F6 None guard.
-- **Mutation proof:** overlap leg ignored + exact-zero counter forced to 0 ⇒ F1 and F2 FAIL, 33/35.
+- **Mutation proof:** overlap leg ignored + exact-zero counter forced to 0 ⇒ F1 and F2 FAIL (33/35 at 6ef1b1bb6; 34/36 at c3172dff2, same two checks).
 
 ## Ruling 2
 - **Call 1** `outcome_of(s1, s2, va, s1o, s2o, vao, a_all, a_obs)`: retain on min(lo) > hurdle at both block lengths, retire on max(hi) < hurdle at both, sign agreement under both versions; eight-look missing refusal. `spread_union` and `spread_observed_only` are DECISION-BEARING in the record. Seven-case selftest. **Mutation proof:** union dropped (all-quotes interval only) ⇒ the call-1 check FAILS.

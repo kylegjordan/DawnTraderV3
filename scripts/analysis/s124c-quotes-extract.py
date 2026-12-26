@@ -126,7 +126,10 @@ def load_hour_range(bar_paths):
     1-minute bar beginning in [hour-1h, hour). The warm filter writes it beside each bar CSV (`<csv>.hourrange.csv`),
     from the pass that sees every bar; the CSV itself keeps only the bars the quotes need. A bar input without that file
     contributes no move (its hours go to 'no_move'), and the sidecar names it - never a silent close-to-close stand-in."""
-    move, basis = {}, {}
+    # Langston 1586460996313284771 finding 2: an hour whose bars sit in two objects (a daily object boundary) appears in
+    # two sidecars with two partial ranges; merge them (min of mins, max of maxes) as load_bars merges the bars
+    # themselves. A restated bar with a different close is refused by load_bars, so no fault check is lost here.
+    cell, basis = {}, {}
     for p in bar_paths:
         rp = p + '.hourrange.csv'
         if not os.path.exists(rp):
@@ -138,11 +141,12 @@ def load_hour_range(bar_paths):
                 if lo <= 0: continue
                 h = dt.datetime.fromtimestamp(int(r['hour_begin_epoch']), dt.timezone.utc) + dt.timedelta(hours=1)
                 k = (h, r['symbol'])
-                m = hi / lo - 1
-                if k in move and move[k] != m:
-                    raise SystemExit(f'REFUSED: hour range {k[1]} {h.isoformat()} appears twice with different values')
-                move[k] = m; n += 1
+                c = cell.get(k)
+                if c is None: cell[k] = [lo, hi]
+                else: c[0] = min(c[0], lo); c[1] = max(c[1], hi)
+                n += 1
         basis[os.path.basename(p)] = f'range over every bar ({n} coin-hours)'
+    move = {k: hi / lo - 1 for k, (lo, hi) in cell.items()}
     return move, basis
 
 def move_cutpoints(move, univ):
@@ -540,6 +544,12 @@ def selftest():
         check('hour range: move = max/min - 1 keyed to the hour that ends after the bars; a bar file with no range file is named',
               abs(mv.get(hk, -1) - 1.5) < 1e-12 and len(mv) == 1 and bs['rb.csv'].startswith('range')
               and bs[os.path.basename(bp_)].startswith('none'), json.dumps([[str(k) for k in mv], bs]))
+        rb2 = os.path.join(tmp, 'rb2.csv'); open(rb2, 'w', encoding='utf-8').write('interval_begin,symbol,close\n')
+        with open(rb2 + '.hourrange.csv', 'w', newline='', encoding='utf-8') as f:
+            f.write('symbol,hour_begin_epoch,min_close,max_close,bars\nAAA/USD,1781510400,1.25,4.0,3\n')
+        mv2, _ = load_hour_range([rb, rb2])
+        check('hour range: one hour split across two bar objects merges (min of mins, max of maxes), never refuses',
+              abs(mv2.get(hk, -1) - (5.0 / 1.25 - 1)) < 1e-12 and len(mv2) == 1, json.dumps({str(k): v for k, v in mv2.items()}))
         pm = json.load(open(s1))['per_month_real_share']
         check('per-month real-snapshot share is reported (condition (iv))', set(pm) == {'2026-06', '2026-07'}
               and 0 < pm['2026-06']['real_share'] < 1 and pm['2026-07']['real_share'] == 1,

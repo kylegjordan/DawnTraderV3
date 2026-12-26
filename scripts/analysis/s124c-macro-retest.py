@@ -157,8 +157,11 @@ def coverage(times, series):
             if v == 0: c['mcap_change_60m_exact_zero'] += 1
         if prev is not None:
             g = (t - prev).total_seconds()
+            # Langston 1586460996313284771 finding 1: the day's largest gap, not the largest gap over 90 s (the warm
+            # filter's twin is unconditional; on a store with clean proven days the old form gave a band of 0)
+            c['max_gap_s'] = max(c['max_gap_s'], g)
             if g > GAP_S:
-                c['gaps_gt90s'] += 1; c['max_gap_s'] = max(c['max_gap_s'], g)
+                c['gaps_gt90s'] += 1
             if g > GAP_LONG_S:
                 c['gaps_gt300s'] += 1
         prev = t

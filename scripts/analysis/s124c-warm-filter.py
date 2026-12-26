@@ -80,17 +80,18 @@ def interval_stats(ts_by_sym):
         if not v: return None
         k = (len(v) - 1) * p; f = int(k); c = min(f + 1, len(v) - 1)
         return v[f] + (v[c] - v[f]) * (k - f)
-    # FLEET SILENCE (an event-driven stream): crypto snapshots are written when a coin's ticker updates, throttled to one
-    # per second per coin (ticker-batch-writer.ts, b74_ticker_snapshot_min_interval_ms), so a coin's own interval has
-    # no stable modal and the multiple-of-modal leg may fail its precondition. Lost chunks still show as stretches in
-    # which NO coin has a row; quiet markets thin each coin, not the whole fleet at once.
+    # FLEET SILENCE - a SECONDARY statistic, never the primary (Langston 1586460996313284771): crypto snapshots are
+    # written when a coin's ticker updates, throttled to one per second per coin (ticker-batch-writer.ts,
+    # b74_ticker_snapshot_min_interval_ms). A stretch in which NO coin has a row is a writer or connection outage. It is
+    # blind to row-at-a-time loss (that is the per-coin 2x bin), so a failed per-coin precondition stays a declared
+    # blindness. The day's edges are measured too: gaps between rows alone cannot see a fleet truncated at either end.
     fleet_out = {}
     for d, arr in fleet.items():
         ts = sorted(arr); gaps = [ts[i + 1] - ts[i] for i in range(len(ts) - 1)]
         day = dt.datetime.fromtimestamp(d * DAY_S, dt.timezone.utc).strftime('%Y-%m-%d')
         fleet_out[day] = {'fleet_max_gap_s': round(max(gaps), 1) if gaps else None,
-                          'fleet_gaps_gt60s': sum(1 for g in gaps if g > 60),
-                          'fleet_silent_s_gt60s': round(sum(g for g in gaps if g > 60), 1)}
+                          'fleet_head_gap_s': round(ts[0] - d * DAY_S, 1),
+                          'fleet_tail_gap_s': round((d + 1) * DAY_S - ts[-1], 1)}
     days_out = {}
     for day, a in sorted(per_day.items()):
         m = {b: a['mult'][b] for b in MULT_BINS}
@@ -202,7 +203,7 @@ def selftest():
            and st['per_symbol_day']['L']['2026-05-17']['rows'] == 1 and 'mult' not in st['per_symbol_day']['L']['2026-05-17']
            and st['per_day']['2026-05-16']['excess_multiple_share'] == round(2 / (8624 + 8639), 6) and 'intervals_sha256' in o4
            # C covers L's lost row and chunk, so the fleet is never silent; only the cut tail (L only) is uncovered too
-           and st['per_day']['2026-05-16']['fleet_max_gap_s'] == 10.0 and st['per_day']['2026-05-16']['fleet_gaps_gt60s'] == 0)
+           and st['per_day']['2026-05-16']['fleet_max_gap_s'] == 10.0 and st['per_day']['2026-05-16']['fleet_tail_gap_s'] == 10.0)
     # fleet silence: two coins both silent for 300 s at the same time = one fleet gap; staggered silences = none
     fr = []
     for sym, hole in (('X', range(100, 130)), ('Y', range(100, 130)), ('Z', range(400, 430))):
@@ -210,14 +211,21 @@ def selftest():
                for i in range(1000) if i not in hole]
     run('snap', mk('f.jsonl.gz', fr), os.path.join(d, 'f.csv'))
     fd = json.load(open(os.path.join(d, 'f.csv.intervals.json')))['per_day']['2026-05-16']
-    ok4 = ok4 and fd['fleet_gaps_gt60s'] == 0 and fd['fleet_max_gap_s'] == 10.0
+    # the fixture covers only the day's first 10,000 s: the between-row gap reads clean, the tail edge carries the loss
+    ok4 = ok4 and fd['fleet_max_gap_s'] == 10.0 and fd['fleet_head_gap_s'] == 0.0 and fd['fleet_tail_gap_s'] == DAY_S - 9990
     fr2 = [r for r in fr if r['symbol'] != 'Z']
     run('snap', mk('f2.jsonl.gz', fr2), os.path.join(d, 'f2.csv'))
     fd2 = json.load(open(os.path.join(d, 'f2.csv.intervals.json')))['per_day']['2026-05-16']
-    ok4 = ok4 and fd2['fleet_gaps_gt60s'] == 1 and fd2['fleet_max_gap_s'] == 310.0
+    ok4 = ok4 and fd2['fleet_max_gap_s'] == 310.0
+    # Langston's case: the whole fleet loses the first 19.2 h - no between-row gap, the head edge carries it
+    fr3 = [r for r in fr if r['symbol'] != 'Z']
+    fr3 = [dict(r, captured_at=iso(epoch(r['captured_at']) + 69120)) for r in fr3]
+    run('snap', mk('f3.jsonl.gz', fr3), os.path.join(d, 'f3.csv'))
+    fd3 = json.load(open(os.path.join(d, 'f3.csv.intervals.json')))['per_day']['2026-05-16']
+    ok4 = ok4 and fd3['fleet_head_gap_s'] == 69120.0 and fd3['fleet_max_gap_s'] == 310.0
     for name, ok, got in (('snap window (hour-300 s, hour]', ok1, o['rows_out']), ('scan window + class', ok2, o2['rows_out']),
                           ('bar window + first bar; hour range over every bar', ok3, [o3['rows_out'], hrr[1:]]),
-                          ('loss check: dropped row = one 2x, lost chunk = one 6x gap, tail cut = tail gap, no cross-midnight interval; fleet silence only when every coin is silent',
+                          ('loss check: dropped row = one 2x, lost chunk = one 6x gap, tail cut = tail gap, no cross-midnight interval; fleet silence only when every coin is silent; fleet head/tail edges see whole-fleet truncation',
                            ok4, {'L': L, 'day': st['per_day']['2026-05-16']})):
         print(('PASS ' if ok else 'FAIL ') + name + ' ' + json.dumps(got))
     return 0 if ok1 and ok2 and ok3 and ok4 else 1
