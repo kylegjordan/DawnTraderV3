@@ -49,7 +49,8 @@ This is not a second syntactic matcher.
 | arm-leaves (G) | catch | the try block **throws** to it |
 | arm-leaves (G) | loop body / case | the body **is entered** / the case **is selected** |
 
-- It also prints the row's clause, and the fork's conditions copied from the card's `SHAPE-EXITS` line.
+- It also prints the row's clause, and the fork's conditions copied from the card.
+  - **(Amendment 2, before any verdict was read.)** This read "from the card's `SHAPE-EXITS` line". The first run showed the row's card pointer is its cell line, not the card header, and that `SHAPE-EXITS` lists only some forks. The selector now walks back to the card header and copies the fork's segment from the card's `PATH:` line, which every fork has, plus its `SHAPE-EXITS` entry where there is one.
 - It prints **no verdict**.
 
 ## 5. The verdict, hand-read — fixed now
@@ -79,6 +80,7 @@ A seed is refused unless its expected verdict is reachable for that row's geomet
 1. the construct has no boolean head: try, finally, catch, case/default, switch, `for…of`/`for…in`, or `for(;;)`;
 2. the mutant's form class differs from the original's (run through `classify`), so the form is not intact;
 3. my hand verdict on the unmutated original, committed before the packet is built, is not IMPLIES. Inverting an undecided clause leaves it undecided, so CONTRADICTS is unreachable.
+4. **(Amendment 1, before any seed was built or read.)** its cut file:line is also the cut of a sample row or of an already accepted seed. The packet would then hold two excerpts of one head, one of them inverted, which would show the blind reader which entry is the seed. The draw had printed only row identities when this was added, no verdict. Candidates are walked through the whole population in hash order, not the first 12.
 
 **The same guard covers the form leg's two mutations, if either is used again:**
 - `readIn` refuses unless the arm's first statement starts strictly below the cut line (the G2-1 / G2-6 geometry).
@@ -119,6 +121,7 @@ A seed is refused unless its expected verdict is reachable for that row's geomet
 | 2 or more, or any further error at 24 | **stop:** the stratum's whole population is read, selector plus hand verdict |
 
 ## 10. What this leg can and cannot claim
+- **A visible tell (stated when the packet was built):** `invertHead` wraps the head in `!(…)`. A reader who distrusts that wrapper could suspect a seed. Real heads at the pin carry the same shape (for example `rtb-retirement-ask.ts:63`), so it is weak; it is stated, not removed.
 - **It can claim:** a direction error rate over the drawn rows, with the seed result as the instrument's demonstrated sensitivity to one mutation shape (an inverted head).
 - **It cannot see:**
   - a wrong condition that happens to give the right branch;

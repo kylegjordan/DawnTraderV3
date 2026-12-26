@@ -1,0 +1,214 @@
+CLASSIFIER BLOCK sha256 a7a094f0ec82121db4b6add2b4cd26c3f58e15ec30994b6b5bc2f2c43ee26e2d (5787 chars, FORM_MATCHER.mjs from 'const lineOf' to 'const FAMILY')
+SEED CANDIDATES passing guards 1, 2 and 4, in hash order (guard 3 needs the hand verdict on the original):
+CANDIDATE SG row 338	C7.9#1 A4 F6	active-execution-engine.ts:1219 -> 1316	if/then	head: !suff.sufficient	required: head TRUE (the then-arm is taken and its exit runs)	clause: F6: not reached: active-execution-engine.ts:1219, insufficient depth returns first	fork: PATH F6 [verdict absent, depth insufficient] · SHAPE-EXITS E7 (F6) [verdict undefined · depth insufficient]
+REFUSED row 517 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 474 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 116 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 64 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 20 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 381 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 71 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+CANDIDATE SG row 281	C5.8#1 A19 F1	ready_to_buy_service.ts:2397 -> 2413	if/then	head: !Number.isFinite(p.entry) || !Number.isFinite(p.stop)	required: head TRUE (the then-arm is taken and its exit runs)	clause: F1: not reached: ready_to_buy_service.ts:2397, the entry or stop test returns first	fork: PATH F1 [entry or stop not finite] · SHAPE-EXITS E1 (F1) [entry not finite · always; stop not finite · always; target nullish · entry or stop not finite; target not finite · entry or stop not finite; class falsy · entry or stop not finite]
+REFUSED row 398 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 11 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 344 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 100 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 46 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 216 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 442 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 270 invertHead guard 4: cut ready_to_buy_service.ts:2400 is also the cut of a sample row
+REFUSED row 356 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 50 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 180 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 47 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 227 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 495 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 241 invertHead guard 4: cut ready_to_buy_service.ts:2400 is also the cut of a sample row
+REFUSED row 287 invertHead guard 4: cut ready_to_buy_service.ts:2397 is also the cut of a listed candidate
+REFUSED row 535 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 451 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 219 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 348 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 521 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 82 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 207 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+CANDIDATE SG row 555	X1.2#1 A2 F5	scanner.ts:851 -> 862	if/then	head: atr <= 0	required: head TRUE (the then-arm is taken and its exit runs)	clause: F5: not reached: scanner.ts:851, atr not above 0 skips here; the missing-sector member skips at :859	fork: PATH F5 [ATR or sector absent, eval pass, last close unusable, a second input] · SHAPE-EXITS E5 (F5) [atr not positive · eval pass with unusable last close; sector missing · eval pass with unusable last close]
+REFUSED row 224 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 400 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 42 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 548 invertHead guard 4: cut active-execution-engine.ts:3330 is also the cut of a sample row
+REFUSED row 564 invertHead guard 4: cut scanner.ts:851 is also the cut of a listed candidate
+REFUSED row 12 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 43 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 351 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 441 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 361 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 212 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 167 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 370 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 188 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 607 invertHead guard 4: cut active-execution-engine.ts:6214 is also the cut of a sample row
+CANDIDATE SG row 319	C5.8#2 A3 F5	ready_to_buy_service.ts:2403 -> 2421	if/then	head: !p.assetClass	required: head TRUE (the then-arm is taken and its exit runs)	clause: F5: not reached: ready_to_buy_service.ts:2403, the class test returns first	fork: PATH F5 [no class stamp] · SHAPE-EXITS E5 (F5) [class falsy · entry, stop and target valid]
+REFUSED row 282 invertHead guard 4: cut ready_to_buy_service.ts:2400 is also the cut of a sample row
+REFUSED row 279 invertHead guard 4: cut ready_to_buy_service.ts:2400 is also the cut of a sample row
+REFUSED row 557 invertHead guard 4: cut scanner.ts:849 is also the cut of a sample row
+REFUSED row 383 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 155 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 533 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 405 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 426 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 452 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 373 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 158 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 31 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 485 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 256 invertHead guard 4: cut ready_to_buy_service.ts:2403 is also the cut of a listed candidate
+REFUSED row 350 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 142 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 48 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 459 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 436 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 403 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 390 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+CANDIDATE SG row 324	C7.9#1 A1 F4	active-execution-engine.ts:1206 -> 1213	if/then	head: !_tickAge.ok	required: head TRUE (the then-arm is taken and its exit runs)	clause: F4: not reached: active-execution-engine.ts:1206, the tick-age check returns first	fork: PATH F4 [verdict absent, xStock tick absent] · SHAPE-EXITS E4 (F4) [verdict undefined · xStock entry tick age refuses]
+REFUSED row 323 invertHead guard 4: cut active-execution-engine.ts:1178 is also the cut of a sample row
+REFUSED row 518 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 478 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 99 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 412 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 429 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 493 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 22 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 316 invertHead guard 4: cut ready_to_buy_service.ts:2403 is also the cut of a listed candidate
+REFUSED row 206 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 222 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 419 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 482 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 600 invertHead guard 4: cut active-execution-engine.ts:6214 is also the cut of a sample row
+REFUSED row 92 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 376 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 538 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 484 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 14 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 331 invertHead guard 4: cut active-execution-engine.ts:1206 is also the cut of a listed candidate
+REFUSED row 453 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 489 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 240 invertHead guard 4: cut ready_to_buy_service.ts:2397 is also the cut of a listed candidate
+REFUSED row 539 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 368 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+CANDIDATE SG row 572	X1.2#1 A11 F5	scanner.ts:924 -> 948	if/then	head: !Number.isFinite(price) || price <= 0	required: head TRUE (the then-arm is taken and its exit runs)	clause: F5: not reached: scanner.ts:924, the unusable last close returns first	fork: PATH F5 [ATR or sector absent, eval pass, last close unusable, a second input] · SHAPE-EXITS E5 (F5) [atr not positive · eval pass with unusable last close; sector missing · eval pass with unusable last close]
+REFUSED row 457 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 136 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 562 invertHead guard 4: cut scanner.ts:849 is also the cut of a sample row
+REFUSED row 232 invertHead guard 4: cut signal-orchestrator.ts:838 is also the cut of a sample row
+REFUSED row 611 invertHead guard 4: cut active-execution-engine.ts:6214 is also the cut of a sample row
+REFUSED row 276 invertHead guard 4: cut ready_to_buy_service.ts:2400 is also the cut of a sample row
+REFUSED row 306 invertHead guard 4: cut ready_to_buy_service.ts:2400 is also the cut of a sample row
+REFUSED row 354 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 275 invertHead guard 4: cut ready_to_buy_service.ts:2397 is also the cut of a listed candidate
+REFUSED row 218 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 131 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 56 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 298 invertHead guard 4: cut ready_to_buy_service.ts:2403 is also the cut of a listed candidate
+REFUSED row 87 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 352 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 358 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 511 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 151 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 111 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 513 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 118 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 175 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 303 invertHead guard 4: cut ready_to_buy_service.ts:2400 is also the cut of a sample row
+REFUSED row 490 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 471 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 54 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 30 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 530 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 520 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 187 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 406 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 171 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 248 invertHead guard 4: cut ready_to_buy_service.ts:2397 is also the cut of a listed candidate
+REFUSED row 609 invertHead guard 4: cut active-execution-engine.ts:6214 is also the cut of a sample row
+REFUSED row 39 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 597 invertHead guard 4: cut active-execution-engine.ts:6214 is also the cut of a sample row
+REFUSED row 230 invertHead guard 4: cut signal-orchestrator.ts:838 is also the cut of a sample row
+REFUSED row 392 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 284 invertHead guard 4: cut ready_to_buy_service.ts:2397 is also the cut of a listed candidate
+REFUSED row 454 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 396 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 114 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 124 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 420 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 424 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 610 invertHead guard 4: cut active-execution-engine.ts:6214 is also the cut of a sample row
+REFUSED row 271 invertHead guard 4: cut ready_to_buy_service.ts:2403 is also the cut of a listed candidate
+REFUSED row 407 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 531 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 122 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 250 invertHead guard 4: cut ready_to_buy_service.ts:2403 is also the cut of a listed candidate
+REFUSED row 236 invertHead guard 4: cut ready_to_buy_service.ts:2397 is also the cut of a listed candidate
+REFUSED row 210 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 55 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 366 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 514 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 215 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 88 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 223 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 379 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 480 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 393 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 516 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 163 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 159 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 245 invertHead guard 4: cut ready_to_buy_service.ts:2397 is also the cut of a listed candidate
+REFUSED row 362 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+CANDIDATE SG row 594	X4.2#1 A8 F4	rtb-retirement-ask.ts:63 -> 69	if/then	head: !(tick.raw.askQty !== null && tick.raw.askQty > 0)	required: head TRUE (the then-arm is taken and its exit runs)	clause: F4: not reached: rtb-retirement-ask.ts:63, the ask-quantity refusal returns first	fork: PATH F4 [two-sided, ask quantity absent] · SHAPE-EXITS E4 (F4) [ask quantity unusable · sides usable]
+REFUSED row 475 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 494 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 601 invertHead guard 4: cut active-execution-engine.ts:6214 is also the cut of a sample row
+REFUSED row 314 invertHead guard 4: cut ready_to_buy_service.ts:2397 is also the cut of a listed candidate
+REFUSED row 440 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 164 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 515 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 58 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 417 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 576 invertHead guard 4: cut active-dispatch.ts:279 is also the cut of a sample row
+REFUSED row 84 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 285 invertHead guard 4: cut ready_to_buy_service.ts:2400 is also the cut of a sample row
+REFUSED row 586 invertHead guard 4: cut rtb-retirement-ask.ts:59 is also the cut of a sample row
+REFUSED row 16 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 579 invertHead guard 4: cut active-dispatch.ts:279 is also the cut of a sample row
+REFUSED row 359 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 38 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 261 invertHead guard 4: cut ready_to_buy_service.ts:2400 is also the cut of a sample row
+REFUSED row 570 invertHead guard 4: cut scanner.ts:851 is also the cut of a listed candidate
+REFUSED row 524 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 135 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 28 invertHead guard 4: cut signal-orchestrator.ts:706 is also the cut of a sample row
+REFUSED row 439 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 568 invertHead guard 4: cut scanner.ts:849 is also the cut of a sample row
+REFUSED row 349 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 263 invertHead guard 4: cut ready_to_buy_service.ts:2397 is also the cut of a listed candidate
+REFUSED row 395 invertHead guard 4: cut active-execution-engine.ts:8055 is also the cut of a sample row
+REFUSED row 309 invertHead guard 4: cut ready_to_buy_service.ts:2400 is also the cut of a sample row
+REFUSED row 289 invertHead guard 4: cut ready_to_buy_service.ts:2403 is also the cut of a listed candidate
+CANDIDATE SG row 587	X4.2#1 A6 F2	rtb-retirement-ask.ts:60 -> 63	if/then	head: tick.observed === false	required: head TRUE (the then-arm is taken and its exit runs)	clause: F2: not reached: rtb-retirement-ask.ts:60, the cold mark returns first	fork: PATH F2 [tick present but replay-only, ask missing] · SHAPE-EXITS E2 (F2) [replay only tick · raw frame present]
+STRATUM G: walked 195 · refused 187 · listed 8
+REFUSED row 777 invertHead guard 4: cut active-execution-engine.ts:3597 is also the cut of a sample row
+REFUSED row 677 invertHead guard 4: cut ready_to_buy_service.ts:1907 is also the cut of a sample row
+CANDIDATE SH row 686	C7.9#2 A8 F24	active-execution-engine.ts:8179 -> 8180	if/then	head: _sizeKnown && _venueQty === null	required: head FALSE (the then-arm holding the read is not taken)	clause: F24: not reached: active-execution-engine.ts:8179, the venue size is accepted	fork: PATH F24 [verdict absent, gate passes: open succeeds] · SHAPE-EXITS E24 (F24) [verdict undefined · gate passes, later checks pass and the open succeeds]
+CANDIDATE SH row 697	C7.9#2 A22 F24	active-execution-engine.ts:8292 -> 8298	if/then	head: !_consumption.fresh	required: head FALSE (the then-arm holding the read is not taken)	clause: F24: not reached: active-execution-engine.ts:8292, the consumption snapshot is fresh	fork: PATH F24 [verdict absent, gate passes: open succeeds] · SHAPE-EXITS E24 (F24) [verdict undefined · gate passes, later checks pass and the open succeeds]
+CANDIDATE SH row 725	C7.9#2 A78 F24	active-execution-engine.ts:8932 -> 8940	if/then	head: !_posCreated	required: head FALSE (the then-arm holding the read is not taken)	clause: F24: not reached: active-execution-engine.ts:8932, the position is created	fork: PATH F24 [verdict absent, gate passes: open succeeds] · SHAPE-EXITS E24 (F24) [verdict undefined · gate passes, later checks pass and the open succeeds]
+CANDIDATE SH row 688	C7.9#2 A10 F24	active-execution-engine.ts:8203 -> 8204	if/then	head: _venueCheck.outcome === 'rejected'	required: head FALSE (the then-arm holding the read is not taken)	clause: F24: not reached: active-execution-engine.ts:8203, the venue does not reject	fork: PATH F24 [verdict absent, gate passes: open succeeds] · SHAPE-EXITS E24 (F24) [verdict undefined · gate passes, later checks pass and the open succeeds]
+REFUSED row 691 invertHead guard 1: no boolean head (catch: catch (settingsErr))
+REFUSED row 754 invertHead guard 4: cut eval-cycle.ts:783 is also the cut of a sample row
+REFUSED row 690 invertHead guard 1: no boolean head (catch: catch (settingsErr))
+REFUSED row 734 invertHead guard 4: cut active-execution-engine.ts:4752 is also the cut of a sample row
+CANDIDATE SH row 755	X3.4#1 A2 F5	active-dispatch.ts:238 -> 239	if/then	head: !(input.strategyKey in STRATEGY_DISPLAY_NAMES)	required: head FALSE (the then-arm holding the read is not taken)	clause: F5: not reached: active-dispatch.ts:238, the strategy is known so the throw branch is not taken	fork: PATH F5 [confidence null; dispatch runs] · SHAPE-EXITS E5 (F5) [confidence null · dispatch runs]
+CANDIDATE SH row 684	C7.9#2 A1 F24	active-execution-engine.ts:8081 -> 8082	if/then	head: !_live.live	required: head FALSE (the then-arm holding the read is not taken)	clause: F24: not reached: active-execution-engine.ts:8081, the liveness check passes	fork: PATH F24 [verdict absent, gate passes: open succeeds] · SHAPE-EXITS E24 (F24) [verdict undefined · gate passes, later checks pass and the open succeeds]
+CANDIDATE SH row 782	X4.8#1 A1 F4	active-execution-engine.ts:3676 -> 3779	if/then	head: _r.state === 'hollow'	required: head FALSE (the then-arm holding the read is not taken)	clause: F4: not reached: :3676, a book that is not hollow takes the else at :3810	fork: PATH F4 [comparator absent or unvalidated] · SHAPE-EXITS E4 (F4) [comparator absent · book not hollow; comparator unvalidated · book not hollow]
+REFUSED row 760 invertHead guard 1: no boolean head (catch: catch (e))
+CANDIDATE SH row 722	C7.9#2 A64 F24	active-execution-engine.ts:8676 -> 8678	if/then	head: !settlePaperEntry	required: head FALSE (the then-arm holding the read is not taken)	clause: F24: not reached: active-execution-engine.ts:8676, the paper entry can settle	fork: PATH F24 [verdict absent, gate passes: open succeeds] · SHAPE-EXITS E24 (F24) [verdict undefined · gate passes, later checks pass and the open succeeds]
+STRATUM H: walked 15 · refused 7 · listed 8

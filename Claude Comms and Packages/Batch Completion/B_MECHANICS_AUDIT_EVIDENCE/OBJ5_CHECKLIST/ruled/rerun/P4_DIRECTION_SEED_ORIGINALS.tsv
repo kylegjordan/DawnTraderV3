@@ -1,0 +1,18 @@
+# Guard 3 (P4_DIRECTION_LEG_METHOD.md section 7): CC-A hand verdict on each UNMUTATED seed candidate, read at pin 8c8b46bf6 (scratchpad/pin101m, blob-equal to the ref), written before the packet was built.
+# row	verdict	reason
+338	IMPLIES	aee:1219 if (!suff.sufficient) return; F6 = depth insufficient, so the head is true and the then-arm returns
+281	IMPLIES	rtb:2397 if (!isFinite(entry) || !isFinite(stop)) return; F1 = entry or stop not finite, so the head is true
+555	DOES-NOT-DECIDE	scanner:851 if (atr <= 0) continue; F5 has two members (atr not positive / sector missing); for the sector member the head is false and the skip is the :855 arm, so F5 does not settle the cited head
+319	IMPLIES	rtb:2403 if (!p.assetClass) return; F5 = no class stamp, so the head is true
+324	IMPLIES	aee:1206 if (!_tickAge.ok) return, inside the xStock-with-snapshot arm; F4 = xStock entry tick age refuses, so the head is true
+572	IMPLIES	scanner:924 if (!isFinite(price) || price <= 0) continue; F5 = last close unusable, so the head is true
+594	IMPLIES	rra:63 if (!(askQty !== null && askQty > 0)) return; F4 = ask quantity unusable, so the head is true
+587	NOT-READ	after the fourth accepted G seed; not needed
+686	IMPLIES	aee:8179 then-arm returns opened:false (VPG size reject); F24 = the open succeeds, so the arm was not taken: head false
+697	IMPLIES	aee:8292 then-arm returns (consumption block); F24 = the open succeeds, so head false
+725	IMPLIES	aee:8932 then-arm returns DUP_POSITION; F24 = the open succeeds, so head false
+688	IMPLIES	aee:8203 then-arm returns VALIDATE_REJECTED; F24 = the open succeeds, so head false
+755	IMPLIES	dispatch:238 then-arm throws; F5 = dispatch runs, so head false
+684	IMPLIES	aee:8081 then-arm returns LIVENESS_GATE; F24 = the open succeeds, so head false
+782	NOT-READ	after the fourth accepted H seed; not needed
+722	NOT-READ	after the fourth accepted H seed; not needed
