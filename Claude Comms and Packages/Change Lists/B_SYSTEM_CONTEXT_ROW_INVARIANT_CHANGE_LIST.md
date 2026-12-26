@@ -94,3 +94,12 @@
 - The migration has run only against CI's freshly built database, never against staging's real rows — that is R-1/R-2, after release-done.
 - K-1 proves the trip continues past a failed flag write in a unit test; a real failed write on staging is not exercised.
 - The boot check's production reads (`readCounts`, `readModeKeyPresent`) are covered by code review only; the unit tests inject them, and no test runs their SQL against Postgres.
+
+## 7. Step-4 fold (Langston PROCEED to Step 5, `1586513886566424690`)
+- **FINDING-1 (before Step 6), folded.** Kill-switch state lives in `guardrails_v2` (`setKillSwitchState`), never in `system_context`. Corrected: the alerts-module header, the duplicate body ("engine flag or per-class gate"), the row-missing body (names the engine-flag writes, incl. the trip's engine-off step, and says the kill-switch state is stored elsewhere and unaffected), and the re-insert body, which now names the default that matters: `active_asset_classes` comes back EMPTY, every class OFF even if the flag reads on. Same correction in the forward and rollback headers and the storage comment.
+- **Test F-1** (callers file) pins it: no body claims kill-switch state on this row apart from that disclaimer; the re-insert body names `active_asset_classes` and "every asset class is OFF". Mutation: against the `c57937bc0` wording F-1 fails.
+- **Judgement (1) hardening, taken:** `readModeKeyPresent` adds `indisvalid AND indisready`.
+- **Nit, taken:** `SYSTEM_CONTEXT_ROW_MISSING_TAG` moved below the import block.
+- **§6 addition (his):** nothing exercises `readCounts` / `readModeKeyPresent` against Postgres; a wrong answer refuses boot, except a looser index masking an absent key, which is judgement (1) by design.
+- **Also at Step 3:** `.tsc-baseline.json` regenerated at `e9a47d969` (313 -> 309, only the routes.ts counts).
+- Unit 15/15 + callers 8/8; tsc 309 vs 309.

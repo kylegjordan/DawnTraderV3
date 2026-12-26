@@ -129,3 +129,27 @@ describe('B-SYSTEM-CONTEXT-ROW-INVARIANT — setAssetClassActive kept (P-6)', ()
     expect(m.broadcast).toHaveLength(1);
   });
 });
+
+describe('B-SYSTEM-CONTEXT-ROW-INVARIANT — alert wording (Langston Step-4 FINDING-1)', () => {
+  // The kill-switch state lives in guardrails_v2 (setKillSwitchState), never in system_context. No body may send the
+  // operator to a kill-switch field on this row; the re-insert body must name the default that matters.
+  it('F-1 no body claims kill-switch state on system_context; the re-insert body names the empty per-class gate', async () => {
+    const a: any = await vi.importActual('../../services/system-context-alerts.js');
+    await a.raiseSystemContextDuplicateRowsAlert({ paper: 2 }, 'test');
+    await a.raiseSystemContextModeKeyAbsentAlert('test');
+    await a.raiseSystemContextRowMissingAlert('live', 'test');
+    await a.raiseSystemContextRowReinsertedAlert('paper', ['tradingMode', 'isEngineActive']);
+    expect(m.addAlert).toHaveLength(4);
+    for (const al of m.addAlert) {
+      // The one permitted mention is the disclaimer that the kill-switch state lives elsewhere.
+      const claims = String(al.body).replace(/the kill-switch state itself is stored elsewhere/g, '');
+      expect(claims).not.toMatch(/kill-switch (state|fields)/i);
+      expect(al.severity).toBe('critical');
+    }
+    const re = m.addAlert.find((x) => x.dedupe_key === 'system-context-row-reinserted:paper');
+    expect(re.body).toMatch(/active_asset_classes/);
+    expect(re.body).toMatch(/every asset class is OFF/);
+    const miss = m.addAlert.find((x) => x.dedupe_key === 'system-context-row-missing:live');
+    expect(miss.body).toMatch(/kill-switch state itself is stored elsewhere/);
+  });
+});

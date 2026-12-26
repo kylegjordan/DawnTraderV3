@@ -94,6 +94,9 @@ export async function productionSystemContextRowsDeps(): Promise<SystemContextRo
       return ((res?.rows ?? res) as any[]).map((r) => ({ mode: String(r.mode), count: Number(r.count) }));
     },
     readModeKeyPresent: async () => {
+      // Any unique, non-primary, single-column, non-partial index on trading_mode answers "can a second row exist?" —
+      // deliberately looser than the migration's name pin (Langston Step-4 judgement 1). indisvalid + indisready so an
+      // index left half-built by a failed concurrent build does not read as present (his optional hardening).
       const res: any = await db.execute(sql`
         SELECT EXISTS (
           SELECT 1
@@ -102,6 +105,7 @@ export async function productionSystemContextRowsDeps(): Promise<SystemContextRo
            WHERE i.indrelid = 'public.system_context'::regclass
              AND i.indisunique AND NOT i.indisprimary
              AND i.indnatts = 1 AND i.indpred IS NULL
+             AND i.indisvalid AND i.indisready
              AND a.attname = 'trading_mode'
         ) AS present`);
       const row = ((res?.rows ?? res) as any[])[0];

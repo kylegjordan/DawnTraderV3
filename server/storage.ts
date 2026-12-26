@@ -186,14 +186,14 @@ import { db } from "./db";
 import { PaperEntryDrainIncomplete, paperEntryPublication } from './services/paper-entry-publication.js';
 import type { PaperMakerRefusalEvidence } from './core/trading/paper-maker-refusal-evidence.js';
 import { eq, desc, asc, and, or, gte, gt, lte, inArray, sql, isNotNull, isNull, getTableColumns } from "drizzle-orm";
-
-/** B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166): the error tag `updateSystemContext` throws when no row exists for the mode. */
-export const SYSTEM_CONTEXT_ROW_MISSING_TAG = '[SystemContextRowMissing]';
 import type { SQL } from "drizzle-orm";
 import { NON_OUTCOME_CLOSE_REASONS, BOOKED_CLOSE_REASONS } from "./services/trade-close-reason";
 import type { TradeCloseReason } from "./services/trade-close-reason";
 import { withModeExclusive } from "./services/execution/position-close-latch";
 import { getCalibrationEpoch } from "./core/metrics/calibration-epoch.js";
+
+/** B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166): the error tag `updateSystemContext` throws when no row exists for the mode. */
+export const SYSTEM_CONTEXT_ROW_MISSING_TAG = '[SystemContextRowMissing]';
 /** A closed_trades write payload whose `closeReason`, when present, is a TradeCloseReason (B-CLOSE-WRITER-COSTS P-15). */
 type ClosedTradeWrite<T> = Omit<T, 'closeReason'> & { closeReason?: TradeCloseReason | null };
 /**
@@ -4993,7 +4993,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   /** B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, P-3): an UPDATE that matches no row used to return `undefined` under a
-   *  `Promise<SystemContext>` type, so a start, stop or kill-switch write to a missing row vanished silently. It now
+   *  `Promise<SystemContext>` type, so an engine start, stop or kill-switch engine-off write to a missing row vanished silently. It now
    *  THROWS, tagged `[SystemContextRowMissing]`, a plain Error so the boot-retry classifier never mistakes it for a
    *  database outage. */
   async updateSystemContext(mode: 'live' | 'paper', updates: Partial<SystemContext>): Promise<SystemContext> {

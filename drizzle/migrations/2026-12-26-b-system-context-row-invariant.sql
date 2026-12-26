@@ -3,7 +3,7 @@
 -- Scope:     Claude Comms and Packages/Scope Files/B_SYSTEM_CONTEXT_ROW_INVARIANT_SCOPE.md
 -- Pre-audit: Claude Comms and Packages/Scope Files/B_SYSTEM_CONTEXT_ROW_INVARIANT_PRE_AUDIT.md (§2 F-3, §6 P-1, §9.1)
 --
--- WHAT: system_context holds each mode's engine on/off flag and kill-switch fields; every reader takes "the" row for a
+-- WHAT: system_context holds each mode's engine on/off flag and per-class gate; every reader takes "the" row for a
 -- mode. Nothing has ever made it unique per mode: the 2025-10-23 global-engine refactor (37fe6a39e) deleted the old
 -- per-user unique key and wrote none per mode, while the same day's directive seeded with ON CONFLICT (mode). This
 -- migration (1) REFUSES if any mode already has more than one row — it never chooses which row survives; (2) seeds a

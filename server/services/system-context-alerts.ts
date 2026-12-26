@@ -1,8 +1,9 @@
 /**
  * B-SYSTEM-CONTEXT-ROW-INVARIANT (row 2a0j, #1166) — the alerts the system_context row invariant raises.
  *
- * `system_context` holds exactly one row per trading mode (paper, live): the engine on/off flag, the kill-switch
- * fields and the per-class gate all live there, and every reader takes "the" row for a mode. The database enforces
+ * `system_context` holds exactly one row per trading mode (paper, live): the engine on/off flag, the per-class gate
+ * (`active_asset_classes`) and the mode-change record live there, and every reader takes "the" row for a mode. The
+ * kill-switch state does NOT live there — `setKillSwitchState` writes `guardrails_v2` (Langston Step-4 FINDING-1). The database enforces
  * the uniqueness (constraint `system_context_trading_mode_key`); the boot check in `server/startup/invariants.ts`
  * verifies it; `trading-state-sync.initialize` re-checks presence. These helpers are the one home for the three
  * alert keys so the boot check and `initialize` dedupe against each other instead of minting two rows for one fault.
@@ -18,7 +19,8 @@ export const SYSTEM_CONTEXT_DUPLICATE_ROWS_KEY = 'system-context-duplicate-rows'
 /** No unique key on trading_mode: the guarantee is gone and `ON CONFLICT (trading_mode)` would error. Boot refuses.
  *  A separate key and title from duplicates (Langston Step-2 C-2) so triage reads the right fault. */
 export const SYSTEM_CONTEXT_MODE_KEY_ABSENT_KEY = 'system-context-mode-key-absent';
-/** A mode's row is missing: that mode's starts, stops and kill-switch writes now throw. Alert, never refuse boot. */
+/** A mode's row is missing: that mode's engine-flag writes (start, stop, and the kill-switch trip's engine-off step) now
+ *  throw. Alert, never refuse boot. */
 export const systemContextRowMissingKey = (mode: SystemContextMode): string => `system-context-row-missing:${mode}`;
 
 async function raise(dedupeKey: string, title: string, body: string, metadata: Record<string, unknown>): Promise<void> {
@@ -36,7 +38,7 @@ export function raiseSystemContextDuplicateRowsAlert(counts: Record<string, numb
     SYSTEM_CONTEXT_DUPLICATE_ROWS_KEY,
     'More than one engine on/off record for a trading mode — the app refused to start',
     `system_context has more than one row for a mode (${list}). Every reader takes "the" row for its mode, so with two rows ` +
-      'each reader can see a different engine flag or kill-switch state. The app refuses to start rather than guess which row is ' +
+      'each reader can see a different engine flag or per-class gate. The app refuses to start rather than guess which row is ' +
       'authoritative. A human must decide which row to keep, remove the other, then restart and resolve this alert.',
     { counts, source },
   );
@@ -59,7 +61,9 @@ export function raiseSystemContextRowMissingAlert(mode: SystemContextMode, sourc
     systemContextRowMissingKey(mode),
     `Engine on/off record for ${mode} mode is missing`,
     `system_context has no row for ${mode} mode. ${mode === 'paper' ? 'Paper' : 'Live'}-mode trading stays refused (no row means ` +
-      'no engine flag), and every engine start, stop and kill-switch write for that mode now fails loudly instead of being lost. ' +
+      'no engine flag), and every write of that mode\'s engine on/off flag — engine start, engine stop, and the engine-off step ' +
+      'of a kill-switch trip — now fails loudly instead of being lost (the kill-switch state itself is stored elsewhere and is ' +
+      'unaffected). ' +
       'The app keeps running for everything else. Nothing re-creates the row automatically: find why it is gone, restore it ' +
       `(engine off), then resolve this alert. Raised by: ${source}.`,
     { mode, source },
@@ -77,8 +81,9 @@ export function raiseSystemContextRowReinsertedAlert(mode: SystemContextMode, wr
     `Engine on/off record for ${mode} mode was missing and has been re-created`,
     `The system_context row for ${mode} mode did not exist when a mode change or emergency stop wrote it, so it was inserted ` +
       `fresh: every column other than the ones it wrote (${writtenFields.join(', ')}) took its default. With the unique key in place a row ` +
-      "can only go missing by a manual delete. Find who removed it, confirm the re-created row's engine flag and kill-switch " +
-      'fields are what they should be, then resolve.',
+      'can only go missing by a manual delete. Check the re-created row now: its per-class gate (active_asset_classes) comes ' +
+      'back EMPTY, which means every asset class is OFF for this mode even if its engine flag reads on. Set the per-class ' +
+      'gate and the engine flag to what they should be, find who removed the row, then resolve.',
     { mode, writtenFields },
   );
 }

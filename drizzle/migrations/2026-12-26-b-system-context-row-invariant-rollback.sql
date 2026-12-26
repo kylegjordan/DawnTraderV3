@@ -10,7 +10,7 @@
 --
 -- WHAT IT UNDOES: drops system_context_trading_mode_key and re-creates the plain system_context_trading_mode_idx.
 -- WHAT IT LEAVES: any paper or live row the forward file seeded. Removing a mode's row is never safe — every engine
--- start, stop and kill-switch write for that mode depends on it — so the seed is not reversed.
+-- start, stop and kill-switch engine-off write for that mode depends on it — so the seed is not reversed.
 -- ═════════════════════════════════════════════════════════════════════════════
 
 BEGIN;
