@@ -1598,3 +1598,7 @@
 | 2026-12-24T17:43Z | plan | Row 124c Step 3: objective 9 code starts as wait-fill behind the freeze investigation; no release until Kyle answers on the outside-data design | Langston 1585711384375726231; slot check 20261224T173931Z_CC-C | - |
 | 2026-12-26T09:17Z | decision | KD-272 restart the crew after the Dec 24 usage stop | KD-272 | - |
 | 2026-12-26T09:32Z | decision | KD-273 first staging release approved for Dec 27 09:00-10:00Z, conditional | KD-273 | - |
+| 2026-12-26T10:45Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | row 100 Step 1 scope starts as wait-fill for NEW | 1-system-manual/pm/archive/plan/2026-12.md (97e154eba) |
+| 2026-12-26T10:45Z | plan | Row 100 Step 1 scope only, offline wait-fill for NEW until the release; return: row 107 Step 9 on the release-done post | KD-215; slot check 20261226T104325Z_CC-B | - |
+| 2026-12-26T11:05Z | plan | #441 xStock freshness umbrella: home recorded as MASTER_PLAN section 3 (was wrongly row 158); rows 33 and 87 records corrected to closed | NEW 1586338864962998335; Langston 1532542898351116309, 1562125749543116811 | - |
+| 2026-12-26T11:06Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Interrupted and open batches | #441 line cited sprint row 158, which is B-SEC-HARDEN; taken from HEAD just after the edit | 1-system-manual/pm/archive/plan/2026-12.md (69f5667d9) |
