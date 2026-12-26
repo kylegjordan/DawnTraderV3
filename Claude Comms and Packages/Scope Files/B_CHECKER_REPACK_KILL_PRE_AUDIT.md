@@ -1,7 +1,9 @@
 # B-CHECKER-REPACK-KILL — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 change-class: non_architecture (as declared in the scope, `45abe5861`)
-Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r6 (12-26) — his three r5 items folded (P7 carries the acknowledged-row mutes; A7's release-hour projection refuted; P6(b)'s pass bar named before the arm). r5: Langston's rulings on r4 folded: P4 FOLDS here with four conditions; P6 takes option (b) with five;
+Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r7 (12-26) — Langston's r6 CHANGES-NEEDED folded: P7's acknowledged-row sentence withdrawn (wrong on both legs); P4 gains
+a coverage gap and P4b (the 24 open checker conditions carry no column key); A2/A7 bodies corrected; P6(b)'s bar sources the summary exclusion.
+r6: his three r5 items folded (P7 carries the acknowledged-row mutes; A7's release-hour projection refuted; P6(b)'s pass bar named before the arm). r5: Langston's rulings on r4 folded: P4 FOLDS here with four conditions; P6 takes option (b) with five;
 P1 and P5 amended. The DEPLOY_WINDOWS row is still owed (below), so the PROCEED cannot land until it does (his agreement, not a send-back).** `#1278`'s HOME now points at this row (item 3).
 
 **DEPLOY_WINDOWS row: OWED.** PM froze new `open` rows from 20:00Z Dec 24 until the release-done post (1585641629174202401).
@@ -44,8 +46,9 @@ Population: every `governance-checker.service` start in the retained journal, De
   Dec 7 21:28:58, Dec 21 11:36:50, and 15 consecutive starts on Dec 23 from 16:39:13 to 23:39:27.
 - The 15 held files (14 `tmp_pack_*` + `tmp_idx_4thvYR`) have mtimes 16:39:26 to 23:09:42Z Dec 23, each about 13 s after a tick
   start; sizes 0.26 MB to 553.5 MB. Their total is the clone's `size-garbage`, 4,353,442 KiB (13:06Z read).
-- The 23:39 tick's cleanup **finished**: a 553,989,325 B pack appeared at 23:39:44Z. Packs then went 1 → 20 by 13:06Z Dec 24,
-  about 1.46 an hour.
+- The 23:39 tick's cleanup **finished**: a 553,989,325 B pack appeared at 23:39:44Z. Packs then went 1 → 20 by 13:06Z Dec 24.
+  **r7:** that is a busy-day count, not a rate — packs follow pushes (Langston's 12:34Z read: Dec 24 27 packs, every tick; Dec 25 0;
+  Dec 26 3 by 11:42Z). No per-hour figure is used anywhere below.
 - The clone sets neither `gc.autoPackLimit` nor `gc.auto`; git 2.43.0 defaults are 50 and 6700.
 
 ### A3. Which git command starts the cleanup — three per tick, not two
@@ -131,9 +134,9 @@ recursive pass found it.
 - Before Dec 23 the journal shows three single kills (Dec 4, 7, 21; A2), each followed by a tick whose cleanup finished. On Dec 23
   every tick from 16:39 to 23:09Z started a cleanup and lost it (15 in a row), and the 23:39Z one finished.
 - Read: the cleanup starts when git's own count crosses its line (`gc.autoPackLimit` 50 packs, or 6,700 loose objects; A2), and
-  once over the line **every** tick starts one until one finishes. At the measured refill rate (1 → 20 packs in 13.5 h, ~1.46 an
-  hour, A2) a clone that last finished a cleanup ~Dec 21 11:37Z would reach 50 packs about 34 h later — Dec 22 late to Dec 23,
-  which fits the burst. ⚠️ **Which line it crossed, and when, is not in any log I can read; this is inference from the rate.**
+  once over the line **every** tick starts one until one finishes. **r7: the onset date is NOT derived** — the earlier "~34 h later" came
+  from projecting a busy-day count as a clock rate, which is as unsupported backward as it was forward (§0). Which line it crossed, and
+  when, is not in any log I can read. Not load-bearing on P1/P2, which act on the mechanism, not the date.
 - **The same arithmetic is why the release window is at risk:** from 1 pack at 23:39Z Dec 23, 50 packs falls around 09:40Z Dec 25
   — inside the 09:00–10:00Z release hour. That is what the pause plan (`e0b551d86`) covers. **r6: REFUTED (see §0) — the rate is a push
   rate; Christmas had no pushes, so no clock projection of the pack count holds. The pause plan stays as cover for any release hour.**
@@ -228,10 +231,22 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   in the Dec 23 16:39–23:39Z kill window. **Re-run at Step 4** (the store is mutable). **(2)** `:1066-1067` (fetch-fail escalation: resolve
   the info row, re-add at warning under the same key) is the one site where P4 changes behaviour: if the resolve does not land, the add
   returns the old row and the escalation is lost while `state.fetchFailSev` says warning (the sink at `:640-647` only warns). **Needs an
-  exercised fence**, not inspection. **(3)** The three acknowledged rows (`gov-staleopen:B-BOOK-TRUNCATE-HOTFIX`, `:B-TOKEN-ECONOMY`,
-  `:B-VTS-REPLAY-GAPS`) become mutes that survive a state-file loss — consistent with `liveAlertIds` (`:656-668`) counting acknowledged
-  as live; goes into P7's SIM entry. **(4)** Queue-side idempotency **instead of** copying `:998`'s mid-tick save to the eight: the queue
-  fix also adopts an already-orphaned row, which a mid-tick save cannot.
+  exercised fence**, not inspection. **(3)** ~~the three acknowledged rows become mutes that survive a state-file loss~~ — **WITHDRAWN r7 (Langston, re-derived at
+  `312f884d6`):** the guard compares the column only (`system-alerts.ts:531-533`) and all 24 open checker rows have it null, so it cannot
+  see them; `liveAlertIds` (`:656-668`) reconciles by alert id and never adopts a missing live alert (A4). After P4 a state-file loss
+  re-adds and mints a NEW column-keyed row beside an acknowledged one — the ack stops muting. See P4's coverage gap and P4b. **(4)** Queue-side idempotency **instead of** copying `:998`'s mid-tick save to the eight: the queue
+  fix also adopts an already-orphaned row **that carries a column key**, which a mid-tick save cannot (r7: narrowed — today no open checker
+  row does).
+  **r7 — COVERAGE GAP (Langston r6 item 1(c)):** P4 covers only conditions whose first post-P4 add mints a column key. **The orphan-duplicate
+  failure stays unfixed for every one of the 24 checker conditions open today** (21 active + 3 acknowledged, column null 24/24 at 12:30Z;
+  positive control 26 column-keyed `gov-` rows, all resolved).
+- **P4b ← P4 coverage gap. A one-time column backfill of the 21 ACTIVE open checker rows**, setting each row's column to the key already in
+  its metadata, run once at install, re-running P4(1)'s collision check first (0 shared keys required). **The 3 ACKNOWLEDGED rows are excluded**
+  and go to their batch owners for disposition before install (`B-BOOK-TRUNCATE-HOTFIX` Langston; `B-TOKEN-ECONOMY` and `B-VTS-REPLAY-GAPS`
+  per their owners at the ref) — an infra batch does not turn an ack into a durable mute. Any acked row still open at install stays
+  uncovered, stated, and a state-file loss mints a fresh active row beside it, which is visible. **UNAUDITED: the write path** — how the
+  store takes a column update on an existing row (an append merged by id, or a CLI) is read before Step 3 as A11; if no reviewed write
+  path exists, P4b falls back to the stated alternative: the 24 live conditions are declared uncovered in P7 and the completion report.
 - **P5 ← A5.** Fold the database-map job into this batch: its runner gets the same variables on its fetch, and it takes the
   checker's lock with `flock -n` (skip on a tick, as the gc does). **r5 (Langston): NOT `-n` — a bounded wait `flock -w` (the gc is
   9–10 s): a skipped tick retries in 30 min, a skipped weekly map loses the week.** The P5 order to PM also carries the database-map
@@ -263,12 +278,13 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   P6's headroom before close. **(5)** take the app's resident size twice at the arm-D read, so one sample is not read as a level when it may
   be a ramp. `MemoryMax=1536M` is 1.63× the corrected 940 MiB peak and stands.
   **r6 — THE PASS BAR, NAMED BEFORE THE ARM RUNS (pre-registered):** from the 2,210 MiB available sample, ≥ 1 GiB worst case with a
-  healthy follow-up needs a one-thread peak **≤ 674 MiB** (2,210 − 512 − 1,024), a 28% cut on 940. A peak above 674 MiB **fails (b) on its
+  healthy follow-up needs a one-thread peak **≤ 674 MiB** (2,210 − 512 − 1,024), a 28% cut on 940. **r7: the summary's 384 MiB is
+  excluded by measurement, not by omission** — it runs at :12 against the gc's :40 and its last run was 12:12:00→12:12:00Z, sub-second
+  (Langston's read, 2026-12-26); counting it would make the denominator 290 MiB and fail (b) by construction. A peak above 674 MiB **fails (b) on its
   own test and the plan comes back** — it is not re-read as close enough. `MemAvailable` is read twice beside the app's resident size at
   the arm, since available memory is the denominator; if it has moved, the bar is re-derived from the new reading **before** the peak is
   looked at.
 - **P7 ← A8.** System Impact Map: a "checker clone upkeep" entry beside the B-GOV block — the two units, the shared lock, what
-  each writes, the gc's memory and timer, and the alert that sees a failure. **r6 (P4 condition 3):** also the acknowledged-row semantics —
-  after P4 the three acknowledged checker rows (`gov-staleopen:B-BOOK-TRUNCATE-HOTFIX`, `:B-TOKEN-ECONOMY`, `:B-VTS-REPLAY-GAPS`) become
-  mutes that survive a state-file loss, because `liveAlertIds` (`poller.mjs:656-668`) counts acknowledged as live.
+  each writes, the gc's memory and timer, and the alert that sees a failure. **r7:** the r6 acknowledged-row sentence is withdrawn (P4(3));
+  instead P7 records that the guard keys on the column only, which open conditions P4/P4b cover, and any left uncovered.
 - **UNAUDITED:** the scope's objective-3 alert controls; the `dt-deploy` ssh-logout question (A5) — read, not folded.
