@@ -154,8 +154,15 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
     bar_syms = {s for _, s in univ}; snap_syms = set(counts['eligible_per_symbol'])
     overlap = len(bar_syms & snap_syms) / len(bar_syms) if bar_syms else 0.0
     if overlap < SYMBOL_OVERLAP_MIN:
-        raise SystemExit(f'REFUSED: only {overlap:.1%} of bar symbols have an eligible snapshot - check the symbol form '
-                         f'(bars e.g. {sorted(bar_syms)[:3]}, snapshots e.g. {sorted(snap_syms)[:3]})')
+        # Langston: name the likelier cause and carry the discriminator, since build() refuses before write().
+        # ~0% shared symbols reads as a spelling (form) mismatch; a partial share reads as a coverage shortfall.
+        no_el = sorted(bar_syms - snap_syms)
+        raw_shared = len(bar_syms & set(counts['snaps_per_symbol']))
+        cause = ('check the symbol form' if raw_shared == 0 else
+                 'a COVERAGE shortfall (symbols match; these coins have no valid in-window snapshot), not a symbol-form fault')
+        raise SystemExit(f'REFUSED: only {overlap:.1%} of bar symbols have an eligible snapshot - {cause}; '
+                         f'{len(no_el)} of {len(bar_syms)} bar symbols have none, e.g. {no_el[:5]} '
+                         f'(snapshots e.g. {sorted(snap_syms)[:3]})')
     scan_syms = counts['scan_symbols']   # the scans store is the third store; it must share the form too (condition 1)
     scan_overlap = len(bar_syms & scan_syms) / len(bar_syms) if bar_syms else 0.0
     if counts['scan_labelled'] and scan_overlap < SYMBOL_OVERLAP_MIN:
@@ -211,7 +218,8 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
         for sym, hs in pending:     # added only after the hour is written: an hour never informs its own fallback
             hs_hist.setdefault((sym, how), []).append(hs)
     n_used = c.pop('hs_n_used')
-    if counts['scan_labelled'] and c['coin_hours_in_universe'] and c['regime_unknown'] == c['coin_hours_in_universe']:
+    if counts['scan_rows'] and c['coin_hours_in_universe'] and c['regime_unknown'] == c['coin_hours_in_universe']:
+        # keyed on rows READ, not rows labelled: an export whose label column is empty on every row must refuse too
         raise SystemExit('REFUSED: scans were supplied but every in-universe coin-hour has regime unknown - check the scan '
                          'symbol form and timestamps; an all-unknown regime is not a result')
     def dist(v):
@@ -369,6 +377,17 @@ def selftest():
         old = [dict(x, captured_at=ts(iso(x['captured_at']) - dt.timedelta(seconds=SCAN_WINDOW_S))) for x in scans]
         refuses('scans supplied but every in-universe regime unknown refuses',
                 lambda: build([sp_], [bp_], [wcsv('oldscans.csv', old)], t_from, t_to), 'regime unknown')
+        refuses('scans supplied with the regime column empty on every row refuses (Langston 1(b))',
+                lambda: build([sp_], [bp_], [wcsv('nullscans.csv', [dict(x, regime_label='') for x in scans])], t_from, t_to),
+                'regime unknown')
+        # a coverage shortfall (right form, few quoted coins) is named as coverage and lists the unquoted coins
+        many = [dict(b_, symbol=f'Z{i}/USD') for i in range(3) for b_ in bars if b_['symbol'] == 'AAA/USD']
+        refuses('a coverage shortfall refuses as coverage, naming the coins with no eligible snapshot',
+                lambda: build([sp_], [bp_, wcsv('many.csv', many)], [cp_], t_from, t_to), 'COVERAGE shortfall')
+        try:
+            build([sp_], [bp_, wcsv('many.csv', many)], [cp_], t_from, t_to)
+        except SystemExit as e:
+            check('the coverage refusal carries the count and the names', '3 of 5' in str(e) and 'Z0/USD' in str(e), str(e)[:160])
         # condition 2: the same bar or scan restated with a different value refuses (never decided by file order)
         refuses('a bar in two files with a different close refuses',
                 lambda: build([sp_], [bp_, wcsv('dupbar.csv', [dict(bars[0], close=9999.0)])], [cp_], t_from, t_to), 'different close')
