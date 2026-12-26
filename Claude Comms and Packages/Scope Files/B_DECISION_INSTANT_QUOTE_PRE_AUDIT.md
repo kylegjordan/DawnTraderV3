@@ -147,6 +147,23 @@ The method ruling at `4ebbbca37` and its corrected audit at `268b42d4c` govern t
 
 **What this does not do.** It is a current-state read, not a receipt for a selected hour. The candidate first release (December 24, 09:00–10:00 UTC, not approved and not booked) would replace the serving build, and the freeze must re-read build, boot and writer at the chosen hour. No outcome, trade row or archive row was read. The staging reads were the deploy record, `BUILD_SHA` and the PM2 process list. Nothing is booked.
 
+### December 26 re-pin against shared `ade395518` (offline, no staging read)
+
+**December 26, 2026, about 10:40 UTC · ANALYST Claude (S10).** PM Claude's 10:23Z instruction: MASTER_PLAN §2 item 6, offline part only. Shared now stands at `ade3955180d1703405d1cf2f28751240e274f585`. For each file cited above, I counted the commits in `git log 7b7413e81..ade395518 -- <path>` and compared each moved range by hashing it at both refs.
+
+| Cited source | Commits since `7b7413e81` | Effect on this audit |
+| --- | --- | --- |
+| `active-execution-engine.ts`, `storage.ts`, `exit-trigger.ts`, `touch-price.ts`, `paper-xstock-exit-quote.ts`, `exit-decision-archiver.ts`, `equity-spot-archiver.ts`, `active-portfolio-manager.ts`, `active-engine-service.ts`, `position-close-latch.ts`, `reserve-row-tripwire.ts`, `active-session-reset.ts`, `c14-validation-service.ts`, `passive-archive-bootstrap.ts`, `archive-batch-writer.ts`, `outcome-corpus-ledger.ts` | 0 each | Every cite in the December 23 re-pin stands unchanged. |
+| `routes.ts` | 2 (`9a2f6ca7f`, `11c3d33cc`, row 123 `B-PROVENANCE-LOSS-CENSUS`: cost-cache provenance and a refusal count on the filter-diagnostics route) | Every hunk sits at or before old line 8534, a net +22 lines (32 added, 10 removed). The cited ranges are byte-identical at +22, checked by hashing both sides: reset `:11373`→`:11395`, `:11643`→`:11665`; single close `:12487–12506`→`:12509–12528`; close-all `:13026–13051`→`:13048–13073`. No close route or closed-trade write is added or removed. |
+
+**New-writer check over the whole `server/` and `shared/` diff** (96 files, `7b7413e81..ade395518`). No added line names `updateClosedTrade`, `deleteClosedTrade`, an insert, update or delete on `closedTrades`, `exit_decision_archive`, `recordExitArchiveAttempt` or the exit-decision enqueue. Two changed files carry exit or archive in their name, and neither is a close or exit-archive writer:
+- `exit-strategy-replay-service.ts`: row 114 joinability ids;
+- `signal-eval-archiver.ts`: the entry side, row 114.
+
+This is a grep over added lines, so it is a lead and not a census. A writer renamed or reached through a new indirection would not match.
+
+**What changes on December 27.** Kyle approved the first staging release for December 27, 09:00–10:00 UTC (KD-273, conditional on Langston clearing procedure r29). That release replaces the serving build `bf656884c` recorded above. If it carries the guarded quote file, the exit-archive attempt ledger, or rows 119 and 120's writer accounting, the serving-receipt and retention-table findings above change at that moment. The freeze must therefore re-read build, boot and writer after the release, not before it. No staging read was made here, and nothing is booked.
+
 ### Candidate winning-write contract and parity (A1–A6)
 
 Consider the existing payload and the successful close write after Objective 1 identifies an uncovered cell. Bound an optional, immutable quote receipt at the relevant decision or resting-fill event and carry it through the already-used close path. Evaluate traceability for both writer boundaries. Avoid a later resample and keep evidence preparation failure outside the economic decision. A timeout after commit must be resolved from the durable winner without replaying the economic close for evidence. A valid older observation may still miss the decision or belong to an unsuccessful attempt. Until writer coverage and capacity are reviewed, shared capture, a shared identity scheme and row 113 remain outside the approved design.
