@@ -2618,6 +2618,16 @@ interface ExitStrategyVariantStats {
   winRatePct: number | null;
   exitReasonBreakdown: Record<string, number>;
   meanDurationMin: number | null;
+  // B-VPNL-WRITER-BOUND P5/P6 — optional so a response from a server older than the batch
+  // still renders (as N/A), never as 0.
+  medianPnlPct?: number | null;
+  beatVsBaseline?: number;
+  tieVsBaseline?: number;
+  loseVsBaseline?: number;
+  medianNonTiedDiff?: number | null;
+  excludedNullPnl?: number;
+  validityCounts?: Record<string, number>;
+  windowGap?: { p50S: number | null; p90S: number | null; p99S: number | null; gapKnown: number; gapUnknown: number; coverageBelowOneShare: number | null };
 }
 
 interface ExitStrategyAblationData {
@@ -2628,10 +2638,17 @@ interface ExitStrategyAblationData {
   totalTrades: number;
   totalRows: number;
   variants: ExitStrategyVariantStats[];
-  minNTotal: number;
-  minNPerRegime: number;
-  ready: boolean;
+  minNTotal: number | null;
+  minNPerRegime: number | null;
+  ready: boolean | null;
+  readinessUnknownReason?: string | null;
+  excludedRows?: { total: number; byValidity: Record<string, number>; byExitReason: Record<string, number> };
 }
+
+// #938 / B-VPNL-WRITER-BOUND P6: a missing figure renders N/A, never 0.
+const fmtSigned = (v: number | null | undefined, digits = 3) =>
+  v == null || !Number.isFinite(v) ? 'N/A' : `${v >= 0 ? '+' : ''}${v.toFixed(digits)}`;
+const fmtCount = (v: number | null | undefined) => (v == null ? 'N/A' : String(v));
 
 // B79.0i.b: exported + accepts optional endpointBase prop for xstocks-tab reuse.
 // BATCH_82 (2026-05-14): assetClass REQUIRED for empty-state human-readable copy.
@@ -2711,10 +2728,21 @@ export function ExitStrategyAblationSection({
               <span>Window: <span className="font-mono">{d.window}</span></span>
               <span>Trades: <span className="font-mono">{d.totalTrades}</span></span>
               <span>Variant rows: <span className="font-mono">{d.totalRows}</span></span>
-              <span>min n: <span className="font-mono">{d.regimeFilter && d.regimeFilter !== '*' ? d.minNPerRegime : d.minNTotal}</span></span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] ${d.ready ? 'bg-emerald-500/20 text-emerald-700' : 'bg-amber-500/20 text-amber-700'}`}>
-                {d.ready ? 'READY (n threshold met)' : 'ACCUMULATING'}
-              </span>
+              <span>min n: <span className="font-mono">{fmtCount(d.regimeFilter && d.regimeFilter !== '*' ? d.minNPerRegime : d.minNTotal)}</span></span>
+              {d.excludedRows && (
+                <span title={Object.entries(d.excludedRows.byValidity).map(([k, n]) => `${k}:${n}`).join(', ')} data-testid="exit-ablation-excluded">
+                  Excluded (no P&L): <span className="font-mono">{d.excludedRows.total}</span>
+                </span>
+              )}
+              {d.ready == null ? (
+                <span className="px-2 py-0.5 rounded-full text-[10px] bg-red-500/20 text-red-700" title={d.readinessUnknownReason ?? ''} data-testid="exit-ablation-readiness">
+                  READINESS UNKNOWN{d.readinessUnknownReason ? ` — ${d.readinessUnknownReason}` : ''}
+                </span>
+              ) : (
+                <span className={`px-2 py-0.5 rounded-full text-[10px] ${d.ready ? 'bg-emerald-500/20 text-emerald-700' : 'bg-amber-500/20 text-amber-700'}`} data-testid="exit-ablation-readiness">
+                  {d.ready ? 'READY (n threshold met)' : 'ACCUMULATING'}
+                </span>
+              )}
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
@@ -2724,8 +2752,12 @@ export function ExitStrategyAblationSection({
                     <th className="px-2 py-2">Variant</th>
                     <th className="px-2 py-2 text-right">n</th>
                     <th className="px-2 py-2 text-right">Mean P&L %</th>
-                    <th className="px-2 py-2 text-right">Δ vs A %</th>
-                    <th className="px-2 py-2 text-right" title="(mean_diff / std_diff) × √n; pre-registered selection metric">Sharpe</th>
+                    <th className="px-2 py-2 text-right">Median P&L %</th>
+                    <th className="px-2 py-2 text-right" title="trades where this variant beat / tied / lost to Variant A on the same trade">Beat / Tie / Lose vs A</th>
+                    <th className="px-2 py-2 text-right" title="median of the paired differences that are not ties">Median Δ (non-tied) %</th>
+                    <th className="px-2 py-2 text-right">Mean Δ vs A %</th>
+                    <th className="px-2 py-2 text-right" title="(mean_diff / std_diff) × √n — MEAN-BASED; no exit decision rests on it alone">Score (mean-based)</th>
+                    <th className="px-2 py-2 text-right" title="rows left out because their P&L could not be stored or replayed">Excl.</th>
                     <th className="px-2 py-2 text-right">Win %</th>
                     <th className="px-2 py-2 text-right">Avg Dur (min)</th>
                     <th className="px-2 py-2">Top exit reasons</th>
@@ -2753,22 +2785,26 @@ export function ExitStrategyAblationSection({
                           {isBaseline && <span className="ml-1 text-[10px] text-muted-foreground">(baseline)</span>}
                         </td>
                         <td className="px-2 py-2 text-right">{v.n}</td>
-                        <td className="px-2 py-2 text-right font-mono">
-                          {v.meanPnlPct != null ? `${v.meanPnlPct >= 0 ? '+' : ''}${v.meanPnlPct.toFixed(3)}` : '—'}
+                        <td className="px-2 py-2 text-right font-mono">{fmtSigned(v.meanPnlPct)}</td>
+                        <td className="px-2 py-2 text-right font-mono" data-testid={`exit-ablation-median-${v.variantId}`}>{fmtSigned(v.medianPnlPct)}</td>
+                        <td className="px-2 py-2 text-right font-mono" data-testid={`exit-ablation-btl-${v.variantId}`}>
+                          {isBaseline ? '—' : (v.beatVsBaseline == null || v.tieVsBaseline == null || v.loseVsBaseline == null
+                            ? 'N/A'
+                            : `${v.beatVsBaseline} / ${v.tieVsBaseline} / ${v.loseVsBaseline}`)}
                         </td>
-                        <td className="px-2 py-2 text-right font-mono">
-                          {isBaseline ? '—' : (v.meanDiffVsBaseline != null
-                            ? `${v.meanDiffVsBaseline >= 0 ? '+' : ''}${v.meanDiffVsBaseline.toFixed(3)}`
-                            : '—')}
-                        </td>
+                        <td className="px-2 py-2 text-right font-mono">{isBaseline ? '—' : fmtSigned(v.medianNonTiedDiff)}</td>
+                        <td className="px-2 py-2 text-right font-mono">{isBaseline ? '—' : fmtSigned(v.meanDiffVsBaseline)}</td>
                         <td className={`px-2 py-2 text-right font-mono ${sharpeColor}`}>
-                          {isBaseline ? '—' : (v.sharpeScore != null ? v.sharpeScore.toFixed(2) : '—')}
+                          {isBaseline ? '—' : fmtSigned(v.sharpeScore, 2)}
+                        </td>
+                        <td className="px-2 py-2 text-right" title={v.validityCounts ? Object.entries(v.validityCounts).map(([k, n]) => `${k}:${n}`).join(', ') : ''}>
+                          {fmtCount(v.excludedNullPnl)}
                         </td>
                         <td className="px-2 py-2 text-right">
-                          {v.winRatePct != null ? `${v.winRatePct.toFixed(1)}%` : '—'}
+                          {v.winRatePct != null ? `${v.winRatePct.toFixed(1)}%` : 'N/A'}
                         </td>
                         <td className="px-2 py-2 text-right">
-                          {v.meanDurationMin != null ? Math.round(v.meanDurationMin) : '—'}
+                          {v.meanDurationMin != null ? Math.round(v.meanDurationMin) : 'N/A'}
                         </td>
                         <td className="px-2 py-2 text-[10px] text-muted-foreground max-w-[300px] truncate" title={topReasons}>
                           {topReasons || '—'}
@@ -2780,7 +2816,7 @@ export function ExitStrategyAblationSection({
               </table>
             </div>
             <div className="text-xs text-muted-foreground">
-              <strong>Reading:</strong> Variant A (baseline) is the current BE-stop logic. <em>Δ vs A</em> = paired difference (this variant's P&L − Variant A's P&L on the same trade). <em>Sharpe</em> = pre-registered selection metric: (mean_diff ÷ std_diff) × √n. Variants ranked by Δ vs A (descending). Sharpe &gt; 1.0 = strong signal; &lt; −0.5 = consistently worse than baseline. Per-regime breakdown via the regime filter (drop-down). Variants: A=current / B=ATR-padded BE+ / C=higher BE trigger / D=trailing instead of BE / E=vol-conditional skip / F=NO BE / G=baseline trail / H=tighter trail / I=looser trail / J=no trailing / K=NO BE+NO trail / L=BE+pad and looser trail.
+              <strong>Reading:</strong> Variant A (baseline) is the current BE-stop logic. <em>Beat / Tie / Lose vs A</em> = on how many trades this variant did better than, the same as, or worse than Variant A on the same trade — the robust figure; a variant that never fires ties A, so ties are common. <em>Median Δ (non-tied)</em> = the typical gap on the trades where they differ. <em>Mean Δ vs A</em> = average paired difference (this variant's P&L − Variant A's P&L on the same trade). <em>Score (mean-based)</em> = the pre-registered metric (mean_diff ÷ std_diff) × √n; one extreme trade can move it, so no exit decision rests on it alone. Variants ranked by mean Δ vs A (descending). <em>Excl.</em> = rows left out because their P&L could not be replayed or stored. Missing figures show N/A. Per-regime breakdown via the regime filter (drop-down). Variants: A=current / B=ATR-padded BE+ / C=higher BE trigger / D=trailing instead of BE / E=vol-conditional skip / F=NO BE / G=baseline trail / H=tighter trail / I=looser trail / J=no trailing / K=NO BE+NO trail / L=BE+pad and looser trail.
             </div>
           </div>
         )}
