@@ -84,7 +84,10 @@ def load_snaps(paths, counts):
             if not (bid and ask) or bid <= 0 or ask <= 0 or bid > ask:
                 counts['snap_invalid'] += 1; continue
             h = hour_of(t)
-            if (h - t).total_seconds() >= SNAP_WINDOW_S: continue
+            if (h - t).total_seconds() >= SNAP_WINDOW_S:
+                counts['snap_stale'] += 1; continue
+            # eligible = valid AND inside some hour's window; only these can ever serve (Langston condition 3)
+            counts['eligible_per_symbol'][sym] = counts['eligible_per_symbol'].get(sym, 0) + 1
             k = (h, sym)
             if k not in best or t > best[k][0]:
                 best[k] = (t, bid, ask)
@@ -94,18 +97,24 @@ def load_bars(paths, counts):
     """Universe: coins with a 1-minute bar BEGINNING in [hour-1h, hour) - the hour that has ended at `hour`, so no
     bar from after the decision moment counts (CHOICE: membership as of the hour just completed). Fallback close:
     the close of the newest bar ending in (hour - BAR_CLOSE_WINDOW_S, hour]."""
-    univ, close, objects = set(), {}, []
+    univ, close, seen, objects = set(), {}, {}, []
     for p in paths:
         rows, meta = read_rows(p); objects.append(meta)
         for r in rows:
             counts['bar_rows'] += 1
             b = iso(r['interval_begin']); sym = r['symbol']
+            cv = fnum(r.get('close'))
+            if (sym, b) in seen:     # the same bar restated must agree, or the result would depend on file order
+                if seen[(sym, b)] != cv:
+                    raise SystemExit(f'REFUSED: bar {sym} {b.isoformat()} appears twice with different close')
+                counts['bar_duplicate'] += 1; continue
+            seen[(sym, b)] = cv
             h_univ = b.replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1)
             univ.add((h_univ, sym))
             end = b + dt.timedelta(minutes=1)
             h = hour_of(end)
             if (h - end).total_seconds() >= BAR_CLOSE_WINDOW_S: continue
-            c = fnum(r.get('close'))
+            c = cv
             if c is None or c <= 0: continue
             k = (h, sym)
             if k not in close or end > close[k][0]:
@@ -113,7 +122,7 @@ def load_bars(paths, counts):
     return univ, close, objects
 
 def load_scans(paths, counts):
-    reg, objects = {}, []
+    reg, seen, objects = {}, {}, []
     for p in paths:
         rows, meta = read_rows(p); objects.append(meta)
         for r in rows:
@@ -121,7 +130,14 @@ def load_scans(paths, counts):
             if (r.get('asset_class') or ASSET) != ASSET: continue
             lab = r.get('regime_label') or None
             if not lab: continue
-            t = iso(r['captured_at']); h = hour_of(t)
+            t = iso(r['captured_at']); sym = r['symbol']
+            if (sym, t) in seen:     # the same scan restated must agree, or the regime would depend on file order
+                if seen[(sym, t)] != lab:
+                    raise SystemExit(f'REFUSED: scan {sym} {t.isoformat()} appears twice with different regime labels')
+                counts['scan_duplicate'] += 1; continue
+            seen[(sym, t)] = lab
+            counts['scan_labelled'] += 1; counts['scan_symbols'].add(sym)
+            h = hour_of(t)
             if (h - t).total_seconds() >= SCAN_WINDOW_S: continue
             k = (h, r['symbol'])
             if k not in reg or t > reg[k][0]:
@@ -129,16 +145,22 @@ def load_scans(paths, counts):
     return reg, objects
 
 def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
-    counts = {'snap_rows': 0, 'snap_other_class': 0, 'snap_duplicate': 0, 'snap_invalid': 0, 'snaps_per_symbol': {},
-              'bar_rows': 0, 'scan_rows': 0}
+    counts = {'snap_rows': 0, 'snap_other_class': 0, 'snap_duplicate': 0, 'snap_invalid': 0, 'snap_stale': 0,
+              'snaps_per_symbol': {}, 'eligible_per_symbol': {}, 'bar_rows': 0, 'bar_duplicate': 0,
+              'scan_rows': 0, 'scan_duplicate': 0, 'scan_labelled': 0, 'scan_symbols': set()}
     snaps, so = load_snaps(snap_paths, counts)
     univ, close, bo = load_bars(bar_paths, counts)
     reg, co = load_scans(scan_paths, counts)
-    bar_syms = {s for _, s in univ}; snap_syms = set(counts['snaps_per_symbol'])
+    bar_syms = {s for _, s in univ}; snap_syms = set(counts['eligible_per_symbol'])
     overlap = len(bar_syms & snap_syms) / len(bar_syms) if bar_syms else 0.0
     if overlap < SYMBOL_OVERLAP_MIN:
-        raise SystemExit(f'REFUSED: only {overlap:.1%} of bar symbols appear in the snapshots - check the symbol form '
+        raise SystemExit(f'REFUSED: only {overlap:.1%} of bar symbols have an eligible snapshot - check the symbol form '
                          f'(bars e.g. {sorted(bar_syms)[:3]}, snapshots e.g. {sorted(snap_syms)[:3]})')
+    scan_syms = counts['scan_symbols']   # the scans store is the third store; it must share the form too (condition 1)
+    scan_overlap = len(bar_syms & scan_syms) / len(bar_syms) if bar_syms else 0.0
+    if counts['scan_labelled'] and scan_overlap < SYMBOL_OVERLAP_MIN:
+        raise SystemExit(f'REFUSED: only {scan_overlap:.1%} of bar symbols appear in the scans - check the symbol form '
+                         f'(bars e.g. {sorted(bar_syms)[:3]}, scans e.g. {sorted(scan_syms)[:3]})')
     hours = []
     h = t_from
     while h <= t_to:
@@ -148,6 +170,7 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
     hs_hist, out = {}, []
     c = {'coin_hours_in_universe': 0, 'real': 0, 'substituted': 0, 'unpriced_no_close': 0,
          'unpriced_hs_population': 0, 'regime_unknown': 0, 'quote_not_in_universe': 0, 'hs_n_used': []}
+    snap_age, scan_age = [], []     # seconds before the hour of the serving snapshot / scan label, in-universe rows
     month = {}
     for h in hours:
         how = h.weekday() * 24 + h.hour
@@ -155,8 +178,11 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
         for sym in syms:
             inu = (h, sym) in univ
             s = snaps.get((h, sym))
+            rg = reg.get((h, sym))
             row = {'hour_ts': h.strftime('%Y-%m-%dT%H:%M:%SZ'), 'symbol': sym, 'bid': '', 'ask': '',
-                   'regime': (reg.get((h, sym)) or (None, ''))[1], 'substituted': 0, 'in_universe': int(inu)}
+                   'regime': rg[1] if rg else '', 'substituted': 0, 'in_universe': int(inu)}
+            if inu and s: snap_age.append((h - s[0]).total_seconds())
+            if inu and rg: scan_age.append((h - rg[0]).total_seconds())
             mk = h.strftime('%Y-%m')
             m = month.setdefault(mk, {'in_universe': 0, 'real': 0, 'substituted': 0, 'unpriced': 0})
             if s:
@@ -185,16 +211,40 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
         for sym, hs in pending:     # added only after the hour is written: an hour never informs its own fallback
             hs_hist.setdefault((sym, how), []).append(hs)
     n_used = c.pop('hs_n_used')
+    if counts['scan_labelled'] and c['coin_hours_in_universe'] and c['regime_unknown'] == c['coin_hours_in_universe']:
+        raise SystemExit('REFUSED: scans were supplied but every in-universe coin-hour has regime unknown - check the scan '
+                         'symbol form and timestamps; an all-unknown regime is not a result')
+    def dist(v):
+        if not v: return {'n': 0}
+        q = sorted(v)
+        return {'n': len(q), 'min': q[0], 'p50': statistics.median(q), 'p90': q[min(len(q) - 1, int(0.9 * len(q)))], 'max': q[-1]}
+    no_eligible = sorted(s for s in bar_syms if s not in snap_syms)
     side = {
         'design': {'snap_window_s': SNAP_WINDOW_S, 'bar_close_window_s': BAR_CLOSE_WINDOW_S, 'scan_window_s': SCAN_WINDOW_S,
                    'hs_min_n': HS_MIN_N, 'symbol_overlap_min': SYMBOL_OVERLAP_MIN, 'from': t_from.isoformat(), 'to': t_to.isoformat()},
         'objects': {'snaps': so, 'bars': bo, 'scans': co},
-        'input_counts': {k: v for k, v in counts.items() if k != 'snaps_per_symbol'},
+        'input_counts': {k: v for k, v in counts.items() if k not in ('snaps_per_symbol', 'eligible_per_symbol', 'scan_symbols')},
         'symbol_overlap': round(overlap, 4),
+        'symbol_overlap_scans': round(scan_overlap, 4),
         'snapshots_per_coin': {'coins': len(counts['snaps_per_symbol']),
                                'min': min(counts['snaps_per_symbol'].values(), default=0),
                                'median': statistics.median(counts['snaps_per_symbol'].values()) if counts['snaps_per_symbol'] else 0,
-                               'max': max(counts['snaps_per_symbol'].values(), default=0)},
+                               'max': max(counts['snaps_per_symbol'].values(), default=0),
+                               'label': 'all rows read, including invalid and stale; see eligible_snapshots_per_coin for rows that can serve'},
+        'eligible_snapshots_per_coin': {'coins': len(counts['eligible_per_symbol']),
+                                        'min': min(counts['eligible_per_symbol'].values(), default=0),
+                                        'median': statistics.median(counts['eligible_per_symbol'].values()) if counts['eligible_per_symbol'] else 0,
+                                        'max': max(counts['eligible_per_symbol'].values(), default=0)},
+        'bar_symbols_with_no_eligible_snapshot': no_eligible,
+        'serving_age_s': {'snapshot': dist(snap_age), 'scan_label': dist(scan_age)},
+        'assumptions': {
+            'close_as_mid': 'A substituted quote applies the half-spread around a 1-minute bar CLOSE, a last-trade price that sits '
+                            'at the bid or the ask, not at mid; a substituted row carries up to one half-spread of side bias on top '
+                            'of the spread model error. Substituted rows are flagged and the headline excludes them; never read one '
+                            'as a measured book.',
+            'coverage_gradient': 'Half-spread history is built only from hours inside [from, to], so each hour-of-week needs '
+                                 f'{HS_MIN_N} earlier weeks before a fallback can be priced; the early weeks fall to unpriced, and '
+                                 'because the study splits by day that gradient lands on the train split. per_month_real_share shows it.'},
         'coin_hours': c,
         'exclusion_lines': {'substituted_coin_hours': c['substituted'],
                             'unpriced_coin_hours': c['unpriced_no_close'] + c['unpriced_hs_population']},
@@ -307,6 +357,40 @@ def selftest():
             build([sp_], [wcsv('badbars.csv', badbars)], [cp_], t_from, t_to); check('a symbol-form mismatch between stores refuses', False)
         except SystemExit as e:
             check('a symbol-form mismatch between stores refuses', 'symbol form' in str(e))
+        def refuses(name, fn, needle):
+            try:
+                fn(); check(name, False, 'no refusal')
+            except SystemExit as e:
+                check(name, needle in str(e), str(e)[:90])
+        # condition 1: the scans store in another symbol form refuses; scans all outside the window refuse
+        refuses('a symbol-form mismatch in the scans store refuses',
+                lambda: build([sp_], [bp_], [wcsv('badscans.csv', [dict(x, symbol=x['symbol'].replace('/', '')) for x in scans])], t_from, t_to),
+                'in the scans')
+        old = [dict(x, captured_at=ts(iso(x['captured_at']) - dt.timedelta(seconds=SCAN_WINDOW_S))) for x in scans]
+        refuses('scans supplied but every in-universe regime unknown refuses',
+                lambda: build([sp_], [bp_], [wcsv('oldscans.csv', old)], t_from, t_to), 'regime unknown')
+        # condition 2: the same bar or scan restated with a different value refuses (never decided by file order)
+        refuses('a bar in two files with a different close refuses',
+                lambda: build([sp_], [bp_, wcsv('dupbar.csv', [dict(bars[0], close=9999.0)])], [cp_], t_from, t_to), 'different close')
+        refuses('a scan in two files with a different regime refuses',
+                lambda: build([sp_], [bp_], [cp_, wcsv('dupscan.csv', [dict(scans[0], regime_label='trending_up')])], t_from, t_to),
+                'different regime')
+        # condition 3: a coin whose only snapshots are an inverted book and a stale row has zero ELIGIBLE and is named
+        cb = [dict(b, symbol='CCC/USD') for b in bars if b['symbol'] == 'AAA/USD']
+        cs = [{'captured_at': ts(base + dt.timedelta(hours=5) - dt.timedelta(seconds=10)), 'symbol': 'CCC/USD', 'asset_class': ASSET, 'bid': 9.0, 'ask': 8.0},
+              {'captured_at': ts(base + dt.timedelta(hours=6) - dt.timedelta(seconds=400)), 'symbol': 'CCC/USD', 'asset_class': ASSET, 'bid': 7.0, 'ask': 7.1}]
+        _, side3 = build([sp_, wcsv('ccc.csv', cs)], [bp_, wcsv('cccbars.csv', cb)], [cp_], t_from, t_to)
+        check('eligible snapshots are counted apart from rows read; a coin with none is listed by name',
+              side3['bar_symbols_with_no_eligible_snapshot'] == ['CCC/USD'] and side3['eligible_snapshots_per_coin']['coins'] == 2
+              and side3['snapshots_per_coin']['coins'] == 3 and side3['symbol_overlap'] < 1,
+              f"no_eligible={side3['bar_symbols_with_no_eligible_snapshot']} overlap={side3['symbol_overlap']}")
+        # condition 4: serving ages reported (snapshots 20 s before the hour, scans 60 s)
+        ag = side['serving_age_s']
+        check('serving age of the snapshot and the scan label is reported', ag['snapshot']['p50'] == 20 and ag['scan_label']['p50'] == 60
+              and ag['snapshot']['n'] == side['coin_hours']['real'], json.dumps(ag))
+        # conditions 5-6: the close-as-mid assumption and the coverage gradient are written in the sidecar
+        check('the close-as-mid assumption and the coverage gradient are stated', 'close_as_mid' in side['assumptions']
+              and 'coverage_gradient' in side['assumptions'])
         # per-month coverage reported; output is deterministic; output loads through the study script's own loader
         o1, s1 = os.path.join(tmp, 'q1.csv'), os.path.join(tmp, 'q1.json')
         o2, s2 = os.path.join(tmp, 'q2.csv'), os.path.join(tmp, 'q2.json')
@@ -323,6 +407,13 @@ def selftest():
         check("the output loads through the study script's own load_quotes",
               len(q) == len(out) and sum(1 for v in q.values() if v['sub']) == 24
               and sum(1 for v in q.values() if v['univ']) == side['coin_hours']['coin_hours_in_universe'], f'{len(q)} rows')
+        o3, s3 = os.path.join(tmp, 'q3.csv'), os.path.join(tmp, 'q3.json')
+        write(out2, side2, o3, s3)
+        q3 = mod.load_quotes(o3)
+        v3 = [q3[(base + dt.timedelta(days=2, hours=9), 'BBB/USD')]] if (base + dt.timedelta(days=2, hours=9), 'BBB/USD') in q3 else []
+        check('an unpriced row is written and loads with no price (it becomes a counted unknown outcome downstream)',
+              json.load(open(s3))['exclusion_lines']['unpriced_coin_hours'] == 1 and len(v3) == 1
+              and v3[0].get('bid') is None and v3[0].get('ask') is None, repr(v3)[:160])
     print(f'SELFTEST {sum(results)}/{len(results)} passed')
     return 0 if all(results) else 1
 
