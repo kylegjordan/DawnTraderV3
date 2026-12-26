@@ -2,7 +2,8 @@
 """S-124c - keep only the rows the quotes extract can serve from, out of one rehydrated warm object (row 124c obj 8).
 
 READ-ONLY, OUTSIDE THE APP. Reads one `.jsonl.gz` written by `server/scripts/b75-rehydrate.ts`, streams it line by line
-(never the whole object in memory), and writes a plain CSV with the columns `s124c-quotes-extract.py` reads. It applies
+(never the whole object of ROWS in memory; the loss check below keeps one 8-byte timestamp per snap/scan row, and the
+bar pass one small [min, max, n] cell per (symbol, hour)), and writes a plain CSV with the columns `s124c-quotes-extract.py` reads. It applies
 the same serving windows the extract uses (`s124c-quotes-extract.py:30-32`) and the same SQL filter as the database
 half (study record section 1.3), so warm and database halves are cut identically:
   snap  crypto_spot_ticker_snap  captured_at in (hour-300 s, hour]             -> captured_at,symbol,asset_class,bid,ask
@@ -45,11 +46,13 @@ def interval_stats(ts_by_sym):
     """Per (symbol, UTC day): rows, modal interval (whole seconds), the share of intervals within 10% of it, intervals
     binned by round(interval / modal), the longest gap, and the head and tail gaps to the day's edges. Rolled up per day."""
     per_sd, per_day = {}, {}
+    fleet = {}        # day -> every row's time across symbols, for the fleet-wide silence statistic
     for sym, arr in ts_by_sym.items():
         days = {}
         for t in sorted(arr):
             days.setdefault(int(t // DAY_S), []).append(t)
         for d, ts in days.items():
+            fleet.setdefault(d, array('d')).extend(ts)
             iv = [ts[i + 1] - ts[i] for i in range(len(ts) - 1)]
             pos = [round(x) for x in iv if x > 0]
             day = dt.datetime.fromtimestamp(d * DAY_S, dt.timezone.utc).strftime('%Y-%m-%d')
@@ -72,8 +75,22 @@ def interval_stats(ts_by_sym):
             a['max_gap_s'] = max(a['max_gap_s'], rec.get('max_gap_s', 0.0))
             a['tail_gaps'].append(rec['tail_gap_s']); a['head_gaps'].append(rec['head_gap_s'])
             if 'modal_share' in rec: a['modal_shares'].append(rec['modal_share'])
-    def q(v, p):
-        v = sorted(v); return v[min(len(v) - 1, int(p * len(v)))] if v else None
+    def q(v, p):   # linear interpolation, the same estimator as s124c-macro-retest.py quantile (Langston nit)
+        v = sorted(v)
+        if not v: return None
+        k = (len(v) - 1) * p; f = int(k); c = min(f + 1, len(v) - 1)
+        return v[f] + (v[c] - v[f]) * (k - f)
+    # FLEET SILENCE (an event-driven stream): crypto snapshots are written when a coin's ticker updates, throttled to one
+    # per second per coin (ticker-batch-writer.ts, b74_ticker_snapshot_min_interval_ms), so a coin's own interval has
+    # no stable modal and the multiple-of-modal leg may fail its precondition. Lost chunks still show as stretches in
+    # which NO coin has a row; quiet markets thin each coin, not the whole fleet at once.
+    fleet_out = {}
+    for d, arr in fleet.items():
+        ts = sorted(arr); gaps = [ts[i + 1] - ts[i] for i in range(len(ts) - 1)]
+        day = dt.datetime.fromtimestamp(d * DAY_S, dt.timezone.utc).strftime('%Y-%m-%d')
+        fleet_out[day] = {'fleet_max_gap_s': round(max(gaps), 1) if gaps else None,
+                          'fleet_gaps_gt60s': sum(1 for g in gaps if g > 60),
+                          'fleet_silent_s_gt60s': round(sum(g for g in gaps if g > 60), 1)}
     days_out = {}
     for day, a in sorted(per_day.items()):
         m = {b: a['mult'][b] for b in MULT_BINS}
@@ -82,7 +99,8 @@ def interval_stats(ts_by_sym):
                          'max_gap_s': a['max_gap_s'],
                          'tail_gap_s_p50_p90': [q(a['tail_gaps'], .5), q(a['tail_gaps'], .9)],
                          'head_gap_s_p50_p90': [q(a['head_gaps'], .5), q(a['head_gaps'], .9)],
-                         'modal_share_p10_p50': [q(a['modal_shares'], .1), q(a['modal_shares'], .5)]}
+                         'modal_share_p10_p50': [q(a['modal_shares'], .1), q(a['modal_shares'], .5)],
+                         **fleet_out.get(day, {})}
     return {'per_day': days_out, 'per_symbol_day': per_sd,
             'method': 'per (symbol, UTC day) modal interval; cross-midnight intervals dropped; k = round(interval/modal)'}
 
@@ -90,6 +108,7 @@ def run(kind, src, dst):
     n_in = n_out = 0
     first_bar = set()
     ts_by_sym = {}
+    hour_range = {}   # (symbol, bar-begin hour) -> [min close, max close, bars]: every bar, not only the kept ones
     tmp = dst + '.part'
     with gzip.open(src, 'rt', encoding='utf-8') as f, open(tmp, 'w', newline='', encoding='utf-8') as g:
         w = csv.writer(g); w.writerow(COLS[kind])
@@ -102,6 +121,12 @@ def run(kind, src, dst):
                 keep = sec > 3240
                 if key not in first_bar:      # universe membership: any one bar in the hour
                     first_bar.add(key); keep = True
+                try: cv = float(r.get('close'))
+                except (TypeError, ValueError): cv = None
+                if cv is not None and cv > 0:
+                    hr = hour_range.get(key)
+                    if hr is None: hour_range[key] = [cv, cv, 1]
+                    else: hr[0] = min(hr[0], cv); hr[1] = max(hr[1], cv); hr[2] += 1
             else:
                 e = epoch(r['captured_at']); sec = e % 3600
                 if kind == 'snap' or r.get('asset_class') == 'crypto_spot':
@@ -114,6 +139,18 @@ def run(kind, src, dst):
     h = hashlib.sha256(open(dst, 'rb').read()).hexdigest()
     res = {'kind': kind, 'in': os.path.basename(src), 'rows_in': n_in, 'out': os.path.basename(dst), 'rows_out': n_out,
            'out_sha256': h}
+    if kind == 'bar':
+        # Langston 1586451867813285961 (call 4): the loss-by-move table splits hours by how much price MOVED inside them;
+        # close-to-close misses a round trip, and the CSV keeps only the last six bars plus the first, so the hour's
+        # min/max close is recoverable only here, in the pass that sees every bar
+        rp = dst + '.hourrange.csv'
+        with open(rp + '.part', 'w', newline='', encoding='utf-8') as g:
+            wr = csv.writer(g); wr.writerow(('symbol', 'hour_begin_epoch', 'min_close', 'max_close', 'bars'))
+            for (sym, hb), (lo, hi, n) in sorted(hour_range.items()):
+                wr.writerow((sym, hb * 3600, repr(lo), repr(hi), n))
+        os.replace(rp + '.part', rp)
+        res['hourrange'] = os.path.basename(rp)
+        res['hourrange_sha256'] = hashlib.sha256(open(rp, 'rb').read()).hexdigest()
     if kind != 'bar':
         ip = dst + '.intervals.json'
         with open(ip + '.part', 'w', encoding='utf-8') as g:
@@ -140,10 +177,15 @@ def selftest():
              {'captured_at': '2026-05-15T10:44:59Z', 'symbol': 'A', 'asset_class': 'crypto_spot', 'regime_label': 'ranging'}]
     o2 = run('scan', mk('c.jsonl.gz', scans), os.path.join(d, 'c.csv'))
     ok2 = o2['rows_out'] == 1
-    bars = [{'interval_begin': t, 'symbol': 'A', 'close': '3'} for t in
-            ('2026-05-15 10:01:00+00', '2026-05-15 10:30:00+00', '2026-05-15 10:55:00+00', '2026-05-15 10:54:00+00')]
+    bars = [{'interval_begin': t, 'symbol': 'A', 'close': c} for t, c in
+            (('2026-05-15 10:01:00+00', '3'), ('2026-05-15 10:30:00+00', '5'), ('2026-05-15 10:55:00+00', '3'),
+             ('2026-05-15 10:54:00+00', '2'))]
     o3 = run('bar', mk('b.jsonl.gz', bars), os.path.join(d, 'b.csv'))
-    ok3 = o3['rows_out'] == 2      # first bar of the hour (10:01) and 10:55; 10:30 and 10:54 dropped
+    hrr = list(csv.reader(open(os.path.join(d, 'b.csv.hourrange.csv'), encoding='utf-8')))
+    # first bar of the hour (10:01) and 10:55 kept; 10:30 and 10:54 dropped from the CSV but still in the hour's range
+    # (a round trip 3 -> 5 -> 2 -> 3: close-to-close 0, range 5/2)
+    ok3 = (o3['rows_out'] == 2 and hrr[1] == ['A', str(int(epoch('2026-05-15 10:00:00+00'))), '2.0', '5.0', '4']
+           and 'hourrange_sha256' in o3)
     # loss check: a 10 s series on 2026-05-16 with one row dropped (one 2x interval), a 5-row chunk lost (one 6x gap) and
     # the last 90 s missing (tail gap 100 s); a clean coin the same day; a row on the next day that must not join an interval
     base = dt.datetime(2026, 5, 16, tzinfo=dt.timezone.utc).timestamp()
@@ -158,10 +200,24 @@ def selftest():
     ok4 = (L['modal_s'] == 10 and L['mult'] == {'1': 8622, '2': 1, '3': 0, '4': 0, '5+': 1} and L['max_gap_s'] == 60
            and L['tail_gap_s'] == 100 and C['mult']['1'] == 8639 and C['mult']['2'] == 0
            and st['per_symbol_day']['L']['2026-05-17']['rows'] == 1 and 'mult' not in st['per_symbol_day']['L']['2026-05-17']
-           and st['per_day']['2026-05-16']['excess_multiple_share'] == round(2 / (8624 + 8639), 6) and 'intervals_sha256' in o4)
+           and st['per_day']['2026-05-16']['excess_multiple_share'] == round(2 / (8624 + 8639), 6) and 'intervals_sha256' in o4
+           # C covers L's lost row and chunk, so the fleet is never silent; only the cut tail (L only) is uncovered too
+           and st['per_day']['2026-05-16']['fleet_max_gap_s'] == 10.0 and st['per_day']['2026-05-16']['fleet_gaps_gt60s'] == 0)
+    # fleet silence: two coins both silent for 300 s at the same time = one fleet gap; staggered silences = none
+    fr = []
+    for sym, hole in (('X', range(100, 130)), ('Y', range(100, 130)), ('Z', range(400, 430))):
+        fr += [{'captured_at': iso(base + 10 * i), 'symbol': sym, 'asset_class': 'crypto_spot', 'bid': '1', 'ask': '2'}
+               for i in range(1000) if i not in hole]
+    run('snap', mk('f.jsonl.gz', fr), os.path.join(d, 'f.csv'))
+    fd = json.load(open(os.path.join(d, 'f.csv.intervals.json')))['per_day']['2026-05-16']
+    ok4 = ok4 and fd['fleet_gaps_gt60s'] == 0 and fd['fleet_max_gap_s'] == 10.0
+    fr2 = [r for r in fr if r['symbol'] != 'Z']
+    run('snap', mk('f2.jsonl.gz', fr2), os.path.join(d, 'f2.csv'))
+    fd2 = json.load(open(os.path.join(d, 'f2.csv.intervals.json')))['per_day']['2026-05-16']
+    ok4 = ok4 and fd2['fleet_gaps_gt60s'] == 1 and fd2['fleet_max_gap_s'] == 310.0
     for name, ok, got in (('snap window (hour-300 s, hour]', ok1, o['rows_out']), ('scan window + class', ok2, o2['rows_out']),
-                          ('bar window + first bar', ok3, o3['rows_out']),
-                          ('loss check: dropped row = one 2x, lost chunk = one 6x gap, tail cut = tail gap, no cross-midnight interval',
+                          ('bar window + first bar; hour range over every bar', ok3, [o3['rows_out'], hrr[1:]]),
+                          ('loss check: dropped row = one 2x, lost chunk = one 6x gap, tail cut = tail gap, no cross-midnight interval; fleet silence only when every coin is silent',
                            ok4, {'L': L, 'day': st['per_day']['2026-05-16']})):
         print(('PASS ' if ok else 'FAIL ') + name + ' ' + json.dumps(got))
     return 0 if ok1 and ok2 and ok3 and ok4 else 1

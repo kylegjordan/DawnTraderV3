@@ -97,7 +97,7 @@ def load_bars(paths, counts):
     """Universe: coins with a 1-minute bar BEGINNING in [hour-1h, hour) - the hour that has ended at `hour`, so no
     bar from after the decision moment counts (CHOICE: membership as of the hour just completed). Fallback close:
     the close of the newest bar ending in (hour - BAR_CLOSE_WINDOW_S, hour]."""
-    univ, close, seen, objects, span = set(), {}, {}, [], {}
+    univ, close, seen, objects = set(), {}, {}, []
     for p in paths:
         rows, meta = read_rows(p); objects.append(meta)
         for r in rows:
@@ -111,12 +111,6 @@ def load_bars(paths, counts):
             seen[(sym, b)] = cv
             h_univ = b.replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1)
             univ.add((h_univ, sym))
-            if cv is not None and cv > 0:   # the hour's first and last valid close, for the loss-by-move table
-                sp = span.get((h_univ, sym))
-                if sp is None: span[(h_univ, sym)] = [b, cv, b, cv]
-                else:
-                    if b < sp[0]: sp[0], sp[1] = b, cv
-                    if b > sp[2]: sp[2], sp[3] = b, cv
             end = b + dt.timedelta(minutes=1)
             h = hour_of(end)
             if (h - end).total_seconds() >= BAR_CLOSE_WINDOW_S: continue
@@ -125,8 +119,31 @@ def load_bars(paths, counts):
             k = (h, sym)
             if k not in close or end > close[k][0]:
                 close[k] = (end, c)
-    move = {k: abs(v[3] / v[1] - 1) for k, v in span.items() if v[2] > v[0]}
-    return univ, close, objects, move
+    return univ, close, objects
+
+def load_hour_range(bar_paths):
+    """Langston 1586451867813285961 (call 4): the move of a coin-hour is its RANGE, max close / min close - 1, over every
+    1-minute bar beginning in [hour-1h, hour). The warm filter writes it beside each bar CSV (`<csv>.hourrange.csv`),
+    from the pass that sees every bar; the CSV itself keeps only the bars the quotes need. A bar input without that file
+    contributes no move (its hours go to 'no_move'), and the sidecar names it - never a silent close-to-close stand-in."""
+    move, basis = {}, {}
+    for p in bar_paths:
+        rp = p + '.hourrange.csv'
+        if not os.path.exists(rp):
+            basis[os.path.basename(p)] = 'none (no hour-range file: hours carry no move)'; continue
+        n = 0
+        with open(rp, newline='', encoding='utf-8') as f:
+            for r in csv.DictReader(f):
+                lo, hi = float(r['min_close']), float(r['max_close'])
+                if lo <= 0: continue
+                h = dt.datetime.fromtimestamp(int(r['hour_begin_epoch']), dt.timezone.utc) + dt.timedelta(hours=1)
+                k = (h, r['symbol'])
+                m = hi / lo - 1
+                if k in move and move[k] != m:
+                    raise SystemExit(f'REFUSED: hour range {k[1]} {h.isoformat()} appears twice with different values')
+                move[k] = m; n += 1
+        basis[os.path.basename(p)] = f'range over every bar ({n} coin-hours)'
+    return move, basis
 
 def move_cutpoints(move, univ):
     """Per month, the 1/3 and 2/3 quantiles of |move| over in-universe coin-hours that have one (ties fall low)."""
@@ -145,8 +162,11 @@ def move_tertile(m, cuts):
 def loss_table(cells):
     """Langston 1586439733205143574: per month and per day, by the coin-hour's move tertile, the shares a lost row would
     move - substituted, unpriced, regime unknown - and the serving ages a lost row would stretch, p50 and p90."""
-    def q(v, p):
-        v = sorted(v); return v[min(len(v) - 1, int(p * len(v)))] if v else None
+    def q(v, p):   # linear interpolation, the same estimator as s124c-macro-retest.py quantile (Langston nit)
+        v = sorted(v)
+        if not v: return None
+        k = (len(v) - 1) * p; f = int(k); c = min(f + 1, len(v) - 1)
+        return v[f] + (v[c] - v[f]) * (k - f)
     out = {}
     for key, c in cells.items():
         scope, period, tert = key
@@ -188,7 +208,8 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
               'snaps_per_symbol': {}, 'eligible_per_symbol': {}, 'bar_rows': 0, 'bar_duplicate': 0,
               'scan_rows': 0, 'scan_duplicate': 0, 'scan_labelled': 0, 'scan_symbols': set()}
     snaps, so = load_snaps(snap_paths, counts)
-    univ, close, bo, move = load_bars(bar_paths, counts)
+    univ, close, bo = load_bars(bar_paths, counts)
+    move, move_basis = load_hour_range(bar_paths)
     cuts = move_cutpoints(move, univ)
     reg, co = load_scans(scan_paths, counts)
     bar_syms = {s for _, s in univ}; snap_syms = set(counts['eligible_per_symbol'])
@@ -285,7 +306,7 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
     no_eligible = sorted(s for s in bar_syms if s not in snap_syms)
     side = {
         'design': {'snap_window_s': SNAP_WINDOW_S, 'bar_close_window_s': BAR_CLOSE_WINDOW_S, 'scan_window_s': SCAN_WINDOW_S,
-                   'hs_min_n': HS_MIN_N, 'symbol_overlap_min': SYMBOL_OVERLAP_MIN, 'from': t_from.isoformat(), 'to': t_to.isoformat()},
+                   'hs_min_n': HS_MIN_N, 'symbol_overlap_min_snapshots': SYMBOL_OVERLAP_MIN, 'from': t_from.isoformat(), 'to': t_to.isoformat()},
         'objects': {'snaps': so, 'bars': bo, 'scans': co},
         'input_counts': {k: v for k, v in counts.items() if k not in ('snaps_per_symbol', 'eligible_per_symbol', 'scan_symbols')},
         'symbol_overlap': round(overlap, 4),
@@ -325,7 +346,8 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
         # day, split by the coin-hour's |move| tertile (bar closes, which are proven complete), so the loss channels can be
         # compared between unproven and proven objects at day level. Cutpoints are per month; ties fall to the lower tertile.
         'loss_by_move_tertile': {**loss_table(cells), 'cutpoints': {k: (list(v) if v else None) for k, v in sorted(cuts.items())},
-                                 'move': 'abs(close of the last bar / close of the first bar - 1), bars beginning in [hour-1h, hour)'},
+                                 'move': 'max close / min close - 1 over every bar beginning in [hour-1h, hour), from the filter hour-range file',
+                                 'move_basis': move_basis},
     }
     return out, side
 
@@ -509,7 +531,15 @@ def selftest():
               ct == (0.002, 0.010) and move_tertile(0.0015, ct) == 't1_low' and move_tertile(0.005, ct) == 't2_mid'
               and move_tertile(0.5, ct) == 't3_high' and move_tertile(None, ct) == 'no_move'
               and lt['substituted_share'] == 0.5 and lt['unpriced_share'] == 0.25 and lt['regime_unknown_share'] == 0.25
-              and lt['scan_age_s_p50_p90'] == [70.0, 80.0], json.dumps([ct, lt]))
+              and lt['scan_age_s_p50_p90'] == [70.0, 78.0], json.dumps([ct, lt]))
+        rb = os.path.join(tmp, 'rb.csv'); open(rb, 'w', encoding='utf-8').write('interval_begin,symbol,close\n')
+        with open(rb + '.hourrange.csv', 'w', newline='', encoding='utf-8') as f:
+            f.write('symbol,hour_begin_epoch,min_close,max_close,bars\nAAA/USD,1781510400,2.0,5.0,4\n')
+        mv, bs = load_hour_range([rb, bp_])
+        hk = (dt.datetime(2026, 6, 15, 9, tzinfo=dt.timezone.utc), 'AAA/USD')
+        check('hour range: move = max/min - 1 keyed to the hour that ends after the bars; a bar file with no range file is named',
+              abs(mv.get(hk, -1) - 1.5) < 1e-12 and len(mv) == 1 and bs['rb.csv'].startswith('range')
+              and bs[os.path.basename(bp_)].startswith('none'), json.dumps([[str(k) for k in mv], bs]))
         pm = json.load(open(s1))['per_month_real_share']
         check('per-month real-snapshot share is reported (condition (iv))', set(pm) == {'2026-06', '2026-07'}
               and 0 < pm['2026-06']['real_share'] < 1 and pm['2026-07']['real_share'] == 1,

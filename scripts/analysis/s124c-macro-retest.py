@@ -141,13 +141,20 @@ def coverage(times, series):
         d = t.date().isoformat(); s = series[t]
         c = days.setdefault(d, {'minutes': 0, 'stale': 0, 'lag_unknown': 0, 'fallback': 0, 'gaps_gt90s': 0,
                                 'gaps_gt300s': 0, 'max_gap_s': 0,
-                                **{f'null_{k}': 0 for k in COLUMNS + ('total_mcap',)}})
+                                **{f'null_{k}': 0 for k in COLUMNS + ('total_mcap',)},
+                                'mcap_change_60m_known': 0, 'mcap_change_60m_exact_zero': 0})
         c['minutes'] += 1
         if s['lag_s'] is None: c['lag_unknown'] += 1
         elif s['lag_s'] > STALE_S: c['stale'] += 1
         if s['fallback']: c['fallback'] += 1
         for k in COLUMNS + ('total_mcap',):
             if s[k] is None: c[f'null_{k}'] += 1
+        # Langston F1 (1586448153580675083): a vendor total frozen over the whole 60 min yields an exact 0 that is NOT
+        # unknown - the old definition's 89.2% degeneracy was found after the fact; this is the instrument that finds it
+        v, _ = mcap_change_at(times, series, t)
+        if v is not None:
+            c['mcap_change_60m_known'] += 1
+            if v == 0: c['mcap_change_60m_exact_zero'] += 1
         if prev is not None:
             g = (t - prev).total_seconds()
             if g > GAP_S:
@@ -155,6 +162,9 @@ def coverage(times, series):
             if g > GAP_LONG_S:
                 c['gaps_gt300s'] += 1
         prev = t
+    for c in days.values():
+        c['mcap_change_60m_exact_zero_share'] = (round(c['mcap_change_60m_exact_zero'] / c['mcap_change_60m_known'], 6)
+                                                 if c['mcap_change_60m_known'] else None)
     return days
 
 def feature_at(times, series, t, k):
@@ -346,7 +356,8 @@ class Study:
         spread, block 1 and 2) re-run on coin-hours whose coin carried a regime label that hour (the scanner's trading
         universe). REFUSES below SENS_MIN_DAYS test days or SENS_MIN_COIN_HOURS coin-hours. Reading: 'consistent' when
         both block lengths have the primary's sign and the block-1 intervals overlap; otherwise 'inconsistent'. It never
-        changes the decision. It can show the result is not an artefact of mixing scanned and unscanned coins; it cannot
+        changes the decision. An interval-overlap test on a wide sensitivity interval is low-power by construction, so
+        'consistent' means NOT CONTRADICTED AT THIS PRECISION, never confirmed (Langston, call 3); it cannot
         show what the coin-hours without a serving quote would have done, and does not validate their exclusion."""
         s1 = self.look(name, b, 24, 'test', 'spread', DECISION_LEVEL, block=1, seed=seed, scanned_only=True)
         s2 = self.look(name, b, 24, 'test', 'spread', DECISION_LEVEL, block=2, seed=seed, scanned_only=True)
@@ -361,7 +372,8 @@ class Study:
         if not p:
             out.update(refused=False, reading=None, reason='no primary result to compare'); return out
         same = all((L['result']['est'] > 0) == (p['est'] > 0) for L in (s1, s2))
-        overlap = s1['result']['lo'] <= p['hi'] and p['lo'] <= s1['result']['hi']
+        a = s1['result']
+        overlap = (None not in (a['lo'], a['hi'], p['lo'], p['hi'])) and a['lo'] <= p['hi'] and p['lo'] <= a['hi']
         out.update(refused=False, reading='consistent' if same and overlap else 'inconsistent',
                    sign_agrees=same, intervals_overlap=overlap)
         return out
@@ -373,33 +385,22 @@ class Study:
         va = self.look(name, b, 24, 'validation', 'spread', DECISION_LEVEL, block=1, seed=seed)
         a_all = self.look(name, b, 24, 'test', 'absolute', DECISION_LEVEL, block=1, seed=seed)
         a_obs = self.look(name, b, 24, 'test', 'absolute', DECISION_LEVEL, exclude_sub=True, block=1, seed=seed)
-        r = lambda L: L['result']
-        missing = [n for n, x in (('spread_1d', s1), ('spread_2d', s2), ('validation', va), ('absolute_all', a_all),
-                                  ('absolute_observed_only', a_obs)) if not r(x)]
-        if missing:   # B5 (i) needs both absolute legs: a missing one refuses rather than deciding on the other
-            return {'input': name, 'outcome': 'no_result', 'missing_looks': missing, 'looks': [s1, s2, va, a_all, a_obs]}
-        worse = min((a_all, a_obs), key=lambda x: x['result']['lo'])   # Langston B5 (i): decide on the worse leg
-        abs_lo = worse['result']['lo']
-        sign_ok = (r(s1)['est'] > 0) == (r(va)['est'] > 0)
-        spread_ok = r(s1)['lo'] > HURDLE_PP and r(s2)['lo'] > HURDLE_PP
-        if r(s1)['hi'] < HURDLE_PP and r(s2)['hi'] < HURDLE_PP:   # retire needs both block lengths, as retain does
-            outcome = 'retire'
-        elif spread_ok and sign_ok and abs_lo > 0:
-            outcome = 'retain'
-        elif spread_ok and sign_ok:
-            outcome = 'park_fee_blocked'
-        else:
-            outcome = 'park_open'
-        rec = {'input': name, 'outcome': outcome, 'sign_agrees': sign_ok, 'abs_lo_worse': abs_lo,
-               'abs_worse_leg': 'observed_only' if worse is a_obs else 'all_coin_hours', 'looks': [s1, s2, va, a_all, a_obs]}
-        # Langston 1586439733205143574: the spread and validation legs have no observed-only counterpart, and they gate
-        # both retain and retire - so a substituted-share difference lands there undetected. Run both ways and REPORT;
-        # the decision above is unchanged (whether these should also decide on the worse leg is put to Langston).
-        rec['spread_observed_only'] = {
-            'label': 'REPORTED, not decision-bearing: the same looks with substituted quotes excluded',
-            'looks': [self.look(name, b, 24, 'test', 'spread', DECISION_LEVEL, exclude_sub=True, block=1, seed=seed),
-                      self.look(name, b, 24, 'test', 'spread', DECISION_LEVEL, exclude_sub=True, block=2, seed=seed),
-                      self.look(name, b, 24, 'validation', 'spread', DECISION_LEVEL, exclude_sub=True, block=1, seed=seed)]}
+        # Langston 1586451867813285961 (judgement call 1): the spread and validation legs are run BOTH ways (all
+        # coin-hours, and with substituted quotes excluded) and DECIDE on the interval union per branch
+        s1o = self.look(name, b, 24, 'test', 'spread', DECISION_LEVEL, exclude_sub=True, block=1, seed=seed)
+        s2o = self.look(name, b, 24, 'test', 'spread', DECISION_LEVEL, exclude_sub=True, block=2, seed=seed)
+        vao = self.look(name, b, 24, 'validation', 'spread', DECISION_LEVEL, exclude_sub=True, block=1, seed=seed)
+        looks = [s1, s2, va, a_all, a_obs]          # looks[0] stays the primary (the sensitivity compares against it)
+        res = outcome_of(*(x['result'] for x in (s1, s2, va, s1o, s2o, vao, a_all, a_obs)))
+        if res['outcome'] == 'no_result':
+            return {'input': name, 'outcome': 'no_result', 'missing_looks': res['missing'], 'looks': looks,
+                    'spread_observed_only': {'looks': [s1o, s2o, vao]}}
+        outcome = res['outcome']; worse = a_obs if res['abs_worse_leg'] == 'observed_only' else a_all
+        rec = {'input': name, 'outcome': outcome, 'sign_agrees': res['sign_agrees'], 'abs_lo_worse': res['abs_lo_worse'],
+               'abs_worse_leg': res['abs_worse_leg'], 'spread_union': res['spread_union'], 'looks': looks,
+               'spread_observed_only': {'label': 'DECISION-BEARING: decided on the interval union with the all-coin-hours '
+                                                 'looks (retain on the lower lo, retire on the higher hi, signs agreeing '
+                                                 'under both)', 'looks': [s1o, s2o, vao]}}
         # scope 3d: wherever the absolute leg is negative, the per-side fee at which it turns positive — on the worse leg
         if worse['result']['est'] < 0 or outcome == 'park_fee_blocked':
             top = [x for x in self.rows[24] if self.inside(x, 'test') and x['y'] is not None
@@ -618,7 +619,7 @@ def sigma_d(study, seed=SEED):
                       'placebo sub-windows empty) is NOT in that max. min_retainable_gap = HURDLE_PP + (z two-sided 98.3% '
                       '+ z 80% power) x se_test_used. PRICED: a single-SE one-sided test of the SPREAD LEG at the hurdle '
                       '(about 80% power for lo > HURDLE_PP). NOT PRICED, all conjuncts of retain in decide(): the AND '
-                      'across block lengths 1 and 2, sign agreement with validation, the worse absolute leg lo > 0 '
+                      'across block lengths 1 and 2, the union with the substituted-excluded spread looks (lower lo), sign agreement with validation under both versions, the worse absolute leg lo > 0 '
                       '(fees and drift, not the gap - no gap value buys retain power when fees block it), and the '
                       'missing-look refusal (any absent look refuses regardless of gap). Outside decide(), the test '
                       'phase\'s void gate (a misbehaving positive or negative control voids every decision) is also not '
@@ -663,8 +664,38 @@ def check_pin(ix, pin, phase):
 
 def frozen_bounds(ix):
     for e in ix['entries']:
-        if e['phase'] == 'train': return e['bounds']
+        if e['phase'] == 'train':
+            if sorted(e['bounds']) != sorted(INPUTS):
+                raise SystemExit(f"REFUSED: frozen bounds are for {sorted(e['bounds'])}, this script studies {sorted(INPUTS)} "
+                                 '(a run index from another version of the input list)')
+            return e['bounds']
     raise SystemExit('REFUSED: no frozen bounds in the run index')
+
+def outcome_of(s1, s2, va, s1o, s2o, vao, a_all, a_obs):
+    """The decision rule on the eight look results (each a dict with est/lo/hi, or None).
+    Spread and validation (Langston 1586451867813285961, call 1): the spread legs gate both arms, so each branch takes
+    its conservative end of the union of the all-coin-hours and observed-only intervals - retain needs
+    min(lo_all, lo_obs) > HURDLE on both block lengths, retire needs max(hi_all, hi_obs) < HURDLE on both; the test and
+    validation signs must agree under BOTH versions. Absolute (B5 (i)): one-sided, so the worse leg is the lower lo.
+    Any missing look refuses: a missing observed-only look would otherwise degrade the union back to all-coin-hours."""
+    named = (('spread_1d', s1), ('spread_2d', s2), ('validation', va), ('spread_1d_observed_only', s1o),
+             ('spread_2d_observed_only', s2o), ('validation_observed_only', vao), ('absolute_all', a_all),
+             ('absolute_observed_only', a_obs))
+    missing = [n for n, x in named if not x or None in (x.get('est'), x.get('lo'), x.get('hi'))]
+    if missing: return {'outcome': 'no_result', 'missing': missing}
+    lo1, lo2 = min(s1['lo'], s1o['lo']), min(s2['lo'], s2o['lo'])
+    hi1, hi2 = max(s1['hi'], s1o['hi']), max(s2['hi'], s2o['hi'])
+    sign_ok = ((s1['est'] > 0) == (va['est'] > 0)) and ((s1o['est'] > 0) == (vao['est'] > 0))
+    worse_obs = a_obs['lo'] < a_all['lo']
+    abs_lo = a_obs['lo'] if worse_obs else a_all['lo']
+    spread_ok = lo1 > HURDLE_PP and lo2 > HURDLE_PP
+    if hi1 < HURDLE_PP and hi2 < HURDLE_PP: outcome = 'retire'
+    elif spread_ok and sign_ok and abs_lo > 0: outcome = 'retain'
+    elif spread_ok and sign_ok: outcome = 'park_fee_blocked'
+    else: outcome = 'park_open'
+    return {'outcome': outcome, 'sign_agrees': sign_ok, 'abs_lo_worse': abs_lo,
+            'abs_worse_leg': 'observed_only' if worse_obs else 'all_coin_hours',
+            'spread_union': {'lo_1d': lo1, 'lo_2d': lo2, 'hi_1d': hi1, 'hi_2d': hi2}}
 
 # ───────────────────────────── CLI ─────────────────────────────
 def build(args, ix=None):
@@ -761,7 +792,9 @@ def headline_population(quotes):
             'unpriced': len(u) - real - sub, 'serving_share': (real / len(u)) if u else None,
             'label': ('measured on the share of the registered bar universe carrying a serving quote. Unpriced = no '
                       'serving snapshot in (hour-300 s, hour] and no fallback close; this is NOT condition (ii) (no '
-                      'eligible snapshot in any window), which is a per-coin quantity two orders of magnitude smaller.')}
+                      'eligible snapshot in any window), which is a per-coin quantity two orders of magnitude smaller. '
+                      'Substituted here = the ENTRY hour is a substituted close; exclude_substituted drops a coin-hour '
+                      'when EITHER end is substituted, so its population is smaller than serving_snapshot_quote.')}
 
 def run_controls(st, b_real, seed=SEED, noise_ratio=1.0):
     """Positive: synthetic input = the hour's equal-weighted forward 24 h net return + noise (sd = noise_ratio x its
@@ -824,7 +857,8 @@ def synth(tmp, n_days=120, n_coins=30, effect_pp=2.0, drift_pp=2.5, seed=7):
                    'btc_dominance_pct': 50 + dom[m // 60], 'mcap_momentum': rng.gauss(0, 1),
                    'funding_rate': None if m % 2003 == 0 else rng.gauss(0, 1), 'fallback_active': m % 3001 == 0,
                    'snapshot': json.dumps({'lastSuccessAt': (t - dt.timedelta(seconds=lag)).isoformat(),
-                                           'totalMarketCapUsd': None if m % 2503 == 0 else 3e12 * math.exp(0.001 * mcw[m])})}
+                                           'totalMarketCapUsd': None if m % 2503 == 0 else
+                                               3e12 * math.exp(0.001 * mcw[m - m % (120 if m // 1440 == 3 else 10)])})}
             if with_mod: row['modifier_value'] = None
             buf.write(json.dumps(row) + '\n')
         open(p, 'wb').write(gzip.compress(buf.getvalue().encode()))
@@ -933,9 +967,24 @@ def selftest():
               hp.get('in_universe') and hp['serving_snapshot_quote'] + hp['substituted_close'] + hp['unpriced'] == hp['in_universe']
               and 'NOT condition (ii)' in hp.get('label', ''), json.dumps({k: v for k, v in hp.items() if k != 'label'}))
         so = [d.get('spread_observed_only', {}).get('looks', []) for d in test['decisions'] if d['outcome'] != 'no_result']
-        check('the spread and validation legs are also reported with substituted quotes excluded, beside the decision',
+        check('the spread and validation legs are also run with substituted quotes excluded, and are decision-bearing',
               so and all(len(L) == 3 and all(x['exclude_substituted'] and x['result'] for x in L) for L in so)
-              and [x['split'] for x in so[0]] == ['test', 'test', 'validation'], str(len(so)))
+              and [x['split'] for x in so[0]] == ['test', 'test', 'validation']
+              and all('spread_union' in d for d in test['decisions'] if d['outcome'] != 'no_result'), str(len(so)))
+        H = HURDLE_PP; R = lambda e, lo, hi: {'est': e, 'lo': lo, 'hi': hi}
+        good, bad_lo = R(H + 3, H + 1, H + 5), R(H + 3, H - 1, H + 5)
+        low, low_hi = R(H - 3, H - 5, H - 1), R(H - 3, H - 5, H + 1)
+        ab = R(1, 0.5, 2)
+        cases = {
+            'retain when both versions clear': (outcome_of(good, good, good, good, good, good, ab, ab)['outcome'], 'retain'),
+            'observed-only lo below the hurdle blocks retain': (outcome_of(good, good, good, bad_lo, good, good, ab, ab)['outcome'], 'park_open'),
+            'observed-only sign disagreement blocks retain': (outcome_of(good, good, good, good, good, R(-1, -2, 0), ab, ab)['outcome'], 'park_open'),
+            'retire when both versions sit below': (outcome_of(low, low, low, low, low, low, ab, ab)['outcome'], 'retire'),
+            'observed-only hi above the hurdle blocks retire': (outcome_of(low, low, low, low, low_hi, low, ab, ab)['outcome'], 'park_open'),
+            'a missing observed-only look refuses': (outcome_of(good, good, good, good, None, good, ab, ab)['outcome'], 'no_result'),
+            'absolute worse leg is the lower lo': (outcome_of(good, good, good, good, good, good, ab, R(1, -0.1, 2))['outcome'], 'park_fee_blocked')}
+        check('judgement call 1: the union rule, each branch and the missing-look refusal',
+              all(a == b for a, b in cases.values()), json.dumps({k: v[0] for k, v in cases.items()}))
         sen = {x['input']: x for x in test.get('sensitivity', [])}
         check('ruling A(2): the trading-universe sensitivity runs per input and reads consistent on the planted input',
               sorted(sen) == sorted(INPUTS) and sen['btc_dominance_pct'].get('reading') == 'consistent'
@@ -952,6 +1001,27 @@ def selftest():
         check('ruling B(2): a thin scanned population (days met, coin-hours short) REFUSES instead of publishing a thin arm',
               nd >= SENS_MIN_DAYS and 0 < sr['looks'][0]['n_coin_hours'] < SENS_MIN_COIN_HOURS and sr['refused']
               and sr['reading'] is None, f"{sr.get('reason')} days={nd}")
+        cov = ix['entries'][0]['coverage_per_day']
+        d3 = cov.get('2026-05-19', {}); d4 = cov.get('2026-05-21', {})   # 05-20's first hour still reaches back into the frozen day
+        check('F1: a vendor total frozen over 60 min is counted as exact zero per day; a 10-min hold is not',
+              d3.get('mcap_change_60m_exact_zero', 0) > 0 and d4.get('mcap_change_60m_exact_zero') == 0
+              and d4.get('mcap_change_60m_known', 0) > 0 and 'mcap_change_60m_exact_zero_share' in d4,
+              json.dumps({k: (v.get('mcap_change_60m_exact_zero'), v.get('mcap_change_60m_known')) for k, v in (('d3', d3), ('d4', d4))}))
+        stf = Study(tms_s, ser_s, qts_s, spl_s)
+        bb = frozen_bounds(ix)['btc_dominance_pct']
+        e = stf.sensitivity('btc_dominance_pct', bb, None)['looks'][0]['result']['est']
+        real = stf.sensitivity('btc_dominance_pct', bb, {'result': {'est': e, 'lo': -1e9, 'hi': 1e9}})
+        flip = stf.sensitivity('btc_dominance_pct', bb, {'result': {'est': -e, 'lo': -1e9, 'hi': 1e9}})
+        far = stf.sensitivity('btc_dominance_pct', bb, {'result': {'est': e, 'lo': (1e6 if e > 0 else -1e7), 'hi': (1e7 if e > 0 else -1e6)}})
+        check('F2: the inconsistent branch fires on a sign flip and on a disjoint interval (each leg alone)',
+              real['reading'] == 'consistent' and flip['reading'] == 'inconsistent' and not flip['sign_agrees']
+              and flip['intervals_overlap'] and far['reading'] == 'inconsistent' and far['sign_agrees']
+              and not far['intervals_overlap'], json.dumps([real['reading'], flip['reading'], far['reading']]))
+        badix = {'entries': [{'phase': 'train', 'bounds': dict(frozen_bounds(ix), mcap_momentum=[0, 1])}]}
+        try:
+            frozen_bounds(badix); check('F3: bounds from another input list refuse with a named reason', False)
+        except SystemExit as ex:
+            check('F3: bounds from another input list refuse with a named reason', 'another version of the input list' in str(ex), str(ex))
         dic = test.get('decision_interval_check', {})
         check('test records the realized decision-interval SE against the pre-registered one (post hoc, labelled)',
               all(set(dic.get(k, {}).get('observed_se_pp', {})) == {'decision_block1', 'decision_block2', 'negative_control'}
@@ -995,8 +1065,11 @@ def selftest():
         objs, tms, ser2, _, qts, spl, _, _ = build(argparse.Namespace(macro=paths, quotes=qp, cutoff=base[base.index('--cutoff') + 1],
                                                                      epoch_start=base[base.index('--epoch-start') + 1]))
         hd = Half(tms, ser2, qts, spl).decide('btc_dominance_pct', frozen_bounds(ix)['btc_dominance_pct'])
-        check('absolute leg: a missing observed-only leg refuses (no silent one-leg decision)',
-              hd['outcome'] == 'no_result' and hd.get('missing_looks') == ['absolute_observed_only'], json.dumps(hd.get('missing_looks')))
+        # since judgement call 1 (Langston 1586451867813285961) every substituted-excluded look decides, so all four refuse
+        check('a missing observed-only look refuses on every leg (no silent one-leg decision)',
+              hd['outcome'] == 'no_result' and hd.get('missing_looks') == ['spread_1d_observed_only', 'spread_2d_observed_only',
+                                                                            'validation_observed_only', 'absolute_observed_only'],
+              json.dumps(hd.get('missing_looks')))
         try:
             main(['test'] + base); check('a second test opening refuses', False)
         except SystemExit as e:
