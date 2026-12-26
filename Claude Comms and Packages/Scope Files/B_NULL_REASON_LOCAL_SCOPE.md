@@ -3,7 +3,7 @@
 change-class: non_architecture
 Plan: `SPRINT_TO_LIVE_PLAN` row **52a** · Issue `#1178` · Owner: CC-B (NEW Claude) · Reviewer: Langston
 Authority: PM `1586356940131274823` (2026-12-26, slot check `20261226T121339Z_CC-B`): Steps 1 and 2 only, offline, under Kyle's Dec 23 direction to work batches that do not depend on the deploy hold. Row 52a is on the agreed plan; row 52 (`B-SILENT-STRATEGY-CENSUS`), which it follows, closed 2026-11-30 (`8ffc89866`).
-Status: **r0 — Step 1 draft, OFFLINE.** No code, no staging read, no database read, no deploy. Parks at its last finished step on PM's release-done post (row 107 Step 9 resumes).
+Status: **r0.1 — Step 1 draft, OFFLINE (fresh-reader round 2 folded).** No code, no staging read, no database read, no deploy. Parks at its last finished step on PM's release-done post (row 107 Step 9 resumes).
 Read at: `origin/migration/aws-supabase` @ `312f884d6` (every `path:line` below is at that ref).
 Method: the edge-finding method does not apply: no threshold, gate, score or calibration value changes (KD-184 "When it applies"). This batch corrects comments and adds a counting instrument.
 
@@ -13,7 +13,7 @@ Method: the edge-finding method does not apply: no threshold, gate, score or cal
 
 Each strategy that declines records **why** in one shared slot (`server/utils/null-reason-tracker.ts`), and the caller reads it back after the strategy returns nothing. The slot is safe only if nothing else can write it between the reset and the read. The active signal orchestrator and the xStock VTS read it with no wait in between. **The crypto VTS reads it after a wait** (`await generatePhase10Signal`), so another evaluation can overwrite it first, and the crypto VTS would then record that other evaluation's reason as its own. Three comments in the code say the slot is safe, for the wrong reason.
 
-The row has two parts and **only two** (PM, and the row's own text): **(1) correct the three comments; (2) measure whether a crossed reason ever happens.** The real fix (each evaluation carries its own reason, 166 call sites) is a separate after-live batch, `B-NULL-REASON-RETURN-VALUE` (`#1178` second home, `PRE_LIVE_SPRINT.md` after live), and stays there.
+The row has two parts and **only two** (PM, and the row's own text): **(1) correct the three comments; (2) measure whether a crossed reason ever happens.** The real fix (each evaluation carries its own reason; October counted 166 call sites, today `git grep -o "setNullReason("` outside tests and the tracker gives 175) is a separate after-live batch, `B-NULL-REASON-RETURN-VALUE` (`#1178` second home, `PRE_LIVE_SPRINT.md` after live), and stays there.
 
 ## 1. Re-read of the issue against today's code (PM's first instruction)
 
@@ -25,7 +25,7 @@ The row has two parts and **only two** (PM, and the row's own text): **(1) corre
 | Active orchestrator: reset, detect, read, no `await` (Oct `:2756-3226`, 18 strategies) | 18 reset/read pairs at `signal-orchestrator.ts:3196-3707`; **0 `await` between any reset and its read** (enumerated pair by pair) | still safe |
 | xStock: reset, detect, read, no `await` (Oct `eval-cycle.ts:562→602`) | `eval-cycle.ts:606` reset → `callStrategyDetect` (synchronous) → `:655` read; 0 `await` between | still safe |
 | **Crypto VTS: reset → `await generatePhase10Signal` → read (Oct `vts-runner.ts:5668→5671→5682`)** | **`vts-runner.ts:6108` reset → `:6111` `await generatePhase10Signal(…)` → `:6122` `getNullReason()`** | **no — still exposed** |
-| 2 null returns after the first post-detect `await` set no reason (Oct `:2337` asset-class, `:2580` PERSIST_FAIL) | the first `await` in `generatePhase10Signal` (`:1623-3277`) is `:2298`; after it, **two** `return null` set no reason: `:2463` (asset-class resolution failure at trade-open) and `:2732` (`[B79.0g][PERSIST_FAIL]`); the other 12 set a reason on the line before (14 null returns after `:2298` in all) | same two, moved |
+| 2 null returns after the first post-detect `await` set no reason (Oct `:2337` asset-class, `:2580` PERSIST_FAIL) | the first `await` in `generatePhase10Signal` (`:1623-3277`) is `:2298`; after it, **two** `return null` set no reason: `:2463` (asset-class resolution failure at trade-open) and `:2732` (`[B79.0g][PERSIST_FAIL]`); the other 13 set a reason on the line before (15 null returns after `:2298` in all: `:2336, 2365, 2386, 2398, 2403, 2420, 2439, 2448, 2463, 2496, 2516, 2525, 2534, 2542, 2732`; October's figures were 14 and 12) | same two, moved |
 | Three comments argue safety from the wrong fact | tracker header `:2-5`; `active-funnel-tracker.ts:415-421` (still cites `vts-runner.ts:4863`; the read is now `:6122`); `signal-orchestrator.ts:31` ("verified zero Promise.all in this file") | no |
 
 **Commits touching the slot since 2026-10-08** (`git log -S"NullReason" --since=2026-10-08 -- server`): eight, none changes the crypto VTS read or the slot: `74009aed4`, `953ee4f4f` (row 107's offline xStock replay, separate process), `0919b7be8` (row 99c bar converter), `51068b670` (entry window reasons), `d35670b5c`/`c037f629a`/`e50523209` (xStock DBS), `40b438847` (fill mode). Population limit: `-S` finds commits that change the count of the string, not every commit near it.
@@ -33,11 +33,11 @@ The row has two parts and **only two** (PM, and the row's own text): **(1) corre
 ### 1a. What the re-read adds to the October picture (leads for Step 2, not findings)
 
 A fresh reader was handed the claim alone and asked what else is consistent with the code (`§8`). Re-derived at the ref:
-- **More writers than the two other loops.** Request- and job-driven code calls detectors directly and can write the slot during the crypto VTS wait without ever reading it: `routes.ts:10823-10847` (eight `strategyEngine.detect*` calls), `active-scan-diagnostic.ts:464-466`, and per the reader `stage-b-validator.ts`, `strategy-validator.ts`, `historic-signal-generator.ts` (not yet re-derived). Whether each is live is Step 2 work.
+- **More writers than the two other loops.** Request- and job-driven code calls detectors directly and can write the slot during the crypto VTS wait without ever reading it: `routes.ts:10823-10847` (nine `strategyEngine.detect*` calls) and `routes.ts:14741-14743` (three), `active-scan-diagnostic.ts:464-466`, and per the reader `stage-b-validator.ts`, `strategy-validator.ts`, `historic-signal-generator.ts` (not yet re-derived). Whether each is live is Step 2 work.
 - **The October bound "a microtask hop alone does not expose a null" depends on no other loop's continuation sharing the same microtask drain.** Unsettled either way from the code; the reader found no shared promise linking the loops (a name search, not a trace). **The instrument in OBJ-2 does not depend on settling it** — it detects a crossed reason by whatever path.
 - **A possible second crypto VTS cycle:** the first cycle runs before `isAutonomousRunning` is set (`vts-runner.ts:6472-6483`, "Batch 52 Fix 16B"), so two start calls during it could run two crypto VTS loops at once (inferred, not observed). Step 2 traces it.
 
-**Where the read reason goes** (why a crossed reason matters, `vts-runner.ts:6122-6176`): it is classified (`classifyVtsNullReason`, `:1004`) into strategy-null versus post-signal rejection, archived as the signal-eval record's `rejectStage` and `reason` (`:6138-6147`), and counted in the Filter Diagnostics null-reason tables (`:6169-6176`). So a crossed reason would mislabel crypto VTS decline telemetry and the archived reject stage; it changes no trade, no gate and no ranking. Row 125's note on `#1178` stands: it touches the REJECTED population only.
+**Where the read reason goes** (why a crossed reason matters, `vts-runner.ts:6122-6176`): it is classified (`classifyVtsNullReason`, `:1004`) into strategy-null versus post-signal rejection, archived as the signal-eval record's `rejectStage` and `reason` (`:6138-6147`), and counted in the Filter Diagnostics null-reason tables on both branches: post-signal rejections (`:6156-6182`) and true strategy nulls (`:6183-6207`). Who reads the archived `rejectStage` downstream is traced at Step 2. So a crossed reason would mislabel crypto VTS decline telemetry and the archived reject stage; it changes no trade, no gate and no ranking. Row 125's note on `#1178` stands: it touches the REJECTED population only.
 
 ## 2. Architectural read (1.a)
 
@@ -56,7 +56,7 @@ Corpora searched: `BATCH_CATALOG.md`, `PHASE_HISTORY.md`, `RUNNING_ISSUES.md` (b
 
 **Tier 2 (read or called only):** `classifyVtsNullReason` (`vts-runner.ts:1004`, the stage table; disposition 1); row 107's replay `server/scripts/w20c/real-deps.ts:98` (separate process, synchronous reset/read; disposition 1); xStock `eval-cycle.ts:606-655` (disposition 1).
 
-**Ledger (§9.5(b-ii)):** `#1178` is the only open entry on the component; `#395` (`RUNNING_ISSUES.md:3168`, closed 2026-10-08) was the historical `setNullReason is not defined` bundling error, a different failure. No Kyle-approved decision makes the await-spanning read intentional; the System Manual's invariant says the opposite.
+**Ledger (§9.5(b-ii)):** `#1178` is the only open entry about a CROSSED reason. Related open entries, different failures: `#102` (`RUNNING_ISSUES.md:945`, OPEN Tier 3: ORB early returns set no reason, a missing reason) and `#220` (`:2994`, headed OPEN: the frozen historical `setNullReason is not defined` log anomaly, the bundling failure `#395` closed 2026-10-08 at `:3168` and `c18704eed` fenced). `#395`'s closure note (`:3169`) also points at a return-value refactor; that is the same work as `B-NULL-REASON-RETURN-VALUE`, already homed by `#1178`, and Step 10 cross-references the two so it is not listed twice. No Kyle-approved decision makes the await-spanning read intentional; the System Manual's invariant says the opposite.
 
 ## 4. Objectives
 
@@ -76,14 +76,14 @@ Window: **7 days of crypto VTS cycles after deploy** (a period; the VTS runs eve
 
 ## 5. Out of scope (stated so it is not drift)
 
-- The 166-site refactor to an evaluation-local reason (`B-NULL-REASON-RETURN-VALUE`, after live).
-- The pre-await unset returns (`vts-runner.ts:1619`, `:1653`, `:2291`) that record `unknown`: a missing reason, not a crossed one (`unknown` is a deliberate bucket, `3636a498f`).
+- The whole-codebase refactor (about 175 call sites) to an evaluation-local reason (`B-NULL-REASON-RETURN-VALUE`, after live).
+- The pre-await unset returns: `vts-runner.ts:1653` and `:2291` in `generatePhase10Signal`, and `:1619` in `callStrategyDetect` (unknown strategy). With no crossing they record `unknown` (`:2291` follows a detect, so whatever the detector left): a missing reason, not a crossed one (`unknown` is a deliberate bucket, `3636a498f`).
 - The orchestrator's lack of an overlap guard and the possible second VTS cycle (§1a): traced at Step 2 only as far as they bear on the instrument; anything they turn up gets its own §9.4 disposition.
 - The main Dashboard and AI pages (Kyle 2026-10-19): untouched.
 
 ## 6. Overlap with parked work in the same two files (PM's instruction)
 
-The two files this batch's code touches beyond the tracker are **`server/services/vts-runner.ts`** (OBJ-2 at the read, `:6108-6122`) and **`server/services/signal-orchestrator.ts`** (OBJ-1, one comment line `:31`). Four of my parked rows have committed, undeployed code in them (commit subjects led by the batch id, files from `git show --name-only`):
+Besides the tracker and `server/core/observability/active-funnel-tracker.ts` (OBJ-1 comment; neither has parked work), the two files this batch's code touches are **`server/services/vts-runner.ts`** (OBJ-2 at the read, `:6108-6122`) and **`server/services/signal-orchestrator.ts`** (OBJ-1, one comment line `:31`). Four parked rows (three mine, 124c CC-C's) have committed code in them not yet released to staging (commit subjects led by the batch id, files from `git show --name-only`):
 
 | row | batch | vts-runner.ts commits | signal-orchestrator.ts commits | parked at |
 |---|---|---|---|---|
@@ -102,7 +102,7 @@ The two files this batch's code touches beyond the tracker are **`server/service
 
 ## 8. Fresh-reader record
 
-`REVIEWER r1: claim-only · what other states are consistent with the claims (await interleave; two unset null returns after the first await) · hits: request/job-driven detector callers also write the slot; the microtask bound is unsettled from code; a possible second crypto VTS cycle; the two unset returns confirmed (:2463, :2732) · re-derived y (routes.ts:10823-10847, active-scan-diagnostic.ts:464-466, vts-runner.ts:6472-6483) — §1a added.` An object round on this file is owed before dispatch.
+`REVIEWER r1: claim-only · what other states are consistent with the claims (await interleave; two unset null returns after the first await) · hits: request/job-driven detector callers also write the slot; the microtask bound is unsettled from code; a possible second crypto VTS cycle; the two unset returns confirmed (:2463, :2732) · re-derived y (routes.ts:10823-10847, active-scan-diagnostic.ts:464-466, vts-runner.ts:6472-6483) — §1a added.` `REVIEWER r2: object handed (this file at 9956c3de8) · what other states are consistent with each cited object · 6 hits: null-return count 15/13 not 14/12; routes callers nine + three more; call sites 175 not 166; #102 and #220 also open; the counters sit on two branches; 124c is CC-C's and the funnel-tracker path was missing · re-derived y (vts-runner.ts:2298-2732, :6150-6210; routes.ts:10820-10850, :14741-14743; RUNNING_ISSUES.md:945, :2994; git grep counts) — all six corrected in r0.1.`
 
 ## 9. Governance this batch will owe (Step 10, class `non_architecture`)
 
