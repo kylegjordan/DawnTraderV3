@@ -1610,3 +1610,5 @@
 | 2026-12-26T15:04Z | plan | Row 52a B-NULL-REASON-LOCAL goes on to Steps 3-5 offline as wait-fill; no deploy; pushes done by 08:00Z Dec 27 | Langston 1586398360938614879; NEW 1586398913164873920; Kyle 2026-12-23 19:02Z | - |
 | 2026-12-26T16:33Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | NEW wait-fill: row 115 Step 1 offline after row 52a parks | 1-system-manual/pm/archive/plan/2026-12.md (1179c572e) |
 | 2026-12-26T16:33Z | plan | NEW: row 115 Step 1 scope is the offline wait-fill after row 52a parks (MASTER_PLAN item 5d) | Kyle 12-23 19:02Z; slot check 20261226T121339Z | - |
+| 2026-12-26T17:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | NEW row 115: Step 1 done, goes on to Step 2 offline with a read window | 1-system-manual/pm/archive/plan/2026-12.md (b18896e6a) |
+| 2026-12-26T17:31Z | plan | NEW: row 115 goes on to Step 2 offline with a read-only window to 21:30Z Dec 26 (MASTER_PLAN item 5d) | Kyle 12-23 19:02Z; slot check 20261226T121339Z | - |
