@@ -1,0 +1,139 @@
+# B-EXIT-TICKER-LEG-ADAPTER-SIDES — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
+
+change-class: non_architecture · owner: cc-c (ANALYST Claude) · sprint row 65 · issues `#952`, `#941` (last leg), `#1056` am. 5
+Scope: `Scope Files/B_EXIT_TICKER_LEG_ADAPTER_SIDES_SCOPE.md` (r2 approved; Langston conditions §3a r1 and §3b r2, last at `b88b78a1e`).
+Code read at `origin/migration/aws-supabase` = `b88b78a1e7b1` (no source file this batch touches changed between the scope's ref `d45df8d7c` and here; Langston's own compare, r2 ruling).
+**Offline audit.** No staging, database or log read was made for this document (PM order: none before release-done Dec 27; KD-273). Source 2 (runtime and database) is therefore **deferred to OBJ-3 only**, stated below; OBJ-1 and OBJ-2 change no behaviour, so they need none.
+
+---
+
+## 0. PREVIOUSLY STATED vs NOW
+
+- **PREVIOUSLY STATED:** OBJ-1 fixes three code comments (`lpa:54`, `kwa:126-128`, `kwa:1509-1511`) and System Manual `:704`, `:5044`, `:5047`. **NOW:** six code comments (adds `aee:2660`, `aee:3447`, `shared/schema.ts:1917`), the same three System Manual sentences plus a stated status for hop 7 (`SM:703`), and three System Impact Map lines (`:76`, `:227`, `:485`). **REASON:** the full sweep at the ref (§A1) found three more code copies of the "ticker PRINT" wording, all from `68930cd35`; Langston C-2 and §3a-2 added the System Impact Map; the `:485` writer list was found by the hand comparison in §B (four of six writers named).
+- **PREVIOUSLY STATED:** claim B (the adapter row's four side fields have no reader) `NOT RE-READ`. **NOW:** no production reader found by the census in §A2; the claim is routed to a claim-only fresh reader (record in §E). **REASON:** census run at Step 2 as the scope required.
+- **PREVIOUSLY STATED:** OBJ-3 instrument "the staging archive". **NOW:** two instruments, one durable (`closed_trades.metadata.ladderShadow`, per trade) and one process-lifetime (the level-basis diagnostics on the filter-diagnostics response, zeroed by every restart). **REASON:** §A4, read from the write sites.
+
+---
+
+## A. THE AUDIT
+
+### A1. OBJ-1 — every copy of the wrong wording (source 1, read at the ref)
+Sweep: `git grep -n -i -E "clean ticker print|ticker print|clean print|last-trade print|clean feed's badge" origin/migration/aws-supabase -- server shared client 1-system-manual ':!1-system-manual/_archive'` → 26 lines. **Positive control:** the same patterns return matches at the parent `b88b78a1e^` in all six target files (SIM 1, SM 2, kwa 2, aee 2, lpa 1, schema 1 matching lines), so a zero after the fix is informative. `_archive` is **out** (frozen history, never edited); `RUNNING_ISSUES.md`, `EXIT_PATH_MACHINERY_AUDIT_2026-08-30.md`, `PHASE_19_PLAN.md`, `pm/OPEN_BATCH_REGISTER.md` hits are dated records that quote or describe the error and are **not edited** (they are history; `#952` gets its closure line instead).
+
+What is actually true, re-read: `kraken-v2-translator.ts:66-80` — `translateV2ToV1` writes `c` as `(bid+ask)/2` whenever `markKindOf(bid, ask)` is `'mid'`, and falls back to `last` only on an empty side (Directive 8.9.1). The true last trade travels separately in `lastTrade` (P-7i). So the two `kraken_ws` producers differ by **which best bid and offer** (the ticker's or the mini-book's), not by kind. The correct wording already exists in the repo at `aee:5852-5856` (corrected 2026-08-30) and `SYSTEM_IMPACT_MAP.md:411`.
+
+| target | at the ref | origin (`git log -S`, per file) | disposition |
+|---|---|---|---|
+| `live-pricing-adapter.ts:54` | "a ghost-contaminated book MIDPOINT and a clean ticker PRINT both arrive stamped `kraken_ws`" | `b95d8e708` 2026-08-23 (B-EXIT-PROVENANCE stage 1) | (2) reword |
+| `kraken-websocket-adapter.ts:126-128` | "ticker print and the book midpoint … a clean feed's badge" | `b95d8e708` | (2) |
+| `kraken-websocket-adapter.ts:1509-1511` | "emitted with the SAME `source` as a ticker print" | `b95d8e708` | (2) |
+| `active-execution-engine.ts:2660` | "CANNOT discriminate a book midpoint from a ticker print" | `68930cd35` 2026-08-26 | (2) |
+| `active-execution-engine.ts:3447` | "a ghost book MIDPOINT and a clean ticker PRINT both stamp `kraken_ws`" | `68930cd35` | (2) |
+| `shared/schema.ts:1917` | "A ghost-contaminated book MIDPOINT and a clean ticker PRINT both arrive stamped `kraken_ws`" | `68930cd35` | (2) — comment only, no column or migration change |
+| `SYSTEM_MANUAL.md:5044` | table cell "the last-trade-print handler" | — | (2) |
+| `SYSTEM_MANUAL.md:5047` | "`handleV2TickerUpdate` emits a **LAST-TRADE PRINT**" (verbatim) | — | (2) |
+| `SYSTEM_MANUAL.md:704` hop 8 | "EXIT: `aee:1485` `getPriceWithFallback(symbol, 2000)` … the exit trigger is the UNSMOOTHED TICKER MIDPOINT" | — | (2) rewrite to the sided selection: crypto `selectTouchPrice` bid (`aee:4295-4359`, `selectExitTrigger` `aee:5058-5064`), xStock judged bid, other classes the mark (`exit-trigger.ts:89-92`) |
+| `SYSTEM_MANUAL.md:703` hop 7 | "entry, stop and target are derived from a SMOOTHED TICKER MIDPOINT" | — | **status stated, not edited** (§3a-4): entry levels are this batch's out-of-scope neighbour; whether hop 7 still holds is checked at implementation against `signal-orchestrator.ts` and written beside hop 8 as "verified at <ref>" or "not verified here, see <home>" |
+| `SYSTEM_IMPACT_MAP.md:76` | KD-19 paragraph: `SideSizes` sits "on `live-pricing-adapter.ts` `CachedPrice`" | — | (2) false: the adapter row has no `sideSizes` field (members `lpa:317-355`; the name occurs only as import `:4`, REST construction `:983`, the `updateCache` parameter `:1213`, pass-throughs `:1292`/`:1295`, event hop `:1650`) |
+
+**Provenance of the comments (§9.5(b)).** `b95d8e708`'s message, verbatim: *"handleV2BookUpdate emits a book MIDPOINT and handleV2TickerUpdate emits a ticker PRINT, and both stamped source:'kraken_ws'. Same cache key, last-writer-wins. That is how a ghost-contaminated midpoint reached the exit monitor wearing a clean feed's badge (#741)"*. The intent — split POLICY (`source`) from PROVENANCE (`producer`) — is still right and is not touched. Only the description of the ticker leg was wrong, and was already corrected in two places on 2026-08-29/30 (`#952`, `#941`) while these six copies were missed. `bridge/canonical/`: not consulted for these comments — they date from 2026-08-23/26, after the governance change, and their intent is recoverable from the commits above.
+
+### A2. OBJ-2 — the adapter row's four side fields: census (§9.5(a), (a-ii))
+
+**Entry points first, repo-wide.** `census --path server/services/live-pricing-adapter.ts` (header below) reports one scheduler touching the file: `setInterval` `lpa:468` (REST refresh, `REFRESH_INTERVAL_MS = 15000`, `:440`). Event entry: the `priceTick` subscriber at `lpa:1648`. Direct calls: `aee:4006`, `aee:4164`. **Exactly one timer; the other writers are call-driven.**
+
+**Writers of the row (`this.priceCache.set`):** exactly three, each writing all four fields:
+1. `fetchPrice` REST quote path `lpa:646-670` — writes `bid/ask/sidesCapturedAtMs/venueObservedAtMs` all `null` (`:661-666`).
+2. `updateCache` `lpa:1252-1270` — writes the caller's values (`:1264-1267`).
+3. `seedLastKnownGoodPrice` `lpa:1356-1378` — all `null` (`:1374-1377`).
+
+**Readers of the row — every access to the private map, enumerated by `grep -n "this\.priceCache" lpa` at the ref (21 sites):** `:526` `getPrice` (reads `cachedAt`, returns named fields); `:558` `peekCachedPrice` (returns `{price, source, ageMs}`); `:578` `getAllPrices` `forEach` (copies named fields); `:641`, `:1241` `_prevRow` (`lastTradePrice`, `lastTradeReceivedAtMs`); `:699` xStock REST gate, `:761` and `:799` last-known-good fallbacks, `:843` rate-limited reserve (each returns `price`, `observedAt`, `lastTradePrice`, `lastTradeReceivedAtMs`, source/producer); `:1000` `fetchMockPrice` (`price`); `:1348` seed `existing`; `:1446` and `:1503` `getPriceWithFallback` returns (named fields into `PriceQuote`, which has no side fields, `:275-298`); `:1570` (`source`, `timestamp`); `:1600-1621` size/clear only; `:517` delete on untrack. **Positive control for the token search:** `grep -nE "\.(bid|ask|sidesCapturedAtMs|venueObservedAtMs)\b|…"` over the file returns the interface (`:336-345`), the three row literals, the `updateCache` parameters (`:1195-1204`) and forward (`:1289-1295`), the REST builder's direct `updateFromRest` (`:979-981`, never the row) and the `priceTick` hop (`:1644-1650`) — and **no member read off a row object**. **No site reads any of the four.** The map is `private` (`:409`) and the type is not exported (`:316`), so no other module can name it.
+
+**Mutators/deleters:** test-only — `b-exit-provenance-fence.test.ts:371-483`, `b-price-side-p7i-last-trade.test.ts:51,96,116`, `b-price-staleness-bound-display.test.ts:24,88` reach the private map through `as unknown`/`as any` casts. Two fixtures write the four fields (`p7i:118`, `staleness-display:27`); none reads them (`p7i:96-99` reads `price`, `lastTradePrice`, `lastTradeReceivedAtMs`). Tests are outside `tsc` (`tsconfig.json:3` excludes `**/*.test.ts`), so a leftover fixture property would not fail compilation — it is removed in the same cut.
+
+**State the cut writes vs. the state that must survive (§9.5(a-ii), Langston C-1 and §3a-1).** The cut removes only the row's own copy. `updateCache`'s parameters (`:1195-1212`) and its forward to the shared cache (`:1287-1296`: `updateFromRest` with paired sides for `kraken_rest`, else `updateFromWebSocket(…, bid, ask, sidesCapturedAtMs, venueObservedAtMs, …, _writer, sideSizes)`) are **kept**. The failure that tsc cannot see: `updateFromWebSocket`'s parameters default to `null` (`price-cache.ts:900`+) and the store keeps old sides when none are stated (`:504`, `:972`), so dropping the forwarded arguments would compile, leave `price-cache.ts` and `touch-price.ts` unchanged, and freeze the ticker leg's `sidesCapturedAtMs` until the 2,000 ms gate ages it out. Hence the positive-control test in plan item P2.
+
+**Stale prose inside the file, same cut:** the docblock `:330-335` ("`getPriceWithFallback` returns this object, and `active-execution-engine.ts:1485` consumes it") and the comments at `:1260-1263` ("what the EXIT TRIGGER reads") and `:1273-1274` ("one write reaching BOTH the exit trigger (the map above) and SIGNAL GENERATION"). All three describe a route that `8a-P2` (`b434511cf`, 2026-09-14) replaced. `aee:1485` is now the `exit_integrity` knob region (knob read `:1487`).
+
+**Provenance (tier 1).** The fields came in with `9217e0faa` (B-PRICE-SIDE-BY-JOB, quoted verbatim in scope §2); its claim that "one method reaches both consumers" is still true for the live half (the forward). The exit stopped reading this row when `8a-P2` moved the trigger to `selectTouchPrice` over the book and the shared cache. **Disposition (5): disconnected, delete** — rule 18, `DELETED_COMPONENTS_LOG.md` row, archive copy under `_archive/deleted-code/` with `.removed` suffix.
+
+### A3. Claim A's limits (Langston §3a, C-4) — recorded, no work
+- **Other classes:** `exitTriggerClass` maps anything not `crypto_spot`/`xstock_spot` to `'other'` (`exit-trigger.ts:97-98`); `aee:5063` passes `{ otherClass: 'mark', mark: currentPrice }`; `exit-trigger.ts:89-92` returns the mark. The sideless trigger is held off by the class registry, not removed. Onboarding a third class owes a sided leg (`8a-P4b`'s business). Written into the System Manual hop-8 rewrite so it is visible at onboarding.
+- **Cold-book flatten:** `coldBookReferencePrice: _isFlatten ? exitPrice : …` (`aee:6072`) can book a sell at the mark; bounded by B-FEED-MISMATCH-FIX P2. §9.4 disposition (5), no work, citing that batch.
+
+### A4. OBJ-3 — the freshness question and its instruments
+**Mechanism (read at the ref).** The ticker leg's age stamp is `stampMs: q.venueObservedAtMs ?? q.sidesCapturedAtMs` (`touch-price.ts:225`), labelled `clockBasis` `'venue'` or `'receipt'` (`:233`). REST writers state no venue stamp (docblock `:200-201`), so a REST-written side is aged from **our receipt time**, not from when Kraken observed it. The shared cache has six side writers (`price-cache.ts:175-178`: `ws_ticker`, `ws_book`, `rest_poller`, `rest_batch`, `rest_adapter`, `rest_engine`); the four `rest_*` ones are receipt-clocked. The adapter's own REST poll runs every 15 s (`lpa:440`). Introducing commit `716017107` (2026-09-13, scope §2): receipt-dating a polled side was the accepted consequence, not the goal — disposition (1) until a decision says otherwise.
+
+**Instruments (from the write sites, not the names):**
+1. **Durable, per trade:** `_ladderAccumulate` (`aee:164-200`) folds every crypto exit-trigger walk into `byAcceptedSource` (`<basis>:<producer>`, producer = the side writer since `3n.l` increment 2, `69c9d8d1b`, 2026-09-26T22:34:42Z), `byReason`, `maxAcceptedAgeMs.ticker`, `markAgeUnknown`; flushed onto the open position (`aee:1726-1747`) and carried to `closed_trades.metadata.ladderShadow` at close (`aee:6483`). **The series is not continuous across `69c9d8d1b`** (`touch-price.ts` comment at the `producer` line): before it the producer named the mark's writer. ⇒ the window starts at that deploy, never earlier.
+2. **Process-lifetime:** the level-basis funnel and `krakenPriceSourceDiagnostics`, exposed on the filter-diagnostics response (`routes.ts:7729-7740`, "IN-MEMORY AND PROCESS-LIFETIME … a restart zeroes it"), including `getRestReceiptOrdering()` (row 14a's counter: REST writes over newer WebSocket sides). Readable only as a rate within one process lifetime; the Dec 27 release restarts it.
+
+**Not yet read:** both instruments' coverage on staging (blocked until release-done; PM told first). That read fixes the window off the instrument only (C-3).
+
+**STUDY_FRAMEWORK plan record — study `R65-OBJ3`, owner cc-c, reviewer Langston, v1 (this commit), registered before any coverage or measure read. Proposed for Langston to FREEZE at this Step 2 (C-3).** Exploratory→confirmatory split does not apply: one historical read, rule frozen first. **Run and recovery:** code ref = the deployed sha at read time (read from `/home/deploy/dawntrader-deploy.record`); reads by `dt-sql` only, PM told first, after release-done; evidence store = the progress report plus a committed query file; decided by owner + Langston + Coltrane under KD-34. **Alternative explanations to separate:** (a) REST acceptances concentrate on a few symbols (report distinct symbols); (b) they concentrate in WebSocket outages (report by day); (c) the label is wrong (positive control below).
+
+- **Question:** how often does a crypto exit-trigger decision rest on a ticker side whose age is measured on our receipt clock (a `rest_*` writer) rather than the venue's clock?
+- **Population:** crypto closed trades whose `metadata.ladderShadow` exists, closed after the `69c9d8d1b` deploy, both modes as recorded, exploration and organic lanes reported separately and never pooled.
+- **Primary measure M1:** share of accepted exit-trigger walks with `acceptedSource` `ticker_bbo:rest_*`, over all accepted walks — reported per trade and pooled, with distinct symbols beside every count.
+- **Secondary M2:** `getRestReceiptOrdering()` rate within one post-release process lifetime (context only, not decision-bearing).
+- **Minimum count:** at least 100 crypto closed trades AND at least 10 distinct symbols carrying `ladderShadow` in the window; below that, the result is "too small to decide" and OBJ-3 stays open (it does not default to either option).
+- **Decision rule:** M1 below 1% ⇒ **keep as built** (disposition (1), recorded under KD-34, OBJ-3 closes). M1 at or above 1% ⇒ options paper (keep / refuse receipt-clocked ticker sides at the exit trigger / age them by the poll interval), decided under KD-34 by owner + Langston + Coltrane with Kyle's 2026-09-03 ruling governing; any option that changes the gate re-declares the change-class at that amendment and runs the edge-finding method (rule 31, KD-184).
+- **Controls:** positive — WebSocket-written acceptances (`ticker_bbo:ws_ticker`, `book_top:kraken_ws_book`) must appear in the same trades (a window with no WebSocket acceptances means the instrument is not seeing the walk); negative — xStock trades carry no crypto ladder and must show zero.
+
+### A5. System Impact Map and System Manual read (sources 3 and 4)
+- SIM §2.1.2 (`:408-428`): the provenance split; the "last-trade print" error already corrected at `:411`; nothing new owed there.
+- SIM §2.2 Price Cache (`:476-487`): `:485` lists side writers "`rest_poller`, `rest_adapter`, `ws_ticker`, `ws_book`" — **four of the six** in `SidesWriter` (`price-cache.ts:175-178`; `rest_batch`, `rest_engine` missing). Fixed in P4.
+- SIM `:227` (cross-cutting registry, "Live-pricing adapter price maps"): cites `lpa:447`, `:1163`; the map's own declaration is `:409` and the key parse is `:610`. Re-cited after the cut (line numbers move), and the row states the map no longer holds sides.
+- SIM `:76` (KD-19): the false `sideSizes` claim, fixed in P4.
+- System Manual hops 7/8 and §5044-5047: A1. **Silence found:** the System Manual does not say anywhere that the exit trigger is class-dispatched with an `other` arm on the mark — written in by P3.
+- SIM blast radius for the adapter: unchanged by OBJ-1/OBJ-2 (no reader of the removed fields; no behaviour change).
+
+### A6. Ledger and catalog (source 5)
+Searched at the ref, by file and symbol (former filenames: `server/services/kraken-websocket-adapter.ts` and `paper-execution-engine.ts`, from `history.mjs`): `BATCH_CATALOG.md` — `live-pricing-adapter` 2 lines, `CachedPrice` 1 (B-4.5, the fee model, not this type), `updateCache` 2 (P19-B8.9/B8.9a source-tag work); `RUNNING_ISSUES.md` — `live-pricing-adapter` 19, `CachedPrice` 13, `updateCache` 1 (`#1056` am. 6: the shared cache's `lastWsMessageAtMs` advanced by the engine's REST fallback through `updateCache` — a shared-cache fact, kept as a cross-reference, unchanged by this batch), `ticker print` 3 + `ticker PRINT` 2 (`#952`, `#941`, the records of the error). Completion reports: `B_REST_SIDES_TO_CACHE` (the six writers), `B_EXIT_PROVENANCE` (the provenance split). **No decision found that the adapter row's sides must be kept**; no decision reported here as a defect.
+
+### A7. No observation window (§3a-5)
+**No `DEPLOY_WINDOWS` `open` row is owed.** OBJ-1 changes comments and documents; OBJ-2 deletes write-only state and is verified by CI (tsc, the new positive-control test, the existing suites) plus Langston's read; OBJ-3 reads history already recorded, not a window on a deployed change. The batch still deploys (OBJ-2 touches runtime code) but its verification does not wait on a staging period.
+
+---
+
+## B. AUDIT AIDS RUN
+Ref for code search: `git rev-parse HEAD` = `aaab8c556d3000c6ffc22e005294b68b62131e70` on a clean tree (only untracked `.claude/launch.json`); same source files as `b88b78a1e`.
+- `node scripts/crew-tooling/code-refs.mjs CachedPrice --file server/services/live-pricing-adapter.ts` → 4 references, 1 file: `:316` definition, `:409` map, `:557` `peekCachedPrice` return type (`CachedPrice['source']`), `:651` cast (`CachedPrice['source']`). All followed into A2; none reads a side field. Cannot see (printed): raw SQL; string-keyed access; dynamic import; JavaScript and `scripts/`; TypeScript outside both tsconfigs.
+- `code-refs.mjs updateCache --file …` → "no top-level declaration" (it is a method). **Not run as a symbol — methods are outside its modes;** replaced by a repo grep: callers `aee:4006`, `aee:4164`, `lpa:1648` (production); `cognitive-tuner.ts:103/634` is an unrelated private method of the same name.
+- `node scripts/crew-tooling/census.mjs --path server/services/live-pricing-adapter.ts` → header `CENSUS live-pricing-adapter at aaab8c556 (working tree)`; reach: `server/index.ts:1104` (dynamic import); one entry point, `[setInterval] lpa:468`. Cannot see (printed): type-aware uses under `--path`; string-keyed access; shell/Python/systemd as importers; computed imports; routes reached by HTTP; host-only units and cron; entry points not using the listed forms (setTimeout chains, event listeners — the `priceTick` subscriber `lpa:1648` is one, found by hand). **Not stated by the tool:** `scripts/` is outside its programs — grepped by hand: no `scripts/` reader; `docs/current_state/screeners_export/backend/routes.ts:4695-4697` is a frozen export copy calling `getAllPrices` (no sides).
+- `history.mjs <file> --ref origin/migration/aws-supabase` run for `live-pricing-adapter.ts` (58 commits, 12 batches), `kraken-websocket-adapter.ts` (86, 21; former name `server/services/kraken-websocket-adapter.ts`), `active-execution-engine.ts` (414, 89; former name `paper-execution-engine.ts`), `shared/schema.ts` (304, 69). Followed: B-EXIT-PROVENANCE, B-PRICE-SIDE-BY-JOB, B-REST-SIDES-TO-CACHE, B-KRAKEN-PRIMARY-KEY-RESOLUTION.
+
+**The eight blind-spot lines:**
+1. **Two value lists agreeing** — touched: `SidesWriter` (6, `price-cache.ts:175-178`) vs SIM `:485` (4). Mismatch; fixed in P4.
+2. **Literal copies of a list** — touched: the four field names appear in three row literals (`lpa:661-666`, `:1264-1267`, `:1374-1377`), the interface (`:336-345`) and two test fixtures (`p7i:118`, `staleness-display:27`); compared by hand, all removed together.
+3. **Properties and fields** — touched: the four fields are properties the aids cannot see; every `priceCache.get/set/forEach` site in the file read by hand (A2) and the claim routed to a fresh reader (§E).
+4. **Sibling producers of one label** — touched: the "ticker print" label, six code copies + SM + SIM swept with a positive control (A1); and the row's three writers (A2).
+5. **What a site means** — touched: `stampMs` is the venue clock or our receipt clock depending on the writer; `clockBasis` names which (A4). OBJ-3 reads that meaning, not just the number.
+6. **Error paths** — touched: `updateCache`'s key refusal returns before both writes (`lpa:1222-1233`) and is unchanged; removing row fields changes no branch.
+7. **A library's own behaviour** — N/A: nothing in this batch relies on library behaviour.
+8. **Files outside the TypeScript programs** — touched: `scripts/` grepped by hand (no reader); test files are outside `tsc`, so the leftover-fixture risk is handled by editing the two fixtures and by P2's test.
+
+---
+
+## C. THE PLAN (each item back-references its finding)
+- **P1 — OBJ-1 comments** (A1 rows 1-6): reword the six code comments to the corrected form already used at `aee:5852-5856` — both `kraken_ws` producers emit a midpoint; they differ by which best bid and offer; the kind is carried by the producer's `_mid`/`_last` suffix. No code change.
+- **P2 — OBJ-2 cut** (A2): remove the four fields from the adapter's `CachedPrice` interface and from the three row literals; correct the docblock and the two stale comments; **keep `updateCache`'s parameters and the forward (`:1287-1296`) unchanged**; remove the four properties from the two test fixtures. **New test:** a stated-sides `updateCache` call lands on the shared row with the stated `bid`/`ask`, an advancing `sidesCapturedAtMs` across two calls, the `sidesWriter` derived from the producer, and the `sideSizes` — for both the WebSocket and the `kraken_rest` branch; mutation-proved by dropping the forwarded arguments (test must fail). Archive copy + `DELETED_COMPONENTS_LOG.md` row.
+- **P3 — System Manual** (A1, A3, A5): rewrite hop 8 to the class-dispatched sided trigger with the `other` arm named; state hop 7's status; fix `:5044`, `:5047`.
+- **P4 — System Impact Map** (A1, A5): fix `:76`; complete `:485` to six writers; re-cite `:227` and state the map holds no sides.
+- **P5 — OBJ-3** (A4): after release-done and after Langston freezes A4's rule — coverage read (window only), then M1/M2, then the record or the options paper. Database reads via `dt-sql` only, PM told first.
+- **P6 — Governance exception** (§3a-6, C-3): the declared-open `GOVERNANCE_EXCEPTIONS` row is filed **in this Step 2 commit**, because OBJ-3 can outlast OBJ-1/OBJ-2.
+- **Ledger:** `#952` closes on P1+P3+P4; `#941`'s last leg with it.
+
+Nothing in the plan is `UNAUDITED`.
+
+## D. LIMITS
+- No runtime or database read in this document (source 2 deferred to P5).
+- `bridge/canonical/` not consulted: every component here post-dates the governance change and its intent is recoverable from the introducing commits (A1, A2, A4).
+- Hop 7's truth is not established here (A1).
+- xStock is excluded from OBJ-1/OBJ-3 (scope §3).
+
+## E. REVIEWER RECORD
+`REVIEWER: claim-only · "name the objects that would settle 'no production reader of the adapter row's four side fields', then which states of the world are consistent" · no reader path found in production or tests; listed readers I had not (`:699`, `:761`, `:799`, `:843`, `:1000`, size/status) · re-derived y — all 21 map accesses read at the ref (A2), none reads a side field.` Its listed limits: no `tsc` or test run, no runtime inspection, not every source-text test read. **The clean is not cited as evidence; A2's census is.** The reader's additional sites were a real gap in my first reader list and are now in A2.
+
+## F. IN PLAIN WORDS
+The audit found the wrong "trade price" wording in six places in the code, not three, plus three lines in the System Impact Map. It confirmed that nothing reads the adapter's own copy of the buy and sell prices, so that copy can go, as long as the same function keeps passing those prices to the shared store the exit really reads (a new test will prove that). For the freshness question it found a per-trade record that already counts which writer each exit price came from, and it proposes the test rule now, before any numbers are seen.
