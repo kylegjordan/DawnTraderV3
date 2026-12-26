@@ -1,6 +1,6 @@
 # OBJ-2 class A — chunk Q12 settled (method r4 + amendments 1 and 2)
 
-Pin `8c8b46bf6`. Inputs `inputs/Q12.tsv` (17 rows); reader A = `OBJ2_RERUN_PIN.md`; reader B = `OBJ2_Q12_READER_B.md`; diff `python OBJ2_DIFF.py Q12`. Live-key legs from `OBJ2_DEPLOY_GAP.tsv` (deployed `bf656884c`, read 2026-12-26T16:09:38Z): 14 READABLE, 2 STAMPED (A212, A213), 1 UNREADABLE (A211, an agreement, so no tally effect), 1 ZERO-UNSEEDED (A203: hand-checked below). Every DISAGREE settled by me at the pin; losing reading verbatim.
+Pin `8c8b46bf6`. Inputs `inputs/Q12.tsv` (17 rows); reader A = `OBJ2_RERUN_PIN.md`; reader B = `OBJ2_Q12_READER_B.md`; diff `python OBJ2_DIFF.py Q12`. Live-key legs from `OBJ2_DEPLOY_GAP.tsv` (deployed `bf656884c`, read 2026-12-26T16:09:38Z): 13 READABLE, 2 STAMPED (A212, A213), 1 UNREADABLE (A211, an agreement, so no tally effect), 1 ZERO-UNSEEDED (A203: hand-checked below). Every DISAGREE settled by me at the pin; losing reading verbatim.
 
 ## Counts
 | class | rows |

@@ -5,10 +5,12 @@ For every class-A row, compares the pin (8c8b46bf6) with the deployed sha read f
   READABLE    - site file identical at both shas AND the key's seed is present at the deployed sha
   STAMPED     - site file changed in the gap, key seeded at the deployed sha: the live read is a
                 Dec-7 runtime against a Dec-26 tree; usable, stamped with the read time
-  UNREADABLE  - zero live rows AND (site file ADDED in the gap, or no seed at the deployed sha
-                with the site file changed): a live-key zero is not a measurement (#661 leg 3);
-                out of the A-vs-B denominator for any disagreement that rests on this leg
-  ZERO-UNSEEDED - zero live rows, no seed, site file unchanged: hand-check for a runtime writer
+  UNREADABLE  - zero live rows AND (site file ADDED in the gap, or the key unseeded at the
+                deployed sha but seeded at the pin): a live-key zero is not a measurement
+                (#661 leg 3); out of the A-vs-B denominator for any disagreement resting on it
+  ZERO-UNSEEDED - zero live rows, unseeded at the deployed sha AND at the pin: an ordinary
+                state (by design, or a runtime writer); scored, hand-check the intent
+                (seeded_at_pin column added after Langston 1586424724697649218 correction 1, A083)
   UNPARSED    - module not resolvable from the call text: hand-check only where a disagreement
                 rests on the live-key leg
   A live row is presence evidence on its own: any row with live_rows > 0 is READABLE/STAMPED.
@@ -74,16 +76,18 @@ def parse(src, text, accessor):
 seed_cache = {}
 
 
-def seeded(token):
-    if token not in seed_cache:
-        rc, out, err = git('grep', '-l', '-F', token, DEPLOYED, '--', 'drizzle/')
+def seeded(token, ref=None):
+    ref = ref or DEPLOYED
+    if (token, ref) not in seed_cache:
+        rc, out, err = git('grep', '-l', '-F', token, ref, '--', 'drizzle/')
         assert rc in (0, 1), err
-        seed_cache[token] = bool(out.strip())
-    return seed_cache[token]
+        seed_cache[(token, ref)] = bool(out.strip())
+    return seed_cache[(token, ref)]
 
 
 # positive and negative controls, run before the population
 assert seeded('b67_1_btc_dominance_weight'), 'control: a long-seeded key must read as seeded'
+assert seeded('settings_max_age_ms', PIN) and not seeded('settings_max_age_ms'), 'control: a key seeded inside the gap must read seeded at the pin only'
 rc, _, _ = git('merge-base', '--is-ancestor', 'e940b9585', DEPLOYED)
 assert rc == 1, 'control: retry-storm commit must be outside the deployed sha'
 
@@ -98,34 +102,37 @@ for q in sorted(os.listdir(os.path.join(HERE, 'inputs'))):
             mod, const = parse(src, text, r['accessor'])
             fstat = status.get(r['file'], 'same')
             if not mod:
-                nlive, seed = '?', 'unknown'
-            elif mod.endswith('*'):
-                pre = mod[:-1]
-                nlive = str(sum(v for (mm, _), v in live.items() if mm.startswith(pre)))
-                seed = 'y' if seeded("'" + pre) else 'n'
-            elif const == 'DYNAMIC':
-                nlive = str(sum(v for (mm, _), v in live.items() if mm == mod))
-                seed = 'y' if seeded("'" + mod + "'") else 'n'
+                nlive, seed, seedp = '?', 'unknown', 'unknown'
             else:
-                nlive = str(live.get((mod, const), 0))
-                seed = 'y' if seeded(const) else 'n'
+                if mod.endswith('*'):
+                    pre = mod[:-1]
+                    nlive = str(sum(v for (mm, _), v in live.items() if mm.startswith(pre)))
+                    tok = "'" + pre
+                elif const == 'DYNAMIC':
+                    nlive = str(sum(v for (mm, _), v in live.items() if mm == mod))
+                    tok = "'" + mod + "'"
+                else:
+                    nlive = str(live.get((mod, const), 0))
+                    tok = const
+                seed = 'y' if seeded(tok) else 'n'
+                seedp = 'y' if seeded(tok, PIN) else 'n'
             if not mod:
                 leg = 'UNPARSED'          # hand-check only if a disagreement rests on the live-key leg
             elif nlive != '0':
                 leg = 'READABLE' if fstat == 'same' else 'STAMPED'   # a live row is presence evidence itself
-            elif fstat == 'added' or (seed == 'n' and fstat == 'changed'):
-                leg = 'UNREADABLE'        # zero with no opportunity at the deployed sha (#661 leg 3)
+            elif fstat == 'added' or (seed == 'n' and seedp == 'y'):
+                leg = 'UNREADABLE'        # reading code or seed arrives inside the gap: a zero is no measurement (#661 leg 3)
             elif seed == 'n':
-                leg = 'ZERO-UNSEEDED'     # reading file unchanged but no seed: zero counts only if the deployed runtime writes the key
+                leg = 'ZERO-UNSEEDED'     # unseeded at deployed AND pin: an ordinary state by design or a runtime writer; hand-check (Langston 1586424724697649218, A083)
             else:
                 leg = 'READABLE' if fstat == 'same' else 'STAMPED'
-            rows.append([q[:3], r['id'], r['file'], fstat, mod, const, nlive, seed, leg])
+            rows.append([q[:3], r['id'], r['file'], fstat, mod, const, nlive, seed, seedp, leg])
 
 with open(os.path.join(HERE, 'OBJ2_DEPLOY_GAP.tsv'), 'w', encoding='utf-8', newline='\n') as f:
     f.write('# pin %s; deployed %s read from staging dt-deploy record at %s; ancestry checked\n' % (PIN, DEPLOYED, READ_AT))
-    f.write('chunk\tid\tfile\tfile_at_deployed\tmodule\tconstant\tlive_rows\tseeded_at_deployed\tlive_key_leg\n')
+    f.write('chunk\tid\tfile\tfile_at_deployed\tmodule\tconstant\tlive_rows\tseeded_at_deployed\tseeded_at_pin\tlive_key_leg\n')
     for r in rows:
         f.write('\t'.join(r) + '\n')
 from collections import Counter
-print(len(rows), Counter(r[8] for r in rows), Counter(r[3] for r in rows))
+print(len(rows), Counter(r[9] for r in rows), Counter(r[3] for r in rows))
 print('unparsed:', [r[1] for r in rows if not r[4]])

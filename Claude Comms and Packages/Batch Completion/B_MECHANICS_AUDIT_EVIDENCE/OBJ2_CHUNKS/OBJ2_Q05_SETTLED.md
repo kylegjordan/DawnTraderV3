@@ -8,17 +8,17 @@ Pin `8c8b46bf6`. Inputs `inputs/Q05.tsv` (18 rows); reader A = `OBJ2_RERUN_PIN.m
 | AGREE | 12 (A074-A080, A086, A088-A091) |
 | WILDCARD-only difference (counted apart) | 1 (A081: both RECLASS-C logged on the tallied legs; reader B adds a silent w1 on `absent`) |
 | DISAGREE, settled for A | **0** |
-| DISAGREE, settled for B | **3** (A082, A084, A087) |
-| **UNREADABLE live-key leg, out of the A:B denominator** (Langston 1586415509199523880 item 2) | **2** (A083, A085) |
+| DISAGREE, settled for B | **4** (A082, A083, A084, A087) |
+| **UNREADABLE live-key leg, out of the A:B denominator** (Langston 1586415509199523880 item 2) | **1** (A085; A083 restored, Langston 1586424724697649218 correction 1) |
 | DISAGREE, settled for neither | 0 |
 
-**Running total (Q01-Q05), as re-cut under amendment 2:** 1 for A : 22 for B over 23 scored disagreements; 2 unreadable (A083, A085). *(Was 1 : 24 over 25 — the two undeployed legs were scored; that was a wrong-population error on the headline figure.)*
+**Running total (Q01-Q05), as re-cut under amendment 2 and correction 1:** 1 for A : 23 for B over 24 scored disagreements; 1 unreadable (A085). *(Was 1 : 24 over 25 — the two undeployed legs were scored; that was a wrong-population error on the headline figure.)*
 
 ## Settled rows
 | id | lead | reader B | settled | basis at the pin |
 |---|---|---|---|---|
 | A082 | A-CONFIRMED ("enclosing catch supplies no value") | RECLASS-C logged | **RECLASS-C logged (for B)** | The catch at `ready_to_buy_service.ts:1241-1244` logs and leaves the re-price null; the pass then uses the refreshed or stored economics (`:1279-1282`), and for maker plans the SQE's `:357` branch never reads the setting, so the row is reconfirmed on stored values. The catch supplies no value itself, but the path goes on with a stored one. |
-| A083 | RECLASS-C logged | NOT-FAIL-CLOSED | **UNREADABLE live-key leg — not scored** (code path reads NFC as below) | Absent row: `plan-age-limit.ts:19` returns `'off'` and the promotion goes on with the stale-plan limit skipped, logged once (`:1898-1903`). A skipped gate is NFC, the class used for A004 and A015-A019. **By design:** the B-ENTRY-GATE close has the stale-plan limit OFF, and there is no live row. Class records the behaviour; intent goes to the write-up. |
+| A083 | RECLASS-C logged | NOT-FAIL-CLOSED | **NOT-FAIL-CLOSED (for B)** — restored to the denominator: the key is unseeded at the pin as well as at the deployed sha, by design (`plan-age-limit.ts:8`, `b-entry-gate-plan-age.test.ts:37-39`, ADJUSTMENT_FRAMEWORK KD-34), so the zero is an ordinary state like A203, not an undeployed leg (Langston 1586424724697649218 correction 1) | Absent row: `plan-age-limit.ts:19` returns `'off'` and the promotion goes on with the stale-plan limit skipped, logged once (`:1898-1903`). A skipped gate is NFC, the class used for A004 and A015-A019. **By design:** the B-ENTRY-GATE close has the stale-plan limit OFF, and there is no live row. Class records the behaviour; intent goes to the write-up. |
 | A084 | RECLASS-C logged | NOT-FAIL-CLOSED | **NOT-FAIL-CLOSED (for B)** | **Basis corrected:** `:1923` reads `entry_gate.promotion_price_max_age_ms` (the P7 priced-pass gate), not a second plan-age read. Absent: `:1928-1933` logs `PRICE_AGE_GATE_OFF` once and the priced-pass requirement is skipped. A throw refuses (`:1924-1926`), so the least safe is the skipped gate. Live leg STAMPED (2 live rows; file changed in the gap). |
 | A085 | RECLASS-C logged | NOT-FAIL-CLOSED | **UNREADABLE live-key leg — not scored** (code path reads NFC as below) | Absent: `:2211` skipped, `:2224` returns `off` after a once-per-key warn; the cap is 0 so it never fires (`:2036`) and a refused row is deleted, not parked. Skipped cap = NFC. |
 | A087 | RECLASS-C both | NOT-FAIL-CLOSED | **NOT-FAIL-CLOSED (for B)** | Absent: `:2899` is false and the re-entry cooldown is skipped silently; throw: `:2946-2947` warns and the queue write proceeds. The comment calls it churn hygiene, not a safety gate; mechanically it is a skipped gate. |

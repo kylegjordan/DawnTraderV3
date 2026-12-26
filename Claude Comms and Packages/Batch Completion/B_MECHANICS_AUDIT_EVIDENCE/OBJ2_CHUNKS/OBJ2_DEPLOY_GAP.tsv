@@ -1,325 +1,325 @@
 # pin 8c8b46bf6; deployed bf656884c9523498dafe1428f7a2ea5bf43d88ba read from staging dt-deploy record at 2026-12-26T16:09:38Z; ancestry checked
-chunk	id	file	file_at_deployed	module	constant	live_rows	seeded_at_deployed	live_key_leg
-Q01	A001	server/asset_classes/crypto_spot/pattern-pool-filters.ts	same	pattern_pool_gates	pattern_rsi_min	2	y	READABLE
-Q01	A002	server/asset_classes/crypto_spot/pattern-pool-filters.ts	same	pattern_pool_gates	pattern_rsi_max	2	y	READABLE
-Q01	A003	server/asset_classes/crypto_spot/pattern-pool-filters.ts	same	pattern_pool_gates	pattern_final_score_min	2	y	READABLE
-Q01	A004	server/asset_classes/xstock_spot/book-state-config.ts	same	book_state	DYNAMIC	14	y	READABLE
-Q01	A005	server/asset_classes/xstock_spot/book-state-config.ts	same	book_state	DYNAMIC	14	y	READABLE
-Q01	A006	server/asset_classes/xstock_spot/eval-cycle.ts	changed	expectancy_kernel	pwin_floor	1	y	STAMPED
-Q01	A007	server/asset_classes/xstock_spot/eval-cycle.ts	changed	expectancy_kernel	pwin_ceiling	1	y	STAMPED
-Q01	A008	server/asset_classes/xstock_spot/eval-cycle.ts	changed	directional_integrity	di_pwin_factor	1	y	STAMPED
-Q01	A009	server/asset_classes/xstock_spot/eval-cycle.ts	changed	scoring_base	flat_pwin_base	3	y	STAMPED
-Q01	A010	server/asset_classes/xstock_spot/eval-cycle.ts	changed	entry_gate	entry_window_worse_side_frac	2	y	STAMPED
-Q01	A011	server/asset_classes/xstock_spot/friction-sample-store.ts	same	amr_friction_sample	freshness_window_seconds	1	y	READABLE
-Q01	A012	server/asset_classes/xstock_spot/friction-sample-store.ts	same	amr_friction_sample	min_fresh_names	1	y	READABLE
-Q01	A013	server/asset_classes/xstock_spot/friction-sample-store.ts	same	amr_friction_sample	warmup_cycles	1	y	READABLE
-Q01	A014	server/asset_classes/xstock_spot/global-filter.ts	same	xstock_spot	min_ohlc_history_bars	1	y	READABLE
-Q01	A015	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	budget_k	1	y	READABLE
-Q01	A016	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	null_stop_budget_pct	1	y	READABLE
-Q01	A017	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	floor_ms	1	y	READABLE
-Q01	A018	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	cap_ms	1	y	READABLE
-Q01	A019	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	sigma_refresh_after_ms	1	y	READABLE
-Q01	A020	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	cold_mark_max_ms	1	y	READABLE
-Q02	A021	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	sigma_window_ms	1	y	READABLE
-Q02	A022	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	sigma_refresh_after_ms	1	y	READABLE
-Q02	A023	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	sigma_max_age_ms	1	y	READABLE
-Q02	A024	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	sigma_min_observations	1	y	READABLE
-Q02	A025	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	sigma_classwide_percentile	1	y	READABLE
-Q02	A026	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	sigma_query_timeout_ms	1	y	READABLE
-Q02	A027	server/asset_classes/xstock_spot/pattern-filter.ts	same	xstock_spot	min_ohlc_history_bars	1	y	READABLE
-Q02	A028	server/asset_classes/xstock_spot/pattern-pool-filters.ts	same	pattern_pool_gates	pattern_rsi_min	2	y	READABLE
-Q02	A029	server/asset_classes/xstock_spot/pattern-pool-filters.ts	same	pattern_pool_gates	pattern_rsi_max	2	y	READABLE
-Q02	A030	server/asset_classes/xstock_spot/pattern-pool-filters.ts	same	pattern_pool_gates	pattern_final_score_min	2	y	READABLE
-Q02	A031	server/asset_classes/xstock_spot/scanner.ts	same	xstock_spot	min_ohlc_history_bars	1	y	READABLE
-Q02	A032	server/config/canonical-regime-strategy-map.ts	same	strategy_gates	enabled	38	y	READABLE
-Q02	A033	server/core/calculations/expectancy.ts	same	expectancy_gates	min_rr	17	y	READABLE
-Q02	A034	server/core/calculations/expectancy.ts	same	expectancy_gates	min_rr_unknown_floor	3	y	READABLE
-Q02	A035	server/core/calculations/expectancy.ts	same	expectancy_gates	reach_atr_max_unknown_floor	3	y	READABLE
-Q02	A036	server/core/calculations/expectancy.ts	same	expectancy_gates	min_rr	17	y	READABLE
-Q02	A037	server/core/calculations/expectancy.ts	same	expectancy_gates	reach_atr_max	5	y	READABLE
-Q02	A038	server/core/calculations/expectancy.ts	same	roi_gating	min_roi	10	y	READABLE
-Q03	A039	server/core/calculations/expectancy.ts	same	expectancy_gates	roi_flex_multiplier	2	y	READABLE
-Q03	A040	server/core/calculations/expectancy.ts	same	expectancy_gates	roi_absolute_min	2	y	READABLE
-Q03	A041	server/core/calculations/expectancy.ts	same	expectancy_gates	roi_absolute_max	2	y	READABLE
-Q03	A042	server/core/calculations/expectancy.ts	same	expectancy_gates	friction_safety_buffer	1	y	READABLE
-Q03	A043	server/core/calculations/expectancy.ts	same	expectancy_gates	friction_safety_buffer	1	y	READABLE
-Q03	A044	server/core/calculations/expectancy.ts	same	expectancy_gates	roi_absolute_min	2	y	READABLE
-Q03	A045	server/core/calculations/expectancy.ts	same	expectancy_gates	roi_absolute_max	2	y	READABLE
-Q03	A046	server/core/calculations/expectancy.ts	same	expectancy_kernel	pwin_floor	1	y	READABLE
-Q03	A047	server/core/calculations/expectancy.ts	same	expectancy_kernel	pwin_ceiling	1	y	READABLE
-Q03	A048	server/core/calculations/expectancy.ts	same	directional_integrity	di_pwin_factor	1	y	READABLE
-Q03	A049	server/core/filters/signal_quality_evaluator.ts	same	sqe_config	min_final_score	5	y	READABLE
-Q03	A050	server/core/filters/signal_quality_evaluator.ts	same	sqe_config	min_regime_weight	5	y	READABLE
-Q03	A051	server/core/filters/signal_quality_evaluator.ts	same	entry_gate	entry_window_birth_live	2	y	READABLE
-Q03	A052	server/core/filters/signal_quality_evaluator.ts	same	entry_gate	entry_window_worse_side_frac	2	y	READABLE
-Q03	A053	server/core/governance/amr-gates.ts	same	amr_response_dials	DYNAMIC	64	y	READABLE
-Q03	A054	server/core/governance/amr-gates.ts	same	amr_response_dials	DYNAMIC	64	y	READABLE
-Q03	A055	server/core/governance/strategy-modes.ts	same	governance_modes	DYNAMIC	13	y	READABLE
-Q04	A056	server/core/governance/strategy-modes.ts	same	amr_response_dials	DYNAMIC	64	y	READABLE
-Q04	A057	server/core/governance/strategy-modes.ts	same	amr_response_dials	DYNAMIC	64	y	READABLE
-Q04	A058	server/core/governance/strategy-modes.ts	same	amr_response_dials	DYNAMIC	64	y	READABLE
-Q04	A059	server/core/governance/strategy-modes.ts	same	governance_modes	DYNAMIC	13	y	READABLE
-Q04	A060	server/core/governance/strategy-modes.ts	same	amr_response_dials	DYNAMIC	64	y	READABLE
-Q04	A061	server/core/governance/strategy-modes.ts	same	amr_response_dials	DYNAMIC	64	y	READABLE
-Q04	A062	server/core/governance/strategy-modes.ts	same	governance_modes	DYNAMIC	13	y	READABLE
-Q04	A063	server/core/math/cost-model.ts	same	fee_model	spot_taker_fee	2	y	READABLE
-Q04	A064	server/core/math/cost-model.ts	same	fee_model	spot_maker_fee	2	y	READABLE
-Q04	A065	server/core/metrics/calibration-epoch.ts	changed	calibration_epoch	DYNAMIC	8	y	STAMPED
-Q04	A066	server/core/metrics/directional-bias-store.ts	same	dbs_calculation	min_sample_count	2	y	READABLE
-Q04	A067	server/core/metrics/directional-bias-store.ts	same	dbs_calculation	sector_coverage_floor	1	y	READABLE
-Q04	A068	server/core/metrics/regime-age-factor.ts	same	regime_age	momentum_floor_path_a	2	y	READABLE
-Q04	A069	server/core/rtb/ready_to_buy_service.ts	changed	rtb_config	tcl_warmup_threshold_signals	1	y	STAMPED
-Q04	A070	server/core/rtb/ready_to_buy_service.ts	changed	rtb_ranking	finalscore_decay_lambda	1	y	STAMPED
-Q04	A071	server/core/rtb/ready_to_buy_service.ts	changed	rtb_ranking	min_atr_fraction_floor	1	y	STAMPED
-Q04	A072	server/core/rtb/ready_to_buy_service.ts	changed	rtb_ranking	min_abs_risk_fraction	1	y	STAMPED
-Q04	A073	server/core/rtb/ready_to_buy_service.ts	changed	rtb_ranking	decay_penalty_cap	1	y	STAMPED
-Q05	A074	server/core/rtb/ready_to_buy_service.ts	changed	rtb_ranking	decay_penalty_cap	1	y	STAMPED
-Q05	A075	server/core/rtb/ready_to_buy_service.ts	changed	cost_geometry	volatility_shift_threshold	1	y	STAMPED
-Q05	A076	server/core/rtb/ready_to_buy_service.ts	changed	cost_geometry	spread_shift_threshold	1	y	STAMPED
-Q05	A077	server/core/rtb/ready_to_buy_service.ts	changed	cost_geometry	geometry_max_age_ms	1	y	STAMPED
-Q05	A078	server/core/rtb/ready_to_buy_service.ts	changed	expectancy_kernel	pwin_floor	1	y	STAMPED
-Q05	A079	server/core/rtb/ready_to_buy_service.ts	changed	expectancy_kernel	pwin_ceiling	1	y	STAMPED
-Q05	A080	server/core/rtb/ready_to_buy_service.ts	changed	directional_integrity	di_pwin_factor	1	y	STAMPED
-Q05	A081	server/core/rtb/ready_to_buy_service.ts	changed	scoring_base	flat_pwin_base	3	y	STAMPED
-Q05	A082	server/core/rtb/ready_to_buy_service.ts	changed	entry_gate	entry_window_worse_side_frac	2	y	STAMPED
-Q05	A083	server/core/rtb/ready_to_buy_service.ts	changed	entry_gate	rtb_plan_max_age_ms	0	n	UNREADABLE
-Q05	A084	server/core/rtb/ready_to_buy_service.ts	changed	entry_gate	promotion_price_max_age_ms	2	y	STAMPED
-Q05	A085	server/core/rtb/ready_to_buy_service.ts	changed	rtb_promotion	DYNAMIC	0	n	UNREADABLE
-Q05	A086	server/core/rtb/ready_to_buy_service.ts	changed	queue_admission	min_queue_confidence	1	y	STAMPED
-Q05	A087	server/core/rtb/ready_to_buy_service.ts	changed	exit_integrity	post_stop_reentry_cooldown_minutes	2	y	STAMPED
-Q05	A088	server/core/trading/level-build-config.ts	same	level_basis	level_build_max_age_ms	1	y	READABLE
-Q05	A089	server/core/trading/level-build-config.ts	same	level_basis	level_build_max_spread_fraction	1	y	READABLE
-Q05	A090	server/core/trading/level-build-config.ts	same	level_basis	level_build_drift_ref_60s	1	y	READABLE
-Q05	A091	server/index.ts	changed	rtb_config	refresh_interval_ms	4	y	STAMPED
-Q06	A092	server/routes.ts	changed	live_engine_gate	DYNAMIC	1	y	STAMPED
-Q06	A093	server/services/active-execution-engine.ts	changed	active_execution	monitoring_interval_ms	1	y	STAMPED
-Q06	A094	server/services/active-execution-engine.ts	changed	exit_integrity	max_consecutive_price_skips	2	y	STAMPED
-Q06	A095	server/services/active-execution-engine.ts	changed	active_execution	rtb_promotion_loop_interval_ms	1	y	STAMPED
-Q06	A096	server/services/active-execution-engine.ts	changed	entry_gate	entry_window_worse_side_frac	2	y	STAMPED
-Q06	A097	server/services/active-execution-engine.ts	changed	maker_taker	exit_maker_max_pending_ms	2	y	STAMPED
-Q06	A098	server/services/active-execution-engine.ts	changed	max_hold_switch	DYNAMIC	3	y	STAMPED
-Q06	A099	server/services/active-execution-engine.ts	changed	entry_gate	entry_window_worse_side_frac	2	y	STAMPED
-Q06	A100	server/services/active-execution-engine.ts	changed	entry_gate	entry_cheaper_side_floor_frac	2	y	STAMPED
-Q06	A101	server/services/active-position-sizing.ts	same	active_sizing	max_position_buffer_factor	1	y	READABLE
-Q06	A102	server/services/amr-equity-feed.ts	same	amr_input_health	vix_divergence_max_points	1	y	READABLE
-Q06	A103	server/services/amr-equity-feed.ts	same	amr_external_equity	poll_seconds	1	y	READABLE
-Q06	A104	server/services/amr-equity-feed.ts	same	amr_external_equity	z_baseline_observations	1	y	READABLE
-Q06	A105	server/services/amr-equity-feed.ts	same	amr_external_equity	min_observations_for_z	1	y	READABLE
-Q07	A106	server/services/amr-weather-report.ts	same	amr_weather_rules	DYNAMIC	42	y	READABLE
-Q07	A107	server/services/amr-weather-report.ts	same	amr_runtime	mode	2	y	READABLE
-Q07	A108	server/services/data-archive/decision-provenance.ts	same			?	unknown	UNPARSED
-Q07	A109	server/services/execution/exploration-lane.ts	same	exploration_lane	enabled	2	y	READABLE
-Q07	A110	server/services/execution/exploration-lane.ts	same	exploration_lane	daily_budget	2	y	READABLE
-Q07	A111	server/services/execution/exploration-lane.ts	same	exploration_lane	base_floor_pct	2	y	READABLE
-Q07	A112	server/services/execution/exploration-lane.ts	same	exploration_lane	anneal_step_trades	2	y	READABLE
-Q07	A113	server/services/execution/exploration-lane.ts	same	exploration_lane	anneal_step_pct	2	y	READABLE
-Q07	A114	server/services/execution/exploration-lane.ts	same	exploration_lane	policy_version	2	y	READABLE
-Q07	A115	server/services/external-macro-feed.ts	same	macro_modifier	DYNAMIC	26	y	READABLE
-Q07	A116	server/services/fill-econ-inputs.ts	same	scoring_base	flat_pwin_base	3	y	READABLE
-Q07	A117	server/services/fill-econ-inputs.ts	same	entry_gate	entry_friction_coverage_k	2	y	READABLE
-Q07	A118	server/services/fill-econ-inputs.ts	same	expectancy_kernel	pwin_floor	1	y	READABLE
-Q07	A119	server/services/fill-econ-inputs.ts	same	expectancy_kernel	pwin_ceiling	1	y	READABLE
-Q07	A120	server/services/fill-econ-inputs.ts	same	directional_integrity	di_pwin_factor	1	y	READABLE
-Q07	A121	server/services/friction-divergence-evaluator.ts	same	friction_divergence	max_divergence_bps	2	y	READABLE
-Q07	A122	server/services/friction-divergence-evaluator.ts	same	friction_divergence	min_notional_delta_max	2	y	READABLE
-Q07	A123	server/services/friction-divergence-evaluator.ts	same	friction_divergence	min_reanchor_interval_ms	2	y	READABLE
-Q07	A124	server/services/friction-divergence-evaluator.ts	same	friction_divergence	impact_k	2	y	READABLE
-Q07	A125	server/services/maker-taker-config.ts	same	maker_taker	DYNAMIC	28	y	READABLE
-Q08	A126	server/services/maker-taker-config.ts	same	maker_taker	maker_time_budget_ms	2	y	READABLE
-Q08	A127	server/services/maker-taker-config.ts	same	maker_taker	maker_max_pending_ms	2	y	READABLE
-Q08	A128	server/services/maker-taker-config.ts	same	maker_taker	maker_time_budget_ms	2	y	READABLE
-Q08	A129	server/services/maker-taker-config.ts	same	maker_taker	twin_enabled	2	y	READABLE
-Q08	A130	server/services/maker-taker-config.ts	same	maker_taker	DYNAMIC	28	y	READABLE
-Q08	A131	server/services/market-context-engine.ts	same	macro_modifier	b67_1_btc_dominance_weight	2	y	READABLE
-Q08	A132	server/services/market-context-engine.ts	same	macro_modifier	b67_1_funding_weight	2	y	READABLE
-Q08	A133	server/services/market-context-engine.ts	same	macro_modifier	b67_1_mcap_momentum_weight	2	y	READABLE
-Q08	A134	server/services/market-context-engine.ts	same	macro_modifier	b67_1_modifier_min	2	y	READABLE
-Q08	A135	server/services/market-context-engine.ts	same	macro_modifier	b67_1_modifier_max	2	y	READABLE
-Q08	A136	server/services/market-context-engine.ts	same	macro_modifier	b67_1_external_feed_stale_seconds	2	y	READABLE
-Q08	A137	server/services/market-context-engine.ts	same	macro_modifier	b67_1_zscore_min_sample_count	2	y	READABLE
-Q08	A138	server/services/market-context-engine.ts	same	macro_modifier	b67_1_asset_class_no_op_active	2	y	READABLE
-Q08	A139	server/services/market-context-engine.ts	same	regime_phase	b67_2_early_phase_max_hours	2	y	READABLE
-Q08	A140	server/services/market-context-engine.ts	same	regime_phase	b67_2_prime_phase_max_hours	2	y	READABLE
-Q08	A141	server/services/market-context-engine.ts	same	regime_phase	b67_2_strategy_phase_weights	2	y	READABLE
-Q09	A142	server/services/market-context-engine.ts	same	regime_classifier	b67_3_5_tfs_desat_min	2	y	READABLE
-Q09	A143	server/services/market-context-engine.ts	same	regime_classifier	b67_3_5_tfs_desat_max	2	y	READABLE
-Q09	A144	server/services/market-context-engine.ts	same	regime_classifier	b67_3_5_tfs_momentum_scale	2	y	READABLE
-Q09	A145	server/services/market-context-engine.ts	same	regime_classifier	b67_3_5_tfs_volatility_scale	2	y	READABLE
-Q09	A146	server/services/market-context-engine.ts	same	regime_classifier	b67_3_5_tfs_dbs_scale	2	y	READABLE
-Q09	A147	server/services/market-context-engine.ts	same	regime_classifier	b67_5_post_composition_floor	2	y	READABLE
-Q09	A148	server/services/market-context-engine.ts	same	regime_classifier	momentum_lookback	2	y	READABLE
-Q09	A149	server/services/market-context-engine.ts	same	regime_classifier	adx_period	2	y	READABLE
-Q09	A150	server/services/market-context-engine.ts	same	outcome_feedback	b67_4_alpha	2	y	READABLE
-Q09	A151	server/services/market-context-engine.ts	same	outcome_feedback	b67_4_sensitivity	2	y	READABLE
-Q09	A152	server/services/market-context-engine.ts	same	outcome_feedback	b67_4_min_samples	2	y	READABLE
-Q09	A153	server/services/market-context-engine.ts	same	outcome_feedback	b67_4_factor_min	2	y	READABLE
-Q09	A154	server/services/market-context-engine.ts	same	outcome_feedback	b67_4_factor_max	2	y	READABLE
-Q09	A155	server/services/market-context-engine.ts	same	outcome_feedback	b67_4_expiry_hours	2	y	READABLE
-Q09	A156	server/services/market-context-engine.ts	same	regime_age	b68_4_target_age_hours	2	y	READABLE
-Q09	A157	server/services/market-context-engine.ts	same	regime_age	b68_4_sensitivity	2	y	READABLE
-Q09	A158	server/services/market-context-engine.ts	same	regime_age	b68_4_min	2	y	READABLE
-Q09	A159	server/services/market-context-engine.ts	same	regime_age	b68_4_max	2	y	READABLE
-Q10	A160	server/services/market-context-engine.ts	same	pair_correlation	b68_3_lookback_bars	2	y	READABLE
-Q10	A161	server/services/market-context-engine.ts	same	pair_correlation	b68_3_btc_reference_symbol	2	y	READABLE
-Q10	A162	server/services/market-context-engine.ts	same	pair_correlation	b68_3_factor_min	2	y	READABLE
-Q10	A163	server/services/market-context-engine.ts	same	pair_correlation	b68_3_factor_max	2	y	READABLE
-Q10	A164	server/services/market-context-engine.ts	same	pair_correlation	b68_3_sensitivity	2	y	READABLE
-Q10	A165	server/services/market-context-engine.ts	same	pair_correlation	b68_3_min_samples	2	y	READABLE
-Q10	A166	server/services/market-context-engine.ts	same	pair_correlation	b68_3_drifting_threshold	2	y	READABLE
-Q10	A167	server/services/market-context-engine.ts	same	pair_correlation	b68_3_idiosyncratic_threshold	2	y	READABLE
-Q10	A168	server/services/market-context-engine.ts	same	pair_correlation	b68_3_compute_correlation_enabled	2	y	READABLE
-Q10	A169	server/services/market-context-engine.ts	same	pair_correlation	b68_3_apply_factor	2	y	READABLE
-Q10	A170	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_higher_tf_interval_minutes	2	y	READABLE
-Q10	A171	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_min_higher_tf_samples	2	y	READABLE
-Q10	A172	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_factor_min	2	y	READABLE
-Q10	A173	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_factor_max	2	y	READABLE
-Q10	A174	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_sensitivity	2	y	READABLE
-Q10	A175	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_compatible_score	2	y	READABLE
-Q10	A176	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_confirmed_score	2	y	READABLE
-Q10	A177	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_conflicted_score	2	y	READABLE
-Q11	A178	server/services/market-context-engine.ts	same	volume_regime	b68_2_lookback_bars	2	y	READABLE
-Q11	A179	server/services/market-context-engine.ts	same	volume_regime	b68_2_accumulation_threshold	2	y	READABLE
-Q11	A180	server/services/market-context-engine.ts	same	volume_regime	b68_2_distribution_threshold	2	y	READABLE
-Q11	A181	server/services/market-context-engine.ts	same	volume_regime	b68_2_factor_min	2	y	READABLE
-Q11	A182	server/services/market-context-engine.ts	same	volume_regime	b68_2_factor_max	2	y	READABLE
-Q11	A183	server/services/market-context-engine.ts	same	volume_regime	b68_2_sensitivity	2	y	READABLE
-Q11	A184	server/services/market-context-engine.ts	same	volume_regime	b68_2_min_samples	2	y	READABLE
-Q11	A185	server/services/market-context-engine.ts	same	volume_regime	b68_2_liquidation_spike_multiplier	2	y	READABLE
-Q11	A186	server/services/market-context-engine.ts	same	path_b_sustainability	b68_5_path_b_momentum_min	2	y	READABLE
-Q11	A187	server/services/market-context-engine.ts	same	path_b_sustainability	b68_5_dbs_slope_min	2	y	READABLE
-Q11	A188	server/services/market-context-engine.ts	same	mce_config	macro_modifier	1	y	READABLE
-Q11	A189	server/services/market-context-engine.ts	same	mce_config	macro_modifier	1	y	READABLE
-Q11	A190	server/services/passive-archive/crypto-spot-archiver.ts	changed	passive_archive	b74_crypto_ws_shard_size	1	y	STAMPED
-Q11	A191	server/services/passive-archive/recorder-connection.ts	same	passive_archive	DYNAMIC	22	y	READABLE
-Q11	A192	server/services/passive-archive/recorder-connection.ts	same	passive_archive	recorder_watch_consecutive_forced_alert	1	y	READABLE
-Q11	A193	server/services/passive-archive/recorder-connection.ts	same	passive_archive	recorder_watch_forced_per_hour_alert	1	y	READABLE
-Q11	A194	server/services/passive-archive/recorder-connection.ts	same	passive_archive	recorder_watch_clear_after_data_ms	1	y	READABLE
-Q11	A195	server/services/passive-archive/recorder-connection.ts	same	passive_archive	recorder_subscribe_reply_timeout_ms	1	y	READABLE
-Q11	A196	server/services/passive-archive/universe-loader.ts	same	passive_archive	b74_crypto_min_volume_24h_usd	1	y	READABLE
-Q12	A197	server/services/passive-archive/universe-loader.ts	same	passive_archive	crypto_perp_universe.max_symbols	1	y	READABLE
-Q12	A198	server/services/passive-archive/universe-loader.ts	same	passive_archive	crypto_perp_universe.classified	1	n	READABLE
-Q12	A199	server/services/passive-archive/universe-loader.ts	same	passive_archive	crypto_perp_universe.members	1	n	READABLE
-Q12	A200	server/services/passive-archive/universe-loader.ts	same	passive_archive	ticker_snapshot_min_interval_ms	1	y	READABLE
-Q12	A201	server/services/passive-archive/universe-loader.ts	same	passive_archive	b74_ticker_snapshot_min_interval_ms	1	y	READABLE
-Q12	A202	server/services/passive-archive/universe-loader.ts	same	passive_archive	crypto_perp_universe.members	1	n	READABLE
-Q12	A203	server/services/passive-archive/universe-loader.ts	same	passive_archive	crypto_perp_universe.suspended	0	n	ZERO-UNSEEDED
-Q12	A204	server/services/passive-archive/universe-loader.ts	same	passive_archive	crypto_perp_universe.classified	1	n	READABLE
-Q12	A205	server/services/passive-archive/universe-loader.ts	same	passive_archive	xstock_perp_universe.classified	1	n	READABLE
-Q12	A206	server/services/per-underlying-cap.ts	same	per_underlying_cap	b67_3_enabled	1	y	READABLE
-Q12	A207	server/services/per-underlying-cap.ts	same	per_underlying_cap	b67_3_max_concurrent_per_underlying	1	y	READABLE
-Q12	A208	server/services/risk-concentration.ts	same	concentration_risk	correlation_threshold	1	y	READABLE
-Q12	A209	server/services/risk-concentration.ts	same	concentration_risk	max_concentration_score	1	y	READABLE
-Q12	A210	server/services/risk-concentration.ts	same	concentration_risk	min_scaling_factor	1	y	READABLE
-Q12	A211	server/services/settings-staleness-gate.ts	added	active_execution	settings_max_age_ms	0	n	UNREADABLE
-Q12	A212	server/services/signal-orchestrator.ts	changed	signal_orchestrator	evaluation_interval_ms	1	y	STAMPED
-Q12	A213	server/services/signal-orchestrator.ts	changed	signal_orchestrator	weights_cache_refresh_ms	1	y	STAMPED
-Q13	A214	server/services/signal-orchestrator.ts	changed	expectancy_kernel	pwin_floor	1	y	STAMPED
-Q13	A215	server/services/signal-orchestrator.ts	changed	expectancy_kernel	pwin_ceiling	1	y	STAMPED
-Q13	A216	server/services/signal-orchestrator.ts	changed	directional_integrity	di_pwin_factor	1	y	STAMPED
-Q13	A217	server/services/signal-orchestrator.ts	changed	scoring_base	flat_pwin_base	3	y	STAMPED
-Q13	A218	server/services/signal-orchestrator.ts	changed	expectancy_kernel	pwin_floor	1	y	STAMPED
-Q13	A219	server/services/signal-orchestrator.ts	changed	expectancy_kernel	pwin_ceiling	1	y	STAMPED
-Q13	A220	server/services/signal-orchestrator.ts	changed	directional_integrity	di_pwin_factor	1	y	STAMPED
-Q13	A221	server/services/strategy-engine.ts	same	strategy.*	max_holding_ms	244	y	READABLE
-Q13	A222	server/services/strategy-engine.ts	same	strategy.vwap_pullback	DYNAMIC	19	y	READABLE
-Q13	A223	server/services/strategy-engine.ts	same	strategy.abcd_long	DYNAMIC	13	y	READABLE
-Q13	A224	server/services/strategy-engine.ts	same	strategy.abcd_long	exit_type_default	1	y	READABLE
-Q13	A225	server/services/strategy-engine.ts	same	strategy.sma_trend_ride	DYNAMIC	13	y	READABLE
-Q13	A226	server/services/strategy-engine.ts	same	strategy.sma_trend_ride	entry_condition_default	1	y	READABLE
-Q13	A227	server/services/strategy-engine.ts	same	strategy.sma_trend_ride	exit_condition_default	1	y	READABLE
-Q13	A228	server/services/strategy-engine.ts	same	strategy.breakout	DYNAMIC	15	y	READABLE
-Q13	A229	server/services/strategy-engine.ts	same	strategy.mean_reversion	DYNAMIC	13	y	READABLE
-Q13	A230	server/services/strategy-engine.ts	same	strategy.mean_reversion	mean_type_default	1	y	READABLE
-Q13	A231	server/services/strategy-engine.ts	same	strategy.range_trade	DYNAMIC	15	y	READABLE
-Q13	A232	server/services/strategy-engine.ts	same	strategy.vwap_bounce	DYNAMIC	13	y	READABLE
-Q14	A233	server/services/strategy-engine.ts	same	strategy.liquidity_trap	DYNAMIC	13	y	READABLE
-Q14	A234	server/services/strategy-engine.ts	same	strategy.liquidity_trap	min_stop_zone_size	1	y	READABLE
-Q14	A235	server/services/strategy-engine.ts	same	strategy.vwap_pullback	DYNAMIC	19	y	READABLE
-Q14	A236	server/services/strategy-engine.ts	same	strategy.dhma	DYNAMIC	25	y	READABLE
-Q14	A237	server/services/trade-safety.ts	changed	guardrail_defaults	default_max_total_exposure_pct	1	y	STAMPED
-Q14	A238	server/services/venue-quiet-alerting.ts	same	venue_quiet	quiet_ticking_min	1	y	READABLE
-Q14	A239	server/services/venue-quiet-alerting.ts	same	venue_quiet	thin_ticking_min	1	y	READABLE
-Q14	A240	server/services/venue-quiet-alerting.ts	same	venue_quiet	escalate_after_ms	1	y	READABLE
-Q14	A241	server/services/venue-quiet-alerting.ts	same	venue_quiet	resolve_stuck_after_ms	1	y	READABLE
-Q14	A242	server/services/vts-runner.ts	changed	vts_runner	max_concurrent_per_symbol_strategy	1	y	STAMPED
-Q14	A243	server/services/vts-runner.ts	changed	vts_runner	max_open_vts_trades	1	y	STAMPED
-Q14	A244	server/services/vts-runner.ts	changed	vts_runner	reentry_cooldown_ms	1	y	STAMPED
-Q14	A245	server/services/vts-runner.ts	changed	vts_runner	setup_hash_tolerance	1	y	STAMPED
-Q14	A246	server/services/vts-runner.ts	changed	vts_runner	setup_hash_expiry_ms	1	y	STAMPED
-Q14	A247	server/services/vts-runner.ts	changed	max_hold_switch	enabled_vts	1	y	STAMPED
-Q14	A248	server/services/vts-runner.ts	changed	expectancy_kernel	pwin_floor	1	y	STAMPED
-Q14	A249	server/services/vts-runner.ts	changed	expectancy_kernel	pwin_ceiling	1	y	STAMPED
-Q14	A250	server/services/vts-runner.ts	changed	directional_integrity	di_pwin_factor	1	y	STAMPED
-Q14	A251	server/services/vts-runner.ts	changed	scoring_base	flat_pwin_base	3	y	STAMPED
-Q14	A252	server/services/vts-runner.ts	changed	entry_gate	entry_window_worse_side_frac	2	y	STAMPED
-Q15	A253	server/services/vts-runner.ts	changed	entry_gate	entry_window_worse_side_frac	2	y	STAMPED
-Q15	A254	server/startup/b72-warmup.ts	changed	calibration_epoch	DYNAMIC	8	y	STAMPED
-Q15	A255	server/startup/b72-warmup.ts	changed	fee_model	DYNAMIC	4	y	STAMPED
-Q15	A256	server/startup/b72-warmup.ts	changed	amr_response_dials	DYNAMIC	64	y	STAMPED
-Q15	A257	server/startup/b72-warmup.ts	changed	governance_modes	DYNAMIC	13	y	STAMPED
-Q15	A258	server/startup/b72-warmup.ts	changed	amr_weather_rules	DYNAMIC	42	y	STAMPED
-Q15	A259	server/startup/b72-warmup.ts	changed	amr_friction_sample	DYNAMIC	3	y	STAMPED
-Q15	A260	server/startup/b72-warmup.ts	changed	ranking_context_bonus	spy_trend_lookback_bars	1	y	STAMPED
-Q15	A261	server/startup/b72-warmup.ts	changed	mark_staleness	DYNAMIC	11	y	STAMPED
-Q15	A262	server/startup/b72-warmup.ts	changed	mark_staleness	floor_ms	1	y	STAMPED
-Q15	A263	server/startup/b72-warmup.ts	changed	mark_staleness	cap_ms	1	y	STAMPED
-Q15	A264	server/startup/b72-warmup.ts	changed	mark_staleness	cold_mark_max_ms	1	y	STAMPED
-Q15	A265	server/startup/b72-warmup.ts	changed	mark_staleness	budget_k	1	y	STAMPED
-Q15	A266	server/startup/b72-warmup.ts	changed	mark_staleness	sigma_max_age_ms	1	y	STAMPED
-Q15	A267	server/startup/b72-warmup.ts	changed	mark_staleness	sigma_refresh_after_ms	1	y	STAMPED
-Q15	A268	server/startup/b72-warmup.ts	changed	expectancy_gates	DYNAMIC	35	y	STAMPED
-Q15	A269	server/startup/b72-warmup.ts	changed	roi_gating	min_roi	10	y	STAMPED
-Q16	A270	server/startup/passive-archive-bootstrap.ts	changed	passive_archive	b74_equity_capture_enabled	1	y	STAMPED
-Q16	A271	server/startup/passive-archive-bootstrap.ts	changed	passive_archive	b74_perp_capture_enabled	1	y	STAMPED
-Q16	A272	server/startup/passive-archive-bootstrap.ts	changed	passive_archive	b74_crypto_capture_enabled	1	y	STAMPED
-Q16	A273	server/startup/passive-archive-bootstrap.ts	changed	passive_archive	crypto_perp_capture_enabled	1	y	STAMPED
-Q16	A274	server/startup/passive-archive-bootstrap.ts	changed	passive_archive	b74_ticker_snapshot_min_interval_ms	1	y	STAMPED
-Q16	A275	server/startup/passive-archive-bootstrap.ts	changed	passive_archive	ticker_snapshot_min_interval_ms	1	y	STAMPED
-Q16	A276	server/strategies/adaptive-flow.ts	same	strategy.adaptive_flow	DYNAMIC	13	y	READABLE
-Q16	A277	server/strategies/defensive-hedge.ts	same	strategy.defensive_hedge	DYNAMIC	11	y	READABLE
-Q16	A278	server/strategies/defensive-hedge.ts	same	strategy_dbs_routing_guards	dbs_min_threshold	5	y	READABLE
-Q16	A279	server/strategies/inside-bar-reversal.ts	same	strategy.inside_bar_reversal	DYNAMIC	10	y	READABLE
-Q16	A280	server/strategies/morning-star.ts	same	strategy.morning_star	DYNAMIC	9	y	READABLE
-Q16	A281	server/strategies/morning-star.ts	same	strategy_dbs_routing_guards	dbs_min_threshold	5	y	READABLE
-Q16	A282	server/strategies/orb.ts	same	strategy_gates	enabled	38	y	READABLE
-Q16	A283	server/strategies/orb.ts	same	strategy.orb	DYNAMIC	7	y	READABLE
-Q16	A284	server/strategies/pivot-shift.ts	same	strategy.pivot_shift	DYNAMIC	13	y	READABLE
-Q16	A285	server/strategies/reverse-impulse.ts	same	strategy.reverse_impulse	DYNAMIC	11	y	READABLE
-Q16	A286	server/strategies/reverse-impulse.ts	same	strategy_dbs_routing_guards	dbs_min_threshold	5	y	READABLE
-Q16	A287	server/strategies/strong-bull-trend.ts	same	strategy.strong_bull_trend	DYNAMIC	9	y	READABLE
-Q16	A288	server/strategies/strong-bull-trend.ts	same	strategy_dbs_routing_guards	dbs_min_threshold	5	y	READABLE
-Q16	A289	server/strategies/support-bounce.ts	same	strategy.support_bounce	DYNAMIC	11	y	READABLE
-Q17	A290	server/strategies/support-bounce.ts	same	strategy.support_bounce	DYNAMIC	11	y	READABLE
-Q17	A291	server/strategies/volatility-edge.ts	same	strategy.volatility_edge	DYNAMIC	11	y	READABLE
-Q17	A292	server/strategies/volatility-edge.ts	same	strategy_dbs_routing_guards	dbs_min_threshold	5	y	READABLE
-Q18	A293	server/asset_classes/xstock_spot/fill-safety-config.ts	changed	xstock_fill_safety	DYNAMIC	5	y	STAMPED
-Q18	A294	server/asset_classes/xstock_spot/price-liveness.ts	changed	price_discovery_liveness	DYNAMIC	5	y	STAMPED
-Q18	A295	server/services/data-archive/archive-config.ts	same	data_archive	DYNAMIC	14	y	READABLE
-Q18	A296	server/services/data-archive/archive-config.ts	same	data_archive	DYNAMIC	14	y	READABLE
-Q18	A297	server/services/execution/close-fill-contract-config.ts	same	close_fill_contract	DYNAMIC	5	y	READABLE
-Q18	A298	server/services/execution/depth-gate-config.ts	same	fill_depth_gate	DYNAMIC	8	y	READABLE
-Q18	A299	server/services/exit-strategy-ablation-aggregator.ts	same	exit_strategy_replay	DYNAMIC	13	y	READABLE
-Q18	A300	server/services/exit-strategy-replay-service.ts	same	exit_strategy_replay	DYNAMIC	13	y	READABLE
-Q18	A301	server/services/trailing-exit-controller.ts	changed	trailing_exit	DYNAMIC	52	y	STAMPED
-Q18	A302	server/core/trading/level-build-config.ts	same	level_basis	DYNAMIC	3	y	READABLE
-Q19	A303	server/asset_classes/xstock_spot/qd-probe-service.ts	same	qd_probe	DYNAMIC	2	y	READABLE
-Q19	A304	server/services/data-archive/cold-limits.ts	same	data_lifecycle	DYNAMIC	58	y	READABLE
-Q19	A305	server/services/data-archive/hot-horizon.ts	same			?	unknown	UNPARSED
-Q19	A306	server/services/data-archive/xstock-revision-verdict-hold.ts	changed	xstock_bar_availability	DYNAMIC	2	y	STAMPED
-Q19	A307	server/services/database-monitor.ts	same	database_monitor	DYNAMIC	3	y	READABLE
-Q19	A308	server/services/execution/exploration-lane.ts	same	exploration_lane	DYNAMIC	14	y	READABLE
-Q19	A309	server/startup/calibration-epoch-ledger-check.ts	added	calibration_epoch	DYNAMIC	8	y	STAMPED
-Q19	A310	server/storage.ts	changed	scoreboard	DYNAMIC	1	n	STAMPED
-Q19	A311	server/storage.ts	changed	scoreboard	DYNAMIC	1	n	STAMPED
-Q19	A312	server/services/guardrail-settings.ts	same			?	unknown	UNPARSED
-Q20	A313	server/scripts/b75-retention-sweep.ts	changed	data_lifecycle	DYNAMIC	58	y	STAMPED
-Q20	A314	server/scripts/b75-retention-sweep.ts	changed			?	unknown	UNPARSED
-Q20	A315	server/scripts/b-disk-file-tiering.ts	changed	data_lifecycle	DYNAMIC	58	y	STAMPED
-Q20	A316	server/scripts/b75-cold-audit.ts	same	data_lifecycle	DYNAMIC	58	y	READABLE
-Q20	A317	server/scripts/b75-cold-liveness.ts	same	data_lifecycle	DYNAMIC	58	y	READABLE
-Q20	A318	server/scripts/b75-cold-rotator.ts	same	data_lifecycle	DYNAMIC	58	y	READABLE
-Q20	A319	server/scripts/b-xstock-bar-availability-capacity-gate.ts	changed	database_monitor	DYNAMIC	3	y	STAMPED
-Q20	A320	server/scripts/b-xstock-bar-availability-capacity-gate.ts	changed	database_monitor	DYNAMIC	3	y	STAMPED
-Q20	A321	server/scripts/b-xstock-bar-availability-capacity-gate.ts	changed			?	unknown	UNPARSED
-Q20	A322	server/scripts/b-xstock-bar-availability-capacity-gate.ts	changed	xstock_bar_availability	DYNAMIC	2	y	STAMPED
-Q20	A323	server/scripts/b-xstock-bar-availability-capacity-gate.ts	changed	xstock_bar_availability	DYNAMIC	2	y	STAMPED
+chunk	id	file	file_at_deployed	module	constant	live_rows	seeded_at_deployed	seeded_at_pin	live_key_leg
+Q01	A001	server/asset_classes/crypto_spot/pattern-pool-filters.ts	same	pattern_pool_gates	pattern_rsi_min	2	y	y	READABLE
+Q01	A002	server/asset_classes/crypto_spot/pattern-pool-filters.ts	same	pattern_pool_gates	pattern_rsi_max	2	y	y	READABLE
+Q01	A003	server/asset_classes/crypto_spot/pattern-pool-filters.ts	same	pattern_pool_gates	pattern_final_score_min	2	y	y	READABLE
+Q01	A004	server/asset_classes/xstock_spot/book-state-config.ts	same	book_state	DYNAMIC	14	y	y	READABLE
+Q01	A005	server/asset_classes/xstock_spot/book-state-config.ts	same	book_state	DYNAMIC	14	y	y	READABLE
+Q01	A006	server/asset_classes/xstock_spot/eval-cycle.ts	changed	expectancy_kernel	pwin_floor	1	y	y	STAMPED
+Q01	A007	server/asset_classes/xstock_spot/eval-cycle.ts	changed	expectancy_kernel	pwin_ceiling	1	y	y	STAMPED
+Q01	A008	server/asset_classes/xstock_spot/eval-cycle.ts	changed	directional_integrity	di_pwin_factor	1	y	y	STAMPED
+Q01	A009	server/asset_classes/xstock_spot/eval-cycle.ts	changed	scoring_base	flat_pwin_base	3	y	y	STAMPED
+Q01	A010	server/asset_classes/xstock_spot/eval-cycle.ts	changed	entry_gate	entry_window_worse_side_frac	2	y	y	STAMPED
+Q01	A011	server/asset_classes/xstock_spot/friction-sample-store.ts	same	amr_friction_sample	freshness_window_seconds	1	y	y	READABLE
+Q01	A012	server/asset_classes/xstock_spot/friction-sample-store.ts	same	amr_friction_sample	min_fresh_names	1	y	y	READABLE
+Q01	A013	server/asset_classes/xstock_spot/friction-sample-store.ts	same	amr_friction_sample	warmup_cycles	1	y	y	READABLE
+Q01	A014	server/asset_classes/xstock_spot/global-filter.ts	same	xstock_spot	min_ohlc_history_bars	1	y	y	READABLE
+Q01	A015	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	budget_k	1	y	y	READABLE
+Q01	A016	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	null_stop_budget_pct	1	y	y	READABLE
+Q01	A017	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	floor_ms	1	y	y	READABLE
+Q01	A018	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	cap_ms	1	y	y	READABLE
+Q01	A019	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	sigma_refresh_after_ms	1	y	y	READABLE
+Q01	A020	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	cold_mark_max_ms	1	y	y	READABLE
+Q02	A021	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	sigma_window_ms	1	y	y	READABLE
+Q02	A022	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	sigma_refresh_after_ms	1	y	y	READABLE
+Q02	A023	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	sigma_max_age_ms	1	y	y	READABLE
+Q02	A024	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	sigma_min_observations	1	y	y	READABLE
+Q02	A025	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	sigma_classwide_percentile	1	y	y	READABLE
+Q02	A026	server/asset_classes/xstock_spot/mark-staleness-config.ts	same	mark_staleness	sigma_query_timeout_ms	1	y	y	READABLE
+Q02	A027	server/asset_classes/xstock_spot/pattern-filter.ts	same	xstock_spot	min_ohlc_history_bars	1	y	y	READABLE
+Q02	A028	server/asset_classes/xstock_spot/pattern-pool-filters.ts	same	pattern_pool_gates	pattern_rsi_min	2	y	y	READABLE
+Q02	A029	server/asset_classes/xstock_spot/pattern-pool-filters.ts	same	pattern_pool_gates	pattern_rsi_max	2	y	y	READABLE
+Q02	A030	server/asset_classes/xstock_spot/pattern-pool-filters.ts	same	pattern_pool_gates	pattern_final_score_min	2	y	y	READABLE
+Q02	A031	server/asset_classes/xstock_spot/scanner.ts	same	xstock_spot	min_ohlc_history_bars	1	y	y	READABLE
+Q02	A032	server/config/canonical-regime-strategy-map.ts	same	strategy_gates	enabled	38	y	y	READABLE
+Q02	A033	server/core/calculations/expectancy.ts	same	expectancy_gates	min_rr	17	y	y	READABLE
+Q02	A034	server/core/calculations/expectancy.ts	same	expectancy_gates	min_rr_unknown_floor	3	y	y	READABLE
+Q02	A035	server/core/calculations/expectancy.ts	same	expectancy_gates	reach_atr_max_unknown_floor	3	y	y	READABLE
+Q02	A036	server/core/calculations/expectancy.ts	same	expectancy_gates	min_rr	17	y	y	READABLE
+Q02	A037	server/core/calculations/expectancy.ts	same	expectancy_gates	reach_atr_max	5	y	y	READABLE
+Q02	A038	server/core/calculations/expectancy.ts	same	roi_gating	min_roi	10	y	y	READABLE
+Q03	A039	server/core/calculations/expectancy.ts	same	expectancy_gates	roi_flex_multiplier	2	y	y	READABLE
+Q03	A040	server/core/calculations/expectancy.ts	same	expectancy_gates	roi_absolute_min	2	y	y	READABLE
+Q03	A041	server/core/calculations/expectancy.ts	same	expectancy_gates	roi_absolute_max	2	y	y	READABLE
+Q03	A042	server/core/calculations/expectancy.ts	same	expectancy_gates	friction_safety_buffer	1	y	y	READABLE
+Q03	A043	server/core/calculations/expectancy.ts	same	expectancy_gates	friction_safety_buffer	1	y	y	READABLE
+Q03	A044	server/core/calculations/expectancy.ts	same	expectancy_gates	roi_absolute_min	2	y	y	READABLE
+Q03	A045	server/core/calculations/expectancy.ts	same	expectancy_gates	roi_absolute_max	2	y	y	READABLE
+Q03	A046	server/core/calculations/expectancy.ts	same	expectancy_kernel	pwin_floor	1	y	y	READABLE
+Q03	A047	server/core/calculations/expectancy.ts	same	expectancy_kernel	pwin_ceiling	1	y	y	READABLE
+Q03	A048	server/core/calculations/expectancy.ts	same	directional_integrity	di_pwin_factor	1	y	y	READABLE
+Q03	A049	server/core/filters/signal_quality_evaluator.ts	same	sqe_config	min_final_score	5	y	y	READABLE
+Q03	A050	server/core/filters/signal_quality_evaluator.ts	same	sqe_config	min_regime_weight	5	y	y	READABLE
+Q03	A051	server/core/filters/signal_quality_evaluator.ts	same	entry_gate	entry_window_birth_live	2	y	y	READABLE
+Q03	A052	server/core/filters/signal_quality_evaluator.ts	same	entry_gate	entry_window_worse_side_frac	2	y	y	READABLE
+Q03	A053	server/core/governance/amr-gates.ts	same	amr_response_dials	DYNAMIC	64	y	y	READABLE
+Q03	A054	server/core/governance/amr-gates.ts	same	amr_response_dials	DYNAMIC	64	y	y	READABLE
+Q03	A055	server/core/governance/strategy-modes.ts	same	governance_modes	DYNAMIC	13	y	y	READABLE
+Q04	A056	server/core/governance/strategy-modes.ts	same	amr_response_dials	DYNAMIC	64	y	y	READABLE
+Q04	A057	server/core/governance/strategy-modes.ts	same	amr_response_dials	DYNAMIC	64	y	y	READABLE
+Q04	A058	server/core/governance/strategy-modes.ts	same	amr_response_dials	DYNAMIC	64	y	y	READABLE
+Q04	A059	server/core/governance/strategy-modes.ts	same	governance_modes	DYNAMIC	13	y	y	READABLE
+Q04	A060	server/core/governance/strategy-modes.ts	same	amr_response_dials	DYNAMIC	64	y	y	READABLE
+Q04	A061	server/core/governance/strategy-modes.ts	same	amr_response_dials	DYNAMIC	64	y	y	READABLE
+Q04	A062	server/core/governance/strategy-modes.ts	same	governance_modes	DYNAMIC	13	y	y	READABLE
+Q04	A063	server/core/math/cost-model.ts	same	fee_model	spot_taker_fee	2	y	y	READABLE
+Q04	A064	server/core/math/cost-model.ts	same	fee_model	spot_maker_fee	2	y	y	READABLE
+Q04	A065	server/core/metrics/calibration-epoch.ts	changed	calibration_epoch	DYNAMIC	8	y	y	STAMPED
+Q04	A066	server/core/metrics/directional-bias-store.ts	same	dbs_calculation	min_sample_count	2	y	y	READABLE
+Q04	A067	server/core/metrics/directional-bias-store.ts	same	dbs_calculation	sector_coverage_floor	1	y	y	READABLE
+Q04	A068	server/core/metrics/regime-age-factor.ts	same	regime_age	momentum_floor_path_a	2	y	y	READABLE
+Q04	A069	server/core/rtb/ready_to_buy_service.ts	changed	rtb_config	tcl_warmup_threshold_signals	1	y	y	STAMPED
+Q04	A070	server/core/rtb/ready_to_buy_service.ts	changed	rtb_ranking	finalscore_decay_lambda	1	y	y	STAMPED
+Q04	A071	server/core/rtb/ready_to_buy_service.ts	changed	rtb_ranking	min_atr_fraction_floor	1	y	y	STAMPED
+Q04	A072	server/core/rtb/ready_to_buy_service.ts	changed	rtb_ranking	min_abs_risk_fraction	1	y	y	STAMPED
+Q04	A073	server/core/rtb/ready_to_buy_service.ts	changed	rtb_ranking	decay_penalty_cap	1	y	y	STAMPED
+Q05	A074	server/core/rtb/ready_to_buy_service.ts	changed	rtb_ranking	decay_penalty_cap	1	y	y	STAMPED
+Q05	A075	server/core/rtb/ready_to_buy_service.ts	changed	cost_geometry	volatility_shift_threshold	1	y	y	STAMPED
+Q05	A076	server/core/rtb/ready_to_buy_service.ts	changed	cost_geometry	spread_shift_threshold	1	y	y	STAMPED
+Q05	A077	server/core/rtb/ready_to_buy_service.ts	changed	cost_geometry	geometry_max_age_ms	1	y	y	STAMPED
+Q05	A078	server/core/rtb/ready_to_buy_service.ts	changed	expectancy_kernel	pwin_floor	1	y	y	STAMPED
+Q05	A079	server/core/rtb/ready_to_buy_service.ts	changed	expectancy_kernel	pwin_ceiling	1	y	y	STAMPED
+Q05	A080	server/core/rtb/ready_to_buy_service.ts	changed	directional_integrity	di_pwin_factor	1	y	y	STAMPED
+Q05	A081	server/core/rtb/ready_to_buy_service.ts	changed	scoring_base	flat_pwin_base	3	y	y	STAMPED
+Q05	A082	server/core/rtb/ready_to_buy_service.ts	changed	entry_gate	entry_window_worse_side_frac	2	y	y	STAMPED
+Q05	A083	server/core/rtb/ready_to_buy_service.ts	changed	entry_gate	rtb_plan_max_age_ms	0	n	n	ZERO-UNSEEDED
+Q05	A084	server/core/rtb/ready_to_buy_service.ts	changed	entry_gate	promotion_price_max_age_ms	2	y	y	STAMPED
+Q05	A085	server/core/rtb/ready_to_buy_service.ts	changed	rtb_promotion	DYNAMIC	0	n	y	UNREADABLE
+Q05	A086	server/core/rtb/ready_to_buy_service.ts	changed	queue_admission	min_queue_confidence	1	y	y	STAMPED
+Q05	A087	server/core/rtb/ready_to_buy_service.ts	changed	exit_integrity	post_stop_reentry_cooldown_minutes	2	y	y	STAMPED
+Q05	A088	server/core/trading/level-build-config.ts	same	level_basis	level_build_max_age_ms	1	y	y	READABLE
+Q05	A089	server/core/trading/level-build-config.ts	same	level_basis	level_build_max_spread_fraction	1	y	y	READABLE
+Q05	A090	server/core/trading/level-build-config.ts	same	level_basis	level_build_drift_ref_60s	1	y	y	READABLE
+Q05	A091	server/index.ts	changed	rtb_config	refresh_interval_ms	4	y	y	STAMPED
+Q06	A092	server/routes.ts	changed	live_engine_gate	DYNAMIC	1	y	y	STAMPED
+Q06	A093	server/services/active-execution-engine.ts	changed	active_execution	monitoring_interval_ms	1	y	y	STAMPED
+Q06	A094	server/services/active-execution-engine.ts	changed	exit_integrity	max_consecutive_price_skips	2	y	y	STAMPED
+Q06	A095	server/services/active-execution-engine.ts	changed	active_execution	rtb_promotion_loop_interval_ms	1	y	y	STAMPED
+Q06	A096	server/services/active-execution-engine.ts	changed	entry_gate	entry_window_worse_side_frac	2	y	y	STAMPED
+Q06	A097	server/services/active-execution-engine.ts	changed	maker_taker	exit_maker_max_pending_ms	2	y	y	STAMPED
+Q06	A098	server/services/active-execution-engine.ts	changed	max_hold_switch	DYNAMIC	3	y	y	STAMPED
+Q06	A099	server/services/active-execution-engine.ts	changed	entry_gate	entry_window_worse_side_frac	2	y	y	STAMPED
+Q06	A100	server/services/active-execution-engine.ts	changed	entry_gate	entry_cheaper_side_floor_frac	2	y	y	STAMPED
+Q06	A101	server/services/active-position-sizing.ts	same	active_sizing	max_position_buffer_factor	1	y	y	READABLE
+Q06	A102	server/services/amr-equity-feed.ts	same	amr_input_health	vix_divergence_max_points	1	y	y	READABLE
+Q06	A103	server/services/amr-equity-feed.ts	same	amr_external_equity	poll_seconds	1	y	y	READABLE
+Q06	A104	server/services/amr-equity-feed.ts	same	amr_external_equity	z_baseline_observations	1	y	y	READABLE
+Q06	A105	server/services/amr-equity-feed.ts	same	amr_external_equity	min_observations_for_z	1	y	y	READABLE
+Q07	A106	server/services/amr-weather-report.ts	same	amr_weather_rules	DYNAMIC	42	y	y	READABLE
+Q07	A107	server/services/amr-weather-report.ts	same	amr_runtime	mode	2	y	y	READABLE
+Q07	A108	server/services/data-archive/decision-provenance.ts	same			?	unknown	unknown	UNPARSED
+Q07	A109	server/services/execution/exploration-lane.ts	same	exploration_lane	enabled	2	y	y	READABLE
+Q07	A110	server/services/execution/exploration-lane.ts	same	exploration_lane	daily_budget	2	y	y	READABLE
+Q07	A111	server/services/execution/exploration-lane.ts	same	exploration_lane	base_floor_pct	2	y	y	READABLE
+Q07	A112	server/services/execution/exploration-lane.ts	same	exploration_lane	anneal_step_trades	2	y	y	READABLE
+Q07	A113	server/services/execution/exploration-lane.ts	same	exploration_lane	anneal_step_pct	2	y	y	READABLE
+Q07	A114	server/services/execution/exploration-lane.ts	same	exploration_lane	policy_version	2	y	y	READABLE
+Q07	A115	server/services/external-macro-feed.ts	same	macro_modifier	DYNAMIC	26	y	y	READABLE
+Q07	A116	server/services/fill-econ-inputs.ts	same	scoring_base	flat_pwin_base	3	y	y	READABLE
+Q07	A117	server/services/fill-econ-inputs.ts	same	entry_gate	entry_friction_coverage_k	2	y	y	READABLE
+Q07	A118	server/services/fill-econ-inputs.ts	same	expectancy_kernel	pwin_floor	1	y	y	READABLE
+Q07	A119	server/services/fill-econ-inputs.ts	same	expectancy_kernel	pwin_ceiling	1	y	y	READABLE
+Q07	A120	server/services/fill-econ-inputs.ts	same	directional_integrity	di_pwin_factor	1	y	y	READABLE
+Q07	A121	server/services/friction-divergence-evaluator.ts	same	friction_divergence	max_divergence_bps	2	y	y	READABLE
+Q07	A122	server/services/friction-divergence-evaluator.ts	same	friction_divergence	min_notional_delta_max	2	y	y	READABLE
+Q07	A123	server/services/friction-divergence-evaluator.ts	same	friction_divergence	min_reanchor_interval_ms	2	y	y	READABLE
+Q07	A124	server/services/friction-divergence-evaluator.ts	same	friction_divergence	impact_k	2	y	y	READABLE
+Q07	A125	server/services/maker-taker-config.ts	same	maker_taker	DYNAMIC	28	y	y	READABLE
+Q08	A126	server/services/maker-taker-config.ts	same	maker_taker	maker_time_budget_ms	2	y	y	READABLE
+Q08	A127	server/services/maker-taker-config.ts	same	maker_taker	maker_max_pending_ms	2	y	y	READABLE
+Q08	A128	server/services/maker-taker-config.ts	same	maker_taker	maker_time_budget_ms	2	y	y	READABLE
+Q08	A129	server/services/maker-taker-config.ts	same	maker_taker	twin_enabled	2	y	y	READABLE
+Q08	A130	server/services/maker-taker-config.ts	same	maker_taker	DYNAMIC	28	y	y	READABLE
+Q08	A131	server/services/market-context-engine.ts	same	macro_modifier	b67_1_btc_dominance_weight	2	y	y	READABLE
+Q08	A132	server/services/market-context-engine.ts	same	macro_modifier	b67_1_funding_weight	2	y	y	READABLE
+Q08	A133	server/services/market-context-engine.ts	same	macro_modifier	b67_1_mcap_momentum_weight	2	y	y	READABLE
+Q08	A134	server/services/market-context-engine.ts	same	macro_modifier	b67_1_modifier_min	2	y	y	READABLE
+Q08	A135	server/services/market-context-engine.ts	same	macro_modifier	b67_1_modifier_max	2	y	y	READABLE
+Q08	A136	server/services/market-context-engine.ts	same	macro_modifier	b67_1_external_feed_stale_seconds	2	y	y	READABLE
+Q08	A137	server/services/market-context-engine.ts	same	macro_modifier	b67_1_zscore_min_sample_count	2	y	y	READABLE
+Q08	A138	server/services/market-context-engine.ts	same	macro_modifier	b67_1_asset_class_no_op_active	2	y	y	READABLE
+Q08	A139	server/services/market-context-engine.ts	same	regime_phase	b67_2_early_phase_max_hours	2	y	y	READABLE
+Q08	A140	server/services/market-context-engine.ts	same	regime_phase	b67_2_prime_phase_max_hours	2	y	y	READABLE
+Q08	A141	server/services/market-context-engine.ts	same	regime_phase	b67_2_strategy_phase_weights	2	y	y	READABLE
+Q09	A142	server/services/market-context-engine.ts	same	regime_classifier	b67_3_5_tfs_desat_min	2	y	y	READABLE
+Q09	A143	server/services/market-context-engine.ts	same	regime_classifier	b67_3_5_tfs_desat_max	2	y	y	READABLE
+Q09	A144	server/services/market-context-engine.ts	same	regime_classifier	b67_3_5_tfs_momentum_scale	2	y	y	READABLE
+Q09	A145	server/services/market-context-engine.ts	same	regime_classifier	b67_3_5_tfs_volatility_scale	2	y	y	READABLE
+Q09	A146	server/services/market-context-engine.ts	same	regime_classifier	b67_3_5_tfs_dbs_scale	2	y	y	READABLE
+Q09	A147	server/services/market-context-engine.ts	same	regime_classifier	b67_5_post_composition_floor	2	y	y	READABLE
+Q09	A148	server/services/market-context-engine.ts	same	regime_classifier	momentum_lookback	2	y	y	READABLE
+Q09	A149	server/services/market-context-engine.ts	same	regime_classifier	adx_period	2	y	y	READABLE
+Q09	A150	server/services/market-context-engine.ts	same	outcome_feedback	b67_4_alpha	2	y	y	READABLE
+Q09	A151	server/services/market-context-engine.ts	same	outcome_feedback	b67_4_sensitivity	2	y	y	READABLE
+Q09	A152	server/services/market-context-engine.ts	same	outcome_feedback	b67_4_min_samples	2	y	y	READABLE
+Q09	A153	server/services/market-context-engine.ts	same	outcome_feedback	b67_4_factor_min	2	y	y	READABLE
+Q09	A154	server/services/market-context-engine.ts	same	outcome_feedback	b67_4_factor_max	2	y	y	READABLE
+Q09	A155	server/services/market-context-engine.ts	same	outcome_feedback	b67_4_expiry_hours	2	y	y	READABLE
+Q09	A156	server/services/market-context-engine.ts	same	regime_age	b68_4_target_age_hours	2	y	y	READABLE
+Q09	A157	server/services/market-context-engine.ts	same	regime_age	b68_4_sensitivity	2	y	y	READABLE
+Q09	A158	server/services/market-context-engine.ts	same	regime_age	b68_4_min	2	y	y	READABLE
+Q09	A159	server/services/market-context-engine.ts	same	regime_age	b68_4_max	2	y	y	READABLE
+Q10	A160	server/services/market-context-engine.ts	same	pair_correlation	b68_3_lookback_bars	2	y	y	READABLE
+Q10	A161	server/services/market-context-engine.ts	same	pair_correlation	b68_3_btc_reference_symbol	2	y	y	READABLE
+Q10	A162	server/services/market-context-engine.ts	same	pair_correlation	b68_3_factor_min	2	y	y	READABLE
+Q10	A163	server/services/market-context-engine.ts	same	pair_correlation	b68_3_factor_max	2	y	y	READABLE
+Q10	A164	server/services/market-context-engine.ts	same	pair_correlation	b68_3_sensitivity	2	y	y	READABLE
+Q10	A165	server/services/market-context-engine.ts	same	pair_correlation	b68_3_min_samples	2	y	y	READABLE
+Q10	A166	server/services/market-context-engine.ts	same	pair_correlation	b68_3_drifting_threshold	2	y	y	READABLE
+Q10	A167	server/services/market-context-engine.ts	same	pair_correlation	b68_3_idiosyncratic_threshold	2	y	y	READABLE
+Q10	A168	server/services/market-context-engine.ts	same	pair_correlation	b68_3_compute_correlation_enabled	2	y	y	READABLE
+Q10	A169	server/services/market-context-engine.ts	same	pair_correlation	b68_3_apply_factor	2	y	y	READABLE
+Q10	A170	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_higher_tf_interval_minutes	2	y	y	READABLE
+Q10	A171	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_min_higher_tf_samples	2	y	y	READABLE
+Q10	A172	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_factor_min	2	y	y	READABLE
+Q10	A173	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_factor_max	2	y	y	READABLE
+Q10	A174	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_sensitivity	2	y	y	READABLE
+Q10	A175	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_compatible_score	2	y	y	READABLE
+Q10	A176	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_confirmed_score	2	y	y	READABLE
+Q10	A177	server/services/market-context-engine.ts	same	multi_tf_agreement	b68_1_conflicted_score	2	y	y	READABLE
+Q11	A178	server/services/market-context-engine.ts	same	volume_regime	b68_2_lookback_bars	2	y	y	READABLE
+Q11	A179	server/services/market-context-engine.ts	same	volume_regime	b68_2_accumulation_threshold	2	y	y	READABLE
+Q11	A180	server/services/market-context-engine.ts	same	volume_regime	b68_2_distribution_threshold	2	y	y	READABLE
+Q11	A181	server/services/market-context-engine.ts	same	volume_regime	b68_2_factor_min	2	y	y	READABLE
+Q11	A182	server/services/market-context-engine.ts	same	volume_regime	b68_2_factor_max	2	y	y	READABLE
+Q11	A183	server/services/market-context-engine.ts	same	volume_regime	b68_2_sensitivity	2	y	y	READABLE
+Q11	A184	server/services/market-context-engine.ts	same	volume_regime	b68_2_min_samples	2	y	y	READABLE
+Q11	A185	server/services/market-context-engine.ts	same	volume_regime	b68_2_liquidation_spike_multiplier	2	y	y	READABLE
+Q11	A186	server/services/market-context-engine.ts	same	path_b_sustainability	b68_5_path_b_momentum_min	2	y	y	READABLE
+Q11	A187	server/services/market-context-engine.ts	same	path_b_sustainability	b68_5_dbs_slope_min	2	y	y	READABLE
+Q11	A188	server/services/market-context-engine.ts	same	mce_config	macro_modifier	1	y	y	READABLE
+Q11	A189	server/services/market-context-engine.ts	same	mce_config	macro_modifier	1	y	y	READABLE
+Q11	A190	server/services/passive-archive/crypto-spot-archiver.ts	changed	passive_archive	b74_crypto_ws_shard_size	1	y	y	STAMPED
+Q11	A191	server/services/passive-archive/recorder-connection.ts	same	passive_archive	DYNAMIC	22	y	y	READABLE
+Q11	A192	server/services/passive-archive/recorder-connection.ts	same	passive_archive	recorder_watch_consecutive_forced_alert	1	y	y	READABLE
+Q11	A193	server/services/passive-archive/recorder-connection.ts	same	passive_archive	recorder_watch_forced_per_hour_alert	1	y	y	READABLE
+Q11	A194	server/services/passive-archive/recorder-connection.ts	same	passive_archive	recorder_watch_clear_after_data_ms	1	y	y	READABLE
+Q11	A195	server/services/passive-archive/recorder-connection.ts	same	passive_archive	recorder_subscribe_reply_timeout_ms	1	y	y	READABLE
+Q11	A196	server/services/passive-archive/universe-loader.ts	same	passive_archive	b74_crypto_min_volume_24h_usd	1	y	y	READABLE
+Q12	A197	server/services/passive-archive/universe-loader.ts	same	passive_archive	crypto_perp_universe.max_symbols	1	y	y	READABLE
+Q12	A198	server/services/passive-archive/universe-loader.ts	same	passive_archive	crypto_perp_universe.classified	1	n	n	READABLE
+Q12	A199	server/services/passive-archive/universe-loader.ts	same	passive_archive	crypto_perp_universe.members	1	n	n	READABLE
+Q12	A200	server/services/passive-archive/universe-loader.ts	same	passive_archive	ticker_snapshot_min_interval_ms	1	y	y	READABLE
+Q12	A201	server/services/passive-archive/universe-loader.ts	same	passive_archive	b74_ticker_snapshot_min_interval_ms	1	y	y	READABLE
+Q12	A202	server/services/passive-archive/universe-loader.ts	same	passive_archive	crypto_perp_universe.members	1	n	n	READABLE
+Q12	A203	server/services/passive-archive/universe-loader.ts	same	passive_archive	crypto_perp_universe.suspended	0	n	n	ZERO-UNSEEDED
+Q12	A204	server/services/passive-archive/universe-loader.ts	same	passive_archive	crypto_perp_universe.classified	1	n	n	READABLE
+Q12	A205	server/services/passive-archive/universe-loader.ts	same	passive_archive	xstock_perp_universe.classified	1	n	n	READABLE
+Q12	A206	server/services/per-underlying-cap.ts	same	per_underlying_cap	b67_3_enabled	1	y	y	READABLE
+Q12	A207	server/services/per-underlying-cap.ts	same	per_underlying_cap	b67_3_max_concurrent_per_underlying	1	y	y	READABLE
+Q12	A208	server/services/risk-concentration.ts	same	concentration_risk	correlation_threshold	1	y	y	READABLE
+Q12	A209	server/services/risk-concentration.ts	same	concentration_risk	max_concentration_score	1	y	y	READABLE
+Q12	A210	server/services/risk-concentration.ts	same	concentration_risk	min_scaling_factor	1	y	y	READABLE
+Q12	A211	server/services/settings-staleness-gate.ts	added	active_execution	settings_max_age_ms	0	n	y	UNREADABLE
+Q12	A212	server/services/signal-orchestrator.ts	changed	signal_orchestrator	evaluation_interval_ms	1	y	y	STAMPED
+Q12	A213	server/services/signal-orchestrator.ts	changed	signal_orchestrator	weights_cache_refresh_ms	1	y	y	STAMPED
+Q13	A214	server/services/signal-orchestrator.ts	changed	expectancy_kernel	pwin_floor	1	y	y	STAMPED
+Q13	A215	server/services/signal-orchestrator.ts	changed	expectancy_kernel	pwin_ceiling	1	y	y	STAMPED
+Q13	A216	server/services/signal-orchestrator.ts	changed	directional_integrity	di_pwin_factor	1	y	y	STAMPED
+Q13	A217	server/services/signal-orchestrator.ts	changed	scoring_base	flat_pwin_base	3	y	y	STAMPED
+Q13	A218	server/services/signal-orchestrator.ts	changed	expectancy_kernel	pwin_floor	1	y	y	STAMPED
+Q13	A219	server/services/signal-orchestrator.ts	changed	expectancy_kernel	pwin_ceiling	1	y	y	STAMPED
+Q13	A220	server/services/signal-orchestrator.ts	changed	directional_integrity	di_pwin_factor	1	y	y	STAMPED
+Q13	A221	server/services/strategy-engine.ts	same	strategy.*	max_holding_ms	244	y	y	READABLE
+Q13	A222	server/services/strategy-engine.ts	same	strategy.vwap_pullback	DYNAMIC	19	y	y	READABLE
+Q13	A223	server/services/strategy-engine.ts	same	strategy.abcd_long	DYNAMIC	13	y	y	READABLE
+Q13	A224	server/services/strategy-engine.ts	same	strategy.abcd_long	exit_type_default	1	y	y	READABLE
+Q13	A225	server/services/strategy-engine.ts	same	strategy.sma_trend_ride	DYNAMIC	13	y	y	READABLE
+Q13	A226	server/services/strategy-engine.ts	same	strategy.sma_trend_ride	entry_condition_default	1	y	y	READABLE
+Q13	A227	server/services/strategy-engine.ts	same	strategy.sma_trend_ride	exit_condition_default	1	y	y	READABLE
+Q13	A228	server/services/strategy-engine.ts	same	strategy.breakout	DYNAMIC	15	y	y	READABLE
+Q13	A229	server/services/strategy-engine.ts	same	strategy.mean_reversion	DYNAMIC	13	y	y	READABLE
+Q13	A230	server/services/strategy-engine.ts	same	strategy.mean_reversion	mean_type_default	1	y	y	READABLE
+Q13	A231	server/services/strategy-engine.ts	same	strategy.range_trade	DYNAMIC	15	y	y	READABLE
+Q13	A232	server/services/strategy-engine.ts	same	strategy.vwap_bounce	DYNAMIC	13	y	y	READABLE
+Q14	A233	server/services/strategy-engine.ts	same	strategy.liquidity_trap	DYNAMIC	13	y	y	READABLE
+Q14	A234	server/services/strategy-engine.ts	same	strategy.liquidity_trap	min_stop_zone_size	1	y	y	READABLE
+Q14	A235	server/services/strategy-engine.ts	same	strategy.vwap_pullback	DYNAMIC	19	y	y	READABLE
+Q14	A236	server/services/strategy-engine.ts	same	strategy.dhma	DYNAMIC	25	y	y	READABLE
+Q14	A237	server/services/trade-safety.ts	changed	guardrail_defaults	default_max_total_exposure_pct	1	y	y	STAMPED
+Q14	A238	server/services/venue-quiet-alerting.ts	same	venue_quiet	quiet_ticking_min	1	y	y	READABLE
+Q14	A239	server/services/venue-quiet-alerting.ts	same	venue_quiet	thin_ticking_min	1	y	y	READABLE
+Q14	A240	server/services/venue-quiet-alerting.ts	same	venue_quiet	escalate_after_ms	1	y	y	READABLE
+Q14	A241	server/services/venue-quiet-alerting.ts	same	venue_quiet	resolve_stuck_after_ms	1	y	y	READABLE
+Q14	A242	server/services/vts-runner.ts	changed	vts_runner	max_concurrent_per_symbol_strategy	1	y	y	STAMPED
+Q14	A243	server/services/vts-runner.ts	changed	vts_runner	max_open_vts_trades	1	y	y	STAMPED
+Q14	A244	server/services/vts-runner.ts	changed	vts_runner	reentry_cooldown_ms	1	y	y	STAMPED
+Q14	A245	server/services/vts-runner.ts	changed	vts_runner	setup_hash_tolerance	1	y	y	STAMPED
+Q14	A246	server/services/vts-runner.ts	changed	vts_runner	setup_hash_expiry_ms	1	y	y	STAMPED
+Q14	A247	server/services/vts-runner.ts	changed	max_hold_switch	enabled_vts	1	y	y	STAMPED
+Q14	A248	server/services/vts-runner.ts	changed	expectancy_kernel	pwin_floor	1	y	y	STAMPED
+Q14	A249	server/services/vts-runner.ts	changed	expectancy_kernel	pwin_ceiling	1	y	y	STAMPED
+Q14	A250	server/services/vts-runner.ts	changed	directional_integrity	di_pwin_factor	1	y	y	STAMPED
+Q14	A251	server/services/vts-runner.ts	changed	scoring_base	flat_pwin_base	3	y	y	STAMPED
+Q14	A252	server/services/vts-runner.ts	changed	entry_gate	entry_window_worse_side_frac	2	y	y	STAMPED
+Q15	A253	server/services/vts-runner.ts	changed	entry_gate	entry_window_worse_side_frac	2	y	y	STAMPED
+Q15	A254	server/startup/b72-warmup.ts	changed	calibration_epoch	DYNAMIC	8	y	y	STAMPED
+Q15	A255	server/startup/b72-warmup.ts	changed	fee_model	DYNAMIC	4	y	y	STAMPED
+Q15	A256	server/startup/b72-warmup.ts	changed	amr_response_dials	DYNAMIC	64	y	y	STAMPED
+Q15	A257	server/startup/b72-warmup.ts	changed	governance_modes	DYNAMIC	13	y	y	STAMPED
+Q15	A258	server/startup/b72-warmup.ts	changed	amr_weather_rules	DYNAMIC	42	y	y	STAMPED
+Q15	A259	server/startup/b72-warmup.ts	changed	amr_friction_sample	DYNAMIC	3	y	y	STAMPED
+Q15	A260	server/startup/b72-warmup.ts	changed	ranking_context_bonus	spy_trend_lookback_bars	1	y	y	STAMPED
+Q15	A261	server/startup/b72-warmup.ts	changed	mark_staleness	DYNAMIC	11	y	y	STAMPED
+Q15	A262	server/startup/b72-warmup.ts	changed	mark_staleness	floor_ms	1	y	y	STAMPED
+Q15	A263	server/startup/b72-warmup.ts	changed	mark_staleness	cap_ms	1	y	y	STAMPED
+Q15	A264	server/startup/b72-warmup.ts	changed	mark_staleness	cold_mark_max_ms	1	y	y	STAMPED
+Q15	A265	server/startup/b72-warmup.ts	changed	mark_staleness	budget_k	1	y	y	STAMPED
+Q15	A266	server/startup/b72-warmup.ts	changed	mark_staleness	sigma_max_age_ms	1	y	y	STAMPED
+Q15	A267	server/startup/b72-warmup.ts	changed	mark_staleness	sigma_refresh_after_ms	1	y	y	STAMPED
+Q15	A268	server/startup/b72-warmup.ts	changed	expectancy_gates	DYNAMIC	35	y	y	STAMPED
+Q15	A269	server/startup/b72-warmup.ts	changed	roi_gating	min_roi	10	y	y	STAMPED
+Q16	A270	server/startup/passive-archive-bootstrap.ts	changed	passive_archive	b74_equity_capture_enabled	1	y	y	STAMPED
+Q16	A271	server/startup/passive-archive-bootstrap.ts	changed	passive_archive	b74_perp_capture_enabled	1	y	y	STAMPED
+Q16	A272	server/startup/passive-archive-bootstrap.ts	changed	passive_archive	b74_crypto_capture_enabled	1	y	y	STAMPED
+Q16	A273	server/startup/passive-archive-bootstrap.ts	changed	passive_archive	crypto_perp_capture_enabled	1	y	y	STAMPED
+Q16	A274	server/startup/passive-archive-bootstrap.ts	changed	passive_archive	b74_ticker_snapshot_min_interval_ms	1	y	y	STAMPED
+Q16	A275	server/startup/passive-archive-bootstrap.ts	changed	passive_archive	ticker_snapshot_min_interval_ms	1	y	y	STAMPED
+Q16	A276	server/strategies/adaptive-flow.ts	same	strategy.adaptive_flow	DYNAMIC	13	y	y	READABLE
+Q16	A277	server/strategies/defensive-hedge.ts	same	strategy.defensive_hedge	DYNAMIC	11	y	y	READABLE
+Q16	A278	server/strategies/defensive-hedge.ts	same	strategy_dbs_routing_guards	dbs_min_threshold	5	y	y	READABLE
+Q16	A279	server/strategies/inside-bar-reversal.ts	same	strategy.inside_bar_reversal	DYNAMIC	10	y	y	READABLE
+Q16	A280	server/strategies/morning-star.ts	same	strategy.morning_star	DYNAMIC	9	y	y	READABLE
+Q16	A281	server/strategies/morning-star.ts	same	strategy_dbs_routing_guards	dbs_min_threshold	5	y	y	READABLE
+Q16	A282	server/strategies/orb.ts	same	strategy_gates	enabled	38	y	y	READABLE
+Q16	A283	server/strategies/orb.ts	same	strategy.orb	DYNAMIC	7	y	y	READABLE
+Q16	A284	server/strategies/pivot-shift.ts	same	strategy.pivot_shift	DYNAMIC	13	y	y	READABLE
+Q16	A285	server/strategies/reverse-impulse.ts	same	strategy.reverse_impulse	DYNAMIC	11	y	y	READABLE
+Q16	A286	server/strategies/reverse-impulse.ts	same	strategy_dbs_routing_guards	dbs_min_threshold	5	y	y	READABLE
+Q16	A287	server/strategies/strong-bull-trend.ts	same	strategy.strong_bull_trend	DYNAMIC	9	y	y	READABLE
+Q16	A288	server/strategies/strong-bull-trend.ts	same	strategy_dbs_routing_guards	dbs_min_threshold	5	y	y	READABLE
+Q16	A289	server/strategies/support-bounce.ts	same	strategy.support_bounce	DYNAMIC	11	y	y	READABLE
+Q17	A290	server/strategies/support-bounce.ts	same	strategy.support_bounce	DYNAMIC	11	y	y	READABLE
+Q17	A291	server/strategies/volatility-edge.ts	same	strategy.volatility_edge	DYNAMIC	11	y	y	READABLE
+Q17	A292	server/strategies/volatility-edge.ts	same	strategy_dbs_routing_guards	dbs_min_threshold	5	y	y	READABLE
+Q18	A293	server/asset_classes/xstock_spot/fill-safety-config.ts	changed	xstock_fill_safety	DYNAMIC	5	y	y	STAMPED
+Q18	A294	server/asset_classes/xstock_spot/price-liveness.ts	changed	price_discovery_liveness	DYNAMIC	5	y	y	STAMPED
+Q18	A295	server/services/data-archive/archive-config.ts	same	data_archive	DYNAMIC	14	y	y	READABLE
+Q18	A296	server/services/data-archive/archive-config.ts	same	data_archive	DYNAMIC	14	y	y	READABLE
+Q18	A297	server/services/execution/close-fill-contract-config.ts	same	close_fill_contract	DYNAMIC	5	y	y	READABLE
+Q18	A298	server/services/execution/depth-gate-config.ts	same	fill_depth_gate	DYNAMIC	8	y	y	READABLE
+Q18	A299	server/services/exit-strategy-ablation-aggregator.ts	same	exit_strategy_replay	DYNAMIC	13	y	y	READABLE
+Q18	A300	server/services/exit-strategy-replay-service.ts	same	exit_strategy_replay	DYNAMIC	13	y	y	READABLE
+Q18	A301	server/services/trailing-exit-controller.ts	changed	trailing_exit	DYNAMIC	52	y	y	STAMPED
+Q18	A302	server/core/trading/level-build-config.ts	same	level_basis	DYNAMIC	3	y	y	READABLE
+Q19	A303	server/asset_classes/xstock_spot/qd-probe-service.ts	same	qd_probe	DYNAMIC	2	y	y	READABLE
+Q19	A304	server/services/data-archive/cold-limits.ts	same	data_lifecycle	DYNAMIC	58	y	y	READABLE
+Q19	A305	server/services/data-archive/hot-horizon.ts	same			?	unknown	unknown	UNPARSED
+Q19	A306	server/services/data-archive/xstock-revision-verdict-hold.ts	changed	xstock_bar_availability	DYNAMIC	2	y	y	STAMPED
+Q19	A307	server/services/database-monitor.ts	same	database_monitor	DYNAMIC	3	y	y	READABLE
+Q19	A308	server/services/execution/exploration-lane.ts	same	exploration_lane	DYNAMIC	14	y	y	READABLE
+Q19	A309	server/startup/calibration-epoch-ledger-check.ts	added	calibration_epoch	DYNAMIC	8	y	y	STAMPED
+Q19	A310	server/storage.ts	changed	scoreboard	DYNAMIC	1	n	n	STAMPED
+Q19	A311	server/storage.ts	changed	scoreboard	DYNAMIC	1	n	n	STAMPED
+Q19	A312	server/services/guardrail-settings.ts	same			?	unknown	unknown	UNPARSED
+Q20	A313	server/scripts/b75-retention-sweep.ts	changed	data_lifecycle	DYNAMIC	58	y	y	STAMPED
+Q20	A314	server/scripts/b75-retention-sweep.ts	changed			?	unknown	unknown	UNPARSED
+Q20	A315	server/scripts/b-disk-file-tiering.ts	changed	data_lifecycle	DYNAMIC	58	y	y	STAMPED
+Q20	A316	server/scripts/b75-cold-audit.ts	same	data_lifecycle	DYNAMIC	58	y	y	READABLE
+Q20	A317	server/scripts/b75-cold-liveness.ts	same	data_lifecycle	DYNAMIC	58	y	y	READABLE
+Q20	A318	server/scripts/b75-cold-rotator.ts	same	data_lifecycle	DYNAMIC	58	y	y	READABLE
+Q20	A319	server/scripts/b-xstock-bar-availability-capacity-gate.ts	changed	database_monitor	DYNAMIC	3	y	y	STAMPED
+Q20	A320	server/scripts/b-xstock-bar-availability-capacity-gate.ts	changed	database_monitor	DYNAMIC	3	y	y	STAMPED
+Q20	A321	server/scripts/b-xstock-bar-availability-capacity-gate.ts	changed			?	unknown	unknown	UNPARSED
+Q20	A322	server/scripts/b-xstock-bar-availability-capacity-gate.ts	changed	xstock_bar_availability	DYNAMIC	2	y	y	STAMPED
+Q20	A323	server/scripts/b-xstock-bar-availability-capacity-gate.ts	changed	xstock_bar_availability	DYNAMIC	2	y	y	STAMPED

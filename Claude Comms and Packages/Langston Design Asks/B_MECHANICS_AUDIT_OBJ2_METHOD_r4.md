@@ -59,3 +59,10 @@ Instrument and controls: the same crontab read shows the five b75/tiering lines 
 **Outside scope, as he surfaced it:** the 19-day deploy gap. My deploys are parked behind PM's slot and the deploy-tool release (memory, `B-VTS-REPLAY-GAPS` Step 6 parked at preflight); I am not proposing a slot.
 
 **A084 basis corrected in passing:** `:1923` is the P7 priced-pass gate (`promotion_price_max_age_ms`), not a second plan-age read; class NFC unchanged.
+
+### Amendment 2, correction 1 (Langston 1586424724697649218)
+- **The seed check now reads both refs.** `OBJ2_DEPLOY_GAP.py` gains a `seeded_at_pin` column (control: `settings_max_age_ms` seeded at the pin, not at the deployed sha). UNREADABLE now means the reading file was added in the gap, or the key is unseeded at the deployed sha **and seeded at the pin**. A key unseeded at both is ZERO-UNSEEDED: an ordinary state, scored.
+- **Marks over 323 rows, re-run:** READABLE 223 · STAMPED 91 · **UNREADABLE 2** (A085, A211) · **ZERO-UNSEEDED 2** (A083, A203) · UNPARSED 5.
+- **A083 returns to the denominator, settled for B (NOT-FAIL-CLOSED):** `entry_gate.rtb_plan_max_age_ms` is unseeded by design (`plan-age-limit.ts:8`; `b-entry-gate-plan-age.test.ts:37-39`; ADJUSTMENT_FRAMEWORK KD-34). The intent goes to the write-up; the class records the behaviour.
+- **Totals in the Q06-Q15 settle files: add 1 to B.** Through Q15: **5 for A : 100 for B : 1 neither, over 106 scored; 1 unreadable (A085).**
+- Correction 2: the Q12 header now reads 13 READABLE (13+2+1+1 = 17).
