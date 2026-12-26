@@ -375,7 +375,10 @@ let patternRecognitionWarmedUp = false;
 
 // Batch 21: VTS evaluation diagnostics — imported from shared types
 import type { VTSEvalSnapshot, NullReasonBreakdown } from '../types/virtual-trade.interface.js';
-import { setNullReason, resetNullReason, getNullReason } from '../utils/null-reason-tracker.js';
+import {
+  setNullReason, resetNullReason, runWithNullReasonContext, markNullReasonAwaitReached,
+  readNullReasonWithProvenance, countNullReasonRead, emptyNullReasonProvenanceCounters, addNullReasonProvenanceCounters,
+} from '../utils/null-reason-tracker.js';
 import { stampInput, type InputProvenance } from './input-provenance.js';
 // B-5 AMR (scope delta 6): VTS dials stay PINNED to the legacy stability path
 // forever - the AMR contribution to VTS is the at-open weather/mode STAMP
@@ -493,9 +496,12 @@ export function getVTSEvalRolling24h(): VTSEvalSnapshot | null {
     nullReasonDetail: {},
     quantNullReasonDetail: {},
     patternNullReasonDetail: {},
+    nullReasonProvenance: emptyNullReasonProvenanceCounters(), // B-NULL-REASON-LOCAL (#1178)
   };
 
   for (const snap of vtsEvalHistory) {
+    // B-NULL-REASON-LOCAL (#1178): snapshots written before the counters existed add 0.
+    addNullReasonProvenanceCounters(aggregated.nullReasonProvenance!, snap.nullReasonProvenance);
     aggregated.quantPairsEvaluated += snap.quantPairsEvaluated;
     aggregated.patternPairsEvaluated += snap.patternPairsEvaluated;
     // Batch 51: Aggregate pair-pool evaluations
@@ -2295,6 +2301,10 @@ async function generatePhase10Signal(
   // Note: Directive 11.7S mode overlay assigned after governance (lines 421-444)
   // If we reach here, strategy is eligible for execution with mode overlay applied
   
+  // B-NULL-REASON-LOCAL (#1178): the first await of this evaluation. Every decline before it runs
+  // with no I/O wait; every decline after it can have another writer's reason land in the shared
+  // slot first, so the caller's provenance read counts it as exposed.
+  markNullReasonAwaitReached();
   const portfolioValue = await getPortfolioValue();
   const riskPerTrade = await getRiskPerTrade();
   const basePositionSize = computePositionSize(portfolioValue, riskPerTrade, entryPrice, stopLoss, riskMultiplier);
@@ -3257,9 +3267,9 @@ async function generatePhase10Signal(
         gate: 'admitted',
         accepted: true,
         // B-TRADE-RECORD-JOINABILITY P4d (row 114), CRYPTO: the VTS trade's own id — the same
-        // `tradeId` the open record carries (`id: tradeId`, :2565) and `insertOpenTrade` persists as
-        // vts_open_trades.id (:2727) before this write; a failed persist aborts the open
-        // (`return null`, :2736), so this key never dangles. Same top-level key the paper lane's
+        // `tradeId` the open record carries as its `id`, and that `insertOpenTrade` persists as
+        // vts_open_trades.id before this write; a failed persist aborts the open (the `return null`
+        // right after the insertOpenTrade failure log), so this key never dangles. Same top-level key the paper lane's
         // stage rows use, so this row's features and geometry join the VTS trade. xStock keys its
         // admitted row too, but BEFORE its open (Langston (b), `1585528182436659261`): see
         // `archiveAdmittedThenOpen` in the xStock eval cycle for its reader rule.
@@ -5716,6 +5726,7 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
     nullReasonDetail: {} as Record<string, number>,
     quantNullReasonDetail: {} as Record<string, number>,
     patternNullReasonDetail: {} as Record<string, number>,
+    nullReasonProvenance: emptyNullReasonProvenanceCounters(), // B-NULL-REASON-LOCAL (#1178)
   };
   
   // Directive 11.0E.2: Use isolated VTS cache bucket for sandboxing
@@ -6104,11 +6115,17 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
           continue; // Skip — ADX too low for trend-following strategy
         }
 
-        // Batch 31: Reset null reason tracker before each strategy call
-        resetNullReason();
-        // P19-B8.5b (OBJ-2, #500): real DI rides the same B63 hard contract as DBS — from the
-        // scan-batch pair, undefined-honest (never the retired predictiveConfidence×100 proxy).
-        const result = await generatePhase10Signal(pair.symbol, priceData, ohlcData, pair.pool, stratDef, pair.filterTier, pair.sourcePool, vtsEvalCounters, outerLoopDetectedPatterns, pairPropagatedDbs, pair.di);
+        // Batch 31: reset the null reason tracker before each strategy call — inside one provenance
+        // context per evaluation (B-NULL-REASON-LOCAL, #1178), read in the same context right after
+        // the call. The read's `reason` is the value getNullReason() would return; the read also says
+        // whether that value was this evaluation's own write (null-reason-tracker.ts).
+        const { result, nullReasonRead } = await runWithNullReasonContext(async () => {
+          resetNullReason();
+          // P19-B8.5b (OBJ-2, #500): real DI rides the same B63 hard contract as DBS — from the
+          // scan-batch pair, undefined-honest (never the retired predictiveConfidence×100 proxy).
+          const phase10Result = await generatePhase10Signal(pair.symbol, priceData, ohlcData, pair.pool, stratDef, pair.filterTier, pair.sourcePool, vtsEvalCounters, outerLoopDetectedPatterns, pairPropagatedDbs, pair.di);
+          return { result: phase10Result, nullReasonRead: readNullReasonWithProvenance() };
+        });
         // Batch 19I: Track strategy outcomes
         const stratKey = stratDef.strategyKey;
         if (!vtsEvalCounters.byStrategy[stratKey]) {
@@ -6119,7 +6136,13 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
         if (pair.sourcePool === 'pattern') { vtsEvalCounters.patternStrategyEvaluations = (vtsEvalCounters.patternStrategyEvaluations ?? 0) + 1; } else { vtsEvalCounters.quantStrategyEvaluations = (vtsEvalCounters.quantStrategyEvaluations ?? 0) + 1; }
         if (!result) {
           // Batch 50: Distinguish true strategy nulls from post-signal rejections
-          const detailReason = getNullReason();
+          const detailReason = nullReasonRead.reason;
+          // B-NULL-REASON-LOCAL (#1178): count every read; a misattributed read is one where the
+          // reason used below is not the one this evaluation wrote (another writer got there first).
+          countNullReasonRead(vtsEvalCounters.nullReasonProvenance ??= emptyNullReasonProvenanceCounters(), nullReasonRead);
+          if (nullReasonRead.misattributed) {
+            console.warn(`[B-NULL-REASON-LOCAL][MISATTRIBUTED] ${pair.symbol} ${stratKey} read=${nullReasonRead.reason} own=${nullReasonRead.ownReason} exposed=${nullReasonRead.exposed}`);
+          }
           // One table decides both the counter and the archived stage (classifyVtsNullReason, above).
           const { isPostSignalRejection, stage: mappedStage } = classifyVtsNullReason(detailReason);
 

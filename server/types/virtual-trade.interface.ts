@@ -15,6 +15,7 @@
 
 import type { SignalType, PatternType } from '../types';
 import { CanonicalRegimeType, CanonicalSignalType } from '../config/canonical-regime-strategy-map';
+import type { NullReasonProvenanceCounters } from '../utils/null-reason-tracker.js';
 
 export type MarketRegimeType = CanonicalRegimeType;
 export type { CanonicalSignalType };
@@ -136,4 +137,7 @@ export interface VTSEvalSnapshot {
   nullReasonDetail?: Record<string, number>;  // Batch 31: granular strategy null reason counts
   quantNullReasonDetail?: Record<string, number>;  // Batch 57: pool-level null reason breakdown
   patternNullReasonDetail?: Record<string, number>;  // Batch 57: pool-level null reason breakdown
+  /** B-NULL-REASON-LOCAL (#1178): crypto VTS strategy-null reads, and how many returned a reason
+   *  this evaluation did not write. Optional: snapshots persisted before it existed lack it. */
+  nullReasonProvenance?: NullReasonProvenanceCounters;
 }

@@ -28,7 +28,9 @@
 import { StrategyEngine, StrategySignal, stampMaxHoldingMs } from './strategy-engine';
 import { readRetirementAsk } from './rtb-retirement-ask.js'; // B-ENTRY-GATE (#1224) P2 — the birth price
 // B-FILTER-DIAG-STANDARDIZE: read the decline reason the strategies already set (shared module).
-// ⚠️ MODULE GLOBAL — safe only while evaluation is SERIAL; verified zero Promise.all in this file.
+// ⚠️ ONE SHARED SLOT — safe here because every reset → detect → read below is synchronous (no await
+// between the reset and the read). The crypto VTS read spans awaits and is the known exception,
+// measured by B-NULL-REASON-LOCAL (#1178); see null-reason-tracker.ts.
 import { getNullReason, resetNullReason } from '../utils/null-reason-tracker.js';
 // B72 (2026-05-05): orchestrator timing intervals from module='signal_orchestrator'.
 import { getCachedNumberRequired } from './module-constants-service.js';

@@ -412,12 +412,13 @@ export function recordActivePostSqeReject(mode: FunnelMode, assetClass: FunnelAs
 /** Record ONE active-path strategy evaluation that produced no setup, with the reason the strategy itself
  *  reported. B-FILTER-DIAG-STANDARDIZE / Kyle 2026-08-07.
  *
- *  ⚠️ SERIALIZATION CONSTRAINT — READ BEFORE CHANGING EITHER SIDE. `getNullReason()` reads a MODULE GLOBAL
- *  in `server/utils/null-reason-tracker.ts`, whose own header states it is safe ONLY while strategy
- *  evaluation is strictly serial. VERIFIED at wiring time: `signal-orchestrator.ts` contains ZERO
- *  `Promise.all` and iterates `for (const strat of activeStrategies)`. **If the active evaluation is ever
- *  parallelised, this read AND the VTS's identical read at `vts-runner.ts:4863` both silently mis-attribute
- *  one strategy's reason to another — the failure is invisible, not loud.**
+ *  ⚠️ SHARED-SLOT CONSTRAINT — READ BEFORE CHANGING EITHER SIDE. The reason passed in comes from
+ *  `getNullReason()`, which reads ONE shared slot in `server/utils/null-reason-tracker.ts`. It is right
+ *  only when no `await` lies between the strategy's reset and that read: the signal orchestrator meets
+ *  that today (each reset → detect → read is synchronous). **Add an await between them and the read can
+ *  return another writer's reason — silently, not loudly.** The crypto VTS read (the `generatePhase10Signal`
+ *  caller in `vts-runner.ts`) already spans awaits; B-NULL-REASON-LOCAL (#1178) measures how often its value
+ *  is not its own, and B-NULL-REASON-RETURN-VALUE is the fix.
  *
  *  NON-THROWING BY CONSTRUCTION: this sits in the LIVE signal-generation path. Telemetry must never be able
  *  to break trading, so every failure is swallowed and logged rather than propagated. */
