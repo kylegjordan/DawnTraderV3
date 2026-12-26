@@ -1,6 +1,6 @@
 # B-MECHANICS-AUDIT P-4: direction leg, result
 
-**Batch:** row 101m `B-MECHANICS-AUDIT`, Step 2 (OBJ-5). **Method:** `P4_DIRECTION_LEG_METHOD.md` r2.1 (`ade395518`), ruled PROCEED by Langston `1586327000484675605`; the r2.1 fold was re-read and found faithful in `1586330594596618291`. **Pin:** `8c8b46bf6` (scratchpad checkout `pin101m`, blob-equal to the ref). **Population:** the 711 PASS rows of the form matcher, which make 139 units (G 39, H 100).
+**Batch:** row 101m `B-MECHANICS-AUDIT`, Step 2 (OBJ-5). **Method:** `P4_DIRECTION_LEG_METHOD.md` r2.1 (`ade395518`), ruled PROCEED by Langston `1586327000484675605`; the r2.1 fold was re-read and found faithful in `1586330594596618291`. **Pin:** `8c8b46bf6`, the declared freeze for this pass (`MASTER_PLAN.md:35`, Langston `1585144488420970668`), read from a scratchpad checkout of that commit. **This is not a claim about the current code.** Langston measured at the graded ref (`1586342362248904725`): 8 of the 11 cited files differ from the pin, 103 of the 147 citations no longer land on the same line text, and `scanner.ts:851` is gone (row 107 `T-W20C-SCALAR-LEG` replaced it with `computeXstockPairDbs` and `if (pairDbs === null) continue;` at `:839-840`). Every verdict here is a verdict at the pin. **Population:** the 711 PASS rows of the form matcher, which make 139 units (G 39, H 100).
 
 ## 1. Result
 
@@ -16,15 +16,16 @@
 - `scanner.ts:851` `if (atr <= 0) continue;` is a G cut, so the head must be true. The sector-missing member reaches :851 with an ATR above 0, so the head is false there; that member is stopped by the `if (!sector)` arm at :855, whose `continue` is at :859.
 - `fx5-scanner.ts:1082` is an H cut, so the head must be false. The `atr<=0` member has a usable OHLC and no `dbsScore`, so the head is **true** there; that member is stopped by `if (atrValue > 0)` at :1084.
 
-All three clauses name the second construct in words (":859", "at :1084"), so the mechanism is described correctly. What is wrong is the cited site: it decides only one member. Under §5, "neither the clause nor the fork's conditions settle the head", so each is DOES-NOT-DECIDE and counts as an error. **The patch is on the card:** split the clause by member, each member citing the construct that actually stops it.
+All three clauses name the second construct in words (":859", "at :1084"), so the mechanism is described correctly. What is wrong is the cited site: it decides only one member. Under §5, "neither the clause nor the fork's conditions settle the head", so each is DOES-NOT-DECIDE and counts as an error. **The patch is on the card:** split the clause by member, each member citing the construct that actually stops it. **Patched at the pin and labelled pin-scoped (§10). The two scanner units are carried to the freeze pass (pre-audit P-6) and are NOT patched for the current code**: at the ref, the read moved into `pair-dbs.ts:30`, which runs before the sector check, so the sector-missing member no longer prevents the read at all, only the store write. That changes the fork's premise, not a line number (Langston `1586342362248904725`).
 
 **PREVIOUSLY STATED: 1 known direction error and 0 further (§9). NOW: 3 (1 known and 2 further). REASON:** F6 is the F5 unit's sibling, with the same construct, card and clause wording, and I registered only F5 at guard 3. `fx5-scanner.ts:1082` F2 is the same shape on another card, and reader 1 found it.
 
-**Applying the shape consistently, the other direction is not an error.** A member that leaves **before** the cited construct is evaluated is not an error. This is the standard Langston applied to `eval-cycle.ts:783` F1 in `1586330594596618291` (the fork skips the enclosing `if` at :782; direction IMPLIES, with a wording fault). Units with such a member are recorded as IMPLIES below:
-- P3-27, `signal_quality_evaluator.ts:234` F2: a throwing read leaves to :240.
-- P3-23, `active-execution-engine.ts:3330`: other errors rethrow at :3270.
-- P3-02, `active-execution-engine.ts:6214`: a rejected read leaves at the same line.
-- P2-13, `eval-cycle.ts:783`: the fork skips :782.
+**Applying the shape consistently, the other direction is not an error.** A member that leaves **before** the cited construct is evaluated is not an error. This is the standard Langston applied to `eval-cycle.ts:783` F1 in `1586330594596618291` (the fork skips the enclosing `if` at :782; direction IMPLIES, with a wording fault). Units with such a member are recorded as IMPLIES below, each on the standard committed before the reads (Langston `1586342362248904725` item 2: r4 binds a rule that dissolves a failure, not one that keeps units out of the error set, so each is grounded unit by unit):
+- P3-27, `signal_quality_evaluator.ts:234` F2: a throwing read leaves to :240 before :234 is evaluated. The :783 wording.
+- P3-23, `active-execution-engine.ts:3330`: `_outageFallbackPositions` (:3329) rethrows any other error at :3270 before :3330 is evaluated. The :783 wording.
+- P2-13, `eval-cycle.ts:783`: the fork skips the enclosing `if` at :782. The :783 ruling itself.
+- **P3-02, `active-execution-engine.ts:6214`: NOT the :783 wording.** The head is entered, and the rejecting `await` aborts it mid-operand, so this member does not leave before the construct is evaluated. It is IMPLIES on the other ground the guard-3 refusal line states and that was committed before the reads: an inverted head could not change that member's outcome, because it never completes the head.
+- P2-36 and P2-48 (`ready_to_buy_service.ts:1907`) and P4-03 (`:1904`): the plan-age-row-absent member gets `off` from `decidePlanAge` (`plan-age-limit.ts:19`), takes the `if` at :1898 and never evaluates the `else if` at :1904 or :1907. The :783 wording. (Found in the §9 read below; reader 1 and my first pass had these as IMPLIES on the sheet.)
 
 The test that separates the two is whether a member **evaluates the cited head to the reaching value**. I stated this rule only now, after the reads. Under the standing rule (Langston r4, `1585169721752289314`), that is allowed only if re-scoring leaves the failure standing. It does: all three errors evaluate the cited head the wrong way, and the registered §5 wording ("settle the head") already decides them.
 
@@ -72,7 +73,23 @@ Langston's conditions in `1586331977638871142` were written against my message `
 - `OBJ5_CHECKLIST/ruled/rerun/direction_reads/R1_P<n>.md`: reader 1's returned tables, verbatim.
 - `DIRECTION_SELECTOR.mjs`: the guard-3 refusal line now says NOT-SEEDABLE is a reachability fact, not a failed verdict (Langston note 2). The run output is re-emitted from it, and only line 5 changed. The packets are unchanged byte for byte.
 
-## 8. Every entry
+## 9. Residual: multi-member forks I judged from the sheet (Langston `1586342362248904725`)
+
+My choice of which units to re-read at the pin was based on tells (the clause names a second line, or the fork has an "or" member), not on shape. A two-member fork of the error shape whose clause names no second construct would have been judged from the sheet. The bounded number:
+- **Instrument.** For each unit, members = the `;`-separated entries in the fork's SHAPE-EXITS list, or 1 + the number of "or" in its PATH bracket, whichever is larger. **Positive control:** it counts all three error units as multi-member (P1-24 and P1-32: 2 SHAPE-EXITS entries; P4-08: "or" in the PATH bracket).
+- **Count:** 55 of the 139 units have a fork with 2 or more members. 16 of those were re-read at the pin; **39 were judged from the sheet.**
+- **Read of the 39.** In 28, every member carries the same stated condition, and the head tests that condition, not the member's absent input. Where the head does test the absent input, every member gives the same head value: `scanner.ts:849` (an absent bar entry is an empty array, `scanner.ts:848`) and `rtb-retirement-ask.ts:59` (`!tick || !tick.raw`). In the other 11 the members' conditions differ:
+  - `ready_to_buy_service.ts:2397` (P2-16, P2-17, P2-22) and `:2400` (P2-19, P2-46, P2-47): every member makes the head true.
+  - `active-execution-engine.ts:6087` (P3-32): both members are "not a raw-quote replay", so `rawExitFill` is null.
+  - `active-execution-engine.ts:8055` (P4-04): both members make the gate return pass=false.
+  - `ready_to_buy_service.ts:1904`/`:1907` (P2-36, P2-48, P4-03): one member leaves at :1898 (§1).
+- **Result: 0 further errors.** The error count stays 3 of 139 units, 10 of 711 rows.
+
+## 10. Card patches, pin-scoped
+
+Each error unit's clause is split by member in its card cells (`OBJ5_CHECKLIST/ruled/rerun/PATH_CARDS_C06_FILLED.md` X1.2#1 A2-A5, `PATH_CARDS_C01_FILLED.md` C1.5#1 A1-A2), 10 cells for 10 rows. Each patched clause carries the label "pin-scoped 8c8b46bf6". The direction packets are left as read. The form matcher's derived outputs (`FORM_MATCHER_ROWS_OUT.json`, `FORM_MATCHER_ALL_OUT.txt`) are NOT regenerated, so they record the pre-patch clauses as read. The freeze pass re-reads every clause from the code anyway (`PATH_CARD_METHOD.md`).
+
+## 11. Every entry
 
 | entry | kind | unit (class · card · cut · fork) | rows | reader 1 (blind) | reader 2 (me, at the pin) | note |
 |---|---|---|---:|---|---|---|
