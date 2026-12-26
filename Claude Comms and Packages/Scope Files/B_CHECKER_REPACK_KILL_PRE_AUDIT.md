@@ -247,6 +247,12 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   uncovered, stated, and a state-file loss mints a fresh active row beside it, which is visible. **UNAUDITED: the write path** — how the
   store takes a column update on an existing row (an append merged by id, or a CLI) is read before Step 3 as A11; if no reviewed write
   path exists, P4b falls back to the stated alternative: the 24 live conditions are declared uncovered in P7 and the completion report.
+  **A11 (read r7, at `1447827460936188075cae997b8ade3030b29300`):** the store is one JSONL file rewritten whole under its lock (`readAllAlerts` `server/services/system-alerts.ts:413`,
+  `mergeAlertMetadata` `:910` = `withLock` → mutate the found row → `writeAllAlertsAtomic`/`writeDurably`). There is no column-update path today, but
+  there is a one-time-backfill precedent of exactly this shape: `__backfillResolveProvenance__` (`:682`, no-clobber, inside the lock). So P4b is a
+  new reviewed one-time function of that shape (no-clobber: only rows whose column is null, metadata key present, state `active`, checker
+  producer), reached through the `system-alerts` CLI. ⚠️ **Coupling named:** that CLI runs the app checkout on staging, so P4b's code reaches
+  staging only with an app deploy (`dt-deploy`) — it rides one, or the fallback (declare uncovered) applies. Which, is decided at Step 3 with PM.
 - **P5 ← A5.** Fold the database-map job into this batch: its runner gets the same variables on its fetch, and it takes the
   checker's lock with `flock -n` (skip on a tick, as the gc does). **r5 (Langston): NOT `-n` — a bounded wait `flock -w` (the gc is
   9–10 s): a skipped tick retries in 30 min, a skipped weekly map loses the week.** The P5 order to PM also carries the database-map
