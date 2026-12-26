@@ -483,7 +483,7 @@ def main():
 
         # 13 THE REDACTOR DIGEST (plan r1 item 2, r2 L56-57, r15 C-37/C-42): provenance in the receipt and every manifest
         # written; key-independent; moved by a layer-(c) name or length, an unreachable name, or a render-path source;
-        # a module on the list that is not loaded refuses; an unchanged unit keeps the digest of its last write.
+        # a module on the list that is not loaded refuses. Section 14: the C-4 fallback and the C-42 restamp.
         def mkred(key, entries, unreachable=()):
             kid = dt_transcript.key_id(key)
             hs = [{"name": n, "length": ln, "hmac": hashlib.sha256((n + key.hex()).encode()).hexdigest(), "key_id": kid}
@@ -540,11 +540,63 @@ def main():
         got = [json.load(open(m, encoding="utf-8")).get("redactor") for m in mans]
         check(r13["new"] == 1 and r13["redactor"] == d0 and got == [d0],
               "13 the receipt and the manifest did not carry the run's digest: %r %r" % (r13.get("redactor"), got))
-        other = moved["an added layer-(c) entry"]
-        r13b = capture_(s13, a13, ci_build.redact_all(other, {}), red=other)
-        got = [json.load(open(m, encoding="utf-8")).get("redactor") for m in mans]
-        check(r13b["unchanged"] == 1 and r13b["redactor"] == cap.redactor_digest(other) and got == [d0],
-              "13 an unchanged unit's manifest was rewritten for a new digest alone (C-42): %r %r" % (r13b, got))
+        # 14 THE C-4 FALLBACK (measured 2026-12-26 over 60 s): render only when the manifest's digest is not tonight's
+        mdfile = glob.glob(os.path.join(a13, cap.READABLE_DIR, "*", "*.md"))[0]
+        md_bytes = lambda: open(mdfile, "rb").read()   # noqa: E731
+        renders = []
+        real_readable = cap.readable
+
+        def counting(unit, redact):
+            renders.append(unit["session_id"])
+            return real_readable(unit, redact)
+        cap.readable = counting
+        try:
+            del renders[:]
+            r14a = capture_(s13, a13, ci_build.redact_all(base, {}), red=base)
+            check(r14a["unchanged"] == 1 and r14a["restamped"] == 0 and renders == [],
+                  "14 same digest: the unit was re-rendered or restamped: %r renders %d" % (r14a, len(renders)))
+            other = moved["an added layer-(c) entry"]
+            d1, before = cap.redactor_digest(other), md_bytes()
+            del renders[:]
+            r14b = capture_(s13, a13, ci_build.redact_all(other, {}), dry=True, red=other)
+            got = [json.load(open(m, encoding="utf-8")).get("redactor") for m in mans]
+            check(r14b["unchanged"] == 1 and r14b["restamped"] == 1 and len(renders) == 1 and got == [d0],
+                  "14 --dry-run: a new digest must re-render and count a restamp but write nothing: %r %r" % (r14b, got))
+            del renders[:]
+            r14c = capture_(s13, a13, ci_build.redact_all(other, {}), red=other)
+            got = [json.load(open(m, encoding="utf-8")).get("redactor") for m in mans]
+            check(r14c["unchanged"] == 1 and r14c["restamped"] == 1 and r14c["repaired"] == [] and len(renders) == 1
+                  and got == [d1] and md_bytes() == before,
+                  "14 a new digest with identical output: re-render once, restamp the manifest, same copy bytes: %r %r"
+                  % (r14c, got))
+            del renders[:]
+            r14d = capture_(s13, a13, ci_build.redact_all(other, {}), red=other)
+            check(r14d["restamped"] == 0 and renders == [], "14 the night after a restamp re-rendered again: %r" % r14d)
+            with open(mdfile, "ab") as fh:
+                fh.write(b"tampered")
+            del renders[:]
+            r14e = capture_(s13, a13, ci_build.redact_all(other, {}), red=other)
+            check(len(r14e["repaired"]) == 1 and "readable damaged" in r14e["repaired"][0] and md_bytes() == before,
+                  "14 same digest still finds a damaged copy at sha cost and rewrites it: %r" % r14e)
+            os.remove(mdfile)
+            r14f = capture_(s13, a13, ci_build.redact_all(other, {}), red=other)
+            check(len(r14f["repaired"]) == 1 and "readable missing" in r14f["repaired"][0] and md_bytes() == before,
+                  "14 same digest still finds a missing copy and rewrites it: %r" % r14f)
+            planted = "hello"   # the unit's text; a redactor that redacts it changes the render
+            changes = lambda t: t.replace(planted, "[R]")   # noqa: E731
+            del renders[:]
+            r14g = capture_(s13, a13, changes, red=base)
+            got = [json.load(open(m, encoding="utf-8")).get("redactor") for m in mans]
+            check(len(r14g["repaired"]) == 1 and "render changed" in r14g["repaired"][0] and got == [d0]
+                  and b"[R]" in md_bytes(), "14 a new digest with different output is `render changed`, rewritten: %r"
+                  % r14g)
+            del renders[:]
+            r14h = capture_(s13, a13, changes)
+            r14i = capture_(s13, a13, changes)
+            check(r14h["restamped"] == 0 and r14i["restamped"] == 0 and len(renders) == 2,
+                  "14 no redactor given: every run re-renders (r2), never restamps: %r %r %d" % (r14h, r14i, len(renders)))
+        finally:
+            cap.readable = real_readable
         s13n, a13n = os.path.join(tmp, "s13n"), os.path.join(tmp, "a13n")
         shutil.copytree(s13, s13n)
         r13n = capture_(s13n, a13n, red())

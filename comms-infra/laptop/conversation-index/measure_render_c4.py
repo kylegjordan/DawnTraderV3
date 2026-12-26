@@ -8,9 +8,10 @@ detector (sha-vs-manifest nightly, a full re-render only on a digest change). At
 
 What it does, the same steps capture does and nothing else: builds the night's redactor exactly as dt_archive_run does
 (a fresh random key, fingerprints() over the same MACHINES, refusing on a failed machine or unusable fingerprints),
-reads every *.jsonl under the Codex sessions folder, splits it into units, and for every unit in the five roles renders
-the readable copy twice - once with a layer-(a)(b)-only redactor (the r2 L55 baseline) and once with the night's - plus
-sha256 of each render. It writes nothing anywhere and PRINTS ONLY COUNTS AND TIMES: no session id, no path, no text.
+reads every *.jsonl under the Codex sessions folder ONE FILE AT A TIME, as capture does, splits it into units, and for
+every unit in the five roles renders the readable copy - one pass with a layer-(a)(b)-only redactor (the r2 L55
+baseline), then N passes with the night's - plus sha256 of each render. (A first version held the whole 5.2 GB corpus
+in memory and measured paging, not rendering: its (a)(b) render read 4x the r2 figure on the same corpus.) It writes nothing anywhere and PRINTS ONLY COUNTS AND TIMES: no session id, no path, no text.
 The run lock is not taken; this reads the sessions folder only, never the archive.
 Limit, stated: one machine, one sitting; --repeat N takes the median and the max of the render with layer (c).
 """
@@ -51,40 +52,50 @@ def main(argv):
         return 3
     base = dt.Redactor()
     files = sorted(__import__("glob").glob(os.path.join(sessions, "**", "*.jsonl"), recursive=True))
-    t0 = time.perf_counter()
-    raws = []
-    for p in files:
-        with open(p, "rb") as fh:
-            raws.append(fh.read())
-    t_read = time.perf_counter() - t0
-    t0 = time.perf_counter()
-    units = [u for raw in raws for u in ci_codex.units(raw.split(b"\n")[:-1])
-             if u["session_id"] is not None and u["role"] in ci_codex_capture.ROLES]
-    t_split = time.perf_counter() - t0
 
-    def render_all(redactor):
+    def one_pass(redactor):
+        """One file at a time, as capture reads (never the whole corpus in memory): times read, split, render, sha256."""
         redact = ci_build.redact_all(redactor, {})
-        t = time.perf_counter()
-        texts = [ci_codex_capture.readable(u, redact) for u in units]
-        took = time.perf_counter() - t
-        t = time.perf_counter()
-        for x in texts:
-            hashlib.sha256(x.encode("utf-8")).hexdigest()
-        return took, time.perf_counter() - t, sum(len(x.encode("utf-8")) for x in texts)
+        t = {"read": 0.0, "split": 0.0, "render": 0.0, "sha": 0.0}
+        n_bytes = n_units = out = 0
+        for p in files:
+            a = time.perf_counter()
+            with open(p, "rb") as fh:
+                raw = fh.read()
+            b = time.perf_counter()
+            units = [u for u in ci_codex.units(raw.split(b"\n")[:-1])
+                     if u["session_id"] is not None and u["role"] in ci_codex_capture.ROLES]
+            c = time.perf_counter()
+            texts = [ci_codex_capture.readable(u, redact) for u in units]
+            d = time.perf_counter()
+            for x in texts:
+                hashlib.sha256(x.encode("utf-8")).hexdigest()
+            e = time.perf_counter()
+            t["read"] += b - a
+            t["split"] += c - b
+            t["render"] += d - c
+            t["sha"] += e - d
+            n_bytes += len(raw)
+            n_units += len(units)
+            out += sum(len(x.encode("utf-8")) for x in texts)
+            del raw, units, texts
+        return t, n_bytes, n_units, out
 
-    ab, _, ab_bytes = render_all(base)
-    runs = [render_all(red) for _ in range(repeat)]
-    c_times = [r[0] for r in runs]
+    ab, n_bytes, n_units, ab_out = one_pass(base)
+    runs = [one_pass(red) for _ in range(repeat)]
+    c_times = [r[0]["render"] for r in runs]
     med, worst = statistics.median(c_times), max(c_times)
-    print("C-4 RENDER MEASURE at %s on %s, Python %s" % (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                                                         sys.platform, sys.version.split()[0]))
+    print("C-4 RENDER MEASURE at %s on %s, Python %s (streamed, one file at a time)" % (
+        time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), sys.platform, sys.version.split()[0]))
     print("fingerprints: %d machines, %.1fs; layer (c) names loaded %d, unreachable %d, short %d" % (
         len(dt_archive_run.MACHINES), t_fp, red.layer_c_names, len(red.layer_c_unreachable), len(red.layer_c_short)))
-    print("corpus: %d session files, %d B; %d units in the five roles" % (len(files), sum(map(len, raws)), len(units)))
-    print("read %.1fs · unit split %.1fs" % (t_read, t_split))
-    print("render, layers (a)(b) only: %.1fs, %d B of readable output" % (ab, ab_bytes))
-    print("render, with layer (c), %d runs: %s s; median %.1fs, max %.1fs; sha256 %.2fs; %d B of readable output" % (
-        repeat, ", ".join("%.1f" % t for t in c_times), med, worst, runs[0][1], runs[0][2]))
+    print("corpus: %d session files, %d B; %d units in the five roles" % (len(files), n_bytes, n_units))
+    print("pass 0, layers (a)(b) only: read %.1fs, split %.1fs, render %.1fs, sha256 %.2fs, %d B readable" % (
+        ab["read"], ab["split"], ab["render"], ab["sha"], ab_out))
+    for k, r in enumerate(runs, 1):
+        print("pass %d, with layer (c): read %.1fs, split %.1fs, render %.1fs, sha256 %.2fs, %d B readable" % (
+            k, r[0]["read"], r[0]["split"], r[0]["render"], r[0]["sha"], r[3]))
+    print("render with layer (c): median %.1fs, max %.1fs" % (med, worst))
     branch = "r2's re-render-and-compare stands" if worst <= LIMIT_S else \
         "FALLBACK: sha-vs-manifest nightly, full re-render on a redactor-digest change"
     print("C-4 VERDICT: max %.1fs against the %.0fs limit -> %s" % (worst, LIMIT_S, branch))

@@ -130,12 +130,17 @@ def capture(sessions_root, archive_root, redact, dry=False, red=None):
     manifest describes a shorter (or no) copy. The manifest and the readable copy are pure functions of the unit in hand,
     so an unchanged copy whose manifest disagrees with it in content is REWRITTEN and named under `repaired`, never
     counted unchanged; otherwise the restore would refuse the whole role forever, reading a crash as damage.
-    `red`, the Redactor behind `redact`, gives the receipt and every manifest written its `redactor` digest; a unit left
-    unchanged keeps the digest of the run that last wrote it (provenance of that write, not of tonight)."""
+    `red`, the Redactor behind `redact`, gives the receipt and every manifest written its `redactor` digest.
+    C-4 FALLBACK (measured 2026-12-26: the whole-corpus render with layer (c) is over 60 s on the laptop): an unchanged
+    unit whose manifest carries tonight's digest is NOT re-rendered; its stored readable copy is checked against the
+    manifest's readable_sha256 only. A unit whose digest differs is re-rendered: different bytes are `render changed`
+    and rewritten; the same bytes are `restamped` (the manifest takes tonight's digest, the copy is rewritten with the
+    same bytes), so one redactor change costs one full render, not one every night. With no `red` there is no digest,
+    and every unchanged unit is re-rendered as before (r2 L54-55)."""
     if not dt_runlock.holds_run_lock(archive_root):
         raise CaptureRefused("capture needs this process to hold the run lock %s (C-2); run dt_archive_run.py"
                              % os.path.join(archive_root, dt_runlock.LOCK_NAME))
-    rec = {"units": 0, "new": 0, "appended": 0, "unchanged": 0, "repaired": [], "bytes": 0, "headerless": [],
+    rec = {"units": 0, "new": 0, "appended": 0, "unchanged": 0, "restamped": 0, "repaired": [], "bytes": 0, "headerless": [],
            "unmapped": [], "refused": [], "files": 0, "checked": [], "read": [],
            "items": {"refused": [], "unmapped": [], "headerless": []}}
     digest = rec["redactor"] = None if red is None else redactor_digest(red)
@@ -171,9 +176,13 @@ def capture(sessions_root, archive_root, redact, dry=False, red=None):
             if have == data:
                 if _manifest_matches(rdir, sid, u):
                     rec["checked"].append(sid)
-                    why, text = _readable_state(archive_root, rdir, sid, u, redact)
+                    why, text, restamp = _readable_state(archive_root, rdir, sid, u, redact, digest)
                     if why is None:
                         rec["unchanged"] += 1
+                        if restamp:   # C-4 fallback, C-42: re-rendered under a new redactor, same bytes -> new digest
+                            rec["restamped"] += 1
+                            if not dry:
+                                _write_meta(archive_root, rdir, sid, u, rel, redact, text=text, digest=digest)
                         continue
                     rec["repaired"].append("%s/%s: %s; rewritten" % (u["role"], sid, why))
                     if not dry:
@@ -210,32 +219,40 @@ def _sha(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _readable_state(archive_root, rdir, sid, unit, redact):
-    """For a unit whose raw copy and manifest already match: (None, None) if the readable copy is current, else
-    (reason, the fresh render). The render is re-done every run (r2 L54-55), so a change in the redaction lists or the
-    renderer that alters this unit's output is caught and rewritten, and one that alters no unit rewrites nothing.
-    Reasons: `readable missing` (no .md), `readable damaged` (the .md differs from the sha its manifest recorded),
-    `render changed` (today's render differs from that sha), `readable unrecorded` (a manifest written before
-    readable_sha256 existed: recorded once, never reported as damage)."""
-    text = readable(unit, redact)   # today's render
+def _readable_state(archive_root, rdir, sid, unit, redact, digest=None):
+    """For a unit whose raw copy and manifest already match: (reason, fresh render, restamp).
+    (None, None, False) = current, nothing rendered or written; (None, text, True) = re-rendered under a different
+    redactor digest and byte-identical, so only the digest is re-recorded (C-42: the stored digest changes only on a
+    re-render). Reasons: `readable missing` (no .md), `readable damaged` (the .md differs from the sha its manifest
+    recorded), `render changed` (today's render differs from that sha), `readable unrecorded` (a manifest written
+    before readable_sha256 existed: recorded once, never reported as damage).
+    C-4 FALLBACK: missing and damaged are found at sha cost on every run; the render runs only when the manifest's
+    digest is not tonight's (or there is no digest to compare, `digest` None, which keeps r2's every-night render)."""
     try:
         with open(os.path.join(rdir, sid + ".manifest.json"), encoding="utf-8") as fh:
-            recorded = json.load(fh).get("readable_sha256")
+            man = json.load(fh)
     except (OSError, ValueError):
-        recorded = None
+        man = {}
+    recorded, stamped = man.get("readable_sha256"), man.get("redactor")
     try:
         with open(os.path.join(archive_root, READABLE_DIR, unit["role"], sid + ".md"), encoding="utf-8",
                   newline="") as fh:
             stored = fh.read()
     except FileNotFoundError:
-        return "readable missing", text
+        text = readable(unit, redact)
+        return "readable missing", text, False
     if recorded is None:
-        return ("readable unrecorded" if stored == text else "render changed"), text
+        text = readable(unit, redact)
+        return ("readable unrecorded" if stored == text else "render changed"), text, False
     if _sha(stored) != recorded:
-        return "readable damaged", text
+        text = readable(unit, redact)
+        return "readable damaged", text, False
+    if digest is not None and stamped == digest:
+        return None, None, False          # the redactor that wrote this copy is tonight's: no re-render (C-4)
+    text = readable(unit, redact)   # today's render
     if _sha(text) != recorded:
-        return "render changed", text
-    return None, None
+        return "render changed", text, False
+    return None, text, digest is not None
 
 
 def _fsync_dir(path):
