@@ -1,6 +1,6 @@
 # B-XSTOCK-SCAN-STALLS (KD-266) — OPTIONS PAPER: THE xSTOCK SCAN TIMEOUTS
 
-> Plan item P-6 of `B_XSTOCK_SCAN_STALLS_PRE_AUDIT.md` (evidence in its §4.3 and §4.4). Owner CC-C. Draft r1, 2026-12-26.
+> Plan item P-6 of `B_XSTOCK_SCAN_STALLS_PRE_AUDIT.md` (evidence in its §4.3 and §4.4). Owner CC-C. r2, 2026-12-26: Langston PROCEED on option A with four conditions (1586371665590222859), folded below.
 > **Paper only. No code before row 124b's code lands (KD-266).** The technical choice is settled with Langston (KD-34). Where it goes in the plan is for PM and Kyle.
 > Cites are at the serving build `bf656884c`.
 
@@ -29,8 +29,14 @@ What we did not establish: why the database sometimes slows down enough for a 1-
 **A. Rewrite the load to fetch only the newest 240 bars per xStock (recommended).**
 The same change applies to the 60-minute bar load, which uses the same helper (`readSnapshotBars`, `xstock-ohlc-cache.ts:696-723`; that table holds about 239 rows per xStock against a cap of 60). A third copy of the shape sits in the availability path (`readAvailabilitySnapshotBars`, `:472-490`), which has no live caller until `B-XSTOCK-BAR-AVAILABILITY` P8; it should get the same change so the two do not drift. The fix can also retire the hand-built symbol list the code itself flags as debt (`:710-715`, B-NEW-35).
 - Buys: about four times less database work per check, and a load whose cost no longer grows with retention. It makes a slow database episode much less likely to push this load past 25 seconds.
-- Does not buy: protection from the slow episodes themselves.
-- Risk: low. It is one query shape. The proof is a test that the new load returns exactly the same rows in the same order as the old one, plus a before/after count of pages touched.
+- Does not buy: protection from the slow episodes themselves. A read four times smaller can still cross 25 seconds inside one of those episodes; 14 of the 27 cancels fell on one day, which says the episodes are the second question, not the same one.
+- Risk: low. It is one query shape.
+- **Conditions on the technical PROCEED (Langston 1586371665590222859):**
+  1. **The equivalence proof is the schema, not a comparison.** The table's primary key `(symbol, bucket_ts)` is unique, so within each xStock "newest first" is a total order and "the newest 240" is one exact set; both shapes select it. The change list cites that constraint. A row-for-row test is still written, for the slips the argument does not cover: the outer order (`symbol, bucket_ts` ascending) is kept; a duplicate symbol in the request does not double that xStock's rows; one fixture xStock has fewer than 240 bars (the measured minimum is 119) and one has more than 1,900; and the test compares the old query against the new one, so it can fail.
+  2. **The per-xStock lookup runs off a de-duplicated symbol list**, and the final ordering is kept.
+  3. **Before the deploy, the statement statistics for this read are snapshotted.** The rewritten query gets a new identity there, and the current figure is an average since March 30, so without a snapshot "pages per call falls by half" has no baseline.
+  4. **The success test names its instrument** (see section 4).
+  Cites are re-pointed when the code is written (the scanner's first database call is `scanner.ts:581` at `be8bc9f04`, `:595` at `bf656884c`).
 
 **B. Give the bar load its own shorter limit (for example 10 seconds).**
 - Buys: a slow load fails sooner and leaves time in the 25-second budget; the failure becomes a clear, named refusal instead of a race.
@@ -49,11 +55,11 @@ The same change applies to the 60-minute bar load, which uses the same helper (`
 
 **Option A, for both the 15-minute and the 60-minute loads, with the availability copy changed alongside.** Keep B in reserve. If timeouts continue after A, that points to the database episodes, which become their own question.
 
-**How we would know it worked (written before any change):** over the 30 days after the change, the 15-minute load never appears among the holds of 24.5 seconds or more in the pool's minute lines, and its pages touched per call (from the statement statistics) falls by at least half. Scan timeouts that still happen are read the same way as §4.4, so a new cause is named, not assumed.
+**How we would know it worked (written before any change):** over the 30 days after the change, the 15-minute load never appears among the holds of 24.5 seconds or more in the pool's minute lines, and its pages touched per call falls by at least half. **The instrument is the statement statistics:** the new statement's pages per call over those 30 days against the snapshot taken just before the deploy (condition 3). The one-plan figure from the 75-xStock query plan (56,625 pages) is a different object and is not used for this test. Scan timeouts that still happen are read the same way as §4.4, so a new cause is named, not assumed.
 
 ## 5. What we need
 
-- **From Langston:** a ruling on option A as the technical choice (KD-34).
+- **From Langston:** done. PROCEED on option A with the four conditions above (1586371665590222859). No new plan row and nothing for Kyle on the technical choice.
 - **From PM, for Kyle:** where it goes in the plan. It is a small change inside this batch's P-6, but it is code, so it waits for row 124b's code under KD-266.
 
 ## 6. Evidence
