@@ -224,6 +224,38 @@ The depth read (`:697`) and the history-bars constant (`:770`) have their own ca
 
 **Then the options paper**, from what the read finds. Its candidates are already in P-6: an index or a narrower read, moving the OHLC read out of the timed span, and a statement budget below the scan budget. **Raising the 25 s budget is not a default.**
 
+### 4.4 P-6, the read (December 26, 12:05-12:40Z, ANALYST Claude) — the cancelled statement is the 15-minute snapshot read
+
+Run as registered in §4.3 (3). Staging, `nice -n 19 ionice -c3`, error stream only, no out.log; database reads through `dt-sql` only. Cites at `bf656884c`.
+
+**Reach.** 31 files: the 30 `error__*` archives plus the live `error.log`. Content runs from Nov 26 00:00:08Z to Dec 26 12:05:42Z (read from each file's first line; the file named D+1 holds day D). Inside it: **37** `[B79.0a][SCAN_TIMEOUT]` lines and **27** `SCAN_CYCLE_ERROR … canceling statement due to statement timeout`. §4.2's 43 and 33 included Nov 24-25, whose archives have since rotated out: 43 − 37 = 6 and 33 − 27 = 6, so the six out-of-reach timeouts were all cancels. They are counted out of reach, not absent. The 10 in-reach timeouts with no cancel match §4.2's 2 late finishes + 8 unknown.
+
+**Instrument A (the holder).** Every one of the 27 cases has a `dawntrader_main` `POOL_MINUTE_V2` line within 70 s, with `max_hold_ms` between 25,025 and 25,117 (inside the 24,500-26,500 band). The 27 cases fall in 25 distinct minute lines: twice, two cycles 30 s apart were cancelled inside one minute, and the line records the longest hold.
+- **26 of 27** name `sql:with:xstock_spot_ohlc_15m_snapshot` as `max_hold_site`.
+- **1 of 27** (Dec 4 00:06:04Z, tick 7170) names `sql:select:xstock_spot_ticker_snap` at 25,071 ms, with the 15-minute read at 25,040 ms in the same line. Reported as **masked**: two statements reached the bound that minute.
+- The 15-minute read appears at 25,0xx ms in `slow_hold_sql` in **27 of 27**.
+
+**Instrument B (the offset).** SCAN_TIMEOUT → error is **0 s in 26 cases and 1 s in 1** (Dec 1 20:52:37Z), at the logs' one-second resolution. The cancelled statement started when the cycle started, so it is the cycle's first database statement. In `runCycle` the first awaited database work is `getOHLCDataBatch(symbolList, 15)` (`scanner.ts:595`); on a cache miss its first statement is the snapshot read (`xstock-ohlc-cache.ts:343` → `readSnapshotBars`, the statement at `:723`).
+
+**Controls.**
+- **Positive:** across the reach, 48 holds of 24,500 ms or more carry a `sql:` label, on 12 fingerprints. The instrument can see this event; the read is not void.
+- **Negative, by fingerprint:** the 15-minute read held ≥ 24.5 s **25 times, all 25 in scan-error minutes, none outside**. The scanner-shaped ticker select held ≥ 24.5 s 7 times: 5 in error minutes (each beside a 25 s snapshot hold) and 2 outside. No other fingerprint reached 24.5 s in an error minute.
+
+**Verdict:** the statement Postgres cancels is the **15-minute snapshot read, `xstock-ohlc-cache.ts:723`** — named outright in 26 of 27 in-reach cases and present at the bound in the 27th. It is not the ticker read.
+
+**What the read is, measured (via `dt-sql`, 12:2xZ).**
+- `pg_stat_statements` (since its reset 2026-03-30), the largest entry for this read: 143,712 calls, mean 1,096 ms, sd 1,641 ms, max 31,736 ms (the max predates the 25 s bound of 2026-11-07, `db.ts:70-94`). It returns 17,127 rows a call and touches about 120,500 buffer pages a call.
+- The table: about 425,871 rows (planner estimate) on 497 symbols, **857 rows per symbol on average (max 1,900, min 119)**; AAPL's rows run from Nov 26 00:00Z to Dec 24 21:45Z. Heap 292 MB, indexes 308 MB.
+- `EXPLAIN (ANALYZE, BUFFERS)` on 75 symbols (the first 75 alphabetically, today's rows, read-only): the current read scans **70,827 rows to return 18,000**, touching 56,625 pages (5,898 from disk), **1,832 ms cold**; run again warm, 52,956 pages, 101 ms. The same result written as a per-symbol "newest 240" read (`LATERAL … ORDER BY bucket_ts DESC LIMIT 240` on the primary key) reads 18,000 rows and touches **13,652 pages, 48 ms**. It ran after the cold run, so its time is flattered; **the page count does not depend on order, and that is the comparison that carries: about 3.9 times fewer pages.**
+
+**Why the read is that large (provenance, rule 24.0).** The read came in with `d9031fe8d` (2026-05-18, *"B-NEW-34b: xStock 60-min snapshot architecture"*); the 15-minute path copied it on 2026-06-03 (B.4). Its sizing comment says the table *"holds up to ~240 buckets/symbol"* (`xstock-ohlc-cache.ts:122`), and its read comment says the index serves the ordering with *"no sort step"* (`:719`). The second is true: the plan has no sort under the window. But a window function still reads **every** row of each symbol; the `rn <= 240` condition only stops the output. Since `B-XSTOCK-SNAPSHOT-RETENTION` (`a1e460031`, 2026-11-11) the table keeps 30 complete UTC days per symbol, so the read now touches about 3.6 times the rows it keeps (857 / 240). Whether the table ever held only ~240 per symbol is **INFERRED-FROM-CODE**, not established. Rule 24 outcome: **(3), a design that no longer fits the table it reads** — not a defect in the code as written.
+
+**What this does not establish.** Why a read that averages about 1 s sometimes runs 25 s. The cases cluster (14 of 27 on Dec 3; 06:39-06:52Z; around 00:00Z), and in the same minutes other statements also run long (the 1-minute aggregation 6-22 s, bounded transactions 15-22 s, a cron job lock), which points to slow database episodes. The snapshot read is the statement that crosses 25 s because it is the largest read in the cycle and runs first. The episodes' cause is not read here; the managed database's own side is not visible to us.
+
+**am.8 re-read (whole alert file, distinct ids titled *Database connection waits on dawntrader_main*).** am.8's counts reproduce for every day it printed (11-30 17, 12-01 21, 12-02 18, 12-19 53, 12-20 42, 12-21 44, 12-22 30). Now 514 ids, 495 naming `sql:with:xstock_spot_ticker_snap`; later days 12-23 38, 12-24 27, 12-25 13, 12-26 20 (to about 12:30Z). **The Dec 19 rise in waits has no matching rise in scan cancels** (after Dec 17 only Dec 23 has cancels, 3), so they are two symptoms. The waits stay with row 119 under am.8's disposition.
+
+**Then:** the timeout options paper, `B_XSTOCK_SCAN_STALLS_TIMEOUT_OPTIONS_PAPER.md`.
+
 ## 5. ARCHITECTURAL READ — gaps found (Step 10 fixes them)
 
 | gap | where | fix at Step 10 |
