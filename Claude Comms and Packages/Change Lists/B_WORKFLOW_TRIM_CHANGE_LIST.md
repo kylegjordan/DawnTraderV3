@@ -220,3 +220,10 @@ Instrument: the registered blobs, `chains.py` `adca5a1ee` (commit `1f55c1a8e`) a
 - **Attempts still running in the comms chain at the bound:** 0 waits, 0 checks.
 - **Evidence:** `Langston Design Asks/trim-r13-evidence/claude_comms_read_20261226.txt` (both tables, the eight stepped ends, adoption, mistake lists) and `comms_adoption.py`. The steps were chosen on the attempt count alone; the mistake count was 3 at every step from 14:15Z to 16:30Z.
 - **Instrument of record for the three standing readings (save, CI, comms):** `chains.py` `adca5a1ee`, `clsdef.py` `1a23d75d2`, `_ledger.sh` `45f0025f8`. They are never re-cited as if a repaired classifier had produced them. The next registered interval for the repaired save script names its own classifier blobs and re-derives both baselines with them before it opens. The freeze on the instrument is lifted (his ruling (b)); the save re-read still needs Kyle's slot.
+
+### Comms chain CLOSED (Langston 1586388235645493383), 2026-12-26
+
+- **Close line:** under, no pause (3 of 924 against 16.33; stable to the bound at 7 of 1,141 against 19.39). Effect not established: the wrapper sits in 315 of 2,983 comms calls, about 10% of the chain. Control not steady (+24% against −4%). Adoption 34.1% of posts, 10.6% of comms calls.
+- **Why 15:18Z is the end:** it is the earliest stepped end at which the rule can return a verdict (expected reaches 10 at 924 attempts). Mistakes stayed at 3 across all eight steps, and every later end reads under.
+- **The 4 mistakes in the run-on tail, classified as he asked:** 12-24T17:18:48Z, 12-24T20:48:54Z, 12-26T09:15:24Z and 12-26T11:38:15Z, all of the inbox-read form, none a wrapper post. By their output, two of them are the wake watcher's own notices (a stand-down and the catch-up warning after the crew stop). The close line needs no caveat. Adoption over the whole span is 342 of 1,141 (30.0%).
+- **Bound on the ledger citation:** none of the 15 comms mistakes in the baseline and at the registered end, nor the 4 in the tail, has a ledger row. The ledger is the instrument of record for version and for save repair; it is not what caught these.

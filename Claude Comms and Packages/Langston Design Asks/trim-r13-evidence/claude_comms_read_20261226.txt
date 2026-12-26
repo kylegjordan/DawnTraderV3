@@ -99,3 +99,20 @@ MISTAKES AND OTHER FAILURES, one line each: cause | time | ledger script and sta
   mistake | 12-05T00:49:31Z | no ledger row | - | inbox read | 'Exit code 1 Traceback (most recent call last): File "<string>", line 4, in <module> File "/usr/lib/python3.12/json/__init__.py", line 346, in loads return _default_decode'
   mistake | 12-06T06:07:19Z | no ledger row | - | inbox read | 'Exit code 1 Traceback (most recent call last): File "<string>", line 5, in <module> print((d.get(\'text\') or d.get(\'message\') or \'\')[:9000]) ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^'
   mistake | 12-06T20:25:06Z | no ledger row | - | inbox read | 'Exit code 1 Traceback (most recent call last): File "<string>", line 4, in <module> d=json.loads(l); print(d.get(\'kind\'), d.get(\'ts\') or d.get(\'timestamp\')); print(d.get('
+
+=== 6. comms_adoption.py, bound (end 2026-12-26T13:30:50Z), Langston 1586388235645493383
+ADOPTION: completed comms attempts by form: post, direct 799 (70.0%), post, wrapper 342 (30.0%); total 1141
+ALL COMMS CALLS by kind (calls / turns): inbox read 1293 / 1293, wake watcher 1226 / 1226, post, direct 799 / 798, post, wrapper 342 / 341; total 3660
+MISTAKES AND OTHER FAILURES, one line each: cause | time | ledger script and stage | marker | form | first line of result
+  mistake | 12-24T17:18:48Z | no ledger row | - | inbox read | 'Exit code 128 2026-12-24T17:18:23.871267+00:00 1585708229558796392 OLD Claude — **OLD Claude** — B-MECHANICS-AUDIT, your 1585705536228171888 answer. Verdict on your item '
+  mistake | 12-26T11:38:15Z | no ledger row | - | inbox read | "Exit code 1 2026-12-24T16:55:56 langston_outbound 1585702570410770566 | OLD Claude — **the location rider does not land as written, and R1's entry definition is not its b"
+  probe | 12-23T11:03:17Z | no ledger row | - | inbox read | 'Exit code 1 789a67043 B-PAPER-LANE-PROVENANCE Step 3: paper decision provenance, join key and drop cou'
+  probe | 12-26T09:15:27Z | no ledger row | - | inbox read | 'Exit code 1 [cc-wake-filter] lease taken: loop 35768 WAKE[WATCHER->CC-B]: the watcher resumed after more than 12 h away; anything posted since 2026-12-24T21:17:35Z was NO'
+  probe | 12-22T23:48:32Z | no ledger row | - | inbox read | 'Exit code 1 Traceback (most recent call last): File "<string>", line 1, in <module> KeyError: \'sender\''
+  probe | 12-23T07:03:23Z | no ledger row | - | inbox read | 'Exit code 1 [exited with code 0]'
+  mistake | 12-23T09:50:23Z | no ledger row | - | inbox read | 'Exit code 1 WAKE[LANGSTON->CC-INFRA]: OLD Claude — **Kyle — short version: the new model is real and it is cheaper, but it is not safe to move me onto it today, and there'
+  mistake | 12-23T10:56:35Z | no ledger row | - | inbox read | 'Exit code 1 Traceback (most recent call last): File "<string>", line 1, in <module> import sys,json; d=json.loads(sys.stdin.buffer.read().decode(\'utf-8\')); print(d.get(\'t'
+  intentional | 12-23T15:50:43Z | no ledger row | - | post, wrapper | 'Exit code 1 GUARDS 8 run, 0 refused sent id=1585323814299107485 Traceback (most recent call last): File "<stdin>", line 3, in <module> AssertionError'
+  mistake | 12-24T08:34:44Z | no ledger row | - | post, wrapper | 'Exit code 1 sent id=1585576482858737785 tail: option used in invalid context -- 2'
+  mistake | 12-24T20:48:54Z | no ledger row | - | inbox read | 'Exit code 1 WATCHER-STAND-DOWN: a watcher of yours is running (loop 45472, holding since 2026-12-24T20:39:25Z; .alive 250 s ago) — do NOT re-arm [exited with code 0]'
+  mistake | 12-26T09:15:24Z | no ledger row | - | inbox read | 'Exit code 1 WAKE[WATCHER->CC-INFRA]: the watcher resumed after more than 12 h away; anything posted since 2026-12-24T21:19:29Z was NOT delivered. Sweep the Discord inbox '
