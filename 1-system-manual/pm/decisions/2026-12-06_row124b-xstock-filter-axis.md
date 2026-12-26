@@ -1838,9 +1838,9 @@ ANALYST Claude (S10), on PM Claude's 09:22Z instruction (MASTER_PLAN §2 item 2,
 
 **Mapping — each choice is open to attack.**
 1. `boot` is the instance (`pid:timeOrigin`). Kind `crypto` maps to `crypto-ohlc` and `xstock` to `xstock-ohlc`. `armedMs` is the arm loop.
-2. `generation` is the order of that kind's arm line within the instance. A second arm of one kind gives the grader two matches, which it refuses as a missing arm, and that instance's run lines carry generation null.
+2. `generation` is the order of that kind's arm line within the instance. A second xStock arm gives the grader two matches, which it refuses as a missing arm (`missingArms: ['xstock-ohlc']`), and that instance's xStock run lines carry generation null. A second crypto arm never reaches the grader: the reader refuses `crypto-arm-repeated` (corrected Dec 26 after Langston's review; this line first claimed both kinds reached the grader).
 3. `startMs`=loop, `prevMs`=prev, `monoMs`=mono0, `wallMs`=wall0.
-4. **`endMs` = loop + round(mono1 − mono0).** This is the body measured on the monotonic clock, set on the loop clock. The in-callback offset is not added; it is the proxy the grader gates at 2 ms.
+4. **`endMs` = loop + round(mono1 − mono0).** This is the body measured on the monotonic clock, set on the loop clock. The in-callback offset is not added, so `endMs` understates the true end by exactly that offset. The grader gates only the offset's spread (max − min of `monoMs − startMs`, 2 ms), so a constant offset of any size is invisible to it (Langston measured 400 ms: spread 0, `endMs` 600120 against a true 600520). `endMs` only gates `endMs ≤ readThroughMs` and lateness comes off `startMs`, so at a 600 s cadence this is harmless (corrected Dec 26; this line first called the offset "the proxy the grader gates").
 5. **`readThroughMs` = crypto-arm loop + (through wall − crypto-arm wall).** Wall places the window and loop measures it (W-1). With no single crypto arm with a wall, the reader refuses `no-wall-anchor`.
 6. **`restartsMs`:** each `--restart-wall` stamp, plus each arm wall of another instance later than the selected instance's arms, placed the same way.
 7. Files are not dated by their name (rotation names the run instant, and the archive holds the preceding day). The reader reports each file's first and last timer wall instead. `--list` prints the instances found, so the instance is chosen against the deploy record (condition 3), never automatically.
@@ -1882,5 +1882,32 @@ Blind-spot lines:
 
 Not established:
 - the real PM2 line prefix on the serving error stream (the reader finds the token anywhere in the line);
-- the behaviour of a partial last line in a file still being written (it would be refused as malformed);
+- the behaviour of a partial last line in a file still being written. *Corrected Dec 26:* this line said it would be refused as malformed. Langston measured otherwise: a line cut after `loop=` was structurally valid, a cut `mono1` was typed `unfinished`, and a cut digit on `evictions_cache` passed as a smaller count. The reader now refuses an unterminated last line, and the read procedure copies or rotates a file before reading it, never the stream being written;
 - any serving line at all, since none exists until the instrumentation increment ships.
+
+###### Dec 26 amendment — Langston's CHANGES folded (ruling 1586317692120596601)
+
+The four changes and the two record corrections fold into this Step 2 increment, as his §13 line places them. The record corrections are made in the body above (mapping items 2 and 4, and the last "not established" bullet).
+
+- **C-1, prototype keys.** Event and kind lookups are now own-property only (`Object.hasOwn`) and the field bag has no prototype. `event=toString` and `kind=constructor` are refused with `file:line` (the bad-line list goes from nine cases to eleven).
+- **C-2, `--list` despite bad lines.** `--list` writes the bad lines to stderr, still prints the instance listing, then exits 2. The `--out` path keeps its hard refusal and writes nothing. Both are tested by spawning the reader on a file with one bad line.
+- **C-3, the anchor is checked.** Before placing the window, the crypto arm's wall-minus-loop offset is compared with the xStock arm's. A difference above `--anchor-tolerance` refuses `anchor-disagree`; no readable xStock arm refuses `anchor-unchecked`; no declared tolerance refuses `undeclared-anchor-tolerance`. The tolerance is declared by the operator, like the wall-step threshold (W-3), because the xStock arm can come long after the crypto arm and whether wall walks against loop over that gap is not established. The reader emits the measured difference beside the anchor. **Read condition (Langston):** placement stays unthresholded, so a `located` verdict is not placement-sound; when `placement.maxStepMs` is non-trivial, the window needs re-anchoring before it is read.
+- **C-4, one token per cause.** `no-wall-anchor` is split into `no-such-instance`, `crypto-arm-missing`, `crypto-arm-repeated` and `anchor-wall-unreadable`, each with its own self-test case.
+- **Restarts.** A later instance counts as one restart, at its earliest arm wall (it emits two arm lines).
+- **Partial lines.** A last line with no newline is refused as `unterminated last line`. Procedure line: copy or rotate a file before reading it; never read the stream being written.
+
+| Run | Actual start → end, Dec 26 UTC | Command | Output SHA-256 | Observed |
+|---|---|---|---|---|
+| 124b-A2-T25 | 09:42:28.428 → 09:42:28.923 | `node scripts/analysis/row124b-timer-log-reader.mjs --self-test` (Node v22.18.0, tree `0bf58cd05` plus this change) | `d3a2056da3058e23aca1b8603d692c195c79cf34f2ea6929618505d680eb23c6` | Exit 0; located (crypto 0/3,000/0, xStock 100/0/1); 11 lines refused |
+| 124b-A2-T26 | 09:42:28.9 | `node scripts/analysis/row124b-observation-fixture.mjs` (fixture unchanged) | `91d89b31e5b9feb971ccaa9e7f625e48e6688a2eff49a18507e160d70aa9501c` | Exit 0; unchanged |
+
+**Mutation proof for the new guards.** Seven temporary copies were each deleted after their run, and each failed:
+- N1: event looked up on the prototype → `TypeError`;
+- N2: kind looked up on the prototype → assertion;
+- N3: unterminated-line check removed → assertion;
+- N4: `anchor-disagree` removed → assertion;
+- N5: one restart per arm line rather than per instance → assertion;
+- N6: `--list` blocked by a bad line → empty stdout fails to parse, exit 1;
+- N7: a repeated crypto arm reported as missing → assertion.
+
+The first seven mutants (M1-M7) were not re-run after this change. NOT RE-READ: no fresh reader on this amendment; Langston is the second pass.
