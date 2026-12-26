@@ -597,6 +597,56 @@ def main():
                   "14 no redactor given: every run re-renders (r2), never restamps: %r %r %d" % (r14h, r14i, len(renders)))
         finally:
             cap.readable = real_readable
+        # 15 STEP 4 PART 1 (ruling 1586463677035319498): F-1 the copy is read as BYTES, F-2 a re-take from empty is
+        # `recaptured`, note (i) an unrecorded copy that differs is not called a render change.
+        s15, a15 = os.path.join(tmp, "s15"), os.path.join(tmp, "a15")
+        write(os.path.join(s15, "2026", "12", "26", "r15.jsonl"),
+              [meta("sess-pm-15", "/c/DawnTraderV3-pm"), msg("user", "fifteen " + SECRET)])
+        capture_(s15, a15, red())
+        md15 = os.path.join(a15, cap.READABLE_DIR, "PM", "sess-pm-15.md")
+        man15 = os.path.join(a15, cap.RAW_DIR, "PM", "sess-pm-15.manifest.json")
+        raw15 = os.path.join(a15, cap.RAW_DIR, "PM", "sess-pm-15.jsonl")
+        good15 = open(md15, "rb").read()
+        with open(md15, "wb") as fh:          # the first byte of a two-byte character: not valid UTF-8
+            fh.write(good15 + "\u00e9".encode("utf-8")[:1])
+        try:
+            r15, why = capture_(s15, a15, red()), None
+        except Exception as e:   # noqa: BLE001 - the pre-fix shape raised UnicodeDecodeError out of capture()
+            r15, why = None, "%s: %s" % (type(e).__name__, e)
+        check(r15 is not None and len(r15["repaired"]) == 1 and "readable damaged" in r15["repaired"][0]
+              and open(md15, "rb").read() == good15,
+              "15 F-1: a copy damaged into invalid UTF-8 was not repaired as damaged: %r %r" % (why, r15))
+        os.remove(md15)
+        os.mkdir(md15)                       # a copy that exists but cannot be opened
+        try:
+            r15, why = capture_(s15, a15, red(), dry=True), None
+        except Exception as e:   # noqa: BLE001
+            r15, why = None, "%s: %s" % (type(e).__name__, e)
+        os.rmdir(md15)
+        with open(md15, "wb") as fh:
+            fh.write(good15)
+        check(r15 is not None and len(r15["repaired"]) == 1 and "readable unreadable" in r15["repaired"][0],
+              "15 F-1: an unopenable copy was not named as unreadable: %r %r" % (why, r15))
+        m15 = json.load(open(man15, encoding="utf-8"))
+        del m15["readable_sha256"]
+        json.dump(m15, open(man15, "w", encoding="utf-8"))
+        with open(md15, "ab") as fh:
+            fh.write(b"x")
+        r15 = capture_(s15, a15, red())
+        check(len(r15["repaired"]) == 1 and "readable unrecorded and different" in r15["repaired"][0]
+              and open(md15, "rb").read() == good15,
+              "15 note (i): an unrecorded copy that differs was not labelled as such: %r" % r15)
+        with open(raw15, "wb") as fh:
+            fh.write(b'{"type": "session_meta", "rewritten": true}\n')
+        r15 = capture_(s15, a15, red())
+        check(r15["items"]["refused"] == ["sess-pm-15"], "15 F-2 setup: the rewritten copy was not refused %r" % r15)
+        os.replace(raw15, raw15 + ".aside")   # the operator's remedy: move the bad copy aside, let the run re-take it
+        r15 = capture_(s15, a15, red())
+        check(r15["new"] == 1 and r15["recaptured"] == ["sess-pm-15"] and r15["checked"] == [] and r15["refused"] == [],
+              "15 F-2: a refused copy moved aside was not re-taken as recaptured: %r" % r15)
+        r15 = capture_(s15, a15, red())
+        check(r15["unchanged"] == 1 and r15["recaptured"] == [] and r15["checked"] == ["sess-pm-15"],
+              "15 F-2: the run after the re-take: %r" % r15)
         s13n, a13n = os.path.join(tmp, "s13n"), os.path.join(tmp, "a13n")
         shutil.copytree(s13, s13n)
         r13n = capture_(s13n, a13n, red())

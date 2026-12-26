@@ -126,6 +126,8 @@ MUTATIONS = [
         "    for i, l in reversed(list(enumerate(lines))):\n        f = l.split(\"\\t\")\n"
         "        if len(f) >= 3 and f[1] == \"nightly\" and lines[i + 1:i + 2] and lines[i + 1].split(\"\\t\")[1:2] == [\"nightly-alert\"]:\n"
         "            continue\n")),
+    # Step 4 Part 1 F-2 (ruling 1586463677035319498): a re-take from empty must clear the refused key too
+    ("F-2: recaptured left out of the refused clean set", replace(' | set(cap.get("recaptured") or [])', '')),
 ]
 
 

@@ -16,7 +16,8 @@ hook, the restart handoff). It owns the key handoff P3(c) promised and the stale
    never breaks a lock, so a human must: read the pid and stamp inside, confirm no run is alive, then delete it ·
    7 a session folder PRESENT but holding NO conversations (a moved or emptied folder, never a quiet zero), OR a Dawn
    Trader folder holding conversations that is neither archived nor EXCLUDED (dt_archive.dt_folder_class) ·
-   8 anything unexpected (an unreadable lock folder, a missing shared folder, run() called without the run lock) -
+   8 anything unexpected (an unreadable lock folder, a missing shared folder, run() called without the run lock, the
+   run lock lost mid-run: deleted, emptied or re-taken by another run, Step 4 Part 1 (a)) -
    still printed as ARCHIVE RUN FAILED · 11 (main only) the run lock `.run.lock` is held by another process (plan C-3):
    `ARCHIVE RUN FAILED — REFUSED: run lock held at <path> (<its first line>)`, in every mode, --dry-run included.
    The last line printed is always one of: `ARCHIVE RUN OK`, `ARCHIVE RUN FAILED — <why>`.
@@ -176,7 +177,9 @@ def codex_capture(root, red, dry, codex_root):
 def capture_clause(cap):
     """The capture record on the run's own last line (r11 BLOCKER-13, r12 BLOCKER-14, r13 C-32, r15 C-40(b)(1)), so
     the PreCompact and direct paths, which raise no alert, still say what capture did. `None` (the run failed before
-    capture was reached, C-29) adds nothing. All four counts always print, even at zero; `refused` comes first."""
+    capture was reached, C-29) adds nothing. All five counts always print, even at zero; `refused` comes first.
+    `restamped` (C-42) is not a problem state, but a night with N restamps is the one receipt that a redactor change
+    reached the stored copies, and nothing else carries it (Part 1 (c))."""
     if cap is None:
         return ""
     st = cap.get("status")
@@ -187,13 +190,15 @@ def capture_clause(cap):
     if st != "ok":
         return "; codex capture: unknown status %r" % (st,)
     head = "0 files read" if cap["files"] == 0 else "%d units seen in %d files" % (cap["units"], cap["files"])
-    return "; codex capture: %s, refused %d, headerless %d, unmapped %d, repaired %d" % (
-        head, len(cap["refused"]), len(cap["headerless"]), len(cap["unmapped"]), len(cap["repaired"]))
+    return "; codex capture: %s, refused %d, headerless %d, unmapped %d, repaired %d, restamped %d" % (
+        head, len(cap["refused"]), len(cap["headerless"]), len(cap["unmapped"]), len(cap["repaired"]), cap["restamped"])
 
 
 def run(projects, root, shared, dry=False, now=None, machines=None, runner=run_machine, codex_root=None):
-    """Returns (exit_code, last_line, capture). `capture` is the codex_capture record, or None when the run failed
-    before capture was reached (every non-zero code); capture never changes the code. Never raises for an expected
+    """Returns (exit_code, last_line, capture). `capture` is the codex_capture record, or None on every non-zero code;
+    capture never changes the code. One check after capture does (Step 4 Part 1 ruling (a)): if this process no longer
+    holds the run lock (deleted, emptied, or re-taken by another run since run() passed the door), the run's mutual
+    exclusion broke mid-run, so it exits 8 without rebuilding the index, the capture clause still on its line. Never raises for an expected
     failure. `codex_root` defaults to ~/.codex/sessions (C-42). The caller MUST hold the run lock
     (C-40(a), ruling 1585625920075726902): every production path does (the trigger, and main), and a caller that does
     not is a bug, so it raises and main reports it as exit 8 rather than letting an unlocked run write."""
@@ -269,6 +274,10 @@ def run(projects, root, shared, dry=False, now=None, machines=None, runner=run_m
             ("; %d REREAD after an in-place rewrite: %s" % (len(rr), ", ".join(rr[:10]))) if rr else "",
             ("; %d folder(s) on no list: %s" % (len(unlisted), ", ".join(unlisted))) if unlisted else "")
         cap = codex_capture(root, red, dry, CODEX_ROOT if codex_root is None else codex_root)
+        if not rl.holds_run_lock(root):    # Part 1 ruling (a): the run's own mutual exclusion broke mid-run
+            return 8, ("ARCHIVE RUN FAILED — run lock lost mid-run: %s no longer holds this run's line (deleted, "
+                       "emptied or re-taken); index not rebuilt%s" % (os.path.join(root, rl.LOCK_NAME),
+                                                                       capture_clause(cap))), None
         if not dry:
             ix = di.build(root, shared, unlisted=unlisted)
             body += "; shared index %d bytes" % ix["shared_bytes"]   # growth stays visible (the cap is gone, Langston)

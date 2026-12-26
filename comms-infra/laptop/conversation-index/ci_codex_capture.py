@@ -25,6 +25,7 @@ manifest — record count, bytes, per-record sha, whole sha; a refusal names the
 whole restore; it never falls back to `~/.codex` or to a partial copy.
 """
 import argparse
+import errno
 import glob
 import hashlib
 import json
@@ -144,11 +145,13 @@ def capture(sessions_root, archive_root, redact, dry=False, red=None):
         raise CaptureRefused("capture needs this process to hold the run lock %s (C-2); run dt_archive_run.py"
                              % os.path.join(archive_root, dt_runlock.LOCK_NAME))
     rec = {"units": 0, "new": 0, "appended": 0, "unchanged": 0, "restamped": 0, "repaired": [], "bytes": 0, "headerless": [],
-           "unmapped": [], "refused": [], "files": 0, "checked": [], "read": [],
+           "unmapped": [], "refused": [], "files": 0, "checked": [], "recaptured": [], "read": [],
            "items": {"refused": [], "unmapped": [], "headerless": []}}
     digest = rec["redactor"] = None if red is None else redactor_digest(red)
-    # `read`, `checked` and `items` are for the nightly trigger's capture keys (plan r5 C-9, r7): the bare session ids
-    # and file paths it holds open and later re-reads clean. The texts above stay the human record.
+    # `read`, `checked`, `recaptured` and `items` are for the nightly trigger's capture keys (plan r5 C-9, r7): the bare
+    # session ids and file paths it holds open and later re-reads clean. `checked` = an existing stored copy was
+    # verified; `recaptured` = a session written from empty this run (a first capture, or a re-take after a refused copy
+    # was moved aside: Part 1 F-2, so that remedy clears the refused key too). The texts above stay the human record.
     for path in sorted(glob.glob(os.path.join(sessions_root, "**", "*.jsonl"), recursive=True)):
         rec["files"] += 1
         rel = os.path.relpath(path, sessions_root).replace(os.sep, "/")
@@ -200,8 +203,7 @@ def capture(sessions_root, archive_root, redact, dry=False, red=None):
                 rec["refused"].append("%s: stored copy is not a prefix of the session (rewritten in place?)" % sid)
                 _item(rec, "refused", sid)
                 continue
-            if have:
-                rec["checked"].append(sid)
+            rec["checked" if have else "recaptured"].append(sid)
             rec["appended" if have else "new"] += 1
             rec["bytes"] += len(data) - len(have)
             if dry:
@@ -218,16 +220,20 @@ def capture(sessions_root, archive_root, redact, dry=False, red=None):
 MANIFEST_CONTENT_KEYS = ("session_id", "role", "days", "records", "bytes", "sha256", "per_record")
 
 
-def _sha(text):
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+def _sha(data):
+    """sha256 of a render (str, as UTF-8) or of stored bytes: the copy is written UTF-8 with newline="\\n", so the two
+    agree exactly on an intact copy."""
+    return hashlib.sha256(data if isinstance(data, bytes) else data.encode("utf-8")).hexdigest()
 
 
 def _readable_state(archive_root, rdir, sid, unit, redact, digest=None):
     """For a unit whose raw copy and manifest already match: (reason, fresh render, restamp).
     (None, None, False) = current, nothing rendered or written; (None, text, True) = re-rendered under a different
     redactor digest and byte-identical, so only the digest is re-recorded (C-42: the stored digest changes only on a
-    re-render). Reasons: `readable missing` (no .md), `readable damaged` (the .md differs from the sha its manifest
-    recorded), `render changed` (today's render differs from that sha), `readable unrecorded` (a manifest written
+    re-render). Reasons: `readable missing` (no .md), `readable unreadable` (the .md cannot be opened: a folder, no
+    permission; the rewrite is the repair, and a rewrite that also fails raises, which is the run's `failed`),
+    `readable damaged` (the .md's BYTES differ from the sha its manifest recorded; read as bytes, Part 1 F-1, so damage
+    that is not valid UTF-8, such as a cut inside a multi-byte character, is damage and not a crash), `render changed` (today's render differs from that sha), `readable unrecorded` (a manifest written
     before readable_sha256 existed: recorded once, never reported as damage).
     C-4 FALLBACK: missing and damaged are found at sha cost on every run; the render runs only when the manifest's
     digest is not tonight's (or there is no digest to compare, `digest` None, which keeps r2's every-night render)."""
@@ -238,15 +244,18 @@ def _readable_state(archive_root, rdir, sid, unit, redact, digest=None):
         man = {}
     recorded, stamped = man.get("readable_sha256"), man.get("redactor")
     try:
-        with open(os.path.join(archive_root, READABLE_DIR, unit["role"], sid + ".md"), encoding="utf-8",
-                  newline="") as fh:
+        with open(os.path.join(archive_root, READABLE_DIR, unit["role"], sid + ".md"), "rb") as fh:
             stored = fh.read()
-    except FileNotFoundError:
+    except OSError as e:
+        if e.errno != errno.ENOENT:
+            text = readable(unit, redact)
+            return "readable unreadable (%s)" % type(e).__name__, text, False
         text = readable(unit, redact)
         return "readable missing", text, False
     if recorded is None:
         text = readable(unit, redact)
-        return ("readable unrecorded" if stored == text else "render changed"), text, False
+        # no recorded sha, so a mismatch may be damage or a new render: say only what is known (Part 1 note (i))
+        return ("readable unrecorded" if stored == text.encode("utf-8") else "readable unrecorded and different"), text, False
     if _sha(stored) != recorded:
         text = readable(unit, redact)
         return "readable damaged", text, False

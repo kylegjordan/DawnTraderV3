@@ -290,19 +290,42 @@ except RuntimeError as e:
     ok("an unlocked run() raises (C-40(a))", "without this process holding" in str(e), e)
 ok("...and wrote nothing", os.listdir(root) == [], os.listdir(root))
 ok("C-8: a missing lock file is not held", rl.holds_run_lock(root) is False)
+open(lockp, "w").write("%d 2026-12-24T00:00:00Z feedface\n" % os.getpid())
+ok("ruling (b): a lock naming THIS pid that this process never took is not held (a stale lock, a reused pid)",
+   rl.holds_run_lock(root) is False)
+os.remove(lockp)
+ok("C-8 positive control: a lock take_lock wrote in this process IS held",
+   rl.take_lock(root) is True and rl.holds_run_lock(root) is True)
+mine = open(lockp, "rb").read()
+f = mine.split()
+ok("...its line is pid, stamp and a token", len(f) == 3 and f[0] == str(os.getpid()).encode() and len(f[2]) == 16, mine)
+ok("...and the same root spelled with a trailing separator is the same lock", rl.holds_run_lock(root + os.sep) is True)
+# every arm below runs while this process HOLDS the lock in memory, so each is a real discriminator
 open(lockp, "w").write("")
-ok("C-8: an empty lock file is not held", rl.holds_run_lock(root) is False)
-open(lockp, "w").write("abc 2026-12-24T00:00:00Z\n")
-ok("C-8: a non-integer first field is not held", rl.holds_run_lock(root) is False)
-open(lockp, "w").write("%d 2026-12-24T00:00:00Z\n" % (os.getpid() + 1))
+ok("C-8: an emptied lock is not held", rl.holds_run_lock(root) is False)
+open(lockp, "w").write("%d 2026-12-24T00:00:00Z feedface\n" % os.getpid())
+ok("ruling (b): a lock re-taken under this pid with another token is not held", rl.holds_run_lock(root) is False)
+open(lockp, "w").write("%d 2026-12-24T00:00:00Z feedface\n" % (os.getpid() + 1))
 ok("C-8: another pid's lock is not held", rl.holds_run_lock(root) is False)
 os.remove(lockp)
 os.mkdir(lockp)
 ok("C-8: an unreadable lock (a folder) is not held", rl.holds_run_lock(root) is False)
 os.rmdir(lockp)
-ok("C-8 positive control: a lock take_lock wrote in this process IS held",
-   rl.take_lock(root) is True and rl.holds_run_lock(root) is True)
+open(lockp, "wb").write(mine)
+ok("...positive control: the exact bytes back in place are held again", rl.holds_run_lock(root) is True)
+open(lockp, "w").write("4242 2026-12-24T00:00:00Z feedface\n")
 rl.drop_lock(root)
+ok("ruling (b): drop_lock never removes a lock this process does not hold",
+   os.path.exists(lockp) and open(lockp).read().startswith("4242"))
+if os.path.exists(lockp):              # tolerant: a mutant that drops what it does not hold already removed it
+    os.remove(lockp)
+open(lockp, "wb").write(mine)
+ok("...and after drop_lock this process has forgotten its token (a restored copy is not held)",
+   rl.holds_run_lock(root) is False)
+os.remove(lockp)
+ok("...a fresh take is held", rl.take_lock(root) is True and rl.holds_run_lock(root) is True)
+rl.drop_lock(root)
+ok("...and drop_lock removes a lock this process holds", not os.path.exists(lockp))
 open(lockp, "w").write("4242 2026-12-24T00:00:00Z\n")
 code, out = main_out(["dt_archive_run.py", "--projects", proj, "--root", root, "--shared", shared])
 ok("main refuses a held lock with exit 11 and names it", code == 11 and "REFUSED: run lock held at" in out
@@ -310,7 +333,8 @@ ok("main refuses a held lock with exit 11 and names it", code == 11 and "REFUSED
 ok("...and never breaks the other run's lock", os.path.exists(lockp) and open(lockp).read().startswith("4242"))
 code, out = main_out(["dt_archive_run.py", "--projects", proj, "--root", root, "--shared", shared, "--dry-run"])
 ok("...a dry run is refused the same way", code == 11, (code, out))
-rl.drop_lock(root)                     # tolerant: a mutant that broke the lock has already removed it
+if os.path.exists(lockp):              # tolerant: a mutant that broke the lock has already removed it
+    os.remove(lockp)
 real_run = ar.run
 seen = []
 ar.run = lambda p, r, s, dry=False: (seen.append(rl.holds_run_lock(r)), (0, "ARCHIVE RUN OK — stub", None))[1]
@@ -320,6 +344,46 @@ finally:
     ar.run = real_run
 ok("main holds the lock while run() works, dry run included, and drops it after",
    code == 0 and seen == [True] and not os.path.exists(lockp), (code, seen, out))
+shutil.rmtree(base)
+
+# Step 4 Part 1 ruling (a): the run lock lost mid-run (deleted, or re-taken by another run) is the run reporting that
+# its own mutual exclusion broke - exit 8, the capture clause kept, no record, the index NOT rebuilt.
+base, proj, root, shared, machines = tree()
+lockp = os.path.join(root, rl.LOCK_NAME)
+real_cc, real_build, built = ar.codex_capture, ar.di.build, []
+
+
+def lose(*a):
+    os.remove(lockp)
+    return {"status": "absent", "detail": "stub"}
+
+
+ar.codex_capture = lose
+ar.di.build = lambda *a, **k: (built.append(1), real_build(*a, **k))[1]
+try:
+    code, line, cap = run_(proj, root, shared, machines=machines)
+finally:
+    ar.codex_capture, ar.di.build = real_cc, real_build
+ok("Part 1 (a): a lock deleted mid-run exits 8, says so, keeps the capture clause and returns no record",
+   code == 8 and "run lock lost mid-run" in line and line.endswith("; codex capture: not installed") and cap is None,
+   (code, line, cap))
+ok("...and the index was not rebuilt", built == [], built)
+code, line, cap = run_(proj, root, shared, machines=machines)
+ok("...positive control: the same tree with the lock kept exits 0", code == 0, (code, line))
+real_run = ar.run
+ar.run = lambda p, r, s, dry=False: (os.remove(lockp), open(lockp, "w").write("4242 2026-12-26T00:00:00Z feedface\n"),
+                                     (8, "ARCHIVE RUN FAILED — stub", None))[2]
+try:
+    code, out = main_out(["dt_archive_run.py", "--projects", proj, "--root", root, "--shared", shared, "--dry-run"])
+finally:
+    ar.run = real_run
+ok("Part 1 (a)+(b): when another run re-took the lock mid-run, main's finally leaves that run's lock alone",
+   code == 8 and os.path.exists(lockp) and open(lockp).read().startswith("4242"), (code, out))
+if os.path.exists(lockp):
+    os.remove(lockp)
+ok("Part 1 (c): restamped is on the OK line, five counts",
+   ar.capture_clause({"status": "ok", "files": 1, "units": 1, "refused": [], "headerless": [], "unmapped": [],
+                      "repaired": [], "restamped": 2}).endswith(", repaired 0, restamped 2"))
 shutil.rmtree(base)
 
 # C-38 condition (b): dt_runlock is a LEAF. Its own import set, read from its AST, holds no first-party module (any
@@ -367,9 +431,9 @@ ok("the suite's default Codex root is still the empty folder (no test can read t
 
 base, proj, root, shared, machines = tree()
 code, line, cap = run_(proj, root, shared, machines=machines)
-ok("present, empty root: exit 0, the OK line, status ok and the zero clause with all four counts",
+ok("present, empty root: exit 0, the OK line, status ok and the zero clause with all five counts",
    code == 0 and line.startswith("ARCHIVE RUN OK") and isinstance(cap, dict) and cap.get("status") == "ok"
-   and line.endswith(CLAUSE + "0 files read, refused 0, headerless 0, unmapped 0, repaired 0"), line)
+   and line.endswith(CLAUSE + "0 files read, refused 0, headerless 0, unmapped 0, repaired 0, restamped 0"), line)
 ok("the clause comes after the shared index size (C-40(b)(3) order)",
    "; shared index " in line and CLAUSE in line and line.index("; shared index ") < line.index(CLAUSE), line)
 shutil.rmtree(base)
@@ -379,7 +443,7 @@ base, proj, root, shared, machines = tree()
 croot = codex_tree()
 code, line, cap = run_(proj, root, shared, machines=machines, codex_root=croot)
 ok("C-28/C-30: an explicit codex_root is kept and its unit is seen",
-   code == 0 and line.endswith(CLAUSE + "1 units seen in 1 files, refused 0, headerless 0, unmapped 0, repaired 0"), line)
+   code == 0 and line.endswith(CLAUSE + "1 units seen in 1 files, refused 0, headerless 0, unmapped 0, repaired 0, restamped 0"), line)
 md = os.path.join(root, "codex-readable", "INFRA", CSID + ".md")
 ok("the readable Codex copy was written with the RUN's redactor (layer c: the shapeless secret is gone)",
    os.path.exists(md) and SECRET not in open(md, encoding="utf-8").read(), md)
@@ -388,7 +452,7 @@ if os.path.exists(md):      # absent already fails the check above; the next che
     os.remove(md)
 code, line, cap = run_(proj, root, shared, machines=machines, codex_root=croot)
 ok("a deleted readable copy is repaired and the line says repaired 1",
-   code == 0 and line.endswith(CLAUSE + "1 units seen in 1 files, refused 0, headerless 0, unmapped 0, repaired 1"), line)
+   code == 0 and line.endswith(CLAUSE + "1 units seen in 1 files, refused 0, headerless 0, unmapped 0, repaired 1, restamped 0"), line)
 # r12 BLOCKER-14: a stored copy that is not a prefix of its session is refused, the code stays 0, refused 1 on the line
 raw = os.path.join(root, "codex-raw", "INFRA", CSID + ".jsonl")
 os.makedirs(os.path.dirname(raw), exist_ok=True)
@@ -405,7 +469,7 @@ base, proj, root, shared, machines = tree()
 croot = codex_tree(cwd=r"C:\elsewhere")
 code, line, cap = run_(proj, root, shared, machines=machines, codex_root=croot)
 ok("C-35: a cwd outside the five is unmapped 1 and 0 units seen",
-   code == 0 and line.endswith(CLAUSE + "0 units seen in 1 files, refused 0, headerless 0, unmapped 1, repaired 0"), line)
+   code == 0 and line.endswith(CLAUSE + "0 units seen in 1 files, refused 0, headerless 0, unmapped 1, repaired 0, restamped 0"), line)
 shutil.rmtree(croot)
 shutil.rmtree(base)
 
@@ -510,7 +574,7 @@ try:
 finally:
     ar.MACHINES = saved_m
 ok("r11: a direct main() run prints the clause on its last line",
-   mcode == 0 and out.strip().splitlines()[-1].endswith(CLAUSE + "0 files read, refused 0, headerless 0, unmapped 0, repaired 0"),
+   mcode == 0 and out.strip().splitlines()[-1].endswith(CLAUSE + "0 files read, refused 0, headerless 0, unmapped 0, repaired 0, restamped 0"),
    (mcode, out[-200:]))
 shutil.rmtree(base)
 

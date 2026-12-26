@@ -246,7 +246,7 @@
      "find": 0
     }
    ],
-   "declared": 43,
+   "declared": 45,
    "introduced": "dc1147734",
    "batch": "B-TRANSCRIPT-ARCHIVE",
    "ci": null,
@@ -257,7 +257,7 @@
    "harness": "comms-infra/laptop/transcript-archive/mutate_dt_archive_run.py",
    "lang": "py",
    "container": "RUNLOCK_MUTATIONS",
-   "container_line": 99,
+   "container_line": 105,
    "forms": [
     {
      "at": 1,
@@ -265,7 +265,7 @@
      "find": 0
     }
    ],
-   "declared": 8,
+   "declared": 11,
    "introduced": "B-CONVERSATION-INDEX Step 6",
    "batch": "B-CONVERSATION-INDEX",
    "ci": null,
@@ -303,7 +303,7 @@
      "find": 0
     }
    ],
-   "declared": 56,
+   "declared": 57,
    "introduced": "10beede2e",
    "batch": "B-TRANSCRIPT-ARCHIVE",
    "ci": null,
@@ -989,7 +989,7 @@
      "target": 2
     }
    ],
-   "declared": 44,
+   "declared": 50,
    "introduced": "dc412e05a",
    "batch": "B-CONVERSATION-INDEX",
    "ci": null,

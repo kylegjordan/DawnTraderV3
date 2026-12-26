@@ -3,8 +3,15 @@
 and only the lock. A LEAF: it imports no first-party module, so anything may import it without pulling the archive
 stack into its closure (a fence asserts that). The predicate for layer (c) lives beside `Redactor` in dt_transcript.
 
-    <root>/.run.lock   "<pid> <utc>\\n", created with O_CREAT|O_EXCL; never broken by the writer (a stale lock is a
-                       human's: read the pid and stamp, confirm no run is alive, then delete it)
+    <root>/.run.lock   "<pid> <utc> <token>\\n", created with O_CREAT|O_EXCL; never broken by the writer (a stale lock
+                       is a human's: read the pid and stamp, confirm no run is alive, then delete it)
+
+HELD IS EXACT (Step 4 Part 1 ruling (b), 1586463677035319498): `take_lock` remembers the exact bytes it wrote, keyed
+by the root, and `holds_run_lock` is True only when the file holds those bytes now. So a stale lock naming a reused pid
+is not held, and a lock that was deleted and re-taken by another run mid-run is not held either. The token is random
+and in-process only: it needs no /proc, so the module stays cross-platform. Every importer reaches one module object
+(they all import it by the name `dt_runlock`; a Part 3 fence pins that), so the memory is shared across both doors.
+`drop_lock` removes only a lock this process holds, so a run that lost its lock never deletes the next run's.
 
 `utc()` is the ONE copy of the stamp format: the lock's second field, RUNS.log and `last_success` all read it.
 """
@@ -13,6 +20,11 @@ import time
 
 LOCK_NAME = ".run.lock"
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
+_HELD = {}   # normalised root -> the exact bytes take_lock wrote there
+
+
+def _key(root):
+    return os.path.normcase(os.path.abspath(root))
 
 
 def utc(t=None):
@@ -26,12 +38,19 @@ def take_lock(root):
         fd = os.open(os.path.join(root, LOCK_NAME), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError:
         return False
-    with os.fdopen(fd, "w") as fh:
-        fh.write("%d %s\n" % (os.getpid(), utc()))
+    body = ("%d %s %s\n" % (os.getpid(), utc(), os.urandom(8).hex())).encode("ascii")
+    _HELD[_key(root)] = body
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(body)
     return True
 
 
 def drop_lock(root):
+    """Remove the lock only if this process holds it; forget it either way."""
+    held = holds_run_lock(root)
+    _HELD.pop(_key(root), None)
+    if not held:
+        return
     try:
         os.remove(os.path.join(root, LOCK_NAME))
     except FileNotFoundError:
@@ -39,17 +58,15 @@ def drop_lock(root):
 
 
 def holds_run_lock(root):
-    """True only when <root>/.run.lock names THIS process (C-8). Every other state is False, fail-closed: a missing
-    file, an empty one (the window between O_EXCL create and the write), a first field that is not an integer, any
-    OSError. The compare is int to int, so a `str == int` slip cannot refuse every night silently."""
+    """True only when <root>/.run.lock holds exactly the bytes this process's take_lock wrote there (C-8, ruling (b)).
+    Every other state is False, fail-closed: no take_lock in this process, a missing file, an empty one (the window
+    between O_EXCL create and the write), another run's lock, a stale lock naming this pid, any OSError."""
+    want = _HELD.get(_key(root))
+    if not want:
+        return False
     try:
-        with open(os.path.join(root, LOCK_NAME), encoding="utf-8") as fh:
-            first = fh.read().split()
+        with open(os.path.join(root, LOCK_NAME), "rb") as fh:
+            have = fh.read()
     except OSError:
         return False
-    if not first:
-        return False
-    try:
-        return int(first[0]) == os.getpid()
-    except ValueError:
-        return False
+    return have == want

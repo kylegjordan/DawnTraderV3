@@ -137,6 +137,25 @@ MUTANTS = [
      "14 --dry-run: a new digest must re-render and count a restamp but write nothing"),
     ("M43 a damaged copy passes when the digest matches", CI, "ci_codex_capture.py",
      "    if _sha(stored) != recorded:", "    if False:", "14 same digest still finds a damaged copy"),
+    # Step 4 Part 1 (ruling 1586463677035319498)
+    ("M44 F-1 the copy read as text again", CI, "ci_codex_capture.py",
+     '        with open(os.path.join(archive_root, READABLE_DIR, unit["role"], sid + ".md"), "rb") as fh:',
+     '        with open(os.path.join(archive_root, READABLE_DIR, unit["role"], sid + ".md"), encoding="utf-8", newline="") as fh:',
+     "15 F-1: a copy damaged into invalid UTF-8"),
+    ("M45 F-1 an unopenable copy read as missing", CI, "ci_codex_capture.py",
+     "        if e.errno != errno.ENOENT:", "        if False:", "15 F-1: an unopenable copy"),
+    ("M46 F-1 only a missing copy caught", CI, "ci_codex_capture.py",
+     "    except OSError as e:", "    except FileNotFoundError as e:", "15 F-1: an unopenable copy"),
+    ("M47 F-2 a re-take listed as checked", CI, "ci_codex_capture.py",
+     '            rec["checked" if have else "recaptured"].append(sid)', '            rec["checked"].append(sid)',
+     "15 F-2: a refused copy moved aside"),
+    ("M48 F-2 a re-take listed nowhere", CI, "ci_codex_capture.py",
+     '            rec["checked" if have else "recaptured"].append(sid)', '            (rec["checked"] if have else []).append(sid)',
+     "15 F-2: a refused copy moved aside"),
+    ("M49 note (i) an unrecorded difference called a render change", CI, "ci_codex_capture.py",
+     '        return ("readable unrecorded" if stored == text.encode("utf-8") else "readable unrecorded and different"), text, False',
+     '        return ("readable unrecorded" if stored == text.encode("utf-8") else "render changed"), text, False',
+     "15 note (i)"),
 ]
 
 

@@ -396,11 +396,12 @@ RK, UK, HK = (k for _, k in tr.CAPTURE_KEYS)
 ITEM_KEYS = (RK, UK, HK)
 
 
-def rec(files=2, units=2, refused=(), unmapped=(), headerless=(), checked=("s1",), read=("a.jsonl", "b.jsonl")):
+def rec(files=2, units=2, refused=(), unmapped=(), headerless=(), checked=("s1",), read=("a.jsonl", "b.jsonl"),
+        recaptured=()):
     return {"status": "ok", "files": files, "units": units, "new": 0, "appended": 0, "unchanged": units, "bytes": 0,
             "refused": ["%s: stored copy is not a prefix of the session (rewritten in place?)" % i for i in refused],
             "unmapped": ["%s CC-X" % i for i in unmapped], "headerless": ["%s (3 lines)" % i for i in headerless],
-            "repaired": [], "checked": list(checked), "read": list(read),
+            "repaired": [], "checked": list(checked), "recaptured": list(recaptured), "read": list(read),
             "items": {"refused": list(refused), "unmapped": list(unmapped), "headerless": list(headerless)}}
 
 
@@ -458,6 +459,22 @@ r = night(st, root, NOW + 3 * DAY, runner=caprun(rec(checked=("s1", "s9"))))
 ok("...and a night that re-reads that id clean resolves it (the positive control)", open_rows(st, RK) == []
    and touched(st, c2, RK) == ["resolve-key"] and r[0] == 0, (r, st.rows))
 ok("...and only then is the open set cleared", openset(root).get(RK) == [], openset(root))
+shutil.rmtree(base)
+
+# Step 4 Part 1 F-2: the operator's other remedy - move the refused copy aside and let the run re-take it from empty
+# - lands the id in `recaptured`, not `checked`, and must clear the row too; recaptured alone fills the clean set
+base, root, st = cap_root()
+night(st, root, NOW)
+night(st, root, NOW + DAY, runner=caprun(rec(refused=("s9",), checked=("s1",))))
+c3 = len(st.calls)
+night(st, root, NOW + 2 * DAY, runner=caprun(rec(checked=("s1",), recaptured=("s9",))))
+ok("Part 1 F-2: a refused id re-taken from empty (recaptured) resolves the refused key", open_rows(st, RK) == []
+   and touched(st, c3, RK) == ["resolve-key"] and openset(root).get(RK) == [], (st.calls[c3:], openset(root)))
+shutil.rmtree(base)
+base, root, st = cap_root()
+c = len(st.calls)
+night(st, root, NOW, runner=caprun(rec(checked=(), recaptured=("s7",))))
+ok("...and recaptured alone fills the non-empty clean set", touched(st, c, RK) == ["resolve-key"], st.calls[c:])
 shutil.rmtree(base)
 
 base, root, st = cap_root()

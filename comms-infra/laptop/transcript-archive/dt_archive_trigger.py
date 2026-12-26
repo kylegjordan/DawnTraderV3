@@ -45,14 +45,16 @@ alert check and by Langston's triage; re-surfaced until RESOLVED). TWO kinds of 
 The PreCompact trigger raises nothing: it is a freshness top-up, and the nightly run is the one the alarm watches.
 
 THE CODEX CAPTURE KEYS (B-CONVERSATION-INDEX Step 6, plan r3-r15). The run captures the Codex crew's conversations and
-hands back its record as the third value; it never changes the run's code (r10). This trigger alone turns that record
+hands back its record as the third value; it never changes the run's code (r10), with one exception that is not a
+capture problem: a run that finds, after capture, that it no longer holds its own run lock exits 8 (Step 4 Part 1 (a)). This trigger alone turns that record
 into alerts, on a successful night only (a night that never reached capture touches no capture key):
   * three ITEM keys, each an active warning naming what was not captured - `transcript-archive-codex-refused` (a stored
     copy is not a prefix of its session), `-unmapped` (a role outside the five), `-headerless` (no session header).
     A key ADDS when this night names items. It RESOLVES only when this night names none AND read a population that
     could have named one (r4: files > 0 and the key's own population > 0) AND every item named while its row has been
-    open was re-read clean tonight (r5 C-9: refused over the ids capture `checked`, which must be non-empty; the
-    per-file keys over the paths it `read`). Anything else leaves the key untouched: a smaller read never clears it.
+    open was re-read clean tonight (r5 C-9: refused over the ids capture `checked` (an existing copy verified) or
+    `recaptured` (written from empty: the re-take after a refused copy is moved aside, Step 4 Part 1 F-2), which
+    together must be non-empty; the per-file keys over the paths it `read`). Anything else leaves the key untouched: a smaller read never clears it.
   * the OPEN SET, `<root>/.capture-open.json` (r6 BLOCKER-3), the items each key has named since its row opened. Only
     this leg writes it (tmp + replace), BEFORE the add (a crash after the add over-holds, never under-holds), and a key's
     list is cleared only after its resolve succeeds. It is seeded once at the arming install and NEVER recreated here.
@@ -291,7 +293,8 @@ def capture_plan(cap, root, stamp):
     files, units = cap.get("files", 0), cap.get("units", 0)
     pop = {"refused": units, "unmapped": units + len(items["unmapped"]),
            "headerless": units + len(items["unmapped"]) + len(items["headerless"])}
-    clean = {"refused": set(cap.get("checked") or []), "unmapped": set(cap.get("read") or []),
+    clean = {"refused": set(cap.get("checked") or []) | set(cap.get("recaptured") or []),   # Part 1 F-2
+             "unmapped": set(cap.get("read") or []),
              "headerless": set(cap.get("read") or [])}
     for n, k in CAPTURE_KEYS:
         if items[n]:
