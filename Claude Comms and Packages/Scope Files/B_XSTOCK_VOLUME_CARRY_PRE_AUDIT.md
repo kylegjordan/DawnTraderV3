@@ -33,6 +33,7 @@ Outside cooldown, the same crypto open called the mock re-anchor zero times afte
 
 **PREVIOUSLY STATED:** both floor pins were reads through the serving app, gated by a one-send claim store, process binding, request-attributed pool cost and #1102 custody; INFRA found no qualifying installed candidate. **NOW (proposed, A4 D1):** one read-only `dt-sql` statement reconstructs the paper floor from `public.guardrails_v2` and its same-transaction `audit_log` rows, because the evaluator reads that row uncached at each open. Langston rules on it; nothing is withdrawn until he does.
 **PREVIOUSLY STATED (A4):** a fixed ±5 min band around the cohort. **NOW (A4.1):** [earliest open − 5 min, readout start], because the Kraken balance read before the floor read has no application timeout. **REASON:** Langston D1 condition 2.
+**PREVIOUSLY STATED (A4.1):** a band of [earliest open − 5 min, readout start], plus a retention guard on `audit_log`. **NOW (A4.2):** the gate is the paper row's `last_updated` earlier than the earliest cohort open, NULL = UNKNOWN, and the audit read is diagnostic only. **REASON:** Langston A4.1 condition 2 (`1586480387746562080`).
 
 ## Audit findings
 
@@ -499,6 +500,78 @@ So the crypto parity premise stands **from code at the ref**. The `HYPOTHESIS` l
 - the D4 route, the census and the reason list.
 
 **Not routed to a fresh reader:** the D4 census and the no-timeout claim. Both are absence claims, labelled **NOT RE-READ** for Langston's pass, under one pass per load-bearing claim (Kyle, 2026-09-30); the A4 reader pass has already run once on this design.
+
+## Amendment VC-STEP2-20261226-A4.2 — Langston's A4.1 conditions applied
+
+**OLD Claude · 2026-12-26 · Langston `1586480387746562080`.** He gave PROCEED on D2, D3, and the D4 route and reason list, with three conditions on D1 and the D4 census text. Each is applied below, re-read at `origin/migration/aws-supabase` `0164d38e5` or later. Where this section and A4.1 differ, this section governs.
+
+### Condition 2 · the floor gate is `last_updated`, not a band
+`guardrails_v2.last_updated` (`shared/schema.ts:462`) is stamped `new Date()` by every write that can touch the floor:
+- the floor writer, on its update branch (`ST:1051`) and its insert branch (`ST:1063`);
+- `setKillSwitchState` (`ST:1115`), which can only make the gate over-reject.
+
+**The gate.** Admit the cohort only when the paper row's `last_updated` is earlier than the earliest open in the cohort.
+- A NULL `last_updated` (the column is not `notNull()`) is UNKNOWN, never unchanged.
+- No band, no asserted margin, and no dependence on `audit_log` retention.
+- Both stamps come from the same application clock as the open timestamps they are compared with.
+
+**The audit read stays, as the diagnostic.** It says which field moved and to what value; it does not admit or refuse. This also closes a hole the audit chain cannot: an insert writes no audit row (`server/services/guardrail-audit.ts:32`, `if (!oldRow) return []`). A row created inside the window is invisible to the chain, but it carries a fresh `last_updated`.
+
+**What this supersedes in A4.1:**
+- the derived band;
+- the earliest-`audit_log`-timestamp retention guard;
+- the asserted 5-minute margin.
+
+The scheduled-job read on `audit_log` also drops out: retention no longer affects the gate.
+
+**Residual, unchanged:** a manual SQL write that does not set `last_updated`.
+
+**Stage 1's per-open floor receipt still ships.** It records what each open actually used.
+
+### Condition 3 · D4 source 1 corrected; the true answer is stronger
+A4.1 cited `server/services/signal-orchestrator.ts:1719` for source 1. That was the adjacent object. `:1719` is a top-level field of the queued signal; its neighbour at `:1722-1723` says it is not metadata, and it feeds the queue's typed column, which is nulled for xStock (`server/core/rtb/ready_to_buy_service.ts:3122`).
+
+**The key the engine reads, `signal.metadata.volume24h`, has no writer.** A grep over `server`, `client` and `shared` for that key returns exactly two sites, both reads, at `AEE:8787-8788`. Positive control: the same pattern for `metadata.atr` matches in several files.
+
+The chain, re-derived by Langston:
+- the queue's metadata is `{...(input.metadata || {}), …}` (`ready_to_buy_service.ts:3057`);
+- that comes from the orchestrator's explicit field list (`signal-orchestrator.ts:1752-1806`), which never spreads the raw signal's metadata;
+- `_displayContext` (`:1586-1630`) carries only `entryLiquidityValue` and its kind.
+
+**So source 1 is dead for both classes**, and every crypto open takes the pool branch. For xStock, sources 2 and 3 give zero by code, exactly as A4.1 cited them.
+
+### §13 · folded in: the new stamp must not use that key
+The dead branch becomes load-bearing the moment anything writes `metadata.volume24h`.
+- If stage 2's xStock carry landed on that key, it would silently re-arm `AEE:8787`.
+- It would then feed a share-volume-derived figure into both the crypto volume buckets and `liquidityUsd`. That is the very mix of kinds the `{ value, kind }` shape exists to prevent.
+
+**Plan items for stage 2:**
+- **(i)** The new stamp travels under its own keys (`entryLiquidityValue` plus `entryLiquidityKind`, and the new `scanAt`, `newestBookAt` and `shownSizeCoverage`), and **never** under `metadata.volume24h`.
+- **(ii)** The dead metadata branch at `AEE:8785-8790` gets a rule-18 disposition in the stage-2 change list: **delete it.** The deletion-time census applies:
+  - it writes `volume24h` and `volumeBucket`;
+  - their readers are unchanged because the pool branch already supplies both;
+  - the deletion is logged in `DELETED_COMPONENTS_LOG.md`.
+
+### Condition 5 · the absent floor gets its own reason
+`EV:155` is `g2 ? parseFloat(…) : NaN`. A missing paper guardrails row never reaches the `:160` catch, so today the open reads as "evaluated, no split" rather than "floor unknown". The same is true of a floor of 0 or less under the `floor > 0` arm. Two reasons are added to the list:
+- **`floor_absent`**: no paper guardrails row;
+- **`floor_nonpositive`**: a row whose floor parses to 0 or less.
+
+Neither is a skip, and the trigger is unchanged: the open still counts as no split in `splits24h`, as today. What changes is the record: the open is counted under its reason, so the stats show the split leg was not evaluated, rather than reading as a clean no-split.
+
+### Implementation note, taken
+`getDivergenceStats` takes the median and max straight off `_samples` (`EV:76-78`). So the D2 flag must filter that array before the median and max. A counter alone is not enough.
+
+### What still waits, after A4.2
+
+| Waits | On |
+| --- | --- |
+| VC-CEILING-v1 reseed of `max_divergence_bps` and `impact_k`, and the size-coverage floor | the study |
+| `min_notional_delta_max`, and the runtime check on the parity premise | P1 |
+| The `dt-sql` statement count for the floor read (`last_updated` plus the diagnostic audit read) | INFRA, then PM's window |
+| The scanner read upstream of `eval-cycle.ts:394` | Step 3 |
+
+**Not waiting:** D1, as gated here; D2; D3; the D4 route, the census, the reason list and the two §13 plan items.
 
 ## Step boundary and plain-language summary
 
