@@ -19,10 +19,12 @@ Columns are mapped by header name, never by position. A row whose class cannot b
 | T5 | 6 | 3 | 4 | 6 | 19 |
 | T6 | 1 | 2 | 9 | 7 | 19 |
 | T7 | 4 | 10 | 3 | 2 | 19 |
-| T8 | 0 | 0 | 12 | 1 | 13 |
-| **all** | **39** | **18** | **33** | **56** | **146** |
+| T8 | 0 | 0 | 11 | 2 | 13 |
+| **all** | **39** | **18** | **32** | **57** | **146** |
 
-UNREACHED-ASSERTED by reach: no-catch 21 · latent-absorber 11 · guard-unreachable 24 (call-graph-today 23, type-impossible 1).
+UNREACHED-ASSERTED by reach: no-catch 21 · latent-absorber 11 · guard-unreachable 25 (call-graph-today 24, type-impossible 1).
+
+**Re-run after the T8 guard pass (2026-12-26, `OBJ4_T8_SETTLED.md`):** K50 NOT ABSORBED -> UNREACHED-ASSERTED, guard-unreachable (call-graph-today). Before it: NOT ABSORBED 33 · UNREACHED-ASSERTED 56 (call-graph-today 23). T8's hand-written "after the T8 guard pass" count line agrees with its row.
 
 **Re-run after the Q-C pass (`OBJ4_QC_SCORE.md`, 2026-12-26):** five rows changed class (U143 PARTIAL -> NOT ABSORBED; K1 ABSORBED -> UNREACHED-ASSERTED, latent-absorber; K34 PARTIAL -> ABSORBED; K35, K36 PARTIAL -> UNREACHED-ASSERTED, guard-unreachable). Before it: ABSORBED 39 · PARTIAL 22 · NOT ABSORBED 32 · UNREACHED-ASSERTED 53 (latent-absorber 10, guard-unreachable 22, call-graph-today 21). The T4, T6 and T7 hand-written "after the Q-C pass" count lines agree with this table, class by class.
 
@@ -30,4 +32,4 @@ UNREACHED-ASSERTED by reach: no-catch 21 · latent-absorber 11 · guard-unreacha
 
 **What 146 is, for any Step 10 or Kyle-facing restatement** (Langston `1585414410954874881`): this enumeration proves the **fidelity of the table read** (every settled row read once, in the right column), not the **completeness of the site census** behind it. The U numbering has 81 gaps between U1 and U177. A claim that 146 is "every throw site" is the earlier census's claim, not this one's; say which is meant. Approved by Langston as the one published count, re-run by him at `65ada5de` byte-identical, with four controls of his own (153 id rows by a looser pattern, 0 missed; no id in two chunks; reader A within settled per chunk; 96 U + 50 K = 96 CONTRACT + 50 CLEARED). The script now refuses if an id ever appears in two chunks.
 
-**Status: this is the count as the records stand at this commit, after the Q-C pass and before the registered Q-X / Q-L passes (section 6).** Those passes can move rows; the count published at Step 10 is this script re-run after them.
+**Status: this is the count as the records stand at this commit, after the Q-C pass and the T8 guard pass, and before the registered Q-X / Q-L passes (section 6).** Those passes can move rows; the count published at Step 10 is this script re-run after them.
