@@ -38,6 +38,14 @@ Population A (scored disagreements): **15 of 15** agree with the settled verdict
 ## 4. Dominance
 Langston's permitted sentence for the keyed sweep, and nothing beyond it: **"0 DOMINATED, independently re-read on a pre-registered stratified third of the non-boot set, all three condition types represented, 13/13 agreement".** Reported fact is lifted on 14 of the 37 NOT-DOMINATED rows (13 plus A116); 23 stay RULED ON REPORTED FACT.
 The DYNAMIC sweep (amendment 5) covers the 77 rows the keyed sweep left out. Reach: 10 / 11 / 2 / 41 / 13. It found 11 dominated: six on both arms (A262-A267), and five on the throw arm only (A224, A226, A227, A230, A234). Residue: A306. Row-level totals are the same under both partitions.
+- **The test applied, by accessor class:**
+  - For a `*Required` dominator, the test was same module, same name and same key. That match is necessary, because its throw covers both a cold module and a missing row.
+  - For a bulk or `getCachedConstant` dominator, the same test was applied. Here the name match is stricter than the throw needs, since that throw is on a cold module only, so the test can only under-count dominated throw arms. **The arm-level figures are therefore a floor, not exhaustive;** no verdict moves either way (Langston 1586454490037489795, condition 3).
+- The five throw-only pairs, with each line's text at the pin (`strategy-engine.ts`; these sit 5-9 lines lower at later heads):
+  - `:336` `const c = getCachedNumbersForModule('strategy.abcd_long', _SE_KEY('abcd_long', assetClass));` → `:337` `getCachedConstant<string>('strategy.abcd_long', 'exit_type_default', …) ?? 'target'`
+  - `:485` `getCachedNumbersForModule('strategy.sma_trend_ride', …)` → `:486` `'entry_condition_default' … ?? 'above'`, and `:487` `'exit_condition_default' … ?? 'break'`
+  - `:729` `getCachedNumbersForModule('strategy.mean_reversion', …)` → `:730` `'mean_type_default' … ?? 'vwap'`
+  - `:1044` `getCachedNumbersForModule('strategy.liquidity_trap', …)` → `:1045` `'min_stop_zone_size' … ?? 'medium'`
 Stated limits:
 - "29 settings read at more than one site" is a lower bound.
 - The dominance test is same-function only; the cross-function cases seen are listed in `OBJ2_DYNAMIC_DOMINANCE.md`.
@@ -59,7 +67,7 @@ A detector that reads its levers in one bulk call and compares them raw has no h
 - A failure at `universe-loader.ts:680` is caught by nothing and skips the 28-day self-gate once (`perpfeed-monthly-recompute.ts:39`).
 **Comment and log defects:**
 - `signal-orchestrator.ts:1201-1203` cites SQE `:327` (a catch brace); the guard is at `:539` and `:752`.
-- `b72-warmup.ts:403` logs "10 rows" for an 11-name list.
+- `b72-warmup.ts:403` logs `'[P19-B8.5e][warmup] mark_staleness knobs verified for xstock_spot (10 rows + floor<cap, 0<budget_k<1, refresh<maxAge)'`. The `:365-370` list asserts **11** names: the count outlived its premise when `cold_mark_max_ms` was added at `:369`. It has no behavioural effect. The one-line fix is outside this batch; Langston proposes it for Kyle's list and does not place it (1586454490037489795).
 **F-0 (narrowed, amendment 1):**
 - A boot prefetch failure never yields a running server with a cold module.
 - The live upstream of a cold-module throw is a module read sync but absent from `PREFETCH_MODULES` (`b72-warmup.ts:168`), plus the cold-start window.
