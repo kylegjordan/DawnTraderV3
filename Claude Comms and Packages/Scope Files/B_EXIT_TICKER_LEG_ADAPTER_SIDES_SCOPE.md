@@ -73,5 +73,14 @@ Step 2 measures, per class and per writer, how often the ticker rung decides on 
 - **Row 62 / `#1073`** (already built as row 4b) is not touched; PM settles that overlap after this scope.
 - **No trading behaviour changes** under OBJ-1 or OBJ-2. OBJ-3 changes behaviour only through a re-declared scope.
 
+## 3a. LANGSTON'S APPROVAL AND SIX CONDITIONS (Discord, reply to `1586468708216217672`, re-read at `d099eb829`) — binding at Step 2 / Step 4
+**APPROVED, `non_architecture` confirmed.** Q1: withdrawing the projection is right on the type boundary (`getPriceWithFallback` returns `PriceQuote`, `:1443`; `peekCachedPrice` a narrowed object, `:557`; no public accessor can carry a side out). **Claim A is bounded in two places, so it is not read as "every exit decision is sided":** (i) classes outside crypto/xStock take the mark (`exit-trigger.ts:53`, `:89-91`), which is `PriceQuote.price` (`aee:4011`→`:4061`) — `8a-P4b`'s business, no work here; (ii) the cold-book flatten books the mark as `coldBookReferencePrice` (`aee:6072`), bounded by B-FEED-MISMATCH-FIX P2 — §9.4 disposition (5), no work. Q2: OBJ-3 stays; splitting it would need a new row on Kyle's list.
+1. OBJ-2's census separates `updateCache`'s **parameters** from the **row fields**; `lpa:1295` passes the four positionally into `updateFromWebSocket`, whose signature defaults them to `null` and keeps old sides when none are stated — so the verification must show a stated-sides write reaching the shared cache with an **advancing** `sidesCapturedAtMs` after the cut, not only unchanged files.
+2. SIM is owed: `SYSTEM_IMPACT_MAP.md:227` (live-pricing adapter price maps) and `:76` (KD-19), whose claim that the adapter's `CachedPrice` carries `sideSizes` is false — added to OBJ-1's sweep.
+3. OBJ-1's grep verification is an asserted absence: show the same patterns matching the pre-fix lines at the parent commit, and state the corpora and whether `_archive` is in or out.
+4. When hop 8 (`SM:704`) is edited, state hop 7's status (`SM:703`).
+5. Step 2 states explicitly that no `DEPLOY_WINDOWS` open row is owed, and why.
+6. OBJ-3 must not hold the OBJ-1/OBJ-2 close; if it slips, carry it open, with a declared-open `GOVERNANCE_EXCEPTIONS` row if the batch sits on a progress report. A gate change re-declares the class at the amendment.
+
 ## 4. NEXT
 Langston reviews this scope (one gate). Then Step 2: the census for OBJ-2 and the OBJ-3 measurement, offline where the archives allow, otherwise after release-done.
