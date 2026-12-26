@@ -144,6 +144,29 @@ Written and pushed before any of the reads below is run. Nothing here may be cha
 
 **Budget (PM):** at most 30 statements for both instruments together, one at a time, split by week, dt-sql default limits; start and finish posted; stop on any main-pool acquire timeout or engine freeze.
 
+## 7b. MEASURED RESULTS — graded against §7a exactly as written (reads 2026-12-26 18:04-18:14Z, PM clearance `1586443495130796236`)
+
+24 of the 30 cleared statements used, one at a time, by week, dt-sql default limits; no acquire timeout or freeze seen. The rules in §7a are applied unchanged; nothing below amends them. Raw per-trade results are kept off the repo (scratch) and can be re-pulled with the same statements.
+
+**Q-P4, xStock (the replay's own source).** 9,964 trades (A rows created 2026-11-01 → 2026-12-26). **Positive control: 637 of 637** all-`INSUFFICIENT_DATA` trades have no visible bar (and no bar at all) in their window — the instrument sees what the replay saw. Of the other 9,327: 155 have no visible bar; 0 have a NULL `arrived_at` on their latest bar.
+- Arrival lag of the last visible bar (`arrived_at` − `interval_begin`, n 9,172): p50 950 s, p90 960 s, **p99 16,715 s**, max 143,722 s. The p99 is a backfill tail, not the ~16-minute publication lag (`#707`).
+- G = exit − last visible label: p50 989 s, p90 1,483 s, p99 54,999 s. Ignoring arrival (latest bar of any arrival time): p50 44 s, p90 589 s, p99 7,374 s; 2,668 trades end more than 60 s after their latest bar of any arrival — real trailing silence, separate from the lag.
+- **At T1 = 60 s (P4 as r0.2 wrote it): 9,327 of 9,327 refused (100 %).**
+- **At T_lag = 60 + 16,715 = 16,775 s: 307 of 9,327 refused = 3.29 %. CROSSES the 2.0 % share. T_lag also CROSSES the 5-minute second condition.** By week (oldest first): 0.93 %, 1.52 %, 6.99 %, 2.74 %, 2.34 % — the oldest week is the lowest, so bar retention does not drive the figure.
+- ⇒ **Under §7a, P4 does not ship for xStock; it goes to Kyle as a scope decision through PM, and nothing is built on it meanwhile.**
+
+**Q-P4, crypto (proxy).** 2,001 trades. **Positive control: 0 trades** are all-`INSUFFICIENT_DATA`, so under §7a **no crypto refusal figure is reported.** Ungraded context only, not a refusal figure: 627 of 2,001 trades have no websocket-archive bar anywhere in their window, and the archive's lag p99 is 456 s. The replay reads Kraken REST, not this archive, so these say how thin the archive is, not what the replay saw.
+
+**The replay never extends past the realized exit.** Of the non-A rows since 2026-11-01, 0 of 109,604 (xStock) and 0 of 22,011 (crypto) have `virtual_exit_time` more than one minute after A's; 15,880 and 3,863 inherit the realized exit. Because the replay runs at the close, no later bar exists, so B73.2's extended-window intent (letting a variant see a target after a break-even close) cannot happen today. Recorded for §4; not a change this batch makes.
+
+**Q-M, xStock.** 86,717 fired rows; 1,284 have no bar at the exit minute; 85,433 scored (77,772 with both neighbours). s in trigger-ATR units: p50 0.000, p99 3.50, p99.9 15.7, **max 112.1** (`vts_EWZ_USD_1797632715343` K/F). Distinct trades above s 10: 53 of 8,338; above 30: 8. Largest wick as a percent of price: max 7.24 % (`vts_HPE_USD_1795470047782`), p99.9 1.3-1.4 %.
+**Q-M, crypto (proxy).** 18,148 fired rows; 5,851 have no archive bar at the exit minute; 12,297 scored. s: p99 7.06, p99.9 78.5, **max 227.8** (`vts_PHA_USD_1794884477001`, no neighbour within 10 min). Above s 10: 27 of 1,213 trades; above 30: 9. Percent of price: max 43.0 % (`vts_EVAA_USD_1796261419372`), p99.9 21.2 %; 35 rows above 10 %.
+- The six largest rows were read bar by bar (±3 min). EWZ 22:03Z low 28.00 against neighbours 29.13-29.30; MSFT 02:00Z low 450.00 against 454.8-455.3; QNT 15:15Z low 110.01 against 116.4-118.1; PEARL 17:25Z high 1.4968 against 1.451-1.457 — single-minute wicks that disagree with both neighbours. SOFI's s of 100 is a denominator effect (trigger ATR 0.0002), not a wick. **The archive half of the §3 bad-print test cannot be run for xStock (the table is its own archive), so no row is removed under the rule.**
+- **M = ceil(1.5 × max) is far above 30 in both classes (169 and 342 before any removal), so under §7a no M is chosen: the figures go to Langston to rule.**
+- Context for that ruling, by design and not a defect: the trigger ATR is the 1-minute bar-derived ATR (B73.2, `exit-strategy-replay-service.ts:360-371`, Langston `#866` Q1, introduced `a98ce7ff4`). On fired rows it is a median 0.19 (xStock) and 0.27 (crypto) of the live ATR stored beside it; 59,158 of 86,717 xStock rows and 8,907 of 18,148 crypto rows are below a quarter of it. A multiple of that unit is therefore large by construction.
+
+**O-4, the error-log pass (31 files, 2026-11-27 → 2026-12-26, one at a time, nice/ionice, counts only).** Every `[B73][exit-replay]` and `[B73-REPLAY]` line, by kind: **`no OHLC bars` 22** (across 13 daily files); `config load failed` 0; `persist failed` 0; `failed:` 0; `import failed` 0; `calibration_state lookup failed` 0; xStock bar-read error 0; other 0. Positive control: the `no OHLC bars` kind is present, so the pass can see this tag. Limit: `console.log` lines (the skips and the per-trade summary) go to out.log, which this pass does not read, so they are not counted here.
+
 ## 8. Tests (PROOF lines from the scope, made concrete)
 
 - Writer (`server/tests/unit/b73-exit-strategy-replay.test.ts` is the existing home, 17 cases): one case per mechanism — P2 fed the BTC/FIDD shape (spike 103 ATRs → marked, exit = trailLevel unchanged) and an H-5 gradual-run control (not marked); P3 an overflow variant and an overflow baseline (12 rows land, reasons set); P3 a zero exit (refused); P4 a window ending before the realized exit (11 refused, A kept) and an interior gap with a complete end (not refused). Each mutation-proved by deleting the guard line.
