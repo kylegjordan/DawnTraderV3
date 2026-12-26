@@ -238,7 +238,9 @@ def _readable_state(archive_root, rdir, sid, unit, redact, digest=None):
     existed: recorded once, never reported as damage; the second says only that the copy differs from tonight's render).
     LIMIT, FAIL-STOP (Langston Part 1 piece B): a rewrite that also fails raises out of capture(), so the run reports
     capture `failed` and the night's REMAINING units are abandoned - the glob is sorted, so one bad .md path stops the
-    appends for every session after it until a human clears it. Loud and alerted, never silently partial.
+    appends for every session after it until a human clears it. Loud and alerted, never silently partial: the run's
+    own last line, RUNS.log, the trigger's exit 10 and its state alert key (dt_archive_trigger capture_plan's
+    degraded arm; test_dt_archive_trigger section 10d asserts the add).
     C-4 FALLBACK: missing and damaged are found at sha cost on every run; the render runs only when the manifest's
     digest is not tonight's (or there is no digest to compare, `digest` None, which keeps r2's every-night render)."""
     try:

@@ -291,8 +291,9 @@ def capture_plan(cap, root, stamp):
     items = cap.get("items") if st == "ok" else None
     # Part 3 (Langston, test leg 2): the clean-set and population inputs cross the conversation-index ->
     # transcript-archive boundary too, so they are type-checked with the items, never read bare: a renamed or retyped
-    # field (a string `recaptured` would set-ify into characters) is a LOUD unreadable record, never a quiet resolve
-    if not (isinstance(items, dict) and all(isinstance(items.get(n), list) for n, _ in CAPTURE_KEYS)
+    # field (a string `recaptured` would set-ify into characters) is a LOUD unreadable record, never a quiet resolve.
+    # The items lists too (CN-2): their elements reach ", ".join in _item_alert, where a non-string would raise
+    if not (isinstance(items, dict) and all(_id_list(items.get(n)) for n, _ in CAPTURE_KEYS)
             and all(_id_list(cap.get(f)) for f in ("checked", "recaptured", "read"))
             and all(_count(cap.get(f)) for f in ("files", "units"))):
         return degraded("codex capture record unreadable (status %r)" % (st,))

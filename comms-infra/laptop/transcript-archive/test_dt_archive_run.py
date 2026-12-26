@@ -398,12 +398,20 @@ if os.path.exists(lockp):
 ok("Part 1 (c): restamped is on the OK line, five counts",
    ar.capture_clause({"status": "ok", "files": 1, "units": 1, "refused": [], "headerless": [], "unmapped": [],
                       "repaired": [], "restamped": 2}).endswith(", repaired 0, restamped 2"))
-try:                                   # Langston piece B: an older capture record that lacks a key
-    skew = ar.capture_clause({"status": "ok", "files": 1, "units": 1, "refused": [], "headerless": [], "unmapped": []})
-except Exception as e:  # noqa: BLE001 - the failure this guards IS a raise; name it rather than crash the suite
-    skew = "%s: %s" % (type(e).__name__, e)
-ok("Part 3: a version-skewed record missing repaired/restamped prints them as 0, never a KeyError",
-   skew.endswith(", repaired 0, restamped 0"), skew)
+FULL = {"status": "ok", "files": 1, "units": 1, "refused": [], "headerless": [], "unmapped": [], "repaired": [],
+        "restamped": 0}
+for drop, want in ((("repaired", "restamped"), "; codex capture: record incomplete (missing repaired, restamped)"),
+                   (("files",), "; codex capture: record incomplete (missing files)"),
+                   (("refused", "units"), "; codex capture: record incomplete (missing units, refused)")):
+    try:                               # Langston CN-1: an older capture record that lacks a key
+        skew = ar.capture_clause({k: v for k, v in FULL.items() if k not in drop})
+    except Exception as e:  # noqa: BLE001 - the failure this guards IS a raise; name it rather than crash the suite
+        skew = "%s: %s" % (type(e).__name__, e)
+    ok("Part 3 CN-1: a record missing %s says record incomplete and names them, no zero, no KeyError" % "/".join(drop),
+       skew == want, skew)
+ok("Part 3 CN-1 positive control: the full record prints its five counts",
+   ar.capture_clause(FULL) == "; codex capture: 1 units seen in 1 files, refused 0, headerless 0, unmapped 0, "
+   "repaired 0, restamped 0", ar.capture_clause(FULL))
 shutil.rmtree(base)
 
 # C-38 condition (b): dt_runlock is a LEAF. Its own import set, read from its AST, holds no first-party module (any

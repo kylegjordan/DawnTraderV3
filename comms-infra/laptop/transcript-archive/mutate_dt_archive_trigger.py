@@ -139,6 +139,10 @@ MUTATIONS = [
         '    return isinstance(v, int) and not isinstance(v, bool) and v >= 0', '    return isinstance(v, int) and v >= 0')),
     ("Part 3: a negative count accepted", replace(
         '    return isinstance(v, int) and not isinstance(v, bool) and v >= 0', '    return isinstance(v, int) and not isinstance(v, bool)')),
+    # Part 3 CN-2 (Langston 1586511269794414807): the items elements reach ", ".join, so they are strings too
+    ("CN-2: the items lists checked as lists only", replace(
+        'all(_id_list(items.get(n)) for n, _ in CAPTURE_KEYS)',
+        'all(isinstance(items.get(n), list) for n, _ in CAPTURE_KEYS)')),
 ]
 
 

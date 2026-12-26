@@ -21,10 +21,10 @@ hook, the restart handoff). It owns the key handoff P3(c) promised and the stale
    still printed as ARCHIVE RUN FAILED. OPERATOR, for `run lock lost mid-run`: this run's raw appends and Codex capture
    already landed and the index was NOT rebuilt; another run may have written the same archive at the same time. Do
    not delete `.state`, the archive or any lock. Read RUNS.log for the run that overlapped, confirm no run is alive,
-   run `dt_offset_census.py --root <root>` (read-only; a non-boundary offset is positive proof of damage, a clean one
-   proves nothing - #453) and take the result to review before the next run; no repair tool exists, because it has not
-   happened - build it under review the first time it does · 11 (main only) the run lock `.run.lock` is held by
-   another process (plan C-3):
+   run `python3 -I dt_offset_census.py --root <root>` (read-only; a non-boundary offset is positive proof of damage,
+   a clean one proves nothing - #453) and take the result to review before the next run; no repair tool exists,
+   because it has not happened - build it under review the first time it does · 11 (main only) the run lock
+   `.run.lock` is held by another process (plan C-3):
    `ARCHIVE RUN FAILED — REFUSED: run lock held at <path> (<its first line>)`, in every mode, --dry-run included.
    The last line printed is always one of: `ARCHIVE RUN OK`, `ARCHIVE RUN FAILED — <why>`.
 5. OPERATOR NOTE (Langston P5 r2 obs 2): if the projects folder MOVES or is re-junctioned, every raw file's identity
@@ -180,12 +180,17 @@ def codex_capture(root, red, dry, codex_root):
     return rec
 
 
+CLAUSE_KEYS = ("files", "units", "refused", "headerless", "unmapped", "repaired", "restamped")
+
+
 def capture_clause(cap):
     """The capture record on the run's own last line (r11 BLOCKER-13, r12 BLOCKER-14, r13 C-32, r15 C-40(b)(1)), so
     the PreCompact and direct paths, which raise no alert, still say what capture did. `None` (the run failed before
     capture was reached, C-29) adds nothing. All five counts always print, even at zero; `refused` comes first.
     `restamped` (C-42) is not a problem state, but a night with N restamps is the one receipt that a redactor change
-    reached the stored copies, and nothing else carries it (Part 1 (c))."""
+    reached the stored copies, and nothing else carries it (Part 1 (c)). A record missing any of the seven keys (a
+    version-skewed older ci_codex_capture.py in the other C-11 dir) says `record incomplete` and names them, never a
+    zero it did not read and never a KeyError (Langston Part 3 CN-1)."""
     if cap is None:
         return ""
     st = cap.get("status")
@@ -195,12 +200,13 @@ def capture_clause(cap):
         return "; codex capture: %s: %s" % (st, cap.get("detail", ""))
     if st != "ok":
         return "; codex capture: unknown status %r" % (st,)
+    missing = [k for k in CLAUSE_KEYS if k not in cap]
+    if missing:
+        return "; codex capture: record incomplete (missing %s)" % ", ".join(missing)
     head = "0 files read" if cap["files"] == 0 else "%d units seen in %d files" % (cap["units"], cap["files"])
-    # .get on every count (Langston piece B): a version-skewed older ci_codex_capture.py in the other C-11 dir that
-    # lacks a key prints 0 for it rather than KeyError-ing an otherwise OK night out of its clause
     return "; codex capture: %s, refused %d, headerless %d, unmapped %d, repaired %d, restamped %d" % (
-        head, len(cap.get("refused", ())), len(cap.get("headerless", ())), len(cap.get("unmapped", ())),
-        len(cap.get("repaired", ())), cap.get("restamped", 0))
+        head, len(cap["refused"]), len(cap["headerless"]), len(cap["unmapped"]),
+        len(cap["repaired"]), cap["restamped"])
 
 
 def run(projects, root, shared, dry=False, now=None, machines=None, runner=run_machine, codex_root=None):
@@ -209,8 +215,7 @@ def run(projects, root, shared, dry=False, now=None, machines=None, runner=run_m
     holds the run lock (deleted, emptied, or re-taken by another run since run() passed the door), the run's mutual
     exclusion broke mid-run, so it exits 8 without rebuilding the index, the capture clause still on its line. A
     damage-limiter, not exclusion restored: capture's writes have already landed (Langston piece A). Never raises for
-    an expected
-    failure. `codex_root` defaults to ~/.codex/sessions (C-42). The caller MUST hold the run lock
+    an expected failure. `codex_root` defaults to ~/.codex/sessions (C-42). The caller MUST hold the run lock
     (C-40(a), ruling 1585625920075726902): every production path does (the trigger, and main), and a caller that does
     not is a bug, so it raises and main reports it as exit 8 rather than letting an unlocked run write."""
     if not rl.holds_run_lock(root):

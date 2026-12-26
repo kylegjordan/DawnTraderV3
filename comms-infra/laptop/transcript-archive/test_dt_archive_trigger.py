@@ -617,6 +617,17 @@ night(st, root, NOW + DAY, runner=caprun(rec(checked=("s9",))))
 ok("Part 3 positive control: the same night with every field well-formed resolves the refused key",
    open_rows(st, RK) == [], st.rows)
 shutil.rmtree(base)
+# Part 3 CN-2: an items list holding a non-string is the same LOUD unreadable record; unchecked, it raised out of
+# capture_plan at the ", ".join in _item_alert and the nightly path never printed its last line
+base, root, st = cap_root()
+bad = rec(refused=("s9",))
+bad["items"]["refused"] = [7]
+c = len(st.calls)
+r = night(st, root, NOW, runner=caprun(bad))
+ok("Part 3 CN-2: an items element that is not a string is a LOUD unreadable record, nothing raised",
+   r[0] == 10 and "codex capture record unreadable" in (r[2] or "") and touched(st, c, tr.STATE_KEY) == ["add"]
+   and all(touched(st, c, k) == [] for k in ITEM_KEYS), (r, st.calls[c:]))
+shutil.rmtree(base)
 
 base, root, st = cap_root()
 c = len(st.calls)
