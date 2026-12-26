@@ -491,19 +491,33 @@ def sigma_d(study, seed=SEED):
     val_days = set(study.splits['validation'])
     out['placebo'] = {}
     for name in INPUTS:
-        valid = [x for x in (study.feat(name, t)[0] for t in hs_all) if x is not None]
-        if len(valid) < 3:
+        bnd, nb = study.bounds(name)    # exactly the cutpoints the train phase freezes and the decision uses
+        if nb < 3:
             out['placebo'][name] = {'error': 'too few train hours'}; continue
-        bnd = [quantile(valid, 1 / 3), quantile(valid, 2 / 3)]    # frozen train bounds, as the decision uses
         tert_of = lambda t, name=name: tertile(study.feat(name, t)[0], bnd)
         # CHOICE (Langston item 5): one seed for all three inputs = common random numbers, so the three MDGs are
         # comparable; the cost is that they share one offset set and fail together on an unlucky one.
         full = placebo(hs_all, tert_of, seed + 17)
         if full is None:
             out['placebo'][name] = {'error': 'too few train hours'}; continue
-        se_scaled = full['sd'] * math.sqrt(len(m) / n_test) if n_test else None
+        # one population on both sides: declared train days over declared test days (Langston r3 note)
+        se_scaled = full['sd'] * math.sqrt(len(train_days) / n_test) if n_test else None
         sub = [placebo([t for t in hs_all if hours[t][2] in win], tert_of, seed + 17) for win in windows]
         sub_sd = [x['sd'] for x in sub if x]
+        # Langston B-1: the decision is taken on block_boot's percentile interval, not on the placebo SE. Price the
+        # decision's OWN instrument: the half-width of the 98.3% day-block bootstrap interval of the spread, at both
+        # decision block lengths, on the same test-length train sub-windows, divided by Z_DECISION. Widths only; the
+        # estimates are not emitted (the train phase is where train spreads are first scored).
+        tab_tr, _ = study.table(name, bnd, 24, 'train')
+        di = []
+        for win in windows:
+            subtab = {d: v for d, v in tab_tr.items() if d in win}
+            for blk in (1, 2):
+                bb = block_boot(subtab, DECISION_LEVEL, blk, seed + 29, 0) if subtab else None
+                if bb and bb['lo'] is not None and bb['hi'] is not None:
+                    di.append({'window_index': windows.index(win), 'block_days': blk, 'n_days': bb['n_days'],
+                               'se_pp': (bb['hi'] - bb['lo']) / (2 * Z_DECISION)})
+        di_se = [x['se_pp'] for x in di]
         # (c), no outcome look: the frozen bounds applied to the VALIDATION window's input values, coin-hour weighted
         cnt = [0, 0, 0]
         for r in study.rows[24]:
@@ -514,8 +528,9 @@ def sigma_d(study, seed=SEED):
         shares = [c_ / tot_v for c_ in cnt] if tot_v else None
         small = min(shares[0], shares[2]) if shares else None
         cell_factor = math.sqrt((1 / 3) / small) if small and small < 1 / 3 else 1.0
-        cands = [x for x in [se_scaled] + sub_sd if x is not None]
+        cands = [x for x in [se_scaled] + sub_sd + di_se if x is not None]
         se_used = max(cands) * cell_factor if cands else None
+        unavailable = [k for k, v in (('placebo_sub_windows', sub_sd), ('decision_interval_sub_windows', di_se)) if not v]
         mdg0 = (Z_DECISION + Z_POWER) * se_used if se_used else None
         out['placebo'][name] = {
             'shifts': full['n'], 'se_train_pp': full['sd'],
@@ -524,16 +539,27 @@ def sigma_d(study, seed=SEED):
             'se_test_measured_pp': {'windows_days': w, 'window_starts': starts, 'sd_pp': sub_sd,
                                     'spread_pp': (max(sub_sd) - min(sub_sd)) if len(sub_sd) > 1 else None,
                                     'note': 'three test-length sub-windows of train, overlapping; spread shows how much SE at test size varies'},
+            'se_from_decision_interval_pp': {'per_window_block': di, 'max_pp': max(di_se) if di_se else None,
+                                             'note': '(hi-lo)/(2 x Z_DECISION) of the decision\'s own 98.3% day-block '
+                                                     'bootstrap on test-length train sub-windows, blocks 1 and 2'},
+            'measurements_unavailable': unavailable,
             'validation_cell_shares': shares, 'cell_factor': cell_factor,
             'se_test_used_pp': se_used,
             'min_detectable_gap_vs_zero_pp': mdg0,
             'min_retainable_gap_pp': HURDLE_PP + mdg0 if mdg0 is not None else None,
-            'label': ('se_test_used = the largest of the sqrt-scaled and the three measured test-size SEs, times the cell '
-                      'factor from the validation shares. min_retainable_gap = HURDLE_PP + (z two-sided 98.3% + z 80% power) '
-                      'x se_test_used: the true gap at which the retain rule (lo > HURDLE_PP) has about 80% power. '
-                      'LOWER BOUND: the circular wrap (one artificial seam per shift) and test-day dependence beyond the '
-                      'sub-window measurement both make the null narrower; a placebo mean far from zero against '
-                      'se_train flags residual alignment at short shifts, which would make it wider.')}
+            'label': ('se_test_used = the largest of: the sqrt-scaled placebo SE, the three placebo SEs measured on '
+                      'test-length train sub-windows, and the six decision-interval SEs (the bootstrap the decision uses, '
+                      'same windows, blocks 1 and 2); times the cell factor from the validation shares on the frozen train '
+                      'bounds. Any measurement in measurements_unavailable (a test split of 14 days or less leaves the '
+                      'placebo sub-windows empty) is NOT in that max. min_retainable_gap = HURDLE_PP + (z two-sided 98.3% '
+                      '+ z 80% power) x se_test_used: the true spread at which the SPREAD LEG of the retain rule '
+                      '(lo > HURDLE_PP at block 1 AND block 2) has about 80% power. It does NOT price the other three '
+                      'conjuncts of retain (decide): sign agreement with validation, block 2 failing on its own, and the '
+                      'worse absolute leg lo > 0, which depends on fees and drift, not on the gap - no gap value buys '
+                      'retain power when fees block the absolute leg. LOWER BOUND: the circular wrap (one artificial seam '
+                      'per shift) and test-day dependence beyond the sub-window measurement make the null narrower; a '
+                      'placebo mean far from zero against se_train flags residual alignment at short shifts, which would '
+                      'make it wider.')}
     return out
 
 # ───────────────────────────── run index (inspection discipline) ─────────────────────────────
@@ -628,8 +654,21 @@ def main(argv=None):
         # B5: a control that misbehaves voids the result — the positive, or ANY input's own negative (run per input)
         void = not controls['positive']['detected'] or any(v['detected'] for v in controls['negative'].values())
         decisions = [] if void else [st.decide(k, b[k]) for k in INPUTS]
+        sig = next((e for e in ix['entries'] if e['phase'] == 'sigma'), {})
+        def di_se(res): return (res['hi'] - res['lo']) / (2 * Z_DECISION) if res and res.get('lo') is not None else None
+        di_check = {}
+        for k in INPUTS:
+            used = (sig.get('placebo', {}).get(k) or {}).get('se_test_used_pp')
+            obs = {f"decision_block{L['result']['block_days']}": di_se(L['result']) for d in decisions if d['input'] == k
+                   for L in d.get('looks', [])[:2] if L.get('result')}
+            obs['negative_control'] = di_se(controls['negative'].get(k, {}).get('result'))
+            di_check[k] = {'se_test_used_pp': used, 'observed_se_pp': obs,
+                           'ratio_to_used': {n: (v / used if v is not None and used else None) for n, v in obs.items()}}
+        di_check['label'] = ('POST HOC, after the decision: the realized decision-interval SE against the SE the minimum '
+                             'gap was priced on; a ratio above 1 means the published gap understated the real minimum.')
         index_append(a.index, ix, {'phase': 'test', 'pin': pin, 'force_reason': a.force_reason, 'controls': controls, 'void': void,
-                     'decisions': decisions, 'refits': [st.refit(b, k) for k in INPUTS], 'family': st.family(b),
+                     'decisions': decisions, 'decision_interval_check': di_check,
+                     'refits': [st.refit(b, k) for k in INPUTS], 'family': st.family(b),
                      'baselines': st.baselines('test')})
     print(json.dumps(ix['entries'][-1], default=str)[:2000])
 
@@ -783,6 +822,11 @@ def selftest():
         out = {d['input']: d['outcome'] for d in test['decisions']}
         check('planted effect (btc_dominance_pct) is retained', out.get('btc_dominance_pct') == 'retain', json.dumps(out))
         check('noise inputs are not retained', all(out.get(k) != 'retain' for k in ('mcap_momentum', 'funding_rate')), json.dumps(out))
+        dic = test.get('decision_interval_check', {})
+        check('test records the realized decision-interval SE against the pre-registered one (post hoc, labelled)',
+              all(set(dic.get(k, {}).get('observed_se_pp', {})) == {'decision_block1', 'decision_block2', 'negative_control'}
+                  and all(v is not None for v in dic[k]['ratio_to_used'].values()) for k in INPUTS) and 'POST HOC' in dic.get('label', ''),
+              json.dumps({k: {n: round(v, 2) for n, v in dic[k]['ratio_to_used'].items()} for k in INPUTS if k in dic}))
         fam = test['family']
         check('family has 144 looks, three decide', len(fam) == 144 and
               sum(1 for L in fam if L['label'] == 'DECISION') == 3,
@@ -798,8 +842,13 @@ def selftest():
               all(abs(pl[k]['min_retainable_gap_pp'] - HURDLE_PP - pl[k]['min_detectable_gap_vs_zero_pp']) < 1e-9
                   and len(pl[k]['se_test_measured_pp']['sd_pp']) == 3
                   and pl[k]['se_test_used_pp'] >= max([pl[k]['se_test_scaled_sqrt_pp']] + pl[k]['se_test_measured_pp']['sd_pp']) - 1e-12
-                  and pl[k]['placebo_mean_pp'] is not None and pl[k]['validation_cell_shares'] for k in INPUTS),
+                  and pl[k]['placebo_mean_pp'] is not None and pl[k]['validation_cell_shares']
+                  and len(pl[k]['se_from_decision_interval_pp']['per_window_block']) == 6
+                  and pl[k]['se_test_used_pp'] >= pl[k]['se_from_decision_interval_pp']['max_pp'] * pl[k]['cell_factor'] - 1e-12
+                  and pl[k]['measurements_unavailable'] == [] and 'SPREAD LEG' in pl[k]['label'] for k in INPUTS),
               json.dumps({k: {'scaled': round(pl[k]['se_test_scaled_sqrt_pp'], 3),
+                              'decision_interval_max': round(pl[k]['se_from_decision_interval_pp']['max_pp'], 3),
+                              'cell_factor': round(pl[k]['cell_factor'], 4),
                               'measured': [round(x, 3) for x in pl[k]['se_test_measured_pp']['sd_pp']],
                               'shares': [round(x, 3) for x in pl[k]['validation_cell_shares']],
                               'mean_over_se': round(pl[k]['placebo_mean_over_se'], 2)} for k in INPUTS}))
