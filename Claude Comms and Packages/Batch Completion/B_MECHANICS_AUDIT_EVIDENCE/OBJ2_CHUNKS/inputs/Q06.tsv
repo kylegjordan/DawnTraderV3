@@ -1,0 +1,15 @@
+id	accessor	file	line	function	stratum
+A092	getCachedNumbersForModule	server/routes.ts	3534	<anon>@3506	N
+A093	getCachedNumberRequired	server/services/active-execution-engine.ts	1320	MONITOR_INTERVAL_MS@1319	R
+A094	getCachedNumberRequired	server/services/active-execution-engine.ts	1487	_recordPriceSkip@1450	R
+A095	getCachedNumberRequired	server/services/active-execution-engine.ts	1813	CONTINUOUS_PROMOTION_INTERVAL_MS@1812	R
+A096	getCachedNumberRequired	server/services/active-execution-engine.ts	2739	_processPendingMaker@2652	R
+A097	getCachedNumberRequired	server/services/active-execution-engine.ts	4656	checkOpenPositions@3317	R
+A098	getCachedConstant	server/services/active-execution-engine.ts	4960	isMaxHoldEnabled@4957	N
+A099	getCachedNumberRequired	server/services/active-execution-engine.ts	8248	executeSimulatedTrade@7618	R
+A100	getCachedNumberRequired	server/services/active-execution-engine.ts	8249	executeSimulatedTrade@7618	R
+A101	getCachedNumberRequired	server/services/active-position-sizing.ts	93	getMaxPositionBufferFactor@92	R
+A102	getCachedNumberRequired	server/services/amr-equity-feed.ts	243	pollFredCrossCheck@228	R
+A103	getCachedNumberRequired	server/services/amr-equity-feed.ts	277	startAmrEquityFeed@274	R
+A104	getCachedNumberRequired	server/services/amr-equity-feed.ts	280	startAmrEquityFeed@274	R
+A105	getCachedNumberRequired	server/services/amr-equity-feed.ts	294	getLatestEquitySnapshot@293	R
