@@ -208,6 +208,8 @@ for (const s of ['G', 'H']) {
       continue;
     }
     const v = verdictOf(u);
+    // r2.1 (Langston 1586330594596618291 note 2): NOT-SEEDABLE is a reachability fact, not a failed direction verdict.
+    if (v === 'NOT-SEEDABLE') { c.refused++; console.log(`REFUSED ${label(u)} invertHead guard 3: NOT-SEEDABLE, a reachability fact and not a failed verdict (direction on the original is IMPLIES; the fork never evaluates the head, so an inverted head could not change the outcome; reason in P4_DIRECTION_SEED_ORIGINALS.tsv)`); continue; }
     if (v !== 'IMPLIES') { c.refused++; console.log(`REFUSED ${label(u)} invertHead guard 3: hand verdict on the original is ${v ?? 'not recorded'}, not IMPLIES`); continue; }
     const segs = segments(u.rep, m.f);
     if (!covers(segs, m.f.headLine)) throw new Error(`F-6 assertion: mutated head line ${m.f.headLine} outside the excerpt of ${label(u)}`);
