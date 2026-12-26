@@ -199,3 +199,13 @@ Every r13 result above is unchanged: rerun with r14, all five verdict rows, 462 
 - **Load-bearing:** a throw inside the gate now exits 2, a refusal. Before, it exited 1, which does not block, so the gate could fail open.
 - **Proof:** self-test cases j, j2 (wrapper) and k to k4 (gate). With the gate's tree kill removed, k fails. The first version of k passed that mutant, because a plain node child dies with its parent on Windows; the stand-in now runs through a shell, as `npx` does. Off Windows the survivor checks print SKIP (run on Linux, exit 0).
 - **Measured week:** the time-outs before this fix stay in the Claude interval as an environment fault (`stage=guard`, "did not finish").
+
+## Comms run-on read (2026-12-26, for Langston)
+
+Instrument: the registered blobs, `chains.py` `adca5a1ee` (commit `1f55c1a8e`) and `clsdef.py` `1a23d75d2`, unchanged since before the run-on. Start 2026-12-22T23:03:00Z, Claude crew, baseline 2026-12-01T09:00Z to 2026-12-07T10:40Z. No commit touched the wrappers, the classifier or the ledger format after 2026-12-23T12:42Z, so the fence held.
+
+- **Comms, at its registered end (the first reading with 924 attempts):** 924 completed attempts, 3 mistakes, expected 10.0, line 16.3: **under, no pause.** The minimum was reached between 2026-12-24T15:10Z (922) and 15:18Z (924), read by re-running the same command at stepped ends. The r12 count reads 922 at 15:18Z and 925 at 15:26Z; the verdict is the same at both.
+- **Run-on span to the bound (13:30:50Z Dec 26), reported separately:** 1,141 attempts, 7 mistakes, expected 12.4, line 19.4: under. The crew was stopped from 21:18Z Dec 24 to 09:13Z Dec 26, after the minimum was reached, so the stop did not affect the registered reading.
+- **Effect size:** the pass is on mistakes only. Commands per attempt 3.23 before and 3.23 after; turns per attempt 2.99 before and 2.87 after (3.21 and 2.84 at the bound). The comms wrapper did not reduce the work per message.
+- **Not re-judged:** save stays paused on its registered reading (1585662214826889267) and CI stays closed ungraded at 2026-12-24T13:55:26Z. The later figures the same run prints for them (save 77 of 1,021, line 68.7; CI 183, below 204) are shown for completeness only.
+- **Attempts still running in the comms chain at the bound:** 0 waits, 0 checks.
