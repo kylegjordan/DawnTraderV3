@@ -17,6 +17,7 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
 
+- **2026-12-26 09:14Z:** crew and Langston RESTARTED on Kyle's yes (KD-272), usage 0%, line 85%. Open to Kyle: release date (Dec 27 09:00Z proposed), outside data design, Token Watch terms, freeze repair with the database-wait question.
 - **2026-12-25 15:03Z:** crew still stopped, no answer from Kyle; allowance reset to 0%. The Dec 25 release slot lapsed; a new date needs his yes and must land before Dec 29 14:28Z or Gate D's sessions move. Holiday check clean, hold working.
 - **2026-12-24 21:27Z: USAGE STOP at 85%.** Whole crew and Langston off, nothing mid-deploy; resume only on Kyle's yes, after 23:00Z; the Dec 25 09:00Z release needs it by 08:00Z. Record: handovers/2026-12-24_usage-stop.md. Freeze paper final at 408ff245f, goes to Kyle in the morning with the database-wait question.
 - **2026-12-24 20:17Z:** weekly use 84%, stop line 85%, reset 23:00Z. Kyle asked whether the crew may restart by itself at the reset (1585753545427128462); crew told to start nothing large until then (1585753630848458924). Freeze paper r9 608f1a895 waits for Langston's yes, then goes to Kyle in the morning. Release rule for database trouble settled in r27 (06029b6eb); one point with Langston. Token Watch fix design APPROVED, five small items before install. 124c Step 5 confirmed, waits for Kyle. NEW's pilot still held. Three answers open with Kyle: restart, 124c design, Token Watch terms.
