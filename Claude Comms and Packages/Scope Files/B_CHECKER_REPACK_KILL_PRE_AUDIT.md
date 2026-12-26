@@ -1,7 +1,8 @@
 # B-CHECKER-REPACK-KILL — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 change-class: non_architecture (as declared in the scope, `45abe5861`)
-Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r7 (12-26) — Langston's r6 CHANGES-NEEDED folded: P7's acknowledged-row sentence withdrawn (wrong on both legs); P4 gains
+Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r8 (12-26) — Langston's r7 CHANGES-NEEDED folded: the summary exclusion re-sourced to the HEALTHY period (Dec 2–15 journal);
+P4b states checker rows become resolve-only; his `7051cf96` disposition recorded; A7's forward sentence cut; sequencing → PM. r7: Langston's r6 CHANGES-NEEDED folded: P7's acknowledged-row sentence withdrawn (wrong on both legs); P4 gains
 a coverage gap and P4b (the 24 open checker conditions carry no column key); A2/A7 bodies corrected; P6(b)'s bar sources the summary exclusion.
 r6: his three r5 items folded (P7 carries the acknowledged-row mutes; A7's release-hour projection refuted; P6(b)'s pass bar named before the arm). r5: Langston's rulings on r4 folded: P4 FOLDS here with four conditions; P6 takes option (b) with five;
 P1 and P5 amended. The DEPLOY_WINDOWS row is still owed (below), so the PROCEED cannot land until it does (his agreement, not a send-back).** `#1278`'s HOME now points at this row (item 3).
@@ -137,9 +138,8 @@ recursive pass found it.
   once over the line **every** tick starts one until one finishes. **r7: the onset date is NOT derived** — the earlier "~34 h later" came
   from projecting a busy-day count as a clock rate, which is as unsupported backward as it was forward (§0). Which line it crossed, and
   when, is not in any log I can read. Not load-bearing on P1/P2, which act on the mechanism, not the date.
-- **The same arithmetic is why the release window is at risk:** from 1 pack at 23:39Z Dec 23, 50 packs falls around 09:40Z Dec 25
-  — inside the 09:00–10:00Z release hour. That is what the pause plan (`e0b551d86`) covers. **r6: REFUTED (see §0) — the rate is a push
-  rate; Christmas had no pushes, so no clock projection of the pack count holds. The pause plan stays as cover for any release hour.**
+- **Why a release window needs cover:** once the clone is over its line, any tick can start a cleanup, and no clock projection says when
+  the line is crossed (packs follow pushes; §0). The pause plan (`e0b551d86`) covers whichever release hour that lands in.
 
 ### A8. System Impact Map and System Manual — read at `origin/migration/aws-supabase`
 - The System Impact Map covers the checker as an alert writer (B-GOV, ~:1111), its state contract with the heartbeat (`#637`,
@@ -233,7 +233,7 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   returns the old row and the escalation is lost while `state.fetchFailSev` says warning (the sink at `:640-647` only warns). **Needs an
   exercised fence**, not inspection. **(3)** ~~the three acknowledged rows become mutes that survive a state-file loss~~ — **WITHDRAWN r7 (Langston, re-derived at
   `312f884d6`):** the guard compares the column only (`system-alerts.ts:531-533`) and all 24 open checker rows have it null, so it cannot
-  see them; `liveAlertIds` (`:656-668`) reconciles by alert id and never adopts a missing live alert (A4). After P4 a state-file loss
+  see them; `liveAlertIds` (**`scripts/governance-checker/poller.mjs:656-670`**, a different file from the guard; its comment at `:650-653`) reconciles by alert id and never adopts a missing live alert (A4). After P4 a state-file loss
   re-adds and mints a NEW column-keyed row beside an acknowledged one — the ack stops muting. See P4's coverage gap and P4b. **(4)** Queue-side idempotency **instead of** copying `:998`'s mid-tick save to the eight: the queue
   fix also adopts an already-orphaned row **that carries a column key**, which a mid-tick save cannot (r7: narrowed — today no open checker
   row does).
@@ -244,7 +244,15 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   its metadata, run once at install, re-running P4(1)'s collision check first (0 shared keys required). **The 3 ACKNOWLEDGED rows are excluded**
   and go to their batch owners for disposition before install (`B-BOOK-TRUNCATE-HOTFIX` Langston; `B-TOKEN-ECONOMY` and `B-VTS-REPLAY-GAPS`
   per their owners at the ref) — an infra batch does not turn an ack into a durable mute. Any acked row still open at install stays
-  uncovered, stated, and a state-file loss mints a fresh active row beside it, which is visible. **UNAUDITED: the write path** — how the
+  uncovered, stated, and a state-file loss mints a fresh active row beside it, which is visible.
+  **r8 — owner disposition received:** `7051cf96-0bdf-4b12-89c0-f6ad00fd37f1` (`gov-staleopen:B-BOOK-TRUNCATE-HOTFIX`, Langston's, acked
+  2026-08-25) **stays acknowledged, stays excluded, declared uncovered** — the batch is genuinely open (`GOVERNANCE_EXCEPTIONS.md:147`, re-justified
+  `:148`); not resolved either, since that frees the key and the next tick re-mints while it is declared open. Other two owners still owed.
+  ⛔ **r8 — P4b INVERTS THE ACK HAZARD, IT DOES NOT REMOVE IT (Langston r7 item 2):** after the backfill the 21 active rows carry a column key and
+  the guard matches any non-resolved state (`system-alerts.ts:531-533` → `:534-537` returns the existing row), so **an ack on any of them becomes
+  a durable mute** — and a `gov-staleopen` body invites one ("Confirm it is still legitimately open or close it"). Today they are ack-safe only
+  because the guard is blind to them. ⇒ **After install, checker governance rows are RESOLVE-ONLY.** Stated here, in P7's SIM entry, and in the
+  completion report. **UNAUDITED: the write path** — how the
   store takes a column update on an existing row (an append merged by id, or a CLI) is read before Step 3 as A11; if no reviewed write
   path exists, P4b falls back to the stated alternative: the 24 live conditions are declared uncovered in P7 and the completion report.
   **A11 (read r7, at `1447827460936188075cae997b8ade3030b29300`):** the store is one JSONL file rewritten whole under its lock (`readAllAlerts` `server/services/system-alerts.ts:413`,
@@ -285,8 +293,13 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   be a ramp. `MemoryMax=1536M` is 1.63× the corrected 940 MiB peak and stands.
   **r6 — THE PASS BAR, NAMED BEFORE THE ARM RUNS (pre-registered):** from the 2,210 MiB available sample, ≥ 1 GiB worst case with a
   healthy follow-up needs a one-thread peak **≤ 674 MiB** (2,210 − 512 − 1,024), a 28% cut on 940. **r7: the summary's 384 MiB is
-  excluded by measurement, not by omission** — it runs at :12 against the gc's :40 and its last run was 12:12:00→12:12:00Z, sub-second
-  (Langston's read, 2026-12-26); counting it would make the denominator 290 MiB and fail (b) by construction. A peak above 674 MiB **fails (b) on its
+  excluded on the HEALTHY period's record, not today's** (r8: the 12:12 sub-second run Langston and I cited is a FAILING unit, exit 75 since
+  12-15, so it measured nothing). Source, staging journal as root, `token-watch-summary.service` 2026-12-02 → 12-15 14:30Z (read 13:24Z 12-26,
+  `/root/ic_1j2_sum*.txt`): **276 runs logged "skipped; the published summary is … old"** (the follow-up holds the lock and publishes), **9 exited
+  75**, and **2 built**: 12-04 10:12:00→10:12:11Z (9.886 s CPU) and an off-timer start 12-11 01:37:44Z (11.375 s CPU, exit 3) at the P10 install.
+  So a healthy summary unit either skips in about a second or builds in ~11 s, starting at :12 — it cannot overlap a :40 gc. Its memory peak is
+  **not logged** (no peak line in that journal); the exclusion rests on timing, not size. Counting it would make the denominator 290 MiB and fail
+  (b) by construction. **Rider on P6(4):** the KD-271 install changes this batch's neighbour, so timing is re-read after its first three runs. A peak above 674 MiB **fails (b) on its
   own test and the plan comes back** — it is not re-read as close enough. `MemAvailable` is read twice beside the app's resident size at
   the arm, since available memory is the denominator; if it has moved, the bar is re-derived from the new reading **before** the peak is
   looked at.
