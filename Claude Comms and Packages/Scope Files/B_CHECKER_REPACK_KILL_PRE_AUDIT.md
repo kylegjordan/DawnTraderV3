@@ -1,8 +1,8 @@
 # B-CHECKER-REPACK-KILL — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 change-class: non_architecture (as declared in the scope, `45abe5861`)
-Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r4 (12-26) — A10's live read done 10:31Z and folded (A10, P6); P4 and P6 need rulings; the DEPLOY_WINDOWS row
-is still owed (below), so the PROCEED cannot land until it does.** `#1278`'s HOME now points at this row (item 3).
+Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r5 (12-26) — Langston's rulings on r4 folded: P4 FOLDS here with four conditions; P6 takes option (b) with five;
+P1 and P5 amended. The DEPLOY_WINDOWS row is still owed (below), so the PROCEED cannot land until it does (his agreement, not a send-back).** `#1278`'s HOME now points at this row (item 3).
 
 **DEPLOY_WINDOWS row: OWED.** PM froze new `open` rows from 20:00Z Dec 24 until the release-done post (1585641629174202401).
 The Step-2 PROCEED is held until that row lands.
@@ -15,6 +15,8 @@ The Step-2 PROCEED is held until that row lands.
   environment instead, so all three commands inherit it.
 - **PREVIOUSLY STATED (r2, A4 and P4):** three alert sites can leave an untracked copy if a tick is killed. **NOW:** eight.
   **REASON:** a full census of the poller's adds at `9d4b1cc3a` (A4, r3).
+- **PREVIOUSLY STATED (r4, A10):** worst-case headroom 746 MiB. **NOW:** 758 MiB. **REASON:** r4 double-converted the gc peak;
+  arm D's 962,748 KB is 940.2 MiB (Langston). Still under the 1 GiB line; P6's ruling is unchanged.
 - **PREVIOUSLY STATED (scope §2, item 6, F5):** a second site with the defect, if found, folds into this batch. **NOW:** one was
   found, the weekly database-map job (A5). **REASON:** census.
 
@@ -191,7 +193,7 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   - **Timers near :40 (live list):** `sysstat-collect` :40 (every 10 min, tiny); `governance-checker` next 10:42:11Z (monotonic 30 min, so it drifts — the gc's `flock -n` makes a collision a skip, not a race); `token-watch-feed-watch` :44; `system-alerts-dispatcher` every 15 min (:44 now). Fixed-hour jobs as tabled above, plus `apt-daily-upgrade` (randomised, 06:41Z today) and `dt-db-map-weekly` Sunday 06:36Z.
   - Checker clone: 30 packs, 15 `tmp_` files (Kyle's, untouched), no git process running. Disk: 33,959,227,392 B available on `/` (56% used), above PM's 25 GB line.
   - **Reader hit 5 (a partial clone would let a lazy fetch become a fourth writer) — not found:** `git config --list --show-origin` in the clone, run as deploy, matched none of `promisor|partialclone|filter|gc.|maintenance`. The command's stderr went into the same output and holds no error, so the empty match is git answering, not git failing.
-- **Arithmetic with the measured app:** available 2,210 MiB − gc 0.93 GiB (≈952 MiB) = **1,258 MiB** with the follow-up dead as now; with a healthy follow-up at its 512 MiB cap = **746 MiB**. **The second figure is under the 1 GiB line P6 pre-registered** ("if the app's resident size leaves under 1 GiB of headroom at :40, the plan comes back before Step 3"). It does. See P6.
+- **Arithmetic with the measured app:** available 2,210 MiB − gc 940 MiB (arm D, 962,748 KB) = **1,270 MiB** with the follow-up dead as now; with a healthy follow-up at its 512 MiB cap = **758 MiB** (r5; r4 said 1,258 / 746 from a double conversion). **The second figure is under the 1 GiB line P6 pre-registered** ("if the app's resident size leaves under 1 GiB of headroom at :40, the plan comes back before Step 3"). It does. See P6.
 
 ## 2. Plan (each item points at its finding)
 
@@ -201,6 +203,9 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   fetch** inherit it. Nothing is written to the clone's config. Git 2.31 and later read these variables; staging runs 2.43.0. Laptop
   check (git 2.53, 12 packs, limit 5): fetch and merge with the variables started no cleanup; the same copy without them did, and
   then `gc --auto` with them removed went from 12 packs to 1. Staging proof is arm (c) of A9.
+  **r5 fence (Langston):** `GIT_CONFIG_COUNT` replaces the list wholesale, so the run asserts the keys in effect (`git config --get gc.auto`
+  and `maintenance.auto` under the tick's environment) rather than trusting the count. He confirmed no `env:` override on any git spawn in
+  `checker.mjs`/`poller.mjs`, so the variables reach the poller's own fetch.
 - **P2 ← A2.** The gc unit as scoped; its `gc --auto` runs with the variables removed.
 - **P3 ← A1.** Keep the 90 s wait (8 s margin over the worst run seen), and say in the unit comment what happens when it is passed:
   the tick is killed at 120 s and loses only that run's state (A4).
@@ -209,11 +214,26 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   then not arise. ⚠️ **This touches the checker's alert path, which is wider than the scope's tick and gc units** — it needs
   Langston's ruling on whether it folds here (disposition 1, the batch's new 90 s wait is what brings the kill within reach) or
   goes to its own item; and a check that no current key is shared by two rows that should stay separate. Not built until ruled.
+  **r5 — RULED: FOLDS HERE (disposition 1), Langston, reply to `1586331959104245784` (2026-12-26 ~11:00Z).** He enumerated nine `.add(` sites, only `:998` keyed (`:980`/`:985`); `buildAddCommand:619/:623`
+  emits `--dedupe-key` only when `storeDedupeKey` is set, and `addAlert` (`server/services/system-alerts.ts:522`, guard `:527-534` at
+  `8479efd1b`) matches the column only — so the eight adds bypass the guard. Its own item would need a new plan row (Kyle's list, frozen).
+  Conditions: **(1)** collision check RUN by Langston on the staging store ~10:55Z (6,588 rows, 456 non-terminal): 0 keys with more than
+  one non-terminal row; 0 metadata-only keys that also exist as a column key; checker governance rows 21 active + 3 acknowledged, column
+  null on all 24; positive control 26 `gov-` rows with a column key (all resolved); 30 of 482 `gov-` keys ever took more than one row, none
+  in the Dec 23 16:39–23:39Z kill window. **Re-run at Step 4** (the store is mutable). **(2)** `:1066-1067` (fetch-fail escalation: resolve
+  the info row, re-add at warning under the same key) is the one site where P4 changes behaviour: if the resolve does not land, the add
+  returns the old row and the escalation is lost while `state.fetchFailSev` says warning (the sink at `:640-647` only warns). **Needs an
+  exercised fence**, not inspection. **(3)** The three acknowledged rows (`gov-staleopen:B-BOOK-TRUNCATE-HOTFIX`, `:B-TOKEN-ECONOMY`,
+  `:B-VTS-REPLAY-GAPS`) become mutes that survive a state-file loss — consistent with `liveAlertIds` (`:656-668`) counting acknowledged
+  as live; goes into P7's SIM entry. **(4)** Queue-side idempotency **instead of** copying `:998`'s mid-tick save to the eight: the queue
+  fix also adopts an already-orphaned row, which a mid-tick save cannot.
 - **P5 ← A5.** Fold the database-map job into this batch: its runner gets the same variables on its fetch, and it takes the
-  checker's lock with `flock -n` (skip on a tick, as the gc does). ⚠️ **The database-map job sits under the #1277 hold** (PM: hold the
+  checker's lock with `flock -n` (skip on a tick, as the gc does). **r5 (Langston): NOT `-n` — a bounded wait `flock -w` (the gc is
+  9–10 s): a skipped tick retries in 30 min, a skipped weekly map loses the week.** The P5 order to PM also carries the database-map
+  drift alert `3b286502` (open since 11-29, never acked, never hand-resolved). ⚠️ **The database-map job sits under the #1277 hold** (PM: hold the
   five folds, topic included). Changing its runner is an install on a held component, so the order goes to PM before Step 3.
 - **P6 ← A9, A10.** The gc unit (P2) gets `MemoryMax=1536M` (1.6× the measured 0.93 GiB peak, so it never caps a normal
-  cleanup) and `OOMScoreAdjust=500`, so that if the box does run short the kernel takes the cleanup, which loses nothing (it re-runs
+  cleanup) and `OOMScoreAdjust=500`, so that if the box does run short the kernel takes the cleanup, which loses less (it re-runs
   at its next timer, and arm D shows its temp files are pruned after two weeks), and not the app. `Nice=19`, `IOSchedulingClass=idle`
   as scoped. Its timer starts at **:40** past an hour — clear of the follow-up's :00 start, the summary's :12, the minute-:20
   birth cap's heaviest second, and every fixed-hour job above — and only in hours outside 02:00–03:15Z and 08:00–10:30Z. The
@@ -226,6 +246,16 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   search holds one window per thread, and staging has two CPUs), and measure that peak with arm D of the A9 repro at the next
   allowed read before Step 3. If the measured peak leaves ≥ 1 GiB worst case, P6 stands with (b); if not, it comes back again.
   NOT RE-READ: that `pack.threads=1` lowers the peak is a hypothesis until the arm runs.
+  **r5 — RULED: option (b) (Langston, reply to `1586331959104245784` (2026-12-26 ~11:00Z)). (a) would override a fired pre-registration with no successor test.** Conditions:
+  **(1)** positive-control the setting: report wall time beside peak (arms C/E/D ran 9.07 / 9.8 / 9.73 s on two CPUs); a one-thread run
+  indistinguishable from those is evidence the setting did not take. Pass it as `-c pack.threads=1` on the gc command line (more legible
+  in a unit file than the variables). **(2)** measure on a copy made at Step 3, not a 21-pack copy (the live clone is at 30 packs and refills
+  ~1.46/h; peak tracks object count). **(3)** "loses nothing" was overstated: a killed gc is what produced the 15 held files and 4.35 GiB
+  of `size-garbage`, and the two-week prune will not reach the Dec 23 files until ~Jan 6. Recoverable and better than losing the app, not
+  free ⇒ **an OOM or MemoryMax kill of the gc unit must page** (its `OnFailure` path, specified at Step 3). **(4)** named coupling: the 512
+  MiB leg is `token-watch-followup`'s cap, the subject of a live batch (KD-271, alert `1ab8d08e`); if that batch moves the cap, re-derive
+  P6's headroom before close. **(5)** take the app's resident size twice at the arm-D read, so one sample is not read as a level when it may
+  be a ramp. `MemoryMax=1536M` is 1.63× the corrected 940 MiB peak and stands.
 - **P7 ← A8.** System Impact Map: a "checker clone upkeep" entry beside the B-GOV block — the two units, the shared lock, what
   each writes, the gc's memory and timer, and the alert that sees a failure.
 - **UNAUDITED:** the scope's objective-3 alert controls; the `dt-deploy` ssh-logout question (A5) — read, not folded.
