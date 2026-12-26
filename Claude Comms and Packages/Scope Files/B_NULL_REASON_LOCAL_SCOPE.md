@@ -109,6 +109,7 @@ This batch's code touches four files: the tracker (`server/utils/null-reason-tra
 Required: scope, pre-audit, completion report, `BATCH_CATALOG.md`, `PHASE_HISTORY.md`, `PHASE_19_PLAN.md`, my task list, my memory, Langston's memory. Judged now, expected ✅: `SYSTEM_IMPACT_MAP.md` (`:1928` blast radius), `SYSTEM_MANUAL.md` (the crypto VTS exception and the measurement), `RUNNING_ISSUES.md` (`#1178` result). `SPRINT_TO_LIVE_PLAN.md` row 52a: batch id already leads its `batch / reference` cell (`:379`), so this scope commit changes nothing there.
 
 **`DEPLOY_WINDOWS.jsonl` (Langston FINDING-2, gates Step 2):** OBJ-2(b) and OBJ-3 read a staging window, so the Step-2 commit files an `open` row with a `review_by`, whose `until_event` names **the build that actually serves 52a** (not "deploy + 7 days"). With 17 windows already open, it becomes one more `--in-window` name on every deploy for its life; that is stated when KD-185 order is set. Per KD-273, no new open rows go in the register until PM's release-done post, so the row is filed with the Step-2 commit after that post.
+**AMENDED BEFORE DATA (Langston `1586398360938614879` relocation, recorded per `1586405469998551206` item 1):** the row **gates Step 6, not Step 2** — the Step-2 commit landed without it under KD-273, and no window or deploy exists before the build that serves 52a. It is filed after PM's release-done post and before that build is deployed; no deploy of it without the row. The pre-audit P7 states the same gate.
 
 ## Plain-language summary
 
