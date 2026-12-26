@@ -69,8 +69,10 @@ export function decideFloorCohort(r) {
     return { gate: 'UNKNOWN', floor: null, reason: 'unparseable_timestamp', diagnostic };
   }
   if (!(updatedMs < openMs)) {
-    // The row was written inside the window. Name whether the audited path explains it.
-    diagnostic.change = rows.some((a) => Date.parse(a.timestamp) >= openMs) ? 'audited_change' : 'unexplained_change';
+    // The row was written inside the window. Say whether an audit row covers it. No audit row is NOT proof of
+    // an unaudited write: a row CREATED through the audited wrapper writes zero audit rows (guardrail-audit.ts:32,
+    // oldRow null returns []; insert branch ST:1061-1066). The gate is UNKNOWN either way (Langston 1586498017970880673).
+    diagnostic.change = rows.some((a) => Date.parse(a.timestamp) >= openMs) ? 'audited_change' : 'no_audit_row_in_window';
     return { gate: 'UNKNOWN', floor: null, reason: 'floor_row_written_in_window', diagnostic };
   }
 
@@ -106,18 +108,21 @@ function selfTest() {
       { gate: 'UNKNOWN', floor: null, reason: 'floor_row_absent', diagnostic: {} }],
     ['5 non-zero dt-sql exit, no second call', { ...base, dtSqlExit: 4 },
       { gate: 'UNKNOWN', floor: null, reason: 'dt_sql_exit_4', diagnostic: {} }],
-    ['6 written outside the audited path (no audit row in window) is an unexplained change', { ...base,
+    ['6 written with no audit row in the window (an unaudited write)', { ...base,
       row: { ...base.row, lastUpdated: '2026-12-27T09:30:00.000Z' } },
-      { gate: 'UNKNOWN', floor: null, reason: 'floor_row_written_in_window', diagnostic: { chain: 'consistent', change: 'unexplained_change' } }],
+      { gate: 'UNKNOWN', floor: null, reason: 'floor_row_written_in_window', diagnostic: { chain: 'consistent', change: 'no_audit_row_in_window' } }],
     ['7 NULL last_updated is UNKNOWN, never unchanged', { ...base, row: { ...base.row, lastUpdated: null } },
       { gate: 'UNKNOWN', floor: null, reason: 'last_updated_null', diagnostic: { chain: 'consistent' } }],
     ['8 the database-clock open column is refused', { ...base, earliestOpenedAtSource: 'active_open_positions.opened_at' },
       { gate: 'UNKNOWN', floor: null, reason: 'inadmissible_open_column', diagnostic: {} }],
     ['9 equal stamps are not "earlier" (strict)', { ...base, row: { ...base.row, lastUpdated: base.earliestOpenedAt } },
-      { gate: 'UNKNOWN', floor: null, reason: 'floor_row_written_in_window', diagnostic: { chain: 'consistent', change: 'unexplained_change' } }],
+      { gate: 'UNKNOWN', floor: null, reason: 'floor_row_written_in_window', diagnostic: { chain: 'consistent', change: 'no_audit_row_in_window' } }],
     ['10 a non-positive floor admits with no split evaluated', { ...base,
       row: { ...base.row, lowPriceMinPositionNotional: '0.00' }, auditRows: [] },
       { gate: 'ADMIT_NO_SPLIT', floor: null, reason: 'floor_nonpositive', diagnostic: { chain: 'no_audit_rows' } }],
+    ['13 the row CREATED inside the window through the audited wrapper (zero audit rows) is UNKNOWN, never unchanged', { ...base,
+      row: { ...base.row, lastUpdated: '2026-12-27T09:10:00.000Z' }, auditRows: [] },
+      { gate: 'UNKNOWN', floor: null, reason: 'floor_row_written_in_window', diagnostic: { chain: 'no_audit_rows', change: 'no_audit_row_in_window' } }],
     ['11 one cohort member with no resolvable open time makes the whole cohort UNKNOWN', { ...base, unresolvedJoins: 1 },
       { gate: 'UNKNOWN', floor: null, reason: 'cohort_join_unresolved', diagnostic: {} }],
     ['12 a missing join count is UNKNOWN, never read as zero', { ...base, unresolvedJoins: undefined },
