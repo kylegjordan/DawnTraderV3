@@ -1,0 +1,128 @@
+# OBJ-2 stratum D census: direct reads of module_constants outside module-constants-service.ts, at pin 8c8b46bf6
+# instrument 1: git grep -n -i 'from[[:space:]]\+module_constants' -- server shared ':!*.test.ts' ':!**/__tests__/**'
+# instrument 2: git grep -n 'from(moduleConstants\|from(schema.moduleConstants' -- server shared ':!*.test.ts'
+# control: instrument 2 returns the service's own reads (module-constants-service.ts:125, :375); instrument 1 has no in-service raw-SQL positive, its positives are the rows below (e.g. qd-probe-service.ts:65, found first by eye in an unfiltered list) and the 19 script reads
+# cannot see: a table name interpolated into SQL, a FROM split from the table name across lines, other query builders
+## 122 hits, each classified (rule: the line is a comment if its code starts with * /* or //, or // precedes the table name; a script read is a SELECT/FROM line under server/scripts/; the 10 production rows and the 3 message strings were read in context by hand). Counts: ROW 10 (A303-A312) · SCRIPT read 19 (proposed excluded, method r3 section 2) · SERVICE 2 (control) · STRING 3 (alert or log title text, not a read) · COMMENT 88 · UNCLASSIFIED 0
+COMMENT	server/asset_classes/crypto_spot/friction.ts:6: * from module_constants 'fee_model' (per asset_class, fail-hard) and are
+COMMENT	server/asset_classes/xstock_spot/fill-safety-config.ts:69: * Resolve the xStock fill-safety config from module_constants. Returns `null`
+COMMENT	server/asset_classes/xstock_spot/friction.ts:6: * from module_constants 'fee_model' (per asset_class, fail-hard) and are
+COMMENT	server/asset_classes/xstock_spot/global-filter.ts:149:  // B-NEW-34 (2026-05-15): floor now reads from module_constants
+COMMENT	server/asset_classes/xstock_spot/pattern-filter.ts:238:  // B-NEW-34 (2026-05-15): floor now reads from module_constants
+COMMENT	server/asset_classes/xstock_spot/qd-probe-service.ts:59: * Resolve probe runtime config from module_constants (module_name='qd_probe',
+ROW A303	server/asset_classes/xstock_spot/qd-probe-service.ts:65:    SELECT constant_name, value FROM module_constants
+COMMENT	server/asset_classes/xstock_spot/scanner.ts:53:// guard); only the bar-count fields are overridden per-class from module_constants.
+COMMENT	server/asset_classes/xstock_spot/scanner.ts:593:      // resolve from module_constants / screener_filters. Crypto unaffected;
+COMMENT	server/core/calculations/expectancy.ts:278:  // B72: read regime-specific ROI threshold from module_constants under
+COMMENT	server/core/calculations/expectancy.ts:313:  // B72 + reorg-B2 (Piece B): ROI flex/min/max read from module_constants (expectancy_gates),
+COMMENT	server/core/calculations/expectancy.ts:356:  // B72: buffer read from module_constants (expectancy_gates).
+COMMENT	server/core/calculations/expectancy.ts:390:  // Directive 11.7C: Friction floor = (fee×2) + slippage×buffer (B72: from module_constants).
+COMMENT	server/core/calculations/expectancy.ts:432:  // B72 + reorg-B2: ROI bounds from module_constants ('expectancy_gates'), per class.
+COMMENT	server/core/calculations/expectancy.ts:594:  // B72: Inject pWin parameters from module_constants so the kernel stays
+COMMENT	server/core/calculations/expectancy.ts:610:    // B72: caller-injected pWin params (from module_constants).
+COMMENT	server/core/governance/strategy-modes.ts:87:// B72.1: confidenceFloor uses getter property so it resolves from module_constants
+COMMENT	server/core/metrics/market-regime.ts:69: * resolve actual values from module_constants and pass them in — never use
+COMMENT	server/core/metrics/market-regime.ts:86:  // Default 0.002 (0.2% momentum). Production resolves from module_constants.
+COMMENT	server/core/metrics/market-regime.ts:91:  // for expanded chain). Production resolves from module_constants.
+COMMENT	server/core/metrics/regime-phase.ts:82:  /** Resolved regime config from module_constants. */
+COMMENT	server/core/risk/dynamic-sizing-engine.ts:85:// B72 (2026-05-05): DSE constants now read from module_constants
+COMMENT	server/index.ts:517:  // values loaded from module_constants. HARD-FAIL boot if any row missing
+COMMENT	server/routes.ts:10751:              // B72.2: detectors read params from module_constants. Pass empty/minimal
+SCRIPT read (proposed excluded)	server/scripts/b-disk-file-tiering.ts:69:  const r = await client.query(`SELECT constant_name, value FROM module_constants WHERE module_name = 'data_lifecycle'`);
+SCRIPT read (proposed excluded)	server/scripts/b-xstock-bar-availability-capacity-gate.ts:536:                (SELECT value FROM module_constants
+SCRIPT read (proposed excluded)	server/scripts/b-xstock-bar-availability-capacity-gate.ts:540:                (SELECT value FROM module_constants
+SCRIPT read (proposed excluded)	server/scripts/b-xstock-bar-availability-capacity-gate.ts:544:                (SELECT value FROM module_constants
+SCRIPT read (proposed excluded)	server/scripts/b-xstock-bar-availability-capacity-gate.ts:548:                (SELECT value FROM module_constants
+SCRIPT read (proposed excluded)	server/scripts/b-xstock-bar-availability-capacity-gate.ts:553:                (SELECT value #>> '{}' FROM module_constants
+SCRIPT read (proposed excluded)	server/scripts/b-xstock-freshness-monitor.ts:102:      `SELECT module_name, constant_name, value FROM module_constants
+SCRIPT read (proposed excluded)	server/scripts/b70-table-export.ts:55:      `SELECT value FROM module_constants
+SCRIPT read (proposed excluded)	server/scripts/b75-cold-audit.ts:153:    `SELECT constant_name, value FROM module_constants
+SCRIPT read (proposed excluded)	server/scripts/b75-cold-bind.ts:247:      `SELECT value FROM module_constants WHERE module_name = 'data_lifecycle' AND constant_name = 'cold_bucket'`,
+SCRIPT read (proposed excluded)	server/scripts/b75-cold-liveness.ts:45:      `SELECT value FROM module_constants WHERE module_name='data_lifecycle' AND constant_name='cold_bucket' LIMIT 1`,
+SCRIPT read (proposed excluded)	server/scripts/b75-cold-proof.ts:144:      `SELECT value FROM module_constants WHERE module_name = 'data_lifecycle' AND constant_name = 'cold_bucket'`,
+SCRIPT read (proposed excluded)	server/scripts/b75-cold-rotator.ts:78:    `SELECT constant_name, value FROM module_constants WHERE module_name = 'data_lifecycle'`,
+SCRIPT read (proposed excluded)	server/scripts/b75-retention-sweep.ts:331:    `SELECT constant_name FROM module_constants
+SCRIPT read (proposed excluded)	server/scripts/b75-retention-sweep.ts:358:    `SELECT constant_name, value FROM module_constants
+SCRIPT read (proposed excluded)	server/scripts/context-bridge-log-ttl.ts:61:    `SELECT constant_name, value FROM module_constants WHERE module_name = 'data_lifecycle'`,
+SCRIPT read (proposed excluded)	server/scripts/paper-reset-3000.ts:291:    SELECT value #>> '{}' AS v, updated_by AS by FROM module_constants
+SCRIPT read (proposed excluded)	server/scripts/perpfeed-daily-probe.ts:34:    `SELECT value FROM module_constants
+STRING (message text)	server/scripts/replay-ablation.ts:162:      title: 'Factor ablation retention setting missing from module_constants',
+STRING (message text)	server/scripts/replay-ablation.ts:294:            title: 'VTS replay open-trade wait setting missing from module_constants',
+ROW A304	server/services/data-archive/cold-limits.ts:31:    `SELECT constant_name, value FROM module_constants
+COMMENT	server/services/data-archive/disk-file-tiering.ts:13: * Every governed number (window, caps, floor) is read from module_constants
+COMMENT	server/services/data-archive/disk-file-tiering.ts:39:   * B-OUTCOME-CORPUS-CAPTURE P2b: this folder's own hot window, read from module_constants
+ROW A305	server/services/data-archive/hot-horizon.ts:34:export const HOT_HORIZON_SQL = `SELECT constant_name, value FROM module_constants
+ROW A306	server/services/data-archive/xstock-revision-verdict-hold.ts:60:  `SELECT value #>> '{}' AS start FROM module_constants
+ROW A307	server/services/database-monitor.ts:35:      sql`SELECT constant_name, value FROM module_constants
+ROW A308	server/services/execution/exploration-lane.ts:142:      SELECT value FROM module_constants
+COMMENT	server/services/exit-strategy-ablation-aggregator.ts:46:  minNTotal: number;              // from module_constants
+COMMENT	server/services/exit-strategy-ablation-aggregator.ts:169:  // Read minN thresholds from module_constants (best-effort)
+STRING (message text)	server/services/factor-ablation-emitter.ts:217:    title: 'Factor ablation emit flag missing from module_constants',
+COMMENT	server/services/market-context-engine.ts:203:  // call within that window. Cache miss → re-resolve from module_constants
+COMMENT	server/services/market-context-engine.ts:256:  // ANCHORED regime lookbacks resolved UNIFORMLY from module_constants into a
+COMMENT	server/services/market-context-engine.ts:466:        // per-class from module_constants just before calculatePairRegime
+COMMENT	server/services/pre-execution-validator.ts:227:      // B72.1: goal_alignment_min_percent from module_constants
+COMMENT	server/services/price-discontinuity-detector.ts:95:// Detector reads from module_constants will be added in a follow-up calibration
+COMMENT	server/services/risk-concentration.ts:52:// resolve from module_constants on every read.
+COMMENT	server/services/signal-orchestrator.ts:3191:        // B72.2: detector reads params from module_constants 'strategy.breakout'.
+COMMENT	server/services/signal-orchestrator.ts:3211:        // B72.2: detector reads params from module_constants 'strategy.mean_reversion'.
+COMMENT	server/services/signal-orchestrator.ts:3231:        // B72.2: detector reads params from module_constants 'strategy.range_trade'.
+COMMENT	server/services/signal-orchestrator.ts:3257:        // B72.2: detector reads params from module_constants 'strategy.vwap_bounce'.
+COMMENT	server/services/signal-orchestrator.ts:3285:        // B72.2: detector reads params from module_constants 'strategy.dhma'.
+COMMENT	server/services/stage-b-validator.ts:305:      // B72.2: standard branch reads params from module_constants 'strategy.breakout'.
+COMMENT	server/services/stage-b-validator.ts:316:      // B72.2: standard branch reads params from module_constants 'strategy.mean_reversion'.
+COMMENT	server/services/stage-b-validator.ts:327:      // B72.2: standard branch reads params from module_constants 'strategy.range_trade'.
+COMMENT	server/services/stage-b-validator.ts:338:      // B72.2: standard branch reads params from module_constants 'strategy.vwap_bounce'.
+COMMENT	server/services/stage-b-validator.ts:349:      // B72.2: standard branch reads params from module_constants 'strategy.liquidity_trap'.
+COMMENT	server/services/strategy-engine.ts:25:// B72.2: In-class quant strategies read tunable params from module_constants.
+COMMENT	server/services/strategy-engine.ts:57: * resolves the strategy's `max_holding_ms` from module_constants for the cycle's
+COMMENT	server/services/strategy-engine.ts:169:    // B72.2: levers resolved from module_constants 'strategy.vwap_pullback'.
+COMMENT	server/services/strategy-engine.ts:178:    // User-configured settings with defaults (defaults sourced from module_constants).
+COMMENT	server/services/strategy-engine.ts:182:    // value from module_constants (`max_holding_ms`), removing the old ambiguous
+COMMENT	server/services/strategy-engine.ts:334:    // B72.2: levers resolved from module_constants 'strategy.abcd_long'.
+COMMENT	server/services/strategy-engine.ts:338:    // User-configured settings with defaults (defaults sourced from module_constants).
+COMMENT	server/services/strategy-engine.ts:402:        // Alternative: +NR target (R-multiple from module_constants)
+COMMENT	server/services/strategy-engine.ts:483:    // B72.2: levers resolved from module_constants 'strategy.sma_trend_ride'.
+COMMENT	server/services/strategy-engine.ts:495:    // User-configured settings with defaults (defaults sourced from module_constants).
+COMMENT	server/services/strategy-engine.ts:614:    // B72.2: levers resolved from module_constants 'strategy.breakout'.
+COMMENT	server/services/strategy-engine.ts:727:    // B72.2: levers resolved from module_constants 'strategy.mean_reversion'.
+COMMENT	server/services/strategy-engine.ts:828:    // B72.2: levers resolved from module_constants 'strategy.range_trade'.
+COMMENT	server/services/strategy-engine.ts:939:    // B72.2: levers resolved from module_constants 'strategy.vwap_bounce'.
+COMMENT	server/services/strategy-engine.ts:1041:    // B72.2: levers resolved from module_constants 'strategy.liquidity_trap'.
+COMMENT	server/services/strategy-engine.ts:1262:    // B72.2: thresholds resolved from module_constants 'strategy.vwap_pullback'.
+COMMENT	server/services/strategy-engine.ts:1409:    // B72.2: levers resolved from module_constants 'strategy.dhma'.
+COMMENT	server/services/trailing-exit-controller.ts:382: * B79.TEC: Refresh a single class's snapshot from module_constants.
+COMMENT	server/services/trailing-exit-controller.ts:1252:      // B65.4.1: rungFloorMult resolved earlier from module_constants.
+COMMENT	server/services/vts-runner.ts:1581:      // B72.2: detector reads params from module_constants 'strategy.breakout'.
+COMMENT	server/services/vts-runner.ts:1584:      // B72.2: detector reads params from module_constants 'strategy.mean_reversion'.
+COMMENT	server/services/vts-runner.ts:1588:      // B72.2: detector reads params from module_constants 'strategy.range_trade'.
+COMMENT	server/services/vts-runner.ts:1591:      // B72.2: detector reads params from module_constants 'strategy.vwap_bounce'.
+COMMENT	server/services/vts-runner.ts:1601:      // B72.2: detector reads params from module_constants 'strategy.dhma'.
+COMMENT	server/services/vts-runner.ts:2341:  // Batch 45: Post-close re-entry cooldown (B72: from module_constants)
+COMMENT	server/services/vts-runner.ts:5814:      // Batch 23: Max open trades check (B72: from module_constants).
+ROW A309	server/startup/calibration-epoch-ledger-check.ts:207:          FROM module_constants
+ROW A310	server/storage.ts:3987:          FROM module_constants
+ROW A311	server/storage.ts:4239:        FROM module_constants
+COMMENT	server/strategies/adaptive-flow.ts:73:  // B72: bulk read all strategy levers from module_constants.
+COMMENT	server/strategies/defensive-hedge.ts:41:// from module_constants ('strategy_dbs_routing_guards' / 'dbs_min_threshold').
+COMMENT	server/strategies/defensive-hedge.ts:97:  // B72: bulk read all strategy levers from module_constants.
+COMMENT	server/strategies/defensive-hedge.ts:115:  // Threshold sourced from module_constants (group with strong_bull_trend).
+COMMENT	server/strategies/inside-bar-reversal.ts:78:  // B72: bulk read all strategy levers from module_constants.
+COMMENT	server/strategies/morning-star.ts:46:// from module_constants ('strategy_dbs_routing_guards' / 'dbs_min_threshold').
+COMMENT	server/strategies/morning-star.ts:81:  // B72: bulk read all strategy levers from module_constants.
+COMMENT	server/strategies/morning-star.ts:96:  // Threshold sourced from module_constants (group with strong_bull_trend).
+COMMENT	server/strategies/pivot-shift.ts:76:  // B72: bulk read all strategy levers from module_constants.
+COMMENT	server/strategies/reverse-impulse.ts:40:// from module_constants ('strategy_dbs_routing_guards' / 'dbs_min_threshold').
+COMMENT	server/strategies/reverse-impulse.ts:73:  // B72: bulk read all strategy levers from module_constants.
+COMMENT	server/strategies/reverse-impulse.ts:91:  // Threshold sourced from module_constants (group with strong_bull_trend).
+COMMENT	server/strategies/strong-bull-trend.ts:82:  // B72: bulk read all strategy levers from module_constants.
+COMMENT	server/strategies/strong-bull-trend.ts:97:  // B72: DBS routing-guard threshold from module_constants (group with the
+COMMENT	server/strategies/support-bounce.ts:170:  // B72: bulk read all strategy levers from module_constants.
+COMMENT	server/strategies/volatility-edge.ts:78:  // B72: bulk read all strategy levers from module_constants.
+COMMENT	server/types/market-regime.types.ts:44: * B67.3.5 — TFS branch desaturation scales (resolved from module_constants).
+COMMENT	server/types/market-regime.types.ts:51: * Caller (MCE) resolves these from module_constants on startup with hard-fail
+COMMENT	server/types/market-regime.types.ts:70:   * these per-class from module_constants (momentum 120 = 30h@15m, ADX 56 =
+SCRIPT read (proposed excluded)	server/scripts/dump-settings-registry.ts:52:  const rows = await db.select().from(moduleConstants);
+ROW A312	server/services/guardrail-settings.ts:165:  const rows = await db.select({ value: moduleConstants.value }).from(moduleConstants)
+SERVICE (control)	server/services/module-constants-service.ts:125:    .from(moduleConstants)
+SERVICE (control)	server/services/module-constants-service.ts:375:    .from(moduleConstants)

@@ -21,6 +21,16 @@ with open('OBJ2_CHUNKS.tsv', 'w', encoding='utf-8', newline='\n') as o:
         for r in c:
             st = 'R' if 'Required' in r[2] else 'N'
             o.write('Q%02d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' % (i, r[0], r[1], r[2], r[3], r[4], r[5], st))
+# Method r3: rows added after Langston's C-1 (1586395526935347371) have no lead reader, so both
+# readers are new. They form their own chunks by stratum: N2 = getModuleConstants and
+# getCachedModuleRowsForAssetClass; D = direct reads of the table that bypass the service.
+add = [l.rstrip('\r\n').split('\t') for l in open('OBJ2_ENCFN_ADD.tsv', encoding='utf-8') if l.startswith('A')]
+for st, accs in (('N2', ('getModuleConstants', 'getCachedModuleRowsForAssetClass')), ('D', ('module_constants', 'moduleConstants'))):
+    c = [r for r in add if r[2] in accs]
+    chunks.append(c)
+    with open('OBJ2_CHUNKS.tsv', 'a', encoding='utf-8', newline='\n') as o:
+        for r in c:
+            o.write('Q%02d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' % (len(chunks), r[0], r[1], r[2], r[3], r[4], r[5], st))
 tot = 0
 for i, c in enumerate(chunks, 1):
     tot += len(c)
