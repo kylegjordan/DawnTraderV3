@@ -904,7 +904,7 @@ Phases 17, 18, 22 and the post-live 21.4/21.5 sections are already placed after 
 - **Two plan-identity collisions** — Langston 2026-09-22; found again building this draft
 - **B-TEC-PRIME-BOOT-RACE** — PHASE_19_PLAN:562 (missed: second half of the queue table)
 - **B-EXIT-POLICY-EVALUATOR** — PHASE_19_PLAN:569
-- **B-VPNL-WRITER-BOUND** — PHASE_19_PLAN:570
+- **B-VPNL-WRITER-BOUND** — PHASE_19_PLAN:586 (row 2.4i; re-pointed 2026-12-26, was :570)
 - **B-FRESHNESS-LOG-READER** — PHASE_19_PLAN:571
 - **B-SHARED-TMP-ISOLATION** — PHASE_19_PLAN:572
 - **B-CHANGE-CLASS-DOCSET-FIT** — PHASE_19_PLAN:573
