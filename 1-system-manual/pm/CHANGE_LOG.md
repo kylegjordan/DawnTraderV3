@@ -1614,3 +1614,7 @@
 | 2026-12-26T17:31Z | plan | NEW: row 115 goes on to Step 2 offline with a read-only window to 21:30Z Dec 26 (MASTER_PLAN item 5d) | Kyle 12-23 19:02Z; slot check 20261226T121339Z | - |
 | 2026-12-26T18:58Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | row 115 to Steps 3-5 offline | 1-system-manual/pm/archive/plan/2026-12.md (c3172dff2) |
 | 2026-12-26T18:58Z | plan | NEW: row 115 goes on to Steps 3 to 5 offline, parks before Step 6 (MASTER_PLAN item 5d) | Kyle 12-23 19:02Z; slot check 20261226T185733Z | - |
+| 2026-12-26T19:26Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | Wait-fill until the first release: OLD back to row 19a, ANALYST row 65 | 1-system-manual/pm/archive/plan/2026-12.md (d45df8d7c) |
+| 2026-12-26T19:26Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | Wait-fill until the first release: OLD back to row 19a, ANALYST row 65 | 1-system-manual/pm/archive/plan/2026-12.md (d45df8d7c) |
+| 2026-12-26T19:26Z | plan | Wait-fill until the first release: OLD resumes row 19a offline Step 2 design; ANALYST takes row 65 Steps 1-2 offline | Kyle 12-23 19:02Z; slot checks 20261226T192442Z_CC-A, 20261226T192448Z_CC-C | - |
+| 2026-12-26T19:26Z | batch-open | B-EXIT-TICKER-LEG-ADAPTER-SIDES (row 65) Step 1, ANALYST | PM 1586465210112409701 | - |
