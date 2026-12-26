@@ -15,11 +15,11 @@ All 25 cells were found on the cards with their round-1 anchors. **None had been
 | 4 cells of the `:3270` clause: C9.1#2 A1, A2, A3, A4, fork "F1 (read throws other error)" | cut (`_outageFallbackPositions`) and read (`checkOpenPositions`) in different functions; right class `call-throw` | `other-function` (listed, NOT checked) | **card anchor** `:3270` → `:3329` (`const fallback = this._outageFallbackPositions(readErr);`, inside the catch at `:3328` with no enclosing try) | `call-throw` |
 | 1: C6.5#2 A8 F2 | cut `:7400` does not select whether the catch runs; right class `not-entered` at the catch | `guard-arm` (wrong) | **card anchor** `:7400` → `:7488` (`} catch (error) {`) | `not-entered` |
 
-12 + 3 + 1 + 4 + 4 + 1 = **25**. Card edits: 5 cells (`PATH_CARDS_C05_FILLED.md` C9.1#2 A1-A4; `PATH_CARDS_C04_FILLED.md` C6.5#2 A8), each tagged `[form corrected per P4_FORM_MATCHER_DISAGREEMENTS_READ.md, Langston 1585754425438380144]`. Clause reasons kept; only the anchor moved. Checker edit: one rule, `path_check.py` `nr_mech`.
+12 + 3 + 1 + 4 + 4 + 1 = **25**. Card edits: 5 cells (`PATH_CARDS_C05_FILLED.md` C9.1#2 A1-A4; `PATH_CARDS_C04_FILLED.md` C6.5#2 A8), each tagged `[form corrected per P4_FORM_MATCHER_DISAGREEMENTS_READ.md, Langston 1585754425438380144]`. Each reason was re-stated to its new anchor (a new line needs a reason about that line), so re-read the reasons; they are not the round-1 text. Checker edit: one rule, `path_check.py` `nr_mech`.
 
 ## The re-run (pc87, `PATH_CHECK_PIN.txt`)
 - **Baseline first:** a fresh run of the unedited checker on the unedited cards reproduced pc86 line for line (370 lines, line endings aside).
-- **Then the diff, all at cell level.** Read level did not move.
+- **Then the diff, all at cell level.** Read-level counts did not change; that is a measurement, not a clean bill (see the residual below). Langston diffed pc87 against his own pc86: exactly these hunks, every other line byte-identical (1586464113998041223).
 
   | class | pc86 | pc87 |
   |---|---|---|
@@ -34,6 +34,16 @@ All 25 cells were found on the cards with their round-1 anchors. **None had been
 - **Not gained:** the 4 moved cells go from "other-function, listed NOT checked" to "call-throw HYPOTHESIS, listed NOT checked". The 108 includes them, and the callees resolved go from 2 of 8 to 2 of 9. The callee's throw is the one-line `if (!isDbConnectionClassError(readErr)) throw readErr;` at `:3270`, and `callee_throw` reads only a `throw` that opens a line. So coverage is unchanged. The classes are now right; the checked set is not larger.
 - **Carried figure moved:** the not-entered direction blind spot (pre-audit §3.4: "237 cell clauses checked lexically") is now **238**, because the `:7400` cell joined it.
 
+## Read-level residual, carried to the freeze pass (beside the 238)
+C6.5#2 A8's read-level ARRIVES is still anchored at `:7400`. There, by the code, `nr_mech` classes it guard-arm off the `continue` at `:7408` (`path_check.py:700-708`, `HEAD_RE` then `_arm_terminator`). That terminator is not on the selection chain of the outer catch at `:7488`. The verdict holds. The ruled population was cell clauses only, so the read level was out of scope by construction. **HYPOTHESIS until the freeze pass prints it** (Langston 1586464113998041223, disposition 2).
+
+## Measured by Langston (was NOT RE-READ)
+At the pin, `try {.*catch` over `server client shared` returns 90 lines; its positive control is that the 90 include `so:676`. Four of them are cited on a card. Only `so:676` is a cut with its read on its own line. The other three:
+- `so:1653` is a read anchor;
+- `aee:8605` is a cut whose reads are on other lines;
+- `eval-cycle.ts:780` appears only in PATH prose.
+
+So the new rule's reach is enumerated, not just inferred from the delta.
+
 ## NOT RE-READ
-- The new rule's claim: no cell other than the 4 at `:676` sits on a one-line try line with its read. The guard-arm delta of exactly 5 is the evidence; no second reader checked it.
 - That `callee_throw` misses a guarded throw in general (stated from its regex at `path_check.py`, `callee_throw`; not measured over the other 104).

@@ -306,6 +306,7 @@ Ruled at `b6cd568eb` (record) and `8c8b46bf6` (code), against the close criterio
   - 5 needed a card anchor moved (`:3270` to `:3329`, call-throw; `:7400` to `:7488`, not-entered).
   - Failures stay 0. The 4 call-throw cells stay HYPOTHESIS, so coverage is unchanged. The not-entered blind spot is now 238.
   - The freeze pass re-checks all of this at the freeze ref.
+  - Accepted by Langston (`1586464113998041223`). **One read-level residual is carried beside the 238:** C6.5#2 A8's read-level cut `:7400` is classed guard-arm off a `continue` that does not select its read. HYPOTHESIS until the freeze pass prints it.
 - ~~**Still open at Step 2, outside this close:** the OBJ-2 class-A settle (method r1 at `d950b62fb`, `Langston Design Asks/B_MECHANICS_AUDIT_OBJ2_METHOD_r1.md`, awaiting his ruling).~~ Settled, see 3.5.
 
 ### 3.5 OBJ-2 class-A settle — DONE (method r4 + amendments 1-5; `OBJ2_CHUNKS/OBJ2_CLASS_A_RESULT.md`)
