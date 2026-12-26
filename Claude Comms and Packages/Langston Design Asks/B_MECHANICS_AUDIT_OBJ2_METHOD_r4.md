@@ -66,3 +66,9 @@ Instrument and controls: the same crontab read shows the five b75/tiering lines 
 - **A083 returns to the denominator, settled for B (NOT-FAIL-CLOSED):** `entry_gate.rtb_plan_max_age_ms` is unseeded by design (`plan-age-limit.ts:8`; `b-entry-gate-plan-age.test.ts:37-39`; ADJUSTMENT_FRAMEWORK KD-34). The intent goes to the write-up; the class records the behaviour.
 - **Totals in the Q06-Q15 settle files: add 1 to B.** Through Q15: **5 for A : 100 for B : 1 neither, over 106 scored; 1 unreadable (A085).**
 - Correction 2: the Q12 header now reads 13 READABLE (13+2+1+1 = 17).
+
+### Amendment 3 — dominance (Langston 1586427255968764059)
+- A site is **DOMINATED** when the same (module, constant, scope key) is read earlier on every path that reaches it, in the same evaluation, and the earlier failure is not caught by a handler that continues to it. A dominated site is unreachable under the hypothesis: **not scored, folded into the dominating row.** A startup-only dominance is BOOT-ONLY and does not fold by itself.
+- **A218-A220 fold into A214-A216** (`signal-orchestrator.ts:3762-3764` dominated by `:1243-1245`; re-derived at the pin: same all-`*` tuples, every push gated on a build, catch at `:3781` returns `[]`).
+- The reader brief carries the dominance check for Q18-Q20. A dominance sweep over the 29 settings read at more than one site (the rows with a scored disagreement among them) is running; its file will be `OBJ2_DOMINANCE_CHECK.md`.
+- **Running through Q17: 5 for A : 101 for B : 1 neither, over 107 scored; 1 unreadable (A085); 3 dominated.** May move again on the sweep.
