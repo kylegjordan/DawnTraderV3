@@ -81,3 +81,29 @@ Source labels: May 14,563 rows `coingecko-global` (pre-Pro, before the epoch) an
 
 ### 2.2 Sent to Langston — condition (iv) coverage return (2026-12-26)
 The three items above and the proposed changes go to Langston before the warm download and before any feature: (A) the priced share of the bar universe, (B) the scans gate and the regime-unknown share, (C) the `mcap_momentum` feature definition. His ruling is appended here.
+
+### 2.3 Langston's ruling on the condition (iv) return (2026-12-26 17:16Z, Discord 1586432477331726347; re-derived by him at `82fde211d`)
+**All three accepted with conditions. Every condition below was fixed BEFORE any outcome was computed and before the warm download.**
+
+**Correction to §2.1(c), recorded rather than rewritten:** 299,857 zero + 33,190 nonzero = 333,047, not 336,335. The other **3,288 minutes have `mcap_momentum` null**, and in every month that count equals the minutes with no `totalMarketCapUsd`: May 3,192, Jun 2, Jul 6, Aug 7, Sep 3, Oct 72, database half 6. 3,037 of them fall before the 2026-05-15 epoch; **251 are after it (0.08%).**
+
+**A — the population.**
+1. The result is reported with its effective denominator **at the headline**: measured on the share of the registered bar universe that carries a serving quote (53.3% on Nov-Dec). The test entry carries `headline_population` (in-universe, serving snapshot, substituted close, unpriced). "Unpriced" (no serving snapshot in (hour−300 s, hour] and no fallback close, 46.7%) is **not** condition (ii) (a coin with no eligible snapshot in any window, 1.5%, the 0.985 overlap).
+2. **Pre-registered here, before the warm download — the trading-universe sensitivity.**
+   - **Population:** coin-hours whose coin carried a regime label that hour (the scanner's trading universe), inside the same test split, with a known outcome and a known feature.
+   - **Look:** the decision look (24 h, test, spread) at block lengths 1 and 2.
+   - **Minimum:** at least 20 test days AND at least 2,000 coin-hours (`SENS_MIN_DAYS`, `SENS_MIN_COIN_HOURS`); below that it **refuses** and publishes no arm.
+   - **Reading rule:** *consistent* if both block lengths have the primary decision's sign and the block-1 intervals overlap; otherwise *inconsistent*. It never changes the decision.
+   - **What it can settle:** whether the result is an artefact of mixing scanned and unscanned coins. **What it cannot:** what the coin-hours without a serving quote would have done. Nothing in this data can, and no one may write that the exclusion was "validated".
+3. The per-month real-snapshot share for all eight months (the extract emits `per_month_real_share`) goes back to Langston as a second condition (iv) return if the warm months drift materially outside the Nov-Dec 0.527-0.540 band.
+
+**B — the scans gate.** A new shape, not the snapshot gate's: it refuses only when labelled scans share **no** symbol with the bars (a form fault). A partial share is the scanner's coverage: the 123 scan-only symbols are 114 non-bar quote currencies, and 236 of 237 `/USD` scan symbols are bar symbols. The decision is overall-only (`s124c-macro-retest.py` `family`: `decision = (h == 24 and reg is None and leg == 'spread')`), so the 80.3% regime-unknown cannot reach it. Kept: the exact all-unknown refusal, unchanged. Added: the sensitivity's own minimum (A2); every look publishes its coin-hour denominator (`n_coin_hours`, `n_coin_hours_per_day`) beside the overall arm; the recorded scans overlap is renamed `symbol_overlap_scans_windowed` (only rows inside a serving window are read; §1.3: 229 → 218 on 12-20).
+
+**C — the market-cap input. FENCED.**
+- **Original definition (registered, not rewritten):** the stored `mcap_momentum` value of the latest row at `t − 1 s`.
+- **Amended definition:** `mcap_change_60m = total_t / total_(t − 60 min) − 1`, where each `total` is `snapshot.totalMarketCapUsd` on the latest row at or before that instant minus 1 s, and each endpoint must pass the same freshness test as every other input (row within 300 s of the instant, `lastSuccessAt` lag at most 300 s, value not null). A direct ratio, not a product of poll changes: it needs no assumption that the chain is complete, and it fails when either end is missing instead of splicing across a gap.
+- **Null rows:** a missing or stale endpoint makes the hour **unknown and counted** (`null_now`, `gap_60m_ago`, …), never 0. The 251 post-epoch null-total minutes are handled by that rule.
+- **Why it is admissible:** it was decided on covariate coverage alone, with no outcome computed. **It is closed:** if the 60-minute form also disappoints, there is no third definition.
+- My proposed "unknown if fewer than 50 rows in the window" is dropped: the direct ratio reads two endpoints and does not depend on the rows between them.
+
+**Not verified (Langston, stated):** the four `unverified-legacy` warm macro objects stay unproven-complete (`#1195`). The zero pattern is not affected: it reproduces at 89-90% in every month, including the two proven months and the database half.

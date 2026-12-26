@@ -165,8 +165,13 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
                          f'(snapshots e.g. {sorted(snap_syms)[:3]})')
     scan_syms = counts['scan_symbols']   # the scans store is the third store; it must share the form too (condition 1)
     scan_overlap = len(bar_syms & scan_syms) / len(bar_syms) if bar_syms else 0.0
-    if counts['scan_labelled'] and scan_overlap < SYMBOL_OVERLAP_MIN:
-        raise SystemExit(f'REFUSED: only {scan_overlap:.1%} of bar symbols appear in the scans - check the symbol form '
+    # Langston ruling B (1586432477331726347): the scans gate refuses on a FORM fault only - labelled scans that share
+    # NO symbol with the bars. A partial share is the scanner's coverage (other quote currencies, fewer coins), not a
+    # fault: the regime feeds only the descriptive per-regime looks and the trading-universe sensitivity, which carries
+    # its own pre-registered minimum population (s124c-macro-retest.py, SENS_MIN_*) and refuses below it. The share is
+    # recorded as symbol_overlap_scans_windowed. The all-unknown refusal after the loop is unchanged.
+    if counts['scan_labelled'] and not (bar_syms & scan_syms):
+        raise SystemExit(f'REFUSED: no bar symbol appears in the scans - check the symbol form '
                          f'(bars e.g. {sorted(bar_syms)[:3]}, scans e.g. {sorted(scan_syms)[:3]})')
     hours = []
     h = t_from
@@ -233,7 +238,9 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
         'objects': {'snaps': so, 'bars': bo, 'scans': co},
         'input_counts': {k: v for k, v in counts.items() if k not in ('snaps_per_symbol', 'eligible_per_symbol', 'scan_symbols')},
         'symbol_overlap': round(overlap, 4),
-        'symbol_overlap_scans': round(scan_overlap, 4),
+        # WINDOWED: only scan rows inside a serving window (hour-900 s, hour] are read, so this is the share of bar
+        # symbols labelled in at least one window - not the scans store's full coverage (study record section 1.3: 229 -> 218).
+        'symbol_overlap_scans_windowed': round(scan_overlap, 4),
         'snapshots_per_coin': {'coins': len(counts['snaps_per_symbol']),
                                'min': min(counts['snaps_per_symbol'].values(), default=0),
                                'median': statistics.median(counts['snaps_per_symbol'].values()) if counts['snaps_per_symbol'] else 0,
@@ -377,6 +384,18 @@ def selftest():
         refuses('a symbol-form mismatch in the scans store refuses',
                 lambda: build([sp_], [bp_], [wcsv('badscans.csv', [dict(x, symbol=x['symbol'].replace('/', '')) for x in scans])], t_from, t_to),
                 'in the scans')
+        # ruling B: right form, partial coverage (scans label one of the bar coins) passes and records the windowed share
+        # a third quoted coin (CCC, a copy of AAA's snapshots and bars) the scans never label: scans share 1 of 3 (< 0.5),
+        # which the pre-ruling gate refused
+        part = [x for x in scans if x['symbol'] == 'AAA/USD']
+        sp3 = wcsv('snap3.csv', [dict(x, symbol='CCC/USD') for x in snaps if x['symbol'] == 'AAA/USD'])
+        bp3 = wcsv('bar3.csv', [dict(x, symbol='CCC/USD') for x in bars if x['symbol'] == 'AAA/USD'])
+        try:
+            _, sidep = build([sp_, sp3], [bp_, bp3], [wcsv('partscans.csv', part)], t_from, t_to)
+            check('scans in the right form covering fewer than half the bar coins pass, share recorded as windowed',
+                  0 < sidep['symbol_overlap_scans_windowed'] < SYMBOL_OVERLAP_MIN, str(sidep['symbol_overlap_scans_windowed']))
+        except SystemExit as e:
+            check('scans in the right form covering fewer than half the bar coins pass, share recorded as windowed', False, str(e)[:90])
         old = [dict(x, captured_at=ts(iso(x['captured_at']) - dt.timedelta(seconds=SCAN_WINDOW_S))) for x in scans]
         refuses('scans supplied but every in-universe regime unknown refuses',
                 lambda: build([sp_], [bp_], [wcsv('oldscans.csv', old)], t_from, t_to), 'regime unknown')

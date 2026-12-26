@@ -35,7 +35,18 @@ Phases (run in order; each appends to the run index and refuses to run out of or
 """
 import argparse, bisect, csv, datetime as dt, gzip, hashlib, io, json, math, os, random, statistics, sys
 
-INPUTS = ('btc_dominance_pct', 'mcap_momentum', 'funding_rate')
+COLUMNS = ('btc_dominance_pct', 'mcap_momentum', 'funding_rate')   # as stored in macro_feed_archive (read + counted)
+# Langston ruling C (1586432477331726347): the registered mcap input is replaced BEFORE any outcome is computed by the
+# 60-minute change of the vendor total, total_t / total_(t-60 min) - 1, read from snapshot.totalMarketCapUsd. The stored
+# column mcap_momentum is poll-over-poll (external-macro-feed.ts:430-432) and is exactly 0 on 89.2% of minutes. Both
+# endpoints must pass the same freshness test as every other input; either missing => the hour is unknown and counted,
+# never 0. The original definition stays in the study record; this is the only amendment (no third definition).
+MCAP_WINDOW_S = 3600
+INPUTS = ('btc_dominance_pct', 'mcap_change_60m', 'funding_rate')
+# Langston ruling A(2)/B(2): the trading-universe sensitivity (coin-hours with a known regime label = coins the scanner
+# labelled that hour) carries its own minimum population and REFUSES below it rather than publishing a thin arm.
+SENS_MIN_DAYS = 20
+SENS_MIN_COIN_HOURS = 2000
 REGIMES = ('strong_bull_trend', 'bull_trend', 'ranging', 'bear_trend', 'strong_bear_trend')  # canonical-regime-strategy-map.ts:64-69
 FEE_TAKER = 0.008          # per side, #1010 (conservative case)
 HURDLE_PP = 0.20           # worthwhile gain, percentage points, frozen in scope §3d
@@ -100,12 +111,13 @@ def load_macro(paths):
                 lst = dt.datetime.fromtimestamp(ls / 1000, dt.timezone.utc) if isinstance(ls, (int, float)) else iso(str(ls))
                 lag = (t - lst).total_seconds()
             key = t
-            vals = {k: fnum(r.get(k)) for k in INPUTS}
+            vals = {k: fnum(r.get(k)) for k in COLUMNS}
+            vals['total_mcap'] = fnum(snap.get('totalMarketCapUsd')) if isinstance(snap, dict) else None
             if key in series:
                 dup += 1
                 old = series[key]
                 if any((old[k] is None) != (vals[k] is None) or (old[k] is not None and abs(old[k] - vals[k]) > 1e-9 * max(1.0, abs(old[k])))
-                       for k in INPUTS):
+                       for k in COLUMNS + ('total_mcap',)):
                     disagree += 1
                 continue
             series[key] = {
@@ -129,12 +141,12 @@ def coverage(times, series):
         d = t.date().isoformat(); s = series[t]
         c = days.setdefault(d, {'minutes': 0, 'stale': 0, 'lag_unknown': 0, 'fallback': 0, 'gaps_gt90s': 0,
                                 'gaps_gt300s': 0, 'max_gap_s': 0,
-                                **{f'null_{k}': 0 for k in INPUTS}})
+                                **{f'null_{k}': 0 for k in COLUMNS + ('total_mcap',)}})
         c['minutes'] += 1
         if s['lag_s'] is None: c['lag_unknown'] += 1
         elif s['lag_s'] > STALE_S: c['stale'] += 1
         if s['fallback']: c['fallback'] += 1
-        for k in INPUTS:
+        for k in COLUMNS + ('total_mcap',):
             if s[k] is None: c[f'null_{k}'] += 1
         if prev is not None:
             g = (t - prev).total_seconds()
@@ -154,6 +166,20 @@ def feature_at(times, series, t, k):
     if s['lag_s'] is None or s['lag_s'] > STALE_S: return None, 'stale'
     if s[k] is None: return None, 'null'
     return s[k], None
+
+def mcap_change_at(times, series, t):
+    """Ruling C: total_t / total_(t-60 min) - 1. Each endpoint is the latest row at or before its instant minus the
+    visibility margin and must pass feature_at's own freshness test; a missing endpoint names which end failed."""
+    now, why = feature_at(times, series, t, 'total_mcap')
+    if now is None: return None, f'{why}_now'
+    then, why = feature_at(times, series, t - dt.timedelta(seconds=MCAP_WINDOW_S), 'total_mcap')
+    if then is None: return None, f'{why}_60m_ago'
+    if then <= 0: return None, 'nonpositive_60m_ago'
+    return now / then - 1, None
+
+def feature_fn(times, series, k):
+    if k == 'mcap_change_60m': return lambda t: mcap_change_at(times, series, t)
+    return lambda t: feature_at(times, series, t, k)
 
 # ───────────────────────────── outcomes ─────────────────────────────
 def load_quotes(path):
@@ -271,7 +297,7 @@ def ols(X, y):
 class Study:
     def __init__(self, times, series, quotes, splits, features=None):
         self.times, self.series, self.quotes, self.splits = times, series, quotes, splits
-        self.features = features or {k: (lambda t, k=k: feature_at(self.times, self.series, t, k)) for k in INPUTS}
+        self.features = features or {k: feature_fn(self.times, self.series, k) for k in INPUTS}
         self.rows = {h: coin_hours(quotes, h) for h in (24, 4)}
         self.split_of = {d: s for s, ds in splits.items() for d in ds}
         self._fcache = {}
@@ -290,11 +316,12 @@ class Study:
         xs = [v for v, why in (self.feat(name, t) for t in hours) if v is not None]
         return [quantile(xs, 1 / 3), quantile(xs, 2 / 3)], len(xs)
 
-    def table(self, name, b, h, split, regime=None, exclude_sub=False):
+    def table(self, name, b, h, split, regime=None, exclude_sub=False, scanned_only=False):
         excl = {'unknown_outcome': 0, 'split_tail': 0, 'substituted': 0}
         def val(r):
             if self.split_of.get(r['day']) != split: return None
             if regime is not None and r['regime'] != regime: return None
+            if scanned_only and r['regime'] is None: return None
             if r['y'] is None: excl['unknown_outcome'] += 1; return None
             if self.split_of.get(r['out_day']) != split: excl['split_tail'] += 1; return None
             if exclude_sub and r['sub']: excl['substituted'] += 1; return None
@@ -303,12 +330,41 @@ class Study:
             return tertile(x, b), r['y']
         return per_day(self.rows[h], val), excl
 
-    def look(self, name, b, h, split, leg, level, regime=None, exclude_sub=False, block=1, seed=SEED):
-        tab, excl = self.table(name, b, h, split, regime, exclude_sub)
+    def look(self, name, b, h, split, leg, level, regime=None, exclude_sub=False, block=1, seed=SEED, scanned_only=False):
+        tab, excl = self.table(name, b, h, split, regime, exclude_sub, scanned_only)
         res = block_boot(tab, level, block, seed, 0 if leg == 'spread' else 1)
+        # ruling B(3): every look publishes its own coin-hour denominator, so a regime arm resting on few labelled
+        # coins per day is visible beside the overall arm (MIN_REGIME_DAYS thin-flags on days only)
+        n_ch = sum(c[1] for d in tab.values() for c in d)
         return {'input': name, 'horizon_h': h, 'split': split, 'leg': leg, 'regime': regime or 'overall',
-                'exclude_substituted': exclude_sub, 'result': res, 'exclusions': excl,
+                'exclude_substituted': exclude_sub, 'result': res, 'exclusions': excl, 'n_coin_hours': n_ch,
+                'n_coin_hours_per_day': (n_ch / len(tab)) if tab else 0.0,
                 'thin': bool(regime) and (res is None or res['n_days'] < MIN_REGIME_DAYS)}
+
+    def sensitivity(self, name, b, primary, seed=SEED):
+        """Ruling A(2), pre-registered in the study record before the warm download: the decision look (24 h, test,
+        spread, block 1 and 2) re-run on coin-hours whose coin carried a regime label that hour (the scanner's trading
+        universe). REFUSES below SENS_MIN_DAYS test days or SENS_MIN_COIN_HOURS coin-hours. Reading: 'consistent' when
+        both block lengths have the primary's sign and the block-1 intervals overlap; otherwise 'inconsistent'. It never
+        changes the decision. It can show the result is not an artefact of mixing scanned and unscanned coins; it cannot
+        show what the coin-hours without a serving quote would have done, and does not validate their exclusion."""
+        s1 = self.look(name, b, 24, 'test', 'spread', DECISION_LEVEL, block=1, seed=seed, scanned_only=True)
+        s2 = self.look(name, b, 24, 'test', 'spread', DECISION_LEVEL, block=2, seed=seed, scanned_only=True)
+        out = {'input': name, 'population': 'coin-hours with a known regime label (scanned coins)',
+               'min_days': SENS_MIN_DAYS, 'min_coin_hours': SENS_MIN_COIN_HOURS, 'looks': [s1, s2],
+               'label': 'SENSITIVITY - not decision-bearing; cannot show what excluded coin-hours would have done'}
+        n_days = s1['result']['n_days'] if s1['result'] else 0
+        if n_days < SENS_MIN_DAYS or s1['n_coin_hours'] < SENS_MIN_COIN_HOURS or not s2['result']:
+            out.update(refused=True, reading=None, reason=f'below minimum: {n_days} days, {s1["n_coin_hours"]} coin-hours')
+            return out
+        p = (primary or {}).get('result')
+        if not p:
+            out.update(refused=False, reading=None, reason='no primary result to compare'); return out
+        same = all((L['result']['est'] > 0) == (p['est'] > 0) for L in (s1, s2))
+        overlap = s1['result']['lo'] <= p['hi'] and p['lo'] <= s1['result']['hi']
+        out.update(refused=False, reading='consistent' if same and overlap else 'inconsistent',
+                   sign_agrees=same, intervals_overlap=overlap)
+        return out
 
     def decide(self, name, b, seed=SEED):
         """The decision look for one input (24 h, overall, single-input spread), with its conditions."""
@@ -657,6 +713,7 @@ def main(argv=None):
         # B5: a control that misbehaves voids the result — the positive, or ANY input's own negative (run per input)
         void = not controls['positive']['detected'] or any(v['detected'] for v in controls['negative'].values())
         decisions = [] if void else [st.decide(k, b[k]) for k in INPUTS]
+        sens = [] if void else [st.sensitivity(d['input'], b[d['input']], d['looks'][0]) for d in decisions]
         sig = next((e for e in ix['entries'] if e['phase'] == 'sigma'), {})
         def di_se(res): return (res['hi'] - res['lo']) / (2 * Z_DECISION) if res and res.get('lo') is not None else None
         di_check = {}
@@ -681,10 +738,22 @@ def main(argv=None):
                              'smaller than r x the published gap. Each ratio is ONE observation on this run; it does not '
                              'establish the magnitude, or the sign, on another population.')
         index_append(a.index, ix, {'phase': 'test', 'pin': pin, 'force_reason': a.force_reason, 'controls': controls, 'void': void,
-                     'decisions': decisions, 'decision_interval_check': di_check,
+                     'headline_population': headline_population(quotes), 'decisions': decisions, 'sensitivity': sens,
+                     'decision_interval_check': di_check,
                      'refits': [st.refit(b, k) for k in INPUTS], 'family': st.family(b),
                      'baselines': st.baselines('test')})
     print(json.dumps(ix['entries'][-1], default=str)[:2000])
+
+def headline_population(quotes):
+    """Ruling A(1): the result is reported with its effective denominator at the headline."""
+    u = [v for v in quotes.values() if v['univ']]
+    real = sum(1 for v in u if not v['sub'] and v['bid'] and v['ask'])
+    sub = sum(1 for v in u if v['sub'] and v['bid'] and v['ask'])
+    return {'in_universe': len(u), 'serving_snapshot_quote': real, 'substituted_close': sub,
+            'unpriced': len(u) - real - sub, 'serving_share': (real / len(u)) if u else None,
+            'label': ('measured on the share of the registered bar universe carrying a serving quote. Unpriced = no '
+                      'serving snapshot in (hour-300 s, hour] and no fallback close; this is NOT condition (ii) (no '
+                      'eligible snapshot in any window), which is a per-coin quantity two orders of magnitude smaller.')}
 
 def run_controls(st, b_real, seed=SEED, noise_ratio=1.0):
     """Positive: synthetic input = the hour's equal-weighted forward 24 h net return + noise (sd = noise_ratio x its
@@ -732,6 +801,9 @@ def synth(tmp, n_days=120, n_coins=30, effect_pp=2.0, drift_pp=2.5, seed=7):
     dom, x = [], 0.0
     for _ in range(n_days * 24 + 48):
         x = 0.995 * x + math.sqrt(1 - 0.995 ** 2) * rng.gauss(0, 1); dom.append(x)
+    mcw, y = [], 0.0
+    for _ in range(minutes):
+        y += rng.gauss(0, 1); mcw.append(y)        # vendor total: a pure random walk (noise input)
     paths = []
     half = minutes // 2
     for part, (a, b, with_mod) in enumerate(((0, half, True), (half, minutes, False))):
@@ -743,7 +815,8 @@ def synth(tmp, n_days=120, n_coins=30, effect_pp=2.0, drift_pp=2.5, seed=7):
             row = {'captured_at': t.isoformat(), 'source': 'coingecko-pro-global',
                    'btc_dominance_pct': 50 + dom[m // 60], 'mcap_momentum': rng.gauss(0, 1),
                    'funding_rate': None if m % 2003 == 0 else rng.gauss(0, 1), 'fallback_active': m % 3001 == 0,
-                   'snapshot': json.dumps({'lastSuccessAt': (t - dt.timedelta(seconds=lag)).isoformat()})}
+                   'snapshot': json.dumps({'lastSuccessAt': (t - dt.timedelta(seconds=lag)).isoformat(),
+                                           'totalMarketCapUsd': None if m % 2503 == 0 else 3e12 * math.exp(0.001 * mcw[m])})}
             if with_mod: row['modifier_value'] = None
             buf.write(json.dumps(row) + '\n')
         open(p, 'wb').write(gzip.compress(buf.getvalue().encode()))
@@ -784,6 +857,17 @@ def selftest():
                t0 - dt.timedelta(milliseconds=100): {'lag_s': 5, 'btc_dominance_pct': 2.0}}
         v, _ = feature_at(sorted(ser), ser, t0, 'btc_dominance_pct')
         check('visibility margin keeps microseconds (row at t-0.1 s is not served)', v == 1.0, f'served={v}')
+        # ruling C: the 60-minute ratio, read at both endpoints; a null or stale endpoint is unknown, never 0
+        mk = lambda tot, lag=5: {'lag_s': lag, 'total_mcap': tot}
+        serm = {t0 - dt.timedelta(seconds=3630): mk(2.0e12), t0 - dt.timedelta(seconds=30): mk(2.1e12)}
+        v, w = mcap_change_at(sorted(serm), serm, t0)
+        check('mcap_change_60m = total_t / total_(t-60 min) - 1', v is not None and abs(v - 0.05) < 1e-12, f'{v} {w}')
+        serm[t0 - dt.timedelta(seconds=30)] = mk(None)
+        v, w = mcap_change_at(sorted(serm), serm, t0)
+        check('a null total at t is unknown (counted), never 0', v is None and w == 'null_now', f'{v} {w}')
+        serm = {t0 - dt.timedelta(seconds=4000): mk(2.0e12), t0 - dt.timedelta(seconds=30): mk(2.1e12)}
+        v, w = mcap_change_at(sorted(serm), serm, t0)
+        check('a gap at t-60 min refuses that end rather than splicing an older row', v is None and w == 'gap_60m_ago', f'{v} {w}')
         # overlapping minutes across files must agree
         dpath = os.path.join(tmp, 'dup.jsonl')
         with open(dpath, 'w', encoding='utf-8') as f:
@@ -835,7 +919,27 @@ def selftest():
               json.dumps({k: round(v['result']['lo'], 3) for k, v in neg.items()}))
         out = {d['input']: d['outcome'] for d in test['decisions']}
         check('planted effect (btc_dominance_pct) is retained', out.get('btc_dominance_pct') == 'retain', json.dumps(out))
-        check('noise inputs are not retained', all(out.get(k) != 'retain' for k in ('mcap_momentum', 'funding_rate')), json.dumps(out))
+        check('noise inputs are not retained', all(out.get(k) != 'retain' for k in ('mcap_change_60m', 'funding_rate')), json.dumps(out))
+        hp = test.get('headline_population') or {}
+        check('ruling A(1): the test entry carries the effective denominator at the headline',
+              hp.get('in_universe') and hp['serving_snapshot_quote'] + hp['substituted_close'] + hp['unpriced'] == hp['in_universe']
+              and 'NOT condition (ii)' in hp.get('label', ''), json.dumps({k: v for k, v in hp.items() if k != 'label'}))
+        sen = {x['input']: x for x in test.get('sensitivity', [])}
+        check('ruling A(2): the trading-universe sensitivity runs per input and reads consistent on the planted input',
+              sorted(sen) == sorted(INPUTS) and sen['btc_dominance_pct'].get('reading') == 'consistent'
+              and not sen['btc_dominance_pct']['refused'], json.dumps({k: (v['refused'], v.get('reading')) for k, v in sen.items()}))
+        fam_reg = [L for L in test['family'] if L.get('kind') == 'tertile' and L['regime'] != 'overall']
+        check('ruling B(3): every regime arm publishes its own coin-hour denominator',
+              fam_reg and all('n_coin_hours' in L and 'n_coin_hours_per_day' in L for L in fam_reg), str(len(fam_reg)))
+        _, tms_s, ser_s, _, qts_s, spl_s, _, _ = build(argparse.Namespace(macro=paths, quotes=qp, cutoff=base[base.index('--cutoff') + 1],
+                                                                          epoch_start=base[base.index('--epoch-start') + 1]))
+        # one scanned coin: enough test DAYS (>= SENS_MIN_DAYS) but too few coin-hours, so only the coin-hour minimum can refuse
+        unl = {k: (v if k[1] == 'C0' else dict(v, regime=None)) for k, v in qts_s.items()}
+        sr = Study(tms_s, ser_s, unl, spl_s).sensitivity('btc_dominance_pct', frozen_bounds(ix)['btc_dominance_pct'], None)
+        nd = sr['looks'][0]['result']['n_days'] if sr['looks'][0]['result'] else 0
+        check('ruling B(2): a thin scanned population (days met, coin-hours short) REFUSES instead of publishing a thin arm',
+              nd >= SENS_MIN_DAYS and 0 < sr['looks'][0]['n_coin_hours'] < SENS_MIN_COIN_HOURS and sr['refused']
+              and sr['reading'] is None, f"{sr.get('reason')} days={nd}")
         dic = test.get('decision_interval_check', {})
         check('test records the realized decision-interval SE against the pre-registered one (post hoc, labelled)',
               all(set(dic.get(k, {}).get('observed_se_pp', {})) == {'decision_block1', 'decision_block2', 'negative_control'}
