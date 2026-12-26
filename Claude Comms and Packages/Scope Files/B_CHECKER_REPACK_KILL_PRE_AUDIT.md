@@ -1,8 +1,8 @@
 # B-CHECKER-REPACK-KILL — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 change-class: non_architecture (as declared in the scope, `45abe5861`)
-Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **DRAFT r2 — the reproduction (A9) has run; A10's live read is owed; P4 needs a ruling. Not yet for
-Langston's PROCEED.**
+Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **DRAFT r3 (12-26) — a fresh reader's hits folded into A4, A6 and P4; A10's live read is owed (after 10:30Z); P4
+needs a ruling. Not yet for Langston's PROCEED.** `#1278`'s HOME now points at this row (item 3).
 
 **DEPLOY_WINDOWS row: OWED.** PM froze new `open` rows from 20:00Z Dec 24 until the release-done post (1585641629174202401).
 The Step-2 PROCEED is held until that row lands.
@@ -13,6 +13,8 @@ The Step-2 PROCEED is held until that row lands.
   "never starts inside the tick". **NOW:** a tick runs THREE git commands that can start the cleanup, not two. The third is the
   checker program's own fetch (A3). **REASON:** the census of fetch sites (A3, A5) found it. Plan item P1 carries the setting by
   environment instead, so all three commands inherit it.
+- **PREVIOUSLY STATED (r2, A4 and P4):** three alert sites can leave an untracked copy if a tick is killed. **NOW:** eight.
+  **REASON:** a full census of the poller's adds at `9d4b1cc3a` (A4, r3).
 - **PREVIOUSLY STATED (scope §2, item 6, F5):** a second site with the defect, if found, folds into this batch. **NOW:** one was
   found, the weekly database-map job (A5). **REASON:** census.
 
@@ -72,6 +74,12 @@ Population: every `governance-checker.service` start in the retained journal, De
   the saved keys only.
   ⇒ **A tick killed after an add and before its state save leaves that alert unknown to the checker** — the next tick mints a second
   copy, and the first is never resolved by the checker. Verification alerts are recovered (the queue returns the existing row).
+  - **r3 — the add-site census, re-derived at `9d4b1cc3a` (a fresh reader's lead).** r2 named three sites; there are **eight
+    adds with no store key**, each saved only at the tick's end: the graded three (`poller.mjs:1172`, `:1210`, `:1225`), the
+    fetch-fail pair (`:1062`, `:1067`), the drift alert (`:1107`), the rulebook-unreadable alert (`:1149`) and the weekly leg's
+    failure alert (`:1019`). The weekly leg's own add (`:998`) carries a store key and saves at the add (`:1008`), so it is
+    covered. The duplicate is also avoided when the condition has cleared by the next tick, but the first copy is then still
+    orphaned. → P4 now covers all eight.
   ⚠️ **Today's defect does not reach this:** at unit end only the LEFT-OVER git processes are killed; the poller has already exited
   and saved (A1: 0 runs without an end line). **The 120 s start limit is what could reach it** — today with a 98 s margin over the
   worst run, and after P3 with 8 s once a tick has waited 90 s for the lock.
@@ -99,7 +107,13 @@ recursive pass found it.
 - A tick the gc lock skips never starts the poller, so it writes nothing: `lastTick`, `openAlerts` and the fetch-fail streak all
   keep the last real tick's values. Each tick grades from scratch at the fetched ref (`poller.mjs`: `decideAlerts` over the
   enforceable set at `gradedRefSha`), so the next real tick 30 min later raises or resolves whatever the skipped one would have,
-  one tick late. **Nothing accumulates that a later tick must catch up.** NOT RE-READ.
+  one tick late. **Nothing accumulates that a later tick must catch up.**
+  - **r3 corrections (fresh reader, re-derived at `9d4b1cc3a`):** "from scratch" was too strong. A tick reuses `state.json` (open
+    alert ids, the fetch-fail streak, the weekly week and ref) and grades a window of recent commits, not the whole history. Two
+    real losses from a skipped tick: a condition that arose and cleared inside the skipped 30 minutes is never alerted; and the
+    weekly census catches up only within its ISO week, so losing every remaining tick of a week loses that week's run (one skip
+    does this only if it was the week's last eligible tick). `Persistent=true` adds nothing here: the timer is monotonic
+    (`OnUnitActiveSec=30min`), so no catch-up run follows a skip.
 - **What pages:** the heartbeat raises `governance-checker-silent` when `lastTick` is older than `TICK_MINUTES × HEARTBEAT_MISS_LIMIT`
   = 30 × 2 = **60 min** (`config.mjs:235-236`, `heartbeat-check.mjs:54-59`, strictly greater). One skip leaves the gap at ~60 min
   plus the tick's drift, so a single skip can page at the boundary and two in a row always do. ⇒ the plan treats one skip as
@@ -125,6 +139,8 @@ recursive pass found it.
   pack files the tick and the gc both touch) and a blast radius (the staging disk and memory, A10). Plan item P7 adds it.
 - The System Manual's scope (§9 rule 4) is trading architecture and maths; a crew-tooling clone is System Impact Map scope only.
   Judged N/A for the System Manual, stated so it can be challenged.
+
+- `REVIEWER: claim-only · three mechanism claims (A3 writers, A4 orphaned add, A6 skipped tick) — what other states fit · HITS: 8 add sites not 3; a mid-tick save on the weekly leg; "from scratch" overstated; weekly ISO-week loss; partial-clone lazy fetch (hypothesis) · re-derived y (first four at `9d4b1cc3a`; the fifth goes to the A10 read)`
 
 ### A9. The reproduction — RAN Dec 24 14:41:02–14:43:44Z, rc 0 (receipts: start 1585667586631274506, finish 1585670027196239878; PM accepted it as a report, 1585670149627846667)
 Five scratch copies of the live clone under `/root/ic_1j2/` (HEAD `3d8ca6835`, 21 packs, 0 tmp each), each run as a transient unit
@@ -178,8 +194,8 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
 - **P2 ← A2.** The gc unit as scoped; its `gc --auto` runs with the variables removed.
 - **P3 ← A1.** Keep the 90 s wait (8 s margin over the worst run seen), and say in the unit comment what happens when it is passed:
   the tick is killed at 120 s and loses only that run's state (A4).
-- **P4 ← A4.** Make every graded governance add idempotent at the queue: pass `storeDedupeKey: a.dedupeKey` at the three
-  opening sites (:1170, :1208, :1223), so a re-run after a kill gets the existing row's id back and saves it. The orphaned copy can
+- **P4 ← A4.** Make every add idempotent at the queue: pass `storeDedupeKey` equal to the add's own key at **all eight sites
+  (r3 census: `:1019`, `:1062`, `:1067`, `:1107`, `:1149`, `:1172`, `:1210`, `:1225` at `9d4b1cc3a`)**, so a re-run after a kill gets the existing row's id back and saves it. The orphaned copy can
   then not arise. ⚠️ **This touches the checker's alert path, which is wider than the scope's tick and gc units** — it needs
   Langston's ruling on whether it folds here (disposition 1, the batch's new 90 s wait is what brings the kill within reach) or
   goes to its own item; and a check that no current key is shared by two rows that should stay separate. Not built until ruled.
