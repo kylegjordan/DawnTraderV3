@@ -267,6 +267,18 @@ The offline parts of this document go to Langston without R-1..R-4 (PM item 2).
 
 ---
 
+### 9.1 Step 2 ruling — Langston PROCEED to Step 3, `1586499956196249745` (graded at `450655bac`; card Review = Approved)
+**Q-1: KEEP** the single `ON CONFLICT` upsert (retiring it would put a throw inside `emergencyStop`, a second F-2). **Q-2: KEEP the missing-key arm fail-closed** (without the key `ON CONFLICT (trading_mode)` is a Postgres error, so `setTradingMode` and `emergencyStop` are broken).
+**Conditions, folded at Step 3 (each re-read at the ref before it is coded):**
+- **C-1 (P-1):** the "refuse if a non-primary unique index exists" guard excludes `system_context_trading_mode_key` itself — `scripts/db-migrate.ts:193-195` writes the ledger row after the file's own COMMIT, so a re-run must pass on a database already in the target state.
+- **C-2 (P-5):** a separate dedupe key and title for the key-absent arm, `system-context-mode-key-absent`.
+- **C-3 (P-1 rollback header):** rolling the constraint back while this code is deployed makes the app refuse to boot; order is revert code first, then the database.
+- **C-4 (Q-1):** a genuine insert is loud — `RETURNING (xmax = 0)`, critical alert when true.
+- **C-5 (P-4):** correct the trip-failed alert body at `daily-loss-budget.ts:344` ("will retry on the next closed trade" is false once step 1 persisted).
+**Corrections, no work:** P-9 arithmetic — TS2353 `lattiLastAnchorTime` (count 2) leaves the baseline; the TS2345 message (count 3) drops to 1 and stays. P-5's placement between B72 and the TEC bootstrap block is fine.
+**Ruled on reported fact:** drizzle's `buildUpdateSet` drop (node_modules not at the ref) — Step 3 proves it with an emitted-SQL `.toSQL()` assertion before the characterisation goes into the completion report or the System Manual.
+**Sequencing (PM `1586491938348212239`):** no code until PM's go; row 107 Step 9 runs first after the release-done post; R-1..R-5 after release-done.
+
 ## 10. Plain-language summary
 **What the audit turned up.** The record that says whether each trading engine is on can, on a fresh database, be missing — and today a write to a missing record just disappears. The original 2025 design said "exactly two records, one per mode" and even assumed the database would enforce it; it never did. Two things the scope did not know: the existing start-up safety check runs only *after* the paper engine has already restarted, so a refusal there would come too late (Langston agreed and ruled a separate, earlier check); and once a missing record makes writes fail loudly, the kill switch would stop before it stops the engine — so the kill switch needs to keep going even if that one write fails. Smaller finds: two writes that silently drop their only field, two diagnostic reads that look up the wrong thing, and a database index the code claims exists but does not. The per-class on/off switch's setter, which nothing calls today, is kept: it is correct and is the only way the system itself can move that switch.
 
