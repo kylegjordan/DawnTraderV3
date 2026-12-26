@@ -1,7 +1,7 @@
 # B-CHECKER-REPACK-KILL — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 change-class: non_architecture (as declared in the scope, `45abe5861`)
-Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r5 (12-26) — Langston's rulings on r4 folded: P4 FOLDS here with four conditions; P6 takes option (b) with five;
+Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r6 (12-26) — his three r5 items folded (P7 carries the acknowledged-row mutes; A7's release-hour projection refuted; P6(b)'s pass bar named before the arm). r5: Langston's rulings on r4 folded: P4 FOLDS here with four conditions; P6 takes option (b) with five;
 P1 and P5 amended. The DEPLOY_WINDOWS row is still owed (below), so the PROCEED cannot land until it does (his agreement, not a send-back).** `#1278`'s HOME now points at this row (item 3).
 
 **DEPLOY_WINDOWS row: OWED.** PM froze new `open` rows from 20:00Z Dec 24 until the release-done post (1585641629174202401).
@@ -15,6 +15,10 @@ The Step-2 PROCEED is held until that row lands.
   environment instead, so all three commands inherit it.
 - **PREVIOUSLY STATED (r2, A4 and P4):** three alert sites can leave an untracked copy if a tick is killed. **NOW:** eight.
   **REASON:** a full census of the poller's adds at `9d4b1cc3a` (A4, r3).
+- **PREVIOUSLY STATED (A7):** "from 1 pack at 23:39Z Dec 23, 50 packs falls around 09:40Z Dec 25 — inside the release hour". **NOW:** refuted —
+  the clone held 29 packs then and 31 at 11:28:31Z Dec 26, 19 short of the limit. **REASON:** packs follow pushes, not the clock;
+  Langston, r5 reply 2026-12-26 (staging read 11:28:31Z): 2 packs on Dec 23, 27 on Dec 24 (to 20:40:25Z), **0 on Dec 25**, 2 on Dec 26 (09:42:12Z, 11:12:14Z) — 37.0 h and ~74 ticks with
+  no new pack. The Dec 25 slot did not run, so its quiet hour is **not** evidence the pause plan works. A7's mechanism stands.
 - **PREVIOUSLY STATED (r4, A10):** worst-case headroom 746 MiB. **NOW:** 758 MiB. **REASON:** r4 double-converted the gc peak;
   arm D's 962,748 KB is 940.2 MiB (Langston). Still under the 1 GiB line; P6's ruling is unchanged.
 - **PREVIOUSLY STATED (scope §2, item 6, F5):** a second site with the defect, if found, folds into this batch. **NOW:** one was
@@ -131,7 +135,8 @@ recursive pass found it.
   hour, A2) a clone that last finished a cleanup ~Dec 21 11:37Z would reach 50 packs about 34 h later — Dec 22 late to Dec 23,
   which fits the burst. ⚠️ **Which line it crossed, and when, is not in any log I can read; this is inference from the rate.**
 - **The same arithmetic is why the release window is at risk:** from 1 pack at 23:39Z Dec 23, 50 packs falls around 09:40Z Dec 25
-  — inside the 09:00–10:00Z release hour. That is what the pause plan (`e0b551d86`) covers.
+  — inside the 09:00–10:00Z release hour. That is what the pause plan (`e0b551d86`) covers. **r6: REFUTED (see §0) — the rate is a push
+  rate; Christmas had no pushes, so no clock projection of the pack count holds. The pause plan stays as cover for any release hour.**
 
 ### A8. System Impact Map and System Manual — read at `origin/migration/aws-supabase`
 - The System Impact Map covers the checker as an alert writer (B-GOV, ~:1111), its state contract with the heartbeat (`#637`,
@@ -250,12 +255,20 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   **(1)** positive-control the setting: report wall time beside peak (arms C/E/D ran 9.07 / 9.8 / 9.73 s on two CPUs); a one-thread run
   indistinguishable from those is evidence the setting did not take. Pass it as `-c pack.threads=1` on the gc command line (more legible
   in a unit file than the variables). **(2)** measure on a copy made at Step 3, not a 21-pack copy (the live clone is at 30 packs and refills
-  ~1.46/h; peak tracks object count). **(3)** "loses nothing" was overstated: a killed gc is what produced the 15 held files and 4.35 GiB
+  with pushes, not the clock — r6: Langston retracted his "~1.46/h"; the count at Step 3 cannot be forecast, so the copy is made at the
+  arm, in the same hour; peak tracks object count). **(3)** "loses nothing" was overstated: a killed gc is what produced the 15 held files and 4.35 GiB
   of `size-garbage`, and the two-week prune will not reach the Dec 23 files until ~Jan 6. Recoverable and better than losing the app, not
   free ⇒ **an OOM or MemoryMax kill of the gc unit must page** (its `OnFailure` path, specified at Step 3). **(4)** named coupling: the 512
   MiB leg is `token-watch-followup`'s cap, the subject of a live batch (KD-271, alert `1ab8d08e`); if that batch moves the cap, re-derive
   P6's headroom before close. **(5)** take the app's resident size twice at the arm-D read, so one sample is not read as a level when it may
   be a ramp. `MemoryMax=1536M` is 1.63× the corrected 940 MiB peak and stands.
+  **r6 — THE PASS BAR, NAMED BEFORE THE ARM RUNS (pre-registered):** from the 2,210 MiB available sample, ≥ 1 GiB worst case with a
+  healthy follow-up needs a one-thread peak **≤ 674 MiB** (2,210 − 512 − 1,024), a 28% cut on 940. A peak above 674 MiB **fails (b) on its
+  own test and the plan comes back** — it is not re-read as close enough. `MemAvailable` is read twice beside the app's resident size at
+  the arm, since available memory is the denominator; if it has moved, the bar is re-derived from the new reading **before** the peak is
+  looked at.
 - **P7 ← A8.** System Impact Map: a "checker clone upkeep" entry beside the B-GOV block — the two units, the shared lock, what
-  each writes, the gc's memory and timer, and the alert that sees a failure.
+  each writes, the gc's memory and timer, and the alert that sees a failure. **r6 (P4 condition 3):** also the acknowledged-row semantics —
+  after P4 the three acknowledged checker rows (`gov-staleopen:B-BOOK-TRUNCATE-HOTFIX`, `:B-TOKEN-ECONOMY`, `:B-VTS-REPLAY-GAPS`) become
+  mutes that survive a state-file loss, because `liveAlertIds` (`poller.mjs:656-668`) counts acknowledged as live.
 - **UNAUDITED:** the scope's objective-3 alert controls; the `dt-deploy` ssh-logout question (A5) — read, not folded.
