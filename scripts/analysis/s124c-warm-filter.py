@@ -11,10 +11,19 @@ half (study record section 1.3), so warm and database halves are cut identically
                                                                                -> interval_begin,symbol,close
 A row the window drops can never serve a quote, a fallback close, a regime label or a universe membership.
 
+LOSS CHECK (Langston 1586439733205143574, the objects not proven complete): for snap and scan the same pass also writes
+`OUT.csv.intervals.json`, the inter-row interval distribution per (symbol, UTC day) over EVERY row of the object, not
+only the kept ones. Export loss shows as excess intervals at integer multiples (2, 3, ...) of the modal interval, a
+truncation as a gap at the day's head or tail, a lost chunk as one long gap. Each (symbol, day) is measured on its own
+modal interval and intervals that cross midnight are dropped, so a monthly object and a daily object are measured the
+same way. The modal interval and its share are published per (symbol, day): the check degrades where they are unstable.
+
 usage: s124c-warm-filter.py {snap|scan|bar} IN.jsonl.gz OUT.csv     prints one JSON line of counts
        s124c-warm-filter.py selftest
 """
 import csv, datetime as dt, gzip, hashlib, json, os, sys
+from array import array
+from collections import Counter
 
 COLS = {'snap': ('captured_at', 'symbol', 'asset_class', 'bid', 'ask'),
         'scan': ('captured_at', 'symbol', 'asset_class', 'regime_label'),
@@ -29,9 +38,58 @@ def in_window(sec_into_hour, width):
     """(hour - width, hour]: the last `width` seconds of an hour, or exactly on the hour."""
     return sec_into_hour == 0 or sec_into_hour > 3600 - width
 
+DAY_S = 86400
+MULT_BINS = ('1', '2', '3', '4', '5+')
+
+def interval_stats(ts_by_sym):
+    """Per (symbol, UTC day): rows, modal interval (whole seconds), the share of intervals within 10% of it, intervals
+    binned by round(interval / modal), the longest gap, and the head and tail gaps to the day's edges. Rolled up per day."""
+    per_sd, per_day = {}, {}
+    for sym, arr in ts_by_sym.items():
+        days = {}
+        for t in sorted(arr):
+            days.setdefault(int(t // DAY_S), []).append(t)
+        for d, ts in days.items():
+            iv = [ts[i + 1] - ts[i] for i in range(len(ts) - 1)]
+            pos = [round(x) for x in iv if x > 0]
+            day = dt.datetime.fromtimestamp(d * DAY_S, dt.timezone.utc).strftime('%Y-%m-%d')
+            rec = {'rows': len(ts), 'dup': len(iv) - len([x for x in iv if x > 0]),
+                   'head_gap_s': round(ts[0] - d * DAY_S, 1), 'tail_gap_s': round((d + 1) * DAY_S - ts[-1], 1)}
+            mult = Counter()
+            modal = Counter(pos).most_common(1)[0][0] if pos else 0
+            if modal > 0:
+                rec['modal_s'] = modal
+                rec['modal_share'] = round(len([x for x in iv if x > 0 and abs(x - modal) <= 0.1 * modal]) / len(pos), 4)
+                for x in iv:
+                    if x <= 0: continue
+                    k = max(1, round(x / modal)); mult['5+' if k >= 5 else str(k)] += 1
+                rec['mult'] = {b: mult[b] for b in MULT_BINS}
+                rec['max_gap_s'] = round(max(iv), 1)
+            per_sd.setdefault(sym, {})[day] = rec
+            a = per_day.setdefault(day, {'symbols': 0, 'rows': 0, 'intervals': 0, 'mult': Counter(), 'max_gap_s': 0.0,
+                                         'tail_gaps': [], 'head_gaps': [], 'modal_shares': []})
+            a['symbols'] += 1; a['rows'] += len(ts); a['intervals'] += sum(mult.values()); a['mult'].update(mult)
+            a['max_gap_s'] = max(a['max_gap_s'], rec.get('max_gap_s', 0.0))
+            a['tail_gaps'].append(rec['tail_gap_s']); a['head_gaps'].append(rec['head_gap_s'])
+            if 'modal_share' in rec: a['modal_shares'].append(rec['modal_share'])
+    def q(v, p):
+        v = sorted(v); return v[min(len(v) - 1, int(p * len(v)))] if v else None
+    days_out = {}
+    for day, a in sorted(per_day.items()):
+        m = {b: a['mult'][b] for b in MULT_BINS}
+        days_out[day] = {'symbols': a['symbols'], 'rows': a['rows'], 'intervals': a['intervals'], 'mult': m,
+                         'excess_multiple_share': round(sum(m[b] for b in MULT_BINS[1:]) / a['intervals'], 6) if a['intervals'] else None,
+                         'max_gap_s': a['max_gap_s'],
+                         'tail_gap_s_p50_p90': [q(a['tail_gaps'], .5), q(a['tail_gaps'], .9)],
+                         'head_gap_s_p50_p90': [q(a['head_gaps'], .5), q(a['head_gaps'], .9)],
+                         'modal_share_p10_p50': [q(a['modal_shares'], .1), q(a['modal_shares'], .5)]}
+    return {'per_day': days_out, 'per_symbol_day': per_sd,
+            'method': 'per (symbol, UTC day) modal interval; cross-midnight intervals dropped; k = round(interval/modal)'}
+
 def run(kind, src, dst):
     n_in = n_out = 0
     first_bar = set()
+    ts_by_sym = {}
     tmp = dst + '.part'
     with gzip.open(src, 'rt', encoding='utf-8') as f, open(tmp, 'w', newline='', encoding='utf-8') as g:
         w = csv.writer(g); w.writerow(COLS[kind])
@@ -45,15 +103,25 @@ def run(kind, src, dst):
                 if key not in first_bar:      # universe membership: any one bar in the hour
                     first_bar.add(key); keep = True
             else:
-                sec = epoch(r['captured_at']) % 3600
+                e = epoch(r['captured_at']); sec = e % 3600
+                if kind == 'snap' or r.get('asset_class') == 'crypto_spot':
+                    ts_by_sym.setdefault(r['symbol'], array('d')).append(e)
                 keep = in_window(sec, 300 if kind == 'snap' else 900)
                 if kind == 'scan' and r.get('asset_class') != 'crypto_spot': keep = False
             if keep:
                 w.writerow(['' if r.get(c) is None else r.get(c) for c in COLS[kind]]); n_out += 1
     os.replace(tmp, dst)
     h = hashlib.sha256(open(dst, 'rb').read()).hexdigest()
-    return {'kind': kind, 'in': os.path.basename(src), 'rows_in': n_in, 'out': os.path.basename(dst), 'rows_out': n_out,
-            'out_sha256': h}
+    res = {'kind': kind, 'in': os.path.basename(src), 'rows_in': n_in, 'out': os.path.basename(dst), 'rows_out': n_out,
+           'out_sha256': h}
+    if kind != 'bar':
+        ip = dst + '.intervals.json'
+        with open(ip + '.part', 'w', encoding='utf-8') as g:
+            json.dump(interval_stats(ts_by_sym), g, sort_keys=True)
+        os.replace(ip + '.part', ip)
+        res['intervals'] = os.path.basename(ip)
+        res['intervals_sha256'] = hashlib.sha256(open(ip, 'rb').read()).hexdigest()
+    return res
 
 def selftest():
     import tempfile
@@ -76,9 +144,27 @@ def selftest():
             ('2026-05-15 10:01:00+00', '2026-05-15 10:30:00+00', '2026-05-15 10:55:00+00', '2026-05-15 10:54:00+00')]
     o3 = run('bar', mk('b.jsonl.gz', bars), os.path.join(d, 'b.csv'))
     ok3 = o3['rows_out'] == 2      # first bar of the hour (10:01) and 10:55; 10:30 and 10:54 dropped
-    for name, ok, got in (('snap window (hour-300 s, hour]', ok1, o), ('scan window + class', ok2, o2), ('bar window + first bar', ok3, o3)):
-        print(('PASS ' if ok else 'FAIL ') + name + ' ' + json.dumps(got['rows_out']))
-    return 0 if ok1 and ok2 and ok3 else 1
+    # loss check: a 10 s series on 2026-05-16 with one row dropped (one 2x interval), a 5-row chunk lost (one 6x gap) and
+    # the last 90 s missing (tail gap 100 s); a clean coin the same day; a row on the next day that must not join an interval
+    base = dt.datetime(2026, 5, 16, tzinfo=dt.timezone.utc).timestamp()
+    def iso(t): return dt.datetime.fromtimestamp(t, dt.timezone.utc).isoformat().replace('+00:00', 'Z')
+    lt = [base + 10 * i for i in range(8631) if i != 50 and not 200 <= i < 205]
+    rows = [{'captured_at': iso(t), 'symbol': 'L', 'asset_class': 'crypto_spot', 'bid': '1', 'ask': '2'} for t in lt]
+    rows += [{'captured_at': iso(base + 10 * i), 'symbol': 'C', 'asset_class': 'crypto_spot', 'bid': '1', 'ask': '2'} for i in range(8640)]
+    rows.append(dict(rows[0], captured_at='2026-05-17T00:00:05Z'))
+    o4 = run('snap', mk('l.jsonl.gz', rows), os.path.join(d, 'l.csv'))
+    st = json.load(open(os.path.join(d, 'l.csv.intervals.json')))
+    L = st['per_symbol_day']['L']['2026-05-16']; C = st['per_symbol_day']['C']['2026-05-16']
+    ok4 = (L['modal_s'] == 10 and L['mult'] == {'1': 8622, '2': 1, '3': 0, '4': 0, '5+': 1} and L['max_gap_s'] == 60
+           and L['tail_gap_s'] == 100 and C['mult']['1'] == 8639 and C['mult']['2'] == 0
+           and st['per_symbol_day']['L']['2026-05-17']['rows'] == 1 and 'mult' not in st['per_symbol_day']['L']['2026-05-17']
+           and st['per_day']['2026-05-16']['excess_multiple_share'] == round(2 / (8624 + 8639), 6) and 'intervals_sha256' in o4)
+    for name, ok, got in (('snap window (hour-300 s, hour]', ok1, o['rows_out']), ('scan window + class', ok2, o2['rows_out']),
+                          ('bar window + first bar', ok3, o3['rows_out']),
+                          ('loss check: dropped row = one 2x, lost chunk = one 6x gap, tail cut = tail gap, no cross-midnight interval',
+                           ok4, {'L': L, 'day': st['per_day']['2026-05-16']})):
+        print(('PASS ' if ok else 'FAIL ') + name + ' ' + json.dumps(got))
+    return 0 if ok1 and ok2 and ok3 and ok4 else 1
 
 if __name__ == '__main__':
     if len(sys.argv) == 2 and sys.argv[1] == 'selftest': sys.exit(selftest())

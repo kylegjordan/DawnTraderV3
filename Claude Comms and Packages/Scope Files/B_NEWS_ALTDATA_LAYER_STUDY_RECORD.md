@@ -107,3 +107,35 @@ The three items above and the proposed changes go to Langston before the warm do
 - My proposed "unknown if fewer than 50 rows in the window" is dropped: the direct ratio reads two endpoints and does not depend on the rows between them.
 
 **Not verified (Langston, stated):** the four `unverified-legacy` warm macro objects stay unproven-complete (`#1195`). The zero pattern is not affected: it reproduces at 89-90% in every month, including the two proven months and the database half.
+
+### 2.4 The warm objects not proven complete — Langston's ruling and what is registered (2026-12-26, Discord 1586439733205143574)
+**Asked by PM (16:58Z) before Kyle decides on the warm download. Registered here before any warm object is downloaded and before any outcome is computed.**
+
+**Correction to my question file:** "a skipped row cannot invent a price" was false. A lost snapshot does not only leave an hour unpriced: with a fallback close it becomes a **substituted** quote whose half-spread is the median of earlier same-hour-of-week real snapshots (calm-weighted, so it flatters a volatile hour), and with any other in-window snapshot it silently promotes an **older** one (age rises; the row still reads as real). A lost scan row likewise promotes an older regime label.
+
+**The objects (manifest re-read 2026-12-26 about 18:00Z with `dt-sql`, identical to the earlier read; query below, output committed as `Change Lists/S124C_WARM_MANIFEST_2026-12-26.csv`, 197 rows):**
+```sql
+select source_table, partition_label, completeness_basis, row_count, bytes_compressed, min_ts, max_ts
+from data_archive_manifest
+where tier = 'warm' and state = 'active'
+  and source_table in ('crypto_spot_ticker_snap', 'pair_scan_archive', 'crypto_spot_ohlc_1m')
+order by source_table, min_ts, partition_label;
+```
+| store | not proven (`unverified-legacy`) | proven (`source-count-matched`) | unproven share of the kept warm ROWS |
+|---|---|---|---|
+| snapshots | 4 monthly objects, 2026-05-01 → 08-31, 32,883,575 rows | 31 objects, 09-01 → 10-31, 21,797,711 rows | 60.1% of 54,681,286 |
+| scans | 93 objects, 05-04 → 08-31, 18,408,672 rows | 61 daily objects, 09-01 → 10-31, 13,734,069 rows | 57.3% of 32,142,741 |
+| bars | none | 6 objects, 05-01 → 10-31, 23,713,533 rows | 0% |
+(Kept set = objects with `max_ts` on or after 2026-05-15; the April objects are dropped.)
+
+**Where those months sit in the registered split (`split_days`: first half of days train, next quarter validation, last quarter test).** With the run's cutoff at 2026-12-28, the 226 days from the 2026-05-16 epoch split as train 05-16 → 09-05 (113 days), validation 09-06 → 10-31 (56), test 11-01 → 12-27 (57). Validation starts in September for any cutoff from 2026-12-18 on (computed over calendar days; the split is over days present in the data, so a day with no outcome row shifts the edges by that day). **So every unproven object falls in TRAIN: 108 of the 113 train days; validation reads only proven warm objects and test only the database half.** Train feeds: the frozen tertile bounds (input values at train hours that carry an outcome row), sigma_d and the placebo minimum detectable gap (published power figures), the train looks, baselines and the drop-one model (descriptive). **No decision leg reads a May-August quote.** The bounds can move only if an entire hour loses every coin's quote, and the macro values behind them are a separate store (§2.3, not verified).
+
+**Registered checks (run on the pulled data, before the study load phase):**
+- **L1 — loss estimated directly, per (symbol, UTC day), on every row of each object** (`s124c-warm-filter.py`, `OUT.csv.intervals.json`): the modal interval and its share; intervals binned by round(interval / modal) (an excess at 2, 3, … = rows lost one at a time); the longest gap (a lost chunk); head and tail gaps to the day's edges (truncation — meaningful for a monthly object only on its first and last day). Cross-midnight intervals are dropped so monthly and daily objects are measured the same way. Day statistics: `excess_multiple_share`, `max_gap_s`, tail and head gap p90.
+- **L2 — the loss channels against movement** (`s124c-quotes-extract.py`, `loss_by_move_tertile`): per month and per day, by the coin-hour's |bar move| tertile (bars are proven), the substituted, unpriced and regime-unknown shares and the snapshot and scan serving ages p50/p90. Day statistic: top tertile minus bottom tertile, for each of those.
+- **The band** (Langston: a band from day-level dispersion, not a two-month range): for each statistic, the proven days (09-01 → 10-31) set the reference. A day exceeds the band when its value is above the largest proven-day value. Under no difference each day exceeds with probability at most p0 = 1/(n_proven + 1). **An unproven month is FLAGGED on a statistic when its count of exceeding days has a binomial(n_days, p0) upper-tail probability below 0.01.**
+- **Precondition for L1:** a day whose modal-share p10 across symbols is below 0.5 is counted as *degraded*; a month with more than 20% degraded days is reported as one L1 cannot see into, and L2 carries it.
+- **Confound, stated:** proven objects are daily and Sep-Oct; unproven are monthly and May-Aug, so proof status, object granularity, season and pipeline version vary together. L1 is per (symbol, day) in both, which takes object granularity out of the statistic except at object edges; season and pipeline version are not separable here, and a flag is read as "these months differ", not "these months lost rows".
+- **Consequence of a flag:** the flagged months and statistics are published beside the result; sigma_d, the placebo minimum detectable gap and the train looks are recomputed on train days from unflagged months only and **both versions are published**. The decision legs are untouched (they read no May-August quote). No flag: the gaps are reported as counted unknowns, and L1 and L2 are still published.
+- **Spread and validation legs both ways** (Langston, folded into the work in hand): the decision now also reports the two test spread looks and the validation look with substituted quotes excluded (`spread_observed_only`). **Reported, not decision-bearing**; whether they should decide on the worse leg, as the absolute leg does, is put to Langston.
+- **Snapshots have no second source** (#1195): no row-for-row cross-check exists, and the study says so.

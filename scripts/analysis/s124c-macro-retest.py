@@ -392,6 +392,14 @@ class Study:
             outcome = 'park_open'
         rec = {'input': name, 'outcome': outcome, 'sign_agrees': sign_ok, 'abs_lo_worse': abs_lo,
                'abs_worse_leg': 'observed_only' if worse is a_obs else 'all_coin_hours', 'looks': [s1, s2, va, a_all, a_obs]}
+        # Langston 1586439733205143574: the spread and validation legs have no observed-only counterpart, and they gate
+        # both retain and retire - so a substituted-share difference lands there undetected. Run both ways and REPORT;
+        # the decision above is unchanged (whether these should also decide on the worse leg is put to Langston).
+        rec['spread_observed_only'] = {
+            'label': 'REPORTED, not decision-bearing: the same looks with substituted quotes excluded',
+            'looks': [self.look(name, b, 24, 'test', 'spread', DECISION_LEVEL, exclude_sub=True, block=1, seed=seed),
+                      self.look(name, b, 24, 'test', 'spread', DECISION_LEVEL, exclude_sub=True, block=2, seed=seed),
+                      self.look(name, b, 24, 'validation', 'spread', DECISION_LEVEL, exclude_sub=True, block=1, seed=seed)]}
         # scope 3d: wherever the absolute leg is negative, the per-side fee at which it turns positive — on the worse leg
         if worse['result']['est'] < 0 or outcome == 'park_fee_blocked':
             top = [x for x in self.rows[24] if self.inside(x, 'test') and x['y'] is not None
@@ -924,6 +932,10 @@ def selftest():
         check('ruling A(1): the test entry carries the effective denominator at the headline',
               hp.get('in_universe') and hp['serving_snapshot_quote'] + hp['substituted_close'] + hp['unpriced'] == hp['in_universe']
               and 'NOT condition (ii)' in hp.get('label', ''), json.dumps({k: v for k, v in hp.items() if k != 'label'}))
+        so = [d.get('spread_observed_only', {}).get('looks', []) for d in test['decisions'] if d['outcome'] != 'no_result']
+        check('the spread and validation legs are also reported with substituted quotes excluded, beside the decision',
+              so and all(len(L) == 3 and all(x['exclude_substituted'] and x['result'] for x in L) for L in so)
+              and [x['split'] for x in so[0]] == ['test', 'test', 'validation'], str(len(so)))
         sen = {x['input']: x for x in test.get('sensitivity', [])}
         check('ruling A(2): the trading-universe sensitivity runs per input and reads consistent on the planted input',
               sorted(sen) == sorted(INPUTS) and sen['btc_dominance_pct'].get('reading') == 'consistent'

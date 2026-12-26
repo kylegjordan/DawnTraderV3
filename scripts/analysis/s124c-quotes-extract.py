@@ -97,7 +97,7 @@ def load_bars(paths, counts):
     """Universe: coins with a 1-minute bar BEGINNING in [hour-1h, hour) - the hour that has ended at `hour`, so no
     bar from after the decision moment counts (CHOICE: membership as of the hour just completed). Fallback close:
     the close of the newest bar ending in (hour - BAR_CLOSE_WINDOW_S, hour]."""
-    univ, close, seen, objects = set(), {}, {}, []
+    univ, close, seen, objects, span = set(), {}, {}, [], {}
     for p in paths:
         rows, meta = read_rows(p); objects.append(meta)
         for r in rows:
@@ -111,6 +111,12 @@ def load_bars(paths, counts):
             seen[(sym, b)] = cv
             h_univ = b.replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1)
             univ.add((h_univ, sym))
+            if cv is not None and cv > 0:   # the hour's first and last valid close, for the loss-by-move table
+                sp = span.get((h_univ, sym))
+                if sp is None: span[(h_univ, sym)] = [b, cv, b, cv]
+                else:
+                    if b < sp[0]: sp[0], sp[1] = b, cv
+                    if b > sp[2]: sp[2], sp[3] = b, cv
             end = b + dt.timedelta(minutes=1)
             h = hour_of(end)
             if (h - end).total_seconds() >= BAR_CLOSE_WINDOW_S: continue
@@ -119,7 +125,40 @@ def load_bars(paths, counts):
             k = (h, sym)
             if k not in close or end > close[k][0]:
                 close[k] = (end, c)
-    return univ, close, objects
+    move = {k: abs(v[3] / v[1] - 1) for k, v in span.items() if v[2] > v[0]}
+    return univ, close, objects, move
+
+def move_cutpoints(move, univ):
+    """Per month, the 1/3 and 2/3 quantiles of |move| over in-universe coin-hours that have one (ties fall low)."""
+    by = {}
+    for (h, sym), m in move.items():
+        if (h, sym) in univ: by.setdefault(h.strftime('%Y-%m'), []).append(m)
+    out = {}
+    for k, v in by.items():
+        v.sort(); out[k] = (v[int(len(v) / 3)], v[int(2 * len(v) / 3)]) if len(v) >= 3 else None
+    return out
+
+def move_tertile(m, cuts):
+    if m is None or cuts is None: return 'no_move'
+    return 't1_low' if m <= cuts[0] else ('t2_mid' if m <= cuts[1] else 't3_high')
+
+def loss_table(cells):
+    """Langston 1586439733205143574: per month and per day, by the coin-hour's move tertile, the shares a lost row would
+    move - substituted, unpriced, regime unknown - and the serving ages a lost row would stretch, p50 and p90."""
+    def q(v, p):
+        v = sorted(v); return v[min(len(v) - 1, int(p * len(v)))] if v else None
+    out = {}
+    for key, c in cells.items():
+        scope, period, tert = key
+        n = c['in_universe']
+        out.setdefault(scope, {}).setdefault(period, {})[tert] = {
+            'in_universe': n, 'real': c['real'], 'substituted': c['substituted'], 'unpriced': c['unpriced'],
+            'substituted_share': round(c['substituted'] / n, 4) if n else None,
+            'unpriced_share': round(c['unpriced'] / n, 4) if n else None,
+            'regime_unknown_share': round(c['regime_unknown'] / n, 4) if n else None,
+            'snap_age_s_p50_p90': [q(c['snap_age'], .5), q(c['snap_age'], .9)],
+            'scan_age_s_p50_p90': [q(c['scan_age'], .5), q(c['scan_age'], .9)]}
+    return out
 
 def load_scans(paths, counts):
     reg, seen, objects = {}, {}, []
@@ -149,7 +188,8 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
               'snaps_per_symbol': {}, 'eligible_per_symbol': {}, 'bar_rows': 0, 'bar_duplicate': 0,
               'scan_rows': 0, 'scan_duplicate': 0, 'scan_labelled': 0, 'scan_symbols': set()}
     snaps, so = load_snaps(snap_paths, counts)
-    univ, close, bo = load_bars(bar_paths, counts)
+    univ, close, bo, move = load_bars(bar_paths, counts)
+    cuts = move_cutpoints(move, univ)
     reg, co = load_scans(scan_paths, counts)
     bar_syms = {s for _, s in univ}; snap_syms = set(counts['eligible_per_symbol'])
     overlap = len(bar_syms & snap_syms) / len(bar_syms) if bar_syms else 0.0
@@ -184,6 +224,7 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
          'unpriced_hs_population': 0, 'regime_unknown': 0, 'quote_not_in_universe': 0, 'hs_n_used': []}
     snap_age, scan_age = [], []     # seconds before the hour of the serving snapshot / scan label, in-universe rows
     month = {}
+    cells = {}                      # (scope month|day, period, move tertile incl. 'all') -> counts and ages
     for h in hours:
         how = h.weekday() * 24 + h.hour
         pending = []
@@ -219,6 +260,16 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
             if inu:
                 c['coin_hours_in_universe'] += 1; m['in_universe'] += 1
                 if not row['regime']: c['regime_unknown'] += 1
+                tert = move_tertile(move.get((h, sym)), cuts.get(mk))
+                for key in (('per_month', mk, tert), ('per_month', mk, 'all'), ('per_day', h.strftime('%Y-%m-%d'), tert)):
+                    e = cells.setdefault(key, {'in_universe': 0, 'real': 0, 'substituted': 0, 'unpriced': 0,
+                                               'regime_unknown': 0, 'snap_age': [], 'scan_age': []})
+                    e['in_universe'] += 1
+                    if s: e['real'] += 1; e['snap_age'].append((h - s[0]).total_seconds())
+                    elif row['substituted']: e['substituted'] += 1
+                    else: e['unpriced'] += 1
+                    if rg: e['scan_age'].append((h - rg[0]).total_seconds())
+                    else: e['regime_unknown'] += 1
             out.append(row)
         for sym, hs in pending:     # added only after the hour is written: an hour never informs its own fallback
             hs_hist.setdefault((sym, how), []).append(hs)
@@ -269,6 +320,12 @@ def build(snap_paths, bar_paths, scan_paths, t_from, t_to):
                                    'median_n': statistics.median(n_used) if n_used else 0},
         'per_month_real_share': {k: {**v, 'real_share': round(v['real'] / v['in_universe'], 4) if v['in_universe'] else None}
                                  for k, v in sorted(month.items())},
+        # Langston 1586439733205143574: a lost snapshot or scan row does not only add an unpriced hour; it can promote an
+        # older in-window row (age rises, uncounted) or a calm-weighted substituted quote. Published per month and per
+        # day, split by the coin-hour's |move| tertile (bar closes, which are proven complete), so the loss channels can be
+        # compared between unproven and proven objects at day level. Cutpoints are per month; ties fall to the lower tertile.
+        'loss_by_move_tertile': {**loss_table(cells), 'cutpoints': {k: (list(v) if v else None) for k, v in sorted(cuts.items())},
+                                 'move': 'abs(close of the last bar / close of the first bar - 1), bars beginning in [hour-1h, hour)'},
     }
     return out, side
 
@@ -439,6 +496,20 @@ def selftest():
         o2, s2 = os.path.join(tmp, 'q2.csv'), os.path.join(tmp, 'q2.json')
         write(out, side, o1, s1); write(*build([sp_], [bp_], [cp_], t_from, t_to), o2, s2)
         check('deterministic: two runs give the same sha256', json.load(open(s1))['output']['sha256'] == json.load(open(s2))['output']['sha256'])
+        lbt = json.load(open(s1))['loss_by_move_tertile']
+        tot = sum(v['in_universe'] for k, v in lbt['per_month']['2026-06'].items() if k != 'all')
+        check('loss-by-move table: tertile cells sum to the month, and the month equals per_month_real_share',
+              tot == lbt['per_month']['2026-06']['all']['in_universe']
+              == json.load(open(s1))['per_month_real_share']['2026-06']['in_universe'], str(tot))
+        mv = {(base, 'X'): 0.001, (base, 'Y'): 0.002, (base, 'Z'): 0.010, (base, 'W'): 0.020}
+        ct = move_cutpoints(mv, set(mv))['2026-06']
+        lt = loss_table({('per_month', '2026-06', 't3_high'): {'in_universe': 4, 'real': 1, 'substituted': 2, 'unpriced': 1,
+                         'regime_unknown': 1, 'snap_age': [10.0], 'scan_age': [60.0, 70.0, 80.0]}})['per_month']['2026-06']['t3_high']
+        check('loss-by-move helpers: cutpoints at 1/3 and 2/3, tertile assignment, shares and ages',
+              ct == (0.002, 0.010) and move_tertile(0.0015, ct) == 't1_low' and move_tertile(0.005, ct) == 't2_mid'
+              and move_tertile(0.5, ct) == 't3_high' and move_tertile(None, ct) == 'no_move'
+              and lt['substituted_share'] == 0.5 and lt['unpriced_share'] == 0.25 and lt['regime_unknown_share'] == 0.25
+              and lt['scan_age_s_p50_p90'] == [70.0, 80.0], json.dumps([ct, lt]))
         pm = json.load(open(s1))['per_month_real_share']
         check('per-month real-snapshot share is reported (condition (iv))', set(pm) == {'2026-06', '2026-07'}
               and 0 < pm['2026-06']['real_share'] < 1 and pm['2026-07']['real_share'] == 1,
