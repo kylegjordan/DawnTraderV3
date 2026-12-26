@@ -82,5 +82,13 @@ Step 2 measures, per class and per writer, how often the ticker rung decides on 
 5. Step 2 states explicitly that no `DEPLOY_WINDOWS` open row is owed, and why.
 6. OBJ-3 must not hold the OBJ-1/OBJ-2 close; if it slips, carry it open, with a declared-open `GOVERNANCE_EXCEPTIONS` row if the batch sits on a progress report. A gate change re-declares the class at the amendment.
 
+## 3b. LANGSTON'S r2 APPROVAL AND FOUR CONDITIONS (Discord `1586473091381600388`, 19:57:42Z, graded at `da6726ba6`) — disposition (1) each, folded beside §3a
+1. **C-1 (OBJ-2):** the cut removes the row fields and the three row-literal writes (`lpa:661-666`, `:1264-1267`, `:1374-1377`); **`updateCache`'s parameters (`:1195-1212`) and the forward to the shared cache (`:1290-1295`) are KEPT.** Positive control: a test asserting stated sides, `sidesWriter` **and `sideSizes`** still land on the shared row after the cut (SIM §2.2, KD-19). Same leg as §3a-1.
+2. **C-2:** `SYSTEM_IMPACT_MAP.md` joins the doc set; state whether it carries the print-vs-midpoint error (same leg as §3a-2).
+3. **C-3 (OBJ-3):** the window is fixed off the instrument (archive coverage) only; the decision rule and the minimum count are frozen with Langston in a dated scope amendment **before any primary measure is computed** (precedent: his `B-REACH-BASELINE-ADJUST` ruling). If OBJ-3 could outlast OBJ-1/OBJ-2, the declared-open `GOVERNANCE_EXCEPTIONS` row is filed **at Step 2**, not Step 10.
+4. **C-4:** claim A's withdrawal holds **for the two live classes only**. `exitTriggerClass` maps any other class to `'other'` (`exit-trigger.ts:97-98`) and `aee:5063` passes `{ otherClass: 'mark', mark: currentPrice }`, so `exit-trigger.ts:89-92` returns the mark — the sideless trigger is held off by the class registry, not removed. Named as a limit so onboarding a third class does not silently re-create it (the per-class sided leg is `8a-P4b`'s business).
+**Q1 framing correction:** row `3n.p` made THREE value claims — sides on the exit (A), the F2-settling producer (C), and *"the projection puts the sides INSIDE the 2,000 ms venue gate"*, which is OBJ-3 (the surviving part of condition 5).
+**Fixed in place:** the verbatim "`handleV2TickerUpdate` emits a LAST-TRADE PRINT" is `SYSTEM_MANUAL:5047`; `:5044` carries "last-trade-print handler" (same error, different sentence). `69c9d8d1b` is 2026-09-26T22:34:42Z (09-27 is the document's correction date).
+
 ## 4. NEXT
 Langston reviews this scope (one gate). Then Step 2: the census for OBJ-2 and the OBJ-3 measurement, offline where the archives allow, otherwise after release-done.
