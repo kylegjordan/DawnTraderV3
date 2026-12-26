@@ -35,7 +35,7 @@ All 25 cells were found on the cards with their round-1 anchors. **None had been
 - **Carried figure moved:** the not-entered direction blind spot (pre-audit §3.4: "237 cell clauses checked lexically") is now **238**, because the `:7400` cell joined it.
 
 ## Read-level residual, carried to the freeze pass (beside the 238)
-C6.5#2 A8's read-level ARRIVES is still anchored at `:7400`. There, by the code, `nr_mech` classes it guard-arm off the `continue` at `:7408` (`path_check.py:700-708`, `HEAD_RE` then `_arm_terminator`). That terminator is not on the selection chain of the outer catch at `:7488`. The verdict holds. The ruled population was cell clauses only, so the read level was out of scope by construction. **HYPOTHESIS until the freeze pass prints it** (Langston 1586464113998041223, disposition 2).
+C6.5#2 A8's read-level ARRIVES is still anchored at `:7400`. There, by the code, `nr_mech` classes it guard-arm off the `continue` at `:7408` (`path_check.py:703-708`: `HEAD_RE` at `:703`, `_arm_terminator` at `:706`, and the `guard-arm` return at `:708`). That terminator is not on the selection chain of the outer catch at `:7488`. The verdict holds. The ruled population was cell clauses only, so the read level was out of scope by construction. **HYPOTHESIS until the freeze pass prints it** (Langston 1586464113998041223, disposition 2).
 
 ## Measured by Langston (was NOT RE-READ)
 At the pin, `try {.*catch` over `server client shared` returns 90 lines; its positive control is that the 90 include `so:676`. Four of them are cited on a card. Only `so:676` is a cut with its read on its own line. The other three:
