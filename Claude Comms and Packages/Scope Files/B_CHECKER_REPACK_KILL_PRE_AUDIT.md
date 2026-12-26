@@ -1,7 +1,8 @@
 # B-CHECKER-REPACK-KILL — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 change-class: non_architecture (as declared in the scope, `45abe5861`)
-Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r9 (12-26) — Langston's r8 CHANGES-NEEDED folded: summary leg re-measured from a fully classified journal (copy deploy-readable),
+Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r10 (12-26) — Langston's r9 items folded: F1 figure corrected (3 of 9, not 5), F2 per-occurrence cap, F3 condition-failure
+page distinction. r9 (12-26) — Langston's r8 CHANGES-NEEDED folded: summary leg re-measured from a fully classified journal (copy deploy-readable),
 r8's "peak not logged" corrected, a gc-side `ExecCondition` makes the exclusion structural on the start path; gc page per-occurrence and exercised;
 resolve-only rule in P7 and in the `gov-staleopen` alert body (P4c); comment span cite fixed. r8: Langston's r7 CHANGES-NEEDED folded: the summary exclusion re-sourced to the HEALTHY period (Dec 2–15 journal);
 P4b states checker rows become resolve-only; his `7051cf96` disposition recorded; A7's forward sentence cut; sequencing → PM. r7: Langston's r6 CHANGES-NEEDED folded: P7's acknowledged-row sentence withdrawn (wrong on both legs); P4 gains
@@ -290,10 +291,20 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   arm, in the same hour; peak tracks object count). **(3)** "loses nothing" was overstated: a killed gc is what produced the 15 held files and 4.35 GiB
   of `size-garbage`, and the two-week prune will not reach the Dec 23 files until ~Jan 6. Recoverable and better than losing the app, not
   free ⇒ **an OOM or MemoryMax kill of the gc unit must page** (its `OnFailure` path, specified at Step 3). **r9 (Langston r8 item 2):** the
-  Token Watch pager keys per unit, so a second failure while the first row is open mints nothing — measured, 9 summary exit-75 failures made
-  5 rows, and the summary and follow-up keys have sat open since 12-15 (`b1fc5853`, `1ab8d08e`, both mine in the Token Watch batch). The gc's page
+  Token Watch pager keys per unit, so a second failure while the first row is open mints nothing — the 9 summary exit-75 failures in the journal window
+  minted 3 rows (`522b7e22`, `e5e37576`, `e355618a`); the other 6 minted nothing while `e355618a` stayed open (Langston's measure, control 79
+  rows on other keys those days), and the summary and follow-up keys have sat open since 12-15 (`b1fc5853`, `1ab8d08e`, both mine in the Token Watch batch). The gc's page
   is new in this batch, so its key is **per occurrence** (unit + systemd invocation id): every kill pages. And it is **exercised before close**:
-  one gc run killed under its cap on purpose, the row shown, then resolved. Inspection cannot prove a page (#661 leg 3). **(4)** named coupling: the 512
+  one gc run killed under its cap on purpose, the row shown, then resolved. Inspection cannot prove a page (#661 leg 3).
+  **r10 F2 — the per-occurrence key is bounded:** the timer allows ~21 runs/day, so a persistent memory condition could mint ~21 rows a day
+  into the queue every session reads. The key is per occurrence for the **first 3 kills in a UTC day**; from the 4th it is
+  `<unit>:<UTC date>`, so further kills that day fold into one open row (dedupe while non-terminal) and the 4th page says the run is now
+  failing repeatedly. Worst case: 4 rows a day. **r10 F3 — a failed condition must not read as a memory kill:** per systemd 255
+  (`man systemd.service`, read by Langston on staging), an `ExecCondition=` exit of 255, a timeout or a signal marks the unit failed and reaches
+  `OnFailure`. So: (i) the condition is `sh -c '! systemctl is-active --quiet token-watch-summary.service'`, which exits only 0 or 1; (ii) the
+  page body carries systemd's result for the failed run (`oom-kill`, `timeout`, `signal`, `exit-code` plus status), and Step 3 proves the
+  two cases read differently — one condition killed by a signal, one gc killed by its cap — before close. NOT RE-READ: that systemd 255 hands
+  the `OnFailure` unit the failed unit's result through its `MONITOR_*` variables; Step 3 reads the man page on the box before relying on it. **(4)** named coupling: the 512
   MiB leg is `token-watch-followup`'s cap, the subject of a live batch (KD-271, alert `1ab8d08e`); if that batch moves the cap, re-derive
   P6's headroom before close. **(5)** take the app's resident size twice at the arm-D read, so one sample is not read as a level when it may
   be a ramp. `MemoryMax=1536M` is 1.63× the corrected 940 MiB peak and stands.
