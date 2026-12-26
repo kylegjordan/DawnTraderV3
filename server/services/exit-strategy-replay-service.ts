@@ -369,6 +369,10 @@ export function computeWindowRecord(
   const last = replayBars.length > 0 ? replayBars[replayBars.length - 1] : undefined;
   const startMin = Math.floor(entryTime / 60_000);
   const endMin = Math.floor(exitTime / 60_000);
+  // Reading rule (Langston Step 4 J-4): coverage counts minutes in [floor(entry), floor(exit)] from
+  // ALL fetched bars, so the entry-minute bar (label before entryTime) counts here although the
+  // replay slice (>= entryTime) excludes it. Coverage can read 1.0 on a window whose first bar the
+  // replay never saw — one minute at most. The gap field answers a different question.
   const inWindow = allBars.filter(b => {
     const m = Math.floor(b.timestamp / 60_000);
     return m >= startMin && m <= endMin;
@@ -418,7 +422,7 @@ export interface GuardedRow {
 }
 
 /** Pure. Exported for the P3 tests. */
-export function guardRow(ctx: Pick<ReplayContext, 'entryPrice' | 'baselinePnlPct'>, e: VirtualExit): GuardedRow {
+export function guardRow(ctx: Pick<ReplayContext, 'entryPrice' | 'baselinePnlPct' | 'actualExitPrice'>, e: VirtualExit): GuardedRow {
   const meta: Record<string, unknown> = { ...e.metadata };
   const prior = meta.validity as RowValidity | undefined;
   let validity: RowValidity = prior && prior in VALIDITY_RANK ? prior : 'ok';
@@ -445,6 +449,12 @@ export function guardRow(ctx: Pick<ReplayContext, 'entryPrice' | 'baselinePnlPct
     raw.virtual_duration_min = String(durationMin); durationMin = null; raise('exceeds_column_range');
   }
   let baselinePnlPct: number | null = ctx.baselinePnlPct ?? null;
+  // F-2b: a non-positive realized exit already nulls A's own row above; the siblings must not
+  // publish a difference against that same baseline.
+  if (baselinePnlPct != null && (!(ctx.entryPrice > 0) || !(ctx.actualExitPrice > 0))) {
+    meta.baseline_refusal = { code: 'non_positive_price', raw: String(baselinePnlPct) };
+    baselinePnlPct = null;
+  }
   if (baselinePnlPct != null && !(Math.abs(baselinePnlPct) < PNL_COLUMN_LIMIT)) {
     meta.baseline_refusal = { code: 'exceeds_column_range', raw: String(baselinePnlPct) };
     baselinePnlPct = null;

@@ -65,7 +65,7 @@ PM terms for Steps 3-5 (`1586458191036944487`): offline, no deploy, no staging r
     .map(e => ({ ...e, metadata: { ...e.metadata, ...windowRecord, validity: baseValidity } }));
 ```
 
-**P2 — recorder on every fired row** (`exit-strategy-replay.ts` `computeSpikeDistance`/`attachSpikeDistances`). Fired = not A, `exitTime` set, not `INSUFFICIENT_DATA`, no `metadata.source`. `spike_distance = {price, atr_multiple, pct_of_entry, neighbors: both|earlier|later|none, direction: up|down|none, bar_ts}`; up = min(high − max(open,close), high − neighbour.high), down mirrored, floored at 0; neighbours = adjacent bars within 10 min, taken from the FULL fetch (pre-entry bars included). ATR ≤ 0 / non-finite ⇒ `atr_multiple: null`, `atr_multiple_refused: 'degenerate_denominator'`. Exit bar not in the fetch ⇒ `spike_distance: null`, `spike_distance_refused: 'exit_bar_not_found'`. `atr_branch` on every replayed row. `peak_isolated_spike` is defined in `VALIDITY_RANK` and armed by nothing — **unit-test-only by construction; its absence in data is not evidence** (#661 leg 3). Pre-audit P2 text updated to these field names in `4f6f6bc55` (the r0.4 draft names are marked superseded).
+**P2 — recorder on every fired row** (`exit-strategy-replay.ts` `computeSpikeDistance`/`attachSpikeDistances`). Fired = not A, `exitTime` set, not `INSUFFICIENT_DATA`, no `metadata.source`. `spike_distance = {price, atr_multiple, pct_of_entry, neighbors: both|earlier|later|none, direction: up|down|none, bar_ts}`; up = min(high − max(open,close), high − neighbour.high), down mirrored, floored at 0; neighbours = adjacent bars within 10 min, taken from the FULL fetch (pre-entry bars included). ATR ≤ 0 / non-finite ⇒ `atr_multiple: null`, `atr_multiple_refused: 'degenerate_denominator'`. Exit bar not in the fetch ⇒ `spike_distance: null`, `spike_distance_refused: 'exit_bar_not_found'`. `atr_branch` on every row that had a bar from entry onward; ABSENT (not null) on the no-post-entry-bar rows, which `mkInsufficient` (`exit-strategy-replay.ts:185-196`) builds without the ATR metadata (Langston Step 4 riding item iii). `peak_isolated_spike` is defined in `VALIDITY_RANK` and armed by nothing — **unit-test-only by construction; its absence in data is not evidence** (#661 leg 3). Pre-audit P2 text updated to these field names in `4f6f6bc55` (the r0.4 draft names are marked superseded).
 
 **P5 — reader** (`exit-strategy-ablation-aggregator.ts`).
 ```sql
@@ -100,6 +100,15 @@ SELECT ..., (percentile_cont(0.5) WITHIN GROUP (ORDER BY virtual_pnl_pct))::floa
 3. **Spike neighbours use pre-entry bars.** The bar just before entry can be the "earlier" neighbour of an exit in the first minute.
 4. **`window_coverage` counts distinct minutes in [floor(entry), floor(exit)] from ALL fetched bars**, while `window_end_gap_s` uses the last bar at or after entry — so a trade whose only post-entry bars are after the exit minute still reads coverage from the in-window ones. Consistent with P1's wording; say if you read it differently.
 5. **`baseline_pnl_pct` as the pair for beat/tie/lose** rather than a self-join on variant A's row. A's P&L is written from the same `ctx.baselinePnlPct`, so they are equal by construction; the join was avoided for cost.
+
+## Round 2 — Langston CHANGES NEEDED `1586466005931004038`, folded
+- **F-1** trade-count gate: `AND variant_id <> 'A'` beside the NULL filter (`exit-strategy-ablation-aggregator.ts`, the distinct-trade query). A carries the realized P&L on every path, so an A-only trade no longer counts toward `ready`. Test: the trades query carries the predicate.
+- **F-2a** `nDiff` (= `count(diff)` = beat + tie + lose) on `ExitStrategyVariantStats`. Test: `nDiff` 10.
+- **F-2b** `guardRow` refuses `baseline_pnl_pct` (`baseline_refusal.code = 'non_positive_price'`, raw kept) when the realized exit or the entry is not > 0 (NaN included); row validity unchanged. Signature now picks `actualExitPrice`. Test: 0, −1, NaN refuse; a positive exit keeps 0.5.
+- **J-2** comment at `readReadinessThresholds` naming the live jsonb-number read and why it stays strict.
+- **J-4** reading-rule comment at `computeWindowRecord` (entry-minute bar counts toward coverage, not the replay; one minute at most). SysManual reading rule at Step 10.
+- **iii** change-list sentence narrowed (above). **iv** no change, per your ruling.
+- Riding (i) Step 7 first act = full aggregator + `baseline_pnl_pct = 'NaN'::numeric` count; (ii) `sensitivityOkOnly` transition sentence → SysManual at Step 10. Step 10: SPRINT_TO_LIVE_PLAN row 115 is the running-plan row; your MEMORY.md row is required.
 
 ## Carried, not in this diff
 - O-6: R-1/R-3/R-4 re-run by a non-author before OBJ-1 closes.

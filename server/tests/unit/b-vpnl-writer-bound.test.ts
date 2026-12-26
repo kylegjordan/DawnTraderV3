@@ -179,6 +179,16 @@ describe('[P3] guardRow — nothing reaching the INSERT can overflow', () => {
     expect(g.pnlPct).toBeNull();
     expect(g.metadata.validity).toBe('non_positive_price');
   });
+  it('a non-positive realized exit refuses the baseline every sibling pairs against (F-2b)', () => {
+    for (const actualExitPrice of [0, -1, Number.NaN]) {
+      const g = guardRow(ctx({ actualExitPrice }), exitOf({}));
+      expect(g.baselinePnlPct).toBeNull();
+      expect(g.metadata.baseline_refusal).toEqual({ code: 'non_positive_price', raw: '0.5' });
+      expect(g.metadata.validity).toBe('ok');
+      expect(g.pnlPct).not.toBeNull();
+    }
+    expect(guardRow(ctx(), exitOf({})).baselinePnlPct).toBe(0.5);
+  });
   it('a higher-ranked prior validity is kept', () => {
     const g = guardRow(ctx(), exitOf({ pnlPct: 9e9, metadata: { validity: 'config_unreadable' } }));
     expect(g.metadata.validity).toBe('config_unreadable');

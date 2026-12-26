@@ -55,6 +55,8 @@ describe('[P5c] one population: every figure filters virtual_pnl_pct IS NOT NULL
     const trades = sqls.find(s => s.includes('count(DISTINCT trade_id)'))!;
     const census = sqls.find(s => s.includes('AS pnl_null'))!;
     for (const s of [variant, reason, trades]) expect(s).toContain('virtual_pnl_pct IS NOT NULL');
+    // F-1: A always carries the realized P&L, so the gate counts only trades with a replayed P&L
+    expect(trades).toContain("variant_id <> 'A'");
     expect(census).not.toContain('virtual_pnl_pct IS NOT NULL');
     for (const s of [variant, reason, trades, census]) expect(s).toContain('asset_class =');
   });
@@ -78,6 +80,7 @@ describe('[P5a/b/e] the response shape', () => {
     const b = r.variants[0];
     expect(b.medianPnlPct).toBe(0.1);
     expect([b.beatVsBaseline, b.tieVsBaseline, b.loseVsBaseline]).toEqual([4, 5, 1]);
+    expect(b.nDiff).toBe(10); // F-2a: the paired count is on the wire
     expect(b.medianNonTiedDiff).toBe(0.15);
     expect(b.sharpeScore).toBeCloseTo((0.2 / 0.5) * Math.sqrt(10));
     expect(b.sensitivityOkOnly).toEqual({ n: 9, meanPnlPct: 0.3, meanDiffVsBaseline: 0.1, sharpeScore: expect.closeTo((0.1 / 0.4) * 3, 6) });

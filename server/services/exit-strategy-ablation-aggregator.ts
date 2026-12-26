@@ -52,6 +52,8 @@ export interface ExitStrategyVariantStats {
   beatVsBaseline: number;
   tieVsBaseline: number;
   loseVsBaseline: number;
+  /** Rows with a non-NULL paired difference: beat + tie + lose. Below `n` when a baseline was refused (F-2a). */
+  nDiff: number;
   /** P5(b): median of the NON-tied paired differences; null when every pair ties */
   medianNonTiedDiff: number | null;
   /** P5(e): the same figures computed without rows whose validity is not `ok` */
@@ -89,6 +91,9 @@ export interface ExitStrategyAblationResponse {
  * P5(d) / C-3: the readiness thresholds. A throw, a missing key or a non-numeric value makes
  * readiness UNKNOWN with the reason — the old code fell back to 200/50, the same numbers the
  * live rows hold, so a failed read and a good read were indistinguishable. Exported for tests.
+ * Strict on purpose: a jsonb STRING is refused here although the writer's config accepts a numeric
+ * string. Both keys are live at the all-wildcard scope as jsonb NUMBERS since 2026-05-01 (pre-audit §(d)), so
+ * strictness makes no UNKNOWN today; do not "unify" this with the writer and restore a silent default.
  */
 export function readReadinessThresholds(constants: Record<string, unknown> | null, readError: string | null):
   { minNTotal: number; minNPerRegime: number; reason: null } | { minNTotal: null; minNPerRegime: null; reason: string } {
@@ -278,11 +283,15 @@ export async function computeExitStrategyAblation(
     reasonByVariant[v][r.virtual_exit_reason] = r.n;
   }
 
-  // Distinct trade count — the population behind the sufficiency gate, filtered like the means (P5c)
+  // Distinct trade count — the population behind the sufficiency gate, filtered like the means (P5c).
+  // Variant A always carries the realized P&L (on the config-refused path too), so a trade counts
+  // only when at least one REPLAYED variant has a P&L — otherwise A-only trades fill the gate
+  // (Langston Step 4 F-1).
   const tradeCountRow = await db.execute(sql`
     SELECT count(DISTINCT trade_id)::int AS n
     FROM exit_strategy_alternates
     WHERE created_at >= ${windowStart}
+      AND variant_id <> 'A'
       AND virtual_pnl_pct IS NOT NULL
       ${regimeClause}
       ${assetClassClause}
@@ -325,6 +334,7 @@ export async function computeExitStrategyAblation(
       beatVsBaseline: Number(r.beat),
       tieVsBaseline: Number(r.tie),
       loseVsBaseline: Number(r.lose),
+      nDiff: Number(r.n_diff),
       medianNonTiedDiff: toNumOrNull(r.median_non_tied_diff),
       sensitivityOkOnly: {
         n: Number(r.ok_n),
