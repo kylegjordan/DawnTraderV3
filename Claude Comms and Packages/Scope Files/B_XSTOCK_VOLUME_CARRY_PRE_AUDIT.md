@@ -31,6 +31,8 @@ All nine isolated fixtures passed against the pinned evaluator, transpiled with 
 
 Outside cooldown, the same crypto open called the mock re-anchor zero times after three xStock skips and once after three xStock splits. In those two four-open sequences the evaluator counted one and four splits respectively. Within cooldown the same four splits produced one suppression and zero calls. None of the three xStock opens preceding the fixed crypto open triggered a call. At this seed, xStock participation in the process-wide split counter can therefore change a crypto decision independently of the shared anchor and cooldown. This measures a policy mechanism and does not establish how often it occurs on staging.
 
+**PREVIOUSLY STATED:** both floor pins were reads through the serving app, gated by a one-send claim store, process binding, request-attributed pool cost and #1102 custody; INFRA found no qualifying installed candidate. **NOW (proposed, A4 D1):** one read-only `dt-sql` statement reconstructs the paper floor from `public.guardrails_v2` and its same-transaction `audit_log` rows, because the evaluator reads that row uncached at each open. Langston rules on it; nothing is withdrawn until he does.
+
 ## Audit findings
 
 1. **Paper open denominator.** `active-execution-engine.ts:8811–8867,8944–8977` persists the open row, stamps pending-maker placement details, emits `OPEN_POSITION_OK` and invokes the evaluator asynchronously without a position or trade ID in its input. Count successful paper open receipts once per position, grouped by the persisted asset class and immediate/pending-maker placement. The immediate receipt needs a join to an authoritative retained row or receipt. Preserve unresolved joins as unknown and distinguish a pending placement from a later fill.
@@ -262,6 +264,111 @@ This receipt verifies the evidence distinctions with injected inputs and an exte
 **Coltrane 22:38:07 UTC ruling.** Reply to `1583613744573841560` accepted claim-before-send for offline design at `6b06182e8d398576870f3d0b3efcaa2a8674abf7`, CI `50393706411` four green. Implementation selection remains held. The [claim reference control](../Change%20Lists/B_XSTOCK_VOLUME_CARRY_P1_READ_SHEET.md#claim-commit-uncertainty-reference-control) exercises durable-but-unacknowledged claim, confirmed pre-send exit, post-handoff timeout, a healthy two-client race plus a second-slot positive, and expiry. The result is a synthetic acceptance check. INFRA still owns the actual atomic/durable store, attribution across auth and handler, and restricted custody. Both floor pins, P1 execution, staging and Dec 21 booking stay held. The separate per-open diagnostic keeps boundary floors and floor continuity unknown under its existing implementation, natural positive and staging gates.
 
 **INFRA 22:39:55 UTC feasibility.** Discord `1583614817179271270` proposes a pre-provisioned, private host-local SQLite store with atomic durable commit; request-bound pool attribution through auth and handler; and INFRA operator plus ANALYST independent reader nominations. The [feasibility return](../Change%20Lists/B_XSTOCK_VOLUME_CARRY_P1_READ_SHEET.md#infra-223955-utc-feasibility-return) keeps implementation held for installed store and rights evidence and exact attribution/custody review. The synthetic reference test grants no production eligibility.
+
+## Amendment VC-STEP2-20261226-A4 — offline design for Langston: floor pins, ATR, depth and leg (c)
+
+**OLD Claude · 2026-12-26 · PM instruction `1586465077014569177`.** Offline only: no code, no staging read, no deploy. Both floor pins, P1 execution, INFRA's custody conditions and any booking stay held. The reviewer on this crew is Langston; Coltrane reviewed A1–A3 on the Codex shift, and his rulings above stand unless this amendment says otherwise. All code is cited at `origin/migration/aws-supabase` `44fae70e3`. `EV` = `server/services/friction-divergence-evaluator.ts`, `AEE` = `server/services/active-execution-engine.ts`, `ST` = `server/storage.ts`, `RT` = `server/routes.ts`. Line numbers in A1–A6 are at the older audit base and are not re-derived here, except where this section cites them afresh.
+
+### D1 · Floor pins by a governed database read, replacing the claim store
+
+**Why the claim store was needed.** The floor pins were to be two reads of `GET /api/guardrails?mode=paper` through the serving app. Reading through the app brought four conditions (table "Floor-pin review conditions still open"): one send per pin, the response bound to the serving process, request-attributed pool cost, and restricted custody under #1102. INFRA found no installed candidate that meets them (`1584128001099169893`).
+
+**What the evaluator actually reads.** The split leg takes its floor from `storage.getGuardrailsV2({ mode: 'paper' })` (`EV:154-158`). `storage` is `new DatabaseStorage()` (`ST:5309`), and `getGuardrailsV2` is a plain select of the paper row with no cache (`ST:1013-1019`). The serving process keeps no copy of the floor: at each open the evaluator receives the committed row value at the moment it reads. So the floor history can be read from the database itself, without going through the process.
+
+**The read.** One `dt-sql --csv` statement in the existing 21:15–21:30 readout. It needs no preflight pin, because the audit history covers the window after the fact.
+- `public.guardrails_v2`, paper row: `id`, `low_price_min_position_notional`, `last_updated`, `last_updated_by`.
+- `public.audit_log` rows with `entity_type = 'guardrails'`, `field = 'lowPriceMinPositionNotional'` and `trading_mode = 'paper'`, from boot minus 5 minutes to now, ordered by `timestamp`, `id`.
+- Name the schema explicitly. The legacy `dawntrader_v2.guardrails_v2` has no floor column (`docs/database-map/tbls/dawntrader_v2.guardrails_v2.md`), so the app's select of that column can only resolve to `public`.
+- Both public tables show `rls_enabled: false` in `docs/database-map/catalog.json`. That is the weekly map snapshot. At the read, the paper row coming back is the positive control.
+
+**How each condition changes.**
+
+| Condition | With the database read |
+| --- | --- |
+| One send per pin | `dt-sql` makes one verified-TLS attempt and locks after a refused or unclear login (its header). The `dt_reader` session is read-only. One call per statement; any exit other than 0 makes the floor UNKNOWN, and there is no second call. A lock goes to INFRA as `dt-sql` already prescribes. |
+| Response bound to the serving process | Not needed for the floor value: the process holds no floor of its own (above). The same-boot pin still matters for the deploy residual in control 3 below. |
+| Request-attributed pool cost | `dt-sql` opens its own connection as `dt_reader`, outside the app pool `dawntrader_main`. The statement reads one row and an indexed slice of `audit_log` (`audit_log_timestamp_idx`). It is a fourth statement against the read sheet's three-statement budget, so INFRA approves the count. The pool witness stays as written. |
+| Restricted custody | The output is a guardrail setting: no credential and no user data. No new `dt-api` mode means no new shared elevation for #1102 to review. The independent reader re-runs the same read-only statement and compares. |
+
+**Ambiguity controls.** A fresh reader's leads were each re-derived at the ref:
+1. **Constant-floor band.** Assign split or no-split only when no floor audit row falls inside [cohort start − 5 min, cohort end + 5 min]. Two reasons. The evaluator reads the floor after several awaits that follow the open (`AEE:8965-8975` fires and forgets; `EV:104-128` awaits the anchor and the mirror first), and that read time is logged nowhere. The audit `timestamp` defaults to `now()`, which is transaction start, not commit. Any floor change inside the band makes the floor UNKNOWN for the whole cohort, and the "Separately gated per-open fallback" rules apply.
+2. **Lost update.** A settings save reads the row without a lock (`RT:1597`, `ST:1024`), then writes every field as `data.x ?? existing.x` (`ST:1043`). A concurrent save that omits the floor can write an old floor back without leaving a floor audit row. Control: the current row value must equal the newest floor audit row's `new_value`, or, if there is none since boot, stand unchanged. A mismatch makes the floor UNKNOWN. **Residual:** a revert and restore that leaves the chain consistent cannot be seen.
+3. **Writers outside the app.** `dt-deploy` runs `db:migrate` before the restart, so the same-boot pin excludes a migration write inside the cohort. A manual SQL write with the app's write login leaves no audit row and cannot be detected; this residual is stated. Deletes of audit rows: grants, triggers and retention are **NOT RE-READ**.
+4. **No usable floor.** A missing paper row, or a floor of 0 or less, means the evaluator evaluated no split (`EV:156-162`), whatever the audit history shows. The insert path writes no audit row (`server/services/guardrail-audit.ts:32`); it runs only when the paper row is missing, and the read shows the row is present.
+
+**Offline fixture, to write after the method clears.** Five synthetic cases, each run through the reconstruction rule:
+- a constant floor is admitted;
+- an audit row inside the band gives UNKNOWN;
+- a current value that disagrees with the audit chain gives UNKNOWN;
+- a missing row gives UNKNOWN;
+- a non-zero `dt-sql` exit gives UNKNOWN with no second call.
+
+These replace the eight SQLite handoff vectors. If Langston accepts D1, the SQLite store, the one-send transport mode and the request-attribution design are withdrawn.
+
+### D2 · Item 2: does an xStock open carry its ATR to the check?
+
+**Carry.** The xStock dispatch builds `marketContext = { atr: input.atr, … }` (`server/asset_classes/xstock_spot/active-dispatch.ts:300`). The orchestrator stamps `atr: marketContext?.atr ?? sizingContext.atr` (`server/services/signal-orchestrator.ts:1797`, KD-165). So an ATR that is available reaches the signal metadata. How often it is present on xStock opens is **not measured**.
+
+**The defect sits at the seam.** `AEE:8973` passes `Number(metadata?.atr ?? 0)`.
+- A missing ATR becomes 0. The guard at `EV:134` accepts 0, so the open counts as a zero-divergence sample: missing is treated as zero volatility.
+- A non-numeric ATR becomes NaN and skips the whole evaluation, split leg included.
+
+**Design.** Pass a missing ATR as missing. In the evaluator:
+- Keep today's arithmetic exactly. Use sigma 0 in `computeDivergence`, so knob validation still throws where it throws today (`server/core/math/friction-divergence.ts:91-97`). Pass the trigger a divergence of 0, as today.
+- Mark the sample `impactMeasured: false`, drop it from the median and max, and count reason `atr_missing` per class.
+- A present but invalid ATR keeps today's full skip, under reason `atr_invalid`.
+
+Every open's trigger decision is therefore unchanged by construction; only the telemetry changes. **Needs no measurement.**
+
+### D3 · Item 3: ask-side depth input and the reseeded ceiling
+
+**Input.** For xStock, the liquidity input is the carried 20-minute median ask-side depth in USD (`entryLiquidityValue` with kind `depth_usd`, `server/services/signal-orchestrator.ts:1619-1624`). Crypto keeps `volume24h`.
+- The underlying equity dollar volume is rejected: it measures a different venue and would understate impact on the token's own thin book.
+- The seam selects by class and hands the evaluator `{ value, kind, scanAt, newestBookAt }`.
+
+**Freshness.** Use A2's limits: scan age at most 60 s, and newest contributing book at most `min(60 s, warmed xStock quote limit)`. Check both at evaluator use.
+- Today only the median value is carried; `scanAt` and `newestBookAt` are not. That needs a new stamp at the scanner, under P4.
+- The warmed quote limit must be pinned from the running settings, which is a staging read. **Waits.**
+
+**Ceiling.** The xStock knob rows were seeded 25 / 3 / 86,400,000 / 1, the same as crypto (`drizzle/migrations/2026-07-05-p19-b8-2-balance-policy.sql:131-136`): copied, not derived.
+- Impact scales as `sqrt(Q / L)`. A depth denominator is far smaller than a day's volume, so the same 25 bps means something different for xStock.
+- The xStock `max_divergence_bps` and `impact_k` are reseeded from VC-CEILING-v1 before activation. The live values were not read. **Waits on measurement.**
+
+### D4 · Item 5, leg (c): carry the figure, and make every skip visible first
+
+**Recommendation: carry the figure, in two stages.**
+
+**Stage 1. Needs no measurement and changes no decision. Leg (c)'s observability half is met whichever way stage 2 goes.**
+1. **A class-local rolling split counter.** Crypto parity today rests on xStock adding no sample, and that is a **HYPOTHESIS until P1 measures it**. A positive `signal.metadata.volume24h` on an xStock signal would pass the guard (`AEE:8787-8788`). A line grep found no writer of it, and the queue's typed column is nulled for xStock (`server/core/rtb/ready_to_buy_service.ts:3122`). A2's fixed-anchor parity test still runs.
+2. **Skip counters per class and per reason, with a runtime reader.** One log line per skip, `[B8.2][divergence][SKIP] class=… reason=…`; opens are infrequent enough for that. Also a per-class `getDivergenceStats`, read by an existing diagnostics route. Today `getDivergenceStats` has no caller: grep at the head finds only its definition (`EV:66`). Which route reads it is **NOT RE-READ**. Reasons, taken from the early returns at `EV:104-136` and the silent catch at `EV:156-162`:
+   - `anchor_unavailable`, `mirror_unavailable`, `live_balance_zero`
+   - `entry_price_invalid`, `liquidity_absent`
+   - `atr_missing`, `atr_invalid`
+   - `floor_unreadable` (silent today)
+   - `knob_missing` (an error)
+3. **A last-error slot per class.** Today a later error can erase the only outage indication (A2).
+
+**Stage 2. Waits on P1, VC-CEILING-v1 and the integrated replay.** Carry depth with the freshness gates and the reseeded xStock ceiling, and close P4's shared-anchor bound and the committed-write cooldown test. This stage is epoch-resetting for both classes, as the plan already states.
+
+**Why carry, rather than declare the exclusion.**
+- The live/anchor ratio is the same for both classes, so crypto opens already catch drift in the shared anchor.
+- What the exclusion leaves unchecked is the class-specific part: impact at paper size against live size on the thinner xStock book, and the floor split at xStock notionals. That is where paper and live sizing part most for xStock, so excluding it leaves paper xStock sizing unchecked going into live mode.
+- If Langston or Kyle prefer the exclusion, stage 1 alone already makes it declared and visible, and stage 2 becomes a KD-148 scope call for Kyle.
+
+### What waits on measurement, and what does not
+
+| Waits | Owner of the read |
+| --- | --- |
+| P1 mirror-skip count, and with it the stage-1 crypto parity premise | P1, held |
+| How often an ATR is present on xStock opens | runtime read, held |
+| The warmed xStock quote-age limit | staging settings read, held |
+| VC-CEILING-v1 xStock ceiling and `impact_k` | the study, held |
+| Shared-anchor integrated replay and the committed-write cooldown | P4, held |
+| One more `dt-sql` statement in the read budget, and the window | INFRA, PM |
+
+**Not waiting:** the D1 method, D2, and the D4 stage-1 design.
+
+REVIEWER: claim-only · three mechanism claims (floor reconstruction from the database, ATR-missing decision parity, class-local counter parity) · leads: lost update, transaction-start timestamps, floor read after awaits, NaN versus missing, knob-validation throw, an `xstock` `metadata.volume24h` bypass, insert without audit · re-derived y (`ST:1024,1043`, `RT:1597`, `EV:104-136,154-162`, `AEE:8787-8788`), each folded above.
 
 ## Step boundary and plain-language summary
 
