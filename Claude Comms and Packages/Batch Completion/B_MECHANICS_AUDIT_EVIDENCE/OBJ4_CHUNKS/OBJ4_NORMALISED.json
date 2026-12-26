@@ -628,7 +628,7 @@
    "verdict": "ABSORBED",
    "absorbers": "in-app, route, boot, script",
    "readers": "AGREE on verdict; DIFFER paths, ruled A",
-   "losing": "B listed as caught paths `cost-metrics.ts:60`, `active-portfolio-manager.ts:610`, `risk-concentration.ts:302`, `strategy-features.ts:134,:331`, `trading-engine.ts:711`, `reb-2-14:488`, `stage-b-validator.ts:102`; A excludes them as having no non-test caller. B, after opening A, confirmed A by name grep.",
+   "losing": "B listed as caught paths `cost-metrics.ts:60`, `active-portfolio-manager.ts:610`, `risk-concentration.ts:302`, `strategy-features.ts:134,:331`, `trading-engine.ts:711`, `reb-2-14:488`, `stage-b-validator.ts:102`; A excludes them as having no non-test caller. B, after opening A, confirmed A by name grep. (Q-L, `OBJ4_QL_SCORE.md`, 2026-12-26: 80 further caller references the walk returns and no reader cites, all re-read at the pin, all end caught; class unchanged.)",
    "function": "",
    "throw": "",
    "paths": "",
