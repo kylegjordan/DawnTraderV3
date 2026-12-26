@@ -16,3 +16,9 @@
 684	IMPLIES	aee:8081 then-arm returns LIVENESS_GATE; F24 = the open succeeds, so head false
 782	NOT-READ	after the fourth accepted H seed; not needed
 722	NOT-READ	after the fourth accepted H seed; not needed
+# r2 (2026-12-26, Langston 1586319600528785431 F-1): seeds are now drawn per UNIT; a unit carries its hand verdict by unit id. Rows above keep their verdicts and still key their units.
+U␟C7.9#2␟active-execution-engine.ts:8055␟F27 (snapshot null/verdict undefined)	IMPLIES	aee:8055 if (!_gate.pass) returns; F27 = venue pause (aee:1186 returns pass:false) or another depth-gate check refuses (every refusal at aee:1178-1240 returns pass:false), so the head is true
+U␟C3.2#1␟signal-orchestrator.ts:706␟F4	IMPLIES	so:706 if (!_cb.ok) return; F4 = an already-sided triple with a malformed stamp, which crypto-birth-levels.ts:153 refuses with ok:false, so the head is true
+U␟X2.9#1␟eval-cycle.ts:783␟F1	NOT-SEEDABLE	direction on the original is IMPLIES by section 5 last sentence (the fork settles it: PATH F1, valid geometry with rr at or above the minimum, skips the enclosing if (!_b3x.ok) at :782, so the :783 arm is not taken; the clause names only the invalid_atr member, a wording fault). Guard 3 refuses it anyway: under the PATH member :783 is never evaluated, so inverting its head cannot produce CONTRADICTS. (r2 correction, made before any blind read: this line first said DOES-NOT-DECIDE, which section 5 rules out when the fork settles the branch.)
+U␟X4.3#1␟active-execution-engine.ts:3597␟F23	IMPLIES	aee:3597 if (_eqAge > _ceiling.ceilingMs) skips; F23 = observed mark within the floor and the loop completes, so the head is false and the then-arm is not taken
+U␟C6.5#1␟ready_to_buy_service.ts:1907␟F2	IMPLIES	rtb:1907 else if (_p11 === 'stale'); F2 = plan-age row absent, which decidePlanAge reads as off (rtb:1898, logged as no row at :1902), so the chain stops at :1898 and the stale arm is not taken
