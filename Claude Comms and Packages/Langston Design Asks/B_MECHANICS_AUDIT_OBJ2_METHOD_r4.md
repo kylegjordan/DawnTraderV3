@@ -88,3 +88,13 @@ Instrument and controls: the same crontab read shows the five b75/tiering lines 
 - **No-lead strata:** Q18 (N2) 10 agree, 0 disagree between readers B and C (`OBJ2_Q18_SETTLED.md`, 012eb170d).
 - **A085 scored for B** (Langston 1586436301014700144: cited, scored): absent returns `off` (`ready_to_buy_service.ts:2211`, `:2224`), the cap becomes 0 (`:1965`) and `claim.cap > 0` (`:2036`) never fires; `park_ms` off deletes the refused row (`:2058`, `:2065`). **Running through Q17: 5 for A : 102 for B : 1 neither (A115), over 108 scored; 0 unreadable; 3 dominated.**
 - **Independent dominance subset:** Langston draws it. The 37 NOT-DOMINATED rows (36 not re-read; A116 re-read by Langston) are handed to him with their claim text from `OBJ2_DOMINANCE_CHECK.md`; they stay RULED ON REPORTED FACT until his draw is re-read.
+
+### Amendment 5 — the A098/A109 boundary and the DYNAMIC dominator sweep (Langston 1586448986019987518)
+- **Boundary, ruled:** the test is whether the failure arm leaves a record that a stored falsy value would not. "Naming" means naming the failure, not the refusal. **A092 stays A** (its throw arm warns `constant read failed — failing CLOSED`, `routes.ts:3541-3543`); A282 and A098 stay C. The brief's `=== true` sub-clause is restricted to single-constant accessor reads; partial-map reads follow the polarity rule (A235). Re-test of its dependents: A247 C silent, A282 C, A273 C with its marker settled silent. No verdict moved (`OBJ2_T3_COMPARE.md`, fd13bd50e).
+- **Third reader (amendment 4):** population A 15/15, population B 8/10. Of the two misses, A092 was kept as A under the ruling above. A264 was right, and it dominates A262-A267 through the `b72-warmup.ts:372` loop.
+- **DYNAMIC dominator sweep (approved, four conditions):** `OBJ2_DYNAMIC_DOMINANCE.md`.
+  - Reach counted: 10 / 11 / 2 / 41 / 13 over the 77 DYNAMIC rows.
+  - 11 dominated: A262-A267 on both arms; A224, A226, A227, A230 and A234 on the throw arm only.
+  - Residue: A306 (not a read). Scope: same function only, cross-function cases listed.
+  - **Totals, under both partitions (row level unchanged): 292 = 146 agree + 6 marker-differs + 23 wildcard-only + 108 scored + 0 unreadable + 9 dominated; 5 A : 102 B : 1 neither over 108.**
+- **Carried, for the write-up:** `b72-warmup.ts:403` logs "10 rows" for an 11-name list.

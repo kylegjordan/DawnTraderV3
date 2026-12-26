@@ -28,7 +28,11 @@ Population A: all 15 drawn rows were settled for reader B, and the third reader 
 
 1. **The DYNAMIC rows as dominators.** 77 rows read a computed constant name; any of them can dominate a later literal read, as A261 does. Proposed (folded into this batch): for each DYNAMIC row whose name list is a literal in the same function, list the later reads of the same module and key in that function and apply the dominance test. Bound by construction: it changes the denominator, never a verdict, unless a dominated row was a scored disagreement.
 2. ~~The A098 / A109 boundary.~~ Ruled, see A092 above; brief edited.
-3. **Dynamic dominator sweep: APPROVED** (Langston 1586448986019987518) with four conditions: dominance per arm by accessor, the dominator's handler read, no suspension point asserted per candidate, the reach counted with its residue enumerated. Running; every published rate to be shown under both partitions.
+3. **Dynamic dominator sweep: APPROVED** (Langston 1586448986019987518) with four conditions: dominance per arm by accessor, the dominator's handler read, no suspension point asserted per candidate, the reach counted with its residue enumerated. **DONE: `OBJ2_DYNAMIC_DOMINANCE.md`.**
+   - Reach over the 77 DYNAMIC rows: literal list in the function 10, module-level const 11, imported list 2, bulk module read 41, other 13.
+   - 11 dominated: A262-A267 on both arms (the positive control), and A224, A226, A227, A230 and A234 on the throw arm only.
+   - Genuine residue: A306 only (not a read).
+   - **Both partitions:** before and after the sweep, the row-level figures are identical — 292 = 146 + 6 + 23 + 108 + 0 + 9, and the tally is 5 A : 102 B : 1 neither over 108 — because the five throw-only rows stay counted on their absent arm. Arm level: 6 rows dominated on both arms, and 5 more throw arms dominated.
 
 ## Carried finding (rule-18-style disposition: folded into this batch's write-up, no new row)
 
