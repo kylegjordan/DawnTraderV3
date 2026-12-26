@@ -2,11 +2,11 @@ CLASSIFIER BLOCK sha256 a7a094f0ec82121db4b6add2b4cd26c3f58e15ec30994b6b5bc2f2c4
 REFUSED C7.9#2 F1 active-execution-engine.ts:8055 (if/then, 102 rows) invertHead guard 4: construct active-execution-engine.ts:8055 already holds a seed
 REFUSED C3.2#1 F3 signal-orchestrator.ts:706 (if/then, 55 rows) invertHead guard 4: construct signal-orchestrator.ts:706 already holds a seed
 SEEDS G: walked 6 · refused 2 · run 4
-REFUSED X2.9#1 F1 eval-cycle.ts:783 (if/then, 3 rows) invertHead guard 3: hand verdict on the original is DOES-NOT-DECIDE, not IMPLIES
+REFUSED X2.9#1 F1 eval-cycle.ts:783 (if/then, 3 rows) invertHead guard 3: hand verdict on the original is NOT-SEEDABLE, not IMPLIES
 SEEDS H: walked 5 · refused 1 · run 4
 DECOYS 8 (per packet [2,2,2,2])
 PACKET 1: 34 entries (units 30, decoys 2, seeds 2)
 PACKET 2: 55 entries (units 51, decoys 2, seeds 2)
 PACKET 3: 33 entries (units 29, decoys 2, seeds 2)
 PACKET 4: 25 entries (units 21, decoys 2, seeds 2)
-KEY -> C:\Users\kyleg\AppData\Local\Temp\claude\082dc79f682c0b74\66dbb030-b3cb-4448-8086-39344c645007\scratchpad\dirpack2\KEY.json
+KEY written to the key directory

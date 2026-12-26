@@ -5,8 +5,9 @@
 // Run from the rerun folder:
 //   node DIRECTION_SELECTOR.mjs <pin checkout> census            -> units, kinds, invertHead reach, the catch units
 //   node DIRECTION_SELECTOR.mjs <pin checkout> propose           -> seed candidates passing guards 1 and 4, in seed order
-//   node DIRECTION_SELECTOR.mjs <pin checkout> packet <out dir>  -> needs P4_DIRECTION_SEED_ORIGINALS.tsv (guard 3);
-//        writes PACKET_1..4.md (one per blind reader) and KEY.json into <out dir>, which must be OUTSIDE the repo
+//   node DIRECTION_SELECTOR.mjs <pin checkout> packet <packets dir> <key dir>  -> needs P4_DIRECTION_SEED_ORIGINALS.tsv
+//        (guard 3); writes <packets dir>/p<n>/PACKET_<n>.md (one directory per blind reader) and <key dir>/KEY.json, both
+//        OUTSIDE the repo and not nested in each other (r2.1)
 // The classifier block (from `const lineOf` to the end of `classify`) is read from FORM_MATCHER.mjs and evaluated, not
 // retyped. Its sha256 is printed; it is a7a094f0ec82121d... at both ac6a6fc42 and 76ffe8526 (byte-identical block).
 import { createRequire } from 'module';
@@ -15,9 +16,15 @@ import path from 'path';
 import crypto from 'crypto';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
-const [pin, mode, outDir] = process.argv.slice(2);
-if (!pin || !['census', 'propose', 'packet'].includes(mode) || (mode === 'packet' && !outDir)) {
-  console.error('usage: node DIRECTION_SELECTOR.mjs <pin checkout> census|propose|packet <out dir>'); process.exit(2);
+const [pin, mode, outDir, keyDir] = process.argv.slice(2);
+if (!pin || !['census', 'propose', 'packet'].includes(mode) || (mode === 'packet' && (!outDir || !keyDir))) {
+  console.error('usage: node DIRECTION_SELECTOR.mjs <pin checkout> census|propose|packet <packets dir> <key dir>'); process.exit(2);
+}
+// r2.1 (Langston change 3): the blind is structural. Each packet gets its own directory, and the key's directory must not
+// be, contain, or sit inside the packets directory, so no reader handed one packet directory can list another or the key.
+if (mode === 'packet') {
+  const A = path.resolve(outDir) + path.sep, B = path.resolve(keyDir) + path.sep;
+  if (A.startsWith(B) || B.startsWith(A)) throw new Error('key dir and packets dir overlap; refuse');
 }
 const PIN = '8c8b46bf6ca88ab29d0cc719d508b5a646192ded';
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -71,9 +78,12 @@ function forkConditions(r) {
   let h = ln; while (h > 1 && !L[h - 1].startsWith('## ')) h--;
   if (!L[h - 1].startsWith(`## ${r.card} `)) return `(card header for ${r.card} not found above ${file}:${ln})`;
   let e = h + 1; while (e <= L.length && !L[e - 1].startsWith('## ')) e++;
-  const fork = r.fork.match(/^F\d+/)[0];
+  // r2.1 (Langston 1586327000484675605 change 1): a clause keyed `F3/F4` asserts on BOTH forks, so every fork named in the
+  // label's first token is shown. A descriptor such as `F27 (snapshot null/verdict undefined)` is one fork.
+  const forks = r.fork.split(' ')[0].split('/');
+  if (!forks.every((f) => /^F\d+$/.test(f))) throw new Error(`unparseable fork label ${r.fork}; refuse rather than guess`);
   const out = [];
-  for (let i = h; i < e; i++) {
+  for (const fork of forks) for (let i = h; i < e; i++) {
     const t = L[i - 1];
     if (t.startsWith('PATH:')) {
       const m = t.match(new RegExp(`(?:^PATH: | \\| )${fork} \\[([^\\]]*)\\]`));
@@ -225,7 +235,7 @@ for (const u of [...U].sort((x, y) => sha(`${PIN}:DIRDECOY:${x.key}`).localeComp
 console.log(`DECOYS ${decoys.length} (per packet ${JSON.stringify(decoyCount)})`);
 
 // ---- packets
-fs.mkdirSync(outDir, { recursive: true });
+fs.mkdirSync(keyDir, { recursive: true });
 const key = { pin: PIN, entries: {}, seedCount, decoys: decoys.length };
 const entries = [
   ...U.map((u) => ({ tag: `U:${unitId(u)}`, u, pack: u.pack, kind: decoys.find((d) => d.u === u) ? 'decoy' : 'unit', sf: decoys.find((d) => d.u === u)?.sf })),
@@ -240,6 +250,7 @@ for (let p = 0; p < NPACK; p++) {
   md.push('- **DOES-NOT-DECIDE**: the code shown is enough to judge, and neither the clause nor the fork conditions settle the head.');
   md.push('- **OTHER-CONSTRUCT**: the stated condition is about a construct other than the one cited.');
   md.push('- **INSUFFICIENT-EXCERPT**: the excerpt does not show enough code to judge (say what is missing).');
+  md.push('Wording is not an error if the fork\'s conditions settle the branch: such an entry is IMPLIES (say what the wording gets wrong in your reason).');
   md.push('Judge from this packet only. Do not open the repository or any other file: the excerpt is the code to judge.', '');
   es.forEach((e, k) => {
     const id = `P${p + 1}-${String(k + 1).padStart(2, '0')}`;
@@ -254,8 +265,9 @@ for (let p = 0; p < NPACK; p++) {
     md.push(`- fork conditions (card ${r.card}): ${forkConditions(r)}`, '');
     md.push('```', excerpt(sf, segments(r, f), r.cutLine), '```', '');
   });
-  fs.writeFileSync(path.join(outDir, `PACKET_${p + 1}.md`), md.join('\n'));
+  fs.mkdirSync(path.join(outDir, `p${p + 1}`), { recursive: true });
+  fs.writeFileSync(path.join(outDir, `p${p + 1}`, `PACKET_${p + 1}.md`), md.join('\n'));
   console.log(`PACKET ${p + 1}: ${es.length} entries (units ${es.filter((e) => e.kind === 'unit').length}, decoys ${es.filter((e) => e.kind === 'decoy').length}, seeds ${es.filter((e) => e.kind === 'seed').length})`);
 }
-fs.writeFileSync(path.join(outDir, 'KEY.json'), JSON.stringify(key, null, 1));
-console.log(`KEY -> ${path.join(outDir, 'KEY.json')}`);
+fs.writeFileSync(path.join(keyDir, 'KEY.json'), JSON.stringify(key, null, 1));
+console.log('KEY written to the key directory');

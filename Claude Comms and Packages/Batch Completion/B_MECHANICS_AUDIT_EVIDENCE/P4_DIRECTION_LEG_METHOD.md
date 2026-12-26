@@ -6,6 +6,7 @@ CC-A, 2026-12-26. Row 101m `B-MECHANICS-AUDIT`, Step 2. Pin `8c8b46bf6ca88ab29d0
 - Langston `1585754425438380144`, items (a)-(d), as recorded in `P4_FORM_MATCHER_DISAGREEMENTS_READ.md`.
 - Langston `1586315490505134201`: the `readIn` guard goes under (d), generalised per mutation, refusals loud.
 - **r2: Langston `1586319600528785431`** (CHANGES NEEDED on r1 at `76ffe8526`), findings F-1 to F-7, all folded below and marked **r2**.
+- **r2.1: Langston `1586327000484675605`** ruled r2 PROCEED with three changes and a rider, all folded and marked **r2.1**: every fork of a multi-fork clause is shown (§4); the guard-3 run output is re-emitted from the corrected TSV (§7); each packet gets its own directory and the key sits under a different parent (§8); the packet header carries §5's wording sentence verbatim (§8).
 
 **What exists at this commit, and what does not:** the census, the seed walk and four packets have been built mechanically (`P4_DIRECTION_CENSUS_OUT.txt`; packets and key held outside the repo until the reads are done, §8). **No entry has been read by either reader.** The only verdicts that exist are my guard-3 reads of seed candidates' unmutated originals (`P4_DIRECTION_SEED_ORIGINALS.tsv`), which guard 3 requires before a packet can be built.
 
@@ -57,6 +58,7 @@ This is not a second syntactic matcher.
 
   (The loop, case and catch-in-G rows of r1's table are kept in the selector's code but have no unit to apply to, §3.)
 - It also prints the unit's clause and the fork's conditions copied from the card: the fork's segment of the card's `PATH:` line, plus its `SHAPE-EXITS` entry where there is one (r1 amendment 2).
+  - **r2.1:** a clause keyed to two forks (`F3/F4`) asserts on both, so both forks' conditions are printed. Two units carry one: C6.5#1 at rtb:1904 and rtb:1907, one row each. r2 had shown only F3 for them. A label that is not one or more `F<n>` joined by `/` stops the run.
 - It prints **no verdict**.
 
 ## 5. The verdict, hand-read — fixed now
@@ -92,6 +94,8 @@ On the fork's conditions plus the clause's stated condition:
 
 **Loud:** every refusal prints `REFUSED <unit> <mutation> <reason>`. The count line reads `walked N · refused R · run S`; CAUGHT is added when the seeds are scored.
 
+**Which record governs (r2.1):** `P4_DIRECTION_SEED_ORIGINALS.tsv` is the guard-3 record, and `P4_DIRECTION_PACKET_RUN_R2_OUT.txt` is re-emitted from it, so the two now agree (eval-cycle:783 refused as NOT-SEEDABLE). The seed set did not change.
+
 **The guard-3 reads for this walk** are in `P4_DIRECTION_SEED_ORIGINALS.tsv`: G seeds at aee:1219 F6, aee:8055 F27, so:706 F4, rtb:2397 F1; H seeds at aee:3597 F23, rtb:1907 F2, aee:8179 F24, aee:8292 F24. Refused by guard 3: eval-cycle:783 F1 (NOT-SEEDABLE: the fork skips the enclosing `if` at :782, so the inverted head is never evaluated).
 
 ## 8. Reading, blind where it can be
@@ -107,6 +111,8 @@ On the fork's conditions plus the clause's stated condition:
 
 - **Each entry carries:** the cut and read lines, the form class, the construct and the arm the cut opens, the head text, the G exit, the required outcome, the clause, the fork's conditions, and **the excerpt (r2, F-4 and F-6):** the construct's start and head (5 lines before, 3 after), the cut (3 before, 15 after), and a G exit (2 either side), merged into one numbered listing. A seed's or decoy's excerpt is taken from its mutated text.
 - **No entry says what it is.** The key is written to a file outside the repo and given to no reader.
+- **r2.1, the blind is structural, not only instructed:** each packet is written to its own directory (`p1`..`p4`), and the key to a directory that is not inside, and does not contain, the packets directory; the selector refuses an overlap. Every seed's unmutated twin sits in another packet by construction, so one directory listing would otherwise show it. Each reader is given one packet directory.
+- **r2.1:** the packet header carries §5's sentence *wording is not an error if the fork's conditions settle the branch* (such an entry is IMPLIES, with the wording fault named in the reason), so both readers use one rulebook.
 - **Reader 1, blind:** four fresh helpers, one per packet, run one after another. Each gets one packet only, whose header carries §5's five verdicts. Each is told to judge from the packet and not open the repository.
 - **Reader 2:** me, on every unit, at the pin. My reads of seeds and decoys are not blind and do not count toward the instrument check.
 - **Scoring order:**
@@ -114,12 +120,12 @@ On the fork's conditions plus the clause's stated condition:
   2. then every unit, both readers;
   3. any unit where either reader returns other than IMPLIES is re-read at the pin, and the outcome recorded with its reason.
 - **Results go to `P4_DIRECTION_RESULT.md`:** every entry, both readers, the re-reads, and the INSUFFICIENT-EXCERPT count as its own line. Each helper's record line is `REVIEWER: claim-only packet <n> · direction verdict per entry · <result> · re-derived y/n`.
-- **Pinned now, so the packets read are the packets registered** (sha256 of each file as built; a rebuild from this commit reproduces them byte for byte, checked):
-  - `PACKET_1.md` `7d4990e38927f9bfb76e4c0d3ffea50d413486ecaf878e15649660e105a3bb0e`
-  - `PACKET_2.md` `fbf64a979335e9e31033fc275d017b341afc9d7224ae2c93d7f6bda6b2f92836`
-  - `PACKET_3.md` `4d5de143850c6a633b9919e5761de9aeb70be24f1cd371ff012e6ac3682fe6cb`
-  - `PACKET_4.md` `ace733b4e2af1bd2d32e0f6e84c90b2012f43ae3bc90f8f97aaee197ece25e7b`
-  - `KEY.json` `9ffd6d92546c000fdf3c56ca1cc8c73ea8b47bd9a67f8e731cf019f49f0e8405`
+- **Pinned now, so the packets read are the packets registered** (r2.1 rebuild; sha256 of each file as built, and a second rebuild from this commit reproduced every byte):
+  - `p1/PACKET_1.md` `6798cdf79137d6e544db8e3e4d449f31aba1a2968c5a2cf6468af55bcdd7a5c9`
+  - `p2/PACKET_2.md` `c0f845ab2ffcd7abd8198eb0d095cb2c031dc714c73a5efc80e57e240452d98c`
+  - `p3/PACKET_3.md` `7698f23127d73bb57a8f0db36896a036e7c121ce4be06e6c58e918fcc35da224`
+  - `p4/PACKET_4.md` `98c5e5f174f6f4d37fe70ef98bd309e9bd9e5768b7971c7578b2d5f64b1fc88b`
+  - `KEY.json` `9ffd6d92546c000fdf3c56ca1cc8c73ea8b47bd9a67f8e731cf019f49f0e8405` (unchanged from r2: the key holds tags, kinds and rows, none of which r2.1 changed)
 - The packets and the key are committed after all reads are in.
 
 ## 9. Prediction and stop integers (ruling item (a))
