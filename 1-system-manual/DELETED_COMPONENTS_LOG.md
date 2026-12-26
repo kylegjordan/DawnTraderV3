@@ -2067,3 +2067,12 @@ Archive: git history is authoritative (this is a field-retirement within live fi
 **LEFT INTENTIONALLY:** everything else in `expectancy.ts`; `isHighConfidenceRegime` was already removed by P9-5 (`84f1dda02`).
 **ARCHIVE:** `1-system-manual/_archive/deleted-code/expectancy.isMathematicallyProfitable-calculateNetExpectancy-getExpectancyBreakdown.20261224-B-NEWS-ALTDATA-LAYER.ts.removed` (the removed lines, verbatim from `1aecbd6ce`).
 **COMMIT:** the deletion is `5d9f6f396`; this entry and the archive follow in the next commit.
+
+## 2026-12-26 - the open seam's first volume arm, which read `volume24h` from the signal's metadata - B-XSTOCK-VOLUME-CARRY (row 19a) Step 3 (rule 18; pre-audit A4.2 and A4.3), CC-A
+
+**WHAT:** the `if` arm at `active-execution-engine.ts:8787-8792` at `182207dcb` (`:8786-8791` at `44fae70e3`, the pre-audit's pin; its comment line, the condition, three body lines, the `} else {`) and the matching closing brace; the else body (the active filter pool read, then the volume cache fallback) is kept unchanged and moved out one indent level.
+**WHY:** dead for both classes. Nothing writes a `volume24h` key into signal metadata; the arm's two reads were its only uses (pre-audit A4.2, from the census at `7f499de45`). Kept, it would re-arm the moment any later metadata write used that key, which is exactly the key a stage-2 xStock liquidity stamp might reach for; the amendment fixes that the stamp travels under its own keys.
+**BLAST RADIUS (section 9.5(a-ii)):** state written by the removed code: the two locals `volume24h` and `volumeBucket`, which the kept arms write the same way; their readers (the volume log and the friction-divergence seam call) are unchanged. `git grep -n "metadata?*\.volume24h"` over `server shared client scripts` after the removal returns nothing. The fence test `server/tests/unit/b-xstock-volume-carry-divergence-stage1.test.ts` fails if the read comes back. tsc baseline 313/313.
+**LEFT INTENTIONALLY:** `marketVolumeCache.classifyVolume`, which the removed arm called: two other callers remain (`server/routes.ts:11993`, `market-volume-cache.ts:80`).
+**ARCHIVE:** `1-system-manual/_archive/deleted-code/active-execution-engine.metadata-volume24h-arm.20261226-B-XSTOCK-VOLUME-CARRY.ts.removed` (the removed lines, verbatim from `182207dcb`).
+**COMMIT:** the deletion and this entry are in the same Step-3 commit.

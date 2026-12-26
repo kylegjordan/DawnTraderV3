@@ -1,0 +1,8 @@
+// Removed by B-XSTOCK-VOLUME-CARRY (row 19a) Step 3, rule 18. Verbatim from 182207dcb:server/services/active-execution-engine.ts lines 8787-8792.
+// The matching closing brace of the else, and the one-level indent of its body, were removed with it.
+      // Try FX5 metadata first (authoritative source at trade creation)
+      if (signal.metadata?.volume24h && signal.metadata.volume24h > 0) {
+        volume24h = signal.metadata.volume24h;
+        volumeBucket = marketVolumeCache.classifyVolume(volume24h);
+        console.log(`[I10-VOLUME] Using FX5 volume for ${signal.symbol}: $${(volume24h/1000000).toFixed(2)}M (${volumeBucket})`);
+      } else {

@@ -3301,6 +3301,19 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
     }
   });
 
+  // B-XSTOCK-VOLUME-CARRY (row 19a) stage 1: the friction-divergence evaluator's per-class rolling samples,
+  // skips by reason, guard conditions, degraded-leg flags and last error. Read-only. Until this route the
+  // evaluator's stats had no reader at all (pre-audit A4.1 D4). Counters reset on restart (`countersSince`).
+  apiRouter.get('/diagnostics/friction-divergence', authenticateToken, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { getDivergenceStats } = await import('./services/friction-divergence-evaluator.js');
+      res.json({ ok: true, ...getDivergenceStats() });
+    } catch (error: any) {
+      console.error('[B8.2][divergence] Error fetching diagnostic stats:', error.message);
+      res.status(500).json({ ok: false, error: 'Failed to fetch friction-divergence stats' });
+    }
+  });
+
   // Phase 8.8.2-MAP-FINAL: Filter settings endpoint for Filter Insights thresholds
   apiRouter.get('/settings/filters', authenticateToken, validateMode, async (req: AuthenticatedRequest, res) => {
     try {

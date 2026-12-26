@@ -394,7 +394,8 @@ export interface IStorage {
   
   // Phase 2: Guardrails V2 methods (Core Four - Single Source of Truth)
   getGuardrailsV2(params: { mode: 'live' | 'paper' }): Promise<GuardrailsV2 | null>;
-  upsertGuardrailsV2(data: InsertGuardrailsV2): Promise<GuardrailsV2>;
+  // B-XSTOCK-VOLUME-CARRY (row 19a, pre-audit A4.1 fold-in): the bare upsertGuardrailsV2 is OFF the interface —
+  // it writes the guardrails row with no audit row, so it is a private step of upsertGuardrailsV2WithAudit.
   /** #1088: the kill switch's OWN three columns and nothing else (never the merge list in upsertGuardrailsV2). */
   setKillSwitchState(mode: 'live' | 'paper', state: { tripped: boolean; reason: string | null; trippedAt: Date | null }): Promise<GuardrailsV2>;
   /** B-SIZING-DEC-RESTORE P6: the guardrails write and its audit rows commit together or not at all. */
@@ -1019,8 +1020,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   // B-SIZING-DEC-RESTORE P6: `exec` lets upsertGuardrailsV2WithAudit run the same write inside its transaction;
-  // every other caller keeps the module `db`. The field list below is unchanged.
-  async upsertGuardrailsV2(data: InsertGuardrailsV2, exec: Pick<typeof db, 'select' | 'update' | 'insert'> = db): Promise<GuardrailsV2> {
+  // there is no other caller (see below). The field list below is unchanged.
+  // B-XSTOCK-VOLUME-CARRY: private, and `exec` is required — the only caller passes its transaction, so
+  // a new caller cannot write the floor without the audit rows (pre-audit A4.1 fold-in, Langston disposition 1).
+  private async upsertGuardrailsV2(data: InsertGuardrailsV2, exec: Pick<typeof db, 'select' | 'update' | 'insert'>): Promise<GuardrailsV2> {
     const [existing] = await exec.select().from(guardrailsV2).where(eq(guardrailsV2.mode, data.mode));
     
     if (existing) {

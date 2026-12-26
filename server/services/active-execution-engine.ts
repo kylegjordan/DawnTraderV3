@@ -8784,29 +8784,26 @@ export class ActiveExecutionEngine {
       let volume24h = 0;
       let volumeBucket: 'High' | 'Medium' | 'Low' | 'Very Low' = 'Very Low';
       
-      // Try FX5 metadata first (authoritative source at trade creation)
-      if (signal.metadata?.volume24h && signal.metadata.volume24h > 0) {
-        volume24h = signal.metadata.volume24h;
-        volumeBucket = marketVolumeCache.classifyVolume(volume24h);
-        console.log(`[I10-VOLUME] Using FX5 volume for ${signal.symbol}: $${(volume24h/1000000).toFixed(2)}M (${volumeBucket})`);
+      // B-XSTOCK-VOLUME-CARRY (row 19a, pre-audit A4.2-A4.3 §13): the former first arm read
+      // a 24h-volume key on the signal metadata that nothing writes (two read sites, both here), so it was dead for
+      // both classes. It is deleted (rule 18) so no later metadata write can re-arm it; the stage-2 xStock
+      // liquidity stamp travels under its own keys and never under that one.
+      // Active filter pool first.
+      // B-SYMBOL-CLASS-IDENTITY P9: the instrument is (class, symbol) — _tradeClass is the validated stamp above.
+      const poolEntry = activeFilterPool.getSymbolVolumeInfo(_tradeClass, signal.symbol, this.mode);
+      if (poolEntry.volume24h > 0) {
+        volume24h = poolEntry.volume24h;
+        volumeBucket = poolEntry.volumeBucket;
+        console.log(`[I10-VOLUME] Using pool volume for ${signal.symbol}: $${(volume24h/1000000).toFixed(2)}M (${volumeBucket})`);
       } else {
-        // Try active filter pool
-        // B-SYMBOL-CLASS-IDENTITY P9: the instrument is (class, symbol) — _tradeClass is the validated stamp above.
-        const poolEntry = activeFilterPool.getSymbolVolumeInfo(_tradeClass, signal.symbol, this.mode);
-        if (poolEntry.volume24h > 0) {
-          volume24h = poolEntry.volume24h;
-          volumeBucket = poolEntry.volumeBucket;
-          console.log(`[I10-VOLUME] Using pool volume for ${signal.symbol}: $${(volume24h/1000000).toFixed(2)}M (${volumeBucket})`);
-        } else {
-          // Fallback: Fetch from Kraken via cache (async but non-blocking for position creation)
-          try {
-            const cachedVolume = await marketVolumeCache.getVolume(_tradeClass, signal.symbol);
-            volume24h = cachedVolume.volume24h;
-            volumeBucket = cachedVolume.volumeBucket;
-            console.log(`[I10-VOLUME] Using Kraken fallback for ${signal.symbol}: $${(volume24h/1000000).toFixed(2)}M (${volumeBucket})`);
-          } catch (volError) {
-            console.warn(`[I10-VOLUME] Failed to get volume for ${signal.symbol}:`, volError);
-          }
+        // Fallback: Fetch from Kraken via cache (async but non-blocking for position creation)
+        try {
+          const cachedVolume = await marketVolumeCache.getVolume(_tradeClass, signal.symbol);
+          volume24h = cachedVolume.volume24h;
+          volumeBucket = cachedVolume.volumeBucket;
+          console.log(`[I10-VOLUME] Using Kraken fallback for ${signal.symbol}: $${(volume24h/1000000).toFixed(2)}M (${volumeBucket})`);
+        } catch (volError) {
+          console.warn(`[I10-VOLUME] Failed to get volume for ${signal.symbol}:`, volError);
         }
       }
 
@@ -8971,7 +8968,9 @@ export class ActiveExecutionEngine {
             assetClass: _tradeClass,
             paperNotionalUsd: quantity * actualEntryPrice,
             entryPrice: actualEntryPrice,
-            atr: Number((signal as any)?.metadata?.atr ?? 0),
+            // B-XSTOCK-VOLUME-CARRY D2: a missing ATR is passed as missing (evaluated with sigma 0 and
+            // flagged atr_missing), never as 0; a present non-numeric value still becomes NaN and skips.
+            atr: (signal as any)?.metadata?.atr == null ? undefined : Number((signal as any).metadata.atr),
             liquidityUsd: volume24h,
           });
         } catch (divErr: any) {
