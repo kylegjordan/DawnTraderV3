@@ -1622,3 +1622,11 @@
 | 2026-12-26T20:32Z | plan | Row 65 B-EXIT-TICKER-LEG-ADAPTER-SIDES extended to Steps 3-5 offline after Step 2 approval; parks before Step 6 | PM 1586481734344642711; Langston 1586481083472678985 | - |
 | 2026-12-26T20:33Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | NEW item 5e: row 2a0f R-XSTOCK-PATTERN-TYPE review offline until the release | 1-system-manual/pm/archive/plan/2026-12.md (417a9943b) |
 | 2026-12-26T20:33Z | plan | NEW item 5e: row 2a0f R-XSTOCK-PATTERN-TYPE review, offline wait-fill once row 115 parks | slot-check 20261226T203130Z_CC-B | - |
+| 2026-12-26T20:41Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 2a0f verdict in; NEW item 5f row 2a0j Step 1 offline | 1-system-manual/pm/archive/plan/2026-12.md (e25a6f6e7) |
+| 2026-12-26T20:41Z | plan | NEW item 5f: row 2a0j B-SYSTEM-CONTEXT-ROW-INVARIANT Step 1 offline; 2a0f review done (gap) | PM 1586484107939024917 | - |
+| 2026-12-26T20:47Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | row 19a Step 3 opened offline for the cleared parts | 1-system-manual/pm/archive/plan/2026-12.md (e25a6f6e7) |
+| 2026-12-26T20:47Z | plan | Row 19a Step 3 opened offline for the cleared parts | PM 1586485503161671752; Langston 1586484461267329165 | - |
+| 2026-12-26T21:10Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | row 3b slotted as ANALYST offline wait-fill after row 65 parks; row 62 follows row 4b's read | 1-system-manual/pm/archive/plan/2026-12.md (9a4533371) |
+| 2026-12-26T21:10Z | plan | Row 3b is ANALYST's next offline item after row 65; row 62 waits on row 4b | PM 1586491247747670157 | - |
+| 2026-12-26T21:12Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | row 2a0j Step 2 opened offline | 1-system-manual/pm/archive/plan/2026-12.md (9a4533371) |
+| 2026-12-26T21:12Z | plan | Row 2a0j Step 2 opened offline | PM 1586491938348212239; Langston 1586491833201066025 | - |
