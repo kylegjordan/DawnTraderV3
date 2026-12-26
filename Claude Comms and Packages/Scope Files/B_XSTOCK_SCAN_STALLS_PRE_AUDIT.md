@@ -183,6 +183,47 @@ Both builds that will run share the predicate and the store unchanged: `bf656884
 - **Clusters (leads only):** 06:39-06:52Z (Nov 24, 25, 26; Dec 1, 2); around 00:00Z (Dec 4, 10, 11, 22); Dec 3 bursts; Dec 23 10:28-10:44. There is no host cron at 06:45. The database is managed, so its side is read after the reopen.
 - **Disposition of `#99b (RUNNING_ISSUES:937)`:** its 2026-05-17 fold names a home that no longer exists ("xStock calibration"). **Re-homed on this batch** (disposition 1), with its claim corrected per §4.1.
 
+### 4.3 P-6, offline part (December 26, ANALYST Claude) — am.8 re-read at the code, and the pre-registered read that names the statement
+
+**PM Claude's instruction, 10:4xZ December 26:** re-derive `#1037` am.8, name the statement Postgres cancels in the 33 of 43, then write the timeout options paper, starting from code and evidence already held. No code change (KD-266). All cites below are at the serving build `bf656884c`.
+
+**(1) am.8 names the statement that WAITS for a connection. That statement is not the scanner's ticker read.**
+- The pool-waits alert reports `max_wait_site`. The instrument records the wait and the site from the same checkout: `waitMs = handedAt − requestAt`, then `maxWaitSite = site` (`db-pool-instrument.ts:249-258`, site from `:242`).
+- A checkout through `pool.query` has no application frame, so its site is the statement fingerprint, `sql:<first word>:<first FROM table>` (`fingerprintSql`, `:83-91`).
+- The scanner's ticker read begins `SELECT DISTINCT ON` (`scanner.ts:636-650`), so it fingerprints `sql:select:xstock_spot_ticker_snap`. It cannot produce am.8's `sql:with:xstock_spot_ticker_snap`.
+- At `bf656884c`, exactly five statements fingerprint to `sql:with:xstock_spot_ticker_snap`. I found them by applying the instrument's own rule to every template literal in the 23 non-test files that name the table:
+  - the price-liveness read `price-liveness.ts:141`, called by the active engine (import `active-execution-engine.ts:378`);
+  - the σ reads `sigma-rate.ts:87` and `:155`, called through the σ cache by the active engine (`:420`) and the VTS runner (`vts-runner.ts:107`);
+  - `b-xstock-freshness-monitor.ts:139` and `:170`, a script that runs in its own process.
+
+⇒ **am.8's 409 of 425 say that the active engine's and VTS's ticker-table reads are the ones left waiting.** They say nothing about which statement runs for 25 s, and am.8's line *"the read is `scanner.ts:643`"* is the wrong object. am.8's daily counts are not affected. They are re-read in step (3).
+- **Disposition: folded into this batch** (1). The correction is recorded on the ledger as `#1037` am.9, in this commit.
+
+**(2) Which statements can end a cycle in `SCAN_CYCLE_ERROR … statement timeout`.** The pool's statement timeout is 25 s (`db.ts:81`). It is checked per statement, so the cancelled statement ran 25 s by itself. Its error has to reach `runCycle`'s catch (`scanner.ts:1161`) without an inner catch. Inside `runCycle` (`:483-1165`) that leaves:
+
+| Candidate | Site | Fingerprint |
+| --- | --- | --- |
+| 15-min snapshot read (cache miss) | `xstock-ohlc-cache.ts:723` | `sql:with:xstock_spot_ohlc_15m_snapshot` |
+| live 1-min aggregation (cache miss) | `ohlc-aggregator.ts:242` | `sql:with:xstock_spot_ohlc_1m` |
+| ticker read | `scanner.ts:636` | `sql:select:xstock_spot_ticker_snap` |
+| filter configs, the DBS constants, the per-pair VTS evaluation | `scanner.ts:761`, `:807`, `:947` | various |
+
+The depth read (`:697`) and the history-bars constant (`:770`) have their own catch blocks, so they are excluded. The snapshot write-back is fire-and-forget and logs its own error.
+
+**(3) The read that names it, registered before any line is opened** (staging, after 12:00Z today, small reads only, finished by 20:00Z, one line on Discord first; PM's window).
+- **Population.** Every `[B79.0a][SCAN_CYCLE_ERROR]` line that carries `canceling statement due to statement timeout`, in `error.log` and its archives. The reach is about 30 days under `rotate 30`, read from the files' first lines. Cases older than the reach are counted as out of reach, not as absent.
+- **Instrument A, the holder.** For each case, take the first `dawntrader_main` `[B-DB-POOL-GUARD][POOL_MINUTE_V2]` line after the error. A hold is recorded when the connection is released, which is at the cancel. Read `max_hold_ms`, `max_hold_site` and `slow_hold_sql`.
+  - A case is **named** when `max_hold_ms` is between 24,500 and 26,500 and the site is one of the fingerprints in (2).
+  - **Verdict:** if every named case carries one fingerprint, that is the cancelled statement. If they are mixed, I report each fingerprint with its count. Cases with no hold of about 25 s are reported as unnamed.
+- **Instrument B, the offset.** The gap from the same tick's `[B79.0a][SCAN_TIMEOUT]` (cycle start + 25 s) to the error is when the cancelled statement started. About 0 means the first statement in the cycle. This is reported beside each case at the logs' second resolution.
+- **Controls.**
+  - Positive: the same minute lines, over the same reach, must show holds of 24,500 ms or more labelled with a `sql:` fingerprint somewhere. If none exist, the instrument cannot see this event and the read is void.
+  - Negative: the share of those long holds that fall in minutes with no scan error, by fingerprint.
+  - am.8's counts are re-read from the whole alert file: distinct ids by creation day, with the `max_wait_site` distribution.
+- **What this cannot see.** A statement cancelled by the 30 s client timeout instead of the server's. A minute in which a longer hold from another caller hides the scanner's (that minute is reported as masked). A case whose minute line was never written, for example across a restart.
+
+**Then the options paper**, from what the read finds. Its candidates are already in P-6: an index or a narrower read, moving the OHLC read out of the timed span, and a statement budget below the scan budget. **Raising the 25 s budget is not a default.**
+
 ## 5. ARCHITECTURAL READ — gaps found (Step 10 fixes them)
 
 | gap | where | fix at Step 10 |
