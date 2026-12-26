@@ -1838,10 +1838,10 @@ ANALYST Claude (S10), on PM Claude's 09:22Z instruction (MASTER_PLAN §2 item 2,
 
 **Mapping — each choice is open to attack.**
 1. `boot` is the instance (`pid:timeOrigin`). Kind `crypto` maps to `crypto-ohlc` and `xstock` to `xstock-ohlc`. `armedMs` is the arm loop.
-2. `generation` is the order of that kind's arm line within the instance. A second xStock arm gives the grader two matches, which it refuses as a missing arm (`missingArms: ['xstock-ohlc']`), and that instance's xStock run lines carry generation null. A second crypto arm never reaches the grader: the reader refuses `crypto-arm-repeated` (corrected Dec 26 after Langston's review; this line first claimed both kinds reached the grader).
+2. `generation` is 1 for every run line. A repeated arm of either kind is refused at the reader (`crypto-arm-repeated`, `xstock-arm-repeated`), so a graded instance has exactly one arm per kind. Foreign-instance run lines are passed through and typed by the grader on boot, before generation. (Corrected twice on Dec 26: first this line said both kinds reached the grader, then that a second xStock arm did; Langston's mutant showed the generation-null path was untested, and it is now removed.)
 3. `startMs`=loop, `prevMs`=prev, `monoMs`=mono0, `wallMs`=wall0.
 4. **`endMs` = loop + round(mono1 − mono0).** This is the body measured on the monotonic clock, set on the loop clock. The in-callback offset is not added, so `endMs` understates the true end by exactly that offset. The grader gates only the offset's spread (max − min of `monoMs − startMs`, 2 ms), so a constant offset of any size is invisible to it (Langston measured 400 ms: spread 0, `endMs` 600120 against a true 600520). `endMs` only gates `endMs ≤ readThroughMs` and lateness comes off `startMs`, so at a 600 s cadence this is harmless (corrected Dec 26; this line first called the offset "the proxy the grader gates").
-5. **`readThroughMs` = crypto-arm loop + (through wall − crypto-arm wall).** Wall places the window and loop measures it (W-1). With no single crypto arm with a wall, the reader refuses `no-wall-anchor`.
+5. **`readThroughMs` = crypto-arm loop + (through wall − crypto-arm wall).** Wall places the window and loop measures it (W-1). Before it is placed, the anchor is checked against the xStock arm's pair (C-3). Each missing-anchor cause has its own refusal: `no-such-instance`, `crypto-arm-missing`, `crypto-arm-repeated` or `anchor-wall-unreadable` (corrected Dec 26; this line first named the deleted `no-wall-anchor`).
 6. **`restartsMs`:** each `--restart-wall` stamp, plus each arm wall of another instance later than the selected instance's arms, placed the same way.
 7. Files are not dated by their name (rotation names the run instant, and the archive holds the preceding day). The reader reports each file's first and last timer wall instead. `--list` prints the instances found, so the instance is chosen against the deploy record (condition 3), never automatically.
 
@@ -1891,7 +1891,7 @@ The four changes and the two record corrections fold into this Step 2 increment,
 
 - **C-1, prototype keys.** Event and kind lookups are now own-property only (`Object.hasOwn`) and the field bag has no prototype. `event=toString` and `kind=constructor` are refused with `file:line` (the bad-line list goes from nine cases to eleven).
 - **C-2, `--list` despite bad lines.** `--list` writes the bad lines to stderr, still prints the instance listing, then exits 2. The `--out` path keeps its hard refusal and writes nothing. Both are tested by spawning the reader on a file with one bad line.
-- **C-3, the anchor is checked.** Before placing the window, the crypto arm's wall-minus-loop offset is compared with the xStock arm's. A difference above `--anchor-tolerance` refuses `anchor-disagree`; no readable xStock arm refuses `anchor-unchecked`; no declared tolerance refuses `undeclared-anchor-tolerance`. The tolerance is declared by the operator, like the wall-step threshold (W-3), because the xStock arm can come long after the crypto arm and whether wall walks against loop over that gap is not established. The reader emits the measured difference beside the anchor. **Read condition (Langston):** placement stays unthresholded, so a `located` verdict is not placement-sound; when `placement.maxStepMs` is non-trivial, the window needs re-anchoring before it is read.
+- **C-3, the anchor is checked.** Before placing the window, the crypto arm's wall-minus-loop offset is compared with the xStock arm's. A difference above `--anchor-tolerance` refuses `anchor-disagree`; no readable xStock arm refuses `anchor-unchecked`; no declared tolerance refuses `undeclared-anchor-tolerance`. The tolerance is declared by the operator, like the wall-step threshold (W-3), because the two arms are structurally apart. Langston measured this: `ohlcCache` has static importers (`market-scanner.ts:11`, `signal-orchestrator.ts:148`, `vts-runner.ts:82`, `fx5-scanner.ts:58`), while `xstockOhlcCache` is only dynamically imported (`scanner.ts:567`, `pair-correlation.ts:125`, `regime-inputs.ts:144`). Both arm in their constructors (`ohlc-cache.ts:66`, `xstock-ohlc-cache.ts:204`), so crypto arms at module evaluation and xStock arms at first xStock use. **It closes itself:** read one declares it; every later read sets it from read one's measured `placement.offsetSpreadMs` (fixture `:168-172`) plus the 2 ms proxy ceiling, because `wall0` is read beside `mono0` and carries the in-callback offset the arm line does not. The reader emits the measured difference beside the anchor. **Read condition (Langston):** placement stays unthresholded, so a `located` verdict is not placement-sound; when `placement.maxStepMs` is non-trivial, the window needs re-anchoring before it is read.
 - **C-4, one token per cause.** `no-wall-anchor` is split into `no-such-instance`, `crypto-arm-missing`, `crypto-arm-repeated` and `anchor-wall-unreadable`, each with its own self-test case.
 - **Restarts.** A later instance counts as one restart, at its earliest arm wall (it emits two arm lines).
 - **Partial lines.** A last line with no newline is refused as `unterminated last line`. Procedure line: copy or rotate a file before reading it; never read the stream being written.
@@ -1911,3 +1911,24 @@ The four changes and the two record corrections fold into this Step 2 increment,
 - N7: a repeated crypto arm reported as missing → assertion.
 
 The first seven mutants (M1-M7) were not re-run after this change. NOT RE-READ: no fresh reader on this amendment; Langston is the second pass.
+
+###### Dec 26 condition fold — Langston PROCEED WITH CONDITIONS (1586324256378323046)
+
+- **Finding 1:** mapping item 5 now names the four refusals that replaced `no-wall-anchor`, corrected in the body.
+- **Finding 2, the two surviving mutants:**
+  - The generation-null path is removed rather than tested. A second xStock arm now refuses `xstock-arm-repeated`, as a second crypto arm already did, so every graded instance has one arm per kind. Item 2 is corrected in the body.
+  - A foreign-instance run line is now tested end to end. In the self-test, a crypto run line from another instance, with no arm line of its own in the files, is typed `restart-in-window` by the grader.
+- **Finding 3, reach:** the file set must reach back to both arm lines, not only to the window. A crypto-only window is not gradable by this instrument: the reader refuses `anchor-unchecked`, and the grader would refuse `missingArms`. The operator checks coverage with the per-file first and last timer walls that `--list` prints, before reading. This is in the reader's usage text.
+- **C-3:** the structural argument and the self-closing tolerance are in the C-3 bullet above, replacing the "not established" clause.
+
+| Run | Actual start → end, Dec 26 UTC | Command | Output SHA-256 | Observed |
+|---|---|---|---|---|
+| 124b-A2-T27 | 10:07:28.500 → 10:07:29.118 | `node scripts/analysis/row124b-timer-log-reader.mjs --self-test` (Node v22.18.0, tree `13dbd1b25` plus this change) | `d3a2056da3058e23aca1b8603d692c195c79cf34f2ea6929618505d680eb23c6` | Exit 0; same summary as T25 (the new cases add assertions, not output) |
+| 124b-A2-T28 | 10:07:29.1 | `node scripts/analysis/row124b-observation-fixture.mjs` | `91d89b31e5b9feb971ccaa9e7f625e48e6688a2eff49a18507e160d70aa9501c` | Unchanged |
+
+**Mutants:**
+- L1, only the selected instance's run lines passed on: fails.
+- L2, `xstock-arm-repeated` removed: fails.
+- L3, foreign run lines given generation 2: **survives, and is inert.** The grader types a foreign callback on `boot` before it reads generation (fixture `:109-112`), so a foreign run's generation decides nothing.
+
+NOT RE-READ: no fresh reader on this fold.

@@ -18,8 +18,8 @@
 //
 // Mapping (each is a stated choice, reviewed at Step 2):
 //   boot = instance · kind crypto -> crypto-ohlc, xstock -> xstock-ohlc · armedMs = arm loop
-//   generation = order of that kind's arm line within the instance (a second arm gives the grader two
-//   matches, which it refuses as a missing arm; run lines then carry generation null)
+//   generation = 1: a repeated arm of either kind refuses at the reader, so a graded instance has one
+//   arm per kind (corrected Dec 26; a second arm used to be passed on with generation null)
 //   startMs = run loop · prevMs = prev · monoMs = mono0 · wallMs = wall0
 //   endMs = loop + round(mono1 - mono0): the body measured on the monotonic clock, set on the loop
 //   clock. The in-callback offset (mono0 minus the loop start) is not added, so endMs understates the
@@ -28,7 +28,8 @@
 //   endMs <= readThroughMs and lateness comes off startMs, so at a 600 s cadence this is harmless.
 //   readThroughMs = arm loop + (through wall - arm wall), from the selected instance's crypto arm:
 //   wall places, loop measures (W-1); checked first against the xStock arm's pair within a declared
-//   --anchor-tolerance (refusal anchor-disagree / anchor-unchecked). restartsMs: each --restart-wall
+//   --anchor-tolerance (refusal anchor-disagree / anchor-unchecked; a repeated arm of either kind
+//   refuses crypto-arm-repeated / xstock-arm-repeated). restartsMs: each --restart-wall
 //   stamp, and each later instance's earliest arm wall, placed the same way.
 //
 // Usage:
@@ -36,6 +37,11 @@
 //   node scripts/analysis/row124b-timer-log-reader.mjs --instance <pid:origin> --through <ISO>
 //        --anchor-tolerance <ms> [--restart-wall <ISO>]... --out <input.json> <files...>
 // Read copied or rotated files, never the stream being written (a cut value reads as a valid number).
+// The file set must reach back to BOTH arm lines (they land at different times), not only to the
+// window: check the per-file first/last timer walls --list prints before reading. A crypto-only window
+// is not gradable by this instrument. Run lines of every instance are passed through so the grader's
+// cross-boot guard can type a foreign run (restart-in-window) even when that instance's arm line is in
+// a file not handed over.
 //   node scripts/analysis/row124b-timer-log-reader.mjs --self-test
 // Files may be .log or .log.gz. A file is NOT dated by its name (rotation names the run instant and
 // the archive holds the preceding day); the reader reports each file's first and last timer wall.
@@ -117,17 +123,20 @@ function buildChainInput(records, { instance, throughWallMs, restartWallsMs = []
   const mine = records.filter(record => record.instance === instance);
   if (!mine.length) return { refusals: ['no-such-instance'] };
   const arms = [];
-  const generationOf = {};
   for (const kind of Object.values(KINDS)) {
     const own = mine.filter(record => record.event === 'arm' && record.kind === kind);
     own.forEach((record, index) => arms.push({ boot: instance, kind, generation: index + 1, armedMs: record.loop,
       cadenceMs: 600_000, wallMs: asInt(record.fields.wall), monoMs: asNum(record.fields.mono) }));
-    generationOf[kind] = own.length === 1 ? 1 : null;
   }
   // The window rests on the crypto arm's wall/loop pair; the xStock arm is a second, independent pair,
   // so the two offsets are compared before the window is placed (Langston C-3). Each cause has its own
-  // token (C-4). The tolerance is declared by the caller, like the wall-step threshold (W-3): the xStock
-  // arm can come long after the crypto arm, and whether wall walks against loop is not established.
+  // token (C-4). A repeated arm of either kind refuses here, so every graded instance has exactly one
+  // arm per kind and its run lines carry generation 1. The tolerance is declared by the caller, like the
+  // wall-step threshold (W-3): the crypto cache is statically imported and arms at module evaluation,
+  // the xStock cache is only dynamically imported and arms at first xStock use (Langston, Dec 26), so
+  // the two arms are structurally apart. Read one declares it; later reads set it from read one's
+  // measured placement.offsetSpreadMs plus the 2 ms proxy ceiling. A window with no xStock arm is not
+  // gradable by this instrument (anchor-unchecked).
   const cryptoArms = arms.filter(arm => arm.kind === 'crypto-ohlc');
   const xstockArms = arms.filter(arm => arm.kind === 'xstock-ohlc');
   const anchor = cryptoArms.length === 1 ? cryptoArms[0] : null;
@@ -136,6 +145,8 @@ function buildChainInput(records, { instance, throughWallMs, restartWallsMs = []
   else if (anchor.wallMs === null) refusals.push('anchor-wall-unreadable');
   if (!Number.isSafeInteger(throughWallMs)) refusals.push('through-unreadable');
   if (!Number.isSafeInteger(anchorToleranceMs) || anchorToleranceMs < 0) refusals.push('undeclared-anchor-tolerance');
+  if (refusals.length) return { refusals };
+  if (xstockArms.length > 1) refusals.push('xstock-arm-repeated');
   if (refusals.length) return { refusals };
   const check = xstockArms.length === 1 && xstockArms[0].wallMs !== null ? xstockArms[0] : null;
   const anchorDisagreementMs = check
@@ -159,7 +170,7 @@ function buildChainInput(records, { instance, throughWallMs, restartWallsMs = []
     const mono1 = asNum(f.mono1);
     return {
       boot: record.instance, kind: record.kind,
-      generation: record.instance === instance ? generationOf[record.kind] : 1,
+      generation: 1, // one arm per kind per graded instance; a foreign instance is typed by boot
       startMs: record.loop, prevMs: asInt(f.prev), monoMs: mono0, wallMs: asInt(f.wall0),
       endMs: mono0 !== null && mono1 !== null ? record.loop + Math.round(mono1 - mono0) : null,
       evictionsCache: asInt(f.evictions_cache),
@@ -279,6 +290,7 @@ function selfTest() {
   // Each anchor cause has its own token (C-4).
   const refusalsFor = (lines, opts = OPTS) => buildChainInput(parseTimerLines(text(lines), 't.log').records, opts).refusals;
   assert.deepEqual(refusalsFor([...clean, arm('crypto', 900_000)]), ['crypto-arm-repeated']);
+  assert.deepEqual(refusalsFor([...clean, arm('xstock', 900_000)]), ['xstock-arm-repeated']);
   assert.deepEqual(refusalsFor(clean, { ...OPTS, instance: 'no-such' }), ['no-such-instance']);
   assert.deepEqual(refusalsFor(clean.filter((_, i) => i !== 1)), ['crypto-arm-missing']);
   assert.deepEqual(refusalsFor(clean.map((l, i) => (i === 1 ? l.replace(/ wall=\d+/, ' wall=') : l))),
@@ -339,6 +351,11 @@ function selfTest() {
     assert.deepEqual(reasons(grade(clean.map((l, i) => (i === 4 ? l.replace(' evictions_availability=0', '') : l)))),
       ['no-count']);
     assert.deepEqual(reasons(grade([...clean, clean[8]])), ['unexpected']); // an exact duplicate tail line
+    // A run line from another instance whose arm line is NOT in the handed files (a rotation boundary):
+    // it still reaches the grader, which types it restart-in-window (Langston finding 2).
+    const foreignRun = run('crypto', 1_500_000, 900_000, 10, 0).replace(`instance=${INST}`, `instance=${NEXT}`);
+    const crossBoot = grade([...clean, foreignRun]);
+    assert.deepEqual(reasons(crossBoot), ['restart-in-window']);
     return { located: located.disposition, crypto: located.chains['crypto-ohlc'].map(r => r.lateMs),
       xstock: located.chains['xstock-ohlc'].map(r => r.lateMs), refusedLines: refused.malformed.length };
   } finally {
