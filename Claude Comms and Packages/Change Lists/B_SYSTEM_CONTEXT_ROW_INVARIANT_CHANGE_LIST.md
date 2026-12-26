@@ -1,7 +1,7 @@
 # B-SYSTEM-CONTEXT-ROW-INVARIANT (row 2a0j, #1166) — Step 4 change list
 
-**READY AT:** `origin/migration/aws-supabase` @ `<filled at push>` (one batch commit, `B-SYSTEM-CONTEXT-ROW-INVARIANT Step 3`).
-**Diff:** `git diff <batch-commit>^ <batch-commit>` — 18 paths (13 code/migration, 3 test files, the pre-audit §9.1 record line, this change list). No untracked file outside the change set (`git status --porcelain` shows only `.claude/launch.json`, local config).
+**READY AT:** `origin/migration/aws-supabase` @ `c57937bc06c25e058c535d9fa7f20fb8bf4e5ac0` (the batch commit; this change list's own fill-in commit follows it and touches only this file).
+**Diff:** `git diff c57937bc0^ c57937bc0` — 18 paths (13 code/migration, 3 test files, the pre-audit §9.1 record line, this change list). No untracked file outside the change set (`git status --porcelain` shows only `.claude/launch.json`, local config).
 
 ## ⛔ BEFORE ANY RELEASE THAT CONTAINS THIS CODE (PM, `1586501062037344338`)
 **R-1 (rows per trading mode) and R-2 (system_context's unique rules and constraints) must be read on staging and recorded BEFORE ANY release that contains this code goes out — not only this batch's own deploy.** The migration REFUSES on a duplicate row for a mode, and a refusal stops whichever deploy carries it, including someone else's. The same line is in the migration header.
@@ -10,8 +10,9 @@
 | # | field | value |
 |---|---|---|
 | i | DECLARED CHANGE-CLASS | `architecture` (scope header) |
-| ii | DOC SET | SCOPE present · PRE_AUDIT present (Step 2 PROCEED `1586499956196249745` at `c894ef0e1`, confirmed at `450655bac` by `1586503245549928617`) · COMPLETION_REPORT absent (Step 11) · BATCH_CATALOG / PHASE_HISTORY / PHASE_19_PLAN absent (Step 10) · SYSTEM_MANUAL + SYSTEM_IMPACT_MAP REQUIRED at Step 10 (architecture) · memory: position block at this push |
-| iii | PM TERMS | Steps 3-5 offline (`1586501062037344338`): code, unit tests, Step 4, Step 5 CI. **Parks before Step 6.** No staging or database read and no deploy before PM's release-done post; the migration is not run anywhere on staging. On release-done: row 107 Step 9 first, then R-1..R-5. |
+| ii | DOC SET (architecture, row by row) | SCOPE **present** `Scope Files/B_SYSTEM_CONTEXT_ROW_INVARIANT_SCOPE.md` · PRE_AUDIT **present** `Scope Files/B_SYSTEM_CONTEXT_ROW_INVARIANT_PRE_AUDIT.md` · COMPLETION_REPORT **absent** (Step 11) · BATCH_CATALOG **absent** (Step 10) · PHASE_HISTORY **absent** (Step 10) · SYSTEM_MANUAL **absent**, REQUIRED at Step 10 (one-row-per-mode invariant, boot refusal) · SYSTEM_IMPACT_MAP **absent**, REQUIRED at Step 10 (system_context writers/readers, the new boot check and alert keys) · PHASE_19_PLAN **absent** (Step 10) · shared MEMORY + MEMORY_CC_B **present** (position block, memory commit after this push) · Langston MEMORY **absent** (Step 10) · CHANGES_AND_FIXES judged at Step 10 · plan row `SPRINT_TO_LIVE_PLAN` 2a0j **updated** to Step 3 in the batch commit |
+| iii | STEP-2 REFERENCE | `Scope Files/B_SYSTEM_CONTEXT_ROW_INVARIANT_PRE_AUDIT.md` at `c57937bc0`; PROCEED `1586499956196249745` rendered at `c894ef0e1`, confirmed at `450655bac` by `1586503245549928617` (§9.1) |
+| iv | PM TERMS | Steps 3-5 offline (`1586501062037344338`): code, unit tests, Step 4, Step 5 CI. **Parks before Step 6.** No staging or database read and no deploy before PM's release-done post; the migration is not run anywhere on staging. On release-done: row 107 Step 9 first, then R-1..R-5. |
 
 ## 1. Langston's Step-2 conditions → where each landed
 | # | condition | landed |
@@ -77,12 +78,19 @@
 
 **Mutation checks** (each mutated, run, file restored — all six failed as intended): revert the update throw ⇒ S-1 fails · re-add a pre-read to the upsert ⇒ S-4 fails · make the missing-row arm throw ⇒ I-2 fails · wrap the check in a `SINGLE_TENANT` guard ⇒ I-5 fails · move the boot call below the resume ⇒ B-1 fails · rethrow in the tripKillSwitch catch ⇒ K-1 fails.
 
-**Existing suites re-run green** (8 files): b-engine-heartbeat-dead-paths, b-engine-stop-duration-column, b-xstock-paper-reset-routes, p19-b6-5a, p19-b6-5b, p19-b8-2, p19-b6-daily-loss-budget, b-tec-prime-boot-race. None asserted the old silent behaviour. Full local suite: `<filled at push>`.
+**Existing suites re-run green** (8 files): b-engine-heartbeat-dead-paths, b-engine-stop-duration-column, b-xstock-paper-reset-routes, p19-b6-5a, p19-b6-5b, p19-b8-2, p19-b6-daily-loss-budget, b-tec-prime-boot-race. None asserted the old silent behaviour. Full local suite (unit + integration, before the push): 551 files pass, 17 fail, 9 skip. Every failure is this laptop's environment: no local Postgres (ECONNREFUSED 5432 — the integration files, b63-item12/16, b-staging-liveness-watch, b-orch-bar-time-replay, b-disk-file-tiering-amendment1, watchdog-alert-queue), 5 s timeouts under full load (regime_mapping_integrity, canonical_source_lock, b-b75-count-gate, b-db-pool-guard-p3 — all four pass when re-run alone), and two that read files this batch does not touch (b-tsc-baseline-fix: a script parse error; b-stale-book-gap-ring: a source fence over its own service). CI is the gate.
 
 ## 4. tsc baseline
 `node scripts/check-tsc-baseline.mjs`: **309 vs baseline 313, "OK — no regressions"**. The four that went: `routes.ts` TS2345 3→1 and TS2353 2→0 — the `lattiLastAnchorTime` write and the per_simulation writes P-10 removed, as predicted at Step 2. tsc still reports other `routes.ts` errors, so it is reading the file and the drop is genuine.
 
-## 5. Not established by this push
+## 5. Judgement calls I want attacked
+1. **The boot check's key test is LOOSER than the migration guard.** `readModeKeyPresent` (invariants.ts, the `pg_index` read) accepts ANY unique, non-primary, single-column, non-partial index on `trading_mode`, not only the named constraint; the migration accepts only `system_context_trading_mode_key`. My reasoning: the boot check's job is "can a second row for a mode exist?", which any such index answers; the migration's job is "is this the database I was written against?". Is the asymmetry right, or should boot also pin the name?
+2. **tripKillSwitch continues after a failed flag write (K-1).** The alternative is to stop and page. I chose continue because step 1 has already persisted the trip and the engine stop is what flattens; aborting leaves the book open with nothing retrying.
+3. **initialize never adopts live when the paper row is missing**, even when the live row's lastModeChange is newer — mode stays paper in memory and the alert names the missing row. Correct, or should it refuse to start like the duplicate arm?
+4. **D-0 asserts the CI database's state after the manifest run** (paper=1, live=1, key present, plain index absent). That assumes CI's database is freshly migrated per run (a new service container) and that no earlier test file inserted a system_context row before this one runs. If you see a test that inserts one, D-0 and D-5 are order-dependent.
+5. **The boot check runs through `withBootRetry`.** A connection-class error waits and retries; a violation exits. I.6 pins that the violation is not classified as a lost database.
+
+## 6. Not established by this push
 - The migration has run only against CI's freshly built database, never against staging's real rows — that is R-1/R-2, after release-done.
 - K-1 proves the trip continues past a failed flag write in a unit test; a real failed write on staging is not exercised.
 - The boot check's production reads (`readCounts`, `readModeKeyPresent`) are covered by code review only; the unit tests inject them, and no test runs their SQL against Postgres.
