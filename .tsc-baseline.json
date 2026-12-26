@@ -1,10 +1,10 @@
 {
   "version": 2,
   "format": "per-file per-code per-MESSAGE counts (#579, B-TSC-BASELINE-FIX 2026-07-27; was v1 per-file per-code counts)",
-  "frozen_at_commit": "d3e643032",
-  "frozen_at_iso": "2026-09-02T08:15:35.574Z",
+  "frozen_at_commit": "2ef8056cd",
+  "frozen_at_iso": "2026-12-26T22:27:28.764Z",
   "frozen_by_batch": "B-TSC-BASELINE-FIX (#579 — message-identity gate)",
-  "total_errors": 313,
+  "total_errors": 309,
   "file_count": 41,
   "files": [
     {
@@ -90,12 +90,12 @@
         },
         "TS2345": {
           "Argument of type 'string | null' is not assignable to parameter of type 'string'.": 6,
-          "Argument of type 'string' is not assignable to parameter of type '\"live\" | \"paper\"'.": 3,
           "Argument of type '\"dryrun_trade\"' is not assignable to parameter of type '\"trade_opened\" | \"trade_closed\" | \"trade_error\"'.": 1,
           "Argument of type '{ minVolume: string | null; minDailyRange: any; minPrice: string | null; maxPrice: string | null; maxBidAskSpread: string | null; excludeStablecoins: boolean | null; rsiMin: number | null; rsiMax: number | null; volatilityMin: string | null; volatilityMax: string | null; quoteCurre": 1,
           "Argument of type '{ status: string; limit: number; }' is not assignable to parameter of type '\"live\" | \"paper\"'.": 2,
           "Argument of type '{}' is not assignable to parameter of type '\"live\" | \"paper\"'.": 5,
           "Argument of type '{ strategy: string; }' is not assignable to parameter of type '\"live\" | \"paper\"'.": 1,
+          "Argument of type 'string' is not assignable to parameter of type '\"live\" | \"paper\"'.": 1,
           "Argument of type '{ globalContextId: string; mode: \"live\" | \"paper\"; strategy: string; }' is not assignable to parameter of type '{ globalContextId?: string | undefined; userId?: string | undefined; mode: \"live\" | \"paper\"; strategy: string; assetClass: string; }'.": 2,
           "Argument of type '{ globalContextId: string; mode: \"live\" | \"paper\"; strategy: any; enabled: boolean; params: { riskPerTrade: number; cooldownMinutes: number; maxConcurrentPositions: number; takeProfitR: number; stopLossR: number; }; }' is not assignable to parameter of type '{ mode: \"live\" | \"paper": 1,
           "Argument of type '{ mode: \"live\" | \"paper\"; strategy: any; prevParams: any; nextParams: any; actorType: string; actorId: string; reason: any; }' is not assignable to parameter of type '{ mode: \"live\" | \"paper\"; assetClass: string; strategy: \"vwap_pullback\" | \"abcd_long\" | \"sma_trend_ride\" | \"breakou": 1,
@@ -155,10 +155,6 @@
         "TS2783": {
           "'ok' is specified more than once, so this usage will be overwritten.": 1
         },
-        "TS2353": {
-          "Object literal may only specify known properties, and 'lattiLastAnchorTime' does not exist in type 'Partial<{ metadata: unknown; id: string; tradingMode: \"live\" | \"paper\"; createdAt: Date; updatedAt: Date; lastHeartbeat: Date | null; lastSafeState: unknown; isEngineActive: boolean; activeAssetClasse": 2,
-          "Object literal may only specify known properties, and 'event' does not exist in type 'Omit<ContextUpdate, \"timestamp\" | \"traceId\">'.": 1
-        },
         "TS2307": {
           "Cannot find module './services/conversation-summarization' or its corresponding type declarations.": 1
         },
@@ -168,6 +164,9 @@
         },
         "TS2741": {
           "Property 'where' is missing in type 'Omit<PgSelectBase<\"ethical_violation_log\", { id: PgColumn<{ name: \"id\"; tableName: \"ethical_violation_log\"; dataType: \"string\"; columnType: \"PgVarchar\"; data: string; driverParam: string; notNull: true; hasDefault: true; isPrimaryKey: true; isAutoincrement: false": 1
+        },
+        "TS2353": {
+          "Object literal may only specify known properties, and 'event' does not exist in type 'Omit<ContextUpdate, \"timestamp\" | \"traceId\">'.": 1
         }
       }
     },
@@ -631,6 +630,6 @@
       }
     }
   ],
-  "last_synced_at_iso": "2026-12-13T12:28:41.050Z",
-  "last_synced_by_batch": "B-VTS-REPLAY-GAPS"
+  "last_synced_at_iso": "2026-12-26T22:27:28.764Z",
+  "last_synced_by_batch": "B-SYSTEM-CONTEXT-ROW-INVARIANT"
 }
