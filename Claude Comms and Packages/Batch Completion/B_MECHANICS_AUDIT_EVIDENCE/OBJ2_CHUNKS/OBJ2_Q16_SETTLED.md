@@ -6,7 +6,7 @@ Pin `8c8b46bf6`. Inputs `inputs/Q16.tsv` (20 rows); reader A = `OBJ2_RERUN_PIN.m
 | class | rows |
 |---|---|
 | AGREE | 15 (A270-A272, A274-A278, A281, A283, A285-A289) |
-| AGREE on class, marker differs (not tallied) | 1 (A273: `?? false` at `passive-archive-bootstrap.ts:211`; reader B counts the disabled line at `:314` as a log) |
+| AGREE on class, marker differs (not tallied) | 1 (A273: `?? false` at `passive-archive-bootstrap.ts:211`; reader B counts the disabled line at `:314` as a log) — **marker settled SILENT** under Langston 1586448986019987518: the `:314` line is the same for a stored `false`, so it is not a record of the failure. Class C unchanged |
 | DISAGREE, settled for A | **0** |
 | DISAGREE, settled for B | **4** (A279, A280, A282, A284) — 2 mechanisms |
 
