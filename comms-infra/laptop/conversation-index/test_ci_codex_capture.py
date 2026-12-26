@@ -107,6 +107,11 @@ def main():
         rec = capture_(sess, arch, red())
         check(rec["units"] == 2 and rec["new"] == 2, "1 split: expected 2 new units, got %r" % rec)
         check(len(rec["headerless"]) == 1 and len(rec["unmapped"]) == 1, "1 selector: headerless/unmapped not reported")
+        # the bare names the nightly trigger holds open (plan r5 C-9, r7): paths for the per-file keys, ids for refused
+        check(rec["items"] == {"refused": [], "unmapped": ["2026/12/20/rollout-b.jsonl"],
+                               "headerless": ["2026/12/20/rollout-a.jsonl"]}
+              and rec["read"] == ["2026/12/20/rollout-a.jsonl", "2026/12/20/rollout-b.jsonl"],
+              "1 items: the trigger's paths are wrong %r / %r" % (rec["items"], rec["read"]))
         # the write path redacts on its own: a later run's re-render check would heal an unredacted copy, which must
         # not be what keeps a planted value out of the readable copy
         hum1 = open(os.path.join(arch, "codex-readable", "INFRA", "sess-infra-1.md"), encoding="utf-8").read()
@@ -132,6 +137,9 @@ def main():
               + [msg("assistant", "pm answer")])
         rec = capture_(sess, arch, red())
         check(len(rec["refused"]) == 1 and open(p_inf, "rb").read() == before, "3 rewrite: not refused or copy changed")
+        check(rec["items"]["refused"] == ["sess-infra-1"] and "sess-infra-1" not in rec["checked"]
+              and rec["checked"] == ["sess-pm-1"],
+              "3 items: refused id or the clean set is wrong %r / %r" % (rec["items"], rec["checked"]))
         # 4 readable redacted
         hum = open(os.path.join(arch, "codex-readable", "INFRA", "sess-infra-1.md"), encoding="utf-8").read()
         check(SECRET not in hum and "[REDACTED" in hum, "4 readable: planted value visible in the readable copy")
@@ -310,6 +318,8 @@ def main():
         check(len(r["repaired"]) == 1 and r["unchanged"] == 0 and r["bytes"] == 0
               and "manifest did not describe the stored copy" in r["repaired"][0],
               "10 crash: the next run did not repair the manifest %r" % r)
+        check(r["checked"] == ["sess-pm-9"], "10 crash: a manifest repair is clean for the refused key, not in checked %r"
+              % r["checked"])
         try:
             got10 = cap.restore(store10, "PM", os.path.join(tmp, "d10b"))
             check(got10["records"] == 3, "10 crash: restored %r" % got10)

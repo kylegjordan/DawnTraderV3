@@ -39,17 +39,23 @@ def flag(args, name):
 class Staging:
     """Rows keyed like the real queue. fail_at: the 1-based index of the ONE call that raises (None = none). Records
     whether the run lock was held at each call (root given)."""
-    def __init__(self, fail_at=None, root=None, fail_kind=None):
+    def __init__(self, fail_at=None, root=None, fail_kind=None, fail_key=None):
         self.rows, self.calls, self.fail_at, self.root, self.locked, self.fail_kind = [], [], fail_at, root, [], fail_kind
+        self.fail_key = fail_key            # (command, key): every such call raises
+        self.open_at_add = {}               # capture key -> the open set on disk when its add was sent
 
     def __call__(self, args, timeout=120):
         self.calls.append(list(args))
         if self.root:
             self.locked.append(os.path.exists(os.path.join(self.root, ".run.lock")))
-        if self.fail_at == len(self.calls) or (self.fail_kind and args[0] == self.fail_kind):
+        key_of = flag(args, "dedupe-key") if args[0] == "add" else (args[1] if len(args) > 1 else None)
+        if self.fail_at == len(self.calls) or (self.fail_kind and args[0] == self.fail_kind) or (
+                self.fail_key and (args[0], key_of) == self.fail_key):
             raise RuntimeError("ssh: connect to host 188.245.193.8 port 22: Connection timed out")
         if args[0] == "add":
             key = flag(args, "dedupe-key")
+            if self.root and hasattr(tr, "read_open"):
+                self.open_at_add[key] = tr.read_open(self.root)[0]
             if any(r["key"] == key and r["state"] != "resolved" for r in self.rows):
                 return "{}"                                       # addAlert's dedupe: swallowed
             self.rows.append({"key": key, "state": "scheduled" if flag(args, "triggers-at") > tr.utc(self.now) else "active",
@@ -384,6 +390,246 @@ finally:
     tr.subprocess.run = saved
 ok("a non-zero exit RAISES with the reason (never a quiet success)", isinstance(r, tuple) and r[0] == "escaped"
    and "refused" in r[1], r)
+
+print("10. the Codex capture keys (B-CONVERSATION-INDEX Step 6 plan r3-r15)")
+RK, UK, HK = (k for _, k in tr.CAPTURE_KEYS)
+ITEM_KEYS = (RK, UK, HK)
+
+
+def rec(files=2, units=2, refused=(), unmapped=(), headerless=(), checked=("s1",), read=("a.jsonl", "b.jsonl")):
+    return {"status": "ok", "files": files, "units": units, "new": 0, "appended": 0, "unchanged": units, "bytes": 0,
+            "refused": ["%s: stored copy is not a prefix of the session (rewritten in place?)" % i for i in refused],
+            "unmapped": ["%s CC-X" % i for i in unmapped], "headerless": ["%s (3 lines)" % i for i in headerless],
+            "repaired": [], "checked": list(checked), "read": list(read),
+            "items": {"refused": list(refused), "unmapped": list(unmapped), "headerless": list(headerless)}}
+
+
+def caprun(cap):
+    return lambda *a: (0, "ARCHIVE RUN OK — 3 raw files, 9 lines; codex capture: ...", cap)
+
+
+def open_rows(st, key):
+    return [r for r in st.rows if r["key"] == key and r["state"] != "resolved"]
+
+
+def touched(st, since, key):
+    """The commands this night sent for `key`: 'add' / 'resolve-key'."""
+    return [c[0] for c in st.calls[since:] if (c[0] == "add" and flag(c, "dedupe-key") == key)
+            or (c[0] == "resolve-key" and c[1] == key)]
+
+
+def cap_root():
+    base, root = fresh()
+    os.makedirs(root)
+    tr.seed_open(root)
+    return base, root, Staging(root=root)
+
+
+def openset(root):
+    return (tr.read_open(root)[0] or {})
+
+
+base, root, st = cap_root()
+night(st, root, NOW)
+c0 = len(st.calls)
+r = night(st, root, NOW + DAY, runner=caprun(rec(refused=("s9",), checked=("s1",))))
+ok("a refused unit on an archiving night: exit 0, no problem", r[0] == 0 and r[2] is None, r)
+ok("...the refused key is added, active, naming the id", len(open_rows(st, RK)) == 1 and open_rows(st, RK)[0]["state"] == "active"
+   and "s9" in open_rows(st, RK)[0]["body"], st.rows)
+b = (open_rows(st, RK) or [EMPTY])[0]["body"]
+ok("...its body is stamped, points at RUNS.log, says what resolving needs, and carries the never-ack line (C-5/C-6/C-9)",
+   "as of 2026-11-08T02:30:00Z" in b and "RUNS.log" in b and "re-read clean" in b and b.endswith(tr.NO_ACK) and len(b) <= 1500, b)
+ok("...the open set held the id on disk when the add was sent (written BEFORE the add)",
+   (st.open_at_add.get(RK) or {}).get(RK) == ["s9"], st.open_at_add.get(RK))
+seq = [(c[0], flag(c, "dedupe-key") if c[0] == "add" else c[1]) for c in st.calls[c0:]]
+first_resolve = next((i for i, c in enumerate(seq) if c[0] == "resolve-key"), len(seq))
+ok("order (BLOCKER-8): arm the never-ran check, then the capture add, then every resolve",
+   len(seq) >= 2 and seq[0][1].startswith(tr.DEADMAN_PREFIX) and seq[1] == ("add", RK)
+   and all(c[0] == "add" for c in seq[:first_resolve]) and all(c[0] == "resolve-key" for c in seq[first_resolve:]), seq)
+res = [c[1] for c in seq[first_resolve:]]
+ok("...the success leg's resolves come before the capture resolves", len(res) == 5 and res[0].startswith(tr.DEADMAN_PREFIX)
+   and res[1:] == [tr.FAIL_KEY, UK, HK, tr.STATE_KEY], seq)
+c1 = len(st.calls)
+r = night(st, root, NOW + 2 * DAY, runner=caprun(rec(checked=("s1",))))
+ok("C-9: a clean night whose read MISSES the open id leaves the row open (refused empty, units > 0)",
+   len(open_rows(st, RK)) == 1 and touched(st, c1, RK) == [] and openset(root).get(RK) == ["s9"], (st.calls[c1:], openset(root)))
+c2 = len(st.calls)
+r = night(st, root, NOW + 3 * DAY, runner=caprun(rec(checked=("s1", "s9"))))
+ok("...and a night that re-reads that id clean resolves it (the positive control)", open_rows(st, RK) == []
+   and touched(st, c2, RK) == ["resolve-key"] and r[0] == 0, (r, st.rows))
+ok("...and only then is the open set cleared", openset(root).get(RK) == [], openset(root))
+shutil.rmtree(base)
+
+base, root, st = cap_root()
+c = len(st.calls)
+night(st, root, NOW, runner=caprun(rec(checked=())))
+ok("C-9: units read but none with a stored copy (checked empty) does not resolve refused", touched(st, c, RK) == []
+   and touched(st, c, UK) == ["resolve-key"], st.calls[c:])
+many = tuple("sess-%04d-%s" % (i, "x" * 20) for i in range(300))
+night(st, root, NOW + DAY, runner=caprun(rec(refused=many)))
+b = (open_rows(st, RK) or [EMPTY])[0]["body"]
+ok("a 300-id refusal: the body is cut to 1500 and still ends with the never-ack line", len(b) <= 1500 and b.endswith(tr.NO_ACK)
+   and many[0] in b, (len(b), b[-80:]))
+shutil.rmtree(base)
+
+print("10b. BLOCKER-2: a key resolves only over a population that could have named an item")
+base, root, st = cap_root()
+night(st, root, NOW, runner=caprun(rec(refused=("s9",), unmapped=("u.jsonl",), headerless=("h.jsonl",))))
+ok("three rows open", all(len(open_rows(st, k)) == 1 for k in ITEM_KEYS), st.rows)
+for label, cap in (("0 files read", rec(files=0, units=0, checked=(), read=())),
+                   ("files but no units", rec(files=1, units=0, checked=(), read=("u.jsonl", "h.jsonl")))):
+    c = len(st.calls)
+    r = night(st, root, NOW + DAY, runner=caprun(cap))
+    ok("%s: no item key is resolved or added" % label, all(touched(st, c, k) == [] for k in ITEM_KEYS) and r[0] == 0, st.calls[c:])
+c = len(st.calls)
+night(st, root, NOW + 2 * DAY, runner=caprun(rec(files=1, units=0, headerless=("h.jsonl",), checked=(), read=("u.jsonl", "h.jsonl"))))
+ok("every unit headerless: refused and unmapped untouched (their populations are 0), headerless held",
+   touched(st, c, RK) == [] and touched(st, c, UK) == [] and touched(st, c, HK) == ["add"], st.calls[c:])
+c = len(st.calls)
+night(st, root, NOW + 3 * DAY, runner=caprun(rec(units=1, checked=("s9",), read=("u.jsonl", "h.jsonl"))))
+ok("positive control: a clean read over all three populations resolves all three", all(open_rows(st, k) == [] for k in ITEM_KEYS)
+   and openset(root) == {k: [] for k in ITEM_KEYS}, (st.rows, openset(root)))
+shutil.rmtree(base)
+
+print("10c. BLOCKER-4/5: a degraded open set adds the state key and nothing else, and leaves the file as found")
+
+
+def degrade(root, how):
+    p = os.path.join(root, tr.OPEN_NAME)
+    if how == "absent":
+        os.remove(p)
+    elif how == "unreadable":
+        open(p, "w").write("{half")
+    elif how == "wrong version":
+        open(p, "w").write(json.dumps({"version": 2, "keys": {k: [] for k in ITEM_KEYS}}))
+    elif how == "missing key":
+        open(p, "w").write(json.dumps({"version": 1, "keys": {RK: ["s9"], UK: []}}))
+    elif how == "bad item":
+        open(p, "w").write(json.dumps({"version": 1, "keys": {RK: ["s9", 7], UK: [], HK: []}}))
+
+
+for how in ("absent", "unreadable", "wrong version", "missing key", "bad item", "write fails"):
+    base, root, st = cap_root()
+    night(st, root, NOW, runner=caprun(rec(refused=("s9",))))                # an open refused row
+    saved_w = tr.write_open
+    if how == "write fails":
+        def bad_write(*a):
+            raise OSError(28, "No space left on device")
+        tr.write_open = bad_write
+    else:
+        degrade(root, how)
+    p = os.path.join(root, tr.OPEN_NAME)
+    before = open(p, "rb").read() if os.path.exists(p) else None
+    c = len(st.calls)
+    try:
+        r = night(st, root, NOW + DAY, runner=caprun(rec(refused=("s8",), checked=("s1", "s9"))))
+    finally:
+        tr.write_open = saved_w
+    after = open(p, "rb").read() if os.path.exists(p) else None
+    ok("%s: exit 10 with the problem line" % how, r[0] == 10 and "capture open set" in (r[2] or ""), r)
+    ok("%s: the state key is added (BLOCKER-5)" % how, touched(st, c, tr.STATE_KEY) == ["add"] and len(open_rows(st, tr.STATE_KEY)) == 1, st.calls[c:])
+    ok("%s: no item key is added or resolved, the open row stays" % how, all(touched(st, c, k) == [] for k in ITEM_KEYS)
+       and len(open_rows(st, RK)) == 1, st.calls[c:])
+    ok("%s: the open set file is byte-identical (never recreated or reset)" % how, before == after, (before, after))
+    ok("%s: the success leg still ran (never-ran check re-armed, failure key resolved)" % how,
+       len(st.armed()) == 1 and "2026-11-08" in a0(st)["title"] and tr.FAIL_KEY in [c2[1] for c2 in st.calls[c:] if c2[0] == "resolve-key"], st.calls[c:])
+    sb = (open_rows(st, tr.STATE_KEY) or [EMPTY])[0]["body"]
+    ok("%s: the state body carries the never-ack line, under 1500" % how, sb.endswith(tr.NO_ACK) and len(sb) <= 1500, sb)
+    if how == "unreadable":
+        kept = call(tr.reseed_open, root, NOW + DAY)
+        ok("reseed keeps the damaged file aside and seeds a sentinel in every key", isinstance(kept, str) and os.path.basename(kept)
+           == tr.OPEN_NAME + ".bad-20261108T023000Z" and os.path.exists(kept) and open(kept, "rb").read() == before
+           and all(len(v) == 1 and v[0].startswith("__reseeded ") for v in openset(root).values()), (kept, openset(root)))
+        c = len(st.calls)
+        night(st, root, NOW + 2 * DAY, runner=caprun(rec(checked=("s1", "s9"))))
+        ok("N+1 on the reseeded file: the open refused row is NOT resolved while the sentinel stands", len(open_rows(st, RK)) == 1
+           and touched(st, c, RK) == [], st.calls[c:])
+        ok("...and the state key IS resolved: the open set read valid", open_rows(st, tr.STATE_KEY) == [], st.rows)
+        o = openset(root)
+        o[RK] = [i for i in o[RK] if not i.startswith("__reseeded ")]
+        tr.write_open(root, o)
+        night(st, root, NOW + 3 * DAY, runner=caprun(rec(checked=("s1", "s9"))))
+        ok("...the person removes the sentinel, and the next clean night resolves it", open_rows(st, RK) == [], st.rows)
+    shutil.rmtree(base)
+
+base, root, st = cap_root()
+open(os.path.join(root, ".alert-state.json"), "w").write("{not json")
+p = os.path.join(root, tr.OPEN_NAME)
+before = open(p, "rb").read()
+night(st, root, NOW)
+ok("the never-ran state reset (corrupt .alert-state.json) leaves the open set byte-identical", open(p, "rb").read() == before)
+ok("seed_open refuses to overwrite a live open set", isinstance(call(tr.seed_open, root), tuple))
+shutil.rmtree(base)
+
+print("10d. C-19 / C-40(b): a capture that could not be judged")
+for st_name, detail, want in (("absent", "ci_codex_capture.py is in none of x", "codex capture not installed"),
+                              ("unavailable", "ImportError: no module named ci_codex", "codex capture unavailable: ImportError"),
+                              ("failed", "CaptureRefused: unsafe session id 'a/b'", "codex capture failed: CaptureRefused")):
+    base, root, st = cap_root()
+    night(st, root, NOW, runner=caprun(rec(refused=("s9",))))
+    c = len(st.calls)
+    r = night(st, root, NOW + DAY, runner=caprun({"status": st_name, "detail": detail}))
+    ok("%s: exit 10, the line names it" % st_name, r[0] == 10 and want in (r[2] or "") and r[1].startswith("ARCHIVE RUN OK"), r)
+    ok("%s: the state key is added; none of the three item keys is touched" % st_name,
+       touched(st, c, tr.STATE_KEY) == ["add"] and all(touched(st, c, k) == [] for k in ITEM_KEYS), st.calls[c:])
+    ok("%s: the nightly-alert line is in RUNS.log" % st_name, "ALERT LEG FAILED" in runs(root)[-1] and want in runs(root)[-1], runs(root)[-1:])
+    shutil.rmtree(base)
+
+base, root, st = cap_root()
+c = len(st.calls)
+night(st, root, NOW)
+ok("a code-0 night with no capture record (None) touches no capture key", all(touched(st, c, k) == [] for k in ITEM_KEYS + (tr.STATE_KEY,)), st.calls)
+c = len(st.calls)
+night(st, root, NOW + DAY, runner=caprun({"status": "absent", "detail": "x"}))
+night(st, root, NOW + 2 * DAY, runner=caprun(rec()))
+ok("a valid night after a degraded one resolves the state key", open_rows(st, tr.STATE_KEY) == [], st.rows)
+for row in st.rows:
+    if row["key"] == RK:
+        row["state"] = "acknowledged"
+night(st, root, NOW + 3 * DAY, runner=BADRUN)
+ok("an acked capture row does not block a real failure mint (FAIL_KEY is its own key)", len(st.failing()) == 1, st.rows)
+shutil.rmtree(base)
+
+print("10e. BLOCKER-8 / C-42: failures inside the ordered phases")
+base, root, st = cap_root()
+night(st, root, NOW)
+st.fail_key = ("add", tr.STATE_KEY)
+c = len(st.calls)
+r = night(st, root, NOW + DAY, runner=caprun({"status": "absent", "detail": "x"}))
+ok("a failing state-key add: exit 10, both problems on the line", r[0] == 10 and "not installed" in (r[2] or "")
+   and tr.STATE_KEY + " not raised" in (r[2] or ""), r)
+ok("...and the success leg's resolves still ran (FAIL_KEY resolved, the older check resolved)",
+   tr.FAIL_KEY in [x[1] for x in st.calls[c:] if x[0] == "resolve-key"] and len(st.armed()) == 1, st.calls[c:])
+shutil.rmtree(base)
+base, root, st = cap_root()
+night(st, root, NOW)
+st.fail_key = ("add", RK)
+st.fail_at = len(st.calls) + 1                            # the never-ran arm (the first call) fails too
+c = len(st.calls)
+r = night(st, root, NOW + DAY, runner=caprun(rec(refused=("s9",))))
+ok("C-42: an arm failure still makes every capture add", touched(st, c, RK) == ["add"], st.calls[c:])
+ok("...and the returned problem joins the arm failure with the capture-add failure", r[0] == 10 and "never-ran check not armed" in (r[2] or "")
+   and RK + " not raised" in (r[2] or ""), r)
+ok("...the open set still holds the id whose add failed", openset(root).get(RK) == ["s9"], openset(root))
+shutil.rmtree(base)
+base, root, st = cap_root()
+night(st, root, NOW, runner=caprun(rec(refused=("s9",))))
+st.fail_key = ("resolve-key", RK)
+night(st, root, NOW + DAY, runner=caprun(rec(checked=("s1", "s9"))))
+ok("a failed capture resolve keeps the open list (the next clean night retries)", openset(root).get(RK) == ["s9"]
+   and len(open_rows(st, RK)) == 1, (openset(root), st.rows))
+shutil.rmtree(base)
+
+print("10f. r13 BLOCKER-15 / C-33 / C-39: a degraded nightly suppresses the next PreCompact inside the floor")
+base, root, st = cap_root()
+r = night(st, root, NOW, runner=caprun({"status": "unavailable", "detail": "ImportError: x"}))
+ok("the degraded nightly returned 10", r[0] == 10, r)
+ok("...and wrote its nightly-alert line", runs(root) and runs(root)[-1].split("\t")[1] == "nightly-alert", runs(root))
+t_last = tr.last_success(root)
+ran = []
+r = call(tr.precompact_run, "p", root, "s", runner=lambda *a: ran.append(1) or (0, "x", None), clock=lambda: t_last + 10 * 60)
+ok("a PreCompact 10 min later is SKIPPED with the floor line", r is None and ran == [] and "under 30 min ago" in runs(root)[-1], (r, runs(root)))
+shutil.rmtree(base)
 
 print("\n%d failed" % len(FAILS))
 sys.exit(1 if FAILS else 0)

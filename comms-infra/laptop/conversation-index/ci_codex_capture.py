@@ -86,6 +86,11 @@ def readable(unit, redact):
     return "\n".join(lines)
 
 
+def _item(rec, kind, name):
+    if name not in rec["items"][kind]:
+        rec["items"][kind].append(name)
+
+
 def capture(sessions_root, archive_root, redact, dry=False):
     """Returns a receipt: captured / appended / unchanged / repaired units, refused and unmapped ones, and `bytes`, the
     bytes APPENDED to raw copies by this run (would be appended, under --dry-run).
@@ -97,10 +102,14 @@ def capture(sessions_root, archive_root, redact, dry=False):
         raise CaptureRefused("capture needs this process to hold the run lock %s (C-2); run dt_archive_run.py"
                              % os.path.join(archive_root, dt_runlock.LOCK_NAME))
     rec = {"units": 0, "new": 0, "appended": 0, "unchanged": 0, "repaired": [], "bytes": 0, "headerless": [],
-           "unmapped": [], "refused": [], "files": 0, "checked": []}
+           "unmapped": [], "refused": [], "files": 0, "checked": [], "read": [],
+           "items": {"refused": [], "unmapped": [], "headerless": []}}
+    # `read`, `checked` and `items` are for the nightly trigger's capture keys (plan r5 C-9, r7): the bare session ids
+    # and file paths it holds open and later re-reads clean. The texts above stay the human record.
     for path in sorted(glob.glob(os.path.join(sessions_root, "**", "*.jsonl"), recursive=True)):
         rec["files"] += 1
         rel = os.path.relpath(path, sessions_root).replace(os.sep, "/")
+        rec["read"].append(rel)
         with open(path, "rb") as fh:
             raw = fh.read()
         # ONLY WHOLE LINES: the piece after the last newline is either empty or a line still being written, which
@@ -109,9 +118,11 @@ def capture(sessions_root, archive_root, redact, dry=False):
         for u in ci_codex.units(lines):
             if u["session_id"] is None:
                 rec["headerless"].append("%s (%d lines)" % (rel, len(u["records"])))
+                _item(rec, "headerless", rel)
                 continue
             if u["role"] not in ROLES:
                 rec["unmapped"].append("%s %s" % (rel, u["role"]))
+                _item(rec, "unmapped", rel)
                 continue
             rec["units"] += 1
             sid = _safe_id(u["session_id"])
@@ -133,12 +144,14 @@ def capture(sessions_root, archive_root, redact, dry=False):
                     if not dry:
                         _write_meta(archive_root, rdir, sid, u, rel, redact, text=text)
                     continue
+                rec["checked"].append(sid)
                 rec["repaired"].append("%s/%s: manifest did not describe the stored copy; rewritten" % (u["role"], sid))
                 if not dry:
                     _write_meta(archive_root, rdir, sid, u, rel, redact)
                 continue
             if have and not data.startswith(have):
                 rec["refused"].append("%s: stored copy is not a prefix of the session (rewritten in place?)" % sid)
+                _item(rec, "refused", sid)
                 continue
             if have:
                 rec["checked"].append(sid)

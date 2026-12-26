@@ -26,8 +26,8 @@ MUTATIONS = [
         'new_key = DEADMAN_PREFIX + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now))', 'new_key = DEADMAN_PREFIX + "x"')),
     ("BLOCKER-1: an alert-leg failure exits 0", replace("(code if code != 0 else (10 if why else 0))", "code")),
     ("a failed add still resolves the older checks", replace(
-        "    except Exception as e:  # noqa: BLE001 - the older check still stands, which is the correct alarm\n        return",
-        "    except Exception as e:  # noqa: BLE001 - the older check still stands, which is the correct alarm\n        _ =")),
+        "    if arm_problem:\n        return \"; \".join([arm_problem] + problems)",
+        "    if arm_problem:\n        _ = \"; \".join([arm_problem] + problems)")),
     ("a failed night resolves the never-ran check", replace(
         "            return \"failure alert not raised: %s: %s\" % (type(e).__name__, str(e)[:300])\n        return None",
         "            return \"failure alert not raised: %s: %s\" % (type(e).__name__, str(e)[:300])\n        code = 0")),
@@ -40,8 +40,8 @@ MUTATIONS = [
         'return "laptop:~/.claude/transcript-archive/RUNS.log:%d (nightly %s, exit %s)" % (n, stamp, code)',
         'return "nightly run %d at %s, exit %s" % (n, stamp, code)')),
     ("CONDITION-1: the r1 order - count the line, run the alert leg, THEN write it", replace(
-        "        n = log_line(root, \"nightly\", code, line)\n        why = alert_leg(code, line, clock(), n, root, remote)",
-        "        n = (sum(1 for _ in open(os.path.join(root, \"RUNS.log\"), \"rb\")) + 1) if os.path.exists(os.path.join(root, \"RUNS.log\")) else 1\n        why = alert_leg(code, line, clock(), n, root, remote)\n        log_line(root, \"nightly\", code, line)")),
+        "        n = log_line(root, \"nightly\", code, line)\n        why = alert_leg(code, line, clock(), n, root, remote, cap)",
+        "        n = (sum(1 for _ in open(os.path.join(root, \"RUNS.log\"), \"rb\")) + 1) if os.path.exists(os.path.join(root, \"RUNS.log\")) else 1\n        why = alert_leg(code, line, clock(), n, root, remote, cap)\n        log_line(root, \"nightly\", code, line)")),
     ("log_line returns the wrong number", replace("            n = sum(1 for _ in fh) + 1", "            n = sum(1 for _ in fh)")),
     ("an alert-leg failure not written to RUNS.log", replace('            log_line(root, "nightly-alert", code, "ALERT LEG FAILED: %s" % why)', "            pass")),
     ("a corrupt state read as empty", replace('        raise ValueError("unreadable .alert-state.json")', "        return []")),
@@ -68,6 +68,64 @@ MUTATIONS = [
     ("a run that raises escapes the trigger", replace("    except Exception as e:  # noqa: BLE001 - every attempt ends on a result, never a traceback", "    except KeyboardInterrupt as e:  # noqa: BLE001 - every attempt ends on a result, never a traceback")),
     ("a failed remote call read as success", replace("    if p.returncode != 0:\n        raise RuntimeError(\"system-alerts", "    if False:\n        raise RuntimeError(\"system-alerts")),
     ("arguments not quoted for the remote shells", replace("\" \".join(shlex.quote(a) for a in args)", "\" \".join(args)")),
+    # B-CONVERSATION-INDEX Step 6: the Codex capture keys (plan r3-r15)
+    ("capture: an absent open set read as empty (r6 BLOCKER-3)", replace(
+        '        return None, "missing"', "        return {k: [] for _, k in CAPTURE_KEYS}, None")),
+    ("capture: a missing key read as empty", replace(
+        '            return None, "unreadable: missing key %s" % k', "            keys[k] = []")),
+    ("capture: a bad item accepted", replace(
+        "        if not isinstance(v, list) or not all(isinstance(i, str) and i for i in v):", "        if not isinstance(v, list):")),
+    ("capture: the wrong version accepted", replace(
+        '    if not isinstance(d, dict) or d.get("version") != OPEN_VERSION:', "    if not isinstance(d, dict):")),
+    ("capture: the leg recreates an absent open set", replace(
+        '        return degraded("capture open set %s: no capture alert added or resolved" % why)',
+        "        keys = {k: [] for _, k in CAPTURE_KEYS}")),
+    ("capture: an item add when the open set write failed (r7)", replace(
+        '            return degraded("capture open set not written', '            _ = ("capture open set not written')),
+    ("capture: the open set never written before the add", replace("    if new != keys:\n        try:", "    if False:\n        try:")),
+    ("capture: the not-installed arm adds no state key (r8 BLOCKER-5)", replace(
+        '        return degraded("codex capture not installed")', "        return plan")),
+    ("capture: the not-installed and unavailable lines swapped (C-19)", replace(
+        '    if st == "absent":\n        return degraded("codex capture not installed")\n    if st == "unavailable":\n        return degraded("codex capture unavailable: %s" % cap.get("detail", ""))\n',
+        '    if st == "absent":\n        return degraded("codex capture unavailable: %s" % cap.get("detail", ""))\n    if st == "unavailable":\n        return degraded("codex capture not installed")\n')),
+    ("capture: a raising capture read as a record (C-40(b))", replace(
+        '    if st == "failed":\n        return degraded(', '    if False:\n        return degraded(')),
+    ("capture: refused resolves without re-reading every open id (C-9)", replace(
+        " and clean[n] and all(i in clean[n] for i in new[k]):", " and clean[n]:")),
+    ("capture: the population floor dropped (r4 BLOCKER-2)", replace(
+        "        elif files > 0 and pop[n] > 0 and clean[n]", "        elif clean[n] or True")),
+    ("capture: refused may resolve over an empty clean set (C-9)", replace(
+        " and clean[n] and all(i in clean[n] for i in new[k]):", " and all(i in clean[n] for i in new[k]):")),
+    ("capture: the state key never resolved on a valid night", replace(
+        "    plan[\"resolves\"].append(STATE_KEY)          # capture ran and its open set read valid", "    pass")),
+    ("capture: the open list never cleared after a resolve", replace(
+        "            plan[\"open\"][key] = []                         # cleared only AFTER the resolve succeeded",
+        "            pass")),
+    ("capture: the open list cleared although the resolve failed", replace(
+        "            continue\n        if key != STATE_KEY", "            pass\n        if key != STATE_KEY")),
+    ("capture: adds skipped when the never-ran arm failed (C-42)", replace(
+        "    problems = capture_adds(plan, remote, stamp, meta)     # THEN every capture add, even when the arm failed (C-42)\n"
+        "    if arm_problem:\n        return \"; \".join([arm_problem] + problems)",
+        "    if arm_problem:\n        return arm_problem\n    problems = capture_adds(plan, remote, stamp, meta)")),
+    ("capture: adds moved after the resolves (r9 BLOCKER-8)", replace(
+        '    problems = capture_adds(plan, remote, stamp, meta)     # THEN every capture add, even when the arm failed (C-42)\n    if arm_problem:\n        return "; ".join([arm_problem] + problems)\n    if armed is None:\n        kept = os.path.join(root, ".alert-state.json.unreadable-" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now)))\n        try:\n            os.replace(os.path.join(root, ".alert-state.json"), kept)   # kept for the human, never overwritten\n        except OSError:\n            kept = "(could not be moved aside)"\n        problems.append("older never-ran checks NOT resolved - %s (kept at %s); they will fire and must be resolved by "\n                        "hand" % (state_problem, kept))\n        write_state(root, [new_key])\n        return "; ".join(problems)\n    pending = armed + [new_key]\n    write_state(root, pending)\n    for k in armed:                        # RESOLVE LAST\n        try:\n            remote(["resolve-key", k, "--by", ACTOR, "--evidence", evidence(n, stamp, code)])\n            pending.remove(k)\n            write_state(root, pending)\n        except Exception as e:  # noqa: BLE001 - stays in the state, retried next success; two checks meanwhile\n            problems.append("older never-ran check %s not resolved: %s: %s" % (k, type(e).__name__, str(e)[:200]))\n    try:\n        remote(["resolve-key", FAIL_KEY, "--by", ACTOR, "--evidence", evidence(n, stamp, code)])\n    except Exception as e:  # noqa: BLE001\n        problems.append("failure alert not resolved: %s: %s" % (type(e).__name__, str(e)[:200]))\n    problems += capture_resolves(plan, remote, root, evidence(n, stamp, code))',
+        '    problems = []     # THEN every capture add, even when the arm failed (C-42)\n    if arm_problem:\n        return "; ".join([arm_problem] + problems)\n    if armed is None:\n        kept = os.path.join(root, ".alert-state.json.unreadable-" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now)))\n        try:\n            os.replace(os.path.join(root, ".alert-state.json"), kept)   # kept for the human, never overwritten\n        except OSError:\n            kept = "(could not be moved aside)"\n        problems.append("older never-ran checks NOT resolved - %s (kept at %s); they will fire and must be resolved by "\n                        "hand" % (state_problem, kept))\n        write_state(root, [new_key])\n        return "; ".join(problems)\n    pending = armed + [new_key]\n    write_state(root, pending)\n    for k in armed:                        # RESOLVE LAST\n        try:\n            remote(["resolve-key", k, "--by", ACTOR, "--evidence", evidence(n, stamp, code)])\n            pending.remove(k)\n            write_state(root, pending)\n        except Exception as e:  # noqa: BLE001 - stays in the state, retried next success; two checks meanwhile\n            problems.append("older never-ran check %s not resolved: %s: %s" % (k, type(e).__name__, str(e)[:200]))\n    try:\n        remote(["resolve-key", FAIL_KEY, "--by", ACTOR, "--evidence", evidence(n, stamp, code)])\n    except Exception as e:  # noqa: BLE001\n        problems.append("failure alert not resolved: %s: %s" % (type(e).__name__, str(e)[:200]))\n    problems += capture_adds(plan, remote, stamp, meta) + capture_resolves(plan, remote, root, evidence(n, stamp, code))')),
+    ("capture: the never-ack line dropped from item bodies (C-6)", replace(
+        "            + NO_ACK)\n    return key, CAPTURE_TITLES", "            + \"\")\n    return key, CAPTURE_TITLES")),
+    ("capture: an item body not cut before the never-ack line", replace(
+        '", ".join(items)[:max(0, 1500 - len(head) - len(tail))]', '", ".join(items)')),
+    ("capture: reseed without the sentinel (r7)", replace(
+        'write_open(root, {k: ["__reseeded %s__" % utc(now)] for _, k in CAPTURE_KEYS})', "write_open(root, {k: [] for _, k in CAPTURE_KEYS})")),
+    ("capture: reseed overwrites the damaged file", replace("        os.replace(p, kept)", "        pass")),
+    ("capture: seed_open overwrites a live open set", replace(
+        "    if os.path.exists(os.path.join(root, OPEN_NAME)):\n        raise FileExistsError", "    if False:\n        raise FileExistsError")),
+    ("capture: the record never reaches the alert leg", replace(
+        "        why = alert_leg(code, line, clock(), n, root, remote, cap)", "        why = alert_leg(code, line, clock(), n, root, remote)")),
+    ("r13 BLOCKER-15 (C-34 form 1): last_success rejects a nightly whose nightly-alert sibling is non-empty", replace(
+        "    for l in reversed(lines):\n        f = l.split(\"\\t\")\n",
+        "    for i, l in reversed(list(enumerate(lines))):\n        f = l.split(\"\\t\")\n"
+        "        if len(f) >= 3 and f[1] == \"nightly\" and lines[i + 1:i + 2] and lines[i + 1].split(\"\\t\")[1:2] == [\"nightly-alert\"]:\n"
+        "            continue\n")),
 ]
 
 

@@ -44,6 +44,30 @@ alert check and by Langston's triage; re-surfaced until RESOLVED). TWO kinds of 
   check, which has its own key.
 The PreCompact trigger raises nothing: it is a freshness top-up, and the nightly run is the one the alarm watches.
 
+THE CODEX CAPTURE KEYS (B-CONVERSATION-INDEX Step 6, plan r3-r15). The run captures the Codex crew's conversations and
+hands back its record as the third value; it never changes the run's code (r10). This trigger alone turns that record
+into alerts, on a successful night only (a night that never reached capture touches no capture key):
+  * three ITEM keys, each an active warning naming what was not captured - `transcript-archive-codex-refused` (a stored
+    copy is not a prefix of its session), `-unmapped` (a role outside the five), `-headerless` (no session header).
+    A key ADDS when this night names items. It RESOLVES only when this night names none AND read a population that
+    could have named one (r4: files > 0 and the key's own population > 0) AND every item named while its row has been
+    open was re-read clean tonight (r5 C-9: refused over the ids capture `checked`, which must be non-empty; the
+    per-file keys over the paths it `read`). Anything else leaves the key untouched: a smaller read never clears it.
+  * the OPEN SET, `<root>/.capture-open.json` (r6 BLOCKER-3), the items each key has named since its row opened. Only
+    this leg writes it (tmp + replace), BEFORE the add (a crash after the add over-holds, never under-holds), and a key's
+    list is cleared only after its resolve succeeds. It is seeded once at the arming install and NEVER recreated here.
+    Absent, unreadable, the wrong version, a missing key or a bad item: the leg adds and resolves no item key and
+    leaves the file exactly as it found it (r7 BLOCKER-4). Restore it with `dt_archive_trigger.py reseed-open`, which
+    keeps the damaged file as `.capture-open.json.bad-<stamp>` and seeds each key with a sentinel no read can match,
+    so every open row is held until a person checks the queue and RUNS.log and removes the sentinel.
+  * the STATE key, `transcript-archive-codex-state` (r8 BLOCKER-5), for a night whose capture could not be judged at
+    all: capture not installed, unimportable or raising (C-19, C-40(b)), or the open set degraded as above. It names
+    the condition and no items, and resolves on the first night capture ran and its open set read valid.
+  ORDER, across both legs (r9 BLOCKER-8): arm the new never-ran check; then every capture add (state key, item keys);
+  then the success leg's resolves; then the capture resolves. Capture adds run even when the arm failed (C-42), and the
+  returned problem joins both. Every capture problem is a problem line, so the nightly exits 10.
+  If the state key's own add fails, the queue holds nothing for that night: RUNS.log alone carries it (the residual).
+
 Resolve evidence: `laptop:~/.claude/transcript-archive/RUNS.log:<n> (nightly <stamp>, exit <code>)` - the run's own line,
 host named so it is never read as a repo path (Langston P7 r1 (b)).
 """
@@ -62,6 +86,17 @@ from dt_runlock import drop_lock, take_lock, utc  # noqa: E402,F401 - the lock a
 DEADMAN_PREFIX = "transcript-archive-deadman-"
 FAIL_KEY = "transcript-archive-nightly-failed"
 ACTOR = "cc-infra"
+CAPTURE_KEYS = (("refused", "transcript-archive-codex-refused"), ("unmapped", "transcript-archive-codex-unmapped"),
+                ("headerless", "transcript-archive-codex-headerless"))
+STATE_KEY = "transcript-archive-codex-state"
+OPEN_NAME = ".capture-open.json"
+OPEN_VERSION = 1
+NO_ACK = ("Do not ack: an acked row blocks every later alert on this key. Resolve only, and it resolves itself on the "
+          "first clean night.")
+CAPTURE_TITLES = {
+    "refused": "Transcript archive: Codex sessions refused by capture (stored copy is not a prefix)",
+    "unmapped": "Transcript archive: Codex sessions from a role outside the five, not captured",
+    "headerless": "Transcript archive: Codex content with no session header, not captured"}
 DEADMAN_H = 26
 NIGHTLY_WAIT_S = 15 * 60
 PRECOMPACT_FLOOR_S = 30 * 60
@@ -139,6 +174,163 @@ def write_state(root, keys):
     os.replace(tmp, p)
 
 
+def read_open(root):
+    """The capture open set: ({key: [item, ...]}, None), or (None, why) for every state that is not exactly valid. Never
+    read as empty, never repaired here (r6 BLOCKER-3, r7 BLOCKER-4)."""
+    try:
+        with open(os.path.join(root, OPEN_NAME), encoding="utf-8") as fh:
+            d = json.load(fh)
+    except FileNotFoundError:
+        return None, "missing"
+    except (OSError, ValueError) as e:
+        return None, "unreadable: %s: %s" % (type(e).__name__, str(e)[:200])
+    if not isinstance(d, dict) or d.get("version") != OPEN_VERSION:
+        return None, "unreadable: wrong version"
+    keys = d.get("keys")
+    if not isinstance(keys, dict):
+        return None, "unreadable: no keys"
+    out = {}
+    for _, k in CAPTURE_KEYS:
+        if k not in keys:
+            return None, "unreadable: missing key %s" % k
+        v = keys[k]
+        if not isinstance(v, list) or not all(isinstance(i, str) and i for i in v):
+            return None, "unreadable: bad item under %s" % k
+        out[k] = list(v)
+    return out, None
+
+
+def write_open(root, keys):
+    p = os.path.join(root, OPEN_NAME)
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump({"version": OPEN_VERSION, "keys": {k: keys[k] for _, k in CAPTURE_KEYS}}, fh, sort_keys=True)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, p)
+
+
+def seed_open(root):
+    """The arming install's seed: three empty lists. Refuses to overwrite an existing file (a live open set is a record
+    of rows still open; replacing it would release them)."""
+    if os.path.exists(os.path.join(root, OPEN_NAME)):
+        raise FileExistsError("%s exists; use reseed-open to replace a damaged one" % os.path.join(root, OPEN_NAME))
+    os.makedirs(root, exist_ok=True)
+    write_open(root, {k: [] for _, k in CAPTURE_KEYS})
+
+
+def reseed_open(root, now=None):
+    """The one restore (r7): keep the damaged file aside, write a fresh one whose every key holds one sentinel no read
+    can match, so each open capture row is held until a person removes its sentinel. Returns where the old file went."""
+    now = time.time() if now is None else now
+    p = os.path.join(root, OPEN_NAME)
+    kept = None
+    if os.path.exists(p):
+        kept = p + ".bad-" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now))
+        os.replace(p, kept)
+    os.makedirs(root, exist_ok=True)
+    write_open(root, {k: ["__reseeded %s__" % utc(now)] for _, k in CAPTURE_KEYS})
+    return kept
+
+
+def _state_alert(condition, stamp):
+    return (STATE_KEY, "Transcript archive: Codex capture could not be judged (%s)" % condition[:80],
+            ("The laptop's nightly transcript archive succeeded and the index was built at %s, but its Codex capture "
+             "could not be judged: %s. No Codex capture alert was added or resolved that night. It resolves itself on "
+             "the first night capture runs and its open set reads valid. A missing or damaged open set is restored with "
+             "`dt_archive_trigger.py reseed-open` on the laptop; then remove each sentinel after checking the queue and "
+             "~/.claude/transcript-archive/RUNS.log. Owner: Infra Claude. " % (stamp, condition))[:1500 - len(NO_ACK)]
+            + NO_ACK)
+
+
+def _item_alert(name, key, items, stamp):
+    what = "session" if name == "refused" else "file"
+    head = ("The laptop's nightly transcript archive succeeded and the index was built; these Codex %ss were not "
+            "captured, as of %s: " % (what, stamp))
+    tail = (". The current list is the run's last line and ~/.claude/transcript-archive/RUNS.log on the laptop; the "
+            "queue does not refresh this body. It resolves itself only when every %s listed is re-read clean: a %s "
+            "deleted on the Codex side holds this open until a person looks. Owner: Infra Claude. " % (what, what)
+            + NO_ACK)
+    return key, CAPTURE_TITLES[name], head + ", ".join(items)[:max(0, 1500 - len(head) - len(tail))] + tail
+
+
+def capture_plan(cap, root, stamp):
+    """Decide the capture leg BEFORE any queue call, writing the open set first. Returns {adds: [(key, title, body)],
+    resolves: [key], open: the written open set or None, problems: [line]}. `cap is None` (the run never reached
+    capture) decides nothing."""
+    plan = {"adds": [], "resolves": [], "open": None, "problems": []}
+    if cap is None:
+        return plan
+
+    def degraded(condition):
+        plan["problems"].append(condition)
+        plan["adds"].append(_state_alert(condition, stamp))
+        return plan
+
+    st = cap.get("status", "ok") if isinstance(cap, dict) else "malformed"
+    if st == "absent":
+        return degraded("codex capture not installed")
+    if st == "unavailable":
+        return degraded("codex capture unavailable: %s" % cap.get("detail", ""))
+    if st == "failed":
+        return degraded("codex capture failed: %s" % cap.get("detail", ""))
+    items = cap.get("items") if st == "ok" else None
+    if not (isinstance(items, dict) and all(isinstance(items.get(n), list) for n, _ in CAPTURE_KEYS)):
+        return degraded("codex capture record unreadable (status %r)" % (st,))
+    keys, why = read_open(root)
+    if keys is None:
+        return degraded("capture open set %s: no capture alert added or resolved" % why)
+    new = {k: keys[k] + [i for i in items[n] if i not in keys[k]] for n, k in CAPTURE_KEYS}
+    if new != keys:
+        try:
+            write_open(root, new)
+        except OSError as e:
+            return degraded("capture open set not written: %s: %s: no capture alert added or resolved"
+                            % (type(e).__name__, str(e)[:200]))
+    plan["open"] = new
+    files, units = cap.get("files", 0), cap.get("units", 0)
+    pop = {"refused": units, "unmapped": units + len(items["unmapped"]),
+           "headerless": units + len(items["unmapped"]) + len(items["headerless"])}
+    clean = {"refused": set(cap.get("checked") or []), "unmapped": set(cap.get("read") or []),
+             "headerless": set(cap.get("read") or [])}
+    for n, k in CAPTURE_KEYS:
+        if items[n]:
+            plan["adds"].append(_item_alert(n, k, items[n], stamp))
+        elif files > 0 and pop[n] > 0 and clean[n] and all(i in clean[n] for i in new[k]):
+            plan["resolves"].append(k)
+    plan["resolves"].append(STATE_KEY)          # capture ran and its open set read valid
+    return plan
+
+
+def capture_adds(plan, remote, stamp, meta):
+    problems = list(plan["problems"])
+    for key, title, body in plan["adds"]:
+        try:
+            remote(["add", "--triggers-at", stamp, "--category", "health_check", "--severity", "warning",
+                    "--dedupe-key", key, "--title", title, "--body", body[:1500],
+                    "--metadata", json.dumps(dict(meta, capture_key=key))])
+        except Exception as e:  # noqa: BLE001 - a problem line, exit 10; the success leg's resolves still run
+            problems.append("capture alert %s not raised: %s: %s" % (key, type(e).__name__, str(e)[:200]))
+    return problems
+
+
+def capture_resolves(plan, remote, root, ev):
+    problems = []
+    for key in plan["resolves"]:
+        try:
+            remote(["resolve-key", key, "--by", ACTOR, "--evidence", ev])
+        except Exception as e:  # noqa: BLE001 - the key's open list is kept, so the next clean night retries
+            problems.append("capture alert %s not resolved: %s: %s" % (key, type(e).__name__, str(e)[:200]))
+            continue
+        if key != STATE_KEY and plan["open"].get(key):
+            plan["open"][key] = []                         # cleared only AFTER the resolve succeeded
+            try:
+                write_open(root, plan["open"])
+            except OSError as e:
+                problems.append("capture open set not cleared for %s: %s: %s" % (key, type(e).__name__, str(e)[:200]))
+    return problems
+
+
 def remote_alerts(args, timeout=120):
     """One system-alerts CLI call on staging, as the deploy user. Raises with the reason on any failure."""
     cmd = "cd /home/deploy/dawntrader && npm run -s system-alerts -- " + " ".join(shlex.quote(a) for a in args)
@@ -154,8 +346,9 @@ def evidence(n, stamp, code):
     return "laptop:~/.claude/transcript-archive/RUNS.log:%d (nightly %s, exit %s)" % (n, stamp, code)
 
 
-def alert_leg(code, line, now, n, root, remote=remote_alerts):
-    """The nightly result -> the alerts queue. `n` is this attempt's RUNS.log line. Returns None, or why it failed."""
+def alert_leg(code, line, now, n, root, remote=remote_alerts, cap=None):
+    """The nightly result -> the alerts queue. `n` is this attempt's RUNS.log line; `cap` the run's capture record.
+    Returns None, or why it failed."""
     stamp = utc(now)
     meta = {"owner": "CC-INFRA", "source": "dt_archive_trigger"}
     if code != 0:
@@ -176,6 +369,8 @@ def alert_leg(code, line, now, n, root, remote=remote_alerts):
     else:
         state_problem = None
     new_key = DEADMAN_PREFIX + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now))
+    plan = capture_plan(cap, root, stamp)  # decided, and the open set written, before any queue call
+    arm_problem = None
     try:                                   # ARM FIRST
         remote(["add", "--triggers-at", utc(now + DEADMAN_H * 3600), "--category", "health_check",
                 "--severity", "warning", "--dedupe-key", new_key,
@@ -186,8 +381,11 @@ def alert_leg(code, line, now, n, root, remote=remote_alerts):
                            "on the laptop. Owner: Infra Claude." % stamp),
                 "--metadata", json.dumps(dict(meta, last_ok=stamp))])
     except Exception as e:  # noqa: BLE001 - the older check still stands, which is the correct alarm
-        return "never-ran check not armed (the previous one still stands): %s: %s" % (type(e).__name__, str(e)[:300])
-    problems = []
+        arm_problem = "never-ran check not armed (the previous one still stands): %s: %s" % (type(e).__name__,
+                                                                                            str(e)[:300])
+    problems = capture_adds(plan, remote, stamp, meta)     # THEN every capture add, even when the arm failed (C-42)
+    if arm_problem:
+        return "; ".join([arm_problem] + problems)
     if armed is None:
         kept = os.path.join(root, ".alert-state.json.unreadable-" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now)))
         try:
@@ -211,6 +409,7 @@ def alert_leg(code, line, now, n, root, remote=remote_alerts):
         remote(["resolve-key", FAIL_KEY, "--by", ACTOR, "--evidence", evidence(n, stamp, code)])
     except Exception as e:  # noqa: BLE001
         problems.append("failure alert not resolved: %s: %s" % (type(e).__name__, str(e)[:200]))
+    problems += capture_resolves(plan, remote, root, evidence(n, stamp, code))   # the capture resolves come LAST
     return "; ".join(problems) or None
 
 
@@ -241,7 +440,7 @@ def nightly(projects, root, shared, remote=remote_alerts, runner=run_once, wait_
             code, line = 9, ("ARCHIVE RUN FAILED — another run has held %s for over %d min; read its pid and stamp, "
                              "confirm no run is alive, then delete it" % (os.path.join(root, ".run.lock"), wait_s // 60))
         n = log_line(root, "nightly", code, line)
-        why = alert_leg(code, line, clock(), n, root, remote)
+        why = alert_leg(code, line, clock(), n, root, remote, cap)
         if why:
             log_line(root, "nightly-alert", code, "ALERT LEG FAILED: %s" % why)
     finally:
@@ -309,7 +508,12 @@ def main(argv):
     if mode == "precompact-run":
         precompact_run(projects, ROOT, shared)
         return 0
-    print("usage: dt_archive_trigger.py nightly | precompact | precompact-run")
+    if mode == "reseed-open":
+        kept = reseed_open(ROOT)
+        print("RESEEDED %s; every key holds a sentinel. The old file %s." % (
+            os.path.join(ROOT, OPEN_NAME), ("is kept at " + kept) if kept else "was absent"))
+        return 0
+    print("usage: dt_archive_trigger.py nightly | precompact | precompact-run | reseed-open")
     return 2
 
 
