@@ -3,7 +3,7 @@
 change-class: architecture
 Plan: `SPRINT_TO_LIVE_PLAN` row **100** ("The learning-record restart", plan row 9) · Owner: CC-B (NEW Claude) · Reviewer: Langston (Coltrane on the study-population points if Langston asks)
 Decisions: **KD-22** (Kyle 2026-11-04: row 101m mechanics audit runs BEFORE this restart) · **KD-207** (Kyle 2026-12-06, adopts KD-186 r4: order 99/121 → 101m → 100 → 101/102) · **KD-215** (r4 §3 early-start list includes row 100, so Step 1 may run now) · **KD-258** (row 99b before 100) · **KD-260** (row 99c before 100) · plan origin `ec2213fd6` (Kyle 2026-09-28, Langston AGREE WITH CHANGES)
-Status: **r1.2 — Step 1 draft, OFFLINE, planning only; PM's 3b/3c answers folded** (PM assignment 2026-12-26, slot check `20261226T104325Z_CC-B`). No code, no staging read, no database read, no deploy. The restart keeps its place after every prerequisite; nothing here moves it earlier.
+Status: **r1.3 — Step 1 draft, OFFLINE, planning only; PM's 3b/3c answers folded; Q-4 withdrawn (already ruled, open for Kyle)** (PM assignment 2026-12-26, slot check `20261226T104325Z_CC-B`). No code, no staging read, no database read, no deploy. The restart keeps its place after every prerequisite; nothing here moves it earlier.
 Read at: `origin/migration/aws-supabase` @ `8479efd1b` (every `SPRINT:n` below is a line of `1-system-manual/SPRINT_TO_LIVE_PLAN.md` at that ref).
 Method: `edge-finding-method` skill loaded; `EDGE_FINDING_METHOD.md` (KD-184 r4, seven steps) and `STUDY_FRAMEWORK.md` read at the ref — see §7.
 
@@ -124,7 +124,7 @@ r4 line 124 binds: open ACTIVE, VTS and REJECTED **separately**; for each requir
 
 | stream | what counts as one case | record | start rule | excluded at the boundary |
 |---|---|---|---|---|
-| **ACTIVE paper** | one booked paper close in `closed_trades` (mode paper), opened AND closed after the stream's start | `closed_trades`, epoch stamped at write by row 99 | latest of: the restart's epoch start for (paper_sim, class); the deploy of the last prerequisite that changes that class's closed trade; first verified capture of each field a consumer needs | **straddlers** (opened before, closed after) — opened under old rules; the 19-row ACTIVE register (ADJUSTMENT_FRAMEWORK rule 8, `active_register.sql`) by id; never-filled makers counted separately (r4 line 159) |
+| **ACTIVE paper** | one booked paper close in `closed_trades` (mode paper), opened AND closed after the stream's start | `closed_trades`, epoch stamped at write by row 99 | latest of: the restart's epoch start for (paper_sim, class); the deploy of the last prerequisite that changes that class's closed trade; first verified capture of each field a consumer needs | **straddlers** (opened before, closed after) — **quarantined and labelled** (feed no stream, kept and counted; proposed rule, OPEN — see Q-4); the 19-row ACTIVE register (ADJUSTMENT_FRAMEWORK rule 8, `active_register.sql`) by id; never-filled makers counted separately (r4 line 159) |
 | **VTS** | one closed VTS trade in `vts_open_trades` (both lanes), opened and closed after start | `vts_open_trades` + `exit_decision_archive`, epoch stamped at write | as ACTIVE, on (vts, class); VTS outcome and excursion fields start at rows 103/104's first verified capture | straddlers; rule 8 Class A/B members and `#1145` selector rows by id; unpriced timeouts are NULL outcomes, counted not graded |
 | **REJECTED** | one Net Expectancy refusal on row 152's record, with its own decision time | row 152's refusal record (CLOSED, instrument proven) | latest of: epoch start; row 152's live date (`bf656884c`, 2026-12-07 08:39:45Z) or later policy deploy; first verified usable capture of the replay fields (price, depth, time ordering, identity — r4 line 161) | refusals whose replay lacks those fields stay ungraded (r4 line 161: "A known gate rejection can be counted. A missed winner … remains ungraded if replay lacks prices, depth, time ordering or identity"); OBJ-5(c) window accounting is held on `#1265` |
 
@@ -174,7 +174,7 @@ Fixing any prerequisite · choosing any floor · the paper balance reset · any 
 - **Q-1.** G-1: agree the restart moves the epoch (one all-cell bump), or should it only record the current epoch?
 - **Q-2.** G-2: is a strategy dimension on the boundary ledger in this batch's scope, or a separate row?
 - **Q-3.** The 3a cell edit: strike the three r4-dropped links in this batch's Step 1 commit after your verdict?
-- **Q-4.** Straddlers: excluded from all three streams (my draft), or counted in a separate band?
+- **Q-4. WITHDRAWN — already ruled, not re-asked (PM `1586341248288161858`).** Langston's 2026-12-07 ruling on row 99 (`1579413777915580458`) offered quarantine-and-label: a straddler feeds no stream but is kept, labelled and counted; the choice against counting it in its opening epoch turns on the share of closes that straddle a reset. I took it to Kyle the same day (`1579429996638896171`) as a new adjustment-framework rule recommending quarantine-and-label; **it is OPEN with PM for Kyle, waiting on the straddle rate that row 99's deploy A measures.** This scope carries quarantine-and-label as the PROPOSED rule, marked OPEN pending Kyle and that rate.
 
 ## 11. To PM (proposals, nothing started)
 - 3b and 3c: ANSWERED by PM `1586339379377340446` (folded in r1.2 above).
