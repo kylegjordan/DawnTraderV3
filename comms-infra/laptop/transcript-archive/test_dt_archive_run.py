@@ -464,6 +464,11 @@ ok("piece A cond 1 positive control: the reader finds the four known importers o
 ok("piece A cond 1 positive control: the reader finds the lock file name inside dt_runlock itself",
    any(isinstance(n, _ast.Constant) and n.value == ".run.lock"
        for n in _ast.walk(_ast.parse(open(os.path.join(HERE, "dt_runlock.py"), encoding="utf-8").read()))))
+_rlfn = {n.name for n in _ast.walk(_ast.parse(open(os.path.join(HERE, "dt_runlock.py"), encoding="utf-8").read()))
+         if isinstance(n, _ast.FunctionDef)}
+ok("piece A cond 1 positive control: every name the one-module leg looks for is a function dt_runlock defines "
+   "(Langston tests-half nit: a renamed lock API must fail here, not leave the leg silently vacuous)",
+   _LOCKFN <= _rlfn, sorted(_LOCKFN - _rlfn))
 ok("piece A cond 1 (1): one lock module - nothing else defines a lock function, spells .run.lock or imports another "
    "runlock name", not _bad, _bad)
 _kd = [n for n in _ast.walk(_ast.parse(open(os.path.join(HERE, "dt_runlock.py"), encoding="utf-8").read()))
