@@ -68,7 +68,7 @@ import { HOT_HORIZON_SQL, decideEraWithWarmup, parseHorizonRows } from '../../se
 import { DT_SQL_BUSY_DEFAULTS, DtSqlClient, DtSqlRefusal, csvBlocks, parseCsv, type CsvRecord, type DtSqlTransport } from './dt-sql-client';
 import {
   CALL_STATEMENT_BUDGET_S, COUNT_HEADER, COVERAGE_HEADER, DT_SQL_CALL_TIMEOUT_S, MAX_MARKERS_PER_SLICE, ORPHAN_HEADER, SAMPLE_HEADER,
-  SLICE_TOTAL, STATEMENT_CEILING_S, barsSql, cellCountSql, coverageSql, pgDurationMs, sampleSql, scanWindowSeconds, slicesOf, statementTimeoutSeconds,
+  BAR_TABLE_BY_CLASS, SLICE_TOTAL, STATEMENT_CEILING_S, barsSql, cellCountSql, coverageSql, pgDurationMs, sampleSql, scanWindowSeconds, slicesOf, statementTimeoutSeconds,
   type ExtractSpec, type Slice, type SliceCellCount,
 } from './extract-sql';
 import { boundToOneBuild, guardHorizons, parseDeployResets, type HorizonReading } from './build-window';
@@ -78,8 +78,17 @@ import { MAX_BARS, XSTOCK_BAR_INTERVAL_MS } from './bar-limits';
 export const SAMPLE_MAX_ROWS = 5000;
 /** The tables the window reads; each must be inside its hot horizon for the window start minus the bar warm-up. */
 export const HORIZON_TABLES: readonly string[] = ['signal_eval_archive', 'signal_eval_provenance', 'pair_scan_archive', 'xstock_spot_ohlc_15m_snapshot'];
-/** The prior bars the replay can ask for: MAX_BARS settled 15-minute bars before the window's first decision. */
+/**
+ * The nominal warm-up for the EARLY checks only (the first horizon decision and the partition coverage, before anything
+ * else is read): MAX_BARS bar periods of wall-clock time. It no longer bounds the bar read — stored xStock bars are
+ * sparse, so 240 of them reach further back than 60 hours. The bar read is bounded by count (PRE_WINDOW_BARS), and the
+ * span it actually reached is checked against the bar table's horizon after the read (`preWindowSummary`).
+ */
 export const BAR_WARMUP_MS = MAX_BARS * XSTOCK_BAR_INTERVAL_MS;
+/** The prior bars the replay can ask for, by count: the newest MAX_BARS stored bars per symbol before the window start. */
+export const PRE_WINDOW_BARS = MAX_BARS;
+/** The stored-bar table, the only one the pre-window leg reads. */
+export const BAR_TABLE: string = BAR_TABLE_BY_CLASS.xstock_spot;
 export const DAY_MS = 86_400_000;
 /**
  * The shortest restart gap (Langston gate 1, ruling 3): one bar period, the term that binds a straddling bucket. The
@@ -105,18 +114,58 @@ export function snapUpToBar(ms: number): number {
   return Math.ceil(ms / XSTOCK_BAR_INTERVAL_MS) * XSTOCK_BAR_INTERVAL_MS;
 }
 
-export interface BarCeiling { symbols: number; windowDays: number; warmupDays: number; barsPerDay: number; rows: number }
+export interface BarCeiling { symbols: number; windowDays: number; preWindowBars: number; barsPerDay: number; rows: number }
 
 /**
- * The structural bar ceiling (Langston gate 1, ruling 2): symbols × (ceil(window days) + ceil(warm-up days)) × bars a
- * day. A true ceiling because the stored-bar table's primary key is (symbol, bucket_ts): one row per symbol per bucket,
- * whatever its revision history.
+ * The structural bar ceiling (Langston gate 1, ruling 2, re-derived for the count bound): symbols × (pre-window bars +
+ * ceil(window days) × bars a day). A true ceiling: the pre-window leg is LIMITed per symbol, and inside the window the
+ * stored-bar table's primary key is (symbol, bucket_ts), one row per symbol per bucket, whatever its revision history.
  */
-export function barCeiling(symbols: number, fromIso: string, toIso: string): BarCeiling {
+export function barCeiling(symbols: number, fromIso: string, toIso: string, preWindowBars = PRE_WINDOW_BARS): BarCeiling {
   const windowDays = Math.ceil((Date.parse(toIso) - Date.parse(fromIso)) / DAY_MS);
-  const warmupDays = Math.ceil(BAR_WARMUP_MS / DAY_MS);
   const barsPerDay = DAY_MS / XSTOCK_BAR_INTERVAL_MS;
-  return { symbols, windowDays, warmupDays, barsPerDay, rows: symbols * (windowDays + warmupDays) * barsPerDay };
+  return { symbols, windowDays, preWindowBars, barsPerDay, rows: symbols * (preWindowBars + windowDays * barsPerDay) };
+}
+
+export interface PreWindowSummary {
+  preWindowBars: number;
+  /** The oldest bar the read returned before the window start, or null when no symbol has one. */
+  earliestIso: string | null;
+  /** Window start minus that bar: the span the read reached back, checked against the bar table's hot horizon. */
+  spanMs: number;
+  /** Symbols with the full count before the window start. */
+  full: number;
+  /** Symbols with fewer: the hot store holds no older bar for them, so a row needing more is unrebuildable from it. */
+  short: Array<{ symbol: string; stored: number; earliestIso: string | null }>;
+}
+
+/** Per symbol, how many of the returned bars sit before the window start, and how far back the read reached. */
+export function preWindowSummary(bars: Row[], symbols: readonly string[], fromIso: string, preWindowBars = PRE_WINDOW_BARS): PreWindowSummary {
+  const fromMs = Date.parse(fromIso);
+  const per = new Map<string, { n: number; earliest: number | null }>(symbols.map((s) => [s, { n: 0, earliest: null }]));
+  for (const b of bars) {
+    const t = Number(b.timestamp);
+    if (!Number.isFinite(t)) throw new Error(`bars: unreadable timestamp ${String(b.timestamp)}`);
+    if (t >= fromMs) continue;
+    const e = per.get(b.symbol as string);
+    if (!e) throw new Error(`bars: a pre-window bar for ${String(b.symbol)}, which is not a sampled symbol`);
+    e.n += 1;
+    e.earliest = e.earliest === null ? t : Math.min(e.earliest, t);
+  }
+  let earliest: number | null = null;
+  const short: PreWindowSummary['short'] = [];
+  for (const [symbol, e] of per) {
+    if (e.n > preWindowBars) throw new Error(`bars: ${symbol} returned ${e.n} pre-window bars, over the per-symbol limit ${preWindowBars}`);
+    if (e.earliest !== null) earliest = earliest === null ? e.earliest : Math.min(earliest, e.earliest);
+    if (e.n < preWindowBars) short.push({ symbol, stored: e.n, earliestIso: e.earliest === null ? null : new Date(e.earliest).toISOString() });
+  }
+  return {
+    preWindowBars,
+    earliestIso: earliest === null ? null : new Date(earliest).toISOString(),
+    spanMs: earliest === null ? 0 : fromMs - earliest,
+    full: symbols.length - short.length,
+    short,
+  };
 }
 
 /** A range partition bound as the catalog prints it for a timestamptz key; DEFAULT is reported, anything else refuses. */
@@ -790,18 +839,23 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
     const symbols = [...new Set(sample.map((r) => r.symbol as string))].sort();
     if (symbols.length === 0) return refuse('REFUSED: the sample is empty; there is nothing to replay.');
 
-    // (5) the bars, from the warm-up start to the window end, under the computed ceiling.
+    // (5) the bars: the newest PRE_WINDOW_BARS per symbol before the window, then the window, under the computed ceiling.
     const ceiling = barCeiling(symbols.length, bounded.fromIso, bounded.toIso);
     if (maxBarRows !== null && maxBarRows > ceiling.rows) {
       return refuse(`REFUSED: the stated bar bound ${maxBarRows} is above the computed ceiling ${ceiling.rows} (${JSON.stringify(ceiling)}); it may only tighten it.`);
     }
     const barBound = maxBarRows ?? ceiling.rows;
-    const barsFromIso = isoSeconds(Date.parse(bounded.fromIso) - BAR_WARMUP_MS, 'down');
-    const barsText = await step('bars', 'bars.csv', 'bars', () => barsSql(bounded.assetClass, symbols, barsFromIso, bounded.toIso), null);
+    const barsText = await step('bars', 'bars.csv', 'bars', () => barsSql(bounded.assetClass, symbols, bounded.fromIso, bounded.toIso, PRE_WINDOW_BARS), null);
     const bars = parseCsv(barsText);
     if (bars.length > barBound) {
-      return refuse(`REFUSED: the bar read returned ${bars.length} rows, over the bound of ${barBound} (computed ceiling ${ceiling.rows} = ${ceiling.symbols} symbols × (${ceiling.windowDays} + ${ceiling.warmupDays} days) × ${ceiling.barsPerDay}${maxBarRows !== null ? `; stated bound ${maxBarRows}` : ''}).`);
+      return refuse(`REFUSED: the bar read returned ${bars.length} rows, over the bound of ${barBound} (computed ceiling ${ceiling.rows} = ${ceiling.symbols} symbols × (${ceiling.preWindowBars} + ${ceiling.windowDays} days × ${ceiling.barsPerDay})${maxBarRows !== null ? `; stated bound ${maxBarRows}` : ''}).`);
     }
+    // How far back the count reached, held to the bar table's hot horizon under the first reading (and the last, at (8)):
+    // a pre-window bar older than the horizon start means a shorter symbol's history may continue in the warm tier.
+    const preWindow = preWindowSummary(bars, symbols, bounded.fromIso);
+    const barEarly = decideEraWithWarmup(bounded.fromIso, preWindow.spanMs, [BAR_TABLE], parseHorizonRows(st.horizonBefore.rows), st.horizonBefore.nowMs);
+    if (!barEarly.ok) return refuse(`REFUSED: the pre-window bars reach back to ${preWindow.earliestIso}, past the stored-bar table's hot horizon — ${barEarly.message}`);
+    const barsFromIso = preWindow.earliestIso ?? bounded.fromIso;
 
     // (6) coverage with its orphan anti-count, one call per slice; (7) the settings snapshot.
     const coverageRecords: CsvRecord[] = [];
@@ -828,6 +882,8 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
     const after: HorizonReading = { rows: horizonRows(parseCsv(afterText)), nowMs: io.nowMs() };
     const guard = guardHorizons(st.horizonBefore, after, bounded.fromIso, BAR_WARMUP_MS, [...HORIZON_TABLES]);
     if (!guard.ok) return refuse(guard.message);
+    const barGuard = guardHorizons(st.horizonBefore, after, bounded.fromIso, preWindow.spanMs, [BAR_TABLE]);
+    if (!barGuard.ok) return refuse(`the pre-window bars (back to ${preWindow.earliestIso}): ${barGuard.message}`);
 
     const snapshotText = JSON.stringify(snapshot);
     const files: Record<string, string> = {
@@ -840,12 +896,13 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
       gitHead: head.sha, gitDirty: head.dirty, invocations: st.invocations,
       requested: { fromIso: spec.fromIso, toIso: spec.toIso },
       window: {
-        fromIso: bounded.fromIso, toIso: bounded.toIso, barsFromIso, barWarmupMs: BAR_WARMUP_MS, scanWindowSeconds: scanWindowSeconds(bounded),
+        fromIso: bounded.fromIso, toIso: bounded.toIso, barsFromIso, preWindowBars: PRE_WINDOW_BARS, earlyCheckWarmupMs: BAR_WARMUP_MS, scanWindowSeconds: scanWindowSeconds(bounded),
         afterGapIso: new Date(w.fromMs).toISOString(), snappedToBarIso: bounded.fromIso,
       },
       spec: bounded, stamps,
       restartGap: { ms: restartGapMs, minimumMs: RESTART_GAP_MIN_MS, basis: 'one 15-minute bar period; producer warm-up on the four tables read at gate 2, none longer' },
       barCeiling: { ...ceiling, statedBound: maxBarRows, bound: barBound, observed: bars.length },
+      preWindow: { ...preWindow, note: 'bounded by count: the newest pre-window bars per symbol; a short symbol has no older bar in the hot store, so its rows that need more drop as history_unavailable in the replay' },
       revisionCoverage: revisionCoverage(bars),
       partitionCoverage: { tables: PARTITIONED_TABLES, fromIso: new Date(coverFromMs).toISOString(), toIso: bounded.toIso, partitionsRead: parseCsv(partitionText).length },
       callBudget: { maxCalls: io.client.maxQueryCalls, retryAllowance, plannedCalls: 5 + 3 * slices.length },

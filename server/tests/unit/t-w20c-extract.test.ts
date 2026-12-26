@@ -11,7 +11,7 @@ import { createHash } from 'crypto';
 import { DtSqlClient, csvBlocks, csvRecords, parseCsv, type DtSqlTransport } from '../../scripts/w20c/dt-sql-client';
 import {
   BAR_WARMUP_MS, HORIZON_TABLES, PARTITIONED_TABLES, PASS_FIT_BAR_MS, RESTART_GAP_MIN_MS, RETRY_ALLOWANCE_DEFAULT, SAMPLE_MAX_ROWS, SAMPLE_ROW_LIMIT, STOP_BY_HEADROOM_MS,
-  barCeiling, checkSampleAgainstPrediction, checkSampleSlices, fitBarMs, isoSeconds, orderSampleRecords, parseOrphans, parsePartitionBound,
+  PRE_WINDOW_BARS, barCeiling, checkSampleAgainstPrediction, checkSampleSlices, fitBarMs, isoSeconds, orderSampleRecords, parseOrphans, parsePartitionBound, preWindowSummary,
   judgePool, parseSliceCounts, partitionGap, predictDraw, readCall, readPoolRows, revisionCoverage, runExtract, snapUpToBar, sumSliceCounts, sumSliceCoverage,
   toSnapshotRows, type ExtractIo, type ExtractOptions,
 } from '../../scripts/w20c/extract';
@@ -102,7 +102,9 @@ function coverageCalls(win: [string, string] = WIN, orphan: (i: number) => [numb
     + csv(COVERAGE_HEADER, i === 0 ? [[s.fromIso, 'fired', 'vts', 120, 110], [s.fromIso, '*', '*', 120, 110]] : [[s.fromIso, '*', '*', 0, 0]])
     + csv(ORPHAN_HEADER, [[s.fromIso, ...orphan(i)]]));
 }
-const BARS = csv(['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume'], [['AAPLx', 1, 1, 1, 1, 1, 1], ['MSFTx', 1, 1, 1, 1, 1, 1]]);
+const BAR_HEAD = ['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume'];
+/** One AAPLx bar a bar period before the window start (pre-window), one MSFTx bar at the window start. */
+const BARS = csv(BAR_HEAD, [['AAPLx', Date.parse('2026-12-10T00:00:00Z') - 900_000, 1, 1, 1, 1, 1], ['MSFTx', Date.parse('2026-12-10T00:00:00Z'), 1, 1, 1, 1, 1]]);
 const SETTINGS = csv(['module_name', 'exchange', 'asset_class', 'strategy', 'regime', 'constant_name', 'value', 'updated_at', 'updated_by'],
   [['strategy.vwap_pullback', '*', 'xstock_spot', '*', '*', 'min_rr', '"1.5"', '2026-12-01 00:00:00+00', 'kyle']]);
 
@@ -232,9 +234,18 @@ describe('the extract run', () => {
     expect(sent[IX.count]).toContain("p.captured_at < '2026-12-11T00:00:00Z'::timestamptz");
     expect(sent[IX.count]).not.toContain("'2026-12-12T00:00:00Z'");
     expect(sent[IX.coverage + 9]).toContain("b.captured_at >= '2026-12-19T00:00:00Z'::timestamptz");
-    expect(sent[IX.bars]).toContain(`'${isoSeconds(Date.parse('2026-12-10T00:00:00Z') - BAR_WARMUP_MS, 'down')}'::timestamptz`);
+    // The bar read is bounded by COUNT: the newest PRE_WINDOW_BARS per symbol before the window start, then the window.
+    expect(sent[IX.bars]).toContain("t.bucket_ts < '2026-12-10T00:00:00Z'::timestamptz");
+    expect(sent[IX.bars]).toContain(`LIMIT ${PRE_WINDOW_BARS}`);
+    expect(sent[IX.bars]).toContain("bucket_ts >= '2026-12-10T00:00:00Z'::timestamptz");
+    expect(sent[IX.bars]).not.toContain(`'${isoSeconds(Date.parse('2026-12-10T00:00:00Z') - BAR_WARMUP_MS, 'down')}'`);
     expect(sent[IX.bars]).toContain("'AAPLx', 'MSFTx'");
-    expect(r.manifest.barCeiling).toMatchObject({ symbols: 2, windowDays: 10, warmupDays: 3, barsPerDay: 96, rows: 2 * 13 * 96, statedBound: null, observed: 2 });
+    expect(sent[IX.bars]).toContain("(VALUES ('AAPLx'), ('MSFTx'))");
+    expect(r.manifest.barCeiling).toMatchObject({ symbols: 2, windowDays: 10, preWindowBars: 240, barsPerDay: 96, rows: 2 * (240 + 10 * 96), statedBound: null, observed: 2 });
+    expect(r.manifest.preWindow).toMatchObject({ preWindowBars: 240, earliestIso: '2026-12-09T23:45:00.000Z', spanMs: 900_000, full: 0 });
+    expect((r.manifest.preWindow as { short: unknown[] }).short).toEqual([
+      { symbol: 'AAPLx', stored: 1, earliestIso: '2026-12-09T23:45:00.000Z' }, { symbol: 'MSFTx', stored: 0, earliestIso: null }]);
+    expect(r.manifest.window).toMatchObject({ barsFromIso: '2026-12-09T23:45:00.000Z', preWindowBars: 240, earlyCheckWarmupMs: BAR_WARMUP_MS });
     expect(r.manifest.restartGap).toMatchObject({ ms: 900_000, minimumMs: RESTART_GAP_MIN_MS });
     expect(r.manifest.orphans).toMatchObject({ keyN: 100, matchedN: 100, orphanN: 0 });
     expect((r.manifest.orphans as { control: string }).control).toMatch(/^NO positive control/);
@@ -336,25 +347,49 @@ describe('the extract run', () => {
     const { t } = scripted(happy());
     const r = await runExtract({ ...OPTS, maxBarRows: 1 }, io(t));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toMatch(/returned 2 rows, over the bound of 1 \(computed ceiling 2496 = 2 symbols × \(10 \+ 3 days\) × 96; stated bound 1\)/);
+    if (!r.ok) expect(r.message).toMatch(/returned 2 rows, over the bound of 1 \(computed ceiling 2400 = 2 symbols × \(240 \+ 10 days × 96\); stated bound 1\)/);
   });
 
   it('refuses when the bar read is over the computed ceiling with no stated bound', async () => {
-    const many = csv(['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume'], Array.from({ length: 2 * 13 * 96 + 1 }, (_, i) => ['AAPLx', i, 1, 1, 1, 1, 1]));
+    const many = csv(BAR_HEAD, Array.from({ length: 2 * (240 + 10 * 96) + 1 }, (_, i) => ['AAPLx', i, 1, 1, 1, 1, 1]));
     const h = happy();
     h[IX.bars] = many;
     const { t } = scripted(h);
     const r = await runExtract(OPTS, io(t));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toMatch(/returned 2497 rows, over the bound of 2496 \(computed ceiling 2496/);
+    if (!r.ok) expect(r.message).toMatch(/returned 2401 rows, over the bound of 2400 \(computed ceiling 2400/);
+  });
+
+  it('refuses when the count-bounded pre-window bars reach past the stored-bar table\'s hot horizon (first reading), before coverage', async () => {
+    const h = happy();
+    // 30-day horizon from NOW (Dec 23 12:00Z) starts Nov 23 12:00Z; a pre-window bar on Nov 20 is past it.
+    h[IX.bars] = csv(BAR_HEAD, [['AAPLx', Date.parse('2026-11-20T00:00:00Z'), 1, 1, 1, 1, 1], ['MSFTx', Date.parse('2026-12-10T00:00:00Z'), 1, 1, 1, 1, 1]]);
+    const { t } = scripted(h);
+    const x = io(t);
+    const r = await runExtract(OPTS, x);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/pre-window bars reach back to 2026-11-20T00:00:00.000Z, past the stored-bar table's hot horizon/);
+    expect(labels(x.client)).not.toContain('coverage');
+    expect(fs.existsSync(out('manifest.json'))).toBe(false);
+  });
+
+  it('a pre-window bar inside the first horizon reading but outside the last one refuses at the end (the bar guard)', async () => {
+    // A bar 20 days before NOW: inside a 30-day horizon, outside a 10-day one read at the end.
+    const h = happy({ after: horizon(10) });
+    h[IX.bars] = csv(BAR_HEAD, [['AAPLx', NOW - 20 * DAY, 1, 1, 1, 1, 1], ['MSFTx', Date.parse('2026-12-10T00:00:00Z'), 1, 1, 1, 1, 1]]);
+    const { t } = scripted(h);
+    const r = await runExtract(OPTS, io(t));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/hot horizon/);
+    expect(fs.existsSync(out('manifest.json'))).toBe(false);
   });
 
   it('a stated bar bound above the computed ceiling refuses before the bar read: it may tighten, never loosen', async () => {
     const { t } = scripted(happy());
     const x = io(t);
-    const r = await runExtract({ ...OPTS, maxBarRows: 2 * 13 * 96 + 1 }, x);
+    const r = await runExtract({ ...OPTS, maxBarRows: 2 * (240 + 10 * 96) + 1 }, x);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toMatch(/stated bar bound 2497 is above the computed ceiling 2496/);
+    if (!r.ok) expect(r.message).toMatch(/stated bar bound 2401 is above the computed ceiling 2400/);
     expect(x.client.callsUsed).toBe(22);
   });
 
@@ -775,7 +810,7 @@ describe('Step 9 r4 — pausing at a slot end and continuing in the next (Langst
   it('a continuation with a different bar bound refuses (Langston r4 minor: the bound is stamped)', async () => {
     await pausedRun();
     const x = io(scripted([]).t);
-    const r = await runExtract({ ...OPTS, continueRun: true, maxBarRows: 2 * 13 * 96 }, x);
+    const r = await runExtract({ ...OPTS, continueRun: true, maxBarRows: 2000 }, x);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.message).toMatch(/does not match the paused run on maxBarRows/);
     expect(x.client.callsUsed).toBe(0);
@@ -840,9 +875,30 @@ describe('Step 9 r4 — pausing at a slot end and continuing in the next (Langst
 });
 
 describe('the bar ceiling and the partition bound', () => {
-  it('ceiling = symbols × (ceil(window days) + ceil(warm-up days)) × 96', () => {
-    expect(barCeiling(3, '2026-12-10T00:00:00Z', '2026-12-11T06:00:00Z')).toEqual({ symbols: 3, windowDays: 2, warmupDays: 3, barsPerDay: 96, rows: 3 * 5 * 96 });
-    expect(Math.ceil(BAR_WARMUP_MS / DAY)).toBe(3);
+  it('ceiling = symbols × (pre-window bars + ceil(window days) × 96)', () => {
+    expect(barCeiling(3, '2026-12-10T00:00:00Z', '2026-12-11T06:00:00Z')).toEqual({ symbols: 3, windowDays: 2, preWindowBars: 240, barsPerDay: 96, rows: 3 * (240 + 2 * 96) });
+    expect(barCeiling(3, '2026-12-10T00:00:00Z', '2026-12-11T06:00:00Z', 10).rows).toBe(3 * (10 + 2 * 96));
+    expect(PRE_WINDOW_BARS).toBe(MAX_BARS);
+  });
+  it('preWindowSummary counts only bars before the window start, per symbol, and names the short symbols', () => {
+    const from = '2026-12-10T00:00:00Z';
+    const at = (iso: string) => Date.parse(iso);
+    const rows = [
+      { symbol: 'A', timestamp: at('2026-12-09T23:45:00Z') }, { symbol: 'A', timestamp: at('2026-12-05T14:30:00Z') },
+      { symbol: 'B', timestamp: at('2026-12-09T20:00:00Z') }, { symbol: 'B', timestamp: at('2026-12-08T20:00:00Z') },
+      { symbol: 'B', timestamp: at(from) }, { symbol: 'A', timestamp: at('2026-12-11T00:00:00Z') },
+    ];
+    const s = preWindowSummary(rows, ['A', 'B', 'C'], from, 2);
+    expect(s).toEqual({ preWindowBars: 2, earliestIso: '2026-12-05T14:30:00.000Z', spanMs: at(from) - at('2026-12-05T14:30:00Z'), full: 2,
+      short: [{ symbol: 'C', stored: 0, earliestIso: null }] });
+    expect(preWindowSummary([], ['A'], from, 2)).toEqual({ preWindowBars: 2, earliestIso: null, spanMs: 0, full: 0, short: [{ symbol: 'A', stored: 0, earliestIso: null }] });
+  });
+  it('preWindowSummary refuses a symbol over its limit, a bar for an unsampled symbol, and an unreadable timestamp', () => {
+    const from = '2026-12-10T00:00:00Z';
+    const t = Date.parse('2026-12-09T00:00:00Z');
+    expect(() => preWindowSummary([{ symbol: 'A', timestamp: t }, { symbol: 'A', timestamp: t - 900_000 }], ['A'], from, 1)).toThrow(/over the per-symbol limit 1/);
+    expect(() => preWindowSummary([{ symbol: 'Z', timestamp: t }], ['A'], from, 1)).toThrow(/not a sampled symbol/);
+    expect(() => preWindowSummary([{ symbol: 'A', timestamp: 'x' }], ['A'], from, 1)).toThrow(/unreadable timestamp/);
   });
   it('reads a printed range bound with its offset; DEFAULT is reported; a bound with no offset, or reversed, refuses', () => {
     expect(parsePartitionBound("FOR VALUES FROM ('2026-12-04 00:00:00+00') TO ('2026-12-05 00:00:00+00')"))

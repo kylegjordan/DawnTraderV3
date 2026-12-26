@@ -540,8 +540,23 @@ describe('extract SQL (OBJ-0 sampler, P1 bounds, Step 9 r4 one slice per call)',
   });
 
   it('bars come only from a known stored history; other classes refuse', () => {
-    expect(barsSql('xstock_spot', ['AAPLx'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z')).toContain('xstock_spot_ohlc_15m_snapshot');
-    expect(barsSql('xstock_spot', ['AAPLx'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z')).toMatch(/read_observed_ms, aggregate_revision_id, eligibility_state/);
-    expect(() => barsSql('crypto_spot', ['BTC/USD'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z')).toThrow(/cannot be replayed/);
+    expect(barsSql('xstock_spot', ['AAPLx'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z', 240)).toContain('xstock_spot_ohlc_15m_snapshot');
+    expect(barsSql('xstock_spot', ['AAPLx'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z', 240)).toMatch(/read_observed_ms, aggregate_revision_id, eligibility_state/);
+    expect(() => barsSql('crypto_spot', ['BTC/USD'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z', 240)).toThrow(/cannot be replayed/);
+  });
+
+  it('the bar read is bounded by COUNT before the window and by time inside it (row 107 warm-up fix)', () => {
+    const q = barsSql('xstock_spot', ['AAPLx', 'MSFTx'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z', 240);
+    // Pre-window leg: per symbol, newest first, strictly before the window start, stopped at the count.
+    expect(q).toMatch(/FROM \(VALUES \('AAPLx'\), \('MSFTx'\)\) AS s\(symbol\)\s+CROSS JOIN LATERAL \(/);
+    expect(q).toMatch(/WHERE t\.symbol = s\.symbol\s+AND t\.bucket_ts < '2026-12-05T00:00:00Z'::timestamptz\s+ORDER BY t\.bucket_ts DESC\s+LIMIT 240\) AS pre/);
+    // Window leg: every bar in [from, to); no wall-clock warm-up start anywhere.
+    expect(q).toMatch(/UNION ALL\s+SELECT [^;]+ FROM xstock_spot_ohlc_15m_snapshot\s+WHERE symbol IN \('AAPLx', 'MSFTx'\)\s+AND bucket_ts >= '2026-12-05T00:00:00Z'::timestamptz\s+AND bucket_ts < '2026-12-20T00:00:00Z'::timestamptz/);
+    expect(q.match(/::timestamptz/g)).toHaveLength(3);
+    expect(q).toMatch(/\) AS b\s+ORDER BY symbol, bucket_ts;/);
+    expect(barsSql('xstock_spot', ['AAPLx'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z', 0)).toContain('LIMIT 0');
+    expect(() => barsSql('xstock_spot', ['AAPLx'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z', -1)).toThrow(/whole number/);
+    expect(() => barsSql('xstock_spot', ['AAPLx'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z', 2.5)).toThrow(/whole number/);
+    expect(() => barsSql('xstock_spot', ["A'x"], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z', 240)).toThrow(/plain form/);
   });
 });

@@ -424,25 +424,49 @@ SELECT ${sliceLiteral(s)} AS slice_from, count(*) AS key_n,
 /** Bars for the sampled symbols. Only xStock has a stored bar snapshot; any other class refuses (its replay source is unaudited). */
 export const BAR_TABLE_BY_CLASS: Readonly<Record<string, string>> = Object.freeze({ xstock_spot: 'xstock_spot_ohlc_15m_snapshot' });
 
-export function barsSql(assetClass: string, symbols: string[], fromIso: string, toIso: string): string {
+/**
+ * The bars a window's decisions can ask for, bounded by COUNT, not by wall-clock time (row 107 Step 9, the warm-up fix):
+ * for each symbol the newest `preWindowBars` stored bars strictly before the window start, plus every stored bar inside
+ * [fromIso, toIso). A decision inside the window needs at most MAX_BARS settled bars before it; those are either inside
+ * the window or among the newest MAX_BARS before its start, so this set contains every bar any replayed row can use.
+ * Why count: stored xStock bars are sparse (about 47 a symbol a weekday, not 96), so the old 60-hour warm-up reached
+ * about 2.5 days back while 240 stored bars reach about 5 weekdays back, and 940 of run 2's 2,000 rows could not be
+ * rebuilt for want of history the store held. The pre-window leg is one index walk per symbol on the table's primary
+ * key (symbol, bucket_ts), newest first, stopped at the limit.
+ */
+export function barsSql(assetClass: string, symbols: string[], fromIso: string, toIso: string, preWindowBars: number): string {
   const table = BAR_TABLE_BY_CLASS[assetClass];
   if (!table) throw new Error(`no stored bar history is known for ${assetClass}: its rows cannot be replayed (reported, not dropped)`);
   if (symbols.length === 0) throw new Error('barsSql: no symbols');
-  const list = symbols.map((s) => {
+  if (!Number.isInteger(preWindowBars) || preWindowBars < 0) throw new Error(`barsSql: preWindowBars must be a whole number, got ${preWindowBars}`);
+  const plain = symbols.map((s) => {
     if (!/^[A-Za-z0-9._/-]+$/.test(s)) throw new Error(`symbol not in the plain form: ${JSON.stringify(s)}`);
     return `'${s}'`;
-  }).join(', ');
+  });
+  const list = plain.join(', ');
+  const values = plain.map((q) => `(${q})`).join(', ');
   // The bar time is the bucket start in epoch ms, as the live cache maps it (`xstock-ohlc-cache.ts`, bucket_ts.getTime()).
   // The revision columns travel with each bar so the replay can tell a bar first seen AFTER a decision from one the
   // decision could have seen: the table keeps one row per (symbol, bucket_ts), the CURRENT revision, and its
   // captured_at is rewritten on every write-back, while read_observed_at keeps the current revision's first-seen time
   // (null = legacy, unknown). Captured here; how the replay uses them is a gate-2 ruling.
+  const cols = 'symbol, bucket_ts, open, high, low, close, volume, read_observed_at, aggregate_revision_id, eligibility_state';
   return assertNoBackslash(`SELECT symbol, (extract(epoch from bucket_ts) * 1000)::bigint AS timestamp, open, high, low, close, volume,
        (extract(epoch from read_observed_at) * 1000)::bigint AS read_observed_ms, aggregate_revision_id, eligibility_state
-  FROM ${table}
- WHERE symbol IN (${list})
-   AND bucket_ts >= ${isoLiteral(fromIso)}
-   AND bucket_ts < ${isoLiteral(toIso)}
+  FROM (
+    SELECT pre.* FROM (VALUES ${values}) AS s(symbol)
+     CROSS JOIN LATERAL (
+       SELECT ${cols} FROM ${table} t
+        WHERE t.symbol = s.symbol
+          AND t.bucket_ts < ${isoLiteral(fromIso)}
+        ORDER BY t.bucket_ts DESC
+        LIMIT ${preWindowBars}) AS pre
+    UNION ALL
+    SELECT ${cols} FROM ${table}
+     WHERE symbol IN (${list})
+       AND bucket_ts >= ${isoLiteral(fromIso)}
+       AND bucket_ts < ${isoLiteral(toIso)}
+  ) AS b
  ORDER BY symbol, bucket_ts;
 `);
 }
