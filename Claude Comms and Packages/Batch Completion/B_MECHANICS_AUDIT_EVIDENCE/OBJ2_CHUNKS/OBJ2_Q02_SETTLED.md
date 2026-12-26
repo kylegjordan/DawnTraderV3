@@ -41,6 +41,9 @@ Classed RECLASS-C per C-2, kind marked; not counted for A or B; w2 awaits Langst
 | A036 | w1/w2 | min_rr: 9 crypto and 6 xStock strategy rows plus each class `*` row; w1 for those strategies, w2 for any other |
 | A037 | w1/w2 | reach_atr_max: crypto strong_bull_trend, xStock strong_bull_trend and vwap_pullback, plus each class `*` row; w1 for those, w2 otherwise |
 
+## Amendment 1 (Langston 1586402383418626201): w2 is fail-closed, not a substitution
+**A028-A030** stay A-CONFIRMED: w2 with only `strategy: pattern` dropped, class matches: no line. **A034, A035** w1: RECLASS-C under `absent`. **A036, A037** w1 for the strategies with their own row (losing it silently resolves the class row), class matches throughout: RECLASS-C under `absent`. Tally unchanged.
+
 ## Losing readings, verbatim
 
 | A021 | A-CONFIRMED | `asset_classes/xstock_spot/mark-staleness-config.ts:46` `windowMs: getCachedNumberRequired('mark_staleness', 'sigma_window_ms', XSTOCK_KEY),` ; `services/module-constants-service.ts:498` `throw new Error(` | throws | REACHED: services/active-execution-engine.ts:3529 .. index.ts:620 |

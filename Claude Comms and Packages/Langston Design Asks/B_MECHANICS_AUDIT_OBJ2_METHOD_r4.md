@@ -31,3 +31,11 @@ Instrument and controls: the same crontab read shows the five b75/tiering lines 
 
 ## 5. Not re-read
 §1's crontab and spawn reading is mine alone (Langston's evidence said nothing imports the gate; this is a correction to that line, re-derived at the pin and on the box). The w1/w2 split is mine. Q01's settles each cite the line I read.
+
+## 6. Amendment 1 — Langston 1586402383418626201 folded (2026-12-26)
+- **w2 is fail-closed and is not a substitution** (`scoreRowForKey` rejects a mismatched concrete dimension; with no row left the Required reader throws, `:489-498`). w1 is RECLASS-C under the row's `absent` failure, not a separate leg. §2's "both classed RECLASS-C" is withdrawn.
+- **Wildcard never enters the A:B tally**, permanently: it is a leg reader A never ran.
+- **Discriminator for the remaining chunks:** asset class dropped ⇒ a rule-15 configuration line (record; the site stays fail-closed); only strategy/regime/exchange dropped with the class matching ⇒ no line; a row at the key's own specificity plus a broader one ⇒ w1. Brief updated.
+- **Configuration-state line (outcome 2, folded into OBJ-2's output):** crypto and xStock share `expectancy_kernel.pwin_floor`, `pwin_ceiling` and `directional_integrity.di_pwin_factor` (all-`*` live rows only).
+- **F-0 narrowed:** a boot prefetch failure never yields a running server with a cold module (`warmModuleConstantsForSyncCallers` `b72-warmup.ts:220-236` has no try/catch; `withBootRetry` retries connection errors forever and rethrows the rest, `db-boot-wait.ts:108-125`; `index.ts:314-317` rethrows before `server.listen`). The reachable live upstream of a cold-module throw is a module read sync but absent from `PREFETCH_MODULES` (`b72-warmup.ts:168`, "unlisted = every read throws"), plus the cold-start window P19-B8.1 left open.
+- **Reader B's C-calls are spot-checked at the same rate as A's** (the wildcard leg was reader B's first over-call: 7 C-calls, 6 wrong). Q01/Q02: every disagreement C-call was read at the pin (A011-A013); the agreeing C-calls (A014, A027, A031, A032) are spot-checked from Q03 on in each settle file.
