@@ -30,6 +30,7 @@
     { "path": "comms-infra/laptop/transcript-archive/dt_transcript.py", "type": "marker_processor", "reason": "redacts transcript markers; opens no login" },
     { "path": "scripts/analysis/b_price_side_8c_rescore.py", "type": "marker_processor", "reason": "processes exported query output; opens no login" },
     { "path": "scripts/kd183/entry-gate-preflight.sh", "type": "marker_processor", "reason": "a KD-183 drill preflight control: asks a short Node process whether .env loaded a database setting, as a yes/no; prints no value and opens no login" },
+    { "path": "scripts/analysis/s124c-macro-retest.py", "type": "marker_processor", "reason": "row 124c objective 8 study script: reads local extract files and names the database read tool only in its header comment; opens no login" },
     { "path": "scripts/analysis/xs_frame_false_hollow.py", "type": "marker_processor", "reason": "processes exported query output; opens no login" },
     { "path": "comms-infra/helsinki/helsinki-tmp-retention", "type": "documentation_marker", "reason": "names the /tmp directory prefixes dt-sql-role-setup-tests- and dt-sql-tests- in its age-out class table and its producer comment; runs nothing and opens no login" },
     { "path": "comms-infra/helsinki/tests/test_helsinki_tmp_retention.py", "type": "documentation_marker", "reason": "names the /tmp directory prefix dt-sql-tests- as a fixture name in its C-1 prefix tuple; runs nothing and opens no login" },

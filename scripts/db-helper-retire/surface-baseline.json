@@ -239,6 +239,12 @@
       }
     },
     {
+      "path": "scripts/analysis/s124c-macro-retest.py",
+      "markers": {
+        "dt_sql": 1
+      }
+    },
+    {
       "path": "scripts/analysis/xs_frame_false_hollow.py",
       "markers": {
         "direct_psql": 1
