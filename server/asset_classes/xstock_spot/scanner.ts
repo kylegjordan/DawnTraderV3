@@ -53,6 +53,7 @@ import { DEFAULT_DBS_CONFIG, type DBSConfig } from '../../types/directional-bias
 import { xstockDirectionalBiasStore } from '../../core/metrics/directional-bias-store.js';
 import { parseQuoteNumber, type XsQuoteRow } from './vts-xs-instrument.js';
 import { computeXstockPairDbs } from './pair-dbs.js';
+import { addTwinOutcomes } from '../../core/trading/vts-booking-refusal.js'; // #1130 P4
 
 // 30 seconds — same as FX5 scanner. Aligned with central-clock budget.
 const SCAN_INTERVAL_SECONDS = 30;
@@ -979,6 +980,8 @@ class XstockSpotScannerService {
             // way to the tab — which is the trap the crypto lane documents avoiding and this lane
             // walked into, in the same commit.
             gridEvaluated: 0, gridTags: {},
+            // #1130 C-2 (Langston): the twin-outcome map, in the hardcoded initializer AND the per-key merge below.
+            twinOutcomes: {},
             quantNullReasonAggregate: {}, patternNullReasonAggregate: {},
             byStrategy: {},
           };
@@ -1048,6 +1051,8 @@ class XstockSpotScannerService {
         for (const v of Object.keys(cycleCounters.gridTags ?? {})) {
           lt.gridTags[v] = (lt.gridTags[v] ?? 0) + cycleCounters.gridTags[v];
         }
+        // #1130 P4 / C-2: twin outcomes, merged per key (the gridTags shape).
+        addTwinOutcomes((lt.twinOutcomes ??= {}), cycleCounters.twinOutcomes);
         // B-NEW-12.b per-lane null reason accumulators
         if (!(lt as any).quantNullReasonAggregate) (lt as any).quantNullReasonAggregate = {};
         if (!(lt as any).patternNullReasonAggregate) (lt as any).patternNullReasonAggregate = {};

@@ -105,6 +105,7 @@ import { refuseTakerBooking, bookedQuantity } from '../../core/trading/entry-boo
 import { rebaseLevels, type LevelSpec } from '../../core/trading/level-rebase.js'; // #1250 P5 — the VTS twin of the active re-base
 import { validateStopDistance } from '../../strategies/strategy-helpers.js'; // #1250 P5 — the plan's floor at the fill
 import { entryWindowRefusalAt } from '../../core/trading/entry-window.js'; // B-ENTRY-GATE (#1224) P3v
+import type { VtsBookingRefusalReason } from '../../core/trading/vts-booking-refusal.js'; // #1130 P1
 import type { XsQuoteRow } from './vts-xs-instrument.js';
 import { getCachedNumberRequired } from '../../services/module-constants-service.js';
 import type { SignalEvalArchiveInput } from '../../services/data-archive/signal-eval-archiver.js';
@@ -251,6 +252,10 @@ export interface XstockEvalCycleCounters {
    *  batch did step 3 alone. The cast is what made steps 1 and 2 optional. Langston BLOCKER-10. */
   gridEvaluated: number;
   gridTags: Record<string, number>;
+  /** `B-VTS-BOOKING-REFUSAL-VISIBILITY` (#1130) P3-P4: twin attempt outcomes from `maybeOpenTwin` (`attempted`, `opened`,
+   *  `disabled`, `skip:<reason>`, `failed:<class>`). Declared + initialised here, accumulated per key in the scanner's
+   *  lifetime merge and initializer (C-2), exposed by the xStock filter-diagnostics route. */
+  twinOutcomes: Record<string, number>;
   // B-NEW-12.b (2026-05-13): per-lane null-reason aggregates so the panel's
   // Quant + Pattern columns can show their share of each reason against
   // their own evaluation total. Previously the panel rendered the combined
@@ -309,6 +314,7 @@ export function makeEmptyXstockCycleCounters(): XstockEvalCycleCounters {
     nullReasonAggregate: {},
     gridEvaluated: 0,
     gridTags: {},
+    twinOutcomes: {}, // #1130
     quantNullReasonAggregate: {},
     patternNullReasonAggregate: {},
     byStrategy: {},
@@ -1069,14 +1075,16 @@ export async function evaluateXstockPairForVTS(
               if (lane.kind === 'pattern') counters.patternSignalsRejected++;
               else counters.quantSignalsRejected++;
               counters.byStrategy[strategyKey].rejected++;
-              counters.nullReasonAggregate['maker_marketable_dropped'] =
-                (counters.nullReasonAggregate['maker_marketable_dropped'] ?? 0) + 1;
+              // #1130 P1: the literal is a member of the booking-refusal union (left inline — its archive gate differs).
+              const _xMarketableReason: VtsBookingRefusalReason = 'maker_marketable_dropped';
+              counters.nullReasonAggregate[_xMarketableReason] =
+                (counters.nullReasonAggregate[_xMarketableReason] ?? 0) + 1;
               if (lane.kind === 'pattern') {
-                counters.patternNullReasonAggregate['maker_marketable_dropped'] =
-                  (counters.patternNullReasonAggregate['maker_marketable_dropped'] ?? 0) + 1;
+                counters.patternNullReasonAggregate[_xMarketableReason] =
+                  (counters.patternNullReasonAggregate[_xMarketableReason] ?? 0) + 1;
               } else {
-                counters.quantNullReasonAggregate['maker_marketable_dropped'] =
-                  (counters.quantNullReasonAggregate['maker_marketable_dropped'] ?? 0) + 1;
+                counters.quantNullReasonAggregate[_xMarketableReason] =
+                  (counters.quantNullReasonAggregate[_xMarketableReason] ?? 0) + 1;
               }
               try {
                 archiveSignalEval({
@@ -1086,7 +1094,7 @@ export async function evaluateXstockPairForVTS(
                   gateDecision: {
                     gate: 'maker_marketable',
                     accepted: false,
-                    reason: 'maker_marketable_dropped',
+                    reason: _xMarketableReason,
                     takerNetEv: _xMtDecision.takerNetEV,
                   },
                   features: { sourcePool: lane.sourcePool, detectDbsScore, macro: buildMacroSnapshot() },
@@ -1107,7 +1115,7 @@ export async function evaluateXstockPairForVTS(
         }
         // ⛔ `8a-P4c` 3b (P9, C8; J4; Langston r1 FINDING-1 + RIDER-A) — ONE refusal path for every entry-booking reason,
         // mirroring `maker_marketable_dropped` (counters + archive), then `continue` at the call site.
-        const _xRefuseBooking = (reason: string, detail: string): void => {
+        const _xRefuseBooking = (reason: VtsBookingRefusalReason, detail: string): void => {
           console.log(`[8a-P4c][VTS][ENTRY_BOOKING_REFUSED] ${symbol}/${strategyKey} (xstock_spot) reason=${reason}: ${detail} (non-trade)`);
           counters.signalsRejectedBySQE++;
           if (lane.kind === 'pattern') counters.patternSignalsRejected++;
@@ -1499,6 +1507,7 @@ export async function evaluateXstockPairForVTS(
             feeRateTaker: _xFriction.feeRateTaker,
             placementTransactablePrice: _xEntryAsk, // `8a-P4c` 3b (P8c, X9): the guarded ask, the same one X4 read
             levelPrice: entryPrice,
+            outcomes: counters.twinOutcomes, // #1130 P3: the cycle-local record
           });
         }
       }

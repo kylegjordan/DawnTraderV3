@@ -3,6 +3,7 @@
 // Consumed by vts-open-trades-table, vts-closed-trades-table, vts-filter-diagnostics-panel,
 // and the machine-learning page itself.
 import { ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
+import type { VtsBookingVisibility } from "@shared/vts-booking-visibility";
 
 export interface OpenTrade {
   symbol: string;
@@ -231,6 +232,10 @@ export interface FilterDiagnosticsData {
   // keys the endpoint never carried — so they rendered the ?? 0 fallback
   // forever. This typed field is the honest, restart-proof source.
   tradesOpened24h?: { total: number; quant: number; pattern: number };
+  // B-VTS-BOOKING-REFUSAL-VISIBILITY (#1130) P5: booking refusals + twin outcomes, emitted by BOTH VTS endpoints
+  // (crypto filter-diagnostics v1.8, xStock v2.3). Absent on an older server build.
+  bookingRefusals?: VtsBookingVisibility['bookingRefusals'];
+  twinOutcomes?: VtsBookingVisibility['twinOutcomes'];
 }
 
 // reorg-B2.2 OBJ-B: one strategy's shared-guard suppression for a single asset class. Raw counters + the

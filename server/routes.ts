@@ -256,6 +256,7 @@ function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFuncti
 }
 
 import { SystemUserCache } from './utils/system-user-cache.js';
+import { buildVtsBookingVisibility } from './core/trading/vts-booking-refusal.js'; // #1130 P5
 
 // RBAC Middleware - Role-Based Access Control for global context
 function requireOwner(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -7827,7 +7828,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       res.json({
         ok: true,
         timestamp: new Date().toISOString(),
-        schema: 'xstocks-filter-diagnostics/v2.2',
+        schema: 'xstocks-filter-diagnostics/v2.3',
         // FilterDiagnosticsData-compatible fields
         lastScan,
         rolling24h,
@@ -7841,6 +7842,13 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         vtsEvaluation,
         guardDrops,
         trackerStartedAt,
+        // B-VTS-BOOKING-REFUSAL-VISIBILITY (#1130) P5: derived from the reason maps already counted — no second counter.
+        // The xStock windowed counts are the scanner's in-process lifetime (reset on restart), not a rolling 24 h.
+        ...buildVtsBookingVisibility(
+          'since_process_start',
+          lt ? { reasons: lt.nullReasonAggregate, rejected: vtsEvaluation.signalsRejected, twinOutcomes: lt.twinOutcomes } : null,
+          ec ? { reasons: ec.nullReasonAggregate, rejected: ec.signalsRejectedBySQE, twinOutcomes: ec.twinOutcomes } : null,
+        ),
         // B79.0m.b iteration 2: lastCycleVtsEval is the just-finished cycle's
         // strategy-level funnel (distinct from the 24h `vtsEvaluation` panel).
         lastCycleVtsEval: ec ? {

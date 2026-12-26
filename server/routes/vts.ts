@@ -64,6 +64,7 @@ import { resetRollingStatsWithLogging } from '../utils/rolling-stats';
 import { getOpenVirtualTradesForML } from '../services/vts-runner';
 import { exportVtsDataToCsv, getClosedVTSTradesFromLogs, generateCsvContent } from '../utils/export-csv';
 import { getSkippedSignalsForDate, getSkippedSignalsSummary, forceFlush, type SkippedSignalEntry } from '../core/logging/skipped-signals-logger';
+import { buildVtsBookingVisibility } from '../core/trading/vts-booking-refusal.js'; // #1130 P5
 
 const router = Router();
 
@@ -1573,7 +1574,13 @@ router.get('/filter-diagnostics', requireAuth, async (_req: Request, res: Respon
       guardDrops,
       trackerStartedAt,
       tradesOpened24h,
-      schema: 'filter-diagnostics/v1.7',
+      // B-VTS-BOOKING-REFUSAL-VISIBILITY (#1130) P5: derived from the reason map already counted — no second counter.
+      ...buildVtsBookingVisibility(
+        'rolling_24h',
+        vtsEvaluation ? { reasons: vtsEvaluation.nullReasonDetail, rejected: vtsEvaluation.signalsRejected, twinOutcomes: vtsEvaluation.twinOutcomes } : null,
+        lastCycleVtsEval ? { reasons: lastCycleVtsEval.nullReasonDetail, rejected: lastCycleVtsEval.signalsRejected, twinOutcomes: lastCycleVtsEval.twinOutcomes } : null,
+      ),
+      schema: 'filter-diagnostics/v1.8',
     });
   } catch (error) {
     console.error('[19H][API] Filter diagnostics failed:', error);
