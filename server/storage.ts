@@ -390,7 +390,7 @@ export interface IStorage {
   // updateTradingSettings(userId: string, updates: Partial<TradingSettings>): Promise<TradingSettings>;
 
   // P19-B6.10 (rule 18; DELETED_COMPONENTS_LOG 2026-12-23): the throw-only upsertGuardrails is DELETED
-  // with its one caller, the legacy PUT /api/guardrails. Use upsertGuardrailsV2().
+  // with its one caller, the legacy PUT /api/guardrails. Use upsertGuardrailsV2WithAudit().
   
   // Phase 2: Guardrails V2 methods (Core Four - Single Source of Truth)
   getGuardrailsV2(params: { mode: 'live' | 'paper' }): Promise<GuardrailsV2 | null>;

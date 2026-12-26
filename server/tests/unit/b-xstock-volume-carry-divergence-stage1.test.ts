@@ -229,7 +229,8 @@ describe('fences at the source', () => {
   it('the unaudited guardrails writer is off the storage interface and private', () => {
     const st = read('server/storage.ts');
     // MUTATION: put the declaration back on IStorage, or drop `private` → these fail.
-    expect(st).not.toMatch(/^\s*upsertGuardrailsV2\(data: InsertGuardrailsV2\): Promise<GuardrailsV2>;/m);
+    // Any declaration line on the interface, with or without extra parameters (Langston Step-4 item (c)).
+    expect(st).not.toMatch(/^\s*upsertGuardrailsV2\(/m);
     expect(st).toMatch(/private async upsertGuardrailsV2\(data: InsertGuardrailsV2, exec: Pick<typeof db, 'select' \| 'update' \| 'insert'>\)/);
   });
 });

@@ -8785,7 +8785,7 @@ export class ActiveExecutionEngine {
       let volumeBucket: 'High' | 'Medium' | 'Low' | 'Very Low' = 'Very Low';
       
       // B-XSTOCK-VOLUME-CARRY (row 19a, pre-audit A4.2-A4.3 §13): the former first arm read
-      // a 24h-volume key on the signal metadata that nothing writes (two read sites, both here), so it was dead for
+      // a 24h-volume key on the signal metadata that nothing writes (its one read site was here), so it was dead for
       // both classes. It is deleted (rule 18) so no later metadata write can re-arm it; the stage-2 xStock
       // liquidity stamp travels under its own keys and never under that one.
       // Active filter pool first.
