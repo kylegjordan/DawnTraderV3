@@ -437,9 +437,10 @@ def sigma_d(study, seed=SEED):
         with k = test days / 3 — kept for the record, labelled, because it assumes days sort into tertiles.
     (b) the decision statistic's own null spread (B5 r3): each input's train-day hourly series is circularly shifted
         against the outcomes by a random offset of at least 7 days, PLACEBO_SHIFTS times, and the top-minus-bottom
-        spread is recomputed. Its SD is the null SE at train size, scaled to the test size by sqrt(n_train/n_test).
+        spread is recomputed, coin-hour weighted like stat_spread. Its SD is the null SE at train size; the test-size
+        SE is measured on three test-length sub-windows of train (Langston 4(b) item 3) beside the sqrt scaling.
         The shift keeps the input's own persistence and destroys its alignment with outcomes; no outcome is
-        conditioned on the input. MDG = (Z_DECISION + Z_POWER) x SE."""
+        conditioned on the input. The published figure adds the hurdle: HURDLE_PP + (Z_DECISION + Z_POWER) x SE."""
     by = {}
     for r in study.rows[24]:
         if study.inside(r, 'train') and r['y'] is not None:
@@ -458,16 +459,23 @@ def sigma_d(study, seed=SEED):
     for r in study.rows[24]:
         if study.inside(r, 'train') and r['y'] is not None:
             e = hours.setdefault(r['t'], [0.0, 0, r['day']]); e[0] += r['y']; e[1] += 1
-    hs = sorted(hours); N = len(hs); min_shift = 7 * 24
-    out['placebo'] = {}
-    for name in INPUTS:
-        xs = [study.feat(name, t)[0] for t in hs]
-        valid = [x for x in xs if x is not None]
-        if N <= 2 * min_shift or len(valid) < 3:
-            out['placebo'][name] = {'error': 'too few train hours'}; continue
-        bnd = [quantile(valid, 1 / 3), quantile(valid, 2 / 3)]
-        tert = [tertile(x, bnd) for x in xs]
-        rng = random.Random(seed + 17); vals = []
+    hs_all = sorted(hours); min_shift = 7 * 24
+    train_days = sorted(study.splits['train'])
+    # Langston 4(b) item 3: MEASURE the train->test scaling instead of assuming sqrt. Three test-length sub-windows of
+    # train (start, middle, end; they overlap because train is about twice test), same placebo, same frozen bounds.
+    w = min(n_test, len(train_days))
+    starts = sorted({0, (len(train_days) - w) // 2, len(train_days) - w})
+    windows = [set(train_days[s0:s0 + w]) for s0 in starts]
+    def placebo(hs, tert_of, rng_seed):
+        """SD and mean of the top-minus-bottom spread over PLACEBO_SHIFTS circular shifts of the input's tertile
+        series against the outcomes. Pooled per tertile from coin-hour sums and counts, then divided - the same
+        aggregation as stat_spread, so it is COIN-HOUR weighted. The shift unit is the populated-hour index, so with
+        coverage gaps ">= 7 days" is a floor in clock time."""
+        N = len(hs)
+        if N <= 2 * min_shift: return None
+        tert = [tert_of(t) for t in hs]
+        if sum(1 for x in tert if x is not None) < 3: return None
+        rng = random.Random(rng_seed); vals = []
         for _ in range(PLACEBO_SHIFTS):
             sh = rng.randrange(min_shift, N - min_shift)
             tot = [[0.0, 0], [0.0, 0], [0.0, 0]]
@@ -477,12 +485,55 @@ def sigma_d(study, seed=SEED):
                 tot[tt][0] += hours[t][0]; tot[tt][1] += hours[t][1]
             if tot[0][1] and tot[2][1]:
                 vals.append((tot[2][0] / tot[2][1] - tot[0][0] / tot[0][1]) * 100)
-        if len(vals) < 2:
-            out['placebo'][name] = {'error': 'no placebo spread formed'}; continue
-        pm = sum(vals) / len(vals); se_tr = math.sqrt(sum((v - pm) ** 2 for v in vals) / (len(vals) - 1))
-        se_te = se_tr * math.sqrt(len(m) / n_test) if n_test else None
-        out['placebo'][name] = {'shifts': len(vals), 'se_train_pp': se_tr,
-                                'se_test_pp': se_te, 'min_detectable_gap_pp': (Z_DECISION + Z_POWER) * se_te if se_te else None}
+        if len(vals) < 2: return None
+        mu_ = sum(vals) / len(vals)
+        return {'sd': math.sqrt(sum((v - mu_) ** 2 for v in vals) / (len(vals) - 1)), 'mean': mu_, 'n': len(vals)}
+    val_days = set(study.splits['validation'])
+    out['placebo'] = {}
+    for name in INPUTS:
+        valid = [x for x in (study.feat(name, t)[0] for t in hs_all) if x is not None]
+        if len(valid) < 3:
+            out['placebo'][name] = {'error': 'too few train hours'}; continue
+        bnd = [quantile(valid, 1 / 3), quantile(valid, 2 / 3)]    # frozen train bounds, as the decision uses
+        tert_of = lambda t, name=name: tertile(study.feat(name, t)[0], bnd)
+        # CHOICE (Langston item 5): one seed for all three inputs = common random numbers, so the three MDGs are
+        # comparable; the cost is that they share one offset set and fail together on an unlucky one.
+        full = placebo(hs_all, tert_of, seed + 17)
+        if full is None:
+            out['placebo'][name] = {'error': 'too few train hours'}; continue
+        se_scaled = full['sd'] * math.sqrt(len(m) / n_test) if n_test else None
+        sub = [placebo([t for t in hs_all if hours[t][2] in win], tert_of, seed + 17) for win in windows]
+        sub_sd = [x['sd'] for x in sub if x]
+        # (c), no outcome look: the frozen bounds applied to the VALIDATION window's input values, coin-hour weighted
+        cnt = [0, 0, 0]
+        for r in study.rows[24]:
+            if r['day'] in val_days:
+                tt = tert_of(r['t'])
+                if tt is not None: cnt[tt] += 1
+        tot_v = sum(cnt)
+        shares = [c_ / tot_v for c_ in cnt] if tot_v else None
+        small = min(shares[0], shares[2]) if shares else None
+        cell_factor = math.sqrt((1 / 3) / small) if small and small < 1 / 3 else 1.0
+        cands = [x for x in [se_scaled] + sub_sd if x is not None]
+        se_used = max(cands) * cell_factor if cands else None
+        mdg0 = (Z_DECISION + Z_POWER) * se_used if se_used else None
+        out['placebo'][name] = {
+            'shifts': full['n'], 'se_train_pp': full['sd'],
+            'placebo_mean_pp': full['mean'], 'placebo_mean_over_se': full['mean'] / full['sd'] if full['sd'] else None,
+            'se_test_scaled_sqrt_pp': se_scaled,
+            'se_test_measured_pp': {'windows_days': w, 'window_starts': starts, 'sd_pp': sub_sd,
+                                    'spread_pp': (max(sub_sd) - min(sub_sd)) if len(sub_sd) > 1 else None,
+                                    'note': 'three test-length sub-windows of train, overlapping; spread shows how much SE at test size varies'},
+            'validation_cell_shares': shares, 'cell_factor': cell_factor,
+            'se_test_used_pp': se_used,
+            'min_detectable_gap_vs_zero_pp': mdg0,
+            'min_retainable_gap_pp': HURDLE_PP + mdg0 if mdg0 is not None else None,
+            'label': ('se_test_used = the largest of the sqrt-scaled and the three measured test-size SEs, times the cell '
+                      'factor from the validation shares. min_retainable_gap = HURDLE_PP + (z two-sided 98.3% + z 80% power) '
+                      'x se_test_used: the true gap at which the retain rule (lo > HURDLE_PP) has about 80% power. '
+                      'LOWER BOUND: the circular wrap (one artificial seam per shift) and test-day dependence beyond the '
+                      'sub-window measurement both make the null narrower; a placebo mean far from zero against '
+                      'se_train flags residual alignment at short shifts, which would make it wider.')}
     return out
 
 # ───────────────────────────── run index (inspection discipline) ─────────────────────────────
@@ -739,10 +790,19 @@ def selftest():
         sig = [e for e in ix['entries'] if e['phase'] == 'sigma'][0]
         pl = sig.get('placebo', {})
         check('sigma_d, the B5 formula and the per-input placebo MDG are recorded before train, at the two-sided level',
-              all(pl.get(k, {}).get('min_detectable_gap_pp') for k in INPUTS) and abs(sig['z_decision_two_sided'] - 2.394) < 0.01 and
+              all(pl.get(k, {}).get('min_retainable_gap_pp') for k in INPUTS) and abs(sig['z_decision_two_sided'] - 2.394) < 0.01 and
               [e['phase'] for e in ix['entries']].index('sigma') < [e['phase'] for e in ix['entries']].index('train'),
               f"sigma_d={sig['sigma_d_pp']:.3f}pp b5_mdg={sig['b5_formula']['min_detectable_gap_pp']:.3f}pp placebo_mdg=" +
-              json.dumps({k: round(pl[k]['min_detectable_gap_pp'], 3) for k in INPUTS}))
+              json.dumps({k: round(pl[k]['min_retainable_gap_pp'], 3) for k in INPUTS}))
+        check('the published gap includes the hurdle, and the test-size SE is measured on three sub-windows, not assumed',
+              all(abs(pl[k]['min_retainable_gap_pp'] - HURDLE_PP - pl[k]['min_detectable_gap_vs_zero_pp']) < 1e-9
+                  and len(pl[k]['se_test_measured_pp']['sd_pp']) == 3
+                  and pl[k]['se_test_used_pp'] >= max([pl[k]['se_test_scaled_sqrt_pp']] + pl[k]['se_test_measured_pp']['sd_pp']) - 1e-12
+                  and pl[k]['placebo_mean_pp'] is not None and pl[k]['validation_cell_shares'] for k in INPUTS),
+              json.dumps({k: {'scaled': round(pl[k]['se_test_scaled_sqrt_pp'], 3),
+                              'measured': [round(x, 3) for x in pl[k]['se_test_measured_pp']['sd_pp']],
+                              'shares': [round(x, 3) for x in pl[k]['validation_cell_shares']],
+                              'mean_over_se': round(pl[k]['placebo_mean_over_se'], 2)} for k in INPUTS}))
         # B5 (i): a missing observed-only leg refuses instead of deciding on the other leg
         class Half(Study):
             def look(self, name, b, h, split, leg, level, regime=None, exclude_sub=False, block=1, seed=SEED):
