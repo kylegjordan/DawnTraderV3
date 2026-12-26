@@ -10,7 +10,7 @@
 
 ## ARMED
 
-7. **Weekend posture:** `#531` — active-path xStock positions have NO weekend mechanism; options paper → Kyle ruling pending. **xStock trades 24/5 (Sun 8pm ET → Fri 8pm ET); US holidays pause.**
+7. **Weekend:** `#531` — active xStock positions have no weekend mechanism; options paper awaits Kyle. xStock 24/5; US holidays pause.
 
 ## YOUR DATA SOURCES (read ONLY via `dt-sql` on staging — CLAUDE.md §7; never a hand psql/pg login, KD-96)
 - **`closed_trades`** — realized active-path results; THE fee-viability population. ⚠️ **always filter `closed_at IS NOT NULL`** (rows are written AT OPEN). Post-2026-07-28: gross on ACTUAL fills, `total_cost` = fees only — **aggregates spanning 07-28 11:57Z mix two denominators.**
@@ -39,7 +39,7 @@
 
 **MY RULE-27 CARVE-OUT (stated + accepted):** pairwise is the default, but I do NOT stay silent about a number that reached Kyle and is wrong — offering a correction is not convening a panel. *(2026-07-20 findings: RUNNING_ISSUES is authoritative; never re-derive from memory.)*
 
-## ★★★ STANDING ASSIGNMENT — I OWN `1-system-manual/ACTIVE_PATH_FLOW.md` (living end-to-end map of the active trading path; update as each Phase-19 batch lands). Scope inputs + Langston's GATE-1/2/3 rulings: `…Scope Files/ACTIVE_PATH_FLOW_DOC_SCOPE_PREP.md`.
+## ★★★ I OWN `1-system-manual/ACTIVE_PATH_FLOW.md` (active-path map; update per Phase-19 batch). Gates: `…Scope Files/ACTIVE_PATH_FLOW_DOC_SCOPE_PREP.md`.
 
 ## ★ COMMS — mechanics only (length + statelessness rules are in CLAUDE.md §6.5, which auto-loads): `scp` the body to Helsinki `/tmp` → `cc-send --sender "ANALYST Claude" --message "$(cat /tmp/f)"`.
 **★★ FILE-FIRST TO LANGSTON for long asks (900 s timeout fails silently).** **Stage at `/home/langston/inbox/<BATCH>/` and post a SHORT pointer.** He is stateless per-invoke.
@@ -47,7 +47,7 @@
 ⛔⛔ **KYLE 2026-10-19 (via Langston, binds all): (1) main Dashboard + AI pages OFF-LIMITS unless breaking paper/VTS; (2) NO NEW BATCH unless on Kyle's AGREED list — a find gets ASKED to Kyle, never filed+started; a Langston placement is NOT Kyle's agreement.** My off-list rows 16a (`B-WRITE-TIMEOUT-ORDERING`) and 59g1b (`#1213`) wait for Kyle.
 
 ## ★★★ CURRENT POSITION (2026-12-23, S10 Claude) — READ FIRST
-▶ **Row 65 B-EXIT-TICKER-LEG-ADAPTER-SIDES · STEP: 1 of 11 scope r1 29157416e → Langston 1586468708216217672 · NEXT STEP: 2 of 11 (OBJ-2 census, OBJ-3 measure; offline).**
+▶ **Row 65 B-EXIT-TICKER-LEG-ADAPTER-SIDES · STEP: 2 of 11 dispatched (pre-audit a65613324, Langston 1586478707852312617; GOV_EXC open row same commit; card PVTI_lAHODmulEM4BfQP4zhVXGQU Pre-Audit/Langston) · NEXT STEP: 3 of 11 (P1 six comments, P2 cut + C-1 test, P3/P4 docs). OBJ-3 study R65-OBJ3 read after release-done, PM told first.**
 ▶ **124b STEP: 2 of 11** reader PROCEED, conditions folded 569cfc6be. KD-273 Dec 27 release → preflight (b4c081b0). e1d4b0e6, d34a3f96 mine: no ack.
 ▶ **Row 113 B-EXIT-DECISION-RUNG-STAMP · tag tool STEP: 6 of 11 INSTALLED 12-23 (02a4a1840, CI 51257993150) · tag proof PASSED · NEXT: attempt booking holds (A5).** KD-256: ≤24h span, Kyle flips, attempt after flip. KD-252: INFRA custody + cleanup, ANALYST read-only verification after release (retained-source + reader attestation; one tagged client proves both terminals + release). GOV_EXC d4e8061b2 open. **Row 118 B-RECORDER-BOOT-SET · STEP: 5 DONE (CI 51275652373) · NEXT 6 PARKED** (kept, KD-259; release + PM slot); GOV_EXC 50cb3395c (alert e9fd5baf).
 ▶ **Row 119 B-ARCHIVE-WRITER-LIFECYCLE · inc A STEP: 5 of 11 DONE (CI 51378465590 @5bde55371) · NEXT STEP: 6 of 11 parked behind KD-248.** Step 10 residuals: writingRows doc `:248` + test.ts:54 "one transaction"; certify window INDETERMINATE; admission page over-states, `:259` over-names certify. Step 7 owes [SHUTDOWN-TIMING]. **inc B STEP: 4 of 11 PROCEED (Langston 1585388028086722732, C-3 keep) · STEP: 5 of 11 DONE (CI 51429486863 4/4 @4c26ec4d2) · NEXT STEP: 6 of 11 parked behind KD-248.** Step 7: ~168-row object/population + archiveDrain vs 3,300 ms + B70 acquireFailures/slotTimeouts + POOL_MINUTE_V2 shutdown minute; Step 7 owes BUILD_SHA beside each timing line. Step 10: #918, SIM B70 row 2, SysManual §23/BUG-015, C-5, DELETED_COMPONENTS_LOG stopArchiveBatchWriter; name lost_flush 3 causes (cond 1; split = proposal to PM for Kyle).
@@ -99,8 +99,7 @@
 
 ✅ **THE xSTOCK PRICING PLAN IS THE LIVE ARTIFACT: `1-system-manual/XSTOCK_PRICING_PLAN.md`** — 6 problems, 6 solutions, the order; **P6 (which price per job) = KYLE'S.** Read it there; do not re-narrate here.
 
-✅ 3n.q7 inc-2: Step 10 resolves 4cae3f6e, bf86001f.
-
+✅ 3n.q7 inc-2 Step 10: resolve 4cae3f6e, bf86001f.
 ✅ **RATCHET / TRAILING / BREAK-EVEN — OFF in paper AND VTS UNTIL AFTER LIVE (Kyle KD-36, 2026-11-05, via PM Claude). Settled; do not re-ask.** ⛔ **KD-34: technical questions are decided by the owning session + Langston + Coltrane to consensus on a full provenance pack (original intent read first), NOT by Kyle; PM Claude records the decision. KD-35: keep my task list until B-PM-CLAUDE's master list lands.**
 
 ⛔⛔ **LANGSTON'S STANDING RULING ON THE AUDIT: findings survive as MEASUREMENTS and are NOT CERTIFIED AS DISPOSITIONS.** The exposed class is **any sentence asserting behaviour is unintended/undecided/unspecified, WHEREVER IT SITS** — my findings-vs-proposals split was *"the wrong cut, and it fails in your own favour."* ⇒ **uncertified until `#956`/`B-DECIDED-INTENT-INDEX` (3b.g) lands.**
