@@ -46,7 +46,8 @@ The PreCompact trigger raises nothing: it is a freshness top-up, and the nightly
 
 THE CODEX CAPTURE KEYS (B-CONVERSATION-INDEX Step 6, plan r3-r15). The run captures the Codex crew's conversations and
 hands back its record as the third value; it never changes the run's code (r10), with one exception that is not a
-capture problem: a run that finds, after capture, that it no longer holds its own run lock exits 8 (Step 4 Part 1 (a)). This trigger alone turns that record
+capture problem: a run that finds, after capture, that it no longer holds its own run lock exits 8 (Step 4 Part 1
+(a)). This trigger alone turns that record
 into alerts, on a successful night only (a night that never reached capture touches no capture key):
   * three ITEM keys, each an active warning naming what was not captured - `transcript-archive-codex-refused` (a stored
     copy is not a prefix of its session), `-unmapped` (a role outside the five), `-headerless` (no session header).
@@ -54,7 +55,8 @@ into alerts, on a successful night only (a night that never reached capture touc
     could have named one (r4: files > 0 and the key's own population > 0) AND every item named while its row has been
     open was re-read clean tonight (r5 C-9: refused over the ids capture `checked` (an existing copy verified) or
     `recaptured` (written from empty: the re-take after a refused copy is moved aside, Step 4 Part 1 F-2), which
-    together must be non-empty; the per-file keys over the paths it `read`). Anything else leaves the key untouched: a smaller read never clears it.
+    together must be non-empty; the per-file keys over the paths it `read`). Anything else leaves the key untouched:
+    a smaller read never clears it.
   * the OPEN SET, `<root>/.capture-open.json` (r6 BLOCKER-3), the items each key has named since its row opened. Only
     this leg writes it (tmp + replace), BEFORE the add (a crash after the add over-holds, never under-holds), and a key's
     list is cleared only after its resolve succeeds. It is seeded once at the arming install and NEVER recreated here.
@@ -83,7 +85,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import dt_archive_run as ar  # noqa: E402
-from dt_runlock import drop_lock, take_lock, utc  # noqa: E402,F401 - the lock and the one stamp format (C-38)
+from dt_runlock import LOCK_NAME, drop_lock, take_lock, utc  # noqa: E402,F401 - the lock, its name, the stamp (C-38)
 
 DEADMAN_PREFIX = "transcript-archive-deadman-"
 FAIL_KEY = "transcript-archive-nightly-failed"
@@ -256,6 +258,16 @@ def _item_alert(name, key, items, stamp):
     return key, CAPTURE_TITLES[name], head + ", ".join(items)[:max(0, 1500 - len(head) - len(tail))] + tail
 
 
+def _id_list(v):
+    """A capture id/path list as the producer writes it: a list of strings (Part 3)."""
+    return isinstance(v, list) and all(isinstance(i, str) for i in v)
+
+
+def _count(v):
+    """A capture count as the producer writes it: a non-negative int, never a bool (Part 3)."""
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+
+
 def capture_plan(cap, root, stamp):
     """Decide the capture leg BEFORE any queue call, writing the open set first. Returns {adds: [(key, title, body)],
     resolves: [key], open: the written open set or None, problems: [line]}. `cap is None` (the run never reached
@@ -277,7 +289,12 @@ def capture_plan(cap, root, stamp):
     if st == "failed":
         return degraded("codex capture failed: %s" % cap.get("detail", ""))
     items = cap.get("items") if st == "ok" else None
-    if not (isinstance(items, dict) and all(isinstance(items.get(n), list) for n, _ in CAPTURE_KEYS)):
+    # Part 3 (Langston, test leg 2): the clean-set and population inputs cross the conversation-index ->
+    # transcript-archive boundary too, so they are type-checked with the items, never read bare: a renamed or retyped
+    # field (a string `recaptured` would set-ify into characters) is a LOUD unreadable record, never a quiet resolve
+    if not (isinstance(items, dict) and all(isinstance(items.get(n), list) for n, _ in CAPTURE_KEYS)
+            and all(_id_list(cap.get(f)) for f in ("checked", "recaptured", "read"))
+            and all(_count(cap.get(f)) for f in ("files", "units"))):
         return degraded("codex capture record unreadable (status %r)" % (st,))
     keys, why = read_open(root)
     if keys is None:
@@ -290,12 +307,12 @@ def capture_plan(cap, root, stamp):
             return degraded("capture open set not written: %s: %s: no capture alert added or resolved"
                             % (type(e).__name__, str(e)[:200]))
     plan["open"] = new
-    files, units = cap.get("files", 0), cap.get("units", 0)
+    files, units = cap["files"], cap["units"]
     pop = {"refused": units, "unmapped": units + len(items["unmapped"]),
            "headerless": units + len(items["unmapped"]) + len(items["headerless"])}
-    clean = {"refused": set(cap.get("checked") or []) | set(cap.get("recaptured") or []),   # Part 1 F-2
-             "unmapped": set(cap.get("read") or []),
-             "headerless": set(cap.get("read") or [])}
+    clean = {"refused": set(cap["checked"]) | set(cap["recaptured"]),   # Part 1 F-2
+             "unmapped": set(cap["read"]),
+             "headerless": set(cap["read"])}
     for n, k in CAPTURE_KEYS:
         if items[n]:
             plan["adds"].append(_item_alert(n, k, items[n], stamp))
@@ -441,7 +458,7 @@ def nightly(projects, root, shared, remote=remote_alerts, runner=run_once, wait_
         else:
             cap = None
             code, line = 9, ("ARCHIVE RUN FAILED — another run has held %s for over %d min; read its pid and stamp, "
-                             "confirm no run is alive, then delete it" % (os.path.join(root, ".run.lock"), wait_s // 60))
+                             "confirm no run is alive, then delete it" % (os.path.join(root, LOCK_NAME), wait_s // 60))
         n = log_line(root, "nightly", code, line)
         why = alert_leg(code, line, clock(), n, root, remote, cap)
         if why:

@@ -18,7 +18,13 @@ hook, the restart handoff). It owns the key handoff P3(c) promised and the stale
    Trader folder holding conversations that is neither archived nor EXCLUDED (dt_archive.dt_folder_class) ·
    8 anything unexpected (an unreadable lock folder, a missing shared folder, run() called without the run lock, the
    run lock lost mid-run: deleted, emptied or re-taken by another run, Step 4 Part 1 (a)) -
-   still printed as ARCHIVE RUN FAILED · 11 (main only) the run lock `.run.lock` is held by another process (plan C-3):
+   still printed as ARCHIVE RUN FAILED. OPERATOR, for `run lock lost mid-run`: this run's raw appends and Codex capture
+   already landed and the index was NOT rebuilt; another run may have written the same archive at the same time. Do
+   not delete `.state`, the archive or any lock. Read RUNS.log for the run that overlapped, confirm no run is alive,
+   run `dt_offset_census.py --root <root>` (read-only; a non-boundary offset is positive proof of damage, a clean one
+   proves nothing - #453) and take the result to review before the next run; no repair tool exists, because it has not
+   happened - build it under review the first time it does · 11 (main only) the run lock `.run.lock` is held by
+   another process (plan C-3):
    `ARCHIVE RUN FAILED — REFUSED: run lock held at <path> (<its first line>)`, in every mode, --dry-run included.
    The last line printed is always one of: `ARCHIVE RUN OK`, `ARCHIVE RUN FAILED — <why>`.
 5. OPERATOR NOTE (Langston P5 r2 obs 2): if the projects folder MOVES or is re-junctioned, every raw file's identity
@@ -190,15 +196,20 @@ def capture_clause(cap):
     if st != "ok":
         return "; codex capture: unknown status %r" % (st,)
     head = "0 files read" if cap["files"] == 0 else "%d units seen in %d files" % (cap["units"], cap["files"])
+    # .get on every count (Langston piece B): a version-skewed older ci_codex_capture.py in the other C-11 dir that
+    # lacks a key prints 0 for it rather than KeyError-ing an otherwise OK night out of its clause
     return "; codex capture: %s, refused %d, headerless %d, unmapped %d, repaired %d, restamped %d" % (
-        head, len(cap["refused"]), len(cap["headerless"]), len(cap["unmapped"]), len(cap["repaired"]), cap["restamped"])
+        head, len(cap.get("refused", ())), len(cap.get("headerless", ())), len(cap.get("unmapped", ())),
+        len(cap.get("repaired", ())), cap.get("restamped", 0))
 
 
 def run(projects, root, shared, dry=False, now=None, machines=None, runner=run_machine, codex_root=None):
     """Returns (exit_code, last_line, capture). `capture` is the codex_capture record, or None on every non-zero code;
     capture never changes the code. One check after capture does (Step 4 Part 1 ruling (a)): if this process no longer
     holds the run lock (deleted, emptied, or re-taken by another run since run() passed the door), the run's mutual
-    exclusion broke mid-run, so it exits 8 without rebuilding the index, the capture clause still on its line. Never raises for an expected
+    exclusion broke mid-run, so it exits 8 without rebuilding the index, the capture clause still on its line. A
+    damage-limiter, not exclusion restored: capture's writes have already landed (Langston piece A). Never raises for
+    an expected
     failure. `codex_root` defaults to ~/.codex/sessions (C-42). The caller MUST hold the run lock
     (C-40(a), ruling 1585625920075726902): every production path does (the trigger, and main), and a caller that does
     not is a bug, so it raises and main reports it as exit 8 rather than letting an unlocked run write."""

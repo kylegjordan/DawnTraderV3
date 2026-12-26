@@ -300,6 +300,20 @@ mine = open(lockp, "rb").read()
 f = mine.split()
 ok("...its line is pid, stamp and a token", len(f) == 3 and f[0] == str(os.getpid()).encode() and len(f[2]) == 16, mine)
 ok("...and the same root spelled with a trailing separator is the same lock", rl.holds_run_lock(root + os.sep) is True)
+# Langston piece A condition 1: one key per REAL folder, so a junction or symlink to the root is the same lock
+link = root.rstrip(os.sep) + "-link"
+if sys.platform == "win32":
+    import subprocess as _sp
+    made = _sp.run(["cmd", "/c", "mklink", "/J", link, root], capture_output=True).returncode == 0
+else:
+    os.symlink(root, link)
+    made = True
+ok("...(a link to the root could be made: %s)" % link, made and os.path.isdir(link))
+ok("...and the root reached through a junction or symlink is the same lock (realpath)", rl.holds_run_lock(link) is True)
+if sys.platform == "win32":
+    os.rmdir(link)                  # removes the junction only, never its target
+else:
+    os.remove(link)
 # every arm below runs while this process HOLDS the lock in memory, so each is a real discriminator
 open(lockp, "w").write("")
 ok("C-8: an emptied lock is not held", rl.holds_run_lock(root) is False)
@@ -384,6 +398,12 @@ if os.path.exists(lockp):
 ok("Part 1 (c): restamped is on the OK line, five counts",
    ar.capture_clause({"status": "ok", "files": 1, "units": 1, "refused": [], "headerless": [], "unmapped": [],
                       "repaired": [], "restamped": 2}).endswith(", repaired 0, restamped 2"))
+try:                                   # Langston piece B: an older capture record that lacks a key
+    skew = ar.capture_clause({"status": "ok", "files": 1, "units": 1, "refused": [], "headerless": [], "unmapped": []})
+except Exception as e:  # noqa: BLE001 - the failure this guards IS a raise; name it rather than crash the suite
+    skew = "%s: %s" % (type(e).__name__, e)
+ok("Part 3: a version-skewed record missing repaired/restamped prints them as 0, never a KeyError",
+   skew.endswith(", repaired 0, restamped 0"), skew)
 shutil.rmtree(base)
 
 # C-38 condition (b): dt_runlock is a LEAF. Its own import set, read from its AST, holds no first-party module (any
@@ -408,6 +428,41 @@ ok("C-38(b) positive control: the reader sees dt_archive_run's first-party impor
    {"dt_archive", "dt_index", "dt_runlock"} <= (_imports(os.path.join(HERE, "dt_archive_run.py")) & _first))
 ok("C-38(b): dt_runlock imports no first-party module", not (_imports(os.path.join(HERE, "dt_runlock.py")) & _first),
    _imports(os.path.join(HERE, "dt_runlock.py")) & _first)
+
+# Langston piece A condition 1: "held" is keyed per process by the IMPORTED MODULE and by the ROOT'S SPELLING, so two
+# invariants are pinned here. (1) ONE MODULE: every production file reaches the lock only by importing the name
+# dt_runlock - no second module defines a lock function, spells the lock's file name, or imports another *runlock* name
+# (a second module object would hold a second, empty _HELD). (2) ONE SPELLING: _key folds every spelling of a folder to
+# one key through realpath, never abspath alone (the junction test in section 5 is the behaviour; this is the source).
+_LOCKFN = {"take_lock", "drop_lock", "holds_run_lock"}
+_prod = sorted(os.path.join(d, f) for d in (HERE, os.path.join(os.path.dirname(HERE), "conversation-index"))
+               if os.path.isdir(d) for f in os.listdir(d)
+               if f.endswith(".py") and not f.startswith(("test_", "mutate_")) and f != "dt_runlock.py")
+_bad, _users = [], []
+for _p in _prod:
+    _t = _ast.parse(open(_p, encoding="utf-8").read())
+    _f = os.path.basename(_p)
+    for _n in _ast.walk(_t):
+        if isinstance(_n, _ast.FunctionDef) and _n.name in _LOCKFN:
+            _bad.append("%s defines %s" % (_f, _n.name))
+        if isinstance(_n, _ast.Constant) and _n.value == ".run.lock":
+            _bad.append("%s spells the lock file name" % _f)
+    _mods = _imports(_p)
+    _bad += ["%s imports %s" % (_f, m) for m in sorted(_mods) if "runlock" in m and m != "dt_runlock"]
+    if "dt_runlock" in _mods:
+        _users.append(_f)
+ok("piece A cond 1 positive control: the reader finds the four known importers of dt_runlock",
+   {"dt_archive_run.py", "dt_archive_trigger.py", "install_bin.py", "ci_codex_capture.py"} <= set(_users), _users)
+ok("piece A cond 1 positive control: the reader finds the lock file name inside dt_runlock itself",
+   any(isinstance(n, _ast.Constant) and n.value == ".run.lock"
+       for n in _ast.walk(_ast.parse(open(os.path.join(HERE, "dt_runlock.py"), encoding="utf-8").read()))))
+ok("piece A cond 1 (1): one lock module - nothing else defines a lock function, spells .run.lock or imports another "
+   "runlock name", not _bad, _bad)
+_kd = [n for n in _ast.walk(_ast.parse(open(os.path.join(HERE, "dt_runlock.py"), encoding="utf-8").read()))
+       if isinstance(n, _ast.FunctionDef) and n.name == "_key"]
+_ks = _ast.unparse(_kd[0]) if len(_kd) == 1 else ""
+ok("piece A cond 1 (2): one root spelling - _key keys on os.path.realpath, never abspath alone",
+   "os.path.realpath(" in _ks and "os.path.abspath(" not in _ks, _ks)
 
 print("6. the Codex capture inside the run (plan r10 BLOCKER-12, r11 BLOCKER-13, r12, r13 C-30/C-32/C-35, r15 C-40(b))")
 CLAUSE = "; codex capture: "

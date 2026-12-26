@@ -153,9 +153,19 @@ MUTANTS = [
      '            rec["checked" if have else "recaptured"].append(sid)', '            (rec["checked"] if have else []).append(sid)',
      "15 F-2: a refused copy moved aside"),
     ("M49 note (i) an unrecorded difference called a render change", CI, "ci_codex_capture.py",
-     '        return ("readable unrecorded" if stored == text.encode("utf-8") else "readable unrecorded and different"), text, False',
-     '        return ("readable unrecorded" if stored == text.encode("utf-8") else "render changed"), text, False',
+     '        return ("readable unrecorded" if same else "readable unrecorded and different"), text, False',
+     '        return ("readable unrecorded" if same else "render changed"), text, False',
      "15 note (i)"),
+    # Part 3 folds of Langston's own Step-4 mutants (piece B test leg, 1586496155381010514): X4 and X1 SURVIVED at
+    # 0a3387781 because the test matched by substring; these bind the exact reason and the error type
+    ("M50 X4 an intact unrecorded copy also called different", CI, "ci_codex_capture.py",
+     '        return ("readable unrecorded" if same else "readable unrecorded and different"), text, False',
+     '        return ("readable unrecorded and different" if same else "readable unrecorded and different"), text, False',
+     "11 readable unrecorded"),
+    ("M51 X1 the error type dropped from the unreadable reason", CI, "ci_codex_capture.py",
+     '            return "readable unreadable (%s)" % type(e).__name__, text, False',
+     '            return "readable unreadable", text, False',
+     "15 F-1: an unopenable copy"),
 ]
 
 

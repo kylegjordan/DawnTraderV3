@@ -10,7 +10,9 @@ HELD IS EXACT (Step 4 Part 1 ruling (b), 1586463677035319498): `take_lock` remem
 by the root, and `holds_run_lock` is True only when the file holds those bytes now. So a stale lock naming a reused pid
 is not held, and a lock that was deleted and re-taken by another run mid-run is not held either. The token is random
 and in-process only: it needs no /proc, so the module stays cross-platform. Every importer reaches one module object
-(they all import it by the name `dt_runlock`; a Part 3 fence pins that), so the memory is shared across both doors.
+(they all import it by the name `dt_runlock`), so the memory is shared across both doors, and the root is keyed by
+its realpath so every spelling of one folder is one entry. test_dt_archive_run's one-module, one-spelling fence pins
+both (Langston piece A condition 1).
 `drop_lock` removes only a lock this process holds, so a run that lost its lock never deletes the next run's.
 
 `utc()` is the ONE copy of the stamp format: the lock's second field, RUNS.log and `last_success` all read it.
@@ -24,7 +26,9 @@ _HELD = {}   # normalised root -> the exact bytes take_lock wrote there
 
 
 def _key(root):
-    return os.path.normcase(os.path.abspath(root))
+    """One key per real folder (Langston piece A condition 1): realpath, so a junction, symlink or re-junctioned
+    spelling of the same root finds the same entry; normcase for Windows."""
+    return os.path.normcase(os.path.realpath(root))
 
 
 def utc(t=None):

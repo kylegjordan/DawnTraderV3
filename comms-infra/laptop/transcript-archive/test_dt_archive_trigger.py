@@ -592,6 +592,32 @@ for st_name, detail, want in (("absent", "ci_codex_capture.py is in none of x", 
     ok("%s: the nightly-alert line is in RUNS.log" % st_name, "ALERT LEG FAILED" in runs(root)[-1] and want in runs(root)[-1], runs(root)[-1:])
     shutil.rmtree(base)
 
+# Part 3 (Langston, test leg 2): the clean-set and count fields are type-checked like the items. Each bad shape below
+# would otherwise resolve the open refused key (the string "s9" set-ifies to {"s", "9"}; a dropped list reads as empty)
+for label, bad in (("recaptured as a string", {"recaptured": "s9"}), ("checked missing", {"checked": None}),
+                   ("read holding a non-string", {"read": [1]}), ("files as a bool", {"files": True}),
+                   ("units negative", {"units": -1})):
+    base, root, st = cap_root()
+    night(st, root, NOW, runner=caprun(rec(refused=("s9",))))
+    good = rec(checked=("s9",))
+    for f, v in bad.items():
+        if v is None:
+            del good[f]
+        else:
+            good[f] = v
+    c = len(st.calls)
+    r = night(st, root, NOW + DAY, runner=caprun(good))
+    ok("Part 3 %s: a LOUD unreadable record (state key added), the refused key NOT resolved" % label,
+       r[0] == 10 and "codex capture record unreadable" in (r[2] or "") and touched(st, c, tr.STATE_KEY) == ["add"]
+       and len(open_rows(st, RK)) == 1 and all(touched(st, c, k) == [] for k in ITEM_KEYS), (r, st.calls[c:]))
+    shutil.rmtree(base)
+base, root, st = cap_root()
+night(st, root, NOW, runner=caprun(rec(refused=("s9",))))
+night(st, root, NOW + DAY, runner=caprun(rec(checked=("s9",))))
+ok("Part 3 positive control: the same night with every field well-formed resolves the refused key",
+   open_rows(st, RK) == [], st.rows)
+shutil.rmtree(base)
+
 base, root, st = cap_root()
 c = len(st.calls)
 night(st, root, NOW)

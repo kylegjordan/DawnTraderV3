@@ -230,11 +230,15 @@ def _readable_state(archive_root, rdir, sid, unit, redact, digest=None):
     """For a unit whose raw copy and manifest already match: (reason, fresh render, restamp).
     (None, None, False) = current, nothing rendered or written; (None, text, True) = re-rendered under a different
     redactor digest and byte-identical, so only the digest is re-recorded (C-42: the stored digest changes only on a
-    re-render). Reasons: `readable missing` (no .md), `readable unreadable` (the .md cannot be opened: a folder, no
-    permission; the rewrite is the repair, and a rewrite that also fails raises, which is the run's `failed`),
-    `readable damaged` (the .md's BYTES differ from the sha its manifest recorded; read as bytes, Part 1 F-1, so damage
-    that is not valid UTF-8, such as a cut inside a multi-byte character, is damage and not a crash), `render changed` (today's render differs from that sha), `readable unrecorded` (a manifest written
-    before readable_sha256 existed: recorded once, never reported as damage).
+    re-render). Reasons: `readable missing` (no .md), `readable unreadable (<OSError type>)` (the .md cannot be opened:
+    a folder, no permission - the type says which; the rewrite is the repair), `readable damaged` (the .md's BYTES
+    differ from the sha its manifest recorded; read as bytes, Part 1 F-1, so damage that is not valid UTF-8, such as a
+    cut inside a multi-byte character, is damage and not a crash), `render changed` (today's render differs from that
+    sha), `readable unrecorded` / `readable unrecorded and different` (a manifest written before readable_sha256
+    existed: recorded once, never reported as damage; the second says only that the copy differs from tonight's render).
+    LIMIT, FAIL-STOP (Langston Part 1 piece B): a rewrite that also fails raises out of capture(), so the run reports
+    capture `failed` and the night's REMAINING units are abandoned - the glob is sorted, so one bad .md path stops the
+    appends for every session after it until a human clears it. Loud and alerted, never silently partial.
     C-4 FALLBACK: missing and damaged are found at sha cost on every run; the render runs only when the manifest's
     digest is not tonight's (or there is no digest to compare, `digest` None, which keeps r2's every-night render)."""
     try:
@@ -255,7 +259,8 @@ def _readable_state(archive_root, rdir, sid, unit, redact, digest=None):
     if recorded is None:
         text = readable(unit, redact)
         # no recorded sha, so a mismatch may be damage or a new render: say only what is known (Part 1 note (i))
-        return ("readable unrecorded" if stored == text.encode("utf-8") else "readable unrecorded and different"), text, False
+        same = stored == text.encode("utf-8")
+        return ("readable unrecorded" if same else "readable unrecorded and different"), text, False
     if _sha(stored) != recorded:
         text = readable(unit, redact)
         return "readable damaged", text, False

@@ -11,8 +11,10 @@ SRC = open(os.path.join(HERE, "dt_archive_run.py"), encoding="utf-8").read()
 CI = os.path.join(HERE, os.pardir, "conversation-index")
 # C-25: (directory, name) pairs. The capture members are the AST closure of ci_codex_capture + ci_build (plan r7
 # C-15(a)); copied FLAT beside the run, which is the installed layout (C-11), so every pass exercises it.
+# dt_archive_trigger.py and install_bin.py are copied only to be READ: the suite's one-lock-module fence (Langston piece
+# A condition 1) parses every production file beside it and needs the known importers present (its positive control)
 COPIED = tuple((HERE, f) for f in ("test_dt_archive_run.py", "dt_archive.py", "dt_index.py", "dt_transcript.py",
-                                   "dt_secret_hashes.py")) + \
+                                   "dt_secret_hashes.py", "dt_archive_trigger.py", "install_bin.py")) + \
     tuple((CI, f) for f in ("ci_build.py", "ci_class6.py", "ci_codex.py", "ci_codex_capture.py", "ci_index.py",
                             "ci_redact.py", "ci_remote.py", "ci_text.py"))
 RUNLOCK = open(os.path.join(HERE, "dt_runlock.py"), encoding="utf-8").read()
@@ -86,13 +88,17 @@ MUTATIONS = [
         "dry=dry, red=red)", "dry=dry, red=dt.Redactor())")),
     ("BLOCKER-13: the clause left off the OK line", replace(' + body + capture_clause(cap), cap', ' + body, cap')),
     ("C-29: a failed run still carries a clause", replace('    if cap is None:\n        return ""', '    if cap is None:\n        return "; codex capture: not installed"')),
-    ("BLOCKER-14: refused not counted on the line", replace("        head, len(cap[\"refused\"]),", "        head, 0,")),
-    ("r11: repaired not counted on the line", replace('len(cap["unmapped"]), len(cap["repaired"]), cap["restamped"])',
-                                                       'len(cap["unmapped"]), 0, cap["restamped"])')),
-    ("C-35: unmapped not counted on the line", replace('len(cap["unmapped"]), len(cap["repaired"]), cap["restamped"])',
-                                                        '0, len(cap["repaired"]), cap["restamped"])')),
+    ("BLOCKER-14: refused not counted on the line", replace('        head, len(cap.get("refused", ())),', "        head, 0,")),
+    ("r11: repaired not counted on the line", replace('        len(cap.get("repaired", ())), cap.get("restamped", 0))',
+                                                       '        0, cap.get("restamped", 0))')),
+    ("C-35: unmapped not counted on the line", replace('len(cap.get("unmapped", ())),\n', '0,\n')),
     # Step 4 Part 1 (ruling 1586463677035319498)
-    ("Part 1 (c): restamped not counted on the line", replace('len(cap["repaired"]), cap["restamped"])', 'len(cap["repaired"]), 0)')),
+    ("Part 1 (c): restamped not counted on the line", replace('len(cap.get("repaired", ())), cap.get("restamped", 0))',
+                                                               'len(cap.get("repaired", ())), 0)')),
+    ("Part 3: a version-skewed record without restamped raises", replace('cap.get("restamped", 0))', 'cap["restamped"])')),
+    ("piece A cond 1: the run spells the lock file name itself", replace(
+        'raise RuntimeError("run() called without this process holding %s" % os.path.join(root, rl.LOCK_NAME))',
+        'raise RuntimeError("run() called without this process holding %s" % os.path.join(root, ".run.lock"))')),
     ("Part 1 (a): a lock lost mid-run goes unnoticed", replace(
         "        if not rl.holds_run_lock(root):    # Part 1 ruling (a)", "        if False:    # Part 1 ruling (a)")),
     ("absent: the clause does not say not installed", replace('        return "; codex capture: not installed"', '        return ""')),
@@ -116,7 +122,9 @@ RUNLOCK_MUTATIONS = [
     ("ruling (b): drop_lock removes a lock it does not hold", replace("    if not held:\n        return\n",
                                                                       "    if False:\n        return\n")),
     ("ruling (b): drop_lock forgets nothing", replace("    _HELD.pop(_key(root), None)\n", "")),
-    ("ruling (b): the root not normalised", replace("    return os.path.normcase(os.path.abspath(root))", "    return root")),
+    ("ruling (b): the root not normalised", replace("    return os.path.normcase(os.path.realpath(root))", "    return root")),
+    ("piece A cond 1: a linked root keyed apart (abspath, not realpath)", replace(
+        "    return os.path.normcase(os.path.realpath(root))", "    return os.path.normcase(os.path.abspath(root))")),
     ("ruling (b): the token left off the line", replace(
         '    body = ("%d %s %s\\n" % (os.getpid(), utc(), os.urandom(8).hex())).encode("ascii")',
         '    body = ("%d %s\\n" % (os.getpid(), utc())).encode("ascii")')),

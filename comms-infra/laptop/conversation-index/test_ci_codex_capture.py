@@ -427,7 +427,8 @@ def main():
 
         def reason(label):
             rr = capture_(s11, a11, red())
-            ok = len(rr["repaired"]) == 1 and label in rr["repaired"][0] and rr["unchanged"] == 0
+            # EXACT reason, never a substring: "readable unrecorded" is a prefix of "... and different" (Langston X4)
+            ok = rr["repaired"] == ["PM/sess-pm-11: %s; rewritten" % label] and rr["unchanged"] == 0
             check(ok and open(md11, encoding="utf-8", newline="").read() == good,
                   "11 %s: not repaired under that reason %r" % (label, rr))
             again = capture_(s11, a11, red())
@@ -618,6 +619,11 @@ def main():
               "15 F-1: a copy damaged into invalid UTF-8 was not repaired as damaged: %r %r" % (why, r15))
         os.remove(md15)
         os.mkdir(md15)                       # a copy that exists but cannot be opened
+        try:                                 # the platform's own error for opening a folder (EISDIR / EACCES)
+            open(md15, "rb")
+            want15 = None
+        except OSError as e:
+            want15 = type(e).__name__
         try:
             r15, why = capture_(s15, a15, red(), dry=True), None
         except Exception as e:   # noqa: BLE001
@@ -625,8 +631,10 @@ def main():
         os.rmdir(md15)
         with open(md15, "wb") as fh:
             fh.write(good15)
-        check(r15 is not None and len(r15["repaired"]) == 1 and "readable unreadable" in r15["repaired"][0],
-              "15 F-1: an unopenable copy was not named as unreadable: %r %r" % (why, r15))
+        check(r15 is not None and want15 is not None and len(r15["repaired"]) == 1
+              and r15["repaired"][0].endswith(": readable unreadable (%s); rewritten" % want15),
+              "15 F-1: an unopenable copy was not named as unreadable with its error type (%s): %r %r"
+              % (want15, why, r15))
         m15 = json.load(open(man15, encoding="utf-8"))
         del m15["readable_sha256"]
         json.dump(m15, open(man15, "w", encoding="utf-8"))

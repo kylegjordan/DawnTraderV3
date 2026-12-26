@@ -32,6 +32,8 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from dt_runlock import LOCK_NAME  # noqa: E402 - the ONE copy of the lock's name (Part 1 note (ii))
 REPO_TA = "comms-infra/laptop/transcript-archive"
 REPO_CI = "comms-infra/laptop/conversation-index"
 TA_MODULES = ("dt_archive.py", "dt_archive_run.py", "dt_archive_trigger.py", "dt_index.py", "dt_runlock.py",
@@ -45,7 +47,6 @@ RECORD = "INSTALLED_FROM.txt"
 HOME = os.path.expanduser("~")
 DEST = os.path.join(HOME, ".claude", "transcript-archive-bin")
 ROOT = os.path.join(HOME, ".claude", "transcript-archive")
-LOCK_NAME = ".run.lock"
 
 
 class InstallRefused(Exception):

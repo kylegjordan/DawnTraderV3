@@ -127,7 +127,18 @@ MUTATIONS = [
         "        if len(f) >= 3 and f[1] == \"nightly\" and lines[i + 1:i + 2] and lines[i + 1].split(\"\\t\")[1:2] == [\"nightly-alert\"]:\n"
         "            continue\n")),
     # Step 4 Part 1 F-2 (ruling 1586463677035319498): a re-take from empty must clear the refused key too
-    ("F-2: recaptured left out of the refused clean set", replace(' | set(cap.get("recaptured") or [])', '')),
+    ("F-2: recaptured left out of the refused clean set", replace(' | set(cap["recaptured"])', '')),
+    # Part 3 (Langston, test leg 2): the clean-set and count fields are type-checked with the items
+    ("Part 3: the id lists not type-checked", replace(
+        '            and all(_id_list(cap.get(f)) for f in ("checked", "recaptured", "read"))\n', '')),
+    ("Part 3: the id lists checked as lists only, strings inside not checked", replace(
+        '    return isinstance(v, list) and all(isinstance(i, str) for i in v)', '    return isinstance(v, list)')),
+    ("Part 3: the counts not type-checked", replace(
+        '            and all(_count(cap.get(f)) for f in ("files", "units"))):', '            ):')),
+    ("Part 3: a bool accepted as a count", replace(
+        '    return isinstance(v, int) and not isinstance(v, bool) and v >= 0', '    return isinstance(v, int) and v >= 0')),
+    ("Part 3: a negative count accepted", replace(
+        '    return isinstance(v, int) and not isinstance(v, bool) and v >= 0', '    return isinstance(v, int) and not isinstance(v, bool)')),
 ]
 
 
