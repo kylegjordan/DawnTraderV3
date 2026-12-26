@@ -99,3 +99,11 @@ REVIEWER r1 (claim-only, three claims: value equality, no await before the mark,
 - `DEPLOY_WINDOWS.jsonl` open row (P7) — after PM's release-done post; gates Step 6.
 - O-1..O-5 staging reads — after release-done, with PM clearance.
 - SIM `:1928`, SIM `:4125-4126`, System Manual `:13957-13967` (A9) — Step 10.
+
+## LANGSTON STEP 4 — PROCEED (`1586407970005061662`), folded in the follow-up commit
+- **C-1 (required before Step 6), DONE:** the `[MISATTRIBUTED]` warn is capped at `MISATTRIBUTED_WARN_LINES_PER_CYCLE` = 3 lines per VTS cycle (`shouldLogMisattributedRead`, tracker); each line says "example n of at most 3 this cycle". The counters carry the full count. Test: 3 lines logged out of 8 misattributed reads; the tagged warn appears once in the source.
+- **C-2, DONE:** the `:2304` comment now says a pre-mark decline had no I/O wait inside the call but its read still follows the microtask hop at the call's resolution — what `crossedUnexposed` counts.
+- **C-3, DONE:** `addNullReasonProvenanceCounters` sums over `Object.keys(emptyNullReasonProvenanceCounters())`; test proves every key is summed.
+- **Attack (1) ruled:** `reason` is "the value `getNullReason()` would return at the end of the call", not bit-for-bit; the counts are exact for what ships and a LOWER BOUND on what the old (later) read suffered. Carried to the completion report and System Manual wording.
+- **Attack (3) forward rule:** `inContext` is read by nobody today; any second call site either runs inside a context or branches on `inContext`. Carried to Step 10 (System Manual).
+- **Attack (5) ruled — staging Node major is a PRE-STEP-6 read** (on Node 24+ the cost is ~nil; on 20/22 default, ~94 ns per awaited promise, process-wide, persisting after the context exits — Langston's synthetic measure on Node 22, not staging). Needs PM clearance (staging read). Step 7 conditions, pre-registered before deploy: (a) BEFORE numbers captured before the deploy (stdout retention ~2 days); (b) object = signal orchestrator tick + at least one deadline-bearing rail, not only the VTS cycle; (c) statistic and threshold written before the deploy — p50 and p95, matched on pair count. Fallback at Step 9: token argument threaded through `callStrategyDetect`.

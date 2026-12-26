@@ -378,6 +378,7 @@ import type { VTSEvalSnapshot, NullReasonBreakdown } from '../types/virtual-trad
 import {
   setNullReason, resetNullReason, runWithNullReasonContext, markNullReasonAwaitReached,
   readNullReasonWithProvenance, countNullReasonRead, emptyNullReasonProvenanceCounters, addNullReasonProvenanceCounters,
+  shouldLogMisattributedRead, MISATTRIBUTED_WARN_LINES_PER_CYCLE,
 } from '../utils/null-reason-tracker.js';
 import { stampInput, type InputProvenance } from './input-provenance.js';
 // B-5 AMR (scope delta 6): VTS dials stay PINNED to the legacy stability path
@@ -2301,9 +2302,10 @@ async function generatePhase10Signal(
   // Note: Directive 11.7S mode overlay assigned after governance (lines 421-444)
   // If we reach here, strategy is eligible for execution with mode overlay applied
   
-  // B-NULL-REASON-LOCAL (#1178): the first await of this evaluation. Every decline before it runs
-  // with no I/O wait; every decline after it can have another writer's reason land in the shared
-  // slot first, so the caller's provenance read counts it as exposed.
+  // B-NULL-REASON-LOCAL (#1178): the first await of this evaluation. A decline before it had no I/O
+  // wait inside the call, but the caller's read still follows the microtask hop at the call's
+  // resolution, where a queued writer can land — that is what `crossedUnexposed` counts. A decline
+  // after it also spans this I/O wait, so the read counts it as exposed.
   markNullReasonAwaitReached();
   const portfolioValue = await getPortfolioValue();
   const riskPerTrade = await getRiskPerTrade();
@@ -6139,9 +6141,11 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
           const detailReason = nullReasonRead.reason;
           // B-NULL-REASON-LOCAL (#1178): count every read; a misattributed read is one where the
           // reason used below is not the one this evaluation wrote (another writer got there first).
-          countNullReasonRead(vtsEvalCounters.nullReasonProvenance ??= emptyNullReasonProvenanceCounters(), nullReasonRead);
-          if (nullReasonRead.misattributed) {
-            console.warn(`[B-NULL-REASON-LOCAL][MISATTRIBUTED] ${pair.symbol} ${stratKey} read=${nullReasonRead.reason} own=${nullReasonRead.ownReason} exposed=${nullReasonRead.exposed}`);
+          const nullReasonCounters = (vtsEvalCounters.nullReasonProvenance ??= emptyNullReasonProvenanceCounters());
+          countNullReasonRead(nullReasonCounters, nullReasonRead);
+          // Examples only: the first few per cycle; the counters hold the full count.
+          if (nullReasonRead.misattributed && shouldLogMisattributedRead(nullReasonCounters)) {
+            console.warn(`[B-NULL-REASON-LOCAL][MISATTRIBUTED] ${pair.symbol} ${stratKey} read=${nullReasonRead.reason} own=${nullReasonRead.ownReason} exposed=${nullReasonRead.exposed} (example ${nullReasonCounters.misattributedExposed + nullReasonCounters.misattributedUnexposed} of at most ${MISATTRIBUTED_WARN_LINES_PER_CYCLE} this cycle)`);
           }
           // One table decides both the counter and the archived stage (classifyVtsNullReason, above).
           const { isPostSignalRejection, stage: mappedStage } = classifyVtsNullReason(detailReason);

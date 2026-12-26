@@ -145,10 +145,20 @@ export function addNullReasonProvenanceCounters(
   source: Partial<NullReasonProvenanceCounters> | undefined,
 ): void {
   if (!source) return;
-  target.reads += source.reads ?? 0;
-  target.readsExposed += source.readsExposed ?? 0;
-  target.crossedExposed += source.crossedExposed ?? 0;
-  target.crossedUnexposed += source.crossedUnexposed ?? 0;
-  target.misattributedExposed += source.misattributedExposed ?? 0;
-  target.misattributedUnexposed += source.misattributedUnexposed ?? 0;
+  // Key-driven, so a counter added to the interface (and to emptyNullReasonProvenanceCounters)
+  // is summed here without a second hand-written line (Langston C-3, Step 4).
+  for (const key of Object.keys(emptyNullReasonProvenanceCounters()) as (keyof NullReasonProvenanceCounters)[]) {
+    target[key] += source[key] ?? 0;
+  }
+}
+
+/** Most `[B-NULL-REASON-LOCAL][MISATTRIBUTED]` lines one VTS cycle writes. The counters carry the
+ *  full count; the lines are examples only, so a high rate (the unknown this batch measures)
+ *  cannot flood the error log for the window (Langston C-1, Step 4). */
+export const MISATTRIBUTED_WARN_LINES_PER_CYCLE = 3;
+
+/** Whether this misattributed read, already counted into this cycle's `counters`, is one of the
+ *  first MISATTRIBUTED_WARN_LINES_PER_CYCLE of the cycle. */
+export function shouldLogMisattributedRead(counters: NullReasonProvenanceCounters): boolean {
+  return counters.misattributedExposed + counters.misattributedUnexposed <= MISATTRIBUTED_WARN_LINES_PER_CYCLE;
 }

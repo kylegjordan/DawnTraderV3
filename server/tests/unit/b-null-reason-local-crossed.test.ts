@@ -14,6 +14,7 @@ import {
   setNullReason, getNullReason, resetNullReason, runWithNullReasonContext, markNullReasonAwaitReached,
   readNullReasonWithProvenance, countNullReasonRead, emptyNullReasonProvenanceCounters,
   addNullReasonProvenanceCounters, type NullReasonProvenanceRead,
+  shouldLogMisattributedRead, MISATTRIBUTED_WARN_LINES_PER_CYCLE,
 } from '../../utils/null-reason-tracker.js';
 
 /** A writer running OUTSIDE any evaluation context, released on demand. It is created before the
@@ -163,6 +164,27 @@ describe('B-NULL-REASON-LOCAL — counters', () => {
     addNullReasonProvenanceCounters(total, { reads: 2 });
     expect(total).toEqual({ reads: 5, readsExposed: 1, crossedExposed: 1, crossedUnexposed: 0, misattributedExposed: 1, misattributedUnexposed: 0 });
   });
+
+  it('the roll-up sums every counter the empty record names (key-driven, C-3)', () => {
+    const keys = Object.keys(emptyNullReasonProvenanceCounters());
+    const source = Object.fromEntries(keys.map((k, i) => [k, i + 1])) as any;
+    const total = emptyNullReasonProvenanceCounters();
+    addNullReasonProvenanceCounters(total, source);
+    addNullReasonProvenanceCounters(total, source);
+    for (const [i, k] of keys.entries()) expect((total as any)[k]).toBe(2 * (i + 1));
+  });
+
+  it('logs only the first few misattributed reads of a cycle (C-1)', () => {
+    const c = emptyNullReasonProvenanceCounters();
+    const logged: boolean[] = [];
+    for (let i = 0; i < MISATTRIBUTED_WARN_LINES_PER_CYCLE + 5; i++) {
+      countNullReasonRead(c, read(true, true, i % 2 === 0));
+      logged.push(shouldLogMisattributedRead(c));
+    }
+    expect(logged.filter(Boolean).length).toBe(MISATTRIBUTED_WARN_LINES_PER_CYCLE);
+    expect(logged.slice(0, MISATTRIBUTED_WARN_LINES_PER_CYCLE).every(Boolean)).toBe(true);
+    expect(c.misattributedExposed + c.misattributedUnexposed).toBe(MISATTRIBUTED_WARN_LINES_PER_CYCLE + 5);
+  });
 });
 
 describe('B-NULL-REASON-LOCAL — wiring in vts-runner.ts', () => {
@@ -176,7 +198,10 @@ describe('B-NULL-REASON-LOCAL — wiring in vts-runner.ts', () => {
     expect(block).toMatch(/await generatePhase10Signal\(pair\.symbol,/);
     expect(block).toContain('readNullReasonWithProvenance()');
     expect(src).toContain('const detailReason = nullReasonRead.reason;');
-    expect(src).toContain('countNullReasonRead(vtsEvalCounters.nullReasonProvenance');
+    expect(src).toContain('countNullReasonRead(nullReasonCounters, nullReasonRead);');
+    expect(src).toContain('nullReasonRead.misattributed && shouldLogMisattributedRead(nullReasonCounters)');
+    // the capped line is the only warn that names the tag
+    expect((src.match(/console\.warn\(`\[B-NULL-REASON-LOCAL\]\[MISATTRIBUTED\]/g) ?? []).length).toBe(1);
     // comments may name it; code may not (the read comes from the provenance read now)
     expect(src.replace(/\/\/[^\n]*/g, '')).not.toMatch(/\bgetNullReason\(/);
   });
