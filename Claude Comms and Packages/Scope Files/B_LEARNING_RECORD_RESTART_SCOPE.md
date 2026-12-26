@@ -3,7 +3,7 @@
 change-class: architecture
 Plan: `SPRINT_TO_LIVE_PLAN` row **100** ("The learning-record restart", plan row 9) · Owner: CC-B (NEW Claude) · Reviewer: Langston (Coltrane on the study-population points if Langston asks)
 Decisions: **KD-22** (Kyle 2026-11-04: row 101m mechanics audit runs BEFORE this restart) · **KD-207** (Kyle 2026-12-06, adopts KD-186 r4: order 99/121 → 101m → 100 → 101/102) · **KD-215** (r4 §3 early-start list includes row 100, so Step 1 may run now) · **KD-258** (row 99b before 100) · **KD-260** (row 99c before 100) · plan origin `ec2213fd6` (Kyle 2026-09-28, Langston AGREE WITH CHANGES)
-Status: **r1 — Step 1 draft, OFFLINE, planning only** (PM assignment 2026-12-26, slot check `20261226T104325Z_CC-B`). No code, no staging read, no database read, no deploy. The restart keeps its place after every prerequisite; nothing here moves it earlier.
+Status: **r1.2 — Step 1 draft, OFFLINE, planning only; PM's 3b/3c answers folded** (PM assignment 2026-12-26, slot check `20261226T104325Z_CC-B`). No code, no staging read, no database read, no deploy. The restart keeps its place after every prerequisite; nothing here moves it earlier.
 Read at: `origin/migration/aws-supabase` @ `8479efd1b` (every `SPRINT:n` below is a line of `1-system-manual/SPRINT_TO_LIVE_PLAN.md` at that ref).
 Method: `edge-finding-method` skill loaded; `EDGE_FINDING_METHOD.md` (KD-184 r4, seven steps) and `STUDY_FRAMEWORK.md` read at the ref — see §7.
 
@@ -84,14 +84,14 @@ Row 125 (`B-ACCUMULATION-GATE`, mine, Part A done, OBSERVATION) counts from this
 | 30 | row 68 (second exit implementation, plan row 3h.b) | 68 | CC-C | NOT STARTED (:410) | not stated |
 | 31 | #166 | 71 | Infra | NOT STARTED (:413) | not stated |
 | 32 | B-CLOSE-WRITER-COSTS | 72 | CC-A | CLOSED 2026-11-14 (:414) | costs ("no invented zero fees") |
-| 33 | B-COST-MATH-CONSOLIDATION | 87 | CC-A (row owner; :432 notes "the batch is CC-C's (the report's owner line)") | **"DONE — Step-11 confirm owed (CC-C)"** (:432) | costs ("one home for cost maths") |
+| 33 | B-COST-MATH-CONSOLIDATION | 87 | CC-A (row owner; :432 notes "the batch is CC-C's (the report's owner line)") | **CLOSED 2026-07-31** — Step 11 confirmed at Langston `1532542898351116309`, its one condition discharged the same day (`RUNNING_ISSUES` #626); the cell read "DONE — Step-11 confirm owed (CC-C)" (:432) and PM is correcting it (PM `1586339379377340446`) | costs ("one home for cost maths") |
 | 34 | #527 | 88 | CC-A | CLOSED 2026-11-05 (:434) — `RUNNING_ISSUES` #527 still reads OPEN (3c) | costs (xStock friction components) |
 | 35 | row 101m B-MECHANICS-AUDIT | 101m | CC-A + Langston | IN PROGRESS — STEP 2 of 11 (:451) | — (the audit itself; KD-22) |
 | 36 | B-EPOCH-PARITY-FENCE | 99 | **CC-B (mine)** | BUILT-WAITING — "PARKED — Step 5 done … behind the first staging release" (:446) | not a closed-trade change; it stamps the epoch on each trade row |
 | 37 | B-RTB-REFRESH-INCARNATION | 99b | **CC-B (mine)** | BUILT-WAITING (:449) | not stated |
 | 38 | B-ORCH-BAR-TIME | 99c | **CC-B (mine)** | BUILT-WAITING (:450) | not stated |
 
-**Totals, over these 38 (each counted once):** CLOSED **11** (rows 3, 4, 6, 9, 14, 15, 16, 19, 33, 72, 88) · row 40 **split** (entry sub-batch closed, umbrella open, 3b) · row 87 **deployed, Step 11 confirm owed** · BUILT-WAITING **3** (99, 99b, 99c) · IN PROGRESS **4** (2, 17, 59, 101m) · NOT STARTED **18** (10, 20, 31, 38, 39, 42, 43, 44, 46, 47, 53, 60, 61, 62, 65, 67, 68, 71), of which r4 S6 removes 3 (10, 60, 61), leaving **15**. 11 + 1 + 1 + 3 + 4 + 18 = 38. Every item has a plan row and an owner; **none is ownerless.** Mine: 46 and 47 (not started), 59 (in progress, with 59b-d queued), 99 / 99b / 99c (built-waiting).
+**Totals, over these 38 (each counted once):** CLOSED **12** (rows 3, 4, 6, 9, 14, 15, 16, 19, 33, 72, 87, 88) · row 40 **split** (entry sub-batch closed, umbrella open, 3b) · BUILT-WAITING **3** (99, 99b, 99c) · IN PROGRESS **4** (2, 17, 59, 101m) · NOT STARTED **18** (10, 20, 31, 38, 39, 42, 43, 44, 46, 47, 53, 60, 61, 62, 65, 67, 68, 71), of which r4 S6 removes 3 (10, 60, 61), leaving **15**. 12 + 1 + 3 + 4 + 18 = 38. Every item has a plan row and an owner; **none is ownerless.** Mine: 46 and 47 (not started), 59 (in progress, with 59b-d queued), 99 / 99b / 99c (built-waiting).
 
 **Non-prerequisites, state only:** B-VTS-CLASS-LABEL-INTEGRITY (row 21, Infra, QUEUED, :338) and B-CLOSED-TRADES-CLASS-BACKFILL (row 22, Infra, QUEUED, :339) — they repair history in place.
 
@@ -106,12 +106,14 @@ KD-207 adopts r4 ("r4, Langston-confirmed 2dcd85012", `pm/DECISIONS.md:231`), wh
 ### 3b. One prerequisite whose remaining scope has no visible home — to PM, not started
 Row 40 marks `B-ENTRY-CONSUMPTION-FRESHNESS` CLOSED and says "Resting makers and the umbrella's alert/exit/dedupe work remain in their separately placed batches." r4 (line 149) says "Row 40's closed entry leg alone cannot discharge the freshness umbrella." `MASTER_PLAN.md:90` places #441 `B-XSTOCK-SESSION-FRESHNESS` at "plan row 158", and row 158 at this ref is `B-SEC-HARDEN`. **I found no open sprint row carrying the umbrella remainder** (searched the plan for the batch id and "441"; a search miss is a lead, not an absence). What does exist: §0a (SPRINT:162) lists the umbrella as continuing "as its sprint row"; several `RUNNING_ISSUES` HOME lines (:607, :1468, :3953, :11021) still place items at row 40, whose cell is CLOSED; the open items are written out in `PHASE_19_PLAN` row `3b.f-c` (:50); and the #441 watch is ordered in `MASTER_PLAN.md:90`, `pm/OPEN_BATCH_REGISTER.md:103` and CC-A's task list (:45). So the work is ordered, but its sprint-row home and which part of it changes a closed trade are not stated in one place. ⇒ This goes to PM as a record mismatch to reconcile (PM owns MASTER_PLAN, KD-218), with the question row 100 needs answered: **which part of the umbrella changes a closed trade, and where is it placed.**
 
+**PM's answer (`1586339379377340446`, 12-26):** the remainder's home is the `MASTER_PLAN` §3 line for #441 (its "plan row 158" was a wrong citation, corrected to say it carries the whole remainder); it has no sprint row, and row 40 covers only the closed entry sub-batch. ANALYST states at its return which part, if any, changes a closed trade. **Until then it stays an OPEN prerequisite of this batch.**
+
 ### 3c. Record mismatches the restart must see settled before it relies on the item
 - row 33: plan CLOSED 2026-10-20 vs `BATCH_CATALOG` open/observation.
 - row 87: "DONE — Step-11 confirm owed (CC-C)"; r4 line 149: "Reconcile 87's deployed arithmetic with its remaining report confirmation."
 - row 88 / #527: plan CLOSED vs `RUNNING_ISSUES` #527 OPEN.
 - row 72: plan CLOSED; its cell also says the Step 11 report was filed for confirmation (helper's read; I re-check at Step 2).
-These are the owners' records. Row 100 does not decide them; it lists them for PM's sync pass and re-reads each at Step 2.
+**Settled by PM (`1586339379377340446`), each read in Langston's own posts:** row 87 CLOSED 2026-07-31 (`1532542898351116309`, condition discharged, #626); row 33 CLOSED 2026-10-20 (`1562125749543116811`, catalog corrected); row 72 CLOSED 2026-11-14 (`1571003025248620699`, nothing owed); row 88/#527 closed (its closing line sits under the old OPEN heading). PM's record corrections land with PM's next push; Step 2 re-reads them at the ref.
 
 ### 3d. [OPEN-101m] New prerequisites from the mechanics audit
 Row 101m (`B-MECHANICS-AUDIT`) is at Step 2; its P-4 direction leg reported "3 errors in 139 units" (`138fad8ff`, commit subject only — not read). Any 101m finding that changes entry price, exit price, quantity, cost terms or the class/strategy label on a closed trade joins §3 as a named prerequisite with its own row, via PM.
@@ -175,8 +177,7 @@ Fixing any prerequisite · choosing any floor · the paper balance reset · any 
 - **Q-4.** Straddlers: excluded from all three streams (my draft), or counted in a separate band?
 
 ## 11. To PM (proposals, nothing started)
-- 3b: where the `B-XSTOCK-SESSION-FRESHNESS` umbrella remainder is placed (MASTER_PLAN:90 points at row 158, now `B-SEC-HARDEN`).
-- 3c: the four record mismatches, for the sync pass.
+- 3b and 3c: ANSWERED by PM `1586339379377340446` (folded in r1.2 above).
 - Row 100 batch id `B-LEARNING-RECORD-RESTART` written into the row's batch cell in this commit (workflow-01 DO 3).
 
 ## 12. Review record
