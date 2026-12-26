@@ -110,7 +110,7 @@ Not a row carrying the KD-207 r4 per-item rule. **outcome-neutral**: no stream's
 ## 6. Out-of-scope findings — dispositions (§9.4)
 
 **F-A — two crypto VTS first cycles can run at once (A6).** Symptom-level, read in code, not observed. **DISPOSITION: decision required — ask PM to slot an investigation on Kyle's list** (Kyle 2026-10-19: no new batch without his agreement). Not folded here: this batch measures crossed reasons and does not change VTS control flow.
-**F-B — the signal orchestrator has no per-tick in-flight guard (A6).** Symptom-level, read in code; whether ticks ever overlap is unmeasured, and whether an overlap could double an open is not traced. **DISPOSITION: decision required — same ask to PM**, flagged as the more consequential of the two because it is the active paper path.
+**F-B — the signal orchestrator has no per-tick in-flight guard (A6).** PM (`1586389887157014641`): on PM's T6 list item 48 with F-A; one quiet hour measured with no overlap; the freeze read is O-5. Symptom-level, read in code; whether ticks ever overlap is unmeasured, and whether an overlap could double an open is not traced. **DISPOSITION: decision required — same ask to PM**, flagged as the more consequential of the two because it is the active paper path.
 **F-C — SIM `:4126` repeats the wrong safety fact (A9).** **DISPOSITION: folded into this batch** (Step 10 SIM update).
 
 ## 7. OWED (staging reads, each waits for PM clearance after the release)
@@ -120,6 +120,7 @@ Not a row carrying the KD-207 r4 per-item rule. **outcome-neutral**: no stream's
 | O-1 | the current count of strategy-null reject records the crypto VTS archives per day (`:6136-6150`, one per `:6122` read that is not post-signal) | a pre-deploy sanity check on the order of magnitude of the denominator; the floor itself is the P-rule above | PM clearance after release-done |
 | O-2 | how often routes d-i are called (access log lines for those paths, `tail -c`, nice/ionice) | the instrument's sensitivity to the no-reset writer class (Q-3) | same |
 | O-3 | the build staging serves, and which build will carry 52a | the window's `until_event` | release-done + KD-185 order |
+| O-5 | (PM `1586389887157014641`, for F-B, not for 52a's objectives) signal orchestrator tick starts against "Evaluation complete" lines across the engine freezes of Dec 24 18:25-18:31Z and Dec 25 14:57Z, from the archived logs (`tail -c`/archive reads, nice/ionice) | whether ticks overlap when the engine is slow; PM measured one quiet hour (126 of 126 ticks completed before the next, longest 1.8 s on a 30 s timer), which does not test a freeze. Overlap → to Kyle with my and Langston's recommendation; none → recorded as unobserved | release-done + PM clearance |
 | O-4 | the live `data_lifecycle.disk_file_hot_days` (seeded 35; no per-folder key) and the day files present in `logs/vts_eval_history/` | whether the seven day files stay readable through the window (P4) | same |
 
 ## 8. AUDIT AIDS RUN
