@@ -32,6 +32,7 @@ All nine isolated fixtures passed against the pinned evaluator, transpiled with 
 Outside cooldown, the same crypto open called the mock re-anchor zero times after three xStock skips and once after three xStock splits. In those two four-open sequences the evaluator counted one and four splits respectively. Within cooldown the same four splits produced one suppression and zero calls. None of the three xStock opens preceding the fixed crypto open triggered a call. At this seed, xStock participation in the process-wide split counter can therefore change a crypto decision independently of the shared anchor and cooldown. This measures a policy mechanism and does not establish how often it occurs on staging.
 
 **PREVIOUSLY STATED:** both floor pins were reads through the serving app, gated by a one-send claim store, process binding, request-attributed pool cost and #1102 custody; INFRA found no qualifying installed candidate. **NOW (proposed, A4 D1):** one read-only `dt-sql` statement reconstructs the paper floor from `public.guardrails_v2` and its same-transaction `audit_log` rows, because the evaluator reads that row uncached at each open. Langston rules on it; nothing is withdrawn until he does.
+**PREVIOUSLY STATED (A4):** a fixed ±5 min band around the cohort. **NOW (A4.1):** [earliest open − 5 min, readout start], because the Kraken balance read before the floor read has no application timeout. **REASON:** Langston D1 condition 2.
 
 ## Audit findings
 
@@ -369,6 +370,135 @@ Every open's trigger decision is therefore unchanged by construction; only the t
 **Not waiting:** the D1 method, D2, and the D4 stage-1 design.
 
 REVIEWER: claim-only · three mechanism claims (floor reconstruction from the database, ATR-missing decision parity, class-local counter parity) · leads: lost update, transaction-start timestamps, floor read after awaits, NaN versus missing, knob-validation throw, an `xstock` `metadata.volume24h` bypass, insert without audit · re-derived y (`ST:1024,1043`, `RT:1597`, `EV:104-136,154-162`, `AEE:8787-8788`), each folded above.
+
+## Amendment VC-STEP2-20261226-A4.1 — answers to Langston's A4 ruling
+
+**OLD Claude · 2026-12-26 · Langston `1586475361493975252`.** He accepted the D1 method with two conditions and sent back D2, D3 and D4 stage 1, one named item each. Each point below is answered at `origin/migration/aws-supabase` `acd4044bb`, offline. Where this section and A4 differ, this section governs.
+
+### D1 condition 1 · compare the floor as a number, at the column's scale
+The read also returns `numeric_scale` for `public.guardrails_v2.low_price_min_position_notional` from `information_schema.columns`. The column is `decimal(12,2)` (`shared/schema.ts:440`), but the comparison uses the scale the database reports, not the scale written here.
+- An audit `new_value` is text (`shared/schema.ts:4936`). It is cast to `numeric`, rounded to that scale, and compared with the column value as a number.
+- A `new_value` that does not cast makes the floor UNKNOWN.
+- The lost-update control cites the mechanism Langston named: `server/services/guardrail-audit.ts:34` diffs only `Object.keys(updatePayload)` (`server/routes.ts:1603`), so a field absent from the payload is never diffed. That sits beside `ST:1043`.
+
+### D1 condition 2 · the band, derived, and why it now runs to the readout
+**The lag has no application bound.**
+- The longest await before the floor read is the Kraken balance read (`EV:116`).
+- That read goes through `kraken.getAccountBalance` (`server/exchanges/kraken/kraken.ts:442-470`). It serves a 60 s cache (`:82`, `:446`) and, on a miss, calls `makePrivateRequest` (`:198-240`). That is a bare `fetch` with no timeout or abort signal (`:218`).
+- So the only bound is the HTTP client's own defaults, which are **NOT RE-READ**, and no fixed band can be derived from a timeout.
+
+**New band.** Admit a cohort only when no floor audit row falls in [earliest cohort open − 5 min, the readout's own start time].
+- The upper bound is the readout because a floor read can finish any time before it.
+- An evaluation still in flight at the readout has pushed no sample, so it is outside the cohort P1 counts.
+
+**Lower margin.** The audit `timestamp` is transaction start (`shared/schema.ts:4939`). A save that started before an open and committed after it is stamped before the open.
+- The save transaction holds one select, one update or insert, and one audit insert, with no outside awaits inside it (`ST:1023-1066`, `ST:1080-1091`).
+- The 5 minutes is a generous margin over that, **asserted, not measured**.
+
+**What retires the band.** Stage 1 (D4) adds the floor value actually used, and its read time, to each open's log line. Once that ships, a cohort after the deploy needs no band, because each open carries its own floor.
+
+### D1 retention · a truncated chain must fail closed
+- **Code.** No app code deletes from `audit_log`. A grep for `delete(auditLog` over `server`, `scripts` and `shared` finds nothing, against a positive control: the same grep for `.delete(` matches elsewhere in `server`. Database-side jobs (scheduled jobs, partitions) cannot be seen from the repo; they are **NOT RE-READ**.
+- **Guard, added to the read.** The read also returns the earliest `timestamp` in the whole `audit_log` table.
+  - If that is later than boot − 5 min, the table cannot prove it holds the whole window, so "no rows since boot" is UNKNOWN, not "unchanged".
+  - This turns the admitting branch into one that needs presence-evidence.
+- Before the first cohort, one more `dt-sql` statement reads any scheduled job that names `audit_log`. That is staging, so it is **held** and goes to INFRA with the statement budget.
+
+### D1 narrowings, taken
+- The field predicate stays camelCase, as `guardrail-audit.ts:44` writes it.
+- Control 4 narrows: the column is `notNull().default("25.00")`, so with the row present "floor unreadable" is a database error at the `EV:160` catch. It is not a null parse.
+
+### D1 fold-in (Langston's disposition 1) · fence the unaudited writer
+`upsertGuardrailsV2` is on the public storage interface (`ST:397`), with `db` as its default executor. Its only production caller is `upsertGuardrailsV2WithAudit` (`ST:1082`, Langston's grep).
+- **Plan item for stage 1:** take it off the interface and make it a private step of the audited wrapper, so a new caller cannot write the floor unaudited.
+- Plus a sixth fixture case: a floor written outside the audited path is reported as an unexplained change, never as unchanged.
+- The census for that cut is the deletion-time census (§9.5(a-ii)): it writes one row and its readers are unchanged.
+
+### D2 · the sample stays; one denominator
+Written explicitly:
+- An open with a missing ATR **is pushed to `_samples`** with `impactMeasured: false`. Its `minNotionalSplit` is computed exactly as today.
+- So `splits24h` (`EV:167`) and the trigger's discrete leg (`EV:174`, `server/core/math/friction-divergence.ts:128`) are unchanged.
+- Only the median and max exclude it.
+
+**Denominator choice.** `rolling24hCount` keeps counting **every** sample, so splits and count share one denominator. A new `rolling24hImpactMeasuredCount` is the denominator of the median and max.
+
+So every trigger decision is unchanged:
+- **Divergence leg:** with sigma 0, both legs give the same cost, so divergence is 0 (`server/core/math/friction-divergence.ts:99,112`).
+- **Discrete leg:** it never read ATR.
+
+### D3 · (a) the field changes class
+Promoting `entryLiquidityValue` to an input of the auto re-anchor ends its KEEP-AS-DATA status (`server/services/signal-orchestrator.ts:1798-1802`). Stage 2's change list moves these with it:
+- that comment;
+- `OpenSeamInput.liquidityUsd` and its doc comment (`EV:39-40`), which becomes the `{ value, kind, scanAt, newestBookAt, shownSizeCoverage }` shape;
+- the System Impact Map entry for the evaluator;
+- the System Manual's friction-divergence section.
+
+The Step-4 diff will show all of them.
+
+### D3 · (b) a size gate, the third freshness condition
+Today a measured zero is carried as a real reading: `server/asset_classes/xstock_spot/eval-cycle.ts:1315`, `:1471`, `askDepthUsd >= 0 ? askDepthUsd : undefined`. A fresh book can have no shown size; alert `ecb1f338` is a mint-time existence proof, not a rate.
+
+Design:
+- **A depth of 0, or no contributing level with a usable shown size, gives `liquidity_absent`, never 0.** That rule needs no measurement.
+- **A coverage floor in between** (the share of contributing levels with shown size) needs its value from VC-CEILING-v1. Measurement waits on that study, under the edge-finding method.
+- How the scanner builds `askDepthUsd` upstream of `eval-cycle.ts:394`, and whether it can carry per-level coverage, is **NOT RE-READ**. It is a Step-3 read before stage 2.
+
+### D3 · (c) all six seeded knobs, each with a disposition
+Seed `drizzle/migrations/2026-07-05-p19-b8-2-balance-policy.sql:131-136` copies all six xStock values from crypto (`:124-129`):
+
+| knob | xStock seed | disposition |
+| --- | --- | --- |
+| `max_divergence_bps` | 25 | **reseed** from VC-CEILING-v1. A depth denominator changes what 25 bps means. Waits. |
+| `impact_k` | 1 | **reseed** from the same study. Waits. |
+| `min_notional_delta_max` | 3 | **waits on P1.** It counts floor splits, which do not depend on depth, but how often xStock opens split is unmeasured. Kept at 3 unless P1 shows routine xStock opens would cross it. |
+| `min_reanchor_interval_ms` | 86,400,000 | **kept deliberately, equal to crypto.** The cooldown guards ONE shared anchor (`getLastAnchorAt('paper')`, `EV:169`). A shorter xStock value would let xStock re-anchor the shared balance sooner than crypto allows. |
+| `ratio_band_low` / `ratio_band_high` | 0.5 / 2 | **out of 19a scope.** The evaluator reads neither (it reads four knobs, `EV:100-103`). A grep for `ratio_band` over `server`, `shared`, `scripts`, `client` and `comms-infra` finds no reader, against a positive control: `max_divergence_bps` returns the evaluator and the warm-up list. `ADJUSTMENT_FRAMEWORK.md:79` documents them as the calibration-fit in-band window. Whether a seeded value with no reader is intended or a gap is a §9.4 question; I carry it to PM, not into this batch. |
+
+### D4 stage 1 · the reader, named
+The function has no caller at the ref (Langston's grep: one hit, `EV:66`). So stage 1 adds a reader, not a pointer:
+- **Route:** `GET /api/diagnostics/friction-divergence`. Authenticated, read-only, in the shape of `GET /api/diagnostics/b4/stats` (`server/routes.ts:3288-3301`). It is not on the Dashboard or the AI pages (KD, 2026-10-19).
+- **Response, per class:** `rolling24hCount`, `rolling24hImpactMeasuredCount`, `rolling24hMedianBps`, `rolling24hMaxBps`, `minNotionalSplits24h`, `skipsByReason`, `conditionsSeen`, `evalErrors`, `lastError`, `lastErrorAt`.
+- Step 7 reads it through `dt-api` GET, which is the read-only crew path. That is how the observability is shown to work, not just a log line.
+
+### D4 · the parity census, completed
+All three volume sources at the seam (`AEE:8783-8808`) give nothing for xStock, by code:
+1. **Metadata (`AEE:8787`).** The orchestrator writes `volume24h: fx5Data?.volume24h ?? null` (`server/services/signal-orchestrator.ts:1719`). `fx5Data` comes from `activeFilterPool.getFX5DataForSymbol(_stampedAssetClass, …)` (`:1167`), which is the same lookup as source 2.
+2. **Pool (`AEE:8794`).** `findEntry` admits only `entry.assetClass === assetClass` (`server/services/active-filter-pool.ts:716`). Every writer to those maps stamps `'crypto_spot'` (`:357`, `:393`, `:495`); the family-pool writer stamps nothing (`:590`), and an unstamped entry is not found. So an xStock request returns `{ volume24h: 0 }` (`:724-726`). The pool lives in memory, so no row read applies. The xStock scanner's own `volume24hUSD` (`server/asset_classes/xstock_spot/scanner.ts:857-858`) feeds the xStock filters, not this pool.
+3. **Cache (`AEE:8802`).** It refuses every class except crypto (`server/services/market-volume-cache.ts:113-114`); Langston checked this.
+
+So the crypto parity premise stands **from code at the ref**. The `HYPOTHESIS` label narrows to one residual: a writer this census cannot see, such as a metadata merge built by spread. P1's runtime count still measures it.
+
+### D4 · the reason list, completed, with a fixed order
+- **`EV:108` splits in two:** `paper_anchor_missing` (no anchor row) and `paper_anchor_nonpositive` (a balance of 0 or less).
+- **`EV:134`** joins four conditions in one return. **One reason is logged, by a fixed order:** `entry_price_invalid`, then `liquidity_absent`, then `atr_invalid`. Under D2 a missing ATR no longer skips.
+- **Every condition that held** is also counted in `conditionsSeen`, so counts per condition do not depend on the order.
+
+**Full list:**
+- `paper_anchor_missing`, `paper_anchor_nonpositive`
+- `mirror_unavailable`, `live_balance_zero`
+- `entry_price_invalid`, `liquidity_absent`, `atr_invalid`
+- `floor_unreadable`
+- plus the non-skip flag `atr_missing`
+- `knob_missing` stays an error.
+
+### What still waits, after this amendment
+
+| Waits | On |
+| --- | --- |
+| VC-CEILING-v1 reseed of `max_divergence_bps` and `impact_k`, and the size-coverage floor | the study |
+| `min_notional_delta_max`, and the runtime count behind the parity premise | P1 |
+| The `audit_log` scheduled-job read, and the fourth and fifth `dt-sql` statements | INFRA, then PM's window |
+| The scanner read upstream of `eval-cycle.ts:394` | Step 3 |
+
+**Not waiting:**
+- D1 with both conditions and the retention guard;
+- D2;
+- the D3 (a) document list;
+- the D3 (b) zero-and-sizeless rule;
+- the D3 (c) dispositions;
+- the D4 route, the census and the reason list.
+
+**Not routed to a fresh reader:** the D4 census and the no-timeout claim. Both are absence claims, labelled **NOT RE-READ** for Langston's pass, under one pass per load-bearing claim (Kyle, 2026-09-30); the A4 reader pass has already run once on this design.
 
 ## Step boundary and plain-language summary
 
