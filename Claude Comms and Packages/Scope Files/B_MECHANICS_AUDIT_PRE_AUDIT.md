@@ -300,18 +300,18 @@ Ruled at `b6cd568eb` (record) and `8c8b46bf6` (code), against the close criterio
 - **The Q legs** (Q-C, Q-X, Q-L) PROCEED, `1586379978906402951`; its three conditions met at `b6cd568eb`. He retracted his U146/U157 coverage claim in `1586383549391708293`; reach 85 of 86 stands (U62 covered by `OBJ4_T13_GUARDPASS.md:107`).
 - **The form matcher's never-read DISAGREE rows from `1585746828257657084` (his close condition): READ, and their corrections CARRIED.** The never-read 59 (56 + 1 + 2, holding 3 errors; not the holding 59 at `P4_FORM_MATCHER_DISAGREEMENTS_READ.md`:52, which holds 0) were hand-read at `4116a49be` (`P4_FORM_MATCHER_DISAGREEMENTS_READ.md`) and ruled in `1585754425438380144`: the 56 at `signal-orchestrator.ts:676` (C3.2#1 F1) hold, matcher wrong; C6.5#2 A8 F2 at `active-execution-engine.ts:7400` is a form error, right class not-entered at the catch `:7488`; C9.1#2 A1 and A3 F1 at `active-execution-engine.ts:3270` are form errors, right class call-throw. **The corrected classes are recorded in that file and are NOT yet on the cards:** `PATH_CARDS_C04_FILLED.md` C6.5#2 A8 still reads F2 "not reached: active-execution-engine.ts:7400"; `PATH_CARDS_C05_FILLED.md` C9.1#2 A1/A3 still read F1 "not reached: active-execution-engine.ts:3270". **The 25 is a discovery count, not an outstanding count** (Langston `1586394319273730169`): **25 errors found · 3 cells checked against the cards, 3 not applied · 22 application-state UNKNOWN** (the 8 G-same-line and 12 H one-line-guard verdicts are round-1, and the 4 `:3270` cells were corrected in round 1 and re-read in round 2; whether each reached its card was not checked). **The `:7400` cell is partly corrected already:** `PATH_CARDS_C04_FILLED.md`:236 carries `[card corrected per SHAPE_ANCHOR_RESULT H026 G2]` and the right mechanism (the catch at `:7488` runs only on a throw escaping the try); only its class token and anchor are stale. **The freeze check keys on the class token, never on whether `:7488` appears in the cell.**
 - **Carried to the freeze pass, so the close is not read as a clean sweep:** the direction blind spot in `not-entered` (237 cell clauses checked lexically, `HAND_READ_49.md:41`); the 177 listed-unchecked cell clauses above; X2.3#1; checking all 25 form-leg errors against the cards (3 known not applied, 22 unknown) and applying what is missing, keyed on the class token.
-- ~~**Still open at Step 2, outside this close:** the OBJ-2 class-A settle (method r1 at `d950b62fb`, `Langston Design Asks/B_MECHANICS_AUDIT_OBJ2_METHOD_r1.md`, awaiting his ruling).~~ Settled, see 3.5.
-
-### 3.5 OBJ-2 class-A settle — DONE (method r4 + amendments 1-5; `OBJ2_CHUNKS/OBJ2_CLASS_A_RESULT.md`)
-- 323 rows in 20 chunks. The lead denominator is 292: 146 agree, 6 marker-differs, 23 wildcard-only, 108 scored, 0 unreadable, 9 dominated. **5 for A : 102 for B : 1 neither.** The 102 rest on **25 distinct handlers, 53 on the MCE per-group refresh catch** (PREVIOUSLY STATED 55, NOW 53: the settle files over-added by 2). The no-lead strata are 31/31 agree.
-- Third reader (pre-registered, drawn before it ran): 15/15 on disagreements, 8/10 on agreements. One miss was kept under Langston's boundary ruling; the other exposed six dominated rows.
-- Findings, carried to the audit report (each a proposal for Kyle's list, none acted on here):
-  - three false fail-closed assurances (A067, `amr-gates.ts:174-175`, `exit-strategy-replay-service.ts:95`);
-  - a DB setting shadowed by a coded 30000 (A212);
-  - the substitute-then-refused shape (A319, A320, A322);
-  - the perp-universe recompute's three write boundaries;
-  - two comment or log defects;
-  - five configuration lines (rule 15).
+- ~~**Still open at Step 2, outside this close:** the OBJ-2 class-A settle (method r1 at `d950b62fb`, `Langston Design Asks/B_MECHANICS_AUDIT_OBJ2_METHOD_r1.md`, awaiting his ruling).~~ Settled, see 3.5.
+
+### 3.5 OBJ-2 class-A settle — DONE (method r4 + amendments 1-5; `OBJ2_CHUNKS/OBJ2_CLASS_A_RESULT.md`)
+- 323 rows in 20 chunks. The lead denominator is 292: 146 agree, 6 marker-differs, 23 wildcard-only, 108 scored, 0 unreadable, 9 dominated. **5 for A : 102 for B : 1 neither.** The 102 rest on **25 distinct handlers, 53 on the MCE per-group refresh catch** (PREVIOUSLY STATED 55, NOW 53: the settle files over-added by 2). The no-lead strata are 31/31 agree.
+- Third reader (pre-registered, drawn before it ran): 15/15 on disagreements, 8/10 on agreements. One miss was kept under Langston's boundary ruling; the other exposed six dominated rows.
+- Findings, carried to the audit report (each a proposal for Kyle's list, none acted on here):
+  - three false fail-closed assurances (A067, `amr-gates.ts:174-175`, `exit-strategy-replay-service.ts:95`);
+  - a DB setting shadowed by a coded 30000 (A212);
+  - the substitute-then-refused shape (A319, A320, A322);
+  - the perp-universe recompute's three write boundaries;
+  - two comment or log defects;
+  - five configuration lines (rule 15).
 - **Carried for the OBJ-5 write-up (Langston `1586342362248904725`):** the direction leg's re-read selector is tell-based, not shape-based. One bounded number settles it: how many sheet-judged units have a fork with two or more members.
 
 ## 4. Not re-read (load-bearing claims I did not route to a fresh reader)
