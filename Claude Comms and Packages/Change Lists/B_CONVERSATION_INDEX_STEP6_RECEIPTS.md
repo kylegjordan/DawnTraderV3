@@ -304,3 +304,63 @@ FILE  c1a2de11d4a3ab19e3bc09790b83274dc4be171b2b2bc1c881b285d8c922df2f  comms-in
 FILE  6ef308df6d5a52d113364671fc096639b29bea77258aae038798716d2dbc078b  comms-infra/laptop/transcript-archive/test_install_bin.py
 FILE  21004604188fa8e5fa605ebbbeea23203c26f0b418cc5d6d994c1e6590812776  comms-infra/laptop/transcript-archive/test_step6_fences.py
 ```
+
+## Run 2026-12-26T23:20:01Z — PASS
+
+- commit (context only): `6d267caf766d11d89709fb86d638794d8bdd7e0d`
+- platform: win32, Python 3.13.7; 17 gates, 6 at a time; finished 2026-12-26T23:33:13Z
+- verdict: PASS
+
+```
+GATE  exit 0         15.4s  comms-infra/laptop/conversation-index/mutate_ci_class6.py  | mutate_ci_class6: 11/11 killed
+GATE  exit 0        201.7s  comms-infra/laptop/conversation-index/mutate_ci_codex_capture.py  | mutate_ci_codex_capture: 52/52 killed
+GATE  exit 0          0.7s  comms-infra/laptop/conversation-index/test_ci_class6.py  | test_ci_class6: PASS (0 failure(s))
+GATE  exit 0          3.0s  comms-infra/laptop/conversation-index/test_ci_codex_capture.py  | test_ci_codex_capture: PASS (0 failure(s))
+GATE  exit 0        642.5s  comms-infra/laptop/transcript-archive/mutate_dt_archive.py  | 83/83 caught (0 of them by a crash rather than an assertion)
+GATE  exit 0        783.3s  comms-infra/laptop/transcript-archive/mutate_dt_archive_run.py  | 61/61 caught (0 of them by a crash rather than an assertion)
+GATE  exit 0        247.8s  comms-infra/laptop/transcript-archive/mutate_dt_archive_trigger.py  | 63/63 caught (0 of them by a crash rather than an assertion) - platform win32
+GATE  exit 0        192.4s  comms-infra/laptop/transcript-archive/mutate_dt_secret_hashes.py  | 35/35 caught (0 of them by a crash rather than an assertion)
+GATE  exit 0         38.0s  comms-infra/laptop/transcript-archive/mutate_dt_transcript.py  | 60/60 caught (0 of them by a crash rather than an assertion)
+GATE  exit 0        132.6s  comms-infra/laptop/transcript-archive/mutate_step6_fences.py  | 5/5 caught - platform win32
+GATE  exit 0         11.7s  comms-infra/laptop/transcript-archive/test_dt_archive.py  | 0 failed
+GATE  exit 0         22.8s  comms-infra/laptop/transcript-archive/test_dt_archive_run.py  | 0 failed
+GATE  exit 0          4.5s  comms-infra/laptop/transcript-archive/test_dt_archive_trigger.py  | 0 failed
+GATE  exit 0          6.8s  comms-infra/laptop/transcript-archive/test_dt_secret_hashes.py  | 0 failed
+GATE  exit 0          0.7s  comms-infra/laptop/transcript-archive/test_dt_transcript.py  | 0 failed
+GATE  exit 0         21.9s  comms-infra/laptop/transcript-archive/test_install_bin.py  | 0 failed
+GATE  exit 0         28.1s  comms-infra/laptop/transcript-archive/test_step6_fences.py  | 0 failed
+FILE  10481f391eeaa62ef40167f920c1fe8b95a53173a0072f7e728983813779fcc4  comms-infra/laptop/conversation-index/ci_build.py
+FILE  9188fffdc5ab52929807b3a6c1f3778d51269b2d4fb7b5a333814aeeba698235  comms-infra/laptop/conversation-index/ci_class6.py
+FILE  3c7c4edc1301a6e176bffa7dff8be0cc57f844f226ee2c7210d0dbe061e2ef25  comms-infra/laptop/conversation-index/ci_codex.py
+FILE  491604f7c8c07414bef5caa3f6086f3ba4fb91a516006f774912ad046b01a9ac  comms-infra/laptop/conversation-index/ci_codex_capture.py
+FILE  c543e93f12e402601180d4df3b504c2d60d92ed5a40183cd25afd08a15436778  comms-infra/laptop/conversation-index/ci_index.py
+FILE  ed0ac8f5dccc46d3078b15c063725af7861937e9c13d48d4efa1439d3c31d35c  comms-infra/laptop/conversation-index/ci_redact.py
+FILE  4742f7de37b40d8f22bbbd668e521bf4f10795802c18d13afd3de7569f78196b  comms-infra/laptop/conversation-index/ci_remote.py
+FILE  a54be3bfdf7d59e9906a0bb73335b2e363525f2c16cd8d1de72295f40ac237f9  comms-infra/laptop/conversation-index/ci_text.py
+FILE  64ab759268080e8bf2213c2087b9c51175ee903b545d270c2d8b3bbc27cba0f6  comms-infra/laptop/conversation-index/mutate_ci_class6.py
+FILE  a1cc383522cb2bce5452e32950a7e884f35674c8b0fae464cb9e1dee94afe196  comms-infra/laptop/conversation-index/mutate_ci_codex_capture.py
+FILE  b2aa79790604a04c68480ca5246f3b4fadb73c41c6262b5c814217f21f35f5ac  comms-infra/laptop/conversation-index/test_ci_class6.py
+FILE  16c9472ad24148d00f2036c58680ae76daefe98c2aae4ab38cfab6bbef2cd357  comms-infra/laptop/conversation-index/test_ci_codex_capture.py
+FILE  60becddd8c8d08d2abb9d529045dec8f1dc86399d8366f7226ef59243e170e19  comms-infra/laptop/run_step6_gates.py
+FILE  0bc15219941930b9bc1295a715e35229b402db0eab862dc90d310c8d08990be0  comms-infra/laptop/transcript-archive/dt_archive.py
+FILE  bd2ffe250c1986e2b80694cbf1c9e227d2196070b25876c7d1c4a73f35ae5283  comms-infra/laptop/transcript-archive/dt_archive_run.py
+FILE  ba00da2b94e7fb09524ea1d1dfedd5b865b4b937f63f152ae904232cb9d6105c  comms-infra/laptop/transcript-archive/dt_archive_trigger.py
+FILE  e206c466f2a1cf496efb7879eec9fbb6c1733a98e82ab27e8738366c3b1bd860  comms-infra/laptop/transcript-archive/dt_index.py
+FILE  faac152f7aef8e65f04f18e7b0e472fe2d4de4b6acda27901ad1aebad7a0734d  comms-infra/laptop/transcript-archive/dt_runlock.py
+FILE  53e5a3733bdf16501daa9cb2f50fdbdb6f67af3505768fcebc892e4b0dd2712a  comms-infra/laptop/transcript-archive/dt_secret_hashes.py
+FILE  e7a359dd5e5b834fcc64bc3f30fbb34c15cc6049bbea5088469b8745b03934df  comms-infra/laptop/transcript-archive/dt_transcript.py
+FILE  07015472c3556e79e2cf1e208e2f681d3f1a6ad7cf34cc923d6146a072fd6681  comms-infra/laptop/transcript-archive/install_bin.py
+FILE  3d756ebb20e3be1c6f027356747f85a1463810f2d9e1244a8a17a5732667d22d  comms-infra/laptop/transcript-archive/mutate_dt_archive.py
+FILE  b3a24c618eb59f6d281746fd10204ad52fdb7eb9fef656f0819db597565c2373  comms-infra/laptop/transcript-archive/mutate_dt_archive_run.py
+FILE  17a0820d8b9934b835188d04e4f0a9e68cd6f22d9bb6d9fa5cd75044d8d5959a  comms-infra/laptop/transcript-archive/mutate_dt_archive_trigger.py
+FILE  2d453ff04289b6163284c1d4df86630ecf5877c7dbef275b5599f95d04613bef  comms-infra/laptop/transcript-archive/mutate_dt_secret_hashes.py
+FILE  b4f55319024c02ea40968de0a98bd45450f85cfb87dbe014597588d38aa35625  comms-infra/laptop/transcript-archive/mutate_dt_transcript.py
+FILE  319b75b6c51db3c38b49b8629cb53a565743f367d046bde8dd952fc876d15703  comms-infra/laptop/transcript-archive/mutate_step6_fences.py
+FILE  2f37b7c653b5089d6ef28fe8f30ec1e19ac1764675d38d7ab6ddaacfeb6e39db  comms-infra/laptop/transcript-archive/test_dt_archive.py
+FILE  4daaf02d2be1c965c75b51498b037ec21371360ed1bd14388af3ea434431a9cf  comms-infra/laptop/transcript-archive/test_dt_archive_run.py
+FILE  add8eec6965b9811b9bcb50f931a0d527e43313f79988958b7b0f0d98f603bfd  comms-infra/laptop/transcript-archive/test_dt_archive_trigger.py
+FILE  3f39c1b2f96fea109e065081de32360ea6d52f9ff95a07fc7fd4b970143baeab  comms-infra/laptop/transcript-archive/test_dt_secret_hashes.py
+FILE  c1a2de11d4a3ab19e3bc09790b83274dc4be171b2b2bc1c881b285d8c922df2f  comms-infra/laptop/transcript-archive/test_dt_transcript.py
+FILE  6ef308df6d5a52d113364671fc096639b29bea77258aae038798716d2dbc078b  comms-infra/laptop/transcript-archive/test_install_bin.py
+FILE  21004604188fa8e5fa605ebbbeea23203c26f0b418cc5d6d994c1e6590812776  comms-infra/laptop/transcript-archive/test_step6_fences.py
+```
