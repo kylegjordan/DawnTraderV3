@@ -2,7 +2,7 @@
 # columns only; its reach column is struck under method r2 section 1) against reader B
 # (OBJ2_Qnn_READER_B.md). Usage: python OBJ2_DIFF.py Qnn
 # Prints one line per row: AGREE, DISAGREE, or WILDCARD (lead A-CONFIRMED vs B RECLASS-C driven by the
-# wildcard failure the lead never read; method r3 section 4, counted apart), A's verdict and mark, B's verdict, failure and mark.
+# w1 wildcard leg the lead never read; method r3 section 4 and r4 amendment 1, counted apart, never in the A:B tally), A's verdict and mark, B's verdict, failure and mark.
 # The settle file (OBJ2_Qnn_SETTLED.md) is written by hand from this output, at the pin.
 import re, sys, os
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,7 +48,12 @@ for i in ids:
     if a is None or b is None:
         print('MISSING', i, 'A' if a is None else '', 'B' if b is None else ''); dis += 1; continue
     same = a[0] == b[0] and (a[0] != 'RECLASS-C' or a[1] == b[2])
-    wild = (not same) and a[0] == 'A-CONFIRMED' and 'wildcard' in b[1] and b[0] == 'RECLASS-C'
+    # amendment 1 (Langston 1586402383418626201): w1 is written under `absent` (absent=C (w1)); w2 is not a C.
+    # WILDCARD = lead A-CONFIRMED, B RECLASS-C, and every C in B's per-failure cell is a w1 (no N anywhere).
+    pf = [p.strip() for p in b[4].split(';') if '=' in p]
+    cs = [p for p in pf if re.match(r'^\w+=C\b', p)]
+    wild = ((not same) and a[0] == 'A-CONFIRMED' and b[0] == 'RECLASS-C' and cs
+            and all('w1' in p for p in cs) and not any(re.match(r'^\w+=N\b', p) for p in pf))
     tag = 'AGREE' if same else ('WILDCARD' if wild else 'DISAGREE')
     print('%-8s %s  A=%s/%s  B=%s/%s/%s  [%s]%s' % (tag, i, a[0], a[1], b[0], b[1], b[2], b[4], ' PARTIAL' if b[3] == 'PARTIAL' else ''))
     agree += same; dis += (not same)
