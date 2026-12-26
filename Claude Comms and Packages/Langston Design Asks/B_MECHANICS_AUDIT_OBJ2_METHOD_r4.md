@@ -39,3 +39,21 @@ Instrument and controls: the same crontab read shows the five b75/tiering lines 
 - **Configuration-state line (outcome 2, folded into OBJ-2's output):** crypto and xStock share `expectancy_kernel.pwin_floor`, `pwin_ceiling` and `directional_integrity.di_pwin_factor` (all-`*` live rows only).
 - **F-0 narrowed:** a boot prefetch failure never yields a running server with a cold module (`warmModuleConstantsForSyncCallers` `b72-warmup.ts:220-236` has no try/catch; `withBootRetry` retries connection errors forever and rethrows the rest, `db-boot-wait.ts:108-125`; `index.ts:314-317` rethrows before `server.listen`). The reachable live upstream of a cold-module throw is a module read sync but absent from `PREFETCH_MODULES` (`b72-warmup.ts:168`, "unlisted = every read throws"), plus the cold-start window P19-B8.1 left open.
 - **Reader B's C-calls are spot-checked at the same rate as A's** (the wildcard leg was reader B's first over-call: 7 C-calls, 6 wrong). Q01/Q02: every disagreement C-call was read at the pin (A011-A013); the agreeing C-calls (A014, A027, A031, A032) are spot-checked from Q03 on in each settle file.
+
+## 7. Amendment 2 — Langston 1586415509199523880 folded (2026-12-26)
+**Item 2 (RULED): the live-key leg reads a Dec-7 runtime against a Dec-26 tree.**
+- Instrument: ancestry, never dates. `git merge-base --is-ancestor bf656884c 8c8b46bf6` = yes; `e940b9585` against `bf656884c` = no (control in the script).
+- **Enumerated once, not sampled:** `OBJ2_CHUNKS/OBJ2_DEPLOY_GAP.py` → `OBJ2_DEPLOY_GAP.tsv`. Deployed sha read from staging's dt-deploy record and checkout at **2026-12-26T16:09:38Z** (`bf656884c…`, restart 730), stamped in the file header. `git diff --name-status bf656884c 8c8b46bf6 -- server/`: 227 files (101 added), 19 forward migrations.
+- Per row: site file at the deployed sha (same / changed / added), module and constant parsed from the call (imported constants resolved from their export at the pin), live rows, and whether any migration at the deployed sha names the key (schema-presence control only, never a substitute). Controls run first: a long-seeded key reads seeded; the retry-storm commit reads outside the deployed sha.
+- Marks over 323 rows: **READABLE 223 · STAMPED 91** (file changed, live rows present) **· UNREADABLE 3** (A083, A085, A211: zero rows, key or reading file not in the deployed code) **· ZERO-UNSEEDED 1** (A203: zero rows, file unchanged, no seed; hand-check for a runtime writer when Q12 settles) **· UNPARSED 5** (A108, A305, A312, A314, A321; hand-checked only if a disagreement rests on the live-key leg).
+- **A live row is presence evidence on its own:** any row with live rows > 0 is READABLE or STAMPED, whatever the seed search says.
+- **Tally re-cut:** A083 and A085 leave the A:B denominator (not scored for either reader). Q05 settle corrected. **Totals in the Q06-Q10 settle files are pre-amendment-2: subtract 2 from B.** Through Q11: **3 for A : 90 for B : 1 neither, over 94 scored; 2 unreadable.**
+- Reader B's brief now points at the TSV; future reader prompts list it as an allowed input (it holds marks, no verdicts).
+
+**Item 1:** Q04 A059 write-up corrected — `:9366` is the posture-read catch; the floor's trace is `amr-gates.ts:173-177`; dry_run never calls `recordWouldBlock` for it (`:182-183`); the two allow arms `:142` and `:173-180` kept apart; five allow paths listed. Brief: enumerate arms from the flag-state resolution.
+
+**Item 3:** Q04 A067 catch corrected — the sector-floor throw lands in the xStock scanner's cycle catch (`scanner.ts:958` publish, `:1161` catch, re-pinned at `8c8b46bf6`): the scan cycle aborts at publish every tick, market-indicators keeps the prior snapshot. Class unchanged. Comment correction folds into the next work on that file (his disposition).
+
+**Outside scope, as he surfaced it:** the 19-day deploy gap. My deploys are parked behind PM's slot and the deploy-tool release (memory, `B-VTS-REPLAY-GAPS` Step 6 parked at preflight); I am not proposing a slot.
+
+**A084 basis corrected in passing:** `:1923` is the P7 priced-pass gate (`promotion_price_max_age_ms`), not a second plan-age read; class NFC unchanged.
