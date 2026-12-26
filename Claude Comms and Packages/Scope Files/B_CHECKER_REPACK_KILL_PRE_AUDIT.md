@@ -1,7 +1,8 @@
 # B-CHECKER-REPACK-KILL — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 change-class: non_architecture (as declared in the scope, `45abe5861`)
-Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r11 (12-26) — Langston's r10 F2/F3 conditions folded: key bound restated (3 + 1 per resolve), fold key carries the result,
+Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r12 (12-26) — Langston CONFIRMED r11; his two Step-3 conditions and three notes written in (unreadable-store residual, key
+count by parsed field, fold body, one_shot, ack on the fold row). r11: key bound restated (3 + 1 per distinct result + 1 per resolve), fold key carries the result,
 counter counted from the whole store; templated OnFailure with a new handler; no ExecStopPost. r10 (12-26) — Langston's r9 items folded: F1 figure corrected (3 of 9, not 5), F2 per-occurrence cap, F3 condition-failure
 page distinction. r9 (12-26) — Langston's r8 CHANGES-NEEDED folded: summary leg re-measured from a fully classified journal (copy deploy-readable),
 r8's "peak not logged" corrected, a gc-side `ExecCondition` makes the exclusion structural on the start path; gc page per-occurrence and exercised;
@@ -304,8 +305,14 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   alone would freeze the body and hide it. **Bound, stated honestly: 3 + 1 per distinct result + 1 per resolve** — resolving a folded row
   (the required handling, P4c/P7) frees its key, so the next kill that day mints again. That is accepted: each extra row follows a human
   resolve. **The day's count** comes from the alert store itself — every row, any state, whose key starts `<unit>:<date>:occ:` — so a
-  resolve or a reboot cannot reset it; if the store cannot be read, the handler pages per occurrence (it fails toward paging, never toward
-  silence). **The handler:** a templated `OnFailure=checker-gc-failed@%n.service` — per `systemd.exec(5)` on the box (Langston read it), the
+  resolve or a reboot cannot reset it. **The count is an enumeration:** each row is parsed and its `dedupe_key` field compared — never a
+  text match on raw lines, since this handler's own bodies and metadata quote these keys and a substring count would tip it into fold mode
+  early. **Store failure, stated precisely (r12):** a row that will not *parse* is skipped and the handler pages per occurrence; but the count
+  and the page are the same file, so a store that cannot be *reached* (missing, permissions, a wedged lock) fails the page too — toward
+  silence. What covers that residual is weaker: the gc unit is left `failed` and its journal holds the kill. **`one_shot`:** the handler adds
+  through the `system-alerts` CLI, which cannot set it, so a resolved key really is free (the "+1 per resolve" term depends on it; if it ever
+  calls `createAlert` directly, it states `one_shot` false). **A folded row says it is a fold** — "Nth kill today with result X; earlier
+  kills: …" — so one body is not read as one kill. **The handler:** a templated `OnFailure=checker-gc-failed@%n.service` — per `systemd.exec(5)` on the box (Langston read it), the
   `$MONITOR_SERVICE_RESULT`/`EXIT_CODE`/`EXIT_STATUS`/`INVOCATION_ID` variables are not passed to a handler shared by several units, so a
   plain handler would carry nothing, silently. It is **new code in this batch**, not the Token Watch pager: that one (`unit_failed.py %i`)
   takes the unit name alone and its body is a tail of the unit's recent error lines, not the failing run's, and nothing here has yet consumed
@@ -345,7 +352,8 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
 - **P7 ← A8.** System Impact Map: a "checker clone upkeep" entry beside the B-GOV block — the two units, the shared lock, what
   each writes, the gc's memory and timer, and the alert that sees a failure. **r7:** the r6 acknowledged-row sentence is withdrawn (P4(3));
   instead P7 records that the guard keys on the column only, which open conditions P4/P4b cover, and any left uncovered. **r9:** and it
-  states the rule itself — **after install, checker governance rows are resolve-only; an ack silences that condition for good.**
+  states the rule itself — **after install, checker governance rows are resolve-only; an ack silences that condition for good.** And for
+  the gc's folded page (not a governance row): an ack mutes it until the UTC date turns, at most ~24 h — resolve it instead.
 - **P4c ← Langston r8 item 4 (folded into this batch).** The person triaging reads the alert, not the System Impact Map. The `gov-staleopen`
   body (`poller.mjs:332` at `d950b62fb`) ends "Confirm it is still legitimately open or close it." — after P4b that invites the permanent
   mute. Step 3 rewrites the line: still open ⇒ leave it active and record it in `GOVERNANCE_EXCEPTIONS`; closed ⇒ resolve it; **do not
