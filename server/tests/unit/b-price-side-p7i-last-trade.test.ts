@@ -115,7 +115,7 @@ describe('P-7i — the live-pricing adapter stores the print and its receipt tim
     const OLD = 1_600_000_000_000;
     adapter.priceCache.set(livePricingAdapter.keyOf(SYM, 'crypto_spot'), {
       symbol: SYM, price: 80, timestamp: new Date(OLD).toISOString(), source: 'kraken_rest', producer: 'kraken_rest_poller',
-      observedAt: OLD, cachedAt: Date.now(), bid: null, ask: null, sidesCapturedAtMs: null, venueObservedAtMs: null,
+      observedAt: OLD, cachedAt: Date.now(),
       lastTradePrice: 77, lastTradeReceivedAtMs: OLD,
     });
     restRateLimiter.check(SYM); // arm the cooldown -> the next REST ask is the re-serve

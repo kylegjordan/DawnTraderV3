@@ -124,8 +124,9 @@ export interface PriceTickEvent {
   source: 'kraken_ws';
   /**
    * B-EXIT-PROVENANCE (#741) — REQUIRED, never optional. `source` is 'kraken_ws' for BOTH the
-   * ticker print and the book midpoint, which is precisely how a ghost-contaminated mid reached the
-   * exit monitor wearing a clean feed's badge. This says which HANDLER emitted it. Required + closed
+   * ticker-channel midpoint and the mini-book midpoint (two midpoints of two different books —
+   * #952/#941), which is precisely how a ghost-contaminated mini-book mid reached the exit monitor
+   * under the same label as the ticker's. This says which HANDLER emitted it. Required + closed
    * means a fourth producer is a COMPILE ERROR rather than a silent absence (#546).
    */
   producer: PriceProducer;
@@ -1508,7 +1509,8 @@ export class KrakenWebSocketAdapter extends EventEmitter {
       // B78.1: emit priceTick event instead of direct call to livePricingAdapter.
       // ★ #741: THE CONTAMINATED PATH. This midpoint comes from the mini-book whose truncation
       // defect let ghost bids sit above the real ask, and it is emitted with the SAME `source`
-      // as a ticker print — which is exactly why the exit monitor could not tell them apart.
+      // as the ticker channel's midpoint — which is exactly why the exit monitor could not tell
+      // them apart (both are midpoints; they differ by which book, #952/#941).
       // ⭐ THE SIDES TRAVEL NOW. `bestBid`/`bestAsk` are the very values the midpoint above was
       // computed from — they were in scope and were being discarded one line later.
       this.emitPriceTick({

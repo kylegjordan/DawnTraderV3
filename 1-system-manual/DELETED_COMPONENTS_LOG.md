@@ -6,6 +6,14 @@
 
 ---
 
+## `live-pricing-adapter.ts` `CachedPrice` — the four side fields `bid`, `ask`, `sidesCapturedAtMs`, `venueObservedAtMs` — DELETED 2026-12-26 (B-EXIT-TICKER-LEG-ADAPTER-SIDES, row 65, `#952`, CC-C; pre-audit A2)
+
+**What:** the four fields on the adapter's private `CachedPrice` row (the map at `live-pricing-adapter.ts:400`), and their three writes — the REST quote write, `updateCache`'s map write, and `seedLastKnownGoodPrice`. `updateCache`'s side PARAMETERS and its forward to the shared price cache are **kept**: that hand-off is the live path the exit trigger's ticker leg reads.
+**Why:** `9217e0faa` (2026-09-06, B-PRICE-SIDE-BY-JOB) put the sides on this row for the exit trigger. At `8a-P2` (`b434511cf`) the exit trigger stopped reading this map's sides and took them from the book and the shared cache through `selectTouchPrice`. Since then nothing read them here (disposition 5).
+**Blast radius:** census at the ref — all 22 lines that touch `this.priceCache` in the adapter read; none reads a side field. The only `.bid`/`.ask` reads in the file are off `_restSides`, `_paired` and the tick event. `PriceQuote` (what `getPriceWithFallback` returns) has no side fields. `CachedPrice` is not exported. Langston re-read A2 independently at `4be040b7f` and confirmed. tsc baseline 313 = 313. Two test fixtures that seeded the four fields were trimmed. **Control:** `b-exit-ticker-leg-adapter-sides.test.ts` proves stated sides still reach the shared row on both the WebSocket and `kraken_rest` branches (mutation-proved on each), because dropping the forward would still compile — the shared cache's side parameters default to null and keep the old sides.
+**Archive:** `1-system-manual/_archive/deleted-code/live-pricing-adapter.CachedPrice-side-fields.2026-12-26.ts.removed` (the interface as it stood at the parent).
+**Left intentionally:** `updateCache`'s `bid`, `ask`, `sidesCapturedAtMs`, `venueObservedAtMs` and `sideSizes` parameters and the forward — live, not legacy.
+
 ## Crypto birth OFF switch — Phase A code removal (B-PRICE-SIDE-BY-JOB 8c-OFF-REMOVAL)
 
 The `crypto_birth_sided_enabled` reader, field, active birth OFF branch, switch-only boot field and switch tests supported the 8c dark launch. KD-91 enabled sided birth. The registered week was NO-RESULT with no stop trigger, and Coltrane discharged the hold at `34fec1121b8127fc987ab85c837cf31e366169e7`.

@@ -51,8 +51,10 @@ interface RestFallbackMetric {
  * B-EXIT-PROVENANCE (#741/#743) — WHICH HANDLER PRODUCED A PRICE, as distinct from which FEED it
  * came from. `source` answers a POLICY question (may the engine act on this?); `producer` answers a
  * PROVENANCE question (where did this number actually come from?). Conflating those two is what let
- * a ghost-contaminated book MIDPOINT and a clean ticker PRINT both arrive stamped `kraken_ws` — the
- * `#741` defect. Named for the producing HANDLER, never the feed.
+ * a ghost-contaminated mini-book midpoint and the ticker channel's midpoint both arrive stamped
+ * `kraken_ws` — the `#741` defect. Both are midpoints of a best bid and offer (the ticker leg falls
+ * back to the last trade only when a side is missing, `kraken-v2-translator.ts`); they differ by
+ * WHICH book, not by kind (#952/#941). Named for the producing HANDLER, never the feed.
  *
  * ⛔ CLOSED UNION, and `producer` is REQUIRED wherever it appears: an optional field would let a
  * future producer omit it, and that absence is indistinguishable from a missed stamp (#546).
@@ -326,23 +328,12 @@ interface CachedPrice {
   /** ★ #743: original venue observation time. `cachedAt` may advance; THIS MUST NOT. */
   observedAt: number;
   cachedAt: number;
-  /**
-   * ⭐ B-PRICE-SIDE-BY-JOB — THE TWO TRANSACTABLE SIDES, CARRIED ONTO THE ENTRY THE EXIT TRIGGER
-   * READS. `getPriceWithFallback` returns this object, and `active-execution-engine.ts:1485`
-   * consumes it — so before this field the exit path held a midpoint and had no route back to
-   * the two prices it was built from.
-   * ⛔ `null` MEANS "this producer did not observe a side" and is never coerced to the mark.
-   */
-  bid: number | null;
-  ask: number | null;
-  /** When the SIDES were observed BY US — NOT `observedAt`/`cachedAt`, which date the MARK. */
-  sidesCapturedAtMs: number | null;
-  /**
-   * ⭐ THE VENUE'S OWN TIMESTAMP (§14). `null` when the producer did not supply one.
-   * ⛔ Kept beside our clock rather than replacing it, so `sidesCapturedAtMs − venueObservedAtMs`
-   * is computable — that difference is the first honest measurement of our end-to-end price lag.
-   */
-  venueObservedAtMs: number | null;
+  // ⛔ B-EXIT-TICKER-LEG-ADAPTER-SIDES (row 65, #952): THIS ROW CARRIES NO BID/ASK. The four side fields
+  // (`bid`, `ask`, `sidesCapturedAtMs`, `venueObservedAtMs`) were written here by `9217e0faa` for the exit
+  // trigger, which stopped reading this map at `8a-P2` (`b434511cf`): it now takes sides from the book and
+  // the SHARED cache (`price-cache.ts`) via `selectTouchPrice`. Nothing read them here. `updateCache` still
+  // receives the sides and FORWARDS them to the shared cache — that hand-off is the live path and is kept.
+  // Removal record: `DELETED_COMPONENTS_LOG.md`.
   /**
    * B-PRICE-SIDE-BY-JOB r5 P-7i: the venue's TRUE LAST TRADE and our receipt time for it. ⛔ The pair moves TOGETHER: a
    * write that carries no print keeps the row's existing pair, so a carried print never wears a new stamp.
@@ -655,15 +646,6 @@ export class LivePricingAdapter {
             // old the price really is.
             observedAt: quote.observedAt ?? Date.now(),
             cachedAt: Date.now(),
-            // ⛔ NULL SIDES, STATED NOT OMITTED — this writer resolves a MARK only and never
-            // observed a book side. Omitting them would let a level constructor read the mark's
-            // freshness as the side's, which is the W-3 defect this field exists to end.
-            bid: null,
-            ask: null,
-            sidesCapturedAtMs: null,
-            // ⛔ This REST quote path resolves a mark and carries no venue stamp we parse.
-            // Stated, not omitted — an unstated time is indistinguishable from a fresh one.
-            venueObservedAtMs: null,
             lastTradePrice: _lastTrade.price,
             lastTradeReceivedAtMs: _lastTrade.at,
           });
@@ -1191,6 +1173,7 @@ export class LivePricingAdapter {
      * and a level built on the survivor is indistinguishable from one built on a real quote.
      * ⛔ `null` IS LEGITIMATE AND IS NOT "OMITTED": a one-sided book, or the v1 fallback that does
      * not parse sides at all, has no bid — and SAYING SO is the honest answer.
+     * ★ Row 65: these four (and `sideSizes`) are FORWARDED to the shared cache only; this adapter's own row keeps none.
      */
     bid: number | null,
     ask: number | null,
@@ -1258,24 +1241,17 @@ export class LivePricingAdapter {
       // "observed" and "cached" legitimately coincide.
       observedAt: now,
       cachedAt: now,
-      // ⭐ THE SIDES, WITH THEIR OWN CAPTURE INSTANT. This entry is what `getPriceWithFallback`
-      // returns and therefore what the EXIT TRIGGER reads — so until this commit the exit path
-      // held a midpoint with no route back to the two prices it was built from.
-      bid,
-      ask,
-      sidesCapturedAtMs,
-      venueObservedAtMs,
       lastTradePrice: _lastTradePrice,
       lastTradeReceivedAtMs: _lastTradeReceivedAtMs,
     });
     
     // Phase 8.8.4-IA-PRICE-CACHE: Update centralized price cache for active trades
-    // ⭐ AND THE SHARED STORE GETS THEM TOO — one write reaching BOTH the exit trigger (the map
-    // above) and SIGNAL GENERATION (the shared cache, read at `signal-orchestrator.ts:2387`).
-    // ⛔ THE VENUE CLOCK TRAVELS THIS HOP TOO. It reached the map above and STOPPED HERE until
-    // 2026-09-06 — the same one-consumer-not-the-other shape as W-3, one field over: the exit
-    // trigger could see the venue's stamp and signal generation could not, so a level built from
-    // the shared cache had no route to the only clock that is not ours.
+    // ⭐ THE SIDES GO TO THE SHARED STORE — the ONLY place they land (row 65: the map above no longer holds
+    // them). The shared cache feeds BOTH the exit trigger's ticker leg (`selectTouchPrice`, since `8a-P2`) and
+    // SIGNAL GENERATION. ⛔ THE VENUE CLOCK TRAVELS THIS HOP TOO (since 2026-09-06): drop any of `bid`, `ask`,
+    // `sidesCapturedAtMs`, `venueObservedAtMs`, `sideSizes` from the call below and it still COMPILES — the
+    // shared cache's side parameters default to null and keep the old sides — so the ticker leg would freeze.
+    // `b-exit-ticker-leg-adapter-sides.test.ts` is the control.
     // B-PRICE-SIDE-BY-JOB r5 P-7k: the producer states the kind; this write's own print goes through, and the unified row
     // applies P-7i's carry rule itself.
     // ⛔ `3n.l` increment 2, P9 (i): A REST WRITE GOES TO THE REST WRITER. This hop called `updateFromWebSocket` whatever
@@ -1368,13 +1344,6 @@ export class LivePricingAdapter {
       // the print's age, so carrying never lies; erasing would destroy a fact.
       lastTradePrice: existing?.lastTradePrice ?? null,
       lastTradeReceivedAtMs: existing?.lastTradePrice != null ? existing.lastTradeReceivedAtMs : null,
-      // ⛔ NULL SIDES, STATED NOT OMITTED — this writer resolves a MARK only and never
-      // observed a book side. Omitting them would let a level constructor read the mark's
-      // freshness as the side's, which is the W-3 defect this field exists to end.
-      bid: null,
-      ask: null,
-      sidesCapturedAtMs: null,
-      venueObservedAtMs: null,
     });
     
     // Ensure symbol is tracked

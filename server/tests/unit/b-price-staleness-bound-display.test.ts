@@ -24,7 +24,7 @@ function seed(symbol: string, source = 'kraken_rest') {
   adapter.priceCache.set(adapter.keyOf(symbol, cls(symbol)), {
     symbol: adapter.normalizeSymbol(symbol), price: 123.45, timestamp: new Date(NOW).toISOString(), source,
     producer: 'kraken_rest_poller', observedAt: OBSERVED, cachedAt: NOW, // receipt just now; observation ten minutes ago
-    bid: null, ask: null, sidesCapturedAtMs: null, venueObservedAtMs: null, lastTradePrice: null, lastTradeReceivedAtMs: null,
+    lastTradePrice: null, lastTradeReceivedAtMs: null,
   });
 }
 

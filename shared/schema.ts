@@ -1913,8 +1913,9 @@ export const closedTradesTable = pgTable("closed_trades", {
   // enumeration the scope never had.
   //
   // WHY THIS EXISTS: `price_source` answers a POLICY question (may the engine act on this
-  // price?). It CANNOT answer a PROVENANCE question. A ghost-contaminated book MIDPOINT and
-  // a clean ticker PRINT both arrive stamped `kraken_ws` — that is #741, and it is why a
+  // price?). It CANNOT answer a PROVENANCE question. A ghost-contaminated mini-book midpoint
+  // and the ticker-channel midpoint (two midpoints of two books, #952/#941) both arrive
+  // stamped `kraken_ws` — that is #741, and it is why a
   // `*_price_producer` column exists ALONGSIDE `*_price_source` rather than replacing it.
   // Merging them is what created the defect: a policy label was read as provenance evidence.
   //

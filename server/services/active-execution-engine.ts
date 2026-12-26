@@ -2657,7 +2657,7 @@ export class ActiveExecutionEngine {
     // (#546) — the same argument that made `producer` required on the tick itself.
     // ★ IT IS PASSED, NOT RE-DERIVED. The only variable in scope at the call site is `priceSource`,
     // which on the crypto WS leg is `'kraken_ws'` — the exact stamp #741 proves CANNOT discriminate
-    // a book midpoint from a ticker print. A producer derived from it would be a tick producer BY
+    // the mini-book midpoint from the ticker-channel midpoint (#952/#941). A producer derived from it would be a tick producer BY
     // NAME and would pass the fence GREEN, so the fence would RATIFY the defect rather than catch it.
     provenance: { producer: PriceProducer; source: string; observedAtMs: number | null },
     // ⛔ `8a-P4b` X1 — the xStock sides the book-state guard judged THIS tick (J1), or the unjudged raw sides with
@@ -3444,8 +3444,9 @@ export class ActiveExecutionEngine {
         // only the CALL SITE was the same omission BLOCKER-3 found on the target table.
         // `priceSource` answers a POLICY question (may the engine act on this price?);
         // `priceProducer` answers a PROVENANCE question (which handler produced the number?).
-        // Conflating them is #741: a ghost book MIDPOINT and a clean ticker PRINT both stamp
-        // `kraken_ws`, so `priceSource` alone CANNOT discriminate them.
+        // Conflating them is #741: a ghost-contaminated mini-book midpoint and the ticker-channel
+        // midpoint both stamp `kraken_ws` (two midpoints of two books, #952/#941), so `priceSource`
+        // alone CANNOT discriminate them.
         // ⛔ ASSIGNED ON ALL THREE RESOLUTION BRANCHES BELOW — never derived from `priceSource`,
         // and `observedAtMs` is NEVER `diffMs` (`:1245` is inter-tick CADENCE, and the log at
         // `:1272` already mislabels it `ageMs=`; taking it would be a wrong-object stamp

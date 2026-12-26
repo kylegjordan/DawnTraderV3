@@ -1,0 +1,41 @@
+interface CachedPrice {
+  symbol: string;
+  // B-SYMBOL-CLASS-IDENTITY P6a: the class this row is keyed under. One ticker can name two instruments
+  // (a plain-form xStock and a crypto pair), so the ticker alone cannot say whose price this is.
+  assetClass: AssetClass;
+  price: number;
+  timestamp: string;
+  source: 'mock' | 'kraken_ws' | 'kraken_equities_ws' | 'kraken_rest' | 'entry_seed' | 'last_known_good';
+  /** B-EXIT-PROVENANCE: `no_price_produced` excluded at the TYPE level — `price` here is non-null. */
+  producer: CachedProducer;
+  /** ★ #743: original venue observation time. `cachedAt` may advance; THIS MUST NOT. */
+  observedAt: number;
+  cachedAt: number;
+  /**
+   * ⭐ B-PRICE-SIDE-BY-JOB — THE TWO TRANSACTABLE SIDES, CARRIED ONTO THE ENTRY THE EXIT TRIGGER
+   * READS. `getPriceWithFallback` returns this object, and `active-execution-engine.ts:1485`
+   * consumes it — so before this field the exit path held a midpoint and had no route back to
+   * the two prices it was built from.
+   * ⛔ `null` MEANS "this producer did not observe a side" and is never coerced to the mark.
+   */
+  bid: number | null;
+  ask: number | null;
+  /** When the SIDES were observed BY US — NOT `observedAt`/`cachedAt`, which date the MARK. */
+  sidesCapturedAtMs: number | null;
+  /**
+   * ⭐ THE VENUE'S OWN TIMESTAMP (§14). `null` when the producer did not supply one.
+   * ⛔ Kept beside our clock rather than replacing it, so `sidesCapturedAtMs − venueObservedAtMs`
+   * is computable — that difference is the first honest measurement of our end-to-end price lag.
+   */
+  venueObservedAtMs: number | null;
+  /**
+   * B-PRICE-SIDE-BY-JOB r5 P-7i: the venue's TRUE LAST TRADE and our receipt time for it. ⛔ The pair moves TOGETHER: a
+   * write that carries no print keeps the row's existing pair, so a carried print never wears a new stamp.
+   * r2 (Langston chunk-3 C2 and (3)): ALL THREE writers of this row carry — `updateCache`, the quote write after a fetch,
+   * and `seedLastKnownGoodPrice`. ⛔ The pair is UNBOUNDED IN AGE BY DESIGN: no writer drops a print for being old. The
+   * age lives in `lastTradeReceivedAtMs`, and a reader applies its own ceiling and refuses, as `selectTouchPrice` does;
+   * a write-side age cut would make an old print indistinguishable from a symbol that never printed (#546).
+   */
+  lastTradePrice: number | null;
+  lastTradeReceivedAtMs: number | null;
+}
