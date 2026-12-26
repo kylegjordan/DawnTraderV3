@@ -39,7 +39,7 @@ Staging reads were taken at **2026-12-26 09:15-09:25Z**: files, the process tabl
 - **What the F6 restart does differently:** at boot, the lifecycle controller's `init()` sees `insideWeekendWindow=true`. It marks open xStock VTS trades weekend-suspended (already true since the Fri 01:00Z shutdown), pauses the xStock scanner, and writes one `boot_state_reconciliation` audit row (`session-lifecycle-controller.ts:200-260` at `bf656884c`; the file and `market-hours.ts` are unchanged in D `cb572666b`, by `git diff --stat`, control: `signal-orchestrator.ts` shows +193).
   - This is the designed crash-mid-weekend path ("Mode A"), not a fault.
   - It does not touch the paper engine, so F6's `engineRunning` / `engineExpected` post-condition is unaffected.
-- **Expected after F6:** one log line `[B-NEW-36][LIFECYCLE_INIT_OK] insideWindow=true … scanner=paused`, and that audit row.
+- **Expected after F6:** three boot lines (`LIFECYCLE_INIT`, `LIFECYCLE_INIT_OK … insideWindow=true … scanner=paused`, `LIFECYCLE_INIT_DONE`) and that audit row. The row is written on both arms, so F7 records its `status` (Langston `1586315849768112204`, who also confirmed both files byte-identical at `bf656884c` and `cb572666b` by sha256).
   - **`LIFECYCLE_INIT_FAIL` is a report to PM and CC-C, not a release fault.** The 30 s poll-reconcile is the continuous driver and re-applies the weekend state.
 - **No weekend timer fires in the slot:** the restart side is the poll-reconcile crossing at 01:00Z Dec 28.
 - **R1 (crypto VTS rows at restart + 35 min) is unaffected:** crypto trades through the weekend and remains the control.
@@ -58,6 +58,8 @@ Staging reads were taken at **2026-12-26 09:15-09:25Z**: files, the process tabl
   - Tick times drift. **INFRA's 08:30Z read on the day sets the real time**, and the pause itself needs PM's go again.
 
 ## 5. Database quiet hours (main pool, `[POOL_MINUTE_V2] pool=dawntrader_main` lines in `error.log` and its archives)
+
+**A forecast, not the gate:** F0, F3 and the pre-F6 read re-run the pool read live with its own instrument check. Before T0 the one active acquire-timeout row on the main pool, `40b30b69` (Dec 25 14:58:25Z), was resolved with evidence (09:33:38Z Dec 26) so a fresh burst mints a row again.
 
 Per hour: acquire timeouts, connect-timeout lines, and minutes with waits over 5 s. The 09Z hour has 60 of 60 lines on each full day. **Instrument control:** the same read shows Dec 25 14Z with 223 acquire timeouts, 1 connect timeout and a 73,100 ms worst wait (the predicted 14:57Z freeze), so a bad hour is visible.
 
