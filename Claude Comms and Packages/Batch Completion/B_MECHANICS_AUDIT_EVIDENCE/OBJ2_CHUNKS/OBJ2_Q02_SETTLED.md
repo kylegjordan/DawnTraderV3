@@ -20,7 +20,7 @@ Pin `8c8b46bf6`. Inputs `inputs/Q02.tsv` (18 rows); reader A = `OBJ2_RERUN_PIN.m
 
 | id | lead | reader B | settled | basis at the pin |
 |---|---|---|---|---|
-| A021 | A-CONFIRMED | NOT-FAIL-CLOSED | **NOT-FAIL-CLOSED** (for B) | readXstockSigmaCacheConfig is called inside the try at rtb-retirement-ask.ts:66 (try :43, catch :88 returns `{ ok: false }`); at birth signal_quality_evaluator.ts:357 sets `skip_price_refused` and the EntryWindow gate is not judged (the same seam settled for A015 in Q01). The exit, VTS and sigma-kick callers refuse (A); the row takes the least safe. Read at the pin. |
+| A021 | A-CONFIRMED | NOT-FAIL-CLOSED | **NOT-FAIL-CLOSED** (for B) | readXstockSigmaCacheConfig is called inside the try at rtb-retirement-ask.ts:66 (try :43, catch :88 returns `{ ok: false }`); at birth server/core/filters/signal_quality_evaluator.ts:357 sets `skip_price_refused` and the EntryWindow gate is not judged (the same seam settled for A015 in Q01). The exit, VTS and sigma-kick callers refuse (A); the row takes the least safe. Read at the pin. |
 | A022 | A-CONFIRMED | NOT-FAIL-CLOSED | **NOT-FAIL-CLOSED** (for B) | same function (readXstockSigmaCacheConfig, mark-staleness-config.ts:44-52) and same callers as A021. |
 | A023 | A-CONFIRMED | NOT-FAIL-CLOSED | **NOT-FAIL-CLOSED** (for B) | same function (readXstockSigmaCacheConfig, mark-staleness-config.ts:44-52) and same callers as A021. |
 | A024 | A-CONFIRMED | NOT-FAIL-CLOSED | **NOT-FAIL-CLOSED** (for B) | same function (readXstockSigmaCacheConfig, mark-staleness-config.ts:44-52) and same callers as A021. |

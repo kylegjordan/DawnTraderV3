@@ -171,7 +171,7 @@ Handler convention: the line is the `catch` line, or the guard / comparison / fa
     }));
 ```
 
-The nine groups it serves are listed at `:398-408`. The first refresh is handled separately, by the catch at `:389`.
+The nine group entries it serves are at `:399-407`, inside the `:398-408` declaration. The first refresh is handled separately, by the catch at `:389`.
 
 ## 4. Totals
 

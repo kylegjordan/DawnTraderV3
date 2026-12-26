@@ -28,7 +28,7 @@ Of 108 scored disagreements, the first-pass table was right on 5 and reader B on
 | B | 102 | 25 | 27 / 13 | 74 / 11 | 1 / 1 (A235) |
 | A | 5 | 4 | 2 / 1 | 2 / 2 | 1 / 1 |
 
-The next-largest handlers are the RTB retirement-ask catch (11 rows NOT-FAIL-CLOSED: the SQE then skips the entry window, `rtb-retirement-ask.ts:88`), the RTB at-ask re-price catch (6, `ready_to_buy_service.ts:1241`), the global-friction catch (5, `market-indicators.ts:380`) and the recorder-watch catch (5 NOT-FAIL-CLOSED, `recorder-connection.ts:498`). Per-row and grouped tables: `OBJ2_MECHANISM_COLUMN.md`.
+The next-largest handlers are the RTB retirement-ask catch (11 rows NOT-FAIL-CLOSED: the SQE then skips the entry window, `rtb-retirement-ask.ts:88`), the RTB at-ask re-price catch (6, `ready_to_buy_service.ts:1241`), the global-friction catch (5, `market-indicators.ts:380`) and the recorder-watch catch (5 NOT-FAIL-CLOSED, `recorder-connection.ts:498`). For the RTB retirement-ask group, the evidence is a contrast inside one function. When the read fails, the SQE sets `skip_price_refused` (`server/core/filters/signal_quality_evaluator.ts:357`), and `applyPlanGates` pushes no failure on that outcome (`:390-395`, "not judged (counted)"). Yet the same function refuses `settings_unresolved` at `:370-371`, "refused, never assumed". So it fails closed on one unresolved input and skips on another (Langston walked this path, 1586460267166830728). Per-row and grouped tables: `OBJ2_MECHANISM_COLUMN.md`.
 
 ## 3. Independence — third reader (amendment 4, drawn at `3240faee5` before it ran)
 Population A (scored disagreements): **15 of 15** agree with the settled verdict and mark. Every drawn row had been settled for B, and none of the six rows settled for A or neither was drawn. Population B (agree rows): **8 of 10**. Misses:
@@ -55,19 +55,19 @@ A detector that reads its levers in one bulk call and compares them raw has no h
 
 ## 6. Findings for the report (no change proposed here; each is a proposal for Kyle's list)
 **False fail-closed assurances** — places that read as a safety check and are not one:
-- **A067:** `directional-bias-store.ts` `getSectorCoverageFloor` throws on a missing row. The throw lands in the xStock scanner's cycle catch (`xstock_spot/scanner.ts:958` publish, `:1156-1162` catch), so the scan cycle aborts at publish every tick, and `market-indicators.ts:517-523` keeps serving the prior snapshot. Stale, not refused. The comment is corrected at the next work on that file (Langston's disposition).
-- **`amr-gates.ts:174-175`:** the confidence floor's allow arm (A059's trace, `:173-177`; dry_run never calls `recordWouldBlock` for it, `:182-183`).
-- **`exit-strategy-replay-service.ts:95`:** a `required` list that is empty and never checked. It is the root of A300's NOT-FAIL-CLOSED.
-**A DB-governed setting shadowed by a coded literal:** A212, `signal_orchestrator.evaluation_interval_ms`, has a live row, but both production constructions pass `30000` (`active-portfolio-manager.ts:229`; `trading-engine.ts:60`, the legacy `TradingEngine`, `#578`). The read never runs.
+- **A067:** `server/core/metrics/directional-bias-store.ts` `getSectorCoverageFloor` throws on a missing row. The throw lands in the xStock scanner's cycle catch (`server/asset_classes/xstock_spot/scanner.ts:958` publish, `:1156-1161` catch), so the scan cycle aborts at publish every tick, and `server/services/market-indicators.ts:517-523` keeps serving the prior snapshot. Stale, not refused. The comment is corrected at the next work on that file (Langston's disposition).
+- **`server/core/governance/amr-gates.ts:164`:** the confidence-floor test is `if (input.confidence !== undefined && …)`, so an absent confidence pushes no block and `:187` returns `allowed = blocks.length === 0`, which is **true under enforce as well as dry_run**. It contradicts the assurance comment at `:174-175`; the `:173-179` block itself does fail closed under enforce (A059's trace; Langston 1586460267166830728).
+- **`server/services/exit-strategy-replay-service.ts:95`:** a `required` list that is empty and never checked. It is the root of A300's NOT-FAIL-CLOSED.
+**A DB-governed setting shadowed by a coded literal:** A212, `signal_orchestrator.evaluation_interval_ms`, has a live row, but both production constructions pass `30000` (`server/services/active-portfolio-manager.ts:229`; `server/services/trading-engine.ts:60`, the legacy `TradingEngine`, `#578`). The read never runs.
 **Substitute, then refused:** A319, A320, A322 (capacity gate). `num()` turns absent into 0, and later equality checks refuse it. The refusal is non-vacuous only because the expected values are 204_800, 0.80 and 60 (`:56-58`). C under the method.
-**By design, recorded with intent:** A083 (stale-plan limit OFF, KD-34), A085 (no row is OFF, `ready_to_buy_service.ts:2200-2201`), A310 (display read, "No row => null", `storage.ts:3967-3969`), A309 (warn-only by design, `calibration-epoch-ledger-check.ts:25-26`).
+**By design, recorded with intent:** A083 (stale-plan limit OFF, KD-34), A085 (no row is OFF, `server/core/rtb/ready_to_buy_service.ts:2200-2201`), A310 (display read, "No row => null", `storage.ts:3967-3969`), A309 (warn-only by design, `calibration-epoch-ledger-check.ts:25-26`).
 **setConstant (the perp-universe recompute), three write boundaries:**
-- The script path reports a committed write as failed (`scripts/perpfeed-monthly-recompute.ts:60-62`).
-- The birth path swallows a failure under a success line (`startup/passive-archive-bootstrap.ts:308-310`, `:318`).
-- A failure at `universe-loader.ts:680` is caught by nothing and skips the 28-day self-gate once (`perpfeed-monthly-recompute.ts:39`).
+- The script path reports a committed write as failed (`server/scripts/perpfeed-monthly-recompute.ts:60-62`).
+- The birth path swallows a failure under a success line (`server/startup/passive-archive-bootstrap.ts:308-310`, `:318`).
+- A failure at `server/services/passive-archive/universe-loader.ts:680` is caught by nothing and skips the 28-day self-gate once (`server/scripts/perpfeed-monthly-recompute.ts:39`).
 **Comment and log defects:**
-- `signal-orchestrator.ts:1201-1203` cites SQE `:327` (a catch brace); the guard is at `:539` and `:752`.
-- `b72-warmup.ts:403` logs `'[P19-B8.5e][warmup] mark_staleness knobs verified for xstock_spot (10 rows + floor<cap, 0<budget_k<1, refresh<maxAge)'`. The `:365-370` list asserts **11** names: the count outlived its premise when `cold_mark_max_ms` was added at `:369`. It has no behavioural effect. The one-line fix is outside this batch; Langston proposes it for Kyle's list and does not place it (1586454490037489795).
+- `server/services/signal-orchestrator.ts:1201-1203` cites SQE `server/core/filters/signal_quality_evaluator.ts:327` (a catch brace); the guard is at `:539` and `:752`.
+- `server/startup/b72-warmup.ts:403` logs `'[P19-B8.5e][warmup] mark_staleness knobs verified for xstock_spot (10 rows + floor<cap, 0<budget_k<1, refresh<maxAge)'`. The `:365-370` list asserts **11** names: the count outlived its premise when `cold_mark_max_ms` was added at `:369`. It has no behavioural effect. The one-line fix is outside this batch; Langston proposes it for Kyle's list and does not place it (1586454490037489795).
 **F-0 (narrowed, amendment 1):**
 - A boot prefetch failure never yields a running server with a cold module.
 - The live upstream of a cold-module throw is a module read sync but absent from `PREFETCH_MODULES` (`b72-warmup.ts:168`), plus the cold-start window.
