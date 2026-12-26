@@ -842,7 +842,7 @@ def selftest():
                   and all(v is not None for v in dic[k]['ratio_to_used'].values())
                   and all(abs(dic[k]['gap_if_se_scaled_by_ratio_pp'][n] - (HURDLE_PP + r * (dic[k]['published_min_retainable_gap_pp'] - HURDLE_PP))) < 1e-9
                           for n, r in dic[k]['ratio_to_used'].items())
-                  for k in INPUTS) and 'POST HOC' in dic.get('label', '') and 'PER COMPARATOR' in dic.get('label', ''),
+                  for k in INPUTS) and 'POST HOC' in dic.get('label', '') and 'PER COMPARATOR' in dic.get('label', '') and 'ONE observation on this run' in dic.get('label', ''),
               json.dumps({k: {n: round(v, 2) for n, v in dic[k]['ratio_to_used'].items()} for k in INPUTS if k in dic}))
         fam = test['family']
         check('family has 144 looks, three decide', len(fam) == 144 and
