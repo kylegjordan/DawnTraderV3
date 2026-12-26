@@ -1618,3 +1618,7 @@
 | 2026-12-26T19:26Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | Wait-fill until the first release: OLD back to row 19a, ANALYST row 65 | 1-system-manual/pm/archive/plan/2026-12.md (d45df8d7c) |
 | 2026-12-26T19:26Z | plan | Wait-fill until the first release: OLD resumes row 19a offline Step 2 design; ANALYST takes row 65 Steps 1-2 offline | Kyle 12-23 19:02Z; slot checks 20261226T192442Z_CC-A, 20261226T192448Z_CC-C | - |
 | 2026-12-26T19:26Z | batch-open | B-EXIT-TICKER-LEG-ADAPTER-SIDES (row 65) Step 1, ANALYST | PM 1586465210112409701 | - |
+| 2026-12-26T20:32Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | row 65 Steps 3-5 cleared offline after Step 2 approval (1586481083472678985) | 1-system-manual/pm/archive/plan/2026-12.md (417a9943b) |
+| 2026-12-26T20:32Z | plan | Row 65 B-EXIT-TICKER-LEG-ADAPTER-SIDES extended to Steps 3-5 offline after Step 2 approval; parks before Step 6 | PM 1586481734344642711; Langston 1586481083472678985 | - |
+| 2026-12-26T20:33Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | NEW item 5e: row 2a0f R-XSTOCK-PATTERN-TYPE review offline until the release | 1-system-manual/pm/archive/plan/2026-12.md (417a9943b) |
+| 2026-12-26T20:33Z | plan | NEW item 5e: row 2a0f R-XSTOCK-PATTERN-TYPE review, offline wait-fill once row 115 parks | slot-check 20261226T203130Z_CC-B | - |

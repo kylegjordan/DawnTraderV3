@@ -30,7 +30,7 @@ Alert-file counts, rows merged by id, by `triggers_at`:
 - Crypto prices also stop. **Crypto is the control.**
 - Database, server, disk, bridge, kill-switch or loss-limit alarms.
 - An xStock trade that OPENS or CLOSES on a price during the closure.
-- xStock prices still missing 30 minutes after a reopening time above.
+- xStock prices still missing at 01:45Z on a reopening day (Mon Dec 28, Mon Jan 4), the end of the stall-read window in the table below. Quote sizes are judged at 03:00Z.
 
 ## What is not (do not chase, restart or announce it)
 The four rows in the table, inside their windows, while crypto is still updating. Do not ack them: an ack blocks the next alarm with the same key.
