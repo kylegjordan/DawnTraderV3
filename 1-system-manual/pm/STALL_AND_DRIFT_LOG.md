@@ -245,3 +245,5 @@ Use one stable stall id until the condition changes. Record `nudge 1`, `nudge 2`
 | 2026-12-24T11:19:00Z | NEW | new-idle-1224-1110 | Idle from 11:09:58Z until its 13:20Z run, with offline work in its own batches | nudge 1 | ab86c008 | Moving 11:21:44Z; Step 10 drafts for the parked batches (73a50c9b5 on) |
 | 2026-12-24T14:19:00Z | ANALYST | analyst-watcher-dead-1224 | Watcher dead (count 0 at 14:17Z and 14:18Z, last alive 14:02Z); two Langston rulings unread, one due before 18:05Z | nudge 1 | 909ff835 | Watcher alive 14:19Z |
 | 2026-12-26T09:22:00Z | ANALYST | analyst-idle-1226-0920 | Idle from 09:20:18Z with approved offline work in rows 124b and 112; its two main items wait on Kyle | nudge 1 | 0d4901b4 | Moving 09:24:46Z, row 124b observer reader (1586313819356135518) |
+| 2026-12-26T10:23:00Z | NEW | new-idle-1226-0939 | Idle from 09:39:25Z; deploys and the 107 pilot wait for the release; alert 767560ad unread | nudge 1 | 9aa604bd | pending |
+| 2026-12-26T10:23:00Z | ANALYST | analyst-idle-1226-1011 | Idle from 10:10:58Z after the 124b reader closed; row 112 offline part open | nudge 1 | ec35a8fd | pending |
