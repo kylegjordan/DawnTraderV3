@@ -1,0 +1,101 @@
+Claude comms read, B-WORKFLOW-TRIM Step 8. Run on Kyle's laptop 2026-12-26 13:32Z to 14:11Z; output verbatim, screened for credentials (0 hits). No STILL-RUNNING CHECK row was printed in either run.
+
+=== 1. REGISTERED END: chains.py 2026-12-22T23:03:00Z 2026-12-24T15:18:00Z --crew claude --baseline 2026-12-01T09:00Z 2026-12-07T10:40Z
+
+crew claude · window 2026-12-01T09:00Z..2026-12-07T10:40Z · streams read 130 (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)
+run ledger: 0 rows in the window, 0 matched to a command; background chore commands with no recorded finish 0; {}
+chain | completed attempts (r12 count) | Bash calls | turns | mistakes (r12 count) | still running: wait / check | traffic / environment / intentional / probe | newly caught (exits 73/74/78; reported, not judged) | CI cancelled before jobs (exit 6) | commands per attempt | turns per attempt | mistakes per 100 attempts
+A chain with 0 completed attempts prints n/a: no measurement, not a rate of 0. An attempt is one push, so repeat commands to repair a failure raise commands per attempt: that is where repair work is counted.
+git save/sync | 889 (889) | 4173 | 4164 | 47 (47) | 0 / 0 | 19 / 24 / 9 / 0 | 0 | 0 | 4.69 | 4.68 | 5.3
+CI | 306 (306) | 1114 | 1114 | 15 (15) | 0 / 0 | 0 / 0 / 0 / 1 | 0 | 0 | 3.64 | 3.64 | 4.9
+comms (Discord, wake watcher) | 1108 (1108) | 3579 | 3317 | 12 (12) | 0 / 0 | 0 / 0 / 1 / 1 | 0 | 0 | 3.23 | 2.99 | 1.1
+deploy | 402 (402) | 498 | 498 | 9 (9) | 0 / 0 | 0 / 0 / 0 / 2 | 0 | 0 | 1.24 | 1.24 | 2.2
+CI attempts that got a final result: 70 of 306; commands per answered attempt 15.91 (no ledger in this window: an answer that arrived in a later notification is not seen, so this can undercount)
+
+crew claude · window 2026-12-22T23:03:00Z..2026-12-24T15:18:00Z · streams read 130 (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)
+run ledger: 1585 rows in the window, 1555 matched to a command; background chore commands with no recorded finish 16; {'row with no command: commit-push pushed': 2, 'row with no command: stage behind': 2, 'row with no command: commit-push no-stage': 2, 'row with no command: ci-wait superseded': 19, 'row with no command: ci-wait green': 2, 'row with no command: commit-push guard': 2, 'row with no command: ci-wait red': 1, 'failed with stage stage fetch': 3, 'git save/sync: failure only the ledger shows': 118, 'CI script named, no row': 43, 'CI stamp without a row': 104, 'failed with stage ci-wait superseded': 95, 'CI: failure only the ledger shows': 107, 'failed with stage ci-wait usage': 2, 'failed with stage stage behind': 43, 'failed with stage commit-push behind': 15, 'failed with stage commit-push push': 38, 'failed with stage commit-push no-stage': 4, 'failed with stage commit-push paths-differ': 1, 'failed with stage commit-push guard': 7, 'failed with stage stage mixed-index': 3, 'failed with stage stage add': 4, 'failed with stage commit-push index-changed': 4, 'failed with stage ci-wait red': 9, 'failed with stage ci-wait timeout': 1}
+chain | completed attempts (r12 count) | Bash calls | turns | mistakes (r12 count) | still running: wait / check | traffic / environment / intentional / probe | newly caught (exits 73/74/78; reported, not judged) | CI cancelled before jobs (exit 6) | commands per attempt | turns per attempt | mistakes per 100 attempts
+A chain with 0 completed attempts prints n/a: no measurement, not a rate of 0. An attempt is one push, so repeat commands to repair a failure raise commands per attempt: that is where repair work is counted.
+git save/sync | 826 (926) | 1977 | 1977 | 72 (21) | 0 / 0 | 74 / 11 / 1 / 0 | 4 | 0 | 2.39 | 2.39 | 8.7
+CI | 155 (181) | 483 | 474 | 12 (13) | 1 / 0 | 0 / 1 / 0 / 0 | 0 | 95 | 3.12 | 3.06 | 7.7
+comms (Discord, wake watcher) | 924 (922) | 2983 | 2656 | 3 (3) | 0 / 0 | 0 / 0 / 1 / 3 | 0 | 0 | 3.23 | 2.87 | 0.3
+deploy | 97 (97) | 149 | 149 | 1 (1) | 0 / 0 | 1 / 0 / 0 / 0 | 0 | 0 | 1.54 | 1.54 | 1.0
+CI attempts that got a final result: 107 of 155; commands per answered attempt 4.51
+
+PAUSE RULE: mistakes > expected + 2*sqrt(expected), once expected reaches 10. chain and rule | baseline | observed | expected | line | verdict
+save/sync | 47 of 889 | 72 of 826 | 43.7 | 56.9 | PAUSE
+comms | 12 of 1108 | 3 of 924 | 10.0 | 16.3 | under
+CI as registered (still running is a mistake on both sides) | 15 of 306 | 13 of 155 | 7.6 | 13.1 | below the minimum, no verdict
+CI, only the wrapper timeout removed (not like for like: the baseline keeps its own) | 15 of 306 | 12 of 155 | 7.6 | 13.1 | below the minimum, no verdict
+CI, still running removed on both sides | 15 of 306 | 12 of 155 | 7.6 | 13.1 | below the minimum, no verdict
+
+=== 2. BOUND: same command, end 2026-12-26T13:30:50Z
+
+crew claude · window 2026-12-01T09:00Z..2026-12-07T10:40Z · streams read 130 (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)
+run ledger: 0 rows in the window, 0 matched to a command; background chore commands with no recorded finish 0; {}
+chain | completed attempts (r12 count) | Bash calls | turns | mistakes (r12 count) | still running: wait / check | traffic / environment / intentional / probe | newly caught (exits 73/74/78; reported, not judged) | CI cancelled before jobs (exit 6) | commands per attempt | turns per attempt | mistakes per 100 attempts
+A chain with 0 completed attempts prints n/a: no measurement, not a rate of 0. An attempt is one push, so repeat commands to repair a failure raise commands per attempt: that is where repair work is counted.
+git save/sync | 889 (889) | 4173 | 4164 | 47 (47) | 0 / 0 | 19 / 24 / 9 / 0 | 0 | 0 | 4.69 | 4.68 | 5.3
+CI | 306 (306) | 1114 | 1114 | 15 (15) | 0 / 0 | 0 / 0 / 0 / 1 | 0 | 0 | 3.64 | 3.64 | 4.9
+comms (Discord, wake watcher) | 1108 (1108) | 3579 | 3317 | 12 (12) | 0 / 0 | 0 / 0 / 1 / 1 | 0 | 0 | 3.23 | 2.99 | 1.1
+deploy | 402 (402) | 498 | 498 | 9 (9) | 0 / 0 | 0 / 0 / 0 / 2 | 0 | 0 | 1.24 | 1.24 | 2.2
+CI attempts that got a final result: 70 of 306; commands per answered attempt 15.91 (no ledger in this window: an answer that arrived in a later notification is not seen, so this can undercount)
+
+crew claude · window 2026-12-22T23:03:00Z..2026-12-26T13:30:50Z · streams read 130 (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)
+run ledger: 1634 rows in the window, 1604 matched to a command; background chore commands with no recorded finish 15; {'row with no command: commit-push pushed': 2, 'row with no command: stage behind': 2, 'row with no command: commit-push no-stage': 2, 'row with no command: ci-wait superseded': 19, 'row with no command: ci-wait green': 2, 'row with no command: commit-push guard': 2, 'row with no command: ci-wait red': 1, 'failed with stage stage fetch': 3, 'git save/sync: failure only the ledger shows': 118, 'CI script named, no row': 42, 'CI stamp without a row': 115, 'failed with stage ci-wait superseded': 103, 'CI: failure only the ledger shows': 116, 'failed with stage ci-wait usage': 2, 'failed with stage stage behind': 43, 'failed with stage commit-push behind': 15, 'failed with stage commit-push push': 38, 'failed with stage commit-push no-stage': 4, 'failed with stage commit-push paths-differ': 1, 'failed with stage commit-push guard': 7, 'failed with stage stage mixed-index': 3, 'failed with stage stage add': 4, 'failed with stage commit-push index-changed': 4, 'failed with stage ci-wait red': 10, 'failed with stage ci-wait timeout': 1}
+chain | completed attempts (r12 count) | Bash calls | turns | mistakes (r12 count) | still running: wait / check | traffic / environment / intentional / probe | newly caught (exits 73/74/78; reported, not judged) | CI cancelled before jobs (exit 6) | commands per attempt | turns per attempt | mistakes per 100 attempts
+A chain with 0 completed attempts prints n/a: no measurement, not a rate of 0. An attempt is one push, so repeat commands to repair a failure raise commands per attempt: that is where repair work is counted.
+git save/sync | 1021 (1121) | 2333 | 2333 | 77 (26) | 0 / 0 | 75 / 15 / 1 / 0 | 4 | 0 | 2.29 | 2.29 | 7.5
+CI | 183 (210) | 563 | 554 | 13 (14) | 1 / 0 | 0 / 1 / 0 / 0 | 0 | 103 | 3.08 | 3.03 | 7.1
+comms (Discord, wake watcher) | 1141 (1139) | 3660 | 3243 | 7 (7) | 0 / 0 | 0 / 0 / 1 / 4 | 0 | 0 | 3.21 | 2.84 | 0.6
+deploy | 122 (122) | 179 | 179 | 2 (2) | 0 / 0 | 1 / 0 / 0 / 0 | 0 | 0 | 1.47 | 1.47 | 1.6
+CI attempts that got a final result: 122 of 183; commands per answered attempt 4.61
+
+PAUSE RULE: mistakes > expected + 2*sqrt(expected), once expected reaches 10. chain and rule | baseline | observed | expected | line | verdict
+save/sync | 47 of 889 | 77 of 1021 | 54.0 | 68.7 | PAUSE
+comms | 12 of 1108 | 7 of 1141 | 12.4 | 19.4 | under
+CI as registered (still running is a mistake on both sides) | 15 of 306 | 14 of 183 | 9.0 | 15.0 | below the minimum, no verdict
+CI, only the wrapper timeout removed (not like for like: the baseline keeps its own) | 15 of 306 | 13 of 183 | 9.0 | 15.0 | below the minimum, no verdict
+CI, still running removed on both sides | 15 of 306 | 13 of 183 | 9.0 | 15.0 | below the minimum, no verdict
+
+
+=== 3. STEPPED ENDS (same command, comms row; the steps were chosen on the attempt count only)
+end 2026-12-24T14:15:00Z: comms (Discord, wake watcher) | 894 (892) | 2888 | 2573 | 3 (3) | 0 / 0 | 0 / 0 / 1 / 3 | 0 | 0 | 3.23 | 2.88 | 0.3~comms | 12 of 1108 | 3 of 894 | 9.7 | 15.9 | below the minimum, no verdict~
+end 2026-12-24T15:00:00Z: comms (Discord, wake watcher) | 918 (916) | 2960 | 2636 | 3 (3) | 0 / 0 | 0 / 0 / 1 / 3 | 0 | 0 | 3.22 | 2.87 | 0.3~comms | 12 of 1108 | 3 of 918 | 9.9 | 16.2 | below the minimum, no verdict~
+end 2026-12-24T15:10:00Z: comms (Discord, wake watcher) | 922 (920) | 2975 | 2649 | 3 (3) | 0 / 0 | 0 / 0 / 1 / 3 | 0 | 0 | 3.23 | 2.87 | 0.3~comms | 12 of 1108 | 3 of 922 | 10.0 | 16.3 | below the minimum, no verdict~
+end 2026-12-24T15:18:00Z: comms (Discord, wake watcher) | 924 (922) | 2983 | 2656 | 3 (3) | 0 / 0 | 0 / 0 / 1 / 3 | 0 | 0 | 3.23 | 2.87 | 0.3~comms | 12 of 1108 | 3 of 924 | 10.0 | 16.3 | under~
+end 2026-12-24T15:26:00Z: comms (Discord, wake watcher) | 927 (925) | 2996 | 2669 | 3 (3) | 0 / 0 | 0 / 0 / 1 / 3 | 0 | 0 | 3.23 | 2.88 | 0.3~comms | 12 of 1108 | 3 of 927 | 10.0 | 16.4 | under~
+end 2026-12-24T15:34:00Z: comms (Discord, wake watcher) | 928 (926) | 3008 | 2678 | 3 (3) | 0 / 0 | 0 / 0 / 1 / 3 | 0 | 0 | 3.24 | 2.89 | 0.3~comms | 12 of 1108 | 3 of 928 | 10.1 | 16.4 | under~
+end 2026-12-24T15:45:00Z: comms (Discord, wake watcher) | 932 (930) | 3021 | 2690 | 3 (3) | 0 / 0 | 0 / 0 / 1 / 3 | 0 | 0 | 3.24 | 2.89 | 0.3~comms | 12 of 1108 | 3 of 932 | 10.1 | 16.4 | under~
+end 2026-12-24T16:30:00Z: comms (Discord, wake watcher) | 953 (951) | 3083 | 2742 | 3 (3) | 0 / 0 | 0 / 0 / 1 / 3 | 0 | 0 | 3.24 | 2.88 | 0.3~comms | 12 of 1108 | 3 of 953 | 10.3 | 16.7 | under~
+
+=== 4. comms_adoption.py, registered end
+ADOPTION: completed comms attempts by form: post, direct 609 (65.9%), post, wrapper 315 (34.1%); total 924
+ALL COMMS CALLS by kind (calls / turns): inbox read 1059 / 1059, wake watcher 1000 / 1000, post, direct 609 / 608, post, wrapper 315 / 314; total 2983
+MISTAKES AND OTHER FAILURES, one line each: cause | time | ledger script and stage | marker | form | first line of result
+  probe | 12-23T11:03:17Z | no ledger row | - | inbox read | 'Exit code 1 789a67043 B-PAPER-LANE-PROVENANCE Step 3: paper decision provenance, join key and drop cou'
+  probe | 12-22T23:48:32Z | no ledger row | - | inbox read | 'Exit code 1 Traceback (most recent call last): File "<string>", line 1, in <module> KeyError: \'sender\''
+  probe | 12-23T07:03:23Z | no ledger row | - | inbox read | 'Exit code 1 [exited with code 0]'
+  mistake | 12-23T09:50:23Z | no ledger row | - | inbox read | 'Exit code 1 WAKE[LANGSTON->CC-INFRA]: OLD Claude — **Kyle — short version: the new model is real and it is cheaper, but it is not safe to move me onto it today, and there'
+  mistake | 12-23T10:56:35Z | no ledger row | - | inbox read | 'Exit code 1 Traceback (most recent call last): File "<string>", line 1, in <module> import sys,json; d=json.loads(sys.stdin.buffer.read().decode(\'utf-8\')); print(d.get(\'t'
+  intentional | 12-23T15:50:43Z | no ledger row | - | post, wrapper | 'Exit code 1 GUARDS 8 run, 0 refused sent id=1585323814299107485 Traceback (most recent call last): File "<stdin>", line 3, in <module> AssertionError'
+  mistake | 12-24T08:34:44Z | no ledger row | - | post, wrapper | 'Exit code 1 sent id=1585576482858737785 tail: option used in invalid context -- 2'
+
+=== 5. comms_adoption.py, baseline 2026-12-01T09:00Z to 2026-12-07T10:40Z
+ADOPTION: completed comms attempts by form: post, direct 1108 (100.0%); total 1108
+ALL COMMS CALLS by kind (calls / turns): inbox read 1309 / 1309, wake watcher 1158 / 1158, post, direct 1111 / 1111, other 1 / 1; total 3579
+MISTAKES AND OTHER FAILURES, one line each: cause | time | ledger script and stage | marker | form | first line of result
+  mistake | 12-01T21:42:57Z | no ledger row | - | inbox read | 'Exit code 128 M "Claude Comms and Packages/Scope Files/B_SYMBOL_CLASS_IDENTITY_SCOPE.md" ?? .claude/launch.json fatal: Needed a single revision'
+  mistake | 12-01T21:43:03Z | no ledger row | - | inbox read | 'Exit code 1 a4808809a 5181bd0dc Traceback (most recent call last): File "<string>", line 3, in <module> d=json.loads(open(sys.argv[1]).readline()); print(json.dumps({k:(v'
+  mistake | 12-02T11:24:48Z | no ledger row | - | post, direct | 'Exit code 1 scp: dest open "/home/langston/inbox/B-SYMBOL-CLASS-IDENTITY/G3a.md": No such file or directory scp: failed to upload file C:/Users/kyleg/AppData/Local/Temp/c'
+  mistake | 12-02T12:23:41Z | no ledger row | - | post, direct | 'Exit code 1 scp: dest open "/root/ccb-r3/pfc_r2_dispatch.txt": No such file or directory scp: failed to upload file /c/Users/kyleg/AppData/Local/Temp/claude/ae0590f5bb2bf'
+  intentional | 12-06T21:51:12Z | no ledger row | - | inbox read | 'Exit code 1 Traceback (most recent call last): File "<string>", line 1, in <module> import sys,json; [print(json.loads(l).get(\'text\') or json.loads(l).get(\'content\') or l'
+  mistake | 12-04T01:06:14Z | no ledger row | - | wake watcher | 'Exit code 128 fatal: Needed a single revision'
+  probe | 12-04T11:08:33Z | no ledger row | - | inbox read | 'Exit code 1 Traceback (most recent call last): File "<string>", line 4, in <module> File "/usr/lib/python3.12/json/__init__.py", line 346, in loads return _default_decode'
+  mistake | 12-04T15:09:14Z | no ledger row | - | post, direct | 'Exit code 1 179 f_old194.txt sent id=1578428008891686938 Traceback (most recent call last): File "<stdin>", line 6, in <module> File "C:\\Python313\\Lib\\encodings\\cp1252.py'
+  mistake | 12-01T11:42:15Z | no ledger row | - | inbox read | 'Exit code 1 18648 /c/Users/kyleg/AppData/Local/Temp/claude/59e08ea5eec6df39/644fc5fe-3be9-4b77-8317-91cba9fe8f43/scratchpad/ic_lr3.txt Traceback (most recent call last): '
+  mistake | 12-01T20:05:21Z | no ledger row | - | inbox read | 'Exit code 1 Traceback (most recent call last): File "<string>", line 4, in <module> d=json.loads(l); print(d.get(\'kind\'), d.get(\'ts\') or d.get(\'timestamp\')); print((d.get'
+  mistake | 12-02T00:41:00Z | no ledger row | - | inbox read | 'Exit code 1 Test Suite cancelled Build success TypeScript Check (baseline gate) cancelled Docker Build cancelled [exited with code 0] Traceback (most recent call last): F'
+  mistake | 12-05T00:49:31Z | no ledger row | - | inbox read | 'Exit code 1 Traceback (most recent call last): File "<string>", line 4, in <module> File "/usr/lib/python3.12/json/__init__.py", line 346, in loads return _default_decode'
+  mistake | 12-06T06:07:19Z | no ledger row | - | inbox read | 'Exit code 1 Traceback (most recent call last): File "<string>", line 5, in <module> print((d.get(\'text\') or d.get(\'message\') or \'\')[:9000]) ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^'
+  mistake | 12-06T20:25:06Z | no ledger row | - | inbox read | 'Exit code 1 Traceback (most recent call last): File "<string>", line 4, in <module> d=json.loads(l); print(d.get(\'kind\'), d.get(\'ts\') or d.get(\'timestamp\')); print(d.get('

@@ -206,6 +206,17 @@ Instrument: the registered blobs, `chains.py` `adca5a1ee` (commit `1f55c1a8e`) a
 
 - **Comms, at its registered end (the first reading with 924 attempts):** 924 completed attempts, 3 mistakes, expected 10.0, line 16.3: **under, no pause.** The minimum was reached between 2026-12-24T15:10Z (922) and 15:18Z (924), read by re-running the same command at stepped ends. The r12 count reads 922 at 15:18Z and 925 at 15:26Z; the verdict is the same at both.
 - **Run-on span to the bound (13:30:50Z Dec 26), reported separately:** 1,141 attempts, 7 mistakes, expected 12.4, line 19.4: under. The crew was stopped from 21:18Z Dec 24 to 09:13Z Dec 26, after the minimum was reached, so the stop did not affect the registered reading.
-- **Effect size:** the pass is on mistakes only. Commands per attempt 3.23 before and 3.23 after; turns per attempt 2.99 before and 2.87 after (3.21 and 2.84 at the bound). The comms wrapper did not reduce the work per message.
+- **Effect (rewritten after Langston 1586385067104673847; the first version said the wrapper saved no work, which this read does not measure).** The registered Claude figure is turns per completed attempt, with deploy as the control:
+
+  | chain | baseline | registered end | bound |
+  |---|---|---|---|
+  | comms, turns per attempt | 2.99 (3,317 of 1,108) | 2.87 (2,656 of 924) | 2.84 (3,243 of 1,141) |
+  | deploy (control), turns per attempt | 1.24 (498 of 402) | 1.54 (149 of 97) | 1.47 (179 of 122) |
+
+  Work per comms attempt fell by about 4%, while the control rose by about 24% on 97 attempts. The control did not hold still, so the 4% is not claimed as an effect in either direction. The baseline is fixed; 2.87 and 2.84 are both after-figures.
+- **Wrapper adoption: 315 of 924 comms attempts (34.1%) went through `post.sh`; 609 (65.9%) posted directly.** Baseline: 0 of 1,108. And posts are 924 of the chain's 2,983 calls: 1,059 are inbox reads and 1,000 are wake-watcher arms, which the wrapper does not touch. So the chain's work per attempt says little about the wrapper itself.
+- **The 3 mistakes:** 12-23T09:50:23Z an inbox read that exited 1; 12-23T10:56:35Z an inbox read whose Python one-liner failed; 12-24T08:34:44Z a `post.sh` call whose post was sent (1585576482858737785) before a bad `tail` option in the same command failed. None has a ledger failure row, so none is a wrapper stage failure. In the baseline, 8 of the 12 were inbox reads, 3 direct posts and 1 a watcher arm. The fall in mistakes is therefore mostly in reads, and is not credited to the wrapper.
 - **Not re-judged:** save stays paused on its registered reading (1585662214826889267) and CI stays closed ungraded at 2026-12-24T13:55:26Z. The later figures the same run prints for them (save 77 of 1,021, line 68.7; CI 183, below 204) are shown for completeness only.
 - **Attempts still running in the comms chain at the bound:** 0 waits, 0 checks.
+- **Evidence:** `Langston Design Asks/trim-r13-evidence/claude_comms_read_20261226.txt` (both tables, the eight stepped ends, adoption, mistake lists) and `comms_adoption.py`. The steps were chosen on the attempt count alone; the mistake count was 3 at every step from 14:15Z to 16:30Z.
+- **Instrument of record for the three standing readings (save, CI, comms):** `chains.py` `adca5a1ee`, `clsdef.py` `1a23d75d2`, `_ledger.sh` `45f0025f8`. They are never re-cited as if a repaired classifier had produced them. The next registered interval for the repaired save script names its own classifier blobs and re-derives both baselines with them before it opens. The freeze on the instrument is lifted (his ruling (b)); the save re-read still needs Kyle's slot.
