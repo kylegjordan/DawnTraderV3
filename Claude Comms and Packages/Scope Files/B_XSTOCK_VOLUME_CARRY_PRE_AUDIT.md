@@ -573,6 +573,60 @@ Neither is a skip, and the trigger is unchanged: the open still counts as no spl
 
 **Not waiting:** D1, as gated here; D2; D3; the D4 route, the census, the reason list and the two §13 plan items.
 
+## Amendment VC-STEP2-20261226-A4.3 — Langston's Step-2 clearing condition applied
+
+**OLD Claude · 2026-12-26 · Langston `1586484461267329165`.** He cleared Step 2 for the parts that need no measurement, with one condition on the D1 gate plus one extra reason. Each is applied below, re-read at `origin/migration/aws-supabase` `77eb08d42`. Where this section and A4.2 differ, this section governs.
+
+### The cohort's "earliest open" is `closed_trades.opened_at`, and only that column
+A4.2 said both stamps come from the same application clock as the open timestamps. That is true of one open table and false of the other:
+- **`closed_trades.opened_at`: application clock.** It is `openedAt: new Date()` (`AEE:8707`) into `storage.createClosedTrade` (`AEE:8686`), carried verbatim to the insert (`ST:3357` → `:3382`). The column is `notNull()` with no default (`shared/schema.ts:1871`).
+- **`active_open_positions.opened_at`: database clock. It is INADMISSIBLE for this gate.** The column is `.defaultNow()` (`shared/schema.ts:2150`), and the create call at `AEE:8814` passes no `openedAt`, so the value is Postgres `now()`.
+
+With the 5-minute margin gone, the gate is a bare strict inequality. A database clock running ahead of the application clock would make it false-admit, by an unmeasured amount. Pinning the gate to `closed_trades.opened_at` puts both sides on the same process's `new Date()`, so there is no skew and no margin is needed.
+
+**The gate, final:** admit the cohort only when the paper row's `guardrails_v2.last_updated` is earlier than `min(closed_trades.opened_at)` over the cohort. A NULL `last_updated` is UNKNOWN.
+
+This gate also covers ambiguity control 2: a lost-update write that omits the floor leaves no audit row, but it still stamps `last_updated` (`ST:1051`).
+
+### A failed floor read gets its own reason
+The `EV:160` catch (a `getGuardrailsV2` throw) produces the same symptom `floor_absent` closes, one branch over. **Add `floor_read_failed`.**
+
+The three floor reasons now partition every case where the split leg was not evaluated:
+- `floor_absent`: no paper row;
+- `floor_nonpositive`: a present row whose floor is 0 or less. NaN cannot come from a present row: the column is `notNull().default("25.00")` (`shared/schema.ts:440`).
+- `floor_read_failed`: the read threw.
+
+### §13 (ii) mechanics, stated for the change list
+- The dead branch is **`AEE:8786-8790`**; `:8785` is blank. A4.2 said `8785-8790`.
+- Deleting the `if` arm un-nests the `else` body (`AEE:8795-8805`), so **the Step-4 diff is wider than those five lines**. The change list will say so.
+- The readers (`AEE:8830`, `AEE:8974`) are unchanged.
+- `marketVolumeCache.classifyVolume` keeps its other callers, so nothing is orphaned.
+- The deletion also retires the residual D4 left open (an unseen writer, such as a merge built by spread): with no reader, nothing can re-arm the branch.
+
+### Citation corrections (mis-cites, not drift; the evaluator file is unchanged since `44fae70e3`)
+- The `g2 ? parseFloat(…) : NaN` line is **`EV:156`**. `EV:155` is the `getGuardrailsV2` call.
+- The D2 note covers the `bps` map (`EV:77`), the median (`:78`) **and the max (`:82`)**. A4.2 said `EV:76-78`.
+- `_displayContext` carries twelve keys, not only the entry-liquidity pair. None of them is `volume24h`, which is the load-bearing fact.
+
+### Step 2 state after A4.3
+**CLEARED, for the parts that need no measurement:**
+- D1, with this gate;
+- D2;
+- D3 (a), (b) zero-and-sizeless, (c);
+- D4: the route, the census, the reason list (now with `floor_read_failed`);
+- §13 (i) and (ii).
+
+**Still waiting:**
+
+| item | waits on |
+| --- | --- |
+| VC-CEILING-v1 reseeds and the coverage floor | the study |
+| `min_notional_delta_max` and the runtime parity count | P1 |
+| the `dt-sql` statement budget (`last_updated`, `closed_trades.opened_at`, the diagnostic audit read) | INFRA, then PM's window |
+| the scanner read upstream of `eval-cycle.ts:394` | Step 3 |
+
+None of these moves without its own gate. P1 execution, both floor pins and any booking stay held per PM (`1586465077014569177`).
+
 ## Step boundary and plain-language summary
 
 The audit found a usable existing trade metadata path, a separate ask-depth path, and an existing ATR path. Carry the volume to both trade records at creation so it remains readable after any legitimate close. Show ask depth in the existing xStock order-book cell and provide a clearly labeled underlying-dollar value in the closed-trade evidence read. Keep threshold changes behind a separate mirror/quote evidence decision and require a matched crypto comparison because the two classes still share the paper anchor. The offline package is for Coltrane's method/scope review. Formal Step 2 clearance, deployment, runtime collection, implementation and any seed change remain gated. Replay Step 6 and the DB Size Relief observations return from `MEMORY_CC_A.md`.
