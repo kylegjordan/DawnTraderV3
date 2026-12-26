@@ -686,6 +686,8 @@ def nr_mech(cut, readloc, said_throw, card_fn=None):
     if r is not None and r == k and card_fn and enclosing_fn(src, k + 1) != card_fn:
         return 'off-path', ''  # the read's own line, in a function the card's path does not enter
     cm = re.search(r'\bcatch\b\s*(?:\([^)]*\))?\s*(\{.*)$', STRIP_LIT.sub(' ', line.split('//')[0]))
+    if r is not None and r == k and re.match(r'\s*try\s*\{', line) and cm:
+        return 'same-line', ''  # a read on a one-line try/catch's own line sits in the catch: the try selects whether it runs (P-4 G-same-line, so:676; Langston 1585754425438380144)
     if re.match(r'\s*try\s*\{', line) and cm:
         st = _top_stmts(cm.group(1)) or []
         w = next((x for x in st if re.match(r'(return|throw|continue|break)\b', x)), None)

@@ -1,5 +1,5 @@
 # HEADER — these '#' lines are not checker output. Everything below the last '#' line is path_check.py stdout+stderr, unfiltered.
-# RUN pc86, 2026-12-24, pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded.
+# RUN pc87, 2026-12-26, pin 8c8b46bf6ca88ab29d0cc719d508b5a646192ded.
 # RE-DERIVE: the pin must be a git repo holding EVERY file the cards cite, because path_check resolves bare basenames
 #   through `git ls-files` (source(), path_check.py). A partial pin FAILS LOUD: Langston's first re-run gave 67 instead
 #   of 56 from a pin missing 19 basename-cited files and CARRY_WIDE.tsv (1585721034718585087). Build it from the pin
@@ -17,6 +17,10 @@
 #   inside the header; removed, so every line above the output is a '#' line.
 #   pc86: C2.17#1 gains forks F5/F6 (valid but misordered prices return at signal-orchestrator.ts:3854 / :3856 before
 #   confidence is read; SHARED_CELLS_HAND_READ.md). Cell clauses 2776 -> 2780, typed negative 85 -> 89; otherwise identical to pc84.
+#   pc87: the P-4 form leg applied (FORM_LEG_CARD_APPLY.md). Five card anchors moved: C9.1#2 A1-A4 F1 (read throws other
+#   error) :3270 -> :3329 (call-throw), C6.5#2 A8 F2 :7400 -> :7488 (not-entered); one rule: a read on a one-line
+#   try/catch's own line is same-line (so:676, 4 cells). Cell-level only: other-function 23 -> 19, call-throw 114 -> 118
+#   (HYPOTHESIS 104 -> 108), guard-arm 619 -> 614, not-entered 237 -> 238, same-line 20 -> 24; 1649 and 1472 unchanged; failures 0.
 WARN PATH_CARDS_C01_FILLED.md C2.9#1 server/services/market-context-engine.ts:1332 A1: R6 not checkable at the pin (cross-file or no exit resolved): 'log (server/services/signal-orchestrator.ts:3790)'
 WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A1: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
 WARN PATH_CARDS_C02_FILLED.md C3.4#1 server/services/signal-orchestrator.ts:916 A2: exit is a throw; R6 cites a line outside the branch (a catch?): 'log (server/services/signal-orchestrator.ts:3790, server/ser'
@@ -339,18 +343,18 @@ MECH ARRIVES guard-arm: 261
 MECH ARRIVES not-entered: 59
 MECH ARRIVES same-line: 9
 MECH ARRIVES terminator: 618
-MECH call-throw HYPOTHESIS cell-level: 104
+MECH call-throw HYPOTHESIS cell-level: 108
 MECH call-throw HYPOTHESIS read-level: 13
 MECH cell clauses: 2780
 MECH cell converge marker (the cells share the next clause): 143
 MECH cell dropped: no form: 17
 MECH cell hole: 87
-MECH cell not reached call-throw: 114
-MECH cell not reached guard-arm: 619
-MECH cell not reached not-entered: 237
+MECH cell not reached call-throw: 118
+MECH cell not reached guard-arm: 614
+MECH cell not reached not-entered: 238
 MECH cell not reached off-path: 50
-MECH cell not reached other-function: 23
-MECH cell not reached same-line: 20
+MECH cell not reached other-function: 19
+MECH cell not reached same-line: 24
 MECH cell not reached terminator: 586
 MECH cell raw absence: 135
 MECH cell substituted value: 146
@@ -359,11 +363,7 @@ MECH cell typed negative: 89
 MECH cell unaffected: 502
 MECH interposition not checked: cross-file: 6
 MECH other-function cell-level: 11
-MECH other-function cell-level THROW-STATED: 12
-OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3332 THROW-STATED
-OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3334 THROW-STATED
-OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3339 THROW-STATED
-OTHERFN cut active-execution-engine.ts:3270 read server/services/active-execution-engine.ts:3346 THROW-STATED
+MECH other-function cell-level THROW-STATED: 8
 OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1451 THROW-STATED
 OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1452 THROW-STATED
 OTHERFN cut active-execution-engine.ts:4445 read server/services/active-execution-engine.ts:1453 THROW-STATED
@@ -381,9 +381,9 @@ OTHERFN cut active-execution-engine.ts:4722 read server/services/active-executio
 OTHERFN cut active-execution-engine.ts:4722 read server/services/active-execution-engine.ts:6720
 OTHERFN cut active-execution-engine.ts:4722 read server/services/active-execution-engine.ts:6721
 OTHERFN cut active-execution-engine.ts:4732 read server/services/active-execution-engine.ts:1658
-MECH callees resolved: 2 of 8
+MECH callees resolved: 2 of 9
 NOT-REACHED READ-LEVEL (a read whose own ARRIVES cut is not reached; one per read): 960 · checked lexically at the pin 947 · listed, NOT checked: other-function 0 (0 state a throw a caller catch could take), off-path 0, call-throw whose callee does not resolve to a throw at the pin 13
-NOT-REACHED CELL-LEVEL (one per per-cell not-reached clause): 1649 · checked lexically at the pin 1472 · listed, NOT checked: other-function 23 (12 state a throw a caller catch could take), off-path 50, call-throw whose callee does not resolve to a throw at the pin 104
+NOT-REACHED CELL-LEVEL (one per per-cell not-reached clause): 1649 · checked lexically at the pin 1472 · listed, NOT checked: other-function 19 (8 state a throw a caller catch could take), off-path 50, call-throw whose callee does not resolve to a throw at the pin 108
 NOT-REACHED: the two lines above are one population at two granularities and are not summed; the failure count below is of the checked sets and the membership checks, not of a full pass (Langston 1585716670234759249)
-OTHERFN WORK-LIST: the OTHERFN lines above are distinct (cut, read) pairs, not clauses: 21 pairs, 12 THROW-STATED (the caller-catch pass works these); the READ-LEVEL and CELL-LEVEL counts are the coverage denominators (Langston 1585721034718585087)
+OTHERFN WORK-LIST: the OTHERFN lines above are distinct (cut, read) pairs, not clauses: 17 pairs, 8 THROW-STATED (the caller-catch pass works these); the READ-LEVEL and CELL-LEVEL counts are the coverage denominators (Langston 1585721034718585087)
 cards 218 · exits 1666 (exit rows on the cards; PATH_CARD_METHOD.md Step 1 reconciles them to the R5 join) · failures 0
