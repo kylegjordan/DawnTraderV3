@@ -47,6 +47,9 @@ Settled here as RECLASS-C per the r3 rule as written, w1/w2 marked; **not counte
 | A008 | w2 | only all-`*` `di_pwin_factor` 200 (initial-seed :198, b72 :142); key xstock_spot |
 | A009 | w1 | xstock_spot 0.317 AND all-`*` 0.307 (p19-b8-5a :21, :22): deleting the class row would silently resolve 0.307 |
 
+## Live re-check of the wildcard leg (method r4, Langston 1586399007469609084 item 4)
+Reader B read the seeds only. I re-read every Q01 key against `OBJ2_LIVE_KEYS.csv` (1,092 live rows, 15:05Z; the count matches Langston's live read, which is the control). **No Q01 classification changes:** pattern_pool_gates rsi_min/rsi_max/final_score_min live = crypto_spot and xstock_spot rows only, strategy `*` (A001-A003 stay w2); pwin_floor, pwin_ceiling, di_pwin_factor live = the all-`*` row only (A006-A008 stay w2); flat_pwin_base live = crypto_spot, xstock_spot and all-`*` (A009 stays w1); book_state (14 rows), amr_friction_sample, mark_staleness, entry_gate entry_window_worse_side_frac, xstock_spot min_ohlc_history_bars live = class rows only, no broader row (every "none seeded" holds live).
+
 ## Losing readings, verbatim
 
 | A001 | A-CONFIRMED | `asset_classes/crypto_spot/pattern-pool-filters.ts:34` `get RSI_MIN(): number { return getCachedNumberRequired('pattern_pool_gates', 'pattern_rsi_min', _PATTERN_KEY);…` ; `services/module-constants-service.ts:498` `throw new Error(` | throws | UNREACHED: no importer of PATTERN_POOL_THRESHOLDS; .RSI_MIN read nowhere (server grep) |

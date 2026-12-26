@@ -18,3 +18,14 @@ A309	-	module_constants	server/startup/calibration-epoch-ledger-check.ts	207	rea
 A310	-	module_constants	server/storage.ts	3987	getLifetimeScoreboard@3980	accessor
 A311	-	module_constants	server/storage.ts	4239	setScoreboardEpoch@4228	accessor
 A312	-	moduleConstants	server/services/guardrail-settings.ts	165	readClosedTradesHotRetentionDays@159	accessor
+A313	-	module_constants	server/scripts/b75-retention-sweep.ts	331	loadConfig@329	accessor
+A314	-	module_constants	server/scripts/b75-retention-sweep.ts	358	loadConfig@329	accessor
+A315	-	module_constants	server/scripts/b-disk-file-tiering.ts	69	loadConfig@68	accessor
+A316	-	module_constants	server/scripts/b75-cold-audit.ts	153	loadAuditConfig@150	accessor
+A317	-	module_constants	server/scripts/b75-cold-liveness.ts	45	loadColdBucket@38	accessor
+A318	-	module_constants	server/scripts/b75-cold-rotator.ts	78	loadConfig@76	accessor
+A319	-	module_constants	server/scripts/b-xstock-bar-availability-capacity-gate.ts	536	main@493	accessor
+A320	-	module_constants	server/scripts/b-xstock-bar-availability-capacity-gate.ts	540	main@493	accessor
+A321	-	module_constants	server/scripts/b-xstock-bar-availability-capacity-gate.ts	544	main@493	accessor
+A322	-	module_constants	server/scripts/b-xstock-bar-availability-capacity-gate.ts	548	main@493	accessor
+A323	-	module_constants	server/scripts/b-xstock-bar-availability-capacity-gate.ts	553	main@493	accessor

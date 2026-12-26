@@ -25,8 +25,10 @@ with open('OBJ2_CHUNKS.tsv', 'w', encoding='utf-8', newline='\n') as o:
 # readers are new. They form their own chunks by stratum: N2 = getModuleConstants and
 # getCachedModuleRowsForAssetClass; D = direct reads of the table that bypass the service.
 add = [l.rstrip('\r\n').split('\t') for l in open('OBJ2_ENCFN_ADD.tsv', encoding='utf-8') if l.startswith('A')]
-for st, accs in (('N2', ('getModuleConstants', 'getCachedModuleRowsForAssetClass')), ('D', ('module_constants', 'moduleConstants'))):
-    c = [r for r in add if r[2] in accs]
+# Method r4 (Langston 1586399007469609084): D splits into in-app D (A303-A312) and scheduled D, DS
+# (A313-A323: cron-installed scripts and the capacity gate the nightly verdict runner spawns).
+for st, accs in (('N2', ('getModuleConstants', 'getCachedModuleRowsForAssetClass')), ('D', ('module_constants', 'moduleConstants')), ('DS', ('module_constants',))):
+    c = [r for r in add if r[2] in accs and (st != 'D' or r[3].startswith('server/') and not r[3].startswith('server/scripts/')) and (st != 'DS' or r[3].startswith('server/scripts/'))]
     chunks.append(c)
     with open('OBJ2_CHUNKS.tsv', 'a', encoding='utf-8', newline='\n') as o:
         for r in c:

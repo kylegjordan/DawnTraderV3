@@ -126,3 +126,20 @@ SCRIPT read (proposed excluded)	server/scripts/dump-settings-registry.ts:52:  co
 ROW A312	server/services/guardrail-settings.ts:165:  const rows = await db.select({ value: moduleConstants.value }).from(moduleConstants)
 SERVICE (control)	server/services/module-constants-service.ts:125:    .from(moduleConstants)
 SERVICE (control)	server/services/module-constants-service.ts:375:    .from(moduleConstants)
+## SCRIPT reads: per-row INVOCATION (method r4, Langston 1586399007469609084 item 3). 19 reads in 14 files (corrected from 15; Langston item 2).
+## instrument: root crontab read as root on staging 2026-12-26 ~15:05Z (crontab -l, 14 lines; control: it shows the five b75/tiering lines the SIM registers), crontab -u deploy (none), systemctl list-timers --all (no DawnTrader script timers), /etc/cron.d (no match), git grep for every invoker at pin 8c8b46bf6 (control: b75-cold-audit is found by the same search). Cannot see: a hand-run by an operator.
+cron-installed	A313	server/scripts/b75-retention-sweep.ts:331	root cron 15 2 * * * via b75-retention-run.sh:33
+cron-installed	A314	server/scripts/b75-retention-sweep.ts:358	same
+cron-installed	A315	server/scripts/b-disk-file-tiering.ts:69	root cron 45 2 * * *
+cron-installed	A316	server/scripts/b75-cold-audit.ts:153	root cron 10 4 * * *
+cron-installed	A317	server/scripts/b75-cold-liveness.ts:45	root cron 0 4 * * 1
+cron-installed	A318	server/scripts/b75-cold-rotator.ts:78	root cron 0 3 1 * *
+cron-spawned	A319-A323	server/scripts/b-xstock-bar-availability-capacity-gate.ts:536,:540,:544,:548,:553	root cron 15 0 * * * runs b-xstock-bar-availability-verdict-run.sh:25 -> verdict-runner.ts; verdict-runner.ts:109 GATE_SCRIPT and :576 spawn('npx',['tsx',GATE_SCRIPT,...]) when no verdict exists for the window (log today: SKIPPED verdict-exists, so dormant until the next window)
+not-installed	-	server/scripts/b70-table-export.ts:55	no line in root or deploy crontab, no timer, no log; its own header :27 carries a PROPOSED cron line and SYSTEM_MANUAL.md:12403 describes it as scheduled - the doc conflict is settled as not installed (Step 10 corrects the System Manual)
+hand-run	-	server/scripts/b75-cold-proof.ts:144	STORAGE_POLICY.md:71 "hand-run only"
+hand-run	-	server/scripts/b75-cold-bind.ts:247	operator / disaster recovery, DELETED_COMPONENTS_LOG.md:1715
+hand-run	-	server/scripts/dump-settings-registry.ts:52	regenerated on demand, ADJUSTMENT_FRAMEWORK.md:38
+hand-run	-	server/scripts/paper-reset-3000.ts:291	the one live operator path, DELETED_COMPONENTS_LOG.md:27
+hand-run	-	server/scripts/perpfeed-daily-probe.ts:34	suspend-only ops script, SYSTEM_IMPACT_MAP.md:2582
+not-installed	-	server/scripts/context-bridge-log-ttl.ts:61	not installed, SYSTEM_IMPACT_MAP.md:2691, #169; no log
+cannot-run	-	server/scripts/b-xstock-freshness-monitor.ts:102	GOVERNANCE_EXCEPTIONS.md:211: writes INTO xstock_freshness_report and no migration creates it. FORWARD CONDITION: when B-XSTOCK-FRESHNESS-MONITOR closes it becomes a scheduled reader and enters the population.

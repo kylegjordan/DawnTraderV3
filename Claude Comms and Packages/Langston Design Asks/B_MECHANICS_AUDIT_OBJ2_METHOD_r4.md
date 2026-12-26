@@ -1,0 +1,33 @@
+# B-MECHANICS-AUDIT — OBJ-2 class A: how the lead is settled (r4, Langston 1586399007469609084 folded)
+
+**Pin:** `8c8b46bf6`. **Author:** OLD Claude, 2026-12-26. **Supersedes** r3 (kept; every r3 section stands except as changed here). Chunk Q01 settled under r3 before this ruling arrived (`OBJ2_CHUNKS/OBJ2_Q01_SETTLED.md`); its wildcard leg is re-checked live below and nothing in it changes.
+
+## 0. What changed from r3
+| r3 | r4 | source |
+|---|---|---|
+| 19 script reads in 15 files, proposed out on one basis | **19 reads in 14 files**, each with an INVOCATION cell and citation (`OBJ2_D_CENSUS.txt`, last section) | items 2, 3 |
+| — | **6 cron-installed reads IN** (A313-A318) | item 1 |
+| capacity gate HELD, "measured not scheduled" | **IN, cron-spawned (A319-A323)** — see §1, a correction to the ruling's evidence | item 1, re-derived |
+| b70-table-export HELD | **settled `not-installed`, stays out**; the System Manual line that calls it scheduled is corrected at Step 10 | items 1, 7 |
+| b-xstock-freshness-monitor out as operator-run | out as **`cannot-run`**, with the forward condition recorded in the census | item 1 |
+| wildcard read from `drizzle/` seeds; "none seeded" | **read from the live table** (`OBJ2_CHUNKS/OBJ2_LIVE_KEYS.csv`, key columns of all 1,092 rows, no values, 15:05Z); seeds are corroboration; kinds **w1 / w2 / none live** | item 4 |
+| stratum D, 10 rows, one chunk | **D (in-app, A303-A312, Q19) and DS (scheduled scripts, A313-A323, Q20)**, separate brief paragraphs | item "Net" |
+| population 312, 19 chunks | **323, 20 chunks** (R 162, N 130, N2 10, D 10, DS 11) | |
+| — | failure-picture row **F-0: boot `prefetchModule` failure** (§3) | item 5 rider |
+
+## 1. The capacity gate is scheduled: it is spawned by the nightly verdict runner
+Root's crontab (read as root on staging, 14 lines) runs `15 0 * * * … server/scripts/b-xstock-bar-availability-verdict-run.sh`, which `exec`s `b-xstock-bar-availability-verdict-runner.ts` (`verdict-run.sh:25`). That runner names `GATE_SCRIPT = 'server/scripts/b-xstock-bar-availability-capacity-gate.ts'` (`verdict-runner.ts:109`) and runs it with `spawn('npx', ['tsx', GATE_SCRIPT, ...args], …)` (`:576`) when no verdict exists for the window. "Nothing imports it" holds; it is spawned, not imported. Its log today reads `SKIPPED verdict-exists key=xstock-bar-availability-capacity-verdict:2026-11-30T01:00:00.000Z`, so it is dormant until the next graded window opens, then runs unattended. Its five reads come in as A319-A323 (`main@493`).
+**b70-table-export:** no line in root's or deploy's crontab, no systemd timer, nothing in `/etc/cron.d`, and no log file. Its own header (`:27`) carries a proposed cron line, and `SYSTEM_MANUAL.md:12403` describes it as scheduled (off until a flag). Settled `not-installed`; out. **Disposition of the doc conflict: folded into this batch** (Step 10 corrects the System Manual line; `DELETED_COMPONENTS_LOG.md:1968` is read then too).
+Instrument and controls: the same crontab read shows the five b75/tiering lines the System Impact Map registers; the same `git grep` for invokers finds `b75-cold-audit`. Cannot see: an operator running a script by hand.
+
+## 2. The wildcard leg reads the live table
+`dt-sql` (read-only role) snapshot of the key columns and `updated_at`/`updated_by` only — no values are committed. 1,092 rows, 104 modules, 512 with `asset_class='*'` (matches the ruling's live read). Kinds: **w1** a row at the key's specificity and a broader one both exist; **w2** only broader rows exist (today's setting for the key is the broader row); **none live**. Both w1 and w2 are classed RECLASS-C per C-2; **the question for you is whether w2 counts.** In Q01, w2 is six of seven: pWin floor and ceiling and the DI factor have only all-`*` rows, so xStock's values ARE the global ones; the pattern-pool gates have only class rows with strategy `*`. `CLAUDE.md` rule 15 makes per-class configuration the default for behavioural knobs, which argues w2 is a finding; a setting that is global by design argues it is not. Until you rule, w2 is recorded and counted for neither reader.
+
+## 3. F-0 in the failure picture (item 5 rider)
+`prefetchModule` (`:362-385`) has no try/catch and swaps the cache only on success, so at a runtime refresh a failed read leaves the previous entry serving; **at boot there is no previous entry**, so its failure is the upstream of every cold-module throw the Required readers and `getCachedConstant` raise. Recorded as one row in OBJ-2's failure picture, not as an accessor row; the chunks already read each site's cold-module catch walk.
+
+## 4. Q01 result (for the stop rule's running total)
+4 agree, 7 wildcard (6 w2, 1 w1), 9 disagree, all settled for reader B: the lead classed nine Required readers on "the accessor throws" with no catch walk; in each a handler between the site and the entry point catches the throw and skips a gate (A004, A015-A019 NOT-FAIL-CLOSED) or uses a stored value (A011-A013 RECLASS-C, logged). Running total 0 for A : 9 for B; the stop rule watches the other direction. **What it predicts:** the lead's 150 R A-CONFIRMED rows were all classed the same way, so a large share of R is likely to move. The chunks will measure it; no projection is quoted.
+
+## 5. Not re-read
+§1's crontab and spawn reading is mine alone (Langston's evidence said nothing imports the gate; this is a correction to that line, re-derived at the pin and on the box). The w1/w2 split is mine. Q01's settles each cite the line I read.

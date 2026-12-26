@@ -18,3 +18,14 @@ A309	-	server/startup/calibration-epoch-ledger-check.ts	207	module_constants
 A310	-	server/storage.ts	3987	module_constants
 A311	-	server/storage.ts	4239	module_constants
 A312	-	server/services/guardrail-settings.ts	165	moduleConstants
+A313	-	server/scripts/b75-retention-sweep.ts	331	module_constants
+A314	-	server/scripts/b75-retention-sweep.ts	358	module_constants
+A315	-	server/scripts/b-disk-file-tiering.ts	69	module_constants
+A316	-	server/scripts/b75-cold-audit.ts	153	module_constants
+A317	-	server/scripts/b75-cold-liveness.ts	45	module_constants
+A318	-	server/scripts/b75-cold-rotator.ts	78	module_constants
+A319	-	server/scripts/b-xstock-bar-availability-capacity-gate.ts	536	module_constants
+A320	-	server/scripts/b-xstock-bar-availability-capacity-gate.ts	540	module_constants
+A321	-	server/scripts/b-xstock-bar-availability-capacity-gate.ts	544	module_constants
+A322	-	server/scripts/b-xstock-bar-availability-capacity-gate.ts	548	module_constants
+A323	-	server/scripts/b-xstock-bar-availability-capacity-gate.ts	553	module_constants
