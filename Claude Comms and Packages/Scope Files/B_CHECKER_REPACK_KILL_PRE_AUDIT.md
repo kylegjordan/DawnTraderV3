@@ -1,8 +1,8 @@
 # B-CHECKER-REPACK-KILL — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 change-class: non_architecture (as declared in the scope, `45abe5861`)
-Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **DRAFT r3 (12-26) — a fresh reader's hits folded into A4, A6 and P4; A10's live read is owed (after 10:30Z); P4
-needs a ruling. Not yet for Langston's PROCEED.** `#1278`'s HOME now points at this row (item 3).
+Row 1j2 · KD-264 · #1278 · owner CC-INFRA · status: **r4 (12-26) — A10's live read done 10:31Z and folded (A10, P6); P4 and P6 need rulings; the DEPLOY_WINDOWS row
+is still owed (below), so the PROCEED cannot land until it does.** `#1278`'s HOME now points at this row (item 3).
 
 **DEPLOY_WINDOWS row: OWED.** PM froze new `open` rows from 20:00Z Dec 24 until the release-done post (1585641629174202401).
 The Step-2 PROCEED is held until that row lands.
@@ -182,6 +182,16 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
 - **Arithmetic, worst case named:** follow-up 512 MiB + summary 384 MiB + cleanup ~0.93 GiB ≈ 1.8 GiB before the app and the
   kernel. That fits in 4 GiB **only if the app's resident size is under about 2 GiB** — the number that is OWED. ⚠️ If memory runs
   out, the kernel chooses what to kill; nothing today makes that the cleanup rather than the app.
+- **THE LIVE READ, 2026-12-26 10:31:13Z (root, read-only; script `ic_1j2_a10.sh`, output kept in my scratch; snapshot, single-moment, not decision-grade on its own):**
+  - RAM 3,814 MiB total, 1,604 used, 1,883 cache, **2,210 MiB available**, no swap.
+  - **The app (PM2 `dist/index.js`, PID 1798845, up 19 days): 961,448 KB resident (~939 MiB)** — the OWED number. Next largest: the PM2 daemon 75,588 KB; everything else under 62 MB.
+  - At this moment the follow-up was NOT running: since 12-15 14:42Z every start is killed about 18 s in (alert `1ab8d08e`, 260 kills; Token Watch's own batch).
+    So this reading does NOT contain a follow-up at its cap. When that unit is healthy it runs 95–105 min an hour, i.e. almost always.
+  - Unit caps confirmed live: follow-up 536,870,912 B (512 MiB), summary 402,653,184 B (384 MiB), birth cap 201,326,592 B (192 MiB); checker, watchdog and the database-map job `infinity`. (Current and peak read `[not set]`: the units were inactive at the read.)
+  - **Timers near :40 (live list):** `sysstat-collect` :40 (every 10 min, tiny); `governance-checker` next 10:42:11Z (monotonic 30 min, so it drifts — the gc's `flock -n` makes a collision a skip, not a race); `token-watch-feed-watch` :44; `system-alerts-dispatcher` every 15 min (:44 now). Fixed-hour jobs as tabled above, plus `apt-daily-upgrade` (randomised, 06:41Z today) and `dt-db-map-weekly` Sunday 06:36Z.
+  - Checker clone: 30 packs, 15 `tmp_` files (Kyle's, untouched), no git process running. Disk: 33,959,227,392 B available on `/` (56% used), above PM's 25 GB line.
+  - **Reader hit 5 (a partial clone would let a lazy fetch become a fourth writer) — not found:** `git config --list --show-origin` in the clone, run as deploy, matched none of `promisor|partialclone|filter|gc.|maintenance`. The command's stderr went into the same output and holds no error, so the empty match is git answering, not git failing.
+- **Arithmetic with the measured app:** available 2,210 MiB − gc 0.93 GiB (≈952 MiB) = **1,258 MiB** with the follow-up dead as now; with a healthy follow-up at its 512 MiB cap = **746 MiB**. **The second figure is under the 1 GiB line P6 pre-registered** ("if the app's resident size leaves under 1 GiB of headroom at :40, the plan comes back before Step 3"). It does. See P6.
 
 ## 2. Plan (each item points at its finding)
 
@@ -209,6 +219,13 @@ at `/root/ic_1j2.log`, `_a2.log`, `_a3.log` (removed at close) and copied to the
   birth cap's heaviest second, and every fixed-hour job above — and only in hours outside 02:00–03:15Z and 08:00–10:30Z. The
   timer choice is checked against the live timer list at the read A10 owes; if the app's resident size leaves under 1 GiB of
   headroom at :40, the plan comes back before Step 3.
+  **r4 — IT CAME BACK (A10 live read):** the timer slot holds (nothing heavy near :40; a checker tick there is a skip by the shared
+  lock). The headroom does not: 746 MiB worst case with a healthy follow-up, against the 1 GiB line. Two ways forward, for
+  Langston's ruling: **(a)** accept 746 MiB, relying on `OOMScoreAdjust=500` to make the gc the kernel's choice and on its
+  `MemoryMax=1536M`; or **(b, recommended)** also pass `pack.threads=1` to the gc through the same variables (the repack's delta
+  search holds one window per thread, and staging has two CPUs), and measure that peak with arm D of the A9 repro at the next
+  allowed read before Step 3. If the measured peak leaves ≥ 1 GiB worst case, P6 stands with (b); if not, it comes back again.
+  NOT RE-READ: that `pack.threads=1` lowers the peak is a hypothesis until the arm runs.
 - **P7 ← A8.** System Impact Map: a "checker clone upkeep" entry beside the B-GOV block — the two units, the shared lock, what
   each writes, the gc's memory and timer, and the alert that sees a failure.
 - **UNAUDITED:** the scope's objective-3 alert controls; the `dt-deploy` ssh-logout question (A5) — read, not folded.
