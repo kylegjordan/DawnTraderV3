@@ -588,6 +588,18 @@ const twoStreams = nominalRetained([...feedStartsSeconds, ...cleanupStartsSecond
 assert.deepEqual(oneStream, [148, 179, 179, 148]);
 assert.deepEqual(twoStreams, [117, 179, 179, 117]);
 
+// Grading mode (row124b-timer-log-reader.mjs writes the input). It runs only after every assertion
+// above has passed, so the grader cannot grade unless its own controls hold; it prints only the
+// result. With no argument the output below is unchanged.
+const chainInputAt = process.argv.indexOf('--chain-input');
+if (chainInputAt > 0) {
+  const { readFileSync } = await import('node:fs');
+  const input = JSON.parse(readFileSync(process.argv[chainInputAt + 1], 'utf8'));
+  console.log(JSON.stringify(locateCleanupChain(input.boot, input.readThroughMs, input.arms, input.callbacks,
+    input.clockToleranceMs, input.restartsMs, input.wallStepThresholdMs === undefined ? {}
+      : { wallStepThresholdMs: input.wallStepThresholdMs }), null, 2));
+  process.exit(0);
+}
 console.log(JSON.stringify({
   evidence: 'offline synthetic serving-observer receipts',
   arm, ticks, timers, endpoints, complete, neighboringArm, dueEdges, absent, missingEnd, duplicate,

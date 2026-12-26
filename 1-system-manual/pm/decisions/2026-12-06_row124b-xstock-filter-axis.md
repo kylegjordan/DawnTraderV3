@@ -1824,3 +1824,63 @@ v20.20.0
 ```
 
 The booking and the serving instrumentation stay held (PM).
+
+##### Dec 26 Step 2 offline checkpoint — the serving-observer reader
+
+ANALYST Claude (S10), on PM Claude's 09:22Z instruction (MASTER_PLAN §2 item 2, offline fixture and observer prep). Offline only: synthetic lines, no staging read, booking, instrumentation, deploy or database write. The booking and the serving instrumentation stay held (PM). For Langston as one gate.
+
+**What it adds.** `scripts/analysis/row124b-timer-log-reader.mjs` (new) reads `.log` or `.log.gz` files and turns the amended `[ROW124B-TIMER]` arm and run lines (Dec 24 ruling, "The run line, amended") into `locateCleanupChain`'s input. `row124b-observation-fixture.mjs` gains a `--chain-input <file>` mode that grades that input and prints only the result. It runs after every existing assertion has passed, so the grader cannot grade unless its own controls hold. With no argument its output is byte-identical: `91d89b31e5b9feb971ccaa9e7f625e48e6688a2eff49a18507e160d70aa9501c` from both the committed file at `ff3faaf0e` and the changed file (Node v22.18.0).
+
+**Two failure kinds, kept apart.**
+- *Structural, so the reader refuses (exit 2, `file:line` named):* event, kind, instance or loop missing or unreadable; a repeated, unknown or bare token; a crypto line carrying an xStock count. Such a line cannot be attributed to a chain, so it is never guessed.
+- *Value, passed on as null so the grader's own typed refusal names it:* prev, mono0, wall0, mono1, either count. An empty value is null, never zero.
+- Exact duplicate lines are kept, because the grader types them (`early` or `unexpected`).
+
+**Mapping — each choice is open to attack.**
+1. `boot` is the instance (`pid:timeOrigin`). Kind `crypto` maps to `crypto-ohlc` and `xstock` to `xstock-ohlc`. `armedMs` is the arm loop.
+2. `generation` is the order of that kind's arm line within the instance. A second arm of one kind gives the grader two matches, which it refuses as a missing arm, and that instance's run lines carry generation null.
+3. `startMs`=loop, `prevMs`=prev, `monoMs`=mono0, `wallMs`=wall0.
+4. **`endMs` = loop + round(mono1 − mono0).** This is the body measured on the monotonic clock, set on the loop clock. The in-callback offset is not added; it is the proxy the grader gates at 2 ms.
+5. **`readThroughMs` = crypto-arm loop + (through wall − crypto-arm wall).** Wall places the window and loop measures it (W-1). With no single crypto arm with a wall, the reader refuses `no-wall-anchor`.
+6. **`restartsMs`:** each `--restart-wall` stamp, plus each arm wall of another instance later than the selected instance's arms, placed the same way.
+7. Files are not dated by their name (rotation names the run instant, and the archive holds the preceding day). The reader reports each file's first and last timer wall instead. `--list` prints the instances found, so the instance is chosen against the deploy record (condition 3), never automatically.
+
+**Self-test** (`--self-test`). The fixture's own clean chain is rendered as log lines with a PM2-style prefix. On it, the reader produces the same values the fixture's harness builds, and the end-to-end grade is `located` (crypto lateness 0, 3,000, 0 ms; xStock 100, 0, 1 ms). Nine malformed lines are each named. Value gaps pass through as null. `.log` and `.log.gz` parse alike. The grader's verdicts through the reader:
+- middle crypto line removed: `late-beyond-cadence`;
+- `prev` stripped: `prev-unreadable`;
+- xStock availability count stripped: `no-count`;
+- duplicated tail line: `unexpected`.
+
+**Mutation proof.** Seven temporary copies of the reader each fail an assertion:
+1. an empty value read as zero;
+2. unknown keys accepted;
+3. the proxy offset added to the end;
+4. the first of two arms taken;
+5. a later instance's arm not counted as a restart;
+6. exact duplicate lines dropped;
+7. the log prefix not tolerated.
+
+| Run | Actual start → end, Dec 26 UTC | Command | Output SHA-256 | Observed |
+|---|---|---|---|---|
+| 124b-A2-T23 | 09:26:54.444 → 09:26:54.833 | `node scripts/analysis/row124b-timer-log-reader.mjs --self-test` (Node v22.18.0, tree `ff3faaf0e` plus this change) | `e39f615950d6250e086bafc7d6734e8b5df0d34fc6494c905c5353925e5ab794` | Exit 0; located; 9 lines refused |
+| 124b-A2-T24 | 09:26:54.8 | `node scripts/analysis/row124b-observation-fixture.mjs` (same tree) | `91d89b31e5b9feb971ccaa9e7f625e48e6688a2eff49a18507e160d70aa9501c` | Exit 0; identical to the committed file's output |
+
+**AUDIT AIDS RUN.** HEAD `ff3faaf0e2d64c972cc2cbc0f98499781415d46a`. Both files are untracked or modified at the time of the runs.
+- `node scripts/crew-tooling/code-refs.mjs locateCleanupChain --file scripts/analysis/row124b-observation-fixture.mjs`, and the same for `buildChainInput` and `parseTimerLines` in the reader. Header: `tool=code-refs.mjs, tool_version=1.0, ts_version=5.6.3, program_files=1513`. Every run returned `no top-level declaration`.
+- Cannot see, as quoted from the tool: *"JavaScript (.mjs/.js/.cjs) anywhere … none is in either TypeScript program."*
+- Direct inspection instead: `git grep` finds `--chain-input` only in the fixture's new block. The reader has no importers and is run by hand. `census.mjs --path` refuses untracked paths. Neither file is under `server/`.
+
+Blind-spot lines:
+- value lists against an enum: the kind map `{crypto, xstock}` against the fixture's `timerKinds`, compared by hand, the same two;
+- literal copies: the line keys against "The run line, amended", compared by hand;
+- properties and fields: every callback field the grader reads (`startMs prevMs endMs monoMs wallMs evictionsCache evictionsAvailability boot generation kind`) is set by the reader;
+- sibling producers: N/A, one producer;
+- meaning: empty means null, and a refusal is not an absence;
+- error paths: exit 2 on a malformed line, a missing anchor or missing arguments;
+- library behaviour: `zlib.gunzipSync`, round-tripped in the self-test;
+- `scripts/` outside the TypeScript programs: both files.
+
+Not established:
+- the real PM2 line prefix on the serving error stream (the reader finds the token anywhere in the line);
+- the behaviour of a partial last line in a file still being written (it would be refused as malformed);
+- any serving line at all, since none exists until the instrumentation increment ships.
