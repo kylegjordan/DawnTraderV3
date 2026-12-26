@@ -55,8 +55,11 @@ class CaptureRefused(Exception):
 #   module came from (RENDER_MODULES: test_step6_fences.py proves it equals the modules a fresh
 #   `import ci_build, ci_codex_capture` loads from conversation-index/ and transcript-archive/);
 #   the sorted [name, length] of every loaded layer-(c) entry; and the sorted unreachable names.
-# KEY-INDEPENDENT on purpose: the HMAC key is fresh every run, so a digest over the macs would change every night. A
-# rotated value under the same name and length leaves it unchanged; re-render-and-compare does not depend on it.
+# KEY-INDEPENDENT on purpose: the HMAC key is fresh every run, so a digest over the macs would change every night.
+# LIMIT (Langston, C-42 PROCEED 2026-12-26): a layer-(c) value that changes at the same name and length leaves the
+# digest unchanged, and on the C-4 fallback branch the digest IS the re-render trigger, so stored copies are not
+# re-rendered against the new value until something else moves the digest. The close would be a producer-side revision
+# per entry folded in here (key-independent, reveals nothing): flagged, not built.
 # It does not cover the Python interpreter or any third-party module (r15 C-4 limit, stated for the receipt).
 RENDER_MODULES = ("ci_build", "ci_class6", "ci_codex", "ci_codex_capture", "ci_index", "ci_redact", "ci_remote",
                   "ci_text", "dt_runlock", "dt_transcript")
