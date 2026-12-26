@@ -1,0 +1,623 @@
+#!/usr/bin/env python3
+"""S-124c-MACRO-RETEST — the value retest of the three crypto macro inputs (row 124c objective 8).
+
+Registered design: `Claude Comms and Packages/Scope Files/B_NEWS_ALTDATA_LAYER_SCOPE.md` §3d and the study
+record in `B_NEWS_ALTDATA_LAYER_PRE_AUDIT.md` §B5/§B6 (plan items P8-1 .. P8-5). This file implements that
+design; where the record leaves a choice open, the choice is stated in a comment marked CHOICE and goes to the
+reviewer with the script.
+
+READ-ONLY, OUTSIDE THE APP. It never connects to a database or a store. It reads local extract files that are
+produced separately, inside PM database windows (`dt-sql`, the archive read path), and it writes only its own
+run index (a JSON file). No app code, no import from `server/`.
+
+Inputs
+  --macro FILE ...   macro_feed_archive rows, one file per warm object plus the database half. Formats: .jsonl,
+                     .jsonl.gz, .csv (header). Columns used: captured_at, source, btc_dominance_pct,
+                     mcap_momentum, funding_rate, fallback_active, snapshot (JSON with lastSuccessAt).
+                     `modifier_value` may be present or absent (P8-1's pre-drop/post-drop control); it is never read.
+  --quotes FILE      one row per (hour_ts, symbol): hour_ts (UTC top of hour, ISO), symbol, bid, ask, regime,
+                     substituted (1 = close +/- half-spread fallback, Langston B5 (ii)-(iii)), in_universe (1 = the
+                     coin had a 1-minute bar in that hour). Built by a separate registered extract step.
+Phases (run in order; each appends to the run index and refuses to run out of order)
+  load      P8-1 + P8-2: parse every macro file (id + sha256), build the minute series, count stale minutes
+            (lastSuccessAt more than 300 s behind captured_at), gaps, fallback minutes, nulls, per day; count
+            quote coverage and substituted coin-hours. No feature is built against an outcome.
+  sigma     P8-3: split days (50/25/25), sigma_d on TRAIN days only, feature-blind, and the minimum detectable
+            gap, written before any tertile is scored.
+  train     tertile bounds fitted on train hours and frozen; train-period looks (free inspection).
+  validate  validation looks with the frozen bounds (once the frozen rule is committed).
+  test      the final test, opened once; the three decision looks decide; all 144 looks logged.
+  selftest  synthetic data only: proves the loader control, both study controls, a planted effect is retained,
+            a null input is not, out-of-order phases refuse, and a second test opening refuses.
+"""
+import argparse, bisect, csv, datetime as dt, gzip, hashlib, io, json, math, os, random, sys
+
+INPUTS = ('btc_dominance_pct', 'mcap_momentum', 'funding_rate')
+REGIMES = ('strong_bull_trend', 'bull_trend', 'ranging', 'bear_trend', 'strong_bear_trend')  # canonical-regime-strategy-map.ts:64-69
+FEE_TAKER = 0.008          # per side, #1010 (conservative case)
+HURDLE_PP = 0.20           # worthwhile gain, percentage points, frozen in scope §3d
+DECISION_LEVEL = 1 - 0.05 / 3   # 98.3% (Bonferroni over the three decision looks)
+DESCRIPTIVE_LEVEL = 0.95
+STALE_S = 300
+GAP_S = 90
+VISIBILITY_MARGIN_S = 1
+MIN_REGIME_DAYS = 20
+BOOT_N = 4000
+SEED = 1240008
+
+def iso(s):
+    s = s.strip().replace(' ', 'T')
+    if s.endswith('Z'): s = s[:-1] + '+00:00'
+    if '+' not in s[10:] and '-' not in s[10:]: s += '+00:00'
+    return dt.datetime.fromisoformat(s).astimezone(dt.timezone.utc)
+
+def fnum(v):
+    if v is None or v == '' or str(v).lower() == 'null': return None
+    try:
+        x = float(v)
+        return x if math.isfinite(x) else None
+    except ValueError:
+        return None
+
+# ───────────────────────────── loader (P8-1) ─────────────────────────────
+def read_rows(path):
+    raw = open(path, 'rb').read()
+    sha = hashlib.sha256(raw).hexdigest()
+    data = gzip.decompress(raw) if path.endswith('.gz') else raw
+    text = data.decode('utf-8')
+    rows = []
+    if path.endswith('.csv'):
+        rows = list(csv.DictReader(io.StringIO(text)))
+    else:
+        for n, line in enumerate(text.splitlines(), 1):
+            if not line.strip(): continue
+            rows.append(json.loads(line))
+    cols = sorted(set().union(*(r.keys() for r in rows))) if rows else []
+    return rows, sha, cols
+
+def load_macro(paths):
+    """One minute series. Duplicate captured_at across objects: the later file wins and is counted."""
+    objects, series, dup = [], {}, 0
+    for p in paths:
+        rows, sha, cols = read_rows(p)
+        objects.append({'id': os.path.basename(p), 'sha256': sha, 'rows': len(rows), 'columns': cols,
+                        'has_modifier_value': 'modifier_value' in cols})
+        for r in rows:
+            t = iso(str(r['captured_at']))
+            snap = r.get('snapshot')
+            if isinstance(snap, str) and snap.strip():
+                try: snap = json.loads(snap)
+                except json.JSONDecodeError: snap = None
+            ls = snap.get('lastSuccessAt') if isinstance(snap, dict) else None
+            lag = None
+            if ls is not None:
+                lst = dt.datetime.fromtimestamp(ls / 1000, dt.timezone.utc) if isinstance(ls, (int, float)) else iso(str(ls))
+                lag = (t - lst).total_seconds()
+            key = t.replace(microsecond=0)
+            if key in series: dup += 1
+            series[key] = {
+                'source': r.get('source'),
+                'fallback': str(r.get('fallback_active')).lower() in ('true', '1', 't'),
+                'lag_s': lag,
+                **{k: fnum(r.get(k)) for k in INPUTS},
+            }
+    times = sorted(series)
+    return objects, times, series, dup
+
+def coverage(times, series):
+    """P8-2: per day — minutes, stale (> 300 s or unknown lastSuccessAt), fallback, nulls, gaps.
+    CHOICE: a gap is an interval over GAP_S (90 s), i.e. at least one missed 60 s poll."""
+    days = {}
+    prev = None
+    for t in times:
+        d = t.date().isoformat(); s = series[t]
+        c = days.setdefault(d, {'minutes': 0, 'stale': 0, 'lag_unknown': 0, 'fallback': 0, 'gaps': 0, 'max_gap_s': 0,
+                                **{f'null_{k}': 0 for k in INPUTS}})
+        c['minutes'] += 1
+        if s['lag_s'] is None: c['lag_unknown'] += 1
+        elif s['lag_s'] > STALE_S: c['stale'] += 1
+        if s['fallback']: c['fallback'] += 1
+        for k in INPUTS:
+            if s[k] is None: c[f'null_{k}'] += 1
+        if prev is not None:
+            g = (t - prev).total_seconds()
+            if g > GAP_S:
+                c['gaps'] += 1; c['max_gap_s'] = max(c['max_gap_s'], g)
+        prev = t
+    return days
+
+def feature_at(times, series, t, k):
+    """Latest row with captured_at <= t - margin. None (and why) when stale, null, or older than STALE_S."""
+    i = bisect.bisect_right(times, t - dt.timedelta(seconds=VISIBILITY_MARGIN_S)) - 1
+    if i < 0: return None, 'no_row'
+    tr = times[i]; s = series[tr]
+    if (t - tr).total_seconds() > STALE_S: return None, 'gap'
+    if s['lag_s'] is None or s['lag_s'] > STALE_S: return None, 'stale'
+    if s[k] is None: return None, 'null'
+    return s[k], None
+
+# ───────────────────────────── outcomes ─────────────────────────────
+def load_quotes(path):
+    q = {}
+    with open(path, newline='', encoding='utf-8') as f:
+        for r in csv.DictReader(f):
+            t = iso(r['hour_ts']).replace(minute=0, second=0, microsecond=0)
+            q[(t, r['symbol'])] = {'bid': fnum(r['bid']), 'ask': fnum(r['ask']), 'regime': r.get('regime') or None,
+                                   'sub': r.get('substituted') in ('1', 'true', 'True'),
+                                   'univ': r.get('in_universe') in ('1', 'true', 'True')}
+    return q
+
+def net_ret(ask_in, bid_out, fee):
+    return (bid_out * (1 - fee)) / (ask_in * (1 + fee)) - 1
+
+def coin_hours(quotes, horizon_h, fee=FEE_TAKER):
+    """Every in-universe coin-hour with a quote; outcome = net forward return or None (unknown, counted)."""
+    out = []
+    for (t, sym), v in quotes.items():
+        if not v['univ']: continue
+        fwd = quotes.get((t + dt.timedelta(hours=horizon_h), sym))
+        ok = v['ask'] and fwd and fwd['bid'] and v['ask'] > 0 and fwd['bid'] > 0
+        back = quotes.get((t - dt.timedelta(hours=24), sym))
+        trail = None
+        if back and back['bid'] and back['ask'] and v['bid'] and v['ask']:
+            trail = ((v['bid'] + v['ask']) / 2) / ((back['bid'] + back['ask']) / 2) - 1
+        out.append({'t': t, 'day': t.date().isoformat(), 'sym': sym, 'regime': v['regime'],
+                    'sub': bool(v['sub'] or (fwd and fwd['sub'])),
+                    'ask': v['ask'], 'bid_out': fwd['bid'] if ok else None,
+                    'y': net_ret(v['ask'], fwd['bid'], fee) if ok else None, 'trail': trail})
+    out.sort(key=lambda r: (r['t'], r['sym']))
+    return out
+
+def split_days(days):
+    days = sorted(days); n = len(days)
+    a, b = n // 2, n // 2 + n // 4
+    return {'train': days[:a], 'validation': days[a:b], 'test': days[b:]}
+
+# ───────────────────────────── statistics ─────────────────────────────
+def quantile(xs, p):
+    xs = sorted(xs)
+    if not xs: return None
+    k = (len(xs) - 1) * p; f = math.floor(k); c = math.ceil(k)
+    return xs[f] if f == c else xs[f] + (xs[c] - xs[f]) * (k - f)
+
+def tertile(x, b):
+    return None if x is None else (0 if x <= b[0] else (2 if x > b[1] else 1))
+
+def per_day(rows, val):
+    """day -> [sum, n] per tertile index (0 bottom, 2 top), for a coin-hour value function val(r) -> (tert, y)."""
+    d = {}
+    for r in rows:
+        tv = val(r)
+        if tv is None: continue
+        tt, y = tv
+        e = d.setdefault(r['day'], [[0.0, 0], [0.0, 0], [0.0, 0]])
+        e[tt][0] += y; e[tt][1] += 1
+    return d
+
+def stat_spread(days_tab, keys):
+    s = [[0.0, 0], [0.0, 0], [0.0, 0]]
+    for k in keys:
+        for i in range(3): s[i][0] += days_tab[k][i][0]; s[i][1] += days_tab[k][i][1]
+    if s[0][1] == 0 or s[2][1] == 0: return None, None
+    top = s[2][0] / s[2][1]; bot = s[0][0] / s[0][1]
+    return (top - bot) * 100, top * 100
+
+def block_boot(days_tab, level, block, seed, idx):
+    """Day-block bootstrap (blocks of `block` consecutive days). idx 0 = spread pp, 1 = top-tertile net pp."""
+    keys = sorted(days_tab)
+    if not keys: return None
+    est = stat_spread(days_tab, keys)[idx]
+    if est is None: return None
+    blocks = [keys[i:i + block] for i in range(0, len(keys), block)]
+    rng = random.Random(seed); vals = []
+    for _ in range(BOOT_N):
+        pick = [k for _ in range(len(blocks)) for k in rng.choice(blocks)]
+        v = stat_spread(days_tab, pick)[idx]
+        if v is not None: vals.append(v)
+    a = (1 - level) / 2
+    return {'est': est, 'lo': quantile(vals, a), 'hi': quantile(vals, 1 - a), 'n_days': len(keys), 'level': level,
+            'block_days': block, 'boot_n': len(vals)}
+
+def fee_to_clear(rows_top):
+    """Per-side fee at which the top tertile's mean net return reaches zero (bisection); None if gross <= 0."""
+    pairs = [(r['ask'], r['bid_out']) for r in rows_top if r['bid_out']]
+    if not pairs: return None
+    f = lambda fee: sum(net_ret(a, b, fee) for a, b in pairs) / len(pairs)
+    if f(0.0) <= 0: return None
+    lo, hi = 0.0, 0.5
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if f(mid) > 0 else (lo, mid)
+    return lo
+
+def ols(X, y):
+    k = len(X[0]); A = [[0.0] * k for _ in range(k)]; b = [0.0] * k
+    for xi, yi in zip(X, y):
+        for i in range(k):
+            b[i] += xi[i] * yi
+            for j in range(k): A[i][j] += xi[i] * xi[j]
+    for i in range(k): A[i][i] += 1e-9
+    for i in range(k):  # Gauss-Jordan
+        p = max(range(i, k), key=lambda r: abs(A[r][i])); A[i], A[p] = A[p], A[i]; b[i], b[p] = b[p], b[i]
+        for r in range(k):
+            if r != i and A[i][i]:
+                m = A[r][i] / A[i][i]
+                for c in range(i, k): A[r][c] -= m * A[i][c]
+                b[r] -= m * b[i]
+    return [b[i] / A[i][i] if A[i][i] else 0.0 for i in range(k)]
+
+# ───────────────────────────── the study ─────────────────────────────
+class Study:
+    def __init__(self, times, series, quotes, splits, features=None):
+        self.times, self.series, self.quotes, self.splits = times, series, quotes, splits
+        self.features = features or {k: (lambda t, k=k: feature_at(self.times, self.series, t, k)) for k in INPUTS}
+        self.rows = {h: coin_hours(quotes, h) for h in (24, 4)}
+        self.split_of = {d: s for s, ds in splits.items() for d in ds}
+        self._fcache = {}
+
+    def feat(self, name, t):
+        key = (name, t)
+        if key not in self._fcache: self._fcache[key] = self.features[name](t)
+        return self._fcache[key]
+
+    def bounds(self, name):
+        hours = sorted({r['t'] for r in self.rows[24] if self.split_of.get(r['day']) == 'train'})
+        xs = [v for v, why in (self.feat(name, t) for t in hours) if v is not None]
+        return [quantile(xs, 1 / 3), quantile(xs, 2 / 3)], len(xs)
+
+    def table(self, name, b, h, split, regime=None, exclude_sub=False):
+        excl = {'unknown_outcome': 0, 'substituted': 0}
+        def val(r):
+            if self.split_of.get(r['day']) != split: return None
+            if regime is not None and r['regime'] != regime: return None
+            if r['y'] is None: excl['unknown_outcome'] += 1; return None
+            if exclude_sub and r['sub']: excl['substituted'] += 1; return None
+            x, why = self.feat(name, r['t'])
+            if x is None: excl[why] = excl.get(why, 0) + 1; return None
+            return tertile(x, b), r['y']
+        return per_day(self.rows[h], val), excl
+
+    def look(self, name, b, h, split, leg, level, regime=None, exclude_sub=False, block=1, seed=SEED):
+        tab, excl = self.table(name, b, h, split, regime, exclude_sub)
+        res = block_boot(tab, level, block, seed, 0 if leg == 'spread' else 1)
+        return {'input': name, 'horizon_h': h, 'split': split, 'leg': leg, 'regime': regime or 'overall',
+                'exclude_substituted': exclude_sub, 'result': res, 'exclusions': excl,
+                'thin': bool(regime) and (res is None or res['n_days'] < MIN_REGIME_DAYS)}
+
+    def decide(self, name, b, seed=SEED):
+        """The decision look for one input (24 h, overall, single-input spread), with its conditions."""
+        s1 = self.look(name, b, 24, 'test', 'spread', DECISION_LEVEL, block=1, seed=seed)
+        s2 = self.look(name, b, 24, 'test', 'spread', DECISION_LEVEL, block=2, seed=seed)
+        va = self.look(name, b, 24, 'validation', 'spread', DECISION_LEVEL, block=1, seed=seed)
+        a_all = self.look(name, b, 24, 'test', 'absolute', DECISION_LEVEL, block=1, seed=seed)
+        a_obs = self.look(name, b, 24, 'test', 'absolute', DECISION_LEVEL, exclude_sub=True, block=1, seed=seed)
+        r = lambda L: L['result']
+        if not all(r(x) for x in (s1, s2, va, a_all)):
+            return {'input': name, 'outcome': 'no_result', 'looks': [s1, s2, va, a_all, a_obs]}
+        abs_lo = min(x['result']['lo'] for x in (a_all, a_obs) if x['result'])  # Langston B5 (i): decide on the worse
+        sign_ok = (r(s1)['est'] > 0) == (r(va)['est'] > 0)
+        spread_ok = r(s1)['lo'] > HURDLE_PP and r(s2)['lo'] > HURDLE_PP
+        if r(s1)['hi'] < HURDLE_PP:
+            outcome = 'retire'
+        elif spread_ok and sign_ok and abs_lo > 0:
+            outcome = 'retain'
+        elif spread_ok and sign_ok:
+            outcome = 'park_fee_blocked'
+        else:
+            outcome = 'park_open'
+        rec = {'input': name, 'outcome': outcome, 'sign_agrees': sign_ok, 'abs_lo_worse': abs_lo,
+               'looks': [s1, s2, va, a_all, a_obs]}
+        if outcome == 'park_fee_blocked':
+            top = [x for x in self.rows[24] if self.split_of.get(x['day']) == 'test' and x['y'] is not None
+                   and tertile(self.feat(name, x['t'])[0], b) == 2]
+            rec['fee_per_side_to_clear'] = fee_to_clear(top)
+        return rec
+
+    def refit(self, bounds, drop, h=24, regime=None, seed=SEED):
+        """Method step 6 joint check (descriptive): OLS on tertile dummies, full vs drop-one, scored on test days."""
+        names = [k for k in INPUTS if k != drop]
+        def X(r, use):
+            xs = [1.0]
+            for k in use:
+                tt = tertile(self.feat(k, r['t'])[0], bounds[k])
+                if tt is None: return None
+                xs += [1.0 if tt == 0 else 0.0, 1.0 if tt == 2 else 0.0]
+            return xs
+        tr = [r for r in self.rows[h] if self.split_of.get(r['day']) == 'train' and r['y'] is not None]
+        te = [r for r in self.rows[h] if self.split_of.get(r['day']) == 'test' and r['y'] is not None
+              and (regime is None or r['regime'] == regime)]
+        out = {}
+        for tag, use in (('full', list(INPUTS)), ('dropped', names)):
+            pairs = [(X(r, list(INPUTS)), X(r, use), r) for r in tr]
+            pairs = [(xf, xu, r) for xf, xu, r in pairs if xf and xu]  # same rows for both versions
+            beta = ols([xu for _, xu, _ in pairs], [r['y'] for _, _, r in pairs])
+            pred_tr = [sum(a * b for a, b in zip(beta, xu)) for _, xu, _ in pairs]
+            pb = [quantile(pred_tr, 1 / 3), quantile(pred_tr, 2 / 3)]
+            per = {}
+            for r in te:
+                xf, xu = X(r, list(INPUTS)), X(r, use)
+                if not (xf and xu): continue
+                p = sum(a * b for a, b in zip(beta, xu))
+                e = per.setdefault(r['day'], [0.0, 0, 0.0, 0])
+                e[0] += (r['y'] - p) ** 2; e[1] += 1
+                if p > pb[1]: e[2] += r['y']; e[3] += 1
+            out[tag] = per
+        days = sorted(set(out['full']) & set(out['dropped']))
+        def diff(keys):
+            mse = lambda t: sum(out[t][k][0] for k in keys) / max(1, sum(out[t][k][1] for k in keys))
+            top = lambda t: sum(out[t][k][2] for k in keys) / max(1, sum(out[t][k][3] for k in keys))
+            return mse('dropped') - mse('full'), (top('full') - top('dropped')) * 100
+        est = diff(days); rng = random.Random(seed); bs = []
+        for _ in range(BOOT_N // 4):
+            bs.append(diff([rng.choice(days) for _ in days]))
+        a = (1 - DESCRIPTIVE_LEVEL) / 2
+        if len(days) < 2:
+            return {'dropped': drop, 'horizon_h': h, 'regime': regime or 'overall', 'n_days': len(days), 'result': None}
+        return {'dropped': drop, 'horizon_h': h, 'regime': regime or 'overall', 'n_days': len(days),
+                'thin': bool(regime) and len(days) < MIN_REGIME_DAYS, 'label': 'descriptive, not decision-bearing',
+                'delta_mse': {'est': est[0], 'lo': quantile([b[0] for b in bs], a), 'hi': quantile([b[0] for b in bs], 1 - a)},
+                'delta_top_pp': {'est': est[1], 'lo': quantile([b[1] for b in bs], a), 'hi': quantile([b[1] for b in bs], 1 - a)}}
+
+    def family(self, bounds, seed=SEED):
+        """All 144 looks: 3 inputs x {tertile, refit} x {overall + 5 regimes} x {24h, 4h} x 2 measures."""
+        looks = []
+        for k in INPUTS:
+            for h in (24, 4):
+                for reg in (None,) + REGIMES:
+                    for leg in ('spread', 'absolute'):
+                        decision = (h == 24 and reg is None and leg == 'spread')
+                        L = self.look(k, bounds[k], h, 'test', leg, DECISION_LEVEL if decision else DESCRIPTIVE_LEVEL,
+                                      regime=reg, seed=seed)
+                        L['label'] = 'DECISION' if decision else 'descriptive, not decision-bearing'
+                        L['kind'] = 'tertile'; looks.append(L)
+                for reg in (None,) + REGIMES:
+                    R = self.refit(bounds, k, h=h, regime=reg, seed=seed)
+                    for m in ('delta_mse', 'delta_top_pp'):
+                        looks.append({'kind': 'refit', 'input': k, 'horizon_h': h, 'regime': reg or 'overall',
+                                      'measure': m, 'label': 'descriptive, not decision-bearing',
+                                      'n_days': R['n_days'], 'thin': R.get('thin', False), 'result': R.get(m)})
+        return looks
+
+    def baselines(self, split, seed=SEED):
+        ys = [r['y'] for r in self.rows[24] if self.split_of.get(r['day']) == split and r['y'] is not None]
+        tr = [r['trail'] for r in self.rows[24] if self.split_of.get(r['day']) == 'train' and r['trail'] is not None]
+        b = [quantile(tr, 1 / 3), quantile(tr, 2 / 3)] if tr else None
+        own = None
+        if b:
+            tab = per_day(self.rows[24], lambda r: None if (self.split_of.get(r['day']) != split or r['y'] is None
+                          or r['trail'] is None) else (tertile(r['trail'], b), r['y']))
+            own = block_boot(tab, DESCRIPTIVE_LEVEL, 1, seed, 0)
+        return {'unconditional_mean_net_pp': (sum(ys) / len(ys) * 100) if ys else None, 'n_coin_hours': len(ys),
+                'own_trailing_24h_tertile_spread': own, 'label': 'descriptive, not decision-bearing'}
+
+def sigma_d(study):
+    """P8-3: day-level SD of the equal-weighted 24 h forward net return on TRAIN days, feature-blind."""
+    by = {}
+    for r in study.rows[24]:
+        if study.split_of.get(r['day']) == 'train' and r['y'] is not None:
+            by.setdefault(r['day'], []).append(r['y'])
+    m = [sum(v) / len(v) for v in by.values()]
+    if len(m) < 2: return None
+    mu = sum(m) / len(m); sd = math.sqrt(sum((x - mu) ** 2 for x in m) / (len(m) - 1))
+    n_tert = len(study.splits['test']) / 3
+    se = sd * math.sqrt(2 / n_tert) if n_tert else None
+    z_a, z_p = 2.128, 0.8416   # one-sided alpha 0.0167, power 0.80
+    return {'sigma_d_pp': sd * 100, 'train_days': len(m), 'test_days_per_tertile': n_tert,
+            'se_diff_pp': se * 100 if se else None, 'min_detectable_gap_pp': (z_a + z_p) * se * 100 if se else None}
+
+# ───────────────────────────── run index (inspection discipline) ─────────────────────────────
+ORDER = ['load', 'sigma', 'train', 'validate', 'test']
+
+def index_read(path):
+    return json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {'study': 'S-124c-MACRO-RETEST', 'entries': []}
+
+def index_gate(ix, phase, force_reason=None):
+    done = [e['phase'] for e in ix['entries']]
+    need = ORDER[:ORDER.index(phase)]
+    missing = [p for p in need if p not in done]
+    if missing: raise SystemExit(f'REFUSED: phase {phase} needs {missing} first (run index)')
+    if phase == 'test' and 'test' in done and not force_reason:
+        raise SystemExit('REFUSED: the final test is opened once; it is already in the run index')
+
+def index_append(path, ix, entry):
+    entry['at'] = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
+    ix['entries'].append(entry)
+    json.dump(ix, open(path, 'w', encoding='utf-8'), indent=1, default=str)
+
+def frozen_bounds(ix):
+    for e in ix['entries']:
+        if e['phase'] == 'train': return e['bounds']
+    raise SystemExit('REFUSED: no frozen bounds in the run index')
+
+# ───────────────────────────── CLI ─────────────────────────────
+def build(args, ix=None):
+    objects, times, series, dup = load_macro(args.macro)
+    quotes = load_quotes(args.quotes)
+    cutoff = iso(args.cutoff); epoch = iso(args.epoch_start)
+    quotes = {k: v for k, v in quotes.items() if epoch <= k[0] < cutoff}
+    days = sorted({k[0].date().isoformat() for k, v in quotes.items() if v['univ']})
+    return objects, times, series, dup, quotes, split_days(days)
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('phase', choices=ORDER + ['selftest'])
+    ap.add_argument('--macro', nargs='*', default=[]); ap.add_argument('--quotes')
+    ap.add_argument('--index', default='s124c-run-index.json')
+    ap.add_argument('--cutoff', help='UTC midnight before the run (written into the run index)')
+    ap.add_argument('--epoch-start', help='first UTC day after the B-NEW-32 Pro-tier deploy (dated by its record)')
+    ap.add_argument('--force-reason')
+    a = ap.parse_args(argv)
+    if a.phase == 'selftest': return selftest()
+    ix = index_read(a.index); index_gate(ix, a.phase, a.force_reason)
+    objects, times, series, dup, quotes, splits = build(a)
+    st = Study(times, series, quotes, splits)
+    if a.phase == 'load':
+        cov = coverage(times, series)
+        subs = sum(1 for v in quotes.values() if v['univ'] and v['sub'])
+        index_append(a.index, ix, {'phase': 'load', 'cutoff': a.cutoff, 'epoch_start': a.epoch_start, 'objects': objects,
+                     'duplicate_minutes': dup, 'minutes': len(times), 'coverage_per_day': cov,
+                     'coin_hours_in_universe': sum(1 for v in quotes.values() if v['univ']),
+                     'substituted_coin_hours': subs, 'days': {k: len(v) for k, v in splits.items()}})
+    elif a.phase == 'sigma':
+        index_append(a.index, ix, {'phase': 'sigma', **(sigma_d(st) or {'error': 'too few train days'})})
+    elif a.phase == 'train':
+        b = {k: st.bounds(k) for k in INPUTS}
+        looks = [st.look(k, b[k][0], h, 'train', leg, DESCRIPTIVE_LEVEL) for k in INPUTS for h in (24, 4) for leg in ('spread', 'absolute')]
+        index_append(a.index, ix, {'phase': 'train', 'bounds': {k: v[0] for k, v in b.items()},
+                     'bound_hours': {k: v[1] for k, v in b.items()}, 'looks': looks, 'baselines': st.baselines('train')})
+    elif a.phase == 'validate':
+        b = frozen_bounds(ix)
+        looks = [st.look(k, b[k], h, 'validation', leg, DESCRIPTIVE_LEVEL) for k in INPUTS for h in (24, 4) for leg in ('spread', 'absolute')]
+        index_append(a.index, ix, {'phase': 'validate', 'looks': looks, 'baselines': st.baselines('validation')})
+    elif a.phase == 'test':
+        b = frozen_bounds(ix)
+        controls = run_controls(st, b)
+        void = not (controls['positive']['detected'] and not controls['negative']['detected'])
+        decisions = [] if void else [st.decide(k, b[k]) for k in INPUTS]
+        index_append(a.index, ix, {'phase': 'test', 'force_reason': a.force_reason, 'controls': controls, 'void': void,
+                     'decisions': decisions, 'refits': [st.refit(b, k) for k in INPUTS], 'family': st.family(b),
+                     'baselines': st.baselines('test')})
+    print(json.dumps(ix['entries'][-1], default=str)[:2000])
+
+def run_controls(st, b_real, seed=SEED, noise_ratio=1.0):
+    """Positive: synthetic input = the hour's equal-weighted forward 24 h net return + noise (sd = noise_ratio x its
+    sd) must be RETAINED-shaped (spread lower bound above the hurdle). Negative: the first real input's hourly
+    values shuffled in whole-day blocks must NOT be detected (spread lower bound not above the hurdle)."""
+    # CHOICE: noise_ratio 1.0 (signal-to-noise 1) and the first input (btc_dominance_pct) for the shuffle.
+    by_t = {}
+    for r in st.rows[24]:
+        if r['y'] is not None: by_t.setdefault(r['t'], []).append(r['y'])
+    target = {t: sum(v) / len(v) for t, v in by_t.items()}
+    vals = list(target.values()); mu = sum(vals) / len(vals)
+    sd = math.sqrt(sum((x - mu) ** 2 for x in vals) / max(1, len(vals) - 1))
+    rng = random.Random(seed)
+    pos = {t: v + rng.gauss(0, noise_ratio * sd) for t, v in target.items()}
+    days = sorted({t.date() for t in target})
+    perm = days[:]; random.Random(seed + 1).shuffle(perm)
+    dmap = dict(zip(days, perm)); real = INPUTS[0]
+    def neg(t):
+        src = dt.datetime.combine(dmap.get(t.date(), t.date()), t.time(), dt.timezone.utc)
+        return st.feat(real, src)
+    sp = Study(st.times, st.series, st.quotes, st.splits,
+               features={'pos': lambda t: ((pos[t], None) if t in pos else (None, 'no_row')), 'neg': neg})
+    out = {}
+    for name in ('pos', 'neg'):
+        b = sp.bounds(name)[0]
+        L = sp.look(name, b, 24, 'test', 'spread', DECISION_LEVEL, seed=seed)
+        res = L['result']
+        out['positive' if name == 'pos' else 'negative'] = {
+            'detected': bool(res and res['lo'] > HURDLE_PP), 'result': res, 'noise_ratio': noise_ratio if name == 'pos' else None}
+    return out
+
+# ───────────────────────────── selftest (synthetic only) ─────────────────────────────
+def synth(tmp, n_days=120, n_coins=30, effect_pp=2.0, drift_pp=2.5, seed=7):
+    """Synthetic macro objects (one with modifier_value, one without) and hourly quotes. btc_dominance_pct carries a
+    planted effect on the next-24 h return; mcap_momentum and funding_rate are pure noise."""
+    rng = random.Random(seed)
+    start = dt.datetime(2026, 5, 16, tzinfo=dt.timezone.utc)
+    minutes = n_days * 1440
+    # hourly driver: AR(1), phi 0.995, unit stationary sd, so its value at t carries the next 24 h
+    dom, x = [], 0.0
+    for _ in range(n_days * 24 + 48):
+        x = 0.995 * x + math.sqrt(1 - 0.995 ** 2) * rng.gauss(0, 1); dom.append(x)
+    paths = []
+    half = minutes // 2
+    for part, (a, b, with_mod) in enumerate(((0, half, True), (half, minutes, False))):
+        p = os.path.join(tmp, f'obj{part}.jsonl.gz'); buf = io.StringIO()
+        for m in range(a, b):
+            t = start + dt.timedelta(minutes=m)
+            if m % 4001 < 3: continue                      # gaps (3 missed polls)
+            lag = 400 if m % 1499 == 0 else 30             # stale minutes
+            row = {'captured_at': t.isoformat(), 'source': 'coingecko-pro-global',
+                   'btc_dominance_pct': 50 + dom[m // 60], 'mcap_momentum': rng.gauss(0, 1),
+                   'funding_rate': None if m % 2003 == 0 else rng.gauss(0, 1), 'fallback_active': m % 3001 == 0,
+                   'snapshot': json.dumps({'lastSuccessAt': (t - dt.timedelta(seconds=lag)).isoformat()})}
+            if with_mod: row['modifier_value'] = None
+            buf.write(json.dumps(row) + '\n')
+        open(p, 'wb').write(gzip.compress(buf.getvalue().encode()))
+        paths.append(p)
+    qp = os.path.join(tmp, 'quotes.csv')
+    with open(qp, 'w', newline='', encoding='utf-8') as f:
+        w = csv.writer(f); w.writerow(['hour_ts', 'symbol', 'bid', 'ask', 'regime', 'substituted', 'in_universe'])
+        px = {c: 100.0 for c in range(n_coins)}
+        for h in range(n_days * 24):
+            t = start + dt.timedelta(hours=h)
+            for c in range(n_coins):
+                # hourly drift = market drift + c x driver; top-minus-bottom tertile gap ~ effect_pp over 24 h
+                px[c] *= 1 + drift_pp / 100 / 24 + (effect_pp / 100 / (24 * 2.18)) * dom[h] + rng.gauss(0, 0.004)
+                sp = 0.001
+                w.writerow([t.isoformat(), f'C{c}', px[c] * (1 - sp / 2), px[c] * (1 + sp / 2),
+                            REGIMES[(h // 24 + c) % 5], int(rng.random() < 0.02), 1])
+    return paths, qp
+
+def selftest():
+    import tempfile
+    results = []
+    def check(name, cond, detail=''):
+        results.append((name, bool(cond))); print(('PASS ' if cond else 'FAIL ') + name + (f' — {detail}' if detail else ''))
+    with tempfile.TemporaryDirectory() as tmp:
+        paths, qp = synth(tmp)
+        objects, times, series, dup = load_macro(paths)
+        check('P8-1 loader control: a pre-drop and a post-drop object parse in one run',
+              [o['has_modifier_value'] for o in objects] == [True, False] and all(o['rows'] > 0 for o in objects),
+              json.dumps([(o['id'], o['rows'], o['has_modifier_value'], o['sha256'][:12]) for o in objects]))
+        cov = coverage(times, series)
+        st_ = sum(c['stale'] for c in cov.values()); gp = sum(c['gaps'] for c in cov.values())
+        check('P8-2 counts stale minutes and gaps', st_ > 0 and gp > 0, f'stale={st_} gaps={gp}')
+        idx = os.path.join(tmp, 'ix.json')
+        base = ['--macro', *paths, '--quotes', qp, '--index', idx, '--cutoff', '2026-09-13T00:00:00Z',
+                '--epoch-start', '2026-05-16T00:00:00Z']
+        try:
+            main(['train'] + base); check('out-of-order phase refuses', False)
+        except SystemExit as e:
+            check('out-of-order phase refuses', 'REFUSED' in str(e), str(e))
+        for ph in ORDER: main([ph] + base)
+        ix = index_read(idx); test = ix['entries'][-1]
+        check('positive control detected', test['controls']['positive']['detected'],
+              json.dumps(test['controls']['positive']['result'])[:200])
+        check('negative control not detected', not test['controls']['negative']['detected'],
+              json.dumps(test['controls']['negative']['result'])[:200])
+        out = {d['input']: d['outcome'] for d in test['decisions']}
+        check('planted effect (btc_dominance_pct) is retained', out.get('btc_dominance_pct') == 'retain', json.dumps(out))
+        check('noise inputs are not retained', all(out.get(k) != 'retain' for k in ('mcap_momentum', 'funding_rate')), json.dumps(out))
+        fam = test['family']
+        check('family has 144 looks, three decide', len(fam) == 144 and
+              sum(1 for L in fam if L['label'] == 'DECISION') == 3,
+              f"looks={len(fam)} decision={sum(1 for L in fam if L['label'] == 'DECISION')}")
+        sig = [e for e in ix['entries'] if e['phase'] == 'sigma'][0]
+        check('sigma_d and the detectable gap are recorded before train', sig.get('min_detectable_gap_pp') is not None and
+              [e['phase'] for e in ix['entries']].index('sigma') < [e['phase'] for e in ix['entries']].index('train'),
+              f"sigma_d={sig.get('sigma_d_pp'):.3f}pp mdg={sig.get('min_detectable_gap_pp'):.3f}pp")
+        try:
+            main(['test'] + base); check('a second test opening refuses', False)
+        except SystemExit as e:
+            check('a second test opening refuses', 'opened once' in str(e), str(e))
+        # mutation: an effect-free world must not retain the planted input
+        tmp2 = os.path.join(tmp, 'null'); os.makedirs(tmp2)
+        paths2, qp2 = synth(tmp2, effect_pp=0.0, seed=11)
+        idx2 = os.path.join(tmp2, 'ix.json')
+        base2 = ['--macro', *paths2, '--quotes', qp2, '--index', idx2, '--cutoff', '2026-09-13T00:00:00Z',
+                 '--epoch-start', '2026-05-16T00:00:00Z']
+        for ph in ORDER: main([ph] + base2)
+        t2 = index_read(idx2)['entries'][-1]
+        out2 = {d['input']: d['outcome'] for d in t2['decisions']}
+        check('null world: nothing retained, and the controls still behave', not t2['void'] and
+              all(v != 'retain' for v in out2.values()), json.dumps(out2))
+        # fee-blocked world: the same planted spread, no market drift -> spread passes, top tertile below costs
+        tmp3 = os.path.join(tmp, 'fee'); os.makedirs(tmp3)
+        paths3, qp3 = synth(tmp3, drift_pp=0.0, seed=7)
+        idx3 = os.path.join(tmp3, 'ix.json')
+        base3 = ['--macro', *paths3, '--quotes', qp3, '--index', idx3, '--cutoff', '2026-09-13T00:00:00Z',
+                 '--epoch-start', '2026-05-16T00:00:00Z']
+        for ph in ORDER: main([ph] + base3)
+        d3 = {d['input']: d for d in index_read(idx3)['entries'][-1]['decisions']}
+        b3 = d3.get('btc_dominance_pct', {})
+        check('no market drift: planted input is parked fee-blocked, with a fee level to clear',
+              b3.get('outcome') == 'park_fee_blocked' and b3.get('fee_per_side_to_clear') is not None,
+              json.dumps({'outcome': b3.get('outcome'), 'fee_per_side_to_clear': b3.get('fee_per_side_to_clear')}))
+    bad = [n for n, ok in results if not ok]
+    print(f'SELFTEST {len(results) - len(bad)}/{len(results)} PASS' + (f' — FAILED: {bad}' if bad else ''))
+    return 1 if bad else 0
+
+if __name__ == '__main__':
+    sys.exit(main() or 0)
