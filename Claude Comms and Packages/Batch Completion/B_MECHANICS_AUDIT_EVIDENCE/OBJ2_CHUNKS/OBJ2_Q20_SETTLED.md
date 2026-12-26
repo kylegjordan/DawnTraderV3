@@ -15,13 +15,13 @@ Per-row: A-CONFIRMED 8 (A313-A318, A321, A323) · RECLASS-C 3 (A319, A320, A322,
 
 | id | settled | handler at the pin |
 |---|---|---|
-| A313 | A-CONFIRMED | `scripts/b75-retention-sweep.ts:330-336` selects non-`*` rows; zero rows is the pass state, a throw stops the sweep |
+| A313 | A-CONFIRMED | `server/scripts/b75-retention-sweep.ts:330-336` selects non-`*` rows; zero rows is the pass state, a throw stops the sweep |
 | A314 | A-CONFIRMED | `b75-retention-sweep.ts:357-360` `loadConfig` refuses on a missing key |
-| A315 | A-CONFIRMED | `scripts/b-disk-file-tiering.ts:68-69` `loadConfig` refuses |
-| A316 | A-CONFIRMED | `scripts/b75-cold-audit.ts:150-157` `loadAuditConfig` refuses |
-| A317 | A-CONFIRMED | `scripts/b75-cold-liveness.ts:44-50` throws `missing or non-string data_lifecycle.cold_bucket` |
-| A318 | A-CONFIRMED | `scripts/b75-cold-rotator.ts:76-81` `loadConfig` refuses on required keys (the per-table override is optional by design) |
-| A319 | RECLASS-C silent | `scripts/b-xstock-bar-availability-capacity-gate.ts:536-539` `plan_cap_mb`; `num()` (`:472-476`) turns an absent value into **0** with no log. Consequence, read at the pin: the ceiling `planCapMb * MIB * criticalThreshold` (`:357`) becomes 0, so `governedCapacityConstants` (`:406-411`, which also requires the expected values) and `capacityAdmission` (`:412-413`) both come out false and the gate reports FAIL. C by the method (a different value is used, silently); the script's own checks then refuse it. The refusal is non-vacuous: the expected values are 204_800, 0.80 and 60 (`:56-58`), so an absent-to-0 can satisfy none of the three equality checks (Langston 1586445019479277660) |
+| A315 | A-CONFIRMED | `server/scripts/b-disk-file-tiering.ts:68-69` `loadConfig` refuses |
+| A316 | A-CONFIRMED | `server/scripts/b75-cold-audit.ts:150-157` `loadAuditConfig` refuses |
+| A317 | A-CONFIRMED | `server/scripts/b75-cold-liveness.ts:44-50` throws `missing or non-string data_lifecycle.cold_bucket` |
+| A318 | A-CONFIRMED | `server/scripts/b75-cold-rotator.ts:76-81` `loadConfig` refuses on required keys (the per-table override is optional by design) |
+| A319 | RECLASS-C silent | `server/scripts/b-xstock-bar-availability-capacity-gate.ts:536-539` `plan_cap_mb`; `num()` (`:472-476`) turns an absent value into **0** with no log. Consequence, read at the pin: the ceiling `planCapMb * MIB * criticalThreshold` (`:357`) becomes 0, so `governedCapacityConstants` (`:406-411`, which also requires the expected values) and `capacityAdmission` (`:412-413`) both come out false and the gate reports FAIL. C by the method (a different value is used, silently); the script's own checks then refuse it. The refusal is non-vacuous: the expected values are 204_800, 0.80 and 60 (`:56-58`), so an absent-to-0 can satisfy none of the three equality checks (Langston 1586445019479277660) |
 | A320 | RECLASS-C silent | same script `:540-543` `critical_threshold_pct`, same `num()` zero, same downstream refusal (`:863`, `:891`) |
 | A321 | A-CONFIRMED | same script `:544-547`, `parseLifecycleNumber` null throws `governed xStock revision hot retention is absent or invalid` (`:561-564`) |
 | A322 | RECLASS-C silent | same script `:548-552` `venue_session_max_gap_seconds` via `num()` to 0 (`:560`); `governedCapacityConstants` requires the expected value (`:408`), so that check fails. It is also passed to the session-gap leg (`:787`) |

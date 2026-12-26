@@ -313,7 +313,7 @@ Ruled at `b6cd568eb` (record) and `8c8b46bf6` (code), against the close criterio
 - 323 rows in 20 chunks. The lead denominator is 292: 146 agree, 6 marker-differs, 23 wildcard-only, 108 scored, 0 unreadable, 9 dominated. **5 for A : 102 for B : 1 neither.** The 102 rest on **25 distinct handlers, 53 on the MCE per-group refresh catch** (PREVIOUSLY STATED 55, NOW 53: the settle files over-added by 2). The no-lead strata are 31/31 agree.
 - Third reader (pre-registered, drawn before it ran): 15/15 on disagreements, 8/10 on agreements. One miss was kept under Langston's boundary ruling; the other exposed six dominated rows.
 - Findings, carried to the audit report (each a proposal for Kyle's list, none acted on here):
-  - three false fail-closed assurances (A067; `server/core/governance/amr-gates.ts:164`, which allows an absent confidence under enforce, contradicting `:174-175`; `server/services/exit-strategy-replay-service.ts:95`);
+  - three false fail-closed assurances (A067; `server/core/governance/amr-gates.ts:164`, which allows an absent confidence under enforce, contradicting `:174-175`, and RTB promotion (`server/services/active-execution-engine.ts:7258-7262`) passes none, so the floor is skipped on every promotion call; `server/services/exit-strategy-replay-service.ts:95`);
   - a DB setting shadowed by a coded 30000 (A212);
   - the substitute-then-refused shape (A319, A320, A322);
   - the perp-universe recompute's three write boundaries;
