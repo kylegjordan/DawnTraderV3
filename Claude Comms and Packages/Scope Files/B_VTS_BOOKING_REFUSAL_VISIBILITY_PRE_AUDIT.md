@@ -2,7 +2,8 @@
 
 change-class: non_architecture (kept from the scope; the reader census below asks Langston to confirm, §A9)
 batch: row 3b, `#1130` · owner CC-C (ANALYST Claude) · scope r0.3 at `d0b674788` (approved, Langston `1586512917657034875` on `eb4e47f12`, board Review = Approved)
-revision: **r0.6** — Langston Step-2 CLEARED r0.4 (`1586521294357266503`) with one binding condition, folded here: `quantSignalsRejected`/`patternSignalsRejected` in the census and the identity; his two notes folded (P3).
+revision: **r0.7** — Langston's PM-concurrence ruling `1586521959687127194` (the later ruling; it governs over the r0.4 clearance) adds two items, folded here: the Cross-Cutting Runtime State registry read for `twinOutcomes` (§A10) and a stated mutual-exclusion check for the schedulers that reach `maybeOpenTwin` against the per-cycle counters (§A5b).
+previous revision: **r0.6** — Langston Step-2 CLEARED r0.4 (`1586521294357266503`) with one binding condition, folded here: `quantSignalsRejected`/`patternSignalsRejected` in the census and the identity; his two notes folded (P3).
 previous revision: **r0.5** — PM step check `1586519354793791575` folded: ledger search (§A11), per-hop census (§A5a), audit-aids rows for every changed component (§B), System Impact Map read per component (§A10). The census overturned one r0.4 statement (§0, §D.4).
 previous revision: **r0.4** — Langston Step-2 send-back `1586518280942919902` folded (BLOCKER: two settings reads in the twin; three corrections; census gap; denominator labelling). Class ruled to stand.
 ref audited: `e9a47d969` (`origin/migration/aws-supabase`, clean tree) unless a line says otherwise
@@ -132,6 +133,22 @@ The crypto panel reads `vtsEvaluation` from `getVTSEvalRolling24h()` (`vts-runne
 | xStock lifetime `evalCountersLifetime` | **exactly one writer**: created at `scanner.ts:952-985`, merged at `:986-1050` | **reset only by a process restart** (comment `:951`); no code path nulls it after creation (only the initial `null` at `:194`) | the same clock subscription | **exactly one reader**: `routes.ts:7329` (→ `:7688`, `:7771`) |
 | `signal_eval_archive.reject_stage` | the archiver write site `signal-eval-archiver.ts:552` | the kill switch drops `pre_filter`/`strategy_internal` when off (`:504-512`); retention is by partition (System Impact Map data-archive row 10) | fire-and-forget per refusal | §A8 |
 
+### A5b. Mutual-exclusion check — the schedulers that reach `maybeOpenTwin`, against the per-cycle counters (Langston `1586521959687127194`; skill: two or more schedulers over one component)
+
+`maybeOpenTwin` has **exactly two callers** (`vts-runner.ts:2762`, crypto; `eval-cycle.ts:1491`, xStock), reached by **three** scheduler paths:
+
+| path | what makes it exclusive (or not) | line |
+|---|---|---|
+| crypto first cycle | `startAutonomousSimulation` **awaits** the first `runPhase10SimulationCycle()` to completion before `isAutonomousRunning` is set and before the interval is created — it cannot overlap the interval | `vts-runner.ts:6502-6509`, interval created `:6512` |
+| crypto interval | skips the tick when `vtsCycleInFlight` is set; set before, cleared in `finally` | `:6522-6539` |
+| xStock clock subscription | one subscription (`scanner.ts:235`) guarded by `isScanning` (`:301`) — **but NOT exclusive by design: after the 25 s hard timeout the guard is force-cleared while the timed-out cycle keeps draining, and the comment accepts a concurrent next cycle** (*"Concurrent next-cycle is acceptable — counters merge cleanly via in-memory accumulator"*) | `scanner.ts:314-329` |
+
+**What that means for the counters this batch adds:**
+1. **Crypto vs crypto: exclusive.** One `vtsEvalCounters` object per cycle, one cycle at a time.
+2. **Crypto vs xStock: concurrent, disjoint.** Different schedulers, different counter objects (`vtsEvalCounters` vs the xStock `cycleCounters`, `scanner.ts:741`).
+3. **xStock vs xStock: can overlap after a timeout, and stays correct because each cycle owns its counters:** `cycleCounters` is created per `runCycle` (`scanner.ts:741`) and passed down; the lifetime merge (`:952-1050`) contains **no `await`**, so each cycle's merge runs to completion before another can start. A drained timed-out cycle merges its own counts once — no double count, no loss. `lastCycleEvalCounters` (`:950`) is last-writer-wins and can be overwritten out of order; **pre-existing, unchanged by this batch**, and it affects only the xStock "last cycle" column.
+⇒ **Binding constraint on P3 (no new exclusion needed):** `maybeOpenTwin`'s `outcomes` input is always the caller's **cycle-local** counter object — never a module-level accumulator. P3's test adds one case: two concurrent calls with distinct `outcomes` objects; each object receives only its own outcome.
+
 **Consequence for the plan:** OBJ-1's new snapshots and the old ones coexist on disk for 24 h. P4's generic merge must treat an absent `twinOutcomes` as empty (old snapshots carry none), and the Step-7 read counts only from the first snapshot written by the deployed build. **Consequence for §D.4:** the window is anchored to the deploy and a restart does not reset it.
 
 ### A6. Two homes for one count (Langston Step-2 item 2)
@@ -192,6 +209,7 @@ The only runtime consumer whose behaviour changes is the archive kill switch, an
 | **`/api/xstocks/filter-diagnostics`** (`:1920`) | the map says null reasons are *"Populated from `signal_eval_archive` aggregations"*; **the code serves them from the in-memory lifetime and last-cycle counters (`routes.ts:7688`, `:7771`, `:7874`)** | `evalCountersLifetime`, `lastCycleEvalCounters` | request-driven | map: LOW. **The map row is stale on the null-reason source: corrected at Step 10.** |
 | **Filter Diagnostics UI** (`:1918`) | both endpoints, through `vts-tabs.tsx:163/177` and `xstocks-tab.tsx:253/327` | none | none | map: LOW (UI only) |
 | **signal eval archiver** (data-archive row 6, `:2406`) | the VTS refusal archive calls | the archive partitions | fire-and-forget | map: per its row; mine: more `tcl` rows retained only while the kill switch is off |
+| **`twinOutcomes` and the eval counters as shared runtime state** — the **Cross-Cutting Runtime State, Singletons & Liveness Registry** (`SYSTEM_IMPACT_MAP.md:67`) | the twin outcomes (P3) | crypto: module-level `vtsEvalHistory` (`vts-runner.ts:391`) + its disk files; xStock: the scanner singleton's `diag.evalCountersLifetime` / `lastCycleEvalCounters`. The per-cycle objects are function-local and are not shared state | the crypto cycle and the xStock clock (§A5b) | **the registry has NO row for any of these** — none of `vtsEvalHistory`, `vtsEvalCounters`, `evalCountersLifetime` appears in the registry (lines 67-194: 0 lines; control: the same range returns 4 lines for its own `S19`/`S32` ids). The whole map has two hits, both history notes outside the registry (`:3217` B79.0m.b2, `:3226` B-DIAG-387). Mine: mode-invariant (VTS telemetry, neither paper nor live), restart behaviour differs by class (crypto durable, xStock resets). **Gap: Step 10 adds a registry row** (ID, state and lines, holds, keying, verdict, readers/writers) |
 | **app-file tiering** (row 9d, `:2674`) | — (read only here: it moves `logs/vts_eval_history` day files) | the day files | daily | unchanged by this batch; listed because it is the only deleter of the disk history |
 
 - B-DIAG-387 (`:3225-3241`) is the recipe for surfacing a new reject reason; this batch follows it.
