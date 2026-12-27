@@ -63,7 +63,7 @@ and in `_ladderSnapshot`: `acceptedTickerAgeHist: { ...acc.acceptedTickerAgeHist
 | M3 poll counted at completion (moved from `restRttSend` to `restRttOk`/`restRttFailed`) | tests 3, 7, 9c fail |
 | M4 drop the adapter's `restRttNeverSent` | test 9d fails |
 
-**The source-text fence class (tests 13 and 14).** No behavioural fence reaches these: `_ladderSnapshot` returns `Record<string, unknown>`, so tsc cannot see its keys, and the snapshot is persisted (`ladderShadow`, the close carry), where a reader never sees a source comment. Test 13 pins the ticker-age wiring and the flat copy; test 14 pins `maximaBound` (carry 3, folded at `657a85d28`; the false boolean `maximaAreWindowBounds: true` it replaced shipped with row 8a-P1). Test 14 reads `_ladderSnapshot`'s own body (declaration to its first column-0 `}`), strips comments, requires `return {` as the first code line and the field as an uncommented property line after it. It does not run the function. Each mutation re-run on a fresh copy of the engine, restored after each:
+**The source-text fence class (tests 13 and 14).** No behavioural fence reaches these: `_ladderSnapshot` returns `Record<string, unknown>`, so tsc cannot see its keys, and the snapshot is persisted (`ladderShadow`, the close carry), where a reader never sees a source comment. Test 13 pins the ticker-age wiring and the flat copy; test 14 pins `maximaBound` (carry 3, folded at `657a85d28`; the false boolean `maximaAreWindowBounds: true` it replaced shipped with row 8a-P1). Test 14 reads `_ladderSnapshot`'s own body (declaration to its first column-0 `}`), strips comments, slices from the body's top-level `  return {`, and requires the field as an uncommented property line at the literal's own four-space indent (r8). It does not run the function, and it assumes the file's two-space indentation. Each mutation re-run on a fresh copy of the engine, restored after each:
 
 | mutation | test 13 | test 14 |
 |---|---|---|
@@ -73,8 +73,10 @@ and in `_ladderSnapshot`: `acceptedTickerAgeHist: { ...acc.acceptedTickerAgeHist
 | field moved to an object between the function and `const LADDER_FLUSH_WALKS` (r6) | pass | fail |
 | field moved to an object after `const LADDER_FLUSH_WALKS` | pass | fail |
 | field moved to a local object inside the body, above the return (r7) | fail, incidentally: its end anchor is the field | fail |
+| field nested one level inside the returned literal, `bounds: { maximaBound: … }` (r8; it persists a value where no reader looks) | pass | fail |
+| behaviour-neutral line above the return, `const walks = acc.walks;`, field untouched (r8; correct code must stay green) | pass | pass |
 
-History of the fence, so the record matches the reviews: r5 (end anchor resolved to `undefined`, whole file below the function) → r6 (slice to the next declaration; comment form and between-object passed) → r7 (function body, comments stripped; a local object above the return passed) → this version.
+History of the fence, so the record matches the reviews: r5 (end anchor resolved to `undefined`, whole file below the function) → r6 (slice to the next declaration; comment form and between-object passed) → r7 (function body, comments stripped; a local object above the return passed) → r7 final (`return {` must be the first code line; a nested field passed and a neutral hoist went red) → r8, this version (slice from the top-level return, field at the literal's indent; Langston's form, run by him and re-run here: all eight rows above, engine restored after each, 18/18 on the real code).
 
 tsc baseline 301 = 301. Neighbouring suites (i2 rest batch, inc2, 8a-p1 exit fence, obj8c ladder funnel, price-source diagnostics, exit provenance fence) 124/124. `b-root-duplicate-scanner-retire` fails 2/19 locally with and without this change (checked by stashing it).
 
