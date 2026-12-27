@@ -60,11 +60,13 @@ The two surgical hunks, verbatim from the applied patch:
 +    return { ok, outcome, message, version, sha256, historyPending, eventLogFailures, writerLockReleased };
 ```
 
+**Three files in `5a7f8cb1e` that were not picked, and why (Langston Step-4 fold):** `5a7f8cb1e` touches 14 files; the table above has 11. The other three are #1263's migration pair and its manifest line: `drizzle/migrations/2026-11-24-b-db-regime-enum-align-telemetry-columns.sql` and `…-rollback.sql`, and `drizzle/migrations/MANIFEST.txt`. They were already on the shared branch, so there was nothing to pick. At `4ead9919a` both SQL blobs equal `cb572666b`'s, and `MANIFEST.txt` (293 lines) holds every one of serving's 271 lines, with the telemetry-columns entry at `:266`.
+
 ## Checks
 
 - **Callers.** In `server/`, the files that name `recalibrate-predictive-weights`, `predictive-weights-state`, `loadCanonicalWeights` or `getRecalibrationStatus` are the files above plus `server/scripts/sync-canonical-bridge.ts`, which only mentions the script in a comment (`:68`) and is byte-identical to `cb572666b`. Files that reference `predictive-weights-state`: 4 at `4ead9919a`, 4 at `cb572666b`.
 - **tsc:** `node scripts/check-tsc-baseline.mjs`, 301 = 301, no regression.
-- **Tests (local, Windows):** the three #686 files pass 9 of 9. Six are `it.skipIf(process.platform === 'win32')`, so they run only on Linux CI. **Step 5 must show them executed**, not skipped.
+- **Tests (local, Windows):** the three #686 files pass 9 of 9. Six cases are win32-skipped (four `skipIf` sites; `routes.test.ts:461` is `it.skipIf(...).each` with 3 rows). **Step 5 must show all 15 cases executed on Linux.**
 - **What this does not settle:** whether R1 (cut plus picks) builds and passes on its own. That is R1's own Step 5, per your r2 condition (a).
 
 ## What I would attack
