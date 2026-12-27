@@ -41,3 +41,12 @@ AMENDMENT 1, written 2026-12-27T15:34:40Z, before the W53 tick (Langston F-3 PRO
      PASS: both absent from the tick's lists d and dx, and both present in the old-grammar run at the same ref.
      FAIL: either present in the new-grammar list. If a row is gone from the plan at the tick ref, that prediction is VOID, not PASS.
      The count b vector is window-dependent and is NOT predicted as numbers.
+
+AMENDMENT 2, written 2026-12-27T19:50Z, before the W53 tick: TIMING ONLY; no prediction, PASS or FAIL condition changes.
+  Line 2's "the first census tick is about 00:18:50Z" is wrong. The weekly census fires on the first successful tick at or after
+  Monday CENSUS_HOUR_UTC:00Z of the ISO week (config.mjs:494, CENSUS_HOUR_UTC = 9; poller.mjs:1017 refuses earlier ticks). Control:
+  gov-plancensus:2026-W51 was created 2026-12-14T09:00:50Z and gov-plancensus:2026-W52 2026-12-21T09:06:56Z. So the W53 census is
+  expected at about 2026-12-28T09:00Z, and the carrier alert 2b7a225f's successor ba094a58 (00:45Z) fires before it.
+  New carrier: alert 69ad8c41-9961-4972-84e0-3c2ccf4f2192 (key b-batch-id-alias-grammar-obj4-comparator-census-0900, 2026-12-28T09:45Z,
+  owner cc-a). The comparator runs only after gov-plancensus:2026-W53 exists; ba094a58 is not acked and is resolved with the same run
+  evidence. "The W53 tick" everywhere above means the tick that wrote gov-plancensus:2026-W53.
