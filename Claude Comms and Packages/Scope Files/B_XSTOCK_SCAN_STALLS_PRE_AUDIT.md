@@ -257,6 +257,24 @@ Run as registered in §4.3 (3). Staging, `nice -n 19 ionice -c3`, error stream o
 
 **Then:** the timeout options paper, `B_XSTOCK_SCAN_STALLS_TIMEOUT_OPTIONS_PAPER.md`.
 
+### 4.5 Why neither problem raised an alert, and the alarm for each (PM 2026-12-27 10:52Z; KD-226's Step-1 debt; disposition 1)
+
+**Why nobody was told: all three instruments are log lines, and each was built before, or deliberately outside, the alert queue.** Read at `origin/migration/aws-supabase`, with each introducing commit read:
+| instrument | where | built | why it never alerted |
+|---|---|---|---|
+| scan timeout | `scanner.ts:315-322` (`[B79.0a][SCAN_TIMEOUT]`, `console.error`) | `73ff21052`, 2026-05-12: a crash guard copied from FX5 because hung scans wedged the scanner; its message says the line is *"for visibility"* | **The system-alerts queue did not exist yet** — it arrived five days later (`6a70b45c4`, B-NEW-40, 2026-05-17). The same day `#99b` recorded the timeout as *"doesn't crash"* and folded it into an xStock calibration phase that never touched the scanner (§4.2). **No alarm was ever designed, so none was ever retrofitted.** |
+| clock drift | `central-clock.ts:118` (`[CentralClock][DRIFT_WARNING]`, `console.warn`, per tick over 100 ms) and `:123` (`[HEALTH]` average every 60 ticks) | `0a64e89c2`, 2025-12-18 (Replit era), five months before the queue | **At 100 ms it fires about 19,600 times in 30 days (P-3's 19,606, Nov 24 → Dec 24), so the raw line cannot be an alarm, and nothing aggregates it.** |
+| loop stall | `scan-stall-instrument.ts:165` (`[4.6B][STALL]`, gaps over 150 ms) | B-4.6-B, 2026-06-12 | **Diagnostic by its own header** (`:162`: *"remove or quiet once the residual source is identified"*). |
+
+**And the watchdog that does page cannot see either.** The out-of-process liveness watchdog runs every 5 minutes (`staging-liveness-watchdog.mjs:5`) and needs two failing ticks in a row (`:48`, `DEBOUNCE_TICKS = 2`). It checks that the app answers, that PM2 shows it online, the engine-running flag, the disk and the archive job. **A freeze shorter than about ten minutes cannot trip it — the longest measured was about 91 s (scope §2.2) — and a timed-out scan leaves every one of those checks green.** Rule 24 outcome for this gap: **(2) working as designed but unaddressed** — each piece does what it was built for; nobody decided how engine health should reach a person.
+
+**THE TWO ALARMS — proposed here, settled with Langston in this batch, no code until Kyle approves the fixes:**
+- **A-T, scan timeouts.** A rolling in-memory count of `SCAN_TIMEOUT` per process. **Raise when 3 land within any 60 minutes**; one alert per episode, owner CC-C, severity warning, dedupe key `xstock-scan-timeout-burst`; it resolves itself after 24 hours with none. **Against the record (scope §2.3, 43 lines on 13 days):** it would have fired on the Dec 3 bursts (16 that day), Dec 10 (6), the Dec 23 10:28-10:44 run (4) and the 06:39-06:52Z cluster days that had 3 — **roughly 5-7 days a month, never for a lone timeout.** ⚠️ The per-window count still needs the 43 timestamps read against the 60-minute rule; that is a log read (§6, a staging slot), so the day list above is from day totals and clusters, not yet from the rule itself.
+- **A-F, engine freezes.** Raised from the clock tick itself: **one tick whose drift is 10 s or more** (KD-226's own definition of a freeze). Owner CC-C, severity warning, dedupe key `engine-loop-freeze`; resolves itself after 24 hours with none. **Against the record:** six episodes on three days (Nov 26, 27, 30); since Nov 30, none of 3 s or more.
+- **⛔ A-F MUST NOT ADD TO THE BURST THAT CAUSES THE FREEZE (§2: the freezes are alert-file writes).** Three properties, each with a test: (1) **it writes after the freeze, never during** — drift is only known at the first tick after the loop unblocks, so the write lands once the burst has ended; (2) **an in-memory latch** — once raised, the process makes no further alert call for that key until it resolves or restarts, because even a deduplicated `addAlert` reads and parses the whole file under the lock (§2.1) and would cost 140-300 ms per call at today's size; (3) **one write per episode** — the 3-10 s drift lines inside the same episode do nothing. A-T uses the same latch. **Both together add at most two writes in a bad hour, against bursts of 15-200.**
+- **Not an alarm on the raw lines:** the 100 ms drift warning and the 150 ms stall line stay log-only (noise at their thresholds); the alarm reads the same tick, at its own threshold.
+- **Edge-finding method: not applicable** — these alert a person and change no trading number (KD-216's carve-out is not needed; nothing the SQE, the RTB pool, sizing or exits use moves).
+
 ## 5. ARCHITECTURAL READ — gaps found (Step 10 fixes them)
 
 | gap | where | fix at Step 10 |
@@ -320,6 +338,7 @@ Run as registered in §4.3 (3). Staging, `nice -n 19 ionice -c3`, error stream o
 | P-7 | `#99b (RUNNING_ISSUES:937)` re-homed on this batch, its claim corrected; `#392` gets the new cost recorded | §4.1, §2.5 | OBJ-4/OBJ-6 | this Step-2 commit's governance follow-up |
 | P-8 | **OBJ-5 order:** 124b's code first (scan path). This batch's code touches the alert store and the rail. **Amended r2 (PM 1586373631863431296): if Kyle places P-6 option A in this batch, this batch also touches the scan path** (the 15-minute and 60-minute bar loads inside the scan check). The two still do not change one population at once, because 124b's code lands first (KD-266), but **this batch's deploy is then a population boundary for scan outcomes too**: every scan-timeout or scan-cycle read splits at 124b's deploy and again at this batch's deploy, never pooled across either. Population boundaries: 124b's deploy, the Dec 25 release, and this batch's deploy. **The 30-day success read for option A does not hold the batch close** (PM's question, because row 17 starts at that close): the close needs only what is gradable at deploy (the equivalence test green, the statement-statistics snapshot taken before the deploy, the new statement visible in the first post-deploy cycles with no cancel). The 30 days then run as an observation after the close, carried by a self-rescheduling alert that holds the success criterion in section 4 of the options paper and, when it fires, records the result and what was decided on it (the composition rule in `workflow-10-governance`). Owner CC-C. | scope OBJ-5 | OBJ-5 | stated |
 | P-9 | **OBJ-7:** row 119 (archive writer lifecycle, mine, Step 5, parked) touches pool and shutdown, not the alert store. No overlap; cited, not duplicated. | scope OBJ-7 | OBJ-7 | stated |
+| P-11 | **The two alarms (§4.5):** A-T (3 scan timeouts in 60 min) and A-F (one tick of 10 s or more drift), each latched in memory, one write per episode, written after the freeze; tests: fires at the threshold and not below, one write for a whole episode, no write during a simulated burst, clears after 24 h. Threshold check of A-T against the 43 timestamps first (a log read) | §4.5 | OBJ-6 (KD-226 Step-1 debt) | Step 3, after Langston settles the shape and Kyle approves the fixes |
 | P-10 | Step 10: System Manual §2 (five subscribers; freeze behaviour), System Impact Map (alert-file cost and blast radius; rail per-trade writes; 3.1 `File:` line) | §5 | — | Step 10 |
 
 **UNAUDITED:** none. **Observation window:** none filed. The forecast reads the log, not a staging window, and no window rows are filed after 20:00Z today (KD-268).
@@ -329,6 +348,7 @@ Run as registered in §4.3 (3). Staging, `nice -n 19 ionice -c3`, error stream o
 - The new cost of `#392`: **decision required, Kyle's**, via P-5 (a parked decision with new information). No work starts on it.
 - The drill interaction: **added to KD-183 B-XSTOCK-INTAKE-SELF-RECOVERY** (2), as a one-gate question to Langston.
 - The release-read interaction: told to PM. No work.
+- **No alarm for timeouts or freezes (§4.5): folded into this batch (1)** — A-T and A-F, P-11; Langston settles the shape, Kyle approves before code.
 - `#99b`: folded (1).
 - The tripwire correlation: folded (1), P-3.
 
