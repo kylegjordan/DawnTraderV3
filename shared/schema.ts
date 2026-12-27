@@ -1316,7 +1316,10 @@ export const portfolioAnchorEvents = pgTable("portfolio_anchor_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   mode: tradingModeEnum("mode").notNull(),
   anchorVersion: integer("anchor_version").notNull(),
-  oldBalance: decimal("old_balance", { precision: 20, scale: 2 }), // NULL for the first anchor (no prior)
+  // The portfolio_state balance this event replaced; NULL only when no state row existed. A version-1 row is non-NULL
+  // when a state row stood at version 0 before the ledger began (executeReanchor). "Prior" here is the prior STATE ROW,
+  // not a prior anchor event.
+  oldBalance: decimal("old_balance", { precision: 20, scale: 2 }),
   newBalance: decimal("new_balance", { precision: 20, scale: 2 }).notNull(),
   reason: varchar("reason", { length: 24 }).notNull(), // 'start_new' | 'auto_divergence' | 'launch_snap' | 'measurement_override'
   // The measured divergence that triggered an auto re-anchor (bps + blocked-candidate
