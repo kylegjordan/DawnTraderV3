@@ -58,3 +58,15 @@ r as (select t.symbol, sum((kv.value)::numeric) n from t cross join lateral json
   where kv.key like 'ticker!_bbo:rest!_%' escape '!' group by 1),
 k as (select symbol, n, row_number() over (order by n desc) rk, sum(n) over () tot from r)
 select count(*) symbols_with_rest, round(100.0*sum(n) filter (where rk<=3)/max(tot),2) top3_pct, round(100.0*sum(n) filter (where rk<=10)/max(tot),2) top10_pct from k;
+-- options-paper cost read: refusal share now vs if REST-carried walks were refused (clean-regime cut)
+with t as (select id, symbol, close_reason, metadata->'ladderShadow' ls from closed_trades
+  where asset_class='crypto_spot' and closed_at is not null and closed_at > '2026-10-02T18:47:56Z' and metadata ? 'ladderShadow'
+    and coalesce(metadata->>'admissionBasis','<none>')='organic'),
+p as (select id, close_reason, (ls->>'walks')::numeric w, (ls->>'refused')::numeric r, (ls->>'accepted')::numeric a,
+  (select coalesce(sum((kv.value)::numeric),0) from jsonb_each_text(coalesce(ls->'byAcceptedSource','{}'::jsonb)) kv where kv.key like 'ticker!_bbo:rest!_%' escape '!') rest
+  from t)
+select count(*) trades, sum(w) walks, sum(r) refused, sum(a) accepted, sum(rest) rest_carried,
+  round(100.0*sum(r)/sum(w),3) refused_pct_now, round(100.0*(sum(r)+sum(rest))/sum(w),3) refused_pct_if_refused,
+  count(*) filter (where rest>0) trades_with_rest, round((percentile_cont(0.5) within group (order by rest/nullif(w,0)))::numeric*100,3) median_rest_share_of_walks,
+  count(*) filter (where rest/nullif(w,0) > 0.5) trades_rest_over_half
+from p;
