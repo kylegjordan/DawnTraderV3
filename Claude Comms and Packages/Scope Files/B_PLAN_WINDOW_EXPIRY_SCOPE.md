@@ -1,4 +1,6 @@
-# B-PLAN-WINDOW-EXPIRY — SCOPE (Step 1, r2)
+# B-PLAN-WINDOW-EXPIRY — SCOPE (Step 1, r3)
+
+> **r3 (2026-12-27):** Langston's send-back of r1 (`1586836623536947221`) asked for the same four items as PM plus three gaps r2 had not closed: the Tier-1 read of the weekly leg in `poller.mjs` (`runWeeklyLeg`, the census box and body), Tier-2 lines for `planLines` and `STATUS_PREFIXES`, and former filenames for the checker files. All three are added to §5, and the ledger search is now by symbol.
 
 > **r2 (2026-12-27):** PM's step check (`1586833918227783715`) asked for four things in §5, all folded: the provenance of the census code this batch changes, with its introducing commit quoted; a one-line intent note for what is only read; the batch's own disposition stated; and a search of `BATCH_CATALOG` and the completion reports by file and symbol name. That search turned up one relevant earlier ruling, now in §5 and as Q5.
 
@@ -70,11 +72,20 @@ PROOF: the governance commit; `#1120`'s head flipped with its citation; the `B-M
   - the pre-sprint table and status normaliser, `7688177f6` (2026-10-21, `B-STATUS-BOARD`).
   - the alias-aware lookups, `3011cddbe` (2026-12-27, `B-BATCH-ID-ALIAS-GRAMMAR`). OBJ-4's canonical-id match rests on these.
 
+- **`runWeeklyLeg` in `poller.mjs` (`:1013-1050`), which writes the census box and raises the alert**, came in with the same commit, `fc2f88112`. Its message, verbatim in part: *"poller.mjs (P40-P42, P46): exported buildAddCommand. … Exported maybeRunWeekly(state, nowMs, liveIds, deps): the ISO-week catch-up gate (Q10); enabledSince set on the first flag-on tick; saveState called at the add; a null id after exit 0 counts as censused (Q6); fixed-key failure alerts that do not record the week; severity info, raised to warning on any live earlier week or an unreadable store (Q13, Q14)."*
+  - **Intent:** one census per ISO week, keyed by the TICK's time (`isoWeek(nowMs)`, `:1015`), with the previous window found by time as well (`refBefore(d.ref, nowMs - 7 * DAY_MS)`, `:1022`). The rules read text at the graded ref, while the week and window are set by the run's clock. **This bears on Q2: the weekly leg already places the run by `nowMs`, so comparing a window's end against `nowMs` follows the leg's own design rather than adding a second clock.** The box file is written and the state saved at the add, so a later throw cannot add twice. This batch keeps all of that; the new list rides the same add.
+
 **What is only read — one-line intent each:**
 - `cellClosed` (`fc2f88112`): a cell reads closed only when the marker opens it or follows the leading id and dash (R2-Q3 (b)), so a mention of "closed" mid-cell is not a close.
 - `mapStatus` (`7688177f6`): *"strip leading non-alphanumerics, longest declared prefix"*, one copy, which the census and the plan-table tests already use.
+- `planLines` (`fc2f88112`): the census's reader of §5 lines, sharing the §5 header with `planRowsByBatch`. List (f) and the new list both take their lines from it, so they cannot disagree about what a §5 line is.
+- `STATUS_PREFIXES` (`config.mjs`, `7688177f6`): the declared status words `mapStatus` matches. OBJ-4 reads which of them map to `observation`; it adds none.
 - `presprintRows` (`7688177f6`): *"a separate export, never inside planRowsByBatch (Langston pre-audit condition 4)"*, so a fault in the pre-sprint table cannot freeze `gov-planline`.
 - `planRowsByBatch`'s §5 branch (`B-PLAN-CURRENCY-CHECK`): a strict-equal header with four columns, `report` added under form C′.
+
+**Former filenames:** none. `git log --follow --diff-filter=R` on `census.mjs`, `checker.mjs`, `poller.mjs` and `config.mjs` at the ref returns no renames, so the search by file name covers each file's whole history.
+
+**`RUNNING_ISSUES`, searched by symbol** (`census.mjs`, `runCensus`, `censusCounts`, `planLines`, `runWeeklyLeg`, `cellClosed`, `presprintRows` at the ref): 8 lines. None of them concerns windows, §5 expiry or observation; the phrase search in r1 found `#1120` itself.
 
 **`BATCH_CATALOG` and completion reports, searched by file and symbol** (`git grep -l "census.mjs\|censusCounts\|planLines"` at the ref): `BATCH_CATALOG.md` plus the reports of `B-PLAN-CURRENCY-CHECK`, `B-AFTERLIVE-TOTAL-RULE`, `B-CENSUS-OWNERLESS-REMAINDER`, `B-CENSUS-OWNERLESS-TRIAGE`, `B-LEDGER-TAIL-DISPOSITION` and `B-STATUS-BOARD` (the other hits are `B-MECHANICS-AUDIT` evidence briefs). Each report's §5, "observation" and "window" lines were read. **None of those six reports checks §5 lines against their windows.**
 - **One relevant earlier ruling, found in the commit history, not the reports:** `2b01ba513` (2026-10-21, `B-STATUS-BOARD` Step-3 part 14), *"Langston's gate-B ruling A and its condition - B-MEASURE-GATE stays on census list (f) while OBJ-4 is open, and a list-(f) line for an open window now carries what ends it (the pre-sprint line's data waiting-on): in the alert body's example, in metadata lists f.exits"*. It was **reverted the same day by `767c25f3b`**, whose message gives no reason. Neither `RUNNING_ISSUES` nor the `B-STATUS-BOARD` report mentions the revert. That ruling is close to this batch's ground: it gives a census line the thing that ends its window. **Step 2 must establish why it was reverted before building OBJ-1 to OBJ-4 (Q5).**
