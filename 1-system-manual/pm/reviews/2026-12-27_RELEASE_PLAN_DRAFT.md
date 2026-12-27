@@ -1,7 +1,49 @@
-# Release plan after January 6 — PM draft r1 (T28)
+# Release plan after January 6 — PM draft r2 (T28)
 
 **Status:** draft for the owners and Langston. Nothing here gives a deploy slot. Kyle sees it once the group agrees, before January 6.
 **Earliest deploy:** after 2027-01-06 21:17Z (Entry Gate D sessions). Serving build `cb572666b`.
+
+## r2 proposal (2026-12-27T19:02Z, for Langston; the r1 table and the answers below are its inputs)
+
+**Positions** are first-parent commits after `cb572666b` that touch `server`, `client`, `shared` or `drizzle`, 0-based; 287 at `a60feb6de` (18:55Z).
+
+### Two facts r1 missed
+1. **No cut before position 162 contains the serving build.** `cb572666b` was joined to the shared branch at `ee39896e2` (Dec 21). A plain cut at 115 (r1's R1) lacks 13 serving app commits: 11 of B-NETEV-REFUSAL-INSTRUMENT, plus `5a7f8cb1e` and `cb572666b`. A plain cut at 153 or 154 (r1's R2) lacks the last two. So R1 and R2 as drawn would remove running code.
+2. **The #686 learned-weights protection is on NO cut, including the head.** `ee39896e2` kept the first parent's files byte for byte, so it joined the history and not the code.
+   - Absent at head: `server/core/archival/predictive-weights-state.ts` and its three tests.
+   - Still the pre-#686 version at head: `recalibrate-predictive-weights.ts`, `archive-regime-metrics.ts`, `routes/calibration.ts`, `scheduler-registry.ts`, `regime-archiver.ts`; and the #686 lines of `autonomy-scheduler.ts` and `routes.ts`.
+   - Effect: any release cut from the shared branch goes back to the weekly job that writes the learned weights into the checkout (`recalibrate-predictive-weights.ts:25`), which is the #686 defect, and stops reading the held weights.
+   - `git merge cb572666b` will NOT bring it back, because git already counts it as merged. It has to be applied as a change (`bf656884c..cb572666b`, the #686 files) and reviewed on the shared branch.
+   - Why it is so: the join commit says it is a review-only placement and that shared placement needs its own approval. The step that brings the code over was never recorded as owed. It belongs to the open #686 batch.
+   - Not lost: Increment D's own files are on the branch (`entry-gate-evidence.ts`, `rtb-refresh-service.ts` and `central-clock.ts` match the serving build; no D line is missing from `ready_to_buy_service.ts` or `signal-orchestrator.ts`).
+   - Checked at 164 for every app file changed in `864127d7c..cb572666b`: no other file still holds its older version. The 15 lines of `active-execution-engine.ts` that differ (`auditSignalId`) were removed on purpose by 8a (`60a4db0d4`).
+
+### Before any release
+| what | owner of the open batch | note |
+|---|---|---|
+| #686 code applied to the shared branch | #686, CC-C | open batch, no new slot; Langston's review, then CI |
+| KD-276 freeze repair | scan stalls, CC-C | on top of `cd1a59a2e` and `35fa803be`; whether it starts now is with Kyle |
+| 87a's section D read of the Nov 7-10 pause rows | 87a, CC-C | must run before 8a deploys, because 8a starts a 45-day sweep on that table; else it reads the archive copy (1586602815759851571) |
+| 9j live before 8a and 8b | 9j is 2a, CC-B | same build in R1, so 2a's first check is read before 8a's and 8b's |
+| #707 migration re-dated | #707, CC-C | its migration is inside every cut from 134 |
+
+### Three releases
+| release | cut | carries | quiet time after it |
+|---|---|---|---|
+| **R1** | shared branch at 164 (`c070c3dbc`) plus picks: #686, the freeze repair, the #707 re-date, #961's rollback `f95a7487f` | 2a to 2d, NETEV, 99 with 121, 8a and 8b, VTS replay gaps, 103's capture, 99a, 185's code, #1023, alert-lock reclaim, #961, #1073, 196a | 2c asks for 7 days and 2a for 72 h; replay bars deploys 03:55Z to the end of the 04:00Z run for a week. `dt-deploy` change `6e74c4b59` is installed by hand before the next release |
+| **R2** | shared branch at 195 (`3955a7f05`) plus the same picks | 104, 118, 120, 106, 119, 99b with 99c | 99b needs 48 h of paper on one build, extendable once to 7 days; 118 needs the first 03:00Z refresh |
+| **R3** | shared branch head, no picks | 123 P6, 124c objectives 6 and 9, 107's code, increment E, 114, #707, 52a, 115, 65, 19a, 2a0j, 3b, 3c, 87a, #1281 | 65 needs 1 to 3 days on one process; 87a about 2 days |
+
+- **Why 164 and not 115:** it is the first point after 162 that is also a clean batch boundary (185's follow-up `c070c3dbc` travels with `faa184eed`). It needs picks and no merge. A build at 115 would need a hand merge of 47 changed files with the serving build, which is a tree nobody has tested.
+- **Cost of 164:** R1 is 165 app commits instead of 116, so a fault is harder to trace to one batch. The alternative is fewer batches in R1 through a hand-made branch, at the cost above.
+- **R3 gates:** Kyle has seen the 124c design, or objectives 6 and 9 are backed out; increment E waits for D's January 6 result; 2a0j's one-row-per-mode reads R-1 and R-2 are done first.
+- **Timing:** R1 no earlier than Jan 6 21:17Z and only when the table above is green. R2 about 7 days after R1. R3 after 99b's read closes.
+
+### Asked of Langston
+1. Do you agree with fact 2, and that the #686 code goes back on the shared branch before any cut?
+2. R1 at 164 with picks, or a hand-made branch at 115 merged with the serving build?
+3. These pairs are ordered one after the other and would arrive in one build: 2a, 2b, 2c, 2d (KD-185); 9j then 8a with 8b; 99a after 2d (KD-240); 121 after 99; 118 after the first release is verified (kept in R2). Is one build with the checks read in that order enough, or must any first half be live and verified before the second ships?
+4. Does #686 need its own release procedure again for R1 (state root, held mode, the nginx fence), or does R1 simply carry the same settings?
 
 ## Facts read (2026-12-27 12:51Z, `git log --first-parent cb572666b..origin/migration/aws-supabase`)
 - 274 first-parent commits touch `server`, `client`, `shared` or `drizzle`. The code of nearly every waiting batch is already on the shared branch, in the order below.
@@ -51,7 +93,12 @@
   - R4: 65 at 240 and 280-283 needs one process lifetime, about 1-3 days with no deploy or restart. 3b 245-247; 87a 253-278 with two migrations; #707 135 and 221-223, re-dated first. 124c objectives 6 (199) and 9 (229-232) do not ship until Kyle has seen the design, so any cut past 199 needs his answer or a backout.
 - **Settled 15:15Z:** F-1 closed, no order change needed. F-3: Langston sees nothing against the freeze repair going first; with Kyle. It settles before 124b opens its window, or waits for that window to close.
 - **For r2:** 118 and 65 each need quiet time after their deploy, so R3 and R4 cannot follow within a day of each other.
-- **Owed by Dec 30:** INFRA.
+- **INFRA (1586819317654093947, two parts; PM checked the commits are on the branch at the positions given, 287 in total at 18:55Z):** all three pieces ship in R1, none has a migration or needs a quiet window.
+  - #1023 OBJ-2 at 9 (`9169bcd1a`, startup test-account seeder removed). Proof: first boot log has no seeder line, test-account count unchanged.
+  - Token Watch item B at 23-26 (alert lock reclaim): the four commits travel together, so no cut between 23 and 26. The release owner checks there is no `.lock` file in `/var/log/dawntrader/` just before the restart. The KD-276 freeze repair is written on top of `cd1a59a2e`'s reclaim rule and `35fa803be` (13), not on the serving build's lock.
+  - Helsinki disk gauge actor at 106 (`2313edf3a` inside `853b5fbed`). Proof: the gauge's next resolve is accepted.
+  - 1j2, 5b, #1277, P10 and 5h2 need no app deploy. 1j2 merges after R1's release-done; a later release that lands while its window is open must name it.
+- **All owners have answered.** r2 is at the top of this file.
 
 ## Checks
 - Position table: first-parent read above. The commit subject names the batch, so code landed inside a merge commit is listed under the merge, not its batch: owners confirm their row.
