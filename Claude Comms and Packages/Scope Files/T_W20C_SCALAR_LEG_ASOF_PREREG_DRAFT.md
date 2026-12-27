@@ -8,7 +8,7 @@
 ## 1. The question
 When the replay is fed each decision's bars **as they stood when the decision was made**, rebuilt from the revision ledger instead of read from today's store, does it reproduce the live VTS xStock decisions at the floor?
 
-**Why the rebuild is needed (evidence, not motive):** run F and its re-replay G graded 70 and 25 on the same 1,060 rows. The only thing that differed was when the store was read. The store's bars change after the decision, and not monotonically: 13 bars were fed fuller, then thinner, then fuller to decisions at different times (change list, "THE 64 REGRESSIONS").
+**Why the rebuild is needed (evidence, not motive):** run F and its re-replay G graded 70 and 25 on the same 1,060 rows. Between the two reads, the harness's bar source (the 15-minute snapshot, `extract-sql.ts:425`) was rewritten for each symbol's newest 240 buckets by the weekend SHUTDOWN prewarm (Dec 26 01:00:29-01:06:25Z), which rebuilt them from the settled 1-minute table (H-P240, confirmed on staging: change list, "H-P240 CONFIRMED ON STAGING"). So a stored 15-minute bar holds whatever its last writer left, which need not be the version a decision was handed. Two different objects moved and they are not one series: the values decisions were handed (two points per bar: decision time and later) and the snapshot's content at the two reads (change list, "The Dec 21 discriminating read").
 
 ## 2. Object and population, fixed now
 - **Sample:** run 2b's extract (`sample.csv`, 2,000 drawn rows, VTS lane, xStock, decisions Dec 14-22). Not redrawn. Every number below is counted against these 2,000.
