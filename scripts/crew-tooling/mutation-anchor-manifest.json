@@ -1072,6 +1072,27 @@
    "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
    "ci": null,
    "base": "token-watch"
+  },
+  {
+   "id": 65,
+   "harness": "scripts/governance-checker/test_repack_kill.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 376,
+   "forms": [
+    {
+     "find": 2,
+     "target": 0
+    }
+   ],
+   "declared": 13,
+   "introduced": "6479ff93b",
+   "batch": "B-CHECKER-REPACK-KILL",
+   "ci": null,
+   "targets": {
+    "tick": "scripts/governance-checker/tick.sh",
+    "gc": "scripts/governance-checker/checker_gc.py"
+   }
   }
  ],
  "not_harnesses": [
