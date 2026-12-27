@@ -231,8 +231,9 @@ the store is live; two more conditions opened since. Every open checker row is u
   weekly-gate anchors and `gradedRefSha`, none of them this field — so its reader is a person opening `state.json`
   (corrected at C-5, Langston: an earlier wording said the heartbeat reads `lastTick` alone, which is false).
 - **A.6 no longer freezes a count** (read it at install).
-- **Held, per your ruling:** Part C's `CHECKER_LOCK_WAIT_S = '300'` premise ("worst 22.0 s") is corrected when P5
-  unholds.
+- **Held, per your ruling:** Part C's `CHECKER_LOCK_WAIT_S = '300'` premise is corrected below from "worst 22.0 s" to
+  the measured 29.0 s (poller alone, max of 1,083 spans, A.1); Langston, Step 4: 29 s plus a 9-10 s cleanup is about
+  39 s, still 7-8x inside 300 s, so P5's conclusion stands. P5 itself stays held under `#1277`.
 
 ---
 
@@ -312,8 +313,8 @@ job. `comms-infra/staging/dt-db-map-runner.mjs`, the one fetch:
 +      '/usr/bin/git', '-C', REPO, 'fetch', '--no-tags', 'origin', 'migration/aws-supabase'],
 +      { env: { ...process.env, ...GIT_UPKEEP_ENV } });
 ```
-with `CHECKER_LOCK = '/var/lock/governance-checker.lock'`, `CHECKER_LOCK_WAIT_S = '300'` (a whole tick, worst 22.0 s,
-plus a cleanup, 9-10 s), and `GIT_UPKEEP_ENV` the tick's two keys. Your r5 `flock -w`, not `-n`. The job runs
+with `CHECKER_LOCK = '/var/lock/governance-checker.lock'`, `CHECKER_LOCK_WAIT_S = '300'` (a whole tick, worst 29.0 s,
+plus a cleanup, 9-10 s; this read 22.0 s until Step 4), and `GIT_UPKEEP_ENV` the tick's two keys. Your r5 `flock -w`, not `-n`. The job runs
 ~35-40 s on Sundays ~06:34Z; `/var/lock` is a symlink to `/run/lock`, already in the unit's `ReadWritePaths`. Unlike
 the tick it does not read the values back (the environment is set on that one child, not inherited). Test:
 `schedule.test.mjs` +3 checks; three mutants red by exit code; `drift-enrollment.test.py` and
