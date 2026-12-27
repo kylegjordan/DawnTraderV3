@@ -752,6 +752,10 @@ import { newExitRefusalTally, noteRefusal, noteRelease, snapshotExitRefusal, typ
 import { hollowCauseIsReferenceRelative, type BookState } from '../asset_classes/xstock_spot/book-state.js';
 import { getCachedSigma, ensureSigmaFresh, type SigmaCacheConfig } from '../asset_classes/xstock_spot/sigma-rate-cache.js';
 import { selectExitTrigger, exitTriggerClass, type ExitTriggerRefusal, type XsArmOff, type XsFrameRefusal } from '../core/trading/exit-trigger.js';
+import {
+  composeExitTriggerRecord, exitTriggerRecordFreshness, PENDING_ENTRY_REASON, HELD_FOR_BOOKING_REASON,
+  type ExitTriggerRecord, type ExitSkipNote, type ExitDecisionNote, type ExitObservation, type EngineCycleStamps, type StaleReason,
+} from '../core/trading/exit-trigger-record.js';
 import { xstockTransactableSides, xstockSideSize, type XstockSideSizeVerdict } from '../asset_classes/xstock_spot/transactable-sides.js';
 // Row 2 increment B (Langston Step-2 call 3, r2 condition 3) — the size tripwire's window and bar. An ALARM threshold, not a
 // trading knob: it changes no decision. DERIVED FROM THE PER-HOUR DISTRIBUTION, not a daily mean: missing quantities arrive
@@ -1448,6 +1452,10 @@ export class ActiveExecutionEngine {
    * ceiling it crossed) so the reader can judge without re-querying.
    */
   private async _recordPriceSkip(position: { id: string; symbol: string; assetClass?: unknown }, reason: string, detail?: string): Promise<void> {
+    // B-DISPLAY-TRIGGER-PRICE P1: the tick's skip note, FIRST and synchronous — the paging below may throw, and the
+    // Open Trades row must still say why nothing was decided. Written inline (same shape as `_noteExitSkip`), not
+    // through the method: escalation tests call this recorder on a plain object that carries no engine prototype.
+    (this._exitTickSkips ??= new Map()).set(position.id, { reason, detail: detail ?? null });
     const streak = (this._priceSkipStreak.get(position.id) ?? 0) + 1;
     this._priceSkipStreak.set(position.id, streak);
     const _reasons = this._priceSkipReasons.get(position.id) ?? new Map<string, number>();
@@ -1760,6 +1768,19 @@ export class ActiveExecutionEngine {
   // I7-ROOT-FIX: minimal engine status diagnostics
   private lastEvaluateAt: number | null = null;
   private lastCycleAt: number | null = null; // Phase 8.8.3-I7-PM-FOCUS: Track monitoring cycle tick
+  // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P1/P2 — what the exit check decided on, per position per cycle, for the Open
+  // Trades screen (`core/trading/exit-trigger-record.ts`). `_exitTriggerRecords` keeps the last record per open position;
+  // the two `_exitTick*` maps are the current tick's notes, composed and cleared by the per-position `finally`.
+  // ⛔ LAZY (`??=` at every write), never relied on as initialized: two runtime tests build this engine with
+  // `Object.create(proto)`, which runs no field initializers (`b-class-leg-fill-mode-engine.test.ts`,
+  // `b-xstock-bid-trigger-reland-inc2-chain.test.ts`).
+  private _exitTriggerRecords?: Map<string, ExitTriggerRecord>;
+  private _exitTickSkips?: Map<string, ExitSkipNote>;
+  private _exitTickDecisions?: Map<string, ExitDecisionNote>;
+  /** P2: the START stamp of the last monitoring cycle to reach its `finally`. Null until one has since the process started. */
+  private _lastFinishedCycleStartMs: number | null = null;
+  /** P2: when the re-entrancy guard last refused a tick — a cycle running past its next tick, hung included. */
+  private _lastGuardRefusedAtMs: number | null = null;
   // #698 amendment 5 (B-SIZING-DEC-RESTORE inc3 r9): the continuous promotion loop's full-book state, so a full book is
   // visible in the log (on entry, on exit, and every BOOK_FULL_REMINDER_MS while it lasts) instead of a silence.
   // ⛔ THE CONTRACT IS ONE-SIDED (Langston Step 4): a reminder PRESENT ⇒ the loop reached the promotion decision with a
@@ -2525,6 +2546,7 @@ export class ActiveExecutionEngine {
   private async monitoringCycle(attempt?: PaperMakerMonitorAttempt): Promise<void> {
     // Re-entrancy guard: skip if previous cycle is still running
     if (this.isCycleRunning) {
+      this._lastGuardRefusedAtMs = Date.now(); // B-DISPLAY-TRIGGER-PRICE P2: an overrunning cycle makes its records stale
       console.log(`[PaperExecution:${this.mode}] Skipping cycle - previous cycle still running`);
       return;
     }
@@ -2539,6 +2561,8 @@ export class ActiveExecutionEngine {
     
     // Phase 8.8.3-I7-PM-FOCUS: Track cycle timestamp
     this.lastCycleAt = Date.now();
+    // B-DISPLAY-TRIGGER-PRICE P2: this cycle's START stamp, captured once — the `finally` publishes it, never a live read.
+    const _cycleStartMs = this.lastCycleAt;
     
     try {
       // Phase 8.8.3-I7-PM-FOCUS: Get current open positions count for ENGINE_TICK log
@@ -2580,8 +2604,77 @@ export class ActiveExecutionEngine {
         console.error(`[PaperExecution:${this.mode}] Monitoring cycle error log write failed:`, logErr instanceof Error ? logErr.message : logErr);
       }
     } finally {
+      this._lastFinishedCycleStartMs = _cycleStartMs; // P2: a record from an earlier cycle start is now stale
       this.isCycleRunning = false;
     }
+  }
+
+  /**
+   * B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P1 — the tick decided nothing for this position, and why. `_recordPriceSkip`
+   * writes the same note inline (11 of the 13 skip rows: ten before the exit check, plus the outage arm); this covers the
+   * sites that do not call it: the cold-mark wait, the hollow book, a pending entry, an exit held for booking after an
+   * outage, and the per-position `catch`. The last note on a tick wins; the per-position `finally` composes it.
+   */
+  private _noteExitSkip(positionId: string, reason: string, detail: string | null = null, heldPrice?: number | null): void {
+    (this._exitTickSkips ??= new Map()).set(positionId, heldPrice === undefined ? { reason, detail } : { reason, detail, heldPrice });
+  }
+
+  /**
+   * P1 — the per-position `finally`: compose this tick's notes into the cycle's record (scope C-18: a skip note wins,
+   * then the decision, else `no_record_this_tick`, which is a fence failure and logged loudly). ⛔ It must never throw
+   * and never await: it runs on every exit from the loop body, including the `catch`, and a throw here would escape the
+   * loop and end the cycle for every remaining position.
+   */
+  private _composeExitTriggerRecord(positionId: string, symbol: string, cycleStartMs: number): void {
+    try {
+      const skip = this._exitTickSkips?.get(positionId);
+      const decision = this._exitTickDecisions?.get(positionId);
+      this._exitTickSkips?.delete(positionId);
+      this._exitTickDecisions?.delete(positionId);
+      const { record, fenceMiss } = composeExitTriggerRecord(skip, decision, cycleStartMs);
+      if (fenceMiss) {
+        console.error(`[B-DISPLAY-TRIGGER-PRICE][NO_RECORD_THIS_TICK] ${symbol} (${positionId}): the exit loop left this position with neither a decision nor a skip reason — an exit path the fence does not cover`);
+      }
+      (this._exitTriggerRecords ??= new Map()).set(positionId, record);
+    } catch (err) {
+      console.error(`[B-DISPLAY-TRIGGER-PRICE][RECORD_COMPOSE_ERROR] ${symbol}:`, err instanceof Error ? err.message : err);
+    }
+  }
+
+  /** P1 — drop records for positions no longer listed, and any notes a tick left behind. Never throws. */
+  private _pruneExitTriggerRecords(openPositionIds: ReadonlySet<string>): void {
+    try {
+      for (const id of [...(this._exitTriggerRecords?.keys() ?? [])]) {
+        if (!openPositionIds.has(id)) this._exitTriggerRecords!.delete(id);
+      }
+      this._exitTickSkips?.clear();
+      this._exitTickDecisions?.clear();
+    } catch (err) {
+      console.error('[B-DISPLAY-TRIGGER-PRICE][RECORD_PRUNE_ERROR]', err instanceof Error ? err.message : err);
+    }
+  }
+
+  /** P2 — the stamps a reader needs to judge a record's freshness (`exitTriggerRecordFreshness`). */
+  getExitCycleStamps(): EngineCycleStamps {
+    return {
+      running: this.isRunning === true,
+      lastFinishedCycleStartMs: this._lastFinishedCycleStartMs ?? null,
+      lastGuardRefusedAtMs: this._lastGuardRefusedAtMs ?? null,
+    };
+  }
+
+  /**
+   * P1/P2 — what the exit check last decided for one position, with its freshness. `null` when this engine holds no
+   * record for it (not yet checked since start, or no longer open) — the caller shows that as an absence with its
+   * reason, never a fallback price.
+   */
+  getExitTriggerView(positionId: string, nowMs: number = Date.now()): {
+    record: ExitTriggerRecord;
+    stale: boolean; staleReason: StaleReason | null; recordAgeMs: number; observationAgeMs: number | null;
+  } | null {
+    const record = this._exitTriggerRecords?.get(positionId);
+    if (!record) return null;
+    return { record, ...exitTriggerRecordFreshness(record, this.getExitCycleStamps(), nowMs) };
   }
 
   /** Record a completed paper maker look without waiting on an audit write. */
@@ -3431,13 +3524,21 @@ export class ActiveExecutionEngine {
     // BYTE-IDENTICAL to "no crypto positions open", and no accumulator is created so nothing reaches
     // the row either. Contained AND unreadable is not a bound.
     let ladderErrors = 0;
+    // B-DISPLAY-TRIGGER-PRICE P1: this cycle's start stamp, read ONCE before the loop (set by `monitoringCycle` at
+    // the cycle's start) — every record this pass writes carries it, so a record from an earlier pass reads stale.
+    const _exitRecCycleStartMs = this.lastCycleAt ?? Date.now();
 
     for (const position of openPositions) {
       try {
         // B-DB-UNREACHABLE-POSTURE PL-2: a position with a held outage hit is decided; it is booked on recovery, never
-        // re-evaluated in the meantime (a later tick must not overwrite the captured price). Inside the try (no
-        // finally) so the body still opens with `try {`, which the 8a-P4b CONDITION-2 fence anchors on.
-        if (this.outageHits.has(position.id)) continue;
+        // re-evaluated in the meantime (a later tick must not overwrite the captured price). Inside the try so the body
+        // still opens with `try {`, which the 8a-P4b CONDITION-2 fence anchors on. B-DISPLAY-TRIGGER-PRICE P1: the try
+        // now carries a `finally` (after the `catch`) that writes this position's exit-decision record on EVERY exit
+        // from the body — this `continue` included, recorded as held for booking at the captured price (case 5).
+        if (this.outageHits.has(position.id)) {
+          this._noteExitSkip(position.id, HELD_FOR_BOOKING_REASON, null, this.outageHits.get(position.id)?.price ?? null);
+          continue;
+        }
         let currentPrice: number;
         let priceSource: string;
         // ── B-EXIT-PROVENANCE P1 (R6-2) — DECLARED HERE, beside `priceSource`, because naming
@@ -3573,6 +3674,7 @@ export class ActiveExecutionEngine {
               if (_cp) _cp.ticks++;
               else this._coldMarkPending.set(position.id, { symbol: position.symbol, sinceMs: _eqTick.tsMs, ticks: 1, expired: false });
               withoutPrice++;
+              this._noteExitSkip(position.id, 'cold_mark_wait'); // P1: the one pre-check skip with no price-skip row (:3561)
               continue;
             }
             const _cpx = this._coldMarkPending.get(position.id);
@@ -3805,6 +3907,7 @@ export class ActiveExecutionEngine {
                   }
                   this.observePendingMaker(position, attempt, 'upstream_refusal', false, 'book_state_hollow');
                   await this._recordBookStateEvent(position, { kind: 'skip', streak: _next, reasons: _r.reasons, inputs: _r.inputs });
+                  this._noteExitSkip(position.id, 'book_state_hollow', _r.reasons.join('|')); // P1: no price-skip row here
                   // ⛔ NO `updateCache` ON THIS BRANCH (Langston C1) — the same as the two skips above.
                   continue;
                 }
@@ -4205,13 +4308,14 @@ export class ActiveExecutionEngine {
         if ((position as any).state === 'pending') {
           // PL-2: a pending maker entry is not a held position and its fill or expiry writes the database; in outage
           // posture it is left untouched until the first good cycle (a fill inside the outage is detected late).
-          if (outage) continue;
+          if (outage) { this._noteExitSkip(position.id, PENDING_ENTRY_REASON); continue; } // P1 case 6
           await this._processPendingMaker(position, currentPrice, {
             producer: priceProducer,
             source: priceSource,
             observedAtMs: priceObservedAtMs,
           }, { bid: xsBid, ask: xsAsk, basis: xsSideBasis, arrivedAtMs: xsArrivedAtMs, bidQty: xsBidQty, askQty: xsAskQty }, attempt); // `8a-P4b` X1: same judged frame's sides + receipt (+ sizes, row 2 inc B)
           positionsEvaluated++;
+          this._noteExitSkip(position.id, PENDING_ENTRY_REASON); // P1 case 6: a resting entry gets no exit check
           continue;
         }
 
@@ -4294,6 +4398,9 @@ export class ActiveExecutionEngine {
         //     silently skip the stop check, which is the exact outcome it forbids. So the SELECTION
         //     is out here where a fault surfaces, and only the RECORDING stays inside. (Langston.)
         let _lsSel: ReturnType<typeof selectTouchPrice> | null = null;
+        // B-DISPLAY-TRIGGER-PRICE P1: when the crypto trigger's bid was observed — reconstructed from the quote's AGE at
+        // the selection's own instant (`_lsNow − ageMs`), on the clock the quote names. Hoisted: `_lsNow` is block-scoped.
+        let _lsObs: ExitObservation | null = null;
         if (_posClass === 'crypto_spot') {
           const _lsNow = Date.now();
           const _lsSym = normalizeToInternalSymbol(position.symbol);
@@ -4351,6 +4458,7 @@ export class ActiveExecutionEngine {
                 maxSpreadFraction: EXIT_TRIGGER_MAX_SPREAD_FRACTION,
               },
             );
+            _lsObs = _lsSel.ok ? { atMs: _lsNow - _lsSel.quote.ageMs, clock: _lsSel.quote.clockBasis } : null;
 
             // ── RECORDING ONLY FROM HERE. THE SELECTION ABOVE IS DELIBERATELY OUTSIDE THIS `try`.
             try {
@@ -4469,6 +4577,16 @@ export class ActiveExecutionEngine {
             // `xsBidTriggerOff` is always set when unarmed (pre-audit A10's census); a null here makes the rule throw — a hold.
             xsArm: _posClass === 'xstock_spot'
               ? (xsBidTriggerArmed ? { armed: true as const } : { armed: false as const, armOff: xsBidTriggerOff as XsArmOff })
+              : null,
+            // B-DISPLAY-TRIGGER-PRICE P1 — WHEN each candidate trigger was observed, for the Open Trades record. Display
+            // only; nothing here decides. Crypto bid: the ladder quote (above). xStock bid: the judged frame's receipt
+            // time (`EquityTickRaw.atMs`, our clock — the venue ticker carries none). Mark: `priceObservedAtMs`; its clock
+            // is stated only where the source states it (xStock `tsMs` is receipt age, `equity-spot-archiver.ts`).
+            bidObs: _lsSel !== null
+              ? _lsObs
+              : (_posClass === 'xstock_spot' && xsBid !== null && xsArrivedAtMs !== null ? { atMs: xsArrivedAtMs, clock: 'receipt' as const } : null),
+            markObs: priceObservedAtMs !== null
+              ? { atMs: priceObservedAtMs, clock: _posClass === 'xstock_spot' ? ('receipt' as const) : null }
               : null,
           },
           // Log only: the frame X3 WOULD have read, so the containment interval is the re-land's measurement window.
@@ -4722,8 +4840,14 @@ export class ActiveExecutionEngine {
         }
       } catch (error) {
         console.error(`[PaperExecution:${this.mode}] Error checking position ${position.symbol}:`, error);
+        this._noteExitSkip(position.id, 'position_check_threw', error instanceof Error ? error.message : String(error));
+      } finally {
+        // B-DISPLAY-TRIGGER-PRICE P1: one record per position per cycle, on every exit from the body. Synchronous and
+        // non-throwing by construction (it holds its own try/catch); no await here, ever.
+        this._composeExitTriggerRecord(position.id, position.symbol, _exitRecCycleStartMs);
       }
     }
+    this._pruneExitTriggerRecords(new Set(openPositions.map((p) => p.id))); // P1: prune at cycle end
     
     // Phase 8.8.3-I7-PRICE-FIX (A3): Enhanced EVAL_EXIT aggregate log with price stats
     console.log(`[I7-PRICE-FIX][EVAL_EXIT] cycleId=${this.lastCycleAt} positionsEvaluated=${positionsEvaluated} withWsPrice=${withWsPrice} withRestPrice=${withRestPrice} withoutPrice=${withoutPrice} slHits=${slHits} tpHits=${tpHits} exitEvalInvoked=${this._exitEvalInvoked} exitEvalRefused=${this._noTriggerRefusals} exitEvalNoHit=${this._exitEvalNoHit} exitEvalNoMark=${this._exitEvalNoMark} venueMarkNonFinite=${this._venueMarkNonFinite} exitEvalHit=${this._exitEvalHit} exitEvalResidual=${this._exitEvalInvoked - this._noTriggerRefusals - this._exitEvalNoHit - this._exitEvalHit - this._exitEvalNoMark} noTriggerRefusals=${this._noTriggerRefusals} noTriggerByClass=crypto:${this._exitEvalByClass.crypto.refused}/${this._exitEvalByClass.crypto.invoked},xstock:${this._exitEvalByClass.xstock.refused}/${this._exitEvalByClass.xstock.invoked},other:${this._exitEvalByClass.other.refused}/${this._exitEvalByClass.other.invoked} hollowSkips=${hollowSkips} hollowYields=${hollowYields} unvalidatedRefusals=${unvalidatedRefusals} restTokenExhausted=${restTokenExhausted} restVenueRateLimited=${restVenueRateLimited} restAgeExempt=${restAgeExempt} exitAgeRefused=${exitAgeRefused} ladderAccepted=${ladderAccepted} ladderRefused=${ladderRefused} ladderViaBook=${ladderViaBook} ladderErrors=${ladderErrors} entryFillLooks=${this._entryFillLooks} entryFillRefusedFirstLook=${this._entryFillRefusedFirstLook} entryFillRefusedSteady=${this._entryFillRefusedSteady} xsFrames=${this._xsFramesEmitted}/${this._exitEvalByClass.xstock.invoked} xsFrameClassMismatch=${this._xsFrameClassMismatch} venuePauseEntriesRefusedSinceStart=${this._venuePauseEntriesRefused} coldMarkTicksSinceStart=${this._coldMarkTicks} coldMarkPositionsNow=${[...this._coldMarkPending.values()].filter((c) => !c.expired).length} coldExpiredPositionsNow=${[...this._coldMarkPending.values()].filter((c) => c.expired).length}`);
@@ -4977,6 +5101,9 @@ export class ActiveExecutionEngine {
       bid: number | null;
       bidRefusal: ExitTriggerRefusal | null;
       xsArm: { armed: true } | { armed: false; armOff: XsArmOff } | null;
+      /** B-DISPLAY-TRIGGER-PRICE P1: observation time of each candidate, for the record only — never decides. */
+      bidObs?: ExitObservation | null;
+      markObs?: ExitObservation | null;
     } = { bid: null, bidRefusal: null, xsArm: null },
     // The xStock frame used for diagnostics and refusal evidence. The trigger comes from exitTriggerParts.
     xsFrame: {
@@ -5065,6 +5192,15 @@ export class ActiveExecutionEngine {
       );
       // xStock: the trigger is the judged bid (or no decision) — the frame line's `on=` and the divergence log read this.
       const xsBidArmed = _trigCls === 'xstock_spot' && exitTrigger.basis !== 'mark';
+      // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P1 — THE DECISION NOTE, written beside the one rule that makes it, so the
+      // Open Trades screen shows the price the exit check compared to the stop and target, not the midpoint. `price ===
+      // null` is "no decision this tick" (never read `basis` for that). A skip note on the same tick wins (C-18).
+      const _trigObs = exitTrigger.basis === 'bid' ? (exitTriggerParts.bidObs ?? null)
+        : exitTrigger.basis === 'mark' ? (exitTriggerParts.markObs ?? null) : null;
+      (this._exitTickDecisions ??= new Map()).set(position.id, {
+        price: exitTrigger.price, basis: exitTrigger.basis, reason: exitTrigger.reason,
+        observedAtMs: _trigObs?.atMs ?? null, clock: _trigObs?.clock ?? null,
+      });
 
       // ── B-DB-UNREACHABLE-POSTURE PL-2/PL-3 (#1260, objectives 2-3) — THE OUTAGE ARM ──
       // Same position, same trigger rule, but the settings-free check: no TEC settings, no database, no state advance.
