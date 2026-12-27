@@ -114,6 +114,7 @@ CHANGE-CLASS: non_architecture
 | T2 | STUDY_FRAMEWORK / EDGE_FINDING_METHOD | N/A | no trading threshold, gate or score |
 | T2 | GOVERNANCE_EXCEPTIONS.md | N/A | no exception granted, no deploy window |
 | T2 | CLAUDE.md / CONDUCT.md | N/A | no rule changed |
+| T2 | _archive/CLAUDE_MD_RULE_HISTORY.md | N/A | no CLAUDE.md rule added or changed, so no history entry is owed |
 | T2 | LANGSTON_ARCHITECTURE.md | N/A | his build unchanged |
 | T2 | other T2 rows (AUTHORITY_BASELINE, STORAGE_POLICY, MULTI_ASSET, ASSET_CLASS_ONBOARDING, BUILD_METHOD_PLAYBOOK, ALERT_HANDLING_PROTOCOL, DELIVERY_BOARD_PROTOCOL, CLAUDE_CODE_FEATURE_WATCH) | N/A | none of their subjects changed |
 
