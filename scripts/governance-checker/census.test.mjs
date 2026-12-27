@@ -29,7 +29,8 @@ const ok = (name, cond, extra = '') => { if (cond) pass++; else { fail++; consol
 // key, censusLists has none (hv/al/g are present-with-null), the P45 fixture carries hv, and removing it fails the fence.
 // ⚠️ THIS IS A KEY FENCE, NOT A WIDTH FENCE (Langston, Step 4 r3): counts.b is [...6 fixed, ...Object.values(byWhy)], so a
 // new reason code (a U7) WIDENS an existing key — the fence cannot see that, and P45's nines normalise values, not array
-// length. Headroom at r3: the counts object ends at metadata char 282/300 (≈3-4 array elements), the body 992/1000.
+// length. Headroom since B-PLAN-WINDOW-EXPIRY added counts.w: the counts object ends at metadata char 291/300 (9 characters,
+// about ONE array element), the body 992/1000.
 // A green fence does NOT mean the slice is covered: re-read the P45 lengths line when any count array grows.
 const LIVE_COUNT_KEYS = new Set(), LIVE_LIST_KEYS = new Set();
 let LIVE_SITES = 0, P45_KEYS = null;
@@ -485,12 +486,25 @@ const readers = (over = {}) => ({
   ok('W17 counts.w = pastEnd + undated + declaredNoLine, a single number', typeof cc.w === 'number' && cc.w === rr.w.pastEnd.length + rr.w.undated.length + rr.w.declaredNoLine.length, JSON.stringify(rr.w));
   ok('W18 the fixture plan: B-WINDOW (2026-10-10) and F-G-1 are past their stated end at 2026-12-28', JSON.stringify(rr.w.pastEnd.map((x) => x.id).sort()) === '["B-WINDOW","F-G-1"]', JSON.stringify(rr.w.pastEnd));
   ok('W19 lists.w carries the three legs', Array.isArray(ll.w.pastEnd) && Array.isArray(ll.w.undated) && Array.isArray(ll.w.declaredNoLine) && ll.w.pastEnd.some((x) => x[0] === 'B-WINDOW' && x[1] === '2026-10-10'));
+  // Langston gate B F-B-1: lists.w is where the flags are DELIVERED (the body line is counts-only, P-5), so its whole
+  // projection is pinned on a hand-built w that carries both flags, a closed line, an undated line and a declared one.
+  // Each leg and each flag tail fails this if dropped or emptied.
+  const wFix = {
+    pastEnd: [{ id: 'P1', owner: 'CC-B', took: '2026-10-10', otherLeg: true, paused: true }, { id: 'P2', owner: null, took: 'closed', otherLeg: false, paused: false }],
+    undated: [{ id: 'U1', owner: null }, { id: 'U2', owner: 'CC-A' }, { id: 'U3', owner: null }],
+    declaredNoLine: [{ id: 'D1', owner: null, where: '§0a' }, { id: 'D2', owner: 'CC-C', where: '§4 row 125' }, { id: 'D3', owner: null, where: '§0a' }, { id: 'D4', owner: 'CC-A', where: '§0a' }],
+  };
+  const llw = censusLists({ ...rr, w: wFix }).w;
+  ok('W19b lists.w projects every leg whole: [id, took, otherLeg?, paused?] / [id] / [id, where]',
+    JSON.stringify(llw) === JSON.stringify({ pastEnd: [['P1', '2026-10-10', 'otherLeg', 'paused'], ['P2', 'closed']], undated: ['U1', 'U2', 'U3'], declaredNoLine: [['D1', '§0a'], ['D2', '§4 row 125'], ['D3', '§0a'], ['D4', '§0a']] }),
+    JSON.stringify(llw));
   // This fixture's body is 960 characters without (w), so the 84-character line does not fit: (w) is dropped and nothing else
   // is (the three examples per list stay). With the (e) examples emptied there is room, and the line shows.
   const full = censusAlert(rr, { week: '2026-W53', severity: 'info' });
   ok('W20 a near-cap week (960 without (w)) DROPS the (w) line first and keeps the three examples', !/\n\(w\)/.test(full.body) && full.body.length === 960 && /— row 2 after #302 \(CC-B\); row 16 after B-LATER \(CC-C\); row 16 after B-NOWHERE/.test(full.body), `${full.body.length}`);
-  const roomy = censusAlert({ ...rr, e: { ...rr.e, unmatched: [], rowUnmatched: [] } }, { week: '2026-W53', severity: 'info' });
-  ok('W21 a week with room SHOWS the (w) line, after (f) and before (g)', /\n\(f\)[^\n]*\n\(w\) §5 past stated end 2, undated 0; declared observation, no §5 line 0 \[owner \? 0\]\n\(g\)/.test(roomy.body), roomy.body);
+  // F-B-2: the four numbers on the line are 2 / 3 / 4 / 5 (owner ? = 1 + 2 + 2), so none can be a constant and pass.
+  const roomy = censusAlert({ ...rr, e: { ...rr.e, unmatched: [], rowUnmatched: [] }, w: wFix }, { week: '2026-W53', severity: 'info' });
+  ok('W21 a week with room SHOWS the (w) line, after (f) and before (g), every number fenced', /\n\(f\)[^\n]*\n\(w\) §5 past stated end 2, undated 3; declared observation, no §5 line 4 \[owner \? 5\]\n\(g\)/.test(roomy.body), roomy.body);
 }
 
 // ── P45: body, title, metadata; the Discord render at maximum realistic sizes ──

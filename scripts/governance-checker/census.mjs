@@ -884,7 +884,8 @@ export function censusAlert(r, { week, severity, storeUnreadable = false, boxPat
   // carry no example clause at all, so their three-example body was already over 1,000 (Langston, Step 4 gate A F-1).
   // So the body line is for a quiet week; the delivery every week is counts.w in the slice. Placed last it would evict
   // the handover clause in an ordinary week and still be dropped at maximum sizes. Dropping it first keeps every body without it byte-identical
-  // to the pre-(w) builder (P45 pins that against a sha taken before the change); counts.w is in the slice every week.
+  // to the pre-(w) builder (P45 pins that BYTE-IDENTITY against a sha taken before the change; it does not pin the order:
+  // W20 and W21 do); counts.w is in the slice every week.
   { const body = lineFor(3, true, true, true); if (body.length <= CENSUS_BODY_MAX) return { title, body, severity }; }
   // Then examples, then the A2 handover clause. The handover split is never lost: every unplaced item carries
   // `handedOver` and `b.handover` holds the three sets, in metadata and in the box file (A2: at maximum sizes the clause
