@@ -12,9 +12,9 @@ User=deploy
 WorkingDirectory=/opt/governance-checker/DawnTraderV3
 Environment=SYSTEM_ALERTS_FILE=/var/log/dawntrader/system-alerts.jsonl
 Environment=GOV_STAGING_REPO=/home/deploy/dawntrader
-# The main pack size the timeout below was set on (bytes, re-read at install). The run alerts past 150% of it:
+# The main pack size the timeout below was set on (bytes). The run alerts past 150% of it:
 # re-time the cleanup then, and reset this and TimeoutStartSec together.
-Environment=GC_BASIS_BYTES=553989325
+Environment=GC_BASIS_BYTES=563178777
 # Skip (not fail, so no page) while the Token Watch summary runs: exit 1-254 on ExecCondition skips the run
 # without marking the unit failed (systemd.service(5)). That keeps the two heaviest jobs apart on the start path.
 ExecCondition=/bin/sh -c '! systemctl is-active --quiet token-watch-summary.service'

@@ -92,7 +92,7 @@ Clone at `/opt/governance-checker/DawnTraderV3` (plain disk, NOT gdrive — C6);
 
 **Install (as root on staging, in the PM slot; `<sha>` = the reviewed commit):**
 1. Save the old drop-in: `cp -p /etc/systemd/system/governance-checker.service.d/20-auto-redeploy.conf /root/ic_1j2_dropin.before` and check `sha256sum` = `41c2a4b556fec011f64ccf214c58a5e11af5280ab46f06b33a8e71a885b24e55` (526 B). A different hash stops the install.
-2. Re-read the clone's main pack size and confirm `GC_BASIS_BYTES` in the gc unit (re-time the cleanup if it has moved past 150%).
+2. Re-read the clone's main pack size and confirm `GC_BASIS_BYTES` in the gc unit. If the live main pack is past 1.5× the committed basis, stop and re-time; do not edit the unit in place.
 3. Copy each file from `git show <sha>:<path>` (never the laptop working tree — it is CRLF): `tick.sh` → `/usr/local/bin/governance-checker-tick` (0755), `checker_gc.py` → `/usr/local/lib/governance-checker/checker_gc.py` (0644), the three units → `/etc/systemd/system/`, the drop-in → `/etc/systemd/system/governance-checker.service.d/20-auto-redeploy.conf`. Each `sha256sum` must equal `git show <sha>:<path> | sha256sum`.
 4. `systemctl daemon-reload`, then `systemctl show -p ExecStart -p ExecStartPre governance-checker.service`: exactly ONE `ExecStart` (`/usr/local/bin/governance-checker-tick`) and NO `ExecStartPre`; and `systemctl show -p TimeoutStartUSec governance-checker.service` reads `5min` (the drop-in's `TimeoutStartSec=300`). Anything else: roll back.
 5. `systemctl enable --now governance-checker-gc.timer`.

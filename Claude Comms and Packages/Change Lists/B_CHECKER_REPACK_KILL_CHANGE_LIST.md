@@ -247,7 +247,7 @@ OnFailure=checker-gc-failed@%n.service
 Type=oneshot
 User=deploy
 WorkingDirectory=/opt/governance-checker/DawnTraderV3
-Environment=GC_BASIS_BYTES=553989325
+Environment=GC_BASIS_BYTES=563178777
 ExecCondition=/bin/sh -c '! systemctl is-active --quiet token-watch-summary.service'
 ExecStart=/usr/bin/python3 -I /usr/local/lib/governance-checker/checker_gc.py run
 Nice=19
@@ -289,8 +289,10 @@ with the kill in its journal). Key: kills 1-3 of a UTC day `<unit>:<date>:occ:<i
 
 Run on staging in `/root/ic_1j2t` (Python 3.12.3, git 2.43.0): **28/28 OK**; `--mutants`: **13 of 13 KILLED**, each by
 the suite's exit code with its patch confirmed applied exactly once; re-run under `-W error::ResourceWarning`: 28/28.
-The three files' sha256 on staging equalled the laptop copies (test `dddfbfc3…`, `tick.sh` `ecc5a5e1…`,
-`checker_gc.py` `56a4a9e9…`). Covers: the lock (tick waits, gc skips), both refusals (78), the env assertion, the poller
+The run covered the files at `6479ff93b`: test `dddfbfc3…`, `tick.sh` `ecc5a5e1…`, `checker_gc.py` `56a4a9e9…` (staging
+copies equalled the laptop copies). Since round 1 `tick.sh` is `65d0428c…` (comment-only); Langston re-ran the suite at
+`e340d1bfa`: 28/28, `--mutants` 13 of 13 KILLED.
+Covers: the lock (tick waits, gc skips), both refusals (78), the env assertion, the poller
 seeing `gc.auto=0` and the lock held, a real `gc --auto` on a real clone, each of the four conditions, the fold at the
 4th kill, the unparsed-line block, the unreadable store.
 
@@ -343,8 +345,9 @@ re-derived as `deploy`; every figure below is his or reproduced by both of us):
 **Two install rules from the same read:**
 - `GC_BASIS_BYTES` is compared with the **main pack file** (`conditions`, B.2: main pack > 1.5 x basis). Three
   different numbers fit a loose label today: main pack 563,178,777 B, both packs 567,087,574 B, and
-  `count-objects -v` size-pack 559,237 KiB = 572,658,688 B. The install sets it to the main pack's byte size
-  read at install time (563,178,777 B as of 12-27, replacing the 553,989,325 B in B.1) and records which file.
+  `count-objects -v` size-pack 559,237 KiB = 572,658,688 B. The basis is COMMITTED at the main pack's size,
+  563,178,777 B (read 12-27; it replaced 553,989,325 B at Step 4 Part B, Langston C-1). The install only confirms it:
+  past 1.5× the committed basis it stops and re-times, and never edits the unit in place.
 - `git count-objects -v` now prints 15 `warning: garbage found:` lines on every call (the temp files). No
   install step reads success from a pipeline whose stderr is hidden or filtered.
 
