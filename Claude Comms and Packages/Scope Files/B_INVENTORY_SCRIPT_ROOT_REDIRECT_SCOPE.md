@@ -1,9 +1,10 @@
-# B-INVENTORY-SCRIPT-ROOT-REDIRECT — SCOPE (r0)
+# B-INVENTORY-SCRIPT-ROOT-REDIRECT — SCOPE (r0.1)
 
 change-class: non_architecture
 
 - **Sprint row:** `SPRINT_TO_LIVE_PLAN.md` §4 row 1c (Wave 0), owner CC-A (OLD Claude). Order: `MASTER_PLAN.md` item 2a (1b, then 1c, 1d, 1e; offline while the deploy hold lasts).
 - **Issue:** `#1119` (Langston, `B-PLAN-CURRENCY-CHECK` Step-2 part 3, 2026-09-30). Row 1a `B-PRUNE-REASON-AUDIT` (`#1114`) added a header-note item and a System Impact Map item to this row on 2026-12-06.
+- **r0.1 (2026-12-27):** PM's Step-1 check (Discord 1586790218399490162) folded: all four introducing commits quoted, the search scope stated per file, an already-exists line, the completion reports named (§2); PM's Q3 answer folded (Discord 1586790038170239060, §4).
 - **No app code, no deploy, no restart.** Crew tooling and governance files only. All refs below are `origin/migration/aws-supabase` at `c825d6164a6fd94f7531d893bacb0f9d04499804` unless stated.
 
 ---
@@ -33,10 +34,26 @@ change-class: non_architecture
 
 ## 2. PROVENANCE READ (1.b)
 
-**Corpora searched:** `BATCH_CATALOG.md`, `RUNNING_ISSUES.md` (#1114, #1119, #1122 cite these files), `DELETED_COMPONENTS_LOG.md` (`:1161`, `:1469`), `pm/DECISIONS.md` (0 entries), the `B-PLAN-CURRENCY-CHECK` scope and pre-audit, git history of the folder (33 commits) and `history.mjs` on `draft.py` (8 commits, all unattributed to a batch id: they predate the naming rule's reach).
+**Corpora searched, and how:**
+- **`history.mjs` on all fourteen files in scope** (the twelve scripts, `batch_ids.py`, `kyle_decisions.json`), `--ref origin/migration/aws-supabase` at `0cf0d321b`. Every pre-December commit is unattributed (the inventory commits carry no batch id); the only attributed batch on any of them is `B-BATCH-ID-ALIAS-GRAMMAR` (`3011cddbe`, `d821d7f74`: the batch-id import, row 1b). Ledger rows it lists: `#1114`, `#1119`, `#1122`, and `DELETED_COMPONENTS_LOG.md:1161`, `:1469`.
+- **Former filenames: none exist.** `git log -M --diff-filter=R -- scripts/inventory` at the ref returns 0 lines; the same command over the whole history returns renames (control: `R100 scripts/analysis/paper_standard/c2/c2_v6_reconstruction.sql → …/balance_proof/…`), so the instrument can see a rename and these paths have none.
+- **`git log --diff-filter=A` per file** for the introducing commits (below), and `git grep` for `scripts/inventory`, `kyle_decisions` and `PRE_LIVE_INVENTORY` over `BATCH_CATALOG.md`, `RUNNING_ISSUES.md`, `pm/DECISIONS.md` (0 entries) and every file under `Batch Completion/`.
+- **Completion reports that cite the folder** (by path, at the ref): `B_GOV_REPORTING_COMPLETION_REPORT.md:101` (the UNCONFIRMED prune reasons were inferred from a word match at `issues_deep.py:17`, `:40`; homed to row 1); `B_PRUNE_REASON_AUDIT_COMPLETION_REPORT.md:21`, `:76` (row 1a's header-note and System Impact Map items ride row 1c; closing condition: row 1c's completion report lists them); `B_ARCHIVE_RETENTION_SIZING_COMPLETION_REPORT.md:7` (cites `kyle_decisions.json` as Kyle's record). The other hits under `Batch Completion/` are row 1b's evidence files and a pin list, which name the paths without ruling on them.
 
-**Introducing commit, quoted** (`e477dbaa4163b317a280f9f189a30154ce0d9b78`, 2026-09-23):
+**Introducing commits, quoted** (four commits brought in the fourteen files):
+- `e477dbaa4163b317a280f9f189a30154ce0d9b78` (2026-09-23) added `plan_tables.py`, `inventory.py`, `cluster.py`, `render.py`:
 > *"Kyle 2026-09-23: compile a complete, deduped list of everything left in Phase 19 and planned for Phases 25, 16, 20 and 21 … then categorise each item: must be done before live, extremely helpful before live, or wait until after live. … This commit is the first, mechanical stage only … The extraction scripts are committed under scripts/inventory/ so the list can be regenerated at the …"*
+- `0f6f445f375fa323eab292fd70850f784eb0bb33` (2026-09-23) added `issues_deep.py`, `unify.py`, `bucket_rules.py`, `decide.py`, `draft.py`, `sheet.py` (and `decisions.json`, `items_v3.json`):
+> *"Pre-live inventory: first categorised draft, every item bucketed, for Langston's review … Every REVIEW item was read and decided by hand (decisions.json, 417 entries with a one-line reason and a verify flag)."*
+- `10df5589efaf8e7f0180bc858784f24f5cb3a762` (2026-09-23) added `status_pass.py`:
+> *"scripts/inventory/status_pass.py: every PHASE_19_PLAN table row carrying CLOSED/ABSORBED/WITHDRAWN (121) mapped to open draft items by row id OR batch name, all phases (19 hits)."*
+- `3aaf8c70d1dbedfbe003d65b5b1cf3799d1a07e8` (2026-09-23) added `dup_sweep.py` (and `manual_extra.json`, `manual_keys.json`):
+> *"The plan's queue table is split by a formatting break at 2.4g; the extractor never read the second half … dup_sweep.py lists every plan table row whose batch appears nowhere in the inventory; 31 live rows added (manual_extra.json)"*
+- `5106aa9a97ff3c319c07eb67a1c2c84cc914684e` (2026-09-28) added `kyle_decisions.json`:
+> *"Kyle walked all 13 decisions on 2026-09-28 (record: scripts/inventory/kyle_decisions.json)"*
+- `batch_ids.py` came in with row 1b (`3011cddbe`); its intent is recorded in that batch's scope.
+
+**Does it already exist?** *Branch A (delete):* N/A, nothing is built. *Branch B (redirect):* no shared Python helper takes a repo root from the environment. One script reads `DT_REPO` (`status_pass.py:17`, with the fallback this batch removes). The pattern that exists repo-wide derives the root from the script's own location: `REPO_ROOT = resolve(SCRIPT_DIR, '..', '..')` in `scripts/governance-checker/checker.mjs:23` and `census.mjs:34`, a local `repo_root()` in `scripts/analysis/test-drift-runtime-predicate.py:151`, and `batch_ids.py`, which finds its alias file from `__file__`. ⇒ **If Q1 rules redirect, I would propose a root derived from the script's own location, not an environment variable**: it cannot point at another clone by construction, and a run with nothing set does the right thing. Langston's 09-30 wording was "from the environment"; this is a proposed amendment for him to rule on, not a silent change.
 
 **Original intent:** a one-time, regenerable extraction for Kyle's 2026-09-23 pre-live inventory; its outputs fed the sprint plan. **Current state:** that purpose is finished. The sprint plan is hand-maintained (Langston 2026-09-29) and is the only live plan; both inventory outputs are frozen (2026-10-10); `PRE_LIVE_SPRINT.md:21` says *"DO NOT RE-RUN `scripts/inventory/`"*.
 
@@ -70,7 +87,7 @@ change-class: non_architecture
 - *Branch B (redirect):* every kept script takes its repo root AND its work folder from the environment, refuses to run when either is unset, refuses any write outside the work folder, and refuses to overwrite a file whose first lines carry the FROZEN banner.
 - **PROOF:** (A) `git ls-files scripts/inventory/*.py` at the close commit lists only what §2 keeps, and a repo-wide search at the ref finds no surviving importer or caller (control: the same search finds a kept file's known reference, e.g. the CI line). (B) for each kept script, a run with the variables unset exits non-zero having written nothing; a run aimed at a frozen file exits non-zero and leaves its hash unchanged; each refusal is mutation-proved (remove the guard, the run writes). **FAIL:** any script still names `C:\DawnTraderV3-new` or the `0fe1c46a…` scratchpad (search at the ref, control: the search finds today's hits before the change).
 
-**OBJ-2 — `kyle_decisions.json` leaves the scripts folder for a governed home (Q3), with every citation updated in the same commit.**
+**OBJ-2 — `kyle_decisions.json` moves to `1-system-manual/pm/decisions/kyle_decisions.json` (Q3, PM), with every live citation updated in the same commit, and one `pm/INDEX.md` line naming it a closed record with `DECISIONS.md` as the live ledger.**
 - **PROOF:** the file exists at the new path with a blob identical to `scripts/inventory/kyle_decisions.json` at `c825d6164`; a search for the old path finds only history records (the deleted-components log, frozen snapshots, closed reports), each listed in the commit message. **FAIL:** a live document still cites the old path.
 
 **OBJ-3 — the prune-rule header notes (row 1a's addition).**
@@ -91,7 +108,8 @@ change-class: non_architecture
 
 - **Q1** — Redirect (your 2026-09-30 Q34) or delete (the 2026-10-10 freeze, and your Q4 reasoning on the sibling generators)? I recommend delete: a correct redirect still lets a right-clone run overwrite a frozen, hand-edited document, and the chain's inputs no longer exist.
 - **Q2** — `batch_ids.py`, its test and its CI step: hold the call until row 1b's Step 11 review of the outside grammar copies, as proposed?
-- **Q3** — The decisions register's home. Candidates: `1-system-manual/pm/` beside `DECISIONS.md` (PM-owned, so PM agrees the placement), or `1-system-manual/_archive/` as a frozen record. It is cited as a live register, so I lean to `pm/`, with PM's agreement.
+- **Q3 — SETTLED by PM (Discord 1586790038170239060):** `1-system-manual/pm/decisions/kyle_decisions.json`, the folder that already holds single decision papers, on two terms: (1) the content stays byte-identical, a dated record of Kyle's 2026-09-28/29 answers from before the KD numbers started; (2) one line in `1-system-manual/pm/INDEX.md` says what it is and that `DECISIONS.md` is the live ledger, so nobody adds to the old file. OBJ-2 carries both terms.
+- **Q1 addendum** — if redirect: a root derived from the script's own location rather than an environment variable (§2, "Does it already exist?")?
 - **Q4** — The frozen data files: archive them with the chain, or keep them in place as provenance beside `clusters.py` and `sort_sheet.json`?
 - **Q5** — Under Branch A, may OBJ-3 be recorded as discharged by deletion?
 
