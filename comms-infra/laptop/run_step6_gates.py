@@ -4,13 +4,17 @@ in CI (ci.yml is under the 5h2 hold), so this receipt IS the evidence a Step-4 d
 
     python -I comms-infra/laptop/run_step6_gates.py [--jobs N]
 
-WHAT IT RUNS - derived, never a hand list, except the four Step-6 files that grade no closure module by name:
+WHAT IT RUNS - derived, never a hand list, except STEP6_EXTRA, the suites the name rule below cannot see:
   for every module in the first-party import closure of dt_archive_trigger.py (test_step6_fences.closure, the same
   closure C-15 fences) and every data file that closure reads by path (dt_secret_hashes.py), its `test_<name>.py` and
   `mutate_<name>.py` where they exist beside it; plus
   test_install_bin.py, mutate_install_bin.py (Step 4 Part 3a), test_step6_fences.py (runner=/arity, closure, import-set
   and render-path fences) and mutate_step6_fences.py. Each runs as `python -I <file>` in its own folder; its exit code is the verdict, never a
-  grep of its output.
+  grep of its output. Langston Part 4b: test_/mutate_dt_index_recall.py (dt_index, dt_recall) and mutate_ci_gate.py
+  (the planted-secret gate; its mutants edit ci_gate, ci_build, ci_index, ci_redact and dt_transcript) join STEP6_EXTRA.
+WHAT IT LISTS, verdict-neutral: `UNGATED <file>` for a graded production file with no test_ or mutate_ gate named for
+  it or declared in COVERS, and `UNRUN <suite>` for a test_*.py / mutate_*.py in either folder that this run left out.
+  Both are by NAME: an UNGATED module may still be imported by a gate, and an UNRUN suite may test nothing graded.
 WHAT IT RECORDS (C-21): the commit sha as CONTEXT ONLY, and for every graded file the sha256 of the bytes the run loaded
   - closure modules from `module.__file__` in a fresh import, everything else from the opened path - hashed BEFORE the
   gates and again AFTER them. The receipt binds on that per-file set: a reviewer re-derives each line with
@@ -18,6 +22,9 @@ WHAT IT RECORDS (C-21): the commit sha as CONTEXT ONLY, and for every graded fil
   re-run, never accepted - C-24 rider), then `sha256sum f`. A mismatch on any file voids the receipt.
 REFUSES (exit 2, no receipt) when anything under comms-infra/laptop differs from HEAD or is untracked: a receipt over
   bytes no commit holds can never be re-derived. Also checks, itself, that every loaded hash equals the blob at HEAD.
+  The status check runs again at the END. LIMIT (Langston Part 4b): with core.autocrlf=true and no .gitattributes rule
+  for conversation-index/, git status reads a line-ending-only rewrite there as clean, at the start and at the end.
+  The blob comparison and the before/after sha256 catch it, but only for graded files.
 Writes a section to Claude Comms and Packages/Change Lists/B_CONVERSATION_INDEX_STEP6_RECEIPTS.md and prints the same
 lines. Exit 0 only when every gate exited 0, every file hashed the same before and after, and every hash equals HEAD.
 """
@@ -36,11 +43,17 @@ CI = os.path.join(HERE, "conversation-index")
 STEP6_EXTRA = (os.path.join(TA, "test_install_bin.py"), os.path.join(TA, "mutate_install_bin.py"),
                os.path.join(TA, "test_step6_fences.py"), os.path.join(TA, "mutate_step6_fences.py"),
                # Langston Part 4b FINDING-1: dt_index is in the closure, but its suites carry a two-module name
-               os.path.join(TA, "test_dt_index_recall.py"), os.path.join(TA, "mutate_dt_index_recall.py"))
+               os.path.join(TA, "test_dt_index_recall.py"), os.path.join(TA, "mutate_dt_index_recall.py"),
+               os.path.join(CI, "mutate_ci_gate.py"))   # Langston 4b F-1: the planted-secret gate's mutants
 # A graded module counts as gated by a test_/mutate_ named after it, or by a STEP6_EXTRA gate declared here.
 COVERS = {"install_bin": ("test_install_bin.py", "mutate_install_bin.py"),
-          "dt_index": ("test_dt_index_recall.py", "mutate_dt_index_recall.py")}
+          "dt_index": ("test_dt_index_recall.py", "mutate_dt_index_recall.py"),
+          "dt_recall": ("test_dt_index_recall.py", "mutate_dt_index_recall.py"),
+          "ci_gate": ("mutate_ci_gate.py",), "ci_build": ("mutate_ci_gate.py",),
+          "ci_index": ("mutate_ci_gate.py",), "ci_redact": ("mutate_ci_gate.py",)}
 EXTRA_GRADED = (os.path.join(TA, "install_bin.py"),       # graded by test_install_bin.py, outside the trigger's closure
+                os.path.join(TA, "dt_recall.py"),         # Langston 4b F-2: run and mutated by the dt_index_recall pair
+                os.path.join(CI, "ci_gate.py"),           # Langston 4b F-1: the subject of mutate_ci_gate.py
                 os.path.join(CI, "measure_render_c4.py"))  # Langston 4b note: hash-only, no gate; binds its bytes
 RECEIPTS = os.path.join("Claude Comms and Packages", "Change Lists", "B_CONVERSATION_INDEX_STEP6_RECEIPTS.md")
 RECEIPTS_HEAD = """# B-CONVERSATION-INDEX Step 6 — gate receipts
@@ -94,6 +107,13 @@ def gates_for(clos, data=()):
             if os.path.exists(g):
                 out.append(g)
     return out + [g for g in STEP6_EXTRA if g not in out]
+
+
+def unrun(gates):
+    """Every test_*.py / mutate_*.py in transcript-archive/ and conversation-index/ that is not among the gates."""
+    have = {os.path.abspath(g) for g in gates}
+    return sorted(os.path.join(d, n) for d in (TA, CI) for n in os.listdir(d)
+                  if n.endswith(".py") and n.startswith(("test_", "mutate_")) and os.path.join(d, n) not in have)
 
 
 def ungated(prod, gates):
@@ -174,6 +194,8 @@ def main(argv):
     for path, miss in ungated(prod, gates):   # Langston 4b FINDING-1: the blind spot lands on the receipt
         lines.append("UNGATED  %s  (no %s gate named for it or listed in COVERS; another gate may still import it)"
                      % (rel(path), " or ".join(miss)))
+    for path in unrun(gates):   # Langston 4b note 4: the other direction, a suite on disk that this run left out
+        lines.append("UNRUN    %s" % rel(path))
     verdict = "PASS" if not bad else "FAIL: " + "; ".join(bad)
     for l in lines:
         print(l)
