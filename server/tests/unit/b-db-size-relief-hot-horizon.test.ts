@@ -221,32 +221,53 @@ describe('wiring', () => {
   // #1281 (B-DB-SIZE-RELIEF Step 9): every installed data_lifecycle reader goes through the sweep's own scope. Before
   // this, b-disk-file-tiering, b75-cold-rotator and context-bridge-log-ttl built their settings map from EVERY row of the
   // module (a narrow row under a '*' name would win or lose by row order), and b75-cold-bind / -proof / -liveness took
-  // rows[0] of an unscoped cold_bucket read. The fence is on the PATTERN, repo-wide in server/, so a seventh reader
-  // written later is caught too, not just the six fixed here.
+  // rows[0] of an unscoped cold_bucket read. The fence is on the PATTERN, over every non-test .ts file under server/ AND
+  // scripts/ (Langston Step-4 C-1: the last reader to join this class landed in top-level scripts/), so a seventh reader
+  // in either tree is caught too. OUT OF REACH, by design: .sql files. scripts/analysis/b_xstock_fee_contract_deploy_baselines.sql
+  // is pinned to all five terms by the gate-4 C-2 test above; scripts/analysis/paper_standard/s5_query.sql:344 is a
+  // registered by-hand read that enforces nothing and is not this batch's to amend.
+  // KNOWN FALSE-POSITIVE DIRECTION (C-4): the window looks FORWARD only (the module_name line and the three after it), so
+  // a correctly scoped read whose '*' terms are written ABOVE the module_name line reads as unscoped. That fails red,
+  // the safe way; write the terms after it, or use DATA_LIFECYCLE_SCOPE_SQL.
   const SCOPE_TERMS = ["exchange = '*'", "asset_class = '*'", "strategy = '*'", "regime = '*'"];
-  function unscopedLifecycleReads(text: string): number[] {
+  function scanLifecycleReads(text: string): { hits: number[]; narrowDetectors: number[] } {
     const hits: number[] = [];
+    const narrowDetectors: number[] = [];
     const lines = text.split(/\r?\n/);
     const re = /module_name\s*=\s*'data_lifecycle'/;
     lines.forEach((line, i) => {
       const t = line.trim();
       if (!re.test(line) || t.startsWith('//') || t.startsWith('*')) return;
       const window = lines.slice(i, i + 4).join(' ');
-      const scoped = SCOPE_TERMS.every((term) => window.includes(term));
-      const narrowDetector = window.includes("exchange IS DISTINCT FROM '*'");
-      if (!scoped && !narrowDetector) hits.push(i + 1);
+      if (SCOPE_TERMS.every((term) => window.includes(term))) return;
+      // A narrow-row DETECTOR selects the non-'*' rows on purpose. It is exempt from the fence, and (C-3) the exempt set
+      // is PINNED below, so an unscoped read that merely sits near an IS DISTINCT FROM cannot be waved through unseen.
+      if (window.includes("exchange IS DISTINCT FROM '*'")) narrowDetectors.push(i + 1);
+      else hits.push(i + 1);
     });
-    return hits;
+    return { hits, narrowDetectors };
+  }
+  // A reader SITE, not a mention (C-2): a non-comment line that queries the module, by literal, by the shared predicate,
+  // or through the constants service. Comment-only and error-string files do not count.
+  function lifecycleReaderSites(text: string): number {
+    const re = /module_name\s*=\s*'data_lifecycle'|\$\{DATA_LIFECYCLE_SCOPE_SQL\}|\(\s*'data_lifecycle'\s*,/;
+    return text.split(/\r?\n/).filter((l) => {
+      const t = l.trim();
+      return re.test(l) && !t.startsWith('//') && !t.startsWith('*');
+    }).length;
   }
 
   it('the fence flags an unscoped data_lifecycle read and passes a scoped one (control for the repo-wide fence below)', () => {
-    expect(unscopedLifecycleReads("const r = await q(`SELECT constant_name, value FROM module_constants WHERE module_name = 'data_lifecycle'`);")).toEqual([1]);
-    expect(unscopedLifecycleReads("`SELECT value FROM module_constants WHERE module_name='data_lifecycle' AND constant_name='cold_bucket' LIMIT 1`")).toEqual([1]);
-    expect(unscopedLifecycleReads(`x WHERE ${DATA_LIFECYCLE_SCOPE_SQL} AND constant_name = 'cold_bucket'`)).toEqual([]);
-    expect(unscopedLifecycleReads("  // under module_name='data_lifecycle'. Absent by default")).toEqual([]);
+    expect(scanLifecycleReads("const r = await q(`SELECT constant_name, value FROM module_constants WHERE module_name = 'data_lifecycle'`);").hits).toEqual([1]);
+    expect(scanLifecycleReads("`SELECT value FROM module_constants WHERE module_name='data_lifecycle' AND constant_name='cold_bucket' LIMIT 1`").hits).toEqual([1]);
+    expect(scanLifecycleReads(`x WHERE ${DATA_LIFECYCLE_SCOPE_SQL} AND constant_name = 'cold_bucket'`).hits).toEqual([]);
+    expect(scanLifecycleReads("  // under module_name='data_lifecycle'. Absent by default").hits).toEqual([]);
+    const detector = scanLifecycleReads("WHERE module_name = 'data_lifecycle'\n  AND (exchange IS DISTINCT FROM '*' OR regime IS DISTINCT FROM '*')");
+    expect(detector).toEqual({ hits: [], narrowDetectors: [1] });
+    expect(lifecycleReaderSites("// module_name = 'data_lifecycle'\nthrow new Error('missing data_lifecycle.x')\nWHERE ${DATA_LIFECYCLE_SCOPE_SQL}")).toBe(1);
   });
 
-  it('no non-test file under server/ reads data_lifecycle outside the wildcard scope (#1281)', () => {
+  it("no non-test .ts file under server/ or scripts/ reads data_lifecycle outside the wildcard scope (#1281)", () => {
     const files: string[] = [];
     const walk = (dir: string) => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -257,16 +278,25 @@ describe('wiring', () => {
       }
     };
     walk(path.join(ROOT, 'server'));
-    expect(files.length).toBeGreaterThan(100); // positive control: the walk reached the server tree
+    const serverFiles = files.length;
+    walk(path.join(ROOT, 'scripts'));
+    expect(serverFiles).toBeGreaterThan(100); // positive control: the walk reached the server tree
+    expect(files.length).toBeGreaterThan(serverFiles); // and the scripts tree
     const offenders: string[] = [];
-    let readers = 0;
+    const detectors: string[] = [];
+    let sites = 0;
     for (const f of files) {
       const text = fs.readFileSync(f, 'utf8');
-      if (/'data_lifecycle'|DATA_LIFECYCLE_SCOPE_SQL/.test(text)) readers += 1;
-      for (const line of unscopedLifecycleReads(text)) offenders.push(`${path.relative(ROOT, f)}:${line}`);
+      const rel = path.relative(ROOT, f).split(path.sep).join('/');
+      sites += lifecycleReaderSites(text);
+      const { hits, narrowDetectors } = scanLifecycleReads(text);
+      for (const line of hits) offenders.push(`${rel}:${line}`);
+      for (const _ of narrowDetectors) detectors.push(rel);
     }
-    expect(readers).toBeGreaterThan(8); // the scan saw the known readers, so an empty offender list means something
+    expect(sites).toBeGreaterThanOrEqual(15); // reader sites seen, so an empty offender list means something
     expect(offenders).toEqual([]);
+    // C-3: the only exempt lines are the two deliberate narrow-row detectors, one each.
+    expect(detectors.sort()).toEqual(['scripts/b-new-34b-prewarm-snapshot.ts', 'server/scripts/b75-retention-sweep.ts']);
   });
 
   it('the six #1281 readers import the shared predicate and use it in their data_lifecycle query', () => {

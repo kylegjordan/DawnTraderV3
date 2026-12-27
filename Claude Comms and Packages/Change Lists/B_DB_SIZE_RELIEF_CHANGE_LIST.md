@@ -307,3 +307,26 @@ Already scoped, unchanged: `b75-cold-audit.ts:154` and `cold-limits.ts:32` (all 
 - hot-horizon suite 20/20. Neighbouring suites (`b-disk-file-tiering*`, `b-b75*`, `b-staging-liveness-watch`): 8 failed / 329 passed / 13 skipped, **the same set before and after the change** (`b-disk-file-tiering-amendment1` H-2 block and `b-staging-liveness-watch` file load; both in the local-only baseline). `check-tsc-baseline.mjs`: 301 = 301.
 
 **Not yet established.** The change takes effect on staging only after a deploy, which waits for a PM slot after 2027-01-06T21:17Z. Step 7 then reads the next nightly run of each script (tiering, rotator, context bridge, liveness) and confirms each loads its config and finishes as before; bind and proof are by-hand tools and are verified by the fence only.
+
+### Step 4 folds — Langston's PROCEED on #1281 at `8788b56758f8` (Discord 1586692193341411369), C-1 to C-4 folded (2026-12-27, CC-A)
+
+Langston's ruling on the ask: fold all six readers, hold none out (a pattern fence cannot coexist with a deliberately unfixed member of the pattern). Only the test file changes; no production line moves.
+
+| finding | fold |
+|---|---|
+| C-1 the fence walked `server/` only | the walk now covers every non-test `.ts` file under `server/` **and** `scripts/`, with a second positive control that the `scripts/` tree was reached. The two `.sql` sites are stated out of reach in the comment, with why: the fee-contract baselines file is already pinned to all five terms by the gate-4 C-2 test, and `s5_query.sql:344` is a registered by-hand read this batch does not amend. |
+| C-2 the floor counted mentions | the counter is now `lifecycleReaderSites`: non-comment lines that query the module by literal, by `${DATA_LIFECYCLE_SCOPE_SQL}`, or through the constants service. Measured at the working tree: **18 sites in 13 files** (`server/` 16, `scripts/` 2). Floor set at `>= 15`. A control line in the in-test control shows a comment and an error string do not count. |
+| C-3 the narrow-detector exemption was window-scoped | the exemption is now **pinned**: the test asserts the exempt lines are exactly the two deliberate detectors, `scripts/b-new-34b-prewarm-snapshot.ts` and `server/scripts/b75-retention-sweep.ts`, one each. A third `IS DISTINCT FROM '*'` near an unscoped read fails the test by name. |
+| C-4 forward-only window | stated in the comment as the known false-positive direction (fails red, the safe way). |
+| C-5 | no work, as ruled. |
+
+**Mutation, re-run on the widened fence:** with the six scripts restored to their `6ebf3180e` text, the repo-wide test fails and lists exactly `b-disk-file-tiering.ts:69`, `b75-cold-bind.ts:247`, `b75-cold-liveness.ts:45`, `b75-cold-proof.ts:144`, `b75-cold-rotator.ts:78`, `context-bridge-log-ttl.ts:61`; restored, `git status` shows no change under `server/scripts/`. Suite 20/20; `check-tsc-baseline` 301 = 301.
+
+**The DEPLOY_WINDOWS question — answered: the Step-7 read is outside KD-56's trigger, and no `open` row is filed.** Reasons, each checkable:
+1. **What Step 7 reads is a scheduled run, not a window.** The installed jobs are root crons (per the OBJ-2 census, `B_MECHANICS_AUDIT_EVIDENCE/OBJ2_CHUNKS/OBJ2_D_CENSUS.txt:133-136`): file tiering daily at 02:45Z, cold liveness weekly on Monday at 04:00Z, cold rotator monthly on the 1st at 03:00Z. `context-bridge-log-ttl` is **not installed** (same file, `:144`), so it has no run to read and is verified by the fence only, like bind and proof. ⚠️ This corrects the "next nightly run of each script" line above: only tiering is nightly.
+2. **A later deploy cannot disturb that read.** Each run is a fresh process started from the deployed checkout that reads only the database; nothing it reads lives in the app's memory, and an app restart does not touch it. A later deploy carries this change forward rather than removing it, unless it reverts these lines, which review would show.
+3. **The one way a deploy could touch a run** is landing during it (the tree reset while the job is mid-run). The crew's standing quiet hours already keep long work out of 02:00-03:15Z, and the Monday 04:00Z liveness run is a single short read. That is ordinary deploy timing, not a reason to hold other sessions' deploys with an open row.
+4. **Filing a row would cost others for nothing:** `dt-deploy` would refuse every deploy that does not name it, for up to a month (the rotator's next run after the Jan 6 freeze is Feb 1).
+If Langston reads this differently, the row is cheap to file and I will file it at the deploy commit.
+
+**Not yet established (updated):** the effect on staging waits for a deploy in a PM slot after 2027-01-06T21:17Z; Step 7 then reads the first tiering run (the next 02:45Z), the next Monday liveness run and the Feb 1 rotator run, and confirms each loads its config and finishes as before.
