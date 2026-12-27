@@ -12,6 +12,15 @@ const NODE = process.execPath;
 const TBLs = '/usr/local/lib/dt-db-map/tbls-v1.97.0/tbls';
 const RECEIPTS = join(STATE, 'receipts');
 const NPM = process.env.DT_DB_MAP_NPM ?? '/usr/bin/npm';
+// B-CHECKER-REPACK-KILL P5: this job shares the governance checker's clone. Its fetch takes the checker's lock
+// (the tick and the clone cleanup hold the same one) with a bounded wait, since a skipped weekly map loses the week,
+// and runs with git's automatic cleanup off, as the tick does: a background cleanup started here outlives the fetch
+// and is killed with the unit, leaving a half-written pack (pre-audit A2/A5). The clone's cleanup is
+// governance-checker-gc.service's job. Only the fetch writes; the reads below start no cleanup.
+const CHECKER_LOCK = process.env.DT_DB_MAP_CHECKER_LOCK ?? '/var/lock/governance-checker.lock';
+const CHECKER_LOCK_WAIT_S = '300';
+const GIT_UPKEEP_ENV = { GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'gc.auto', GIT_CONFIG_VALUE_0: '0',
+  GIT_CONFIG_KEY_1: 'maintenance.auto', GIT_CONFIG_VALUE_1: 'false' };
 
 function now() { return new Date().toISOString(); }
 function git(args, options = {}) { return execFileSync('git', ['-C', REPO, ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...options }); }
@@ -64,7 +73,9 @@ async function weekly() {
   const receipt = { schema_version: 1, started_at: now(), generation_success: false, alert_delivery_success: false, success: false, result: 'failure' };
   let runRoot = null;
   try {
-    run('/usr/bin/git', ['-C', REPO, 'fetch', '--no-tags', 'origin', 'migration/aws-supabase']);
+    run('/usr/bin/flock', ['-w', CHECKER_LOCK_WAIT_S, CHECKER_LOCK,
+      '/usr/bin/git', '-C', REPO, 'fetch', '--no-tags', 'origin', 'migration/aws-supabase'],
+      { env: { ...process.env, ...GIT_UPKEEP_ENV } });
     const sourceRef = git(['rev-parse', '--verify', `${REF}^{commit}`]).trim();
     if (!/^[0-9a-f]{40}$/.test(sourceRef)) throw new Error('remote branch did not peel to immutable 40-hex');
     receipt.source_ref = sourceRef;

@@ -22,6 +22,11 @@ check(!/\bpm2\b|systemctl\s+(?:restart|reload)|dt-deploy|['"](?:commit|push|chec
 check((runner.match(/DT_DB_MAP_DT_SQL/g) ?? []).length === 1, 'runner exposes one catalog-call boundary');
 check(runner.includes("NODE_PATH: '/usr/local/lib/dt-db-map/node_modules'"), 'runner uses the installed pinned TypeScript package');
 check(!runner.includes('receipt.success = true'), 'runner cannot mark success before alert delivery');
+check(/run\('\/usr\/bin\/flock', \['-w', CHECKER_LOCK_WAIT_S, CHECKER_LOCK,\s+'\/usr\/bin\/git', '-C', REPO, 'fetch'/.test(runner),
+  'runner fetches the shared checker clone only under the checker lock (B-CHECKER-REPACK-KILL P5)');
+check(runner.includes("GIT_CONFIG_KEY_0: 'gc.auto', GIT_CONFIG_VALUE_0: '0'") && runner.includes("GIT_CONFIG_KEY_1: 'maintenance.auto', GIT_CONFIG_VALUE_1: 'false'")
+  && runner.includes('{ env: { ...process.env, ...GIT_UPKEEP_ENV } }'), 'runner fetch runs with git automatic cleanup off');
+check((runner.match(/'fetch'/g) ?? []).length === 1, 'runner has exactly one fetch, the locked one');
 check(runner.includes("'--root', baselineMap, '--artifact-ref', artifactRef"), 'weekly runner verifies the materialized checked-in baseline and its R/C fence');
 check(ci.includes('node scripts/db-map/verify.mjs --repo . --root docs/database-map --artifact-ref "$artifact_ref"'), 'CI verifies the real checked-in baseline and its R/C fence');
 
