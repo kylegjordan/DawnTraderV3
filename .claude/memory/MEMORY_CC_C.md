@@ -27,10 +27,10 @@
 
 ## ★ VERIFIED MECHANICS (measured — trust these; detail in the repo)
 - **Net-EV kernel arithmetic is CORRECT** at all 3 call sites; independently reproduced to 3 decimals. NOT a units repeat.
-- **pWin is NOT pinned at the 0.60 ceiling** (live DI gives ≈0.46). ⚠️ that sample is queue-only = non-promoted = biased.
-- **Loss is monotonic in SIZE, not RR** (<2% target n=72 −$87.14 · ≥4% n=28 −$0.81; RR flat). **Kills any raise-min_rr response.**
+- **pWin is NOT pinned at the 0.60 ceiling** (live DI gives ≈0.46). 
+- **Loss is monotonic in SIZE, not RR** (<2% target n=72 −$87.14 · ≥4% n=28 −$0.81; RR flat). 
 - **The 4% `target_floor_pct` is NOT a live rule** — orphaned config residue, not a defect.
-- **RETENTION: declines ARE retained at volume in `signal_eval_archive`** — what is missing is GEOMETRY on the surviving row. ★ **I have stated this wrong in BOTH directions: query it, never recite it.**
+- **RETENTION: declines ARE retained at volume in `signal_eval_archive`** — what is missing is GEOMETRY on the surviving row. Query it, never recite it.
 - **VTS `regimeWeight` ~98% EXACT ZERO since ~07-14** ⇒ any below-floor % over all rows is a null artifact.
 
 ## ★★ RATIFIED CONTEXT (detail: POST_AUDIT_ROADMAP + P25_SCORING_STACK_PRESTUDY §7 + #501)
@@ -48,7 +48,7 @@
 
 ## ★★★ CURRENT POSITION (2026-12-23, S10 Claude) — READ FIRST
 ▶ **Row 65 · STEP: 5 of 11 DONE (CI 52009811057 4/4 @bfb0c2e6e ⊃ b8bd35c13) · NEXT STEP: 6 of 11 PARKED (after release-done). OBJ-3 after release-done. Step 11: C-1 reach.**
-▶ **Row 87a B-BALANCE-CORRECTNESS-PROOF (#614) · arch · STEP: 2 of 11 DISPATCHED (7f16b2c42; Langston 1586577156744683521) · NEXT 3 on PM word after his ruling.** §D (+D.9 C5 lines, D.10 divergence lines) after release-done. OBJ-2 already wired 84fb20b8f → P5 re-cast; §3 trigger-ratio finding folded into OBJ-3.
+▶ **Row 87a B-BALANCE-CORRECTNESS-PROOF (#614) · arch · STEP: 2 of 11 DISPATCHED (7f16b2c42) · NEXT 3 on PM word after Langston.** §D after release-done.
 ▶ **Row 3b B-VTS-BOOKING-REFUSAL-VISIBILITY (#1130) · class ARCHITECTURE (236f57e74) · STEP 4 PROCEED 1586541616901136420 (folds 549d194ee+236f57e74) · STEP: 5 DONE (CI 52032867591 4/4 @eec82332e) · NEXT 6 PARKED (release-done).** Step 11: P6 verbatim + guard. After release-done: DB reads §D.1-3, file §D.4 row (gates Step 6).
 ▶ **124b STEP: 2 of 11** reader PROCEED, conditions folded 569cfc6be. KD-273 Dec 27 release → preflight (b4c081b0). e1d4b0e6, d34a3f96 mine: no ack.
 ▶ **Row 113 B-EXIT-DECISION-RUNG-STAMP · tag tool STEP: 6 of 11 INSTALLED 12-23 (02a4a1840, CI 51257993150) · tag proof PASSED · NEXT: attempt booking holds (A5).** KD-256: ≤24h span, Kyle flips, attempt after flip. KD-252: INFRA custody + cleanup, ANALYST read-only verification after release (retained-source + reader attestation; one tagged client proves both terminals + release). GOV_EXC d4e8061b2 open. **Row 118 B-RECORDER-BOOT-SET · STEP: 5 DONE (CI 51275652373) · NEXT 6 PARKED** (kept, KD-259; release + PM slot); GOV_EXC 50cb3395c (alert e9fd5baf).
