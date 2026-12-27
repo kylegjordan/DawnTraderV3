@@ -54,9 +54,9 @@ MUTATIONS = [
     ("the probe accepts a first-party module loaded from outside the folder", replace(
         "if n in sys.modules and where(n) != want", "if n in sys.modules and False")),
     ("the probe's verdict is read by whitespace split", replace(
-        '.splitlines() if l.startswith(PROBE_MARK)]', '.split() if l.startswith(PROBE_MARK)]')),
+        '.splitlines() if l.startswith(head)]', '.split() if l.startswith(head)]')),
     ("the seed's disposition is read as the whole of stdout", replace(
-        '    disposition = marked[-1][len("SEED "):].strip() if marked else ""\n',
+        '    disposition = marked_verdict(seeded.stdout, SEED_MARK, nonce)\n',
         '    disposition = seeded.stdout.decode("utf-8", "replace").strip()\n')),
     ("a half-way swap is not named", replace(
         "        if prev and os.path.exists(prev) and not os.path.exists(dest):\n", "        if False:\n")),
@@ -67,9 +67,20 @@ MUTATIONS = [
     ("read_record's length guard is dropped", replace(
         "    if len(head) < 3 or head[:2]", "    if not head or head[:2]")),
     ("read_record's hex check is dropped", replace(
-        'and all(c in "0123456789abcdef" for c in head[2])):\n        return None, {}', "and True):\n        return None, {}")),
+        'and all(c in "0123456789abcdef" for c in head[2])):\n        return None, {}',
+        "and True):\n        return None, {}")),
     ("two frozen files with one basename are not refused", replace(
         "    if len(set(names)) != len(names):", "    if False:")),
+    ("the probe judges only the four probe modules, not every frozen one", replace(
+        '    names = ",".join(sorted(f[:-3] for _, f in FROZEN if f.endswith(".py")))\n',
+        '    names = ",".join(PROBE_MODULES)\n')),
+    ("the probe verdict does not start its own line", replace(
+        r"""print('\\n" + PROBE_MARK""", r"""print('" + PROBE_MARK""")),
+    ("the seed disposition does not start its own line", replace(
+        r"""m = '\\n" + SEED_MARK""", r"""m = '" + SEED_MARK""")),
+    ("two nonce lines: the last is taken instead of refusing", replace(
+        "return lines[0][len(head):].strip() if len(lines) == 1 else None",
+        "return lines[-1][len(head):].strip() if lines else None")),
     ("a git that cannot start escapes as a traceback", replace(
         '    except OSError as e:\n        raise InstallRefused("git could not be run',
         '    except ZeroDivisionError as e:\n        raise InstallRefused("git could not be run')),

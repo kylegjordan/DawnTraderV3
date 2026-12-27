@@ -27,6 +27,7 @@ that joins the run path without joining this list fails the fence before it can 
 import ast
 import hashlib
 import os
+import secrets
 import shutil
 import subprocess
 import sys
@@ -127,34 +128,47 @@ def lock_name_of(source):
 
 PROBE_MODULES = ("dt_archive_trigger", "dt_archive_run", "ci_build", "ci_codex_capture")
 PROBE_MARK = "IMPORT-PROBE "
+SEED_MARK = "SEED "
 # The child imports the probe modules, then judges EVERY first-party module it loaded (any frozen .py name) against the
-# folder itself, and prints one verdict line after everything else. Round 3 (Langston 1586553619644289067): the verdict
-# is judged in the child and read back as one marked line, so a path with a space, or a module that prints at import,
-# cannot be misread as a module path; and a first-party module that resolves elsewhere (a modules' own sys.path insert
-# reaching a folder ahead of the bin) is named, not only a probe module.
+# folder itself, and prints one verdict line. Round 3 (Langston 1586553619644289067): judged in the child, read back as
+# one marked line, so a path with a space or a module printing at import cannot be misread as a module path, and a
+# first-party module that resolves elsewhere (a module's own sys.path insert reaching a folder ahead of the bin) is
+# named, not only a probe module. Round 4 (Langston 1586565529139675217): the line carries a per-run nonce from argv and
+# exactly ONE such line must appear, so neither an import-time line nor an exit-time one (atexit) can stand in for the
+# verdict; a stray marked line without the nonce is ignored, a second nonce line refuses. The leading newline ends any
+# partial line a module left on stdout, so the verdict always starts its own line.
 PROBE = ("import importlib, os, sys\n"
-         "folder, names = sys.argv[1], sys.argv[2].split(',')\n"
+         "folder, names, nonce = sys.argv[1], sys.argv[2].split(','), sys.argv[3]\n"
          "sys.path.insert(0, folder)\n"
-         "for m in sys.argv[3:]:\n    importlib.import_module(m)\n"
+         "for m in sys.argv[4:]:\n    importlib.import_module(m)\n"
          "want = os.path.normcase(os.path.abspath(folder))\n"
          "def where(n):\n    f = getattr(sys.modules[n], '__file__', None) or ''\n"
          "    return os.path.normcase(os.path.dirname(os.path.abspath(f))) if f else None\n"
          "bad = sorted('%s from %s' % (n, getattr(sys.modules[n], '__file__', None))\n"
          "             for n in names if n in sys.modules and where(n) != want)\n"
-         "print('\\n" + PROBE_MARK + "' + ('OK' if not bad else 'OUTSIDE ' + ' | '.join(bad)))\n")
+         "v = 'OK' if not bad else 'OUTSIDE ' + ' | '.join(bad)\n"
+         "print('\\n" + PROBE_MARK + "' + nonce + ' ' + v, flush=True)\n")
+
+
+def marked_verdict(stdout, mark, nonce):
+    """The text after `<mark><nonce> ` on the ONE stdout line carrying it; None when none or more than one does."""
+    head = mark + nonce + " "
+    lines = [l for l in stdout.decode("utf-8", "replace").splitlines() if l.startswith(head)]
+    return lines[0][len(head):].strip() if len(lines) == 1 else None
 
 
 def import_problem(folder, python=sys.executable):
     """None when every PROBE_MODULES module imports and every first-party module it loads comes from `folder` itself;
-    else what went wrong (Part 3a BLOCKER-1, round 3)."""
+    else what went wrong (Part 3a BLOCKER-1, rounds 3-4)."""
     names = ",".join(sorted(f[:-3] for _, f in FROZEN if f.endswith(".py")))
-    p = subprocess.run([python, "-I", "-B", "-c", PROBE, folder, names] + list(PROBE_MODULES), capture_output=True)
+    nonce = secrets.token_hex(16)
+    p = subprocess.run([python, "-I", "-B", "-c", PROBE, folder, names, nonce] + list(PROBE_MODULES),
+                       capture_output=True)
     if p.returncode != 0:
         return p.stderr.decode("utf-8", "replace").strip()[-400:]
-    marked = [l for l in p.stdout.decode("utf-8", "replace").splitlines() if l.startswith(PROBE_MARK)]
-    if not marked:
-        return "the import probe printed no verdict"
-    verdict = marked[-1][len(PROBE_MARK):].strip()
+    verdict = marked_verdict(p.stdout, PROBE_MARK, nonce)
+    if verdict is None:
+        return "the import probe did not print exactly one verdict line for this run"
     if verdict == "OK":
         return None
     return "a first-party module loaded from outside %s: %s" % (folder, verdict[len("OUTSIDE "):])
@@ -256,13 +270,15 @@ def install(sha, by, dest=DEST, root=ROOT, top=None, now=None, python=sys.execut
         raise InstallRefused("the swap failed before anything moved (%s); nothing was swapped" % what)
     finally:
         drop_lock(root)
+    nonce = secrets.token_hex(16)
     seeded = subprocess.run([python, "-I", "-B", "-c",
                              "import sys; sys.path.insert(0, sys.argv[1]); import dt_archive_trigger as t\n"
-                             "try:\n    t.seed_open(sys.argv[2]); print('\\nSEED seeded')\n"
-                             "except FileExistsError:\n    print('\\nSEED kept')\n", dest, root], capture_output=True)
-    # the same marked-line read as the import probe: a module printing at import must not hide the disposition
-    marked = [l for l in seeded.stdout.decode("utf-8", "replace").splitlines() if l.startswith("SEED ")]
-    disposition = marked[-1][len("SEED "):].strip() if marked else ""
+                             "m = '\\n" + SEED_MARK + "' + sys.argv[3] + ' '\n"
+                             "try:\n    t.seed_open(sys.argv[2]); print(m + 'seeded', flush=True)\n"
+                             "except FileExistsError:\n    print(m + 'kept', flush=True)\n", dest, root, nonce],
+                            capture_output=True)
+    # the same read as the import probe: one nonce-carrying line, so no module's own output can stand in for it
+    disposition = marked_verdict(seeded.stdout, SEED_MARK, nonce)
     if seeded.returncode != 0 or disposition not in ("seeded", "kept"):
         raise InstallRefused("installed, but the capture open set could not be seeded: %s"
                              % seeded.stderr.decode("utf-8", "replace").strip()[-400:])

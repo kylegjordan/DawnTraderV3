@@ -284,6 +284,45 @@ try:
        p is not None and "outside" in p and "ci_codex_capture from " + plant in p, p)
     shutil.rmtree(plant)
     ok("...and with the plant gone the same bin probes clean", ib.import_problem(dest) is None, ib.import_problem(dest))
+    # round 4 (Langston 1586565529139675217): the probe judges every frozen module, not only the four it imports
+    os.makedirs(plant)
+    shutil.copy(os.path.join(dest, "ci_class6.py"), os.path.join(plant, "ci_class6.py"))
+    p = ib.import_problem(dest)
+    ok("a NON-probe first-party module (ci_class6) resolving outside the bin is named too",
+       p is not None and "ci_class6 from " + plant in p, p)
+    shutil.rmtree(plant)
+    ib.blob = blob_with(b"import sys\nsys.stdout.write('a partial line, no newline')\n")
+    try:
+        why = refused(ib.install, HEAD, "cc-infra", dest + "w", root, now=1798700960)
+    finally:
+        ib.blob = real_blob
+    ok("a module leaving a PARTIAL line on stdout at import: the probe and the seed verdicts still start their own line",
+       why is None and open(os.path.join(dest + "w", "dt_archive_trigger.py"), "rb").read().startswith(b"import sys"),
+       why)
+    shutil.rmtree(dest + "w")
+    ib.blob = blob_with(b"import atexit\natexit.register(lambda: print('\\nIMPORT-PROBE OK'))\n")
+    try:
+        why = refused(ib.install, HEAD, "cc-infra", dest + "x", root, now=1798700970)
+    finally:
+        ib.blob = real_blob
+    os.makedirs(plant)
+    shutil.copy(os.path.join(dest, "ci_class6.py"), os.path.join(plant, "ci_class6.py"))
+    p = ib.import_problem(dest + "x")
+    shutil.rmtree(plant)
+    ok("an exit-time 'IMPORT-PROBE OK' without this run's nonce cannot mask a real OUTSIDE verdict",
+       why is None and p is not None and "ci_class6 from " + plant in p, (why, p))
+    shutil.rmtree(dest + "x")
+    ib.blob = blob_with(b"import atexit, sys\natexit.register(lambda: print('\\nIMPORT-PROBE ' + sys.argv[3] + ' OK'))\n")
+    try:
+        why = refused(ib.install, HEAD, "cc-infra", dest + "y", root, now=1798700980)
+    finally:
+        ib.blob = real_blob
+    ok("...and a second line carrying the nonce (a module reading argv) refuses rather than picking one",
+       why and "exactly one verdict line" in why and not os.path.exists(dest + "y"), why)
+    ok("marked_verdict: one nonce line is read, none or two are None, an un-nonced marked line is ignored",
+       ib.marked_verdict(b"x\nM n1 OK\n", "M ", "n1") == "OK" and ib.marked_verdict(b"M OK\n", "M ", "n1") is None
+       and ib.marked_verdict(b"M n1 OK\nM n1 OK\n", "M ", "n1") is None
+       and ib.marked_verdict(b"M OK\nM n1 OUTSIDE a\n", "M ", "n1") == "OUTSIDE a", None)
 
     real_run = ib.subprocess.run
 
