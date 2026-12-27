@@ -20,6 +20,13 @@ method: `.claude/skills/workflow-02-audit-and-plan/SKILL.md`, re-read before thi
 
 ---
 
+## 0a. ROW-99 CLASS (KD-207 r4 per-item rule; added 2026-12-27 at PM's ask, Discord, slot 20261227T151335Z_CC-C)
+
+**VERDICT: outcome-neutral.** The batch adds one record per process boot (`crypto_recorder_boots`) and changes no decision, opportunity set or outcome. **Streams and cells affected: none** — no paper or VTS calibration stream, in any strategy, class or regime cell, reads the new table, and its clock is preserved.
+- **The one decision-side reader of the recorder is unchanged in what it sees.** The engine imports `isInCryptoRecorderUniverse` and `isCryptoRecorderSymbolConnectionLive` from the archiver (`active-execution-engine.ts:709`); both read the recorder's shard set. P2 records that set and does not change how it is built: the same load, pins, shard size, bucketing and launch loop, in the same order, now inside one `try` that rethrows exactly as before. The ≤15 s awaited write (P3) runs **after** the launch loop, so membership is final before it starts. It delays only the refresh cron's registration, and the refresh fires at 03:00Z, not at boot.
+- **The check that would detect a changed decision or opportunity set:** at Step 4, a census of readers of `crypto_recorder_boots` and of the new module (expected: the reconstruction read only, none in the engine, SQE, RTB, sizing or exits). At Step 7, the first refresh run's `count_before` must equal the boot record's `symbol_count` for the same `boot_id` (the §6 witnesses). A mismatch means the record and the running set disagree, and the verdict is reopened.
+- No `calibration_epoch_boundaries` row: a neutral change writes none (`workflow-02-audit-and-plan`, KD-207 r4 paragraph). The observation window is already filed (§7).
+
 ## 1. WHAT THIS BATCH IS FOR (one paragraph)
 
 The crypto recorder (the passive archive's crypto spot capture) is restarted with every deploy. At each start it subscribes to a list built from that moment's Kraken fetch plus held coins. **That list is printed as a count and never stored**, so between two daily refreshes after a restart nobody can say which coins were being recorded. Measured on staging (§3.5), the refresh rows' own counts chain exactly between restarts and break at every restart. The batch stores the boot list, so the population at any instant can be reconstructed from boot record + run rows.
