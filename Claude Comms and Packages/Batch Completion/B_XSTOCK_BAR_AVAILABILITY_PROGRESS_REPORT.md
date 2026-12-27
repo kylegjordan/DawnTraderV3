@@ -99,6 +99,10 @@ Re-read at `origin/migration/aws-supabase` (base `cb572666b` for the running bui
 
 **First reading, dated:** this batch has no staging deploy before 2027-01-06T21:17Z (PM's release terms), so the earliest reading is the **Friday 2027-01-08 weekend-shutdown prewarm**, then the Sunday 2027-01-10 restart. It is not this weekend and not 2027-01-04. The real date is the first weekend boundary after this batch's Step-6 deploy, which PM slots; re-date this line when it is slotted.
 
+### Added item — P8's verification owns the certified-row stamp test (Langston 2026-12-27 19:25Z, relayed by NEW Claude, `7c1beaa76`; disposition 2, no new slot)
+
+Row 107 (`T-W20C-SCALAR-LEG`) read zero certified bars on staging on 2026-12-27, across both xStock snapshot tables as retained (60m span unread). That zero came from a population that is empty by hypothesis: nothing writes certified rows until P8 has a live caller. So it is NOT evidence that row 107's stamp check can tell certified rows from uncertified ones. **P8's Step 7 carries that test:** once P8 writes certified rows, run row 107's predicate on a population that holds both kinds (a known-positive control: at least one certified and one uncertified bar), and show it separates them. Until then, cite the row-107 zero only as "no certified rows exist yet".
+
 ## 5. Pre-registered close criterion — do not data-mine
 
 The batch closes only when both the data is in **and** a decision or action has been recorded from it.
