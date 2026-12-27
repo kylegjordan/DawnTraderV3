@@ -1,0 +1,198 @@
+# B-PLAN-WINDOW-EXPIRY — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
+
+**Batch:** B-PLAN-WINDOW-EXPIRY · sprint plan row 1d · `#1120` · owner CC-A · change-class: non_architecture
+**Scope:** `Claude Comms and Packages/Scope Files/B_PLAN_WINDOW_EXPIRY_SCOPE.md`, r3 APPROVED with four conditions (Langston `1586840566539485390`, recorded in scope §6b).
+**Audit ref:** `5cffefa0a900f25b54b662704da67697ca64b864` (origin/migration/aws-supabase at the time of writing; working tree clean of tracked changes).
+**Step:** 2 of 11. The audit comes first; every plan item in §B points back at the finding it comes from.
+
+---
+
+## PREVIOUSLY STATED vs NOW
+
+- **PREVIOUSLY STATED (Langston's condition 1): the census body at maximum sizes is 992 of 1,000, a figure carried from 2026-10-21. NOW: 992 of 1,000, measured at `5cffefa0a` (`node scripts/governance-checker/census.test.mjs` prints `P45 lengths: body 992/1000`). REASON: re-measured as the condition asks; the figure has not moved.**
+- **PREVIOUSLY STATED (scope OBJ-4): 7 observation rows, 2 with §5 lines, 5 missing, marked NOT RE-READ. NOW: 7, 2 and 5, derived by code (the census's own `parsePlan` and `mapStatus` at `5cffefa0a`, finding A-6). REASON: re-derived; same result. It is still my own instrument, so the label changes to "re-derived by code", not to "independently confirmed".**
+- **NEW NUMBER, NOT STATED BEFORE: the real census bodies are already 893 (W50), 984 (W51) and 961 (W52) characters, and a dry build at `5cffefa0a` gives 922.** This matters more than the maximum-size figure: in a real week a new clause competes for room (finding A-4).
+
+---
+
+# PART A — THE AUDIT
+
+## A-1. What the census is and how it runs (sources 1 and 3: code and the System Impact Map)
+
+- `runCensus` (`census.mjs:647`) reads the plan, the ledger, the after-live list, the roadmap and the report listing **at the graded ref**, and returns the lists. Its signature today is `{ ref, prevRef, readers, prevF, historyDepth, openScope }`. **It takes no clock.** Every census rule today is text at a ref, so none needed one.
+- Its callers, by text search at the ref (the code-search aid cannot see `scripts/`, §C): `poller.mjs:1000` (the live weekly leg, inside `buildWeeklyIntent`), `census.mjs:937` (the P44 dry run) and 27 lines in `census.test.mjs`. `buildWeeklyIntent` already holds `nowMs` (`poller.mjs:993`, used for the box file's `generatedAt`), and `runWeeklyLeg` keys the week on `isoWeek(nowMs)` (`:1015`). The dry run sets `now` from the ref's commit time (`census.mjs:935`).
+- The weekly leg builds three outputs from one result: the alert body (`censusAlert`), the metadata (`censusCounts` first, then `censusLists`), and the box file. **The box file names its fields explicitly** (`poller.mjs:1004-1005`: `a, b, c, d, e, f, g, ownerSources`), so a new list must be added there by hand; nothing copies it automatically.
+- System Impact Map, "The governance checker's Monday gate" (`SYSTEM_IMPACT_MAP.md:1325`): the census runs on the first tick at or after Monday 09:00Z, reads the plan (§4, §5, §6) at the graded ref, and is owned by CC-A, who resolves each week. Its "reads" row names §5. It does not list a window check, because there is none.
+
+## A-2. What a §5 line says today (source 1: the plan at the ref)
+
+`SPRINT_TO_LIVE_PLAN.md:622-631`, five lines. A preview run at a pinned run time of 2026-12-28T09:45Z, using the census's own `parsePlan` and `cellClosed`:
+
+| line | close cell, in short | verdict | date taken | other legs |
+|---|---|---|---|---|
+| B-FEED-MISMATCH-FIX | 300 taker closes or 2026-10-10 (paused …, Kyle 2026-09-30) | ended | 2026-10-10 | a count leg (unread), and a pause |
+| B-XSTOCK-FEE-CONTRACT | 2026-10-02T20:09:47Z, not extended (Langston 2026-09-29) | ended | 2026-10-02T20:09:47Z | — |
+| B-INSTRUMENTS-OVER-RULES | ✅ CLOSED 2026-10-01 … | ended (closed marker) | — | — |
+| B-COST-ENV-CAPTURE | 2027-01-04 (…), after the 2026-12-05 weekend read (…) | running | 2027-01-04 | — |
+| B-DB-SIZE-RELIEF | 2027-02-03 — reads 12-30 (…) … (line added 2026-12-04 — … since 2026-11-29 …) | running | 2027-02-03 | — |
+
+**3 of 5 ended.** This matches scope §0 and Langston's own count.
+
+**The attribution-date hazard (condition 3) is real at the ref, not hypothetical.** The full ISO dates in the whole cell include 2026-09-30, 2026-09-29, 2026-12-05, 2026-12-04 and 2026-11-29, and every one of them sits inside a parenthetical or after a later close date. "The latest date in the cell" gives the right answer today only because each close is later than its attributions. Removing parenthetical groups first leaves exactly one candidate per line, except COST-ENV-CAPTURE, which keeps 2027-01-04 and 2026-12-05 ("after the 2026-12-05 weekend read" is outside the parentheses). Taking the latest of the two is correct there: the window closes at its last leg.
+
+**A matching hazard in the date pattern itself:** a plain `\d{4}-\d{2}-\d{2}\b` misses 2026-10-02 in the FEE-CONTRACT cell, because the `T` that follows is a word character. The preview's first pass showed this. The harvest must accept an optional `THH:MM[:SS]Z` tail.
+
+## A-3. The disjunctive close (condition 4)
+
+B-FEED-MISMATCH-FIX's close is "300 taker closes **or** 2026-10-10", with a pause by Kyle. The census cannot read the count leg (it is a staging count, not plan text), so a date-only verdict is all it can give. Langston: an owner reading "window ended" on a line Kyle paused will not act on it. ⇒ the entry must say which date it took, that another leg exists and is unread, and that the cell mentions a pause. At the ref, an ` or ` outside parentheses marks the disjunction, and the pause word sits inside the parenthetical. So the pause test reads the whole cell, and the disjunction test reads the close expression.
+
+## A-4. The size budget (condition 1, blocking) — the finding that shapes the plan
+
+**The body.** `censusAlert` (`census.mjs:778`, ladder `:817-822`) tries, in order: examples 3 → 2 → 1 → 0, then dropping the handover clause, then dropping the (b′) clause, then throws (`:817-822`). `CENSUS_BODY_MAX` is 1,000 (`config.mjs:496`).
+- **At maximum sizes the P45 fixture lands on the LAST rung at 992 / 1,000** (measured; the body printed with every example, the handover clause and the (b′) clause gone). **There are 8 characters free and no rung left.**
+- A `(w)` clause carrying counts only, `(w) §5 windows: 999 ended, 999 undated, 999 missing [owner ? 999]`, is about 65 characters with its newline. **It does not fit at maximum sizes in any form, so Langston's fallback (counts only in the body) does not fit either.**
+- **Real weeks are close to the cap too:** W50 893, W51 984, W52 961 (the `gov-plancensus` rows in `system-alerts.jsonl`), and a dry build at `5cffefa0a` gives 922 with the handover and (b′) clauses still present and no examples. A `(w)` clause of about 65 characters takes today's 922 to about 987, which fits at the same rung. In a W51-sized week it would push the body down a rung, dropping the handover clause first.
+
+**The counts.** `censusCounts` (`census.mjs:729`) is the first key in the metadata so that Discord's 300-character display slice shows it (`scripts/system-alerts.ts:92`, `JSON.stringify(alert.metadata).slice(0, 300)`). With every count at 9,999 the counts object ends at metadata character **282 / 300** (measured). `"w":[9999,9999,9999]` adds 21 characters, reaching 303, which is past the slice. `"w":9999` adds 9, reaching 291.
+
+**What Langston's revert of `2b01ba513` teaches here (Q5, his answer):** that clause was a fixed 57 characters on a 992 body, and it would have thrown, so no census row would have been written at all. The same arithmetic now applies to a clause of about 65 characters. ⇒ **The `(w)` clause must be droppable, and the census must never throw because of it.**
+
+## A-5. OBJ-2: a closed batch status with an open window
+
+`BATCH_CATALOG.md:416` records the CLOSED-PENDING-VERIFY state (scope OBJ-2): a batch closed in §4 or §0a whose window is still open. The window decides "ended", never the batch status. `cellClosed` is applied to the **§5 close cell only**, so a closed §4 row does not make its §5 line ended. Confirmed by reading `planLines` (`census.mjs:526-531`), which takes §5's `closed` from `r.closes` alone.
+
+## A-6. OBJ-4: batches in observation with no §5 line
+
+- A preview by code at `5cffefa0a`: §4 has 335 rows, **1** in `observation` (row 125, B-ACCUMULATION-GATE). §0a has 112 rows; **6** are not row-backed and in `observation` (B-XSTOCK-BAR-AVAILABILITY, B-DB-SIZE-RELIEF, B-COST-ENV-CAPTURE, B-MEASURE-GATE, B-TOKEN-ECONOMY, B-WORKFLOW-TRIM). Two have §5 lines (DB-SIZE-RELIEF, COST-ENV-CAPTURE), so **5 are missing**.
+- **The blind spot this list carries:** **30 of the 112 §0a rows map to `unrecognised`.** A batch in observation whose status uses a word `STATUS_PREFIXES` does not know is invisible to OBJ-4. Stated as a residual (§D), not fixed here: the prefix list is `B-STATUS-BOARD`'s, and widening it changes the board.
+- The preview's id pattern was a rough regex. The real list uses `canonIdsIn` (alias-aware, `census.mjs:84`) on both sides, so an aliased name on one side still matches.
+
+## A-7. Who reads what this batch writes (§9.5(a) census over the new state)
+
+The new state is a list `w` in four places: the alert body, `metadata.counts`, `metadata.lists`, and the box file.
+- **Writers:** `buildWeeklyIntent` alone (`poller.mjs:993-1007`), plus the dry run, which prints and writes nothing.
+- **Readers:** CC-A (the owner) and Langston (triage), by reading the alert. A text search at the ref for `CENSUS_BOX_DIR`, `governance-checker/census`, `gov-plancensus`, `lists.f` and `counts.f` outside `census.mjs` and its test finds only `poller.mjs`'s own tests and one manifest line (`mutation-anchor-manifest.json:1107`, a reject entry for `census.test.mjs` that names fixture text, not a source anchor). **No other code reads the census lists or the box file.** `NOT RE-READ`: an absence claim from my own search, with its pattern and population stated here; Langston is the second pass.
+- **Deleters / mutators:** none. Each week writes a new box file and a new alert.
+- **Schedulers:** one entry point, `maybeRunWeekly` → `runWeeklyLeg` in the poller tick; plus the dry run by hand. No second scheduler.
+- **Downstream readers of the read-only helpers:** `cellClosed`, `mapStatus` and `presprintRows` are also read by `scripts/pm/slot-check.mjs`. This batch does not change them, so slot-check is unaffected.
+
+## A-8. The System Manual (source 4)
+
+`SYSTEM_MANUAL.md` has no section on the governance checker (`git grep -i "governance checker"` at the ref: 0 lines; positive control: `census` returns 18 lines there, all trading-side uses of the word). The checker is crew tooling, not trading architecture, so this silence is the System Manual's scope working as written (CLAUDE.md §9 rule 4), not a gap. **System Manual: N/A for this batch**, judged.
+
+## A-9. The ledger, the reports and the pre-governance corpus (sources 5 and 6)
+
+- `RUNNING_ISSUES`, searched by symbol (scope §5): 8 lines; none on windows. `#1120` is this batch's own issue.
+- `BATCH_CATALOG` and completion reports, searched by file and symbol (scope §5): none of the six reports checks §5 against its windows. The one related ruling is `2b01ba513`, reverted by `767c25f3b`. Langston's answer to Q5 settles it: the revert was his, for the body-length budget (A-4).
+- `bridge/canonical/`: 14 entries; `git grep -l -i "governance.checker\|observation window"` returns none (positive control: `RTB\|regime` returns 12 files). **No coverage, as expected:** the checker postdates that corpus.
+
+## A-10. Observation window for this batch's own verification (skill item 5)
+
+OBJ-6 reads the first live census after the change lands. That runs in the governance checker on staging (`/opt/governance-checker/DawnTraderV3`), which pulls the review branch itself; `dt-deploy` restarts the app, not the checker. **An app deploy cannot disturb this window**, so no `DEPLOY_WINDOWS.jsonl` row is filed. (The no-app-deploy hold to 2027-01-06T21:17Z is unaffected: this batch ships no app code.)
+
+---
+
+# PART B — THE IMPLEMENTATION PLAN
+
+Every item names the finding it comes from.
+
+- **P-1 — the clock is injected (A-1; condition 2).** `runCensus` gains a required `nowMs`; a non-finite value refuses the census, as a missing ref does today. The poller passes its `nowMs` (`poller.mjs:1000`). The dry run passes the ref's commit time, as it already uses for the week, with an optional `--now <iso>` override. No rule calls `Date.now()`. Every test fixture pins `nowMs`; the existing 27 test call sites are updated.
+- **P-2 — the close date comes from the close expression (A-2; condition 3).** A new pure helper, `closeDate(cell)`:
+  - strip every balanced parenthetical group;
+  - collect the full ISO dates in what remains, with an optional `THH:MM[:SS]Z` tail;
+  - return the latest one, or none.
+  - A date with no time ends at **23:59:59Z that day**, so a window that closes "2027-01-04" is still running on the morning of the 4th.
+  - Fixtures: each of the five real cells; a cell whose parenthetical attribution date is LATER than its close (it must still list as ended); a cell with a datetime close; a cell with no date.
+- **P-3 — list `w` (OBJ-1 to OBJ-4; A-2, A-5, A-6).** `listW(plan, nowMs)` returns three lists:
+  - **ended:** a §5 line whose close cell reads closed (`cellClosed`), or whose `closeDate` is before `nowMs`. The window decides; the §4/§0a status is never read for this (OBJ-2, A-5).
+  - **undated:** a §5 line that is not closed and has no date.
+  - **missing:** a §4 row, or a §0a row that is not row-backed, whose status maps to `observation` and whose canonical ids are on no §5 line, matched with `canonIdsIn` on both sides.
+  - Each entry carries `id`, `owner`, `where`, and for ended lines `took` (the date, or `closed`).
+- **P-4 — say what a date-only verdict cannot see (A-3; condition 4).** An ended entry also carries `otherLeg: true` when its close expression contains a standalone `or`, and `paused: true` when the cell contains `paused`. The body example and the box file both render them, for example `B-FEED-MISMATCH-FIX (took 2026-10-10; other leg unread; paused)`.
+- **P-5 — the size budget (A-4; condition 1).** The recommended design, with its alternatives in §E:
+  - **counts:** one key, `w` = ended + undated + missing (+9 characters → 291 / 300 at nines). The three-way split lives in `lists.w` and the box file.
+  - **body:** a `(w)` line placed after `(f)`, with counts and owner `?` count and examples on the same rule as (a) to (f). **The ladder gains one rung, last before the throw: drop the `(w)` line.** The order becomes examples 3→2→1→0, then handover, then (b′), then (w), then throw. The `(w)` count stays in `metadata.counts.w` and the box file in every case. Today's real body (922) shows the line; only a W51-sized week or larger would lose it, and only after the handover and (b′) clauses.
+  - **P45:** the fixture carries `w` at 999 per list. New assertions: at maximum sizes the body is ≤ 1,000, at the new last rung, and contains no `(w)`; the counts object, `w` included, is recovered whole from the first 300 characters; and a mid-size fixture (today's real proportions) shows the `(w)` line. The P45 lengths print line reports the new figures.
+  - The end-of-file fence already requires every live counts and lists key in P45, so `w` cannot be shipped without P45 measuring it.
+- **P-6 — the box file and the dry run (A-1).** `buildWeeklyIntent` writes `w` into the box file (`poller.mjs:1004-1005`), and the dry run prints it with each entry's `took` and flags.
+- **P-7 — the first live census carries `w` (OBJ-6, A-10).** At the first census after the change reaches the checker's checkout, read its body, `counts.w` and `lists.w`, and compare them with the dry run at the same ref and run time. The W53 census (2026-12-28) almost certainly runs before this ships. The target is the first census after the merge.
+- **P-8 — governance (OBJ-7).**
+  - System Impact Map: the Monday-gate table gains `w` in its keys and reads rows, and the "Sprint-to-Live Plan as a checker-graded artefact" row records that §5 is now read for windows.
+  - `#1120` closes on a cited closure.
+  - My own lines: B-INSTRUMENTS-OVER-RULES is removed from §5 when the first live list names it (scope F-3), and B-MEASURE-GATE gets the §5 line it lacks (scope F-1).
+  - Other owners' finished lines are routed to them, never edited by me.
+- **P-9 — what is not touched.** The §5 header, `PLAN_LINE`, `gov-planline`, list (f), `cellClosed`, `mapStatus`, `STATUS_PREFIXES` and `presprintRows` all stay as they are.
+  - `scripts/pm/slot-check.mjs` reads three of those and is unaffected (A-7).
+  - Step 3 re-runs `mutation-anchor-check.mjs`. `census.test.mjs` is a reject entry in its manifest, but the entry cites a line number (`:141`) that will move.
+
+---
+
+# PART C — AUDIT AIDS RUN
+
+**Ref for code search:** `git rev-parse HEAD` = `5cffefa0a900f25b54b662704da67697ca64b864`, on a tree with no tracked changes.
+
+**Code search** — `node scripts/crew-tooling/code-refs.mjs <symbol> --file <declaring file>` for each of `runCensus`, `censusCounts`, `censusAlert`, `planLines`, `cellClosed` (file `scripts/governance-checker/census.mjs`), and `presprintRows`, `mapStatus` (file `scripts/governance-checker/checker.mjs`).
+- **Each run printed:** `"program_files": 1545`, `"unresolved_surfaces": 5`, `"error": "no top-level declaration of \"<symbol>\" found in <file>"`.
+- **Every symbol is outside the TypeScript programs (`scripts/`), so the tool returned no hits.** Replaced by hand with `git grep -c -w <symbol> origin/migration/aws-supabase -- scripts/`. Result, in matching lines per file:
+  - `runCensus`: census.mjs 6, census.test.mjs 27, poller.mjs 2.
+  - `censusCounts`: 2 / 4 / 2.
+  - `censusAlert`: 2 / 4 / 2.
+  - `censusLists`: 1 / 7 / 2.
+  - `planLines`: 4 / 9.
+  - `listF`: 2 / 8.
+  - `cellClosed`: 5 / 6, plus `scripts/pm/slot-check.mjs` 3.
+  - `presprintRows`: census 3, census.test 5, checker 1, config 1, plan-table.test 4, slot-check 2.
+  - `mapStatus`: census 2, census.test 2, checker 1, config 1, plan-table.test 4, slot-check 4.
+  - Every file was followed into A-1 or A-7. slot-check.mjs reads unchanged helpers only, so it is not relevant to the change.
+
+**Census** — `node scripts/crew-tooling/census.mjs --symbol runCensus --file scripts/governance-checker/census.mjs` printed `ERROR: code-refs: no top-level declaration of "runCensus" found in scripts/governance-checker/census.mjs` (same blind spot). `node scripts/crew-tooling/census.mjs --path scripts/governance-checker/census.mjs` printed the header `CENSUS census at 5cffefa0a (working tree)`, reach `0 reached, 1 not` ("NOT REACHED from any start file by a resolvable import - a test, a script run by hand, …"), and entry points touching the target `(0)`. That is correct: the checker is started by its own systemd unit on staging (`governance-checker.service` / `.timer` in the folder), which the census reads only for entry-point lines, and from `server/index.ts` it is unreachable by design. Its "cannot see" lines, quoted:
+  - "type-aware uses: --path and --table run no language-server search, so readers of the target are seen only as import edges (leg 2) or raw text (--table)"
+  - "string-keyed access (obj[name], route strings, config keys, JSON)"
+  - "shell, Python and systemd files are read for entry-point lines only, never as importers"
+  - "import() with a computed path, and require() of a computed path (no edge in the reach graph)"
+  - "routes reached by HTTP string (an API path is reach by request, not by import)"
+  - "systemd units and cron on a host but not in this repo; PM2 runs dist/ build output, mapped back to server/index.ts by assumption"
+  - "entry points not using .start / setInterval / cron.schedule / cron.createTask / cronRegistry.register (setTimeout chains, event listeners, queue consumers)"
+  - **The single entry point (the poller tick → `maybeRunWeekly`) was established by reading `poller.mjs` instead (A-7).**
+
+**History** — `node scripts/crew-tooling/history.mjs scripts/governance-checker/<file> --ref origin/migration/aws-supabase` for each file:
+- `census.mjs`: 22 commits, 7 batches, 1 unattributed.
+  - The unattributed one is `767c25f3b`, the revert. Its reason came from Langston's answer to Q5 (A-9).
+- `checker.mjs`: 20 commits, 9 batches, 0 unattributed.
+- `poller.mjs`: 38 commits, 12 batches, 3 unattributed.
+- `config.mjs`: 29 commits, 10 batches, 1 unattributed (`10c87997f`, #508, sub-batch deadline; not relevant here).
+- `census.test.mjs`: 25 commits, 7 batches, 1 unattributed (the same revert).
+- **Followed:** the `B-PLAN-CURRENCY-CHECK`, `B-STATUS-BOARD`, `B-AFTERLIVE-TOTAL-RULE` and `B-CENSUS-OWNERLESS-REMAINDER` documents for the body cap and the P45 fence (A-4).
+- **Not followed:** `B-LEDGER-TAIL-DISPOSITION`, `B-CENSUS-OWNERLESS-TRIAGE`, `B-TASK-LIST-SLOT`, the `B-GOV*` batches and `B-BATCH-ID-ALIAS-GRAMMAR`. They touch other lists or other legs; the alias lookups this batch relies on come from the last of them, and are used unchanged.
+
+**The eight blind-spot lines:**
+1. **Two value lists agreeing (a type against an enum, or a literal list):** `STATUS_PREFIXES`' `observation` words against what OBJ-4 treats as observation. Compared by hand. OBJ-4 calls `mapStatus` itself, so there is one list, not two. The 30 `unrecognised` §0a rows are the residual (A-6).
+2. **Literal copies of a list:** the box file's explicit field list (`poller.mjs:1004-1005`) against `censusLists`' keys. Compared by hand: the box file names its fields, so `w` is added there by hand (P-6). The P45 fence covers `counts` and `lists`, not the box file. That coverage gap is real, and P-6 names it.
+3. **Properties and fields:** `metadata.counts.w` and `metadata.lists.w` are object keys the symbol modes cannot see. Their readers were traced by text search (A-7).
+4. **Sibling producers of one label or panel:** the `(w)` line has one producer, `censusAlert`. The mistake pass has its own `counts.w` (the tripwire count, `census.mjs:856`), in a different alert's metadata. It is the same short key in a different object. Kept, and noted so nobody conflates the two.
+5. **What a site means (counted before or after a filter; empty versus failed):** `undated` means not closed and no date in the close expression. It is not a failed read: a §5 read that fails refuses the whole census (`parsePlan` throws on an empty plan). A §5 section with zero lines is legitimate and gives empty lists.
+6. **Error paths:** a non-finite `nowMs` refuses the census (P-1). The `(w)` line can never cause the throw, because it has its own rung before it (P-5).
+7. **A library's own behaviour:** `Date.parse` on `YYYY-MM-DD` reads as UTC midnight. P-2 states end of day explicitly rather than relying on the parse.
+8. **Files outside the TypeScript programs (`scripts/`):** every file this batch touches is in `scripts/governance-checker/`, so every code-search and census symbol run above was blind. All hits come from the hand `git grep` searches listed above.
+
+---
+
+# PART D — RESIDUALS (what this batch will not establish)
+
+- A batch in observation whose status word maps to `unrecognised` (30 §0a rows at the ref) is invisible to the `missing` list.
+- A close cell with an attribution date written OUTSIDE parentheses and later than the close (for example "2026-10-02, Kyle 2026-12-20") still reads as running. P-2's fixture covers the parenthetical form, which is the only form at the ref.
+- The count leg of a disjunctive close is never read. The entry says so (P-4).
+- In a week whose body is near the cap, the `(w)` line can drop from the body. Its count is never lost (P-5).
+
+# PART E — THE DESIGN QUESTION FOR LANGSTON
+
+Condition 1's fallback (counts only in the body) does not fit at maximum sizes either (A-4). Three ways to handle that:
+- **(A) Recommended: a last-rung drop for `(w)`,** the same treatment #1180 gave (b′). The count always survives in `counts.w` and the box file. The body shows the line whenever there is room, which today there is.
+- **(B) Shorten existing fixed text** (the "Full lists: metadata.lists of this row …" line is about 150 characters) to make permanent room. That rewrites text other lists' tests match, for a gain that only matters at maximum sizes.
+- **(C) Raise `CENSUS_BODY_MAX`.** That needs the Discord render at the second re-surface re-measured against 1,900, and it moves a cap three batches have built around.
+
+**Counts:** a single `w` total (291/300), rather than a three-element array (303/300, past the slice). **Ask: rule on (A) and the single total, or name another.**
+
+---
+
+*Fresh reader: not spawned for this document. The load-bearing numbers (992, 282, 922, 893/984/961, 3 of 5, 7/2/5) are each a printed instrument output, with the command stated above. The one absence claim (A-7) is labelled `NOT RE-READ`.*
