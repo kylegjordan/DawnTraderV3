@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdi
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { canonicalizeExceptions, computeBatchStates, decideAlerts, applyCutoff, anchorClosedBatches, decideOrphanSweep, decideStaleOpenAlertDrops, makeVerifyLedgerRow, parseExceptions, parseExceptionsLegacy, decideMalformedAlerts, DRIFT_LOADED_FILES, driftAlertAction, checkerCodeDrift, driftAlertBody, writeStateAtomic, resolveGradedRef, checkerResolveEvidence, decidePlanLineAlerts, decidePlanReadAlerts, decidePlanLineTick, runPlanLineRule, makeVerifyPlanLine, planMalformedSignature, PLANLINE_UNREADABLE_KEY, PLANLINE_LISTING_EMPTY_KEY, PLANLINE_MALFORMED_KEY, maybeRunWeekly, buildAddCommand, weekGateMs, weeklySeverity, sinkIntent, RESOLVE_ONLY_NOTE, applyFetchFailAlert, FETCH_KEY } from './poller.mjs';
+import { canonicalizeExceptions, computeBatchStates, decideAlerts, applyCutoff, anchorClosedBatches, decideOrphanSweep, decideStaleOpenAlertDrops, makeVerifyLedgerRow, parseExceptions, parseExceptionsLegacy, decideMalformedAlerts, DRIFT_LOADED_FILES, driftAlertAction, checkerCodeDrift, driftAlertBody, writeStateAtomic, resolveGradedRef, checkerResolveEvidence, decidePlanLineAlerts, decidePlanReadAlerts, decidePlanLineTick, runPlanLineRule, makeVerifyPlanLine, planMalformedSignature, PLANLINE_UNREADABLE_KEY, PLANLINE_LISTING_EMPTY_KEY, PLANLINE_MALFORMED_KEY, maybeRunWeekly, buildAddCommand, weekGateMs, weeklySeverity, sinkIntent, RESOLVE_ONLY_NOTE, applyFetchFailAlert, FETCH_KEY, makeAlertSink } from './poller.mjs';
 import { decideHeartbeat, CENSUS_SILENT_KEY } from './heartbeat-check.mjs';
 import { CENSUS_FAILED_KEY, MISTAKEPASS_FAILED_KEY } from './census.mjs';
 import { BATCH_ID_PATTERNS, parseAliasFile, resolveBatchId, batchNames, batchIdToFileRegex, extractBatchId, extractLeadingBatchId, parentBatchId, resolveEvidenceOrSentinel, LEDGER_ROWS, DOCS, VALID_CLASSES, UMBRELLA_NOT_IMPLEMENTED, EXCEPTIONS_MALFORMED_PREFIX, EXCEPTIONS_MALFORMED_TYPE_CAP, EXCEPTION_CONFIRMERS, isoWeek, resolveGovRefEnv, DEFAULT_GOV_REF, GOV_REF, PLAN_LINE } from './config.mjs';
@@ -1676,6 +1676,24 @@ if (process.platform !== 'win32') {
   const s2 = store({ on: false }); const st2 = { openAlerts: {}, fetchFailSev: undefined };
   s2.add = () => null;
   ok('P4(2) an add that returns no id records nothing', applyFetchFailAlert(st2, 'info', payload, s2, NOW) === 'none' && !st2.openAlerts[FETCH_KEY]);
+  ok('P4(2) a refused escalation is counted on the state', st.fetchFailEscalationRefused === 1,
+    st.fetchFailEscalationRefused);
+
+  // Step 4 C-1: drive the REAL sink with an injected runner and read the command it sends, so the wiring of
+  // sinkIntent into add() is fenced, not only the pure helpers.
+  const sent = [];
+  const STORE_ID = 'aaaaaaaa-1111-2222-3333-444444444444';
+  const real = makeAlertSink((cmd) => { sent.push(cmd); return `{"id": "${STORE_ID}"}`; }, false);
+  const rid = real.add({ dedupeKey: 'gov-test-key', severity: 'warning', title: 'T', body: 'Body.' }, NOW);
+  ok('C-1 the real sink returns the store id', rid === STORE_ID, rid);
+  ok('C-1 the real add sends --dedupe-key = its dedupe key',
+    sent.length === 1 && sent[0].includes(" --dedupe-key 'gov-test-key'"), sent[0]);
+  ok('C-1 … and a body ending in the resolve-only note',
+    sent[0].includes(`--body 'Body. ${RESOLVE_ONLY_NOTE}'`), sent[0]);
+  real.add({ dedupeKey: 'gov-w', storeDedupeKey: 'week:2026-52', severity: 'info', title: 'T',
+    body: 'Do not acknowledge.' }, NOW);
+  ok('C-1 an explicit storeDedupeKey is sent as given, a body that already says it is not doubled',
+    sent[1].includes(" --dedupe-key 'week:2026-52'") && sent[1].includes("--body 'Do not acknowledge.'"), sent[1]);
 }
 {
   // B-BATCH-ID-ALIAS-GRAMMAR (Langston Step-4 Part A C-1): a ledger row keyed by an ALIAS reaches the canonical batch,

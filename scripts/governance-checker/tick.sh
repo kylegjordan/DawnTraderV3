@@ -16,7 +16,8 @@
 #
 # THE LOCK. Held for the whole tick: taken here, then inherited by the poller through exec, so it is released only
 # when the poller exits. The gc never waits for it (flock -n); a tick waits at most GOV_LOCK_WAIT_S seconds (90,
-# inside the unit's TimeoutStartSec=120, leaving 30 s against the worst run seen, 22.0 s: pre-audit A1, P3). A tick
+# inside TimeoutStartSec=300, set by this batch's drop-in: the poller alone has run 29 s, max of 1,083 spans, so the
+# base unit's 120 s left too little; Step 4 C-2). A tick
 # that cannot get it exits 0 having graded nothing; the checker grades a ref, not an event, so the next tick grades
 # everything this one would have, and two skips in a row page through the heartbeat (60 min of silence).
 #

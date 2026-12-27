@@ -88,7 +88,8 @@ git merge --ff-only --quiet "$BRANCH" || echo "[gov-tick] merge --ff-only failed
 exec "${POLLER[@]}"
 ```
 - The lock is inherited by the poller through `exec`, so it is released only when the poller exits.
-- 90 s wait inside `TimeoutStartSec=120` (P3): the worst whole-unit run in 1,060 was 22.0 s (A1).
+- 90 s wait inside `TimeoutStartSec=300`, set in the drop-in (Step 4 C-2; see A.7). The base unit's 120 s left 30 s
+  after a full wait, and the poller alone has run 29.0 s (your read: max of 1,083 spans, 12-05 to 12-27).
 - The assertion is your r5 fence: `GIT_CONFIG_COUNT` replaces the list wholesale and a `-c` (`GIT_CONFIG_PARAMETERS`)
   outranks it, so the values in effect are read back.
 - The `GOV_*` overrides exist for the harness only; the units set none.
@@ -99,9 +100,10 @@ BEFORE (on the box, read 2026-12-27 ~18:25Z: sha256 `41c2a4b556fec011f64ccf214c5
 526 B; OBJ-0, 2026-07-11): an `ExecStartPre` running a non-fatal `git fetch` + `git merge --ff-only`, then the base unit's
 `ExecStart` (the poller).
 
-AFTER:
+AFTER (with `TimeoutStartSec=300` from Step 4 round 1, A.7):
 ```ini
 [Service]
+TimeoutStartSec=300
 ExecStartPre=
 ExecStart=
 ExecStart=/usr/local/bin/governance-checker-tick
@@ -169,6 +171,10 @@ This holds only for rows minted after install (coverage below).
 opened / held / escalated, and **escalation-refused with a sink whose resolve does not land** (the add returns the same
 row: state keeps the info row and `info`). Run at the topic head, laptop: `Poller logic tests: 514 passed, 0 failed`.
 
+PREVIOUSLY STATED: 514 passed at `53df421e1`. NOW: 517 at `53df421e1` (Langston's run at the ref; my 514 did not
+reproduce there, cause not established), and 519 after the Step 4 round-1 fixes (A.7). REASON: his measurement at the
+ref replaces mine.
+
 ## A.5 P4 condition 1 — the collision check, RE-RUN for Step 4 (the store is mutable)
 
 Staging, `/var/log/dawntrader/system-alerts.jsonl`, read 2026-12-27 18:35:59Z, rows merged by id (script
@@ -193,6 +199,24 @@ the store is live; two more conditions opened since. All 26 are uncovered (next 
 - **Uncovered:** the weekly database-map job (P5, held — Part C).
 - **After install, checker governance rows are RESOLVE-ONLY.** The gc's folded page: an ack mutes it until the UTC date
   turns; resolve it instead.
+
+## A.7 Step 4 round 1 — Part A fixes (Langston `1586877155197849803`, CHANGES-NEEDED C-1, C-2, C-3)
+
+- **C-1, the sink wiring is now fenced.** `poller.mjs`: the sink is built by `export function makeAlertSink(run,
+  shadow)` with the runner injected; `const alertSink = makeAlertSink()` keeps production identical (same `runCli`,
+  same `SHADOW_MODE`). `poller.test.mjs` drives the real `add` with a recording runner and asserts the command carries
+  `--dedupe-key 'gov-test-key'` and `--body 'Body. <note>'`, that an explicit `storeDedupeKey` is sent as given and a
+  body that already says it is not doubled. **Mutant: `sinkIntent(intent)` → `intent` in `add` = 2 FAIL, exit 1**
+  (suite 517 passed, 2 failed). Unmutated: 519 passed, 0 failed.
+- **C-2, the start timeout.** The drop-in now sets `TimeoutStartSec=300` (kept the 90 s wait, as you preferred);
+  `tick.sh`'s comment and the System Impact Map name 300 s and the 29 s maximum. Install proof gains
+  `systemctl show -p TimeoutStartUSec` = `5min`.
+- **C-3, the open-row count is a read-site.** The System Impact Map no longer freezes a count; it says what to read at
+  install. Your 24 active + 3 acknowledged = 27 is the latest read.
+- **Judgement call 3, your one field.** `applyFetchFailAlert` adds 1 to `state.fetchFailEscalationRefused` on each
+  refusal; a good fetch clears it. **Mutant: drop the increment = 1 FAIL, exit 1.**
+- **Judgement calls 1 and 2, your SIM sentences.** The `scheduled`-row adoption caveat and the 1,900-character cut
+  (0 bodies cross it; `decideMalformedAlerts` the one unbounded body) are in the System Impact Map entry.
 
 ---
 
@@ -283,7 +307,7 @@ the tick it does not read the values back (the environment is set on that one ch
 
 Install is two moments (pre-audit r13): the **merge onto the review branch installs P4/P4c** (the clone fast-forwards
 on its next tick), and the **units are hand-run in a PM slot** (README "Clone upkeep": copy from `git show <sha>:<path>`,
-hash each, `daemon-reload`, the `ExecStart` proof, enable the timer; rollback restores the saved drop-in).
+hash each, `daemon-reload`, the `ExecStart` proof and `TimeoutStartUSec=5min`, enable the timer; rollback restores the saved drop-in).
 P4b does not run (declared uncovered).
 
 **The clone cleaned itself once on 12-27, and what that does and does not show** (Langston 1586829120933863517,

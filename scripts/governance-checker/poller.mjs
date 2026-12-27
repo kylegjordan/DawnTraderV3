@@ -643,22 +643,25 @@ export function sinkIntent(intent) {
   return { ...intent, storeDedupeKey, body };
 }
 export const FETCH_KEY = 'gov-fetch-failed';
-const alertSink = {
+// Step 4 C-1 (Langston 1586877155197849803): the sink is built by an exported factory with the runner injected, so a
+// test drives the REAL add and reads the command it sends. Before this every test drove sinkIntent and
+// buildAddCommand directly, and deleting the sinkIntent call inside add() left the whole suite green.
+export function makeAlertSink(run = runCli, shadow = SHADOW_MODE) { return {
   add(intent, nowMs) {
     const { dedupeKey, severity, title, body, category, metadata, storeDedupeKey } = sinkIntent(intent);
     // OBJ-2: shadow → log-only, no queue write. Return null so the tick does NOT record it in
     // state.openAlerts (there is no real alert id), and resolve() stays a no-op in shadow.
-    if (SHADOW_MODE) { appendShadowLog({ phase: 'add', dedupeKey, severity, title, body, ...(category ? { category } : {}) }); return null; }
+    if (shadow) { appendShadowLog({ phase: 'add', dedupeKey, severity, title, body, ...(category ? { category } : {}) }); return null; }
     const cmd = buildAddCommand({ nowMs, category, severity, title, body, dedupeKey, metadata, storeDedupeKey });
-    const out = runCli(cmd);
+    const out = run(cmd);
     const m = out.match(/"id":\s*"([0-9a-f-]+)"/);
     return m ? m[1] : null;
   },
   resolve(alertId) {
     // OBJ-2: nothing is queued in shadow, so resolve is a no-op (log-only for symmetry).
-    if (SHADOW_MODE) { appendShadowLog({ phase: 'resolve', alertId }); return; }
+    if (shadow) { appendShadowLog({ phase: 'resolve', alertId }); return; }
     const cmd = `cd ${STAGING_REPO} && npm run -s system-alerts -- resolve ${alertId} --by governance-checker --evidence ${checkerResolveEvidence()}`;
-    try { runCli(cmd); }
+    try { run(cmd); }
     catch (e) {
       // An already-terminal / not-found resolve is benign; anything else is a REAL failure —
       // a silently-swallowed resolve = an alert we think we cleared but didn't (Langston Step-4 c).
@@ -676,11 +679,11 @@ const alertSink = {
   // (a dedup cache) against the store (the SSOT). Returns null on ANY read problem so the caller FAILS
   // OPEN (skips the prune) — a store-read hiccup must never blind-prune a genuinely-open alert.
   liveAlertIds() {
-    if (SHADOW_MODE) return null;                 // shadow writes nothing → nothing to reconcile
+    if (shadow) return null;                 // shadow writes nothing → nothing to reconcile
     try {
       const ids = new Set();
       for (const st of ['active', 'acknowledged', 'scheduled']) {  // all non-resolved states
-        const out = runCli(`cd ${STAGING_REPO} && npm run -s system-alerts -- list --state ${st}`);
+        const out = run(`cd ${STAGING_REPO} && npm run -s system-alerts -- list --state ${st}`);
         // FORMAT DEPENDENCY (Langston Step-4 watch-item): parses `id=<uuid>` from the system-alerts
         // `list` line format. The throw-based fail-open above covers a FAILED read; it does NOT cover a
         // successful exit-0 read whose OUTPUT FORMAT later drifts (that would yield an empty set → mass-
@@ -690,7 +693,8 @@ const alertSink = {
       return ids;
     } catch { return null; }                      // FAIL-OPEN
   },
-};
+}; }
+const alertSink = makeAlertSink();
 function shq(s) { return `'${String(s).replace(/'/g, `'\\''`)}'`; }
 
 // Read the exceptions ledger from the GRADED REF, never the working tree. This is the #449
@@ -1098,6 +1102,9 @@ export function applyFetchFailAlert(state, want, payload, sink, nowMs) {
   const id = sink.add(payload('warning'), nowMs);
   if (id && id !== oldId) { state.openAlerts[FETCH_KEY] = id; state.fetchFailSev = 'warning'; return 'escalated'; }
   state.openAlerts[FETCH_KEY] = oldId; state.fetchFailSev = 'info';
+  // Step 4 judgement call 3: counted on the state as well as logged, so a refusal that persists is a readable fact in
+  // state.json (which the heartbeat already reads), not only a journal line. Cleared when a fetch succeeds.
+  state.fetchFailEscalationRefused = (state.fetchFailEscalationRefused ?? 0) + 1;
   console.warn(`[gov-checker] fetch-fail escalation NOT applied: the resolve of ${oldId} did not land ` +
     `(${id ? 'the add returned the same row' : 'the add returned no id'}); retrying on the next failed tick`);
   return 'escalation-refused';
@@ -1131,7 +1138,7 @@ export function tick(nowMs = Date.now()) {
     state.lastTick = nowMs; saveState(state);
     return { opened: 0, resolved: 0, untaggedCode: 0, fetchOk: false };
   }
-  state.fetchFailStreak = 0; state.fetchFailSev = undefined;
+  state.fetchFailStreak = 0; state.fetchFailSev = undefined; state.fetchFailEscalationRefused = 0;
   // Layer-B evidence seam (#447): the exact ref sha this tick grades at, so every resolve the checker
   // issues carries a re-derivable reference (`git show <sha>:<doc>`) that Layer-A can shape-validate.
   // P58 (5) / N8: it is now set by gitFetchAndLog → resolveGradedRef — the RESOLVER'S sha, the one every
