@@ -91,6 +91,12 @@ What changes in the gate for R2'': the crypto control reads only the row count i
 
 **Bound by that PROCEED, written before the data:** (1) the savepoint path has never run, so `positiveControlStop: null` at the R2'' grade shows the control was measured and does **not** show the savepoint works; no record may cite R2'' as proving it. (2) The R2'' grade carries `runTiming.legTimings['crypto control'] <= 30000` as a first-class condition beside `verdict.state` and the unmeasured legs and checks.
 
+### Added item — the weekend prewarm line carries the 15m/60m split (Langston 2026-12-27 18:34Z, relayed by NEW Claude; disposition 2, no new slot)
+
+Re-read at `origin/migration/aws-supabase` (base `cb572666b` for the running build): `runPrewarm` (`scripts/b-new-34b-prewarm-snapshot.ts:297`) builds `upsertsByInterval` (`:337-364`) and returns it (`:387`), but logs nothing per interval; the per-interval line at `:524-527` belongs to `runAvailabilityPrewarm` (`:401`), which the weekend hook does not call. The hook's wrapper `runPrewarmWithCircuitBreaker` (`server/services/session-lifecycle-controller.ts:144-168`, callers `:382` SHUTDOWN and `:436` RESTART) logs only `upserts=<total>` and returns `{status, symbolErrors, totalUpserts, skippedCertified}`, so the split never reaches the `[B-NEW-36][PREWARM_*]` line or the audit meta. Row 107 (T-W20C-SCALAR-LEG, H-P240) needed the 15m count and had to infer depth another way.
+
+**The item:** pass `upsertsByInterval` through the wrapper's return and onto the `[PREWARM_*]` OK line (`15m=<n> 60m=<n>`), with a test that pins both. It ships with this batch's next code increment (Step 9), and its first reading is the next weekend boundary after this batch's deploy. It changes logging only: no trading decision reads this line.
+
 ## 5. Pre-registered close criterion — do not data-mine
 
 The batch closes only when both the data is in **and** a decision or action has been recorded from it.
