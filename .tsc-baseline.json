@@ -4,7 +4,7 @@
   "frozen_at_commit": "2ef8056cd",
   "frozen_at_iso": "2026-12-26T22:27:28.764Z",
   "frozen_by_batch": "B-TSC-BASELINE-FIX (#579 — message-identity gate)",
-  "total_errors": 309,
+  "total_errors": 301,
   "file_count": 41,
   "files": [
     {
@@ -571,14 +571,6 @@
       "phase_tag": "TBD (audit pending)",
       "context": "Per-(code, message) baseline (v2, #579). CI fails on any current (file, code, message) count rising above these OR any new message appearing for a (file, code) — closing the pre-fix headroom hole where a new error hid under a stale (file, code) count ceiling.",
       "errors": {
-        "TS2561": {
-          "Object literal may only specify known properties, but 'quantPatternDetected' does not exist in type 'VTSEvalSnapshot'. Did you mean to write 'patternDetected'?": 1,
-          "Object literal may only specify known properties, but 'quantPatternDetected' does not exist in type 'Omit<VTSEvalSnapshot, \"timestamp\">'. Did you mean to write 'patternDetected'?": 1
-        },
-        "TS2551": {
-          "Property 'quantPatternDetected' does not exist on type 'VTSEvalSnapshot'. Did you mean 'patternDetected'?": 3,
-          "Property 'quantPatternNoDetection' does not exist on type 'VTSEvalSnapshot'. Did you mean 'patternNoDetection'?": 3
-        },
         "TS2322": {
           "Type '\"vts\"' is not assignable to type '\"live\" | \"simulation\"'.": 1,
           "Type 'number | null | undefined' is not assignable to type 'number | undefined'.": 1
@@ -630,6 +622,6 @@
       }
     }
   ],
-  "last_synced_at_iso": "2026-12-26T22:27:28.764Z",
-  "last_synced_by_batch": "B-SYSTEM-CONTEXT-ROW-INVARIANT"
+  "last_synced_at_iso": "2026-12-27T00:01:33.557Z",
+  "last_synced_by_batch": "B-VTS-BOOKING-REFUSAL-VISIBILITY"
 }
