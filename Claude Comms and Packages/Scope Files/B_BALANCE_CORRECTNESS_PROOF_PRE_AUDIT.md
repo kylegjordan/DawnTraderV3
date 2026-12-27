@@ -174,3 +174,45 @@ Each item names the finding it falls out of. Nothing is `UNAUDITED`.
 ## 7. PLAIN-LANGUAGE SUMMARY
 The audit found three things. One of the jobs in the scope — checking that the profit the engine works out matches the profit saved in the database — was already built in July and simply never marked done, so that job shrinks to proving it works and closing it. The $824.11 figure the paper balance keeps resetting to looks like the real Kraken account sitting idle, not a fault: two separate records show that exact balance with no trading, though the November figure itself can only be confirmed from the account. And the automatic reset rule compares the real account against the reset point, not against the figure paper actually sizes trades from — a gap that has existed since the rule was built and grew in November — so right after a reset it sees a perfect match and stays silent while the real account is idle, even though paper is sizing from about $874 against the account's $824. That goes into the decision the batch already owns about what an automatic reset should mean.
 The plan builds the proof from the existing reconstruction, adds a saved copy of the Kraken figure at each reset so the proof can check it later, and tidies three small items (a type check, one shared setting reader, an alert for repeated refusals). Database and log reads wait until after the release.
+
+---
+
+## 8. §D RESULTS — THE LOGS-AND-DATABASE READS (2026-12-27 10:56-11:10Z, PM slot 3; read-only)
+
+**Serving build `cb572666b` (since 09:12:44Z). Every read below is `dt-sql` (role `dt_reader`) or a `nice` log read; nothing written, nothing live touched.** Reach, stated before any zero: **error stream** content 2026-11-27 00:00:58Z → now (30 archives, oldest `error__2026-11-28_00-01-57.log.gz`); **out stream** 2026-12-20 03:01Z → now (38 archives, oldest `out__2026-12-20_06-01-59.log.gz`). Database: whole tables, no window unless named.
+
+### 8.1 The proof (P2) against C-4's 17 pre-registered verdicts — 13 as predicted, 4 not
+
+| clause | predicted | measured | population |
+|---|---|---|---|
+| I1 a | PASS | **FAIL** — v1 `old_balance` = 878.00 | 6 paper versions, 2026-07-14 → 2026-11-20 |
+| I1 b, c, d | PASS | PASS (5/0, 5/0, 1/0; state 824.11 at v6 = newest row) | same |
+| I2 a | FAIL, pre-07-28 rows only | **PASS** — 2,438 checked, 0 fail | 2,438 non-excluded closed paper rows, 2026-07-15 06:18Z → 2026-12-27 06:04Z |
+| I2 b | PARTIAL | **PASS** — 0 rows carry `reconstructed_net_pnl` | same |
+| I2 c | PARTIAL | **PASS** — 0 rows miss a fill column | same |
+| I4 b | PARTIAL | PARTIAL (v1, v4, v6 have no snapshot; v2, v3, v5 carry notes) | 6 versions |
+| I4 c | PASS | PASS (2/0) | the 2 auto_divergence rows |
+| I3 a-e | PASS each | PASS each, 68/0 | 68 distinct money-held readings from 92,570 logged lines (out reach above) |
+| I4 d, e | PASS | PASS (1/0, 68/0) | same |
+| I4 f | PARTIAL | PARTIAL (v1 no snapshot, no alert) | 3 machine re-anchors |
+
+**The four deviations, each investigated at the code and its history before being written here (rule 24):**
+- **I1 a — the clause's premise is wrong, not the ledger.** `executeReanchor` writes `old_balance` from the existing `portfolio_state` row whenever one exists (`portfolio-anchor-service.ts`, the `oldBalance = current ? … : null` line inside the transaction); it is NULL only when no state row existed. The paper state row predates the ledger (the ledger was born with B8.2 on 2026-07-05; paper v1 is 2026-07-14), so v1 correctly carries the pre-ledger balance 878.00. The schema comment ("NULL for the first anchor (no prior)") is consistent: there WAS a prior. **Outcome: working as designed; the clause over-asserted.** Proposed amendment: I1 a becomes "v1 is version 1; its `old_balance` is NULL, or a pre-ledger balance that the ledger cannot check (PARTIAL, figure named)". Fixture: a v1 with a prior reads PARTIAL, a v1 at version 2 reads FAIL.
+- **I2 a/b/c — stronger than predicted; the prediction assumed rows this table no longer holds.** The paper population starts 2026-07-15 06:18Z (the paper reset at v1); 369 rows closed before 2026-07-28 11:57Z (298 after exclusions) and every one matches its own recorded fills. The fill and fee columns exist since 2025-12-11 (`be49b312e`), so no row in this population predates them (I2 c = 0). No row was ever reconstructed: the phantom-fill backfill shipped ALTER-only (`8b2a96a31`, Langston-measured "net_pnl differs from pnl on 0"), so I2 b = 0. **⚠️ LIMIT, stated so the PASS is not over-read: I2 proves the stored P&L is the arithmetic of the stored fills. It does NOT prove the fills are honest — `#741` measures 109 of 525 rows phantom-fill contaminated, and that is F-E's question, not this proof's.**
+
+### 8.2 The §D list, item by item
+
+- **D.0** — newest money-held line, 10:58:44Z: anchor v6 (auto_divergence, 2026-11-20 07:41:46Z) 824.11 + 13 straddlers 332.17 + realized −287.97 over 679 closes = **money held 868.32**. Refusals (`money held unavailable` / `[MONEY_HELD_UNAVAILABLE]`): **0** in the error stream reach. Positive control: the same files hold **909** `GUARDRAIL_BLOCK` lines, and the serving build emits the refusal line (`trade-safety.ts`, 3 sites at `cb572666b`).
+- **D.1** — 6 paper ledger versions: v1 start_new 07-14 878.00→824.11 · v2 measurement_override 07-15 →2,400.00 · v3 measurement_override 07-16 →2,250.00 · v4 auto_divergence 08-12 →824.11 · v5 measurement_override 10-06 →820.00 · v6 auto_divergence 11-20 →824.11. State row = v6.
+- **D.2** — paper `closed_trades`: 2,847 rows (2,827 closed, 20 open-at-write); 369 closed before 2026-07-28 11:57Z, 2,458 after; 389 excluded as hard_reset / never_filled (71 + 318). Hot retention 365 days covers all of them.
+- **D.3** — straddlers per anchor (the C2 table): v2 7 / 399.30 · v3 10 / 2,089.18 · v4 5 / 1,615.43 · v5 0 · v6 13 / 332.17. Money held before → after each anchor: v2 815.99→2,799.30 · v3 2,762.47→4,339.18 · v4 4,023.85→2,439.54 · v5 2,354.74→820.00 · v6 513.72→1,156.28.
+- **D.4** — 92,570 `[MONEY_HELD]` lines in the out reach (2026-12-20 03:01Z → now) collapse to 68 distinct readings; all 68 rebuild to the cent (I3).
+- **D.5** — `data_lifecycle / closed_trades.hot_retention_days`: ONE row, all four scope columns `*`, value `365`, jsonb type `number`. `friction_divergence`: `max_divergence_bps` 25 and `min_notional_delta_max` 3 for BOTH classes (rows dated 2026-07-05).
+- **D.6** — which arm each auto re-anchor breached: **v4 the bps arm** (30.76 bps > 25, count 0); **v6 the count arm** (4 min-notional-blocked > 3, bps −0.0044). The ledger columns and both alert bodies agree.
+- **D.7** — `execution_attempt_audit.block_reason`, whole table, all modes, 2025-12-02 → 2026-12-27: MAX_TOTAL_EXPOSURE 208,966 (1,006 symbols) · MAX_TRADES 124,186 · MAX_POSITION 96,335 · POSITION_LIMIT 55,737 · OPENED 6,920 · COOLDOWN 611 · INVALID_STOP_LOSS 586 · FX_CONVERSION_FAILED 2. No MONEY_HELD_UNAVAILABLE row (that code reaches this table only with row 8a).
+- **D.8** — **0 refusals in reach, so there is no run to size N from.** N for OBJ-6 is therefore a judgement, not a measurement, and goes to Langston as its own gate: proposal **N = 3 consecutive refusals** (one transient read during a restart is tolerated; three in a row is a stuck figure). Stated as a judgement so it is not read as derived.
+- **D.9** — `[C5-PNL-RECON]` in the error reach: **ROUND_TRIP_OK 516 · MISMATCH 0 · OBSERVED 0.** Control and denominator: 648 paper closes in the same window, minus 132 hard_reset / never_filled = **516**, exactly one OK line per real close.
+- **D.10 — NOT MEASURABLE AT THE SERVING BUILD; moved to Step 7.** The per-open `[B8.2][divergence][EVAL]` line this read needs was added by row 19a on 2026-12-26 (`bfb0c2e6e`) and is not in `cb572666b`, whose evaluator logs only a cooldown suppression, an auto re-anchor or an error, and returns silently otherwise. Measured: 85 `OPEN_POSITION_OK` lines (= 85 paper opens in `execution_attempt_audit`, 2026-12-20 15:41Z → 12-27 09:15Z) against **0** `[B8.2]` lines of any kind — consistent with no breach and no error, and unable to show the ratio or the splits. **This pre-audit's D.10 was written from the branch head, not the serving build — a wrong-object near-miss caught here.** It re-runs at Step 7, after this batch's deploy carries the line.
+- **P9 control (before row 8a)** — window 2026-11-07 13:20:49Z → 11-10 17:19:14Z, fully inside the table (oldest paper row 2025-12-02): **2,413 MAX_TOTAL_EXPOSURE + 17 OPENED = 2,430 eligible, 0 other blocks, 0 refused** — the registered control, exactly. The script's hour-by-hour statement compared the decision enum to `'REFUSED'`, a value the type gains only with row 8a, so it failed to parse before era 2; fixed to compare the text (`decision::text`), re-run clean.
+
+**DISPOSITIONS:** I1 a clause amendment — folded into this batch (1), Langston gate. I2 limit — recorded here; F-E owns honesty of fills (no work here). D.8 N — folded (1), Langston gate. D.10 — folded (1), re-run at Step 7. P9 parse fix — folded (1), in the same commit.
