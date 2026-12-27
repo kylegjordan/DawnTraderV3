@@ -57,3 +57,14 @@ AMENDMENT 3, written 2026-12-27T20:05Z, before the W53 tick: CARRIER ONLY; no pr
   superseded and the carrier is now alert 3dec67c1-f89a-4e36-8691-36cb7425adf4 (key b-batch-id-alias-grammar-obj4-comparator-w53-census,
   2026-12-28T09:45Z, owner cc-a). Its body says: if gov-plancensus:2026-W53 is absent at fire time, leave the row active (no ack, no
   resolve) and re-check; the census gate is the first SUCCESSFUL tick at or after Monday 09:00Z (poller.mjs:1017, :1020).
+
+AMENDMENT 4, written 2026-12-27T19:57:21Z (date -u at writing), before the W53 tick: ERRATA ONLY; no prediction, PASS or FAIL condition changes.
+  Langston 1586834376933642271 found two errors in amendments 2 and 3.
+  (1) The ":1020" cite is a comment. The lines that make the census wait for a SUCCESSFUL tick are poller.mjs:1019 (no graded ref
+      throws) and :1041 (the failure is logged and the next tick retries); :1017 is the Monday 09:00Z gate. Alert 3dec67c1 carried
+      the wrong cite, so it is resolved as superseded and the carrier is now 50b8a52b-ad6c-4816-8a21-768b6182338b
+      (key b-batch-id-alias-grammar-obj4-comparator-w53-census-r2, 2026-12-28T09:45Z, owner cc-a), with the corrected cites and the
+      same failure branch.
+  (2) Amendments 2 and 3 are stamped later than their own commits. True times, from the commits: amendment 2 was committed
+      2026-12-27T19:35:57Z (8d0cbfaca), not 19:50Z; amendment 3 at 2026-12-27T19:42:37Z (bb3d21040), not 20:05Z. Both are still
+      about 13 hours before the W53 tick, which is the property that matters. This amendment's time is from date -u.
