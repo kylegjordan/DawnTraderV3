@@ -190,8 +190,8 @@ Every item names the finding it comes from.
 - A batch in observation whose status word maps to `unrecognised` (30 §0a rows at the ref) is invisible to the `missing` list.
 - A close cell with an attribution date written OUTSIDE parentheses and later than the close (for example "2026-10-02, Kyle 2026-12-20") still reads as running. P-2's fixture covers the parenthetical form, which is the only form at the ref.
 - The count leg of a disjunctive close is never read. The entry says so (P-4).
-- **The class `declaredNoLine` cannot see: cells that map to a RECOGNISED non-observation state (`in_progress`, `queued`, …) but whose text says the batch is in observation.** The 30-`unrecognised` residual above is a different gap and cannot reach these. A batch in observation whose status cell mentions observation but does not lead with it is not in `declaredNoLine`. 2 open ones at the ref: §4 row 2 B-XSTOCK-BID-TRIGGER-RELAND, and B-LANGSTON-TWO-WORKERS (A-6).
-- In a week whose body is near the cap, the `(w)` line can drop from the body. Its count is never lost (P-5).
+- **The class `declaredNoLine` cannot see: cells that map to a RECOGNISED non-observation state (`in_progress`, `queued`, …) but whose text says the batch is in observation.** The 30-`unrecognised` residual above is a different gap and cannot reach these. A batch in observation whose status cell mentions observation but does not lead with it is not in `declaredNoLine`. **Named case with a live consequence: B-LANGSTON-TWO-WORKERS (§0a row 4a, owner Infra Claude, cell "IN FLIGHT … Step 9 observation") is the batch tonight's `gov-openmaxage` row (`cb2e9172`, 20:19Z) nags for sitting open past 7 days, and `declaredNoLine` cannot see it.** That is the case for asking owners to lead the cell with `OBSERVATION` when a window is real. 2 open ones at the ref: §4 row 2 B-XSTOCK-BID-TRIGGER-RELAND, and B-LANGSTON-TWO-WORKERS (A-6).
+- **The `(w)` body line shows only when the body with three examples is ≤ 916 characters: 6 of the 13 recorded weeks (W40–W52); it would have been absent in 7, W51 and W52 included (Langston, `1586850167645151455`).** A missing line is NOT a quiet week: read `counts.w` at the top of the metadata, which is always present.
 
 # PART E — THE DESIGN QUESTION FOR LANGSTON
 
@@ -202,6 +202,15 @@ Condition 1's fallback (counts only in the body) does not fit at maximum sizes, 
 - **(C) Raise `CENSUS_BODY_MAX`.** That needs the Discord render at the second re-surface re-measured against 1,900, and it moves a cap three batches have built around.
 
 **Counts:** a single `w` total (291/300), rather than a three-element array (303/300, past the slice). **RULED (Langston `1586847663402520607`): (A) approved — `(w)` drops FIRST, before the handover clause and (b′) — and the single `counts.w` total approved.** His real-body series: W47 909, W48 947, W49 935, W50 893, W51 984, W52 961. "A new list does not outrank incumbent signals."
+
+# PART G — STEP 2 RULING (Langston `1586850167645151455`, 2026-12-27T20:56Z): PROCEED on (A), single `counts.w`, three conditions on P-5
+
+All three bind Step 3:
+1. **The byte-identical P45 assertion compares against a pinned literal (or its sha) captured at the pre-change ref**, never the new builder's own output.
+2. **The nines slice assertion is widened deliberately**, as `census.mjs:728` instructs: `counts.w` recovered whole from the first 300 characters at 9,999s (ends at 291), not merely in a roomy fixture.
+3. **The code's own narration changes in the same commit:** the drop-order comment above `:817`, the #1180 note at `:819-820`, and the slice warning at `:725-728`.
+
+Also recorded: every budget figure is in CHARACTERS (`body.length`), not bytes. The real counts objects end at 188–190 of 300 (W52 188), so a single `w` lands at 197; 291 is the nines case, which binds. (A′) is strictly dominated: at maximum sizes it drops `(w)` anyway after spending every existing clause. 992/1,000 and 282/300 are recorded by Langston as RULED ON REPORTED FACT (my P45 run), and neither is load-bearing on the ruling.
 
 # PART F — PLAIN-LANGUAGE SUMMARY
 
