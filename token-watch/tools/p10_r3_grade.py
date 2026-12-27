@@ -18,9 +18,13 @@ grade (Langston item 3). A record with no matching journal invocation is reporte
 FOUR OUTCOMES (Langston F-1: only the liveness legs may reach the restore; an instrument fault is not a result):
   PASS            legs 1-4 all hold.
   BOUND-BREACHED  legs 1-2 hold (the run lived and finished) and leg 3 or 4 fails (memory over the line). Counted;
-                  "not fixed". Whether it restores is Kyle's term (PM 1585666710877241527 asks him).
-  LIVENESS-FAILED leg 1 or 2 fails (killed for memory, timed out, crashed, or a non-zero exit). Counted; this is
-                  the outcome KD-271 term 4 restores on. Read from systemd's own verdict, never from the parent.
+                  "not fixed", and NOT a restore: the new version stays and the repair continues (Kyle, KD-274
+                  term 2, 2026-12-27).
+  LIVENESS-FAILED leg 1 or 2 fails (killed for memory, stopped by the unit's 4-hour TimeoutStartSec, crashed, or a
+                  non-zero exit that is not the catch-up page alone). Counted; the ONLY outcome that restores the
+                  old version (KD-271 term 4 as amended by KD-274 term 1: a kill or a real error, never the
+                  "behind schedule" page). A run the 4-hour limit stops was killed, so it restores (KD-274 terms 1+3;
+                  PM 2026-12-27). Read from systemd's own verdict, never from the parent.
   NO-RECEIPT      legs 1-2 hold but the memory legs cannot be graded: no stop-post record, no parent receipt, a
                   duplicate, a mismatched invocation, a missing maximum, or sampling too thin to trust (fewer
                   than MIN_SAMPLES samples, or a gap longer than MAX_GAP_S). An instrument fault: NOT counted, never
@@ -31,12 +35,13 @@ FOUR OUTCOMES (Langston F-1: only the liveness legs may reach the restore; an in
                   nothing and exited 0 while the backlog went unread. Counted, never a PASS; not a restore (the old
                   version would read the same lost cursor) -- it goes to Kyle through PM.
 
-THE LEGS, per run, cap 512 MiB (`MemoryMax=512M`): (1) SERVICE_RESULT is not "oom-kill"; (2) the main process and
-the child both exited (EXIT_CODE "exited") with status 0, or with status 1 whose only cause is the catch-up page
-(below); (3) the sampled four-term maximum (anon + slab_unreclaimable + kernel_stack + pagetables) < 268,435,456 B;
-(4) the child's ru_maxrss < 262,144 KiB. Legs 3-4 are a JUDGEMENT set below the hard cap, not a measured figure: a
-run that finishes is under 512 MiB by construction, so a target must sit below it or "finished but over target"
-could never be graded (Langston, term 2, 1585681596462141544).
+THE LEGS, per run, cap 512 MiB (`MemoryMax=512M`): (1) SERVICE_RESULT is in the allowlist LEG1_RESULTS ("success",
+"exit-code"); "oom-kill", "timeout", "signal", "core-dump" or a missing result fails it; (2) the main process and the
+child both exited (EXIT_CODE "exited") with status 0, or with status 1 whose only cause is the catch-up page (below);
+(3) the sampled four-term maximum (anon + slab_unreclaimable + kernel_stack + pagetables) < 402,653,184 B (384 MiB,
+LEG3_BYTES); (4) the child's ru_maxrss < 393,216 KiB (LEG4_KIB). Legs 3-4 are a JUDGEMENT set below the hard cap,
+not a measured figure: a run that finishes is under 512 MiB by construction, so a target must sit below it or
+"finished but over target" could never be graded (Langston, term 2, 1585681596462141544).
 LEG 2 AND THE CATCH-UP PAGE (Langston C-1/C-3, 1585679870808039666; amended terms 1585681596462141544). A catch-up
 run exits 1 by design: `follow_up.py` pages `buckets_behind` while it works through a backlog, and that page is a
 fault in its exit rule. The exit status cannot tell that from a real fault, so the decision reads the child's own
