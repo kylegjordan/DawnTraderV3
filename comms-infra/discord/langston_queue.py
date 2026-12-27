@@ -542,7 +542,9 @@ class TaskPriorityQueue(_queue.Queue):
 # KD-44 (Kyle 2026-11-05): Langston reviews two pieces of work at once. A batch's rounds must still be
 # reviewed in arrival order, so every task carries a LANE KEY and two tasks with the same key never run at
 # once. The key fails CLOSED (Langston, Step 1 C-6): a task whose opening names no batch, or more than one,
-# goes into ONE shared serial lane - never "no key, so parallel". An escalated alert keys by the alert
+# goes into ONE shared serial lane - never "no key, so parallel". (Known cost, Step 9 2026-12-27: a
+# dispatch that genuinely names two batches stays in the shared lane, about 4 a week; Langston offered
+# set-keying and it was declined as not worth changing the lane model for.) An escalated alert keys by the alert
 # lane's own precedent key (template, symbol) (Step 2 D-3/AM-3), so two escalations of one template and
 # symbol never interleave their markers; different symbols run in different lanes.
 SHARED_LANE = "shared"
@@ -570,8 +572,33 @@ def opening_line(text):
     return ""
 
 
+# A FILE OR FOLDER NAME IS NOT A BATCH ID (Step 9, 2026-12-27, Langston 1586822690713509951). Read with "_" as
+# "-", `Scope Files/B_X_PRE_AUDIT.md` would name a second batch, B-X-PRE-AUDIT, and push a dispatch for B-X into the
+# shared lane behind unrelated work (90 of 1,057 dispatches 12-20..12-27); a path that is the ONLY candidate would
+# open a lane no other task uses, "no key, so parallel" wearing a key (17 of 1,059). So a candidate is dropped when
+# its whitespace-delimited token holds "/" or "\", or when the candidate is followed in its token by a file
+# extension and nothing else; an opening left with no candidate goes to the shared lane as any keyless task does.
+# The extension must start with a letter, so a numbered follow-on such as B-GOV.2 keeps its id (the P-form
+# suffix in P19-B6.5a is part of the id pattern itself, so it never reaches this check).
+_TOKEN_TAIL_PUNCT = ".,;:!?)]}>'\"`*"
+_FILE_EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]{0,7}")
+
+
+def _is_path_candidate(line, m):
+    """True when match m of _BATCH_ID_RE in line sits in a file or folder name, not a batch id."""
+    start = line.rfind(" ", 0, m.start()) + 1
+    end = line.find(" ", m.end())
+    token = line[start:] if end < 0 else line[start:end]
+    if "/" in token or "\\" in token:
+        return True
+    core = token.rstrip(_TOKEN_TAIL_PUNCT)
+    rest = core[m.end() - start:]
+    return bool(rest) and _FILE_EXT_RE.fullmatch(rest) is not None
+
+
 def batch_ids_in_opening(text):
-    return {normalise_batch_id(m) for m in _BATCH_ID_RE.findall(opening_line(text))}
+    line = " ".join(opening_line(text).split())
+    return {normalise_batch_id(m.group(1)) for m in _BATCH_ID_RE.finditer(line) if not _is_path_candidate(line, m)}
 
 
 def lane_key(task, alert_key=None):
