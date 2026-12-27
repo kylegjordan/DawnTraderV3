@@ -10,6 +10,7 @@
 | `STALL_AND_DRIFT_LOG.md` | Nudges, routed blockers, drift and their observed resolution |
 | `handovers/` | Dated crew-transition sheets |
 | `decisions/` | Provenance packs for group technical decisions |
+| `decisions/kyle_decisions.json` | **Closed record:** the register of Kyle's decisions kept beside the inventory scripts (written 2026-09-28 to 2026-09-29), moved here byte-identical by B-INVENTORY-SCRIPT-ROOT-REDIRECT (2026-12-27, `#1119`). `DECISIONS.md` is the live ledger |
 | `reviews/` | PM reviews, briefs and plan sweeps |
 | `slot-checks/` | Enforced pre-slotting evidence records |
 | `archive/memory/2026-11.md` | PM notebook items archived during November 2026 |
