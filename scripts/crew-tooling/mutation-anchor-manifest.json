@@ -238,7 +238,7 @@
    "harness": "comms-infra/laptop/transcript-archive/mutate_dt_archive_run.py",
    "lang": "py",
    "container": "MUTATIONS",
-   "container_line": 21,
+   "container_line": 30,
    "forms": [
     {
      "at": 1,
@@ -246,11 +246,49 @@
      "find": 0
     }
    ],
-   "declared": 23,
+   "declared": 49,
    "introduced": "dc1147734",
    "batch": "B-TRANSCRIPT-ARCHIVE",
    "ci": null,
    "target": "comms-infra/laptop/transcript-archive/dt_archive_run.py"
+  },
+  {
+   "id": 62,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_dt_archive_run.py",
+   "lang": "py",
+   "container": "RUNLOCK_MUTATIONS",
+   "container_line": 114,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 12,
+   "introduced": "B-CONVERSATION-INDEX Step 6",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/dt_runlock.py"
+  },
+  {
+   "id": 63,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_step6_fences.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 29,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 6,
+   "introduced": "B-CONVERSATION-INDEX Step 6",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/test_dt_archive_trigger.py"
   },
   {
    "id": 14,
@@ -265,7 +303,7 @@
      "find": 0
     }
    ],
-   "declared": 32,
+   "declared": 65,
    "introduced": "10beede2e",
    "batch": "B-TRANSCRIPT-ARCHIVE",
    "ci": null,
@@ -380,7 +418,7 @@
      "find": 0
     }
    ],
-   "declared": 59,
+   "declared": 60,
    "introduced": "a221a3129",
    "batch": "B-TRANSCRIPT-ARCHIVE",
    "ci": null,
@@ -951,14 +989,16 @@
      "target": 2
     }
    ],
-   "declared": 17,
+   "declared": 56,
    "introduced": "dc412e05a",
    "batch": "B-CONVERSATION-INDEX",
    "ci": null,
    "base": "comms-infra/laptop/conversation-index",
    "targets": {
     "dt_index.py": "comms-infra/laptop/transcript-archive/dt_index.py",
-    "dt_archive.py": "comms-infra/laptop/transcript-archive/dt_archive.py"
+    "dt_archive.py": "comms-infra/laptop/transcript-archive/dt_archive.py",
+    "dt_transcript.py": "comms-infra/laptop/transcript-archive/dt_transcript.py",
+    "dt_runlock.py": "comms-infra/laptop/transcript-archive/dt_runlock.py"
    }
   },
   {
@@ -995,6 +1035,25 @@
    "batch": "R-OPENING-RANGE-DEJABREW-EDGE",
    "ci": null,
    "target": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p6b_pricing_20261214/p6b_price.py"
+  },
+  {
+   "id": 64,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_install_bin.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 37,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 22,
+   "introduced": "B-CONVERSATION-INDEX Step 4 Part 3a",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/install_bin.py"
   }
  ],
  "not_harnesses": [

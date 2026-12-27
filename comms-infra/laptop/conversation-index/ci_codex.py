@@ -19,8 +19,12 @@ KEEP / DROP (A61, mirroring what the Claude archive keeps):
 Every kept string goes through the caller's redactor (the existing `dt_transcript.Redactor`, unchanged) and then the
 index-only pass (`ci_redact`), before it can reach a passage.
 """
+import hashlib
 import json
 import re
+with open(__file__, "rb") as _src:   # C-46 (Langston Part 4a): the module source bytes AT EXEC, for redactor_digest
+    SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()
+del _src
 
 ROLE_BY_FOLDER = {"DawnTraderV3-old": "OLD", "DawnTraderV3-new": "NEW", "DawnTraderV3-analyst": "ANALYST",
                   "DawnTraderV3-infra": "INFRA", "DawnTraderV3-pm": "PM"}

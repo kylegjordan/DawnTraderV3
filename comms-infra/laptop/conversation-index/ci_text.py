@@ -7,7 +7,11 @@
 The index stores and searches ONLY this form, so the planted-secret gate searches every byte the build wrote both as
 raw bytes and in this form; planted values are drawn lowercase with no separators, so the two forms coincide.
 """
+import hashlib
 import re
+with open(__file__, "rb") as _src:   # C-46 (Langston Part 4a): the module source bytes AT EXEC, for redactor_digest
+    SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()
+del _src
 
 TOKEN_RX = re.compile(r"[^\W_]+")
 

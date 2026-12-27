@@ -42,7 +42,9 @@ MUTATIONS = [("shape removed: %s" % k, drop_shape(k)) for k in (
     ("prefix tolerance removed", replace("(?!NOPASSWD\\b)\\w*?(?:%s)", "(?:%s)")),
     ("NOPASSWD exception removed", replace("(?!NOPASSWD\\b)\\w*?(?:%s)", "\\w*?(?:%s)")),
     ("names case-sensitive again", replace("% \"|\".join(SECRET_NAMES), re.IGNORECASE)", "% \"|\".join(SECRET_NAMES))")),
-    ("empty --hashes not refused", replace('    if "--hashes" in opts and not red.layer_c_names:', '    if False:')),
+    ("empty --hashes not refused (the arm now lives in fingerprints_unusable, C-38)", replace(
+        "    if red.layer_c_wrong_key or red.layer_c_malformed or not red.layer_c_names:",
+        "    if red.layer_c_wrong_key or red.layer_c_malformed:")),
     ("drop counter off", replace("        dropped[key] = dropped.get(key, 0) + 1", "        pass")),
     ("value layer off", replace("        if self.by_len:\n", "        if False:\n")),
     ("P3(c): unreachable entries dropped silently", replace(
@@ -57,7 +59,9 @@ MUTATIONS = [("shape removed: %s" % k, drop_shape(k)) for k in (
     ("P5 link: any agent id written into a path", replace(
         '                    if p and aid and sid and re.fullmatch(r"[A-Za-z0-9_-]+", str(aid)):', '                    if p and aid and sid:')),
     ("P5 link: the whole session id, not its 8-char prefix", replace("(sid[:8], aid)", "(sid, aid)")),
-    ("r2 f1: a malformed entry dropped silently", replace('    if "--hashes" in opts and red.layer_c_malformed:', '    if False:')),
+    ("r2 f1: a malformed entry dropped silently (the arm now lives in fingerprints_unusable, C-38)", replace(
+        "    if red.layer_c_wrong_key or red.layer_c_malformed or not red.layer_c_names:",
+        "    if red.layer_c_wrong_key or not red.layer_c_names:")),
     ("r2 f1: a short mac not counted as malformed", replace(
         "            if len(mac) != 64:\n                self.layer_c_malformed += 1\n                continue",
         "            if len(mac) != 64:\n                continue")),
@@ -97,7 +101,12 @@ MUTATIONS = [("shape removed: %s" % k, drop_shape(k)) for k in (
     ("F1: different-key entries loaded", replace("            if hk != kid:", "            if False:")),
     ("F1: --hashes accepted without --key-file", replace(
         '        if key is None:\n            sys.stderr.write("REFUSED: --hashes needs', '        if False:\n            sys.stderr.write("REFUSED: --hashes needs')),
-    ("F1: a different-key file not refused", replace('    if "--hashes" in opts and red.layer_c_wrong_key:', '    if False:')),
+    ("F1: a different-key file not refused", replace('    if "--hashes" in opts and fingerprints_unusable(red):', '    if False:')),
+    # C-38: the one predicate, beside the attributes it reads; each arm alone is load-bearing
+    ("C-38: wrong-key entries not counted as unusable", replace(
+        "    if red.layer_c_wrong_key or red.layer_c_malformed or not red.layer_c_names:",
+        "    if red.layer_c_malformed or not red.layer_c_names:")),
+
     ("F1: a short key accepted", replace("    return k if len(k) >= 32 else None", "    return k if k else None")),
     ("P3(c): prefix and stop dropped on a hit", replace('return pre + self._hit("value:" + n) + post', 'return self._hit("value:" + n)')),
     ("thinking kept", replace('if b.get("type") == "text" and b.get("text", "").strip():\n                    yield uid, ts, "\\n**[%s] Session:**',

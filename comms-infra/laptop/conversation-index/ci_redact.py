@@ -18,6 +18,9 @@ secret that is not on that list is invisible to both. They are regression checks
 import hashlib
 import hmac
 import re
+with open(__file__, "rb") as _src:   # C-46 (Langston Part 4a): the module source bytes AT EXEC, for redactor_digest
+    SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()
+del _src
 
 FLAG_NAMES = r"password|passwd|pass|token|secret|api-key|apikey|access-key|auth"
 FLAG = re.compile(r"(?P<flag>(?<![\w-])--(?:%s))(?P<sep>[ \t]+|=)(?P<val>[^\s\"']+|\"[^\"\n]*\"|'[^'\n]*')"

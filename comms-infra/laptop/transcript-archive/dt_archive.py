@@ -633,9 +633,9 @@ def main(argv):
             return 3
         hashes = json.load(open(opts["--hashes"], encoding="utf-8"))
     red = dt.Redactor(hashes, key=key)
-    if opts.get("--hashes") and (red.layer_c_wrong_key or red.layer_c_malformed or not red.layer_c_names):
-        sys.stderr.write("REFUSED: the hashes file is not fully usable (wrong key %d, malformed %d, loaded %d)\n"
-                         % (red.layer_c_wrong_key, red.layer_c_malformed, red.layer_c_names))
+    unusable = dt.fingerprints_unusable(red) if opts.get("--hashes") else None
+    if unusable:
+        sys.stderr.write("REFUSED: the hashes file is not fully usable (%s)\n" % unusable)
         return 3
     try:
         results, refused = archive_all(opts["--root"], opts["--projects"], red, dry=bool(opts.get("--dry-run")))
