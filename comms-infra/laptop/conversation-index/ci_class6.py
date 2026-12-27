@@ -30,7 +30,7 @@ import hashlib
 import os
 import re
 import tarfile
-with open(__file__, "rb") as _src:   # C-46 (Langston Part 4a): this module's source bytes AT EXEC, for redactor_digest
+with open(__file__, "rb") as _src:   # C-46 (Langston Part 4a): the module source bytes AT EXEC, for redactor_digest
     SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()
 del _src
 
