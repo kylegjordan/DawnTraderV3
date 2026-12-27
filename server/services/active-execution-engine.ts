@@ -754,7 +754,7 @@ import { getCachedSigma, ensureSigmaFresh, type SigmaCacheConfig } from '../asse
 import { selectExitTrigger, exitTriggerClass, type ExitTriggerRefusal, type XsArmOff, type XsFrameRefusal } from '../core/trading/exit-trigger.js';
 import {
   composeExitTriggerRecord, exitTriggerRecordFreshness, PENDING_ENTRY_REASON, HELD_FOR_BOOKING_REASON,
-  type ExitTriggerRecord, type ExitSkipNote, type ExitDecisionNote, type ExitObservation, type EngineCycleStamps, type StaleReason,
+  type ExitTriggerRecord, type ExitSkipNote, type ExitDecisionNote, type ExitObservation, type EngineCycleStamps, type ExitTriggerView,
 } from '../core/trading/exit-trigger-record.js';
 import { xstockTransactableSides, xstockSideSize, type XstockSideSizeVerdict } from '../asset_classes/xstock_spot/transactable-sides.js';
 // Row 2 increment B (Langston Step-2 call 3, r2 condition 3) — the size tripwire's window and bar. An ALARM threshold, not a
@@ -2668,10 +2668,7 @@ export class ActiveExecutionEngine {
    * record for it (not yet checked since start, or no longer open) — the caller shows that as an absence with its
    * reason, never a fallback price.
    */
-  getExitTriggerView(positionId: string, nowMs: number = Date.now()): {
-    record: ExitTriggerRecord;
-    stale: boolean; staleReason: StaleReason | null; recordAgeMs: number; observationAgeMs: number | null;
-  } | null {
+  getExitTriggerView(positionId: string, nowMs: number = Date.now()): ExitTriggerView | null {
     const record = this._exitTriggerRecords?.get(positionId);
     if (!record) return null;
     return { record, ...exitTriggerRecordFreshness(record, this.getExitCycleStamps(), nowMs) };

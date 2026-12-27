@@ -38,23 +38,37 @@ export interface PaperActiveTradeRow {
   side?: string;
   quantity: number;
   entryPrice: number;
-  currentPrice: number;
-  grossPnl: number;
-  grossPnlPercent: number;
-  netPnl: number;
-  netPnlPercent: number;
+  // B-DISPLAY-TRIGGER-PRICE P4/P5: the price the paper exit check compared to the stop and target, or null with
+  // `shownPrice.reason` — never a midpoint and never the entry price. Every figure derived from it is null with it.
+  currentPrice: number | null;
+  shownPrice?: {
+    price: number | null;
+    basis: 'bid' | 'mark' | null;
+    state: 'priced' | 'held_for_booking' | 'pending_entry' | 'no_decision' | 'never_checked';
+    reason: string | null;
+    detail: string | null;
+    stale: boolean;
+    staleReason: string | null;
+    recordAgeMs: number | null;
+    observationAgeMs: number | null;
+  };
+  grossPnl: number | null;
+  grossPnlPercent: number | null;
+  netPnl: number | null;
+  netPnlPercent: number | null;
   entryFee?: number;
   entrySlippage?: number;
-  estExitFee?: number;
-  estExitSlippage?: number;
-  estTotalCost: number;
+  estExitFee?: number | null;
+  estExitSlippage?: number | null;
+  estTotalCost: number | null;
   takeProfit: number;
   stopLoss: number;
   holdingDurationMs: number;
   openedAt: string;
   metadata?: Record<string, unknown> | null;
   volume24h?: number;
-  positionValue: number;
+  /** Actual entry fill × quantity — the route's single entry basis (`entryBasisValue`), shown as `$ Value`. */
+  entryValue: number;
   tradeMode?: string;
   chosenEntryMode?: string | null;
   entryFeeRate?: number | null;
@@ -62,14 +76,13 @@ export interface PaperActiveTradeRow {
   // paper-only affordances the shared components take as OPTIONAL props
   slotNumber?: number;
   maxSlots?: number;
-  health?: unknown;
   confidence?: number;
   frequency?: string;
-  sourceLabel?: string;
-  // The server's age-aware venue-quiet verdict + price age (B8.9 carry,
-  // b28cf7074: /active-engine/active-trades now serializes the boolean).
+  sourceLabel?: string | null;
+  // The venue-quiet verdict + the age of the shown price's OBSERVATION (B8.9 carry; since B-DISPLAY-TRIGGER-PRICE P4
+  // both describe the exit-decision price, null age when it states no observation time).
   priceVenueQuiet?: boolean;
-  priceAgeMs?: number;
+  priceAgeMs?: number | null;
 }
 
 /** One raw closed_trades row from GET /api/active-engine/trades?paginated=true.
@@ -186,19 +199,35 @@ function metaStr(meta: Record<string, unknown> | null | undefined, key: string):
 // Open trades
 // ---------------------------------------------------------------------------
 
+/**
+ * B-DISPLAY-TRIGGER-PRICE P5 (scope OBJ-3; Langston 2026-12-27): the plain note on the Current cell. With no shown
+ * price it says WHY (it replaces the word "Stale"); with one it says what the price is when that is not the plain bid
+ * (the labelled mark, a held price) and whether the record is stale. A plain bid on a fresh record gets no note.
+ * The machine reason is kept in brackets so a reader can match it to the engine's log.
+ */
+export function shownPriceNote(s: PaperActiveTradeRow["shownPrice"]): string | undefined {
+  if (!s) return undefined;
+  const why = s.reason ? ` (${s.reason})` : "";
+  let note: string | undefined;
+  switch (s.state) {
+    case "pending_entry": note = "pending entry, not filled yet"; break;
+    case "never_checked": note = s.reason === "paper_engine_unavailable" ? "paper engine not running" : "not checked yet since restart"; break;
+    case "no_decision": note = `no exit price${why}`; break;
+    case "held_for_booking": note = `held for booking after an outage${why}`; break;
+    case "priced": note = s.basis === "mark" ? `mark, bid not armed${why}` : undefined; break;
+  }
+  if (s.stale) note = note ? `${note} · stale: ${s.staleReason ?? "unknown"}` : `stale: ${s.staleReason ?? "unknown"}`;
+  return note;
+}
+
 export function adaptPaperOpenTrade(row: PaperActiveTradeRow): AdaptedOpenTrade {
   const meta = row.metadata ?? null;
-  const priceForCalc = Number.isFinite(row.currentPrice) && row.currentPrice > 0 ? row.currentPrice : row.entryPrice;
-
-  // Same formulas + formats as the VTS serializer (vts-runner buildOpenTradeRow).
-  const distanceToTarget =
-    row.takeProfit > 0 && priceForCalc > 0
-      ? signedPct(((row.takeProfit - priceForCalc) / priceForCalc) * 100)
-      : "N/A";
-  const distanceToStop =
-    row.stopLoss > 0 && priceForCalc > 0
-      ? (((row.stopLoss - priceForCalc) / priceForCalc) * 100).toFixed(2) + "%"
-      : "N/A";
+  // B-DISPLAY-TRIGGER-PRICE P5 (Q-4 (i), rule 18): the price-relative distance strings — computed here from the
+  // current price, falling back to the ENTRY price — are deleted. No client renders `distanceToTarget` /
+  // `distanceToStop` (census at the ref: the shared OpenTrade type declares them, the VTS serializer writes them, the
+  // shared table's "Dist. T/S" cell computes from entry and reads neither). The required type fields get the honest
+  // "N/A" the VTS serializer already uses for an unavailable distance.
+  const currentPrice = typeof row.currentPrice === "number" && Number.isFinite(row.currentPrice) && row.currentPrice > 0 ? row.currentPrice : null;
 
   return {
     symbol: row.symbol,
@@ -210,15 +239,20 @@ export function adaptPaperOpenTrade(row: PaperActiveTradeRow): AdaptedOpenTrade 
     patternType: row.patternType ?? metaStr(meta, "patternType") ?? null,
     pool: (metaStr(meta, "pool") ?? "—").toUpperCase(),
     sourcePool: metaStr(meta, "sourcePool"),
-    dollarValue: parseFloat(row.positionValue.toFixed(2)),
+    // B-DISPLAY-TRIGGER-PRICE F-4 census correction (Langston 2026-12-27, basis (b)): the shared column means FIXED
+    // ENTRY EXPOSURE (OpenTrade's own contract, Directive 11.6H; the closed adapter already shows quantity × entry).
+    // Paper used to send quantity × the live price, a fourteenth price-fed figure. Read the server's entry basis —
+    // never recomputed here, so there is one implementation of it.
+    dollarValue: parseFloat(row.entryValue.toFixed(2)),
     quantity: parseFloat(row.quantity.toFixed(6)),
     entryPrice: row.entryPrice,
     exitPrice: null,
     target: row.takeProfit,
     stopLoss: row.stopLoss,
-    currentPrice: Number.isFinite(row.currentPrice) ? row.currentPrice : null,
-    distanceToTarget,
-    distanceToStop,
+    currentPrice,
+    currentPriceNote: shownPriceNote(row.shownPrice),
+    distanceToTarget: "N/A",
+    distanceToStop: "N/A",
     grossProfitValue: parseFloat((num(row.grossPnl) ?? 0).toFixed(2)),
     grossProfitPercent: signedPct(num(row.grossPnlPercent)),
     costs: parseFloat((num(row.estTotalCost) ?? 0).toFixed(4)),
@@ -281,7 +315,7 @@ export function adaptPaperOpenTrade(row: PaperActiveTradeRow): AdaptedOpenTrade 
     id: row.id,
     slotNumber: row.slotNumber,
     maxSlots: row.maxSlots,
-    sourceLabel: row.sourceLabel,
+    sourceLabel: row.sourceLabel ?? undefined,
     // Admission lane marker (exploration-lane display column).
     admissionBasis: metaStr(meta, "admissionBasis") ?? null,
   };

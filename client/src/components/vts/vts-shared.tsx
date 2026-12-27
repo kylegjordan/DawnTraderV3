@@ -86,6 +86,10 @@ export interface OpenTrade {
   // carry these; VTS rows don't (normal render).
   priceVenueQuiet?: boolean;
   priceAgeMs?: number | null;
+  // B-DISPLAY-TRIGGER-PRICE P5 (Langston 2026-12-27): a plain note on the Current cell - WHY there is no price (it
+  // replaces the word "Stale"), or what a shown price is (the labelled mark, a held price, a stale record) as a small
+  // line under it. Paper rows carry it; VTS rows don't, so the VTS mount renders exactly as before.
+  currentPriceNote?: string;
 }
 
 export interface ClosedTrade {
@@ -394,7 +398,8 @@ export function SortableHeader({
   direction,
   onSort,
   align = 'left',
-  extraClass = ''
+  extraClass = '',
+  title,
 }: {
   label: string;
   field: string;
@@ -403,6 +408,8 @@ export function SortableHeader({
   onSort: (field: string) => void;
   align?: 'left' | 'right' | 'center';
   extraClass?: string;
+  // Optional hover text (B-DISPLAY-TRIGGER-PRICE: the `$ Value / Qty` basis). Unset = no attribute, as before.
+  title?: string;
 }) {
   const isActive = currentSort === field;
   const alignClass = align === 'right' ? 'justify-end' : align === 'center' ? 'justify-center' : 'justify-start';
@@ -411,6 +418,7 @@ export function SortableHeader({
     <th
       className={`px-3 py-2 font-medium text-muted-foreground cursor-pointer hover:text-foreground transition-colors select-none ${extraClass}`}
       onClick={() => onSort(field)}
+      title={title}
     >
       <div className={`flex items-center gap-1 ${alignClass}`}>
         <span>{label}</span>

@@ -17,6 +17,7 @@ import { describe, it, expect } from 'vitest';
 import {
   adaptPaperOpenTrade,
   adaptPaperClosedTrade,
+  shownPriceNote,
   type PaperActiveTradeRow,
   type PaperClosedTradeRow,
 } from '../../../client/src/lib/paper-trade-adapter';
@@ -78,7 +79,7 @@ const baseOpenRow: PaperActiveTradeRow = {
     strategyPhaseWeight: 0.88,
   },
   volume24h: 54321,
-  positionValue: 1259.259,
+  entryValue: 1234.56789, // actual entry fill × quantity (100 × 12.3456789)
   tradeMode: 'TARGET',
   chosenEntryMode: 'maker',
   entryFeeRate: 0.004,
@@ -117,24 +118,42 @@ const baseClosedRow: PaperClosedTradeRow = {
 };
 
 describe('adaptPaperOpenTrade — VTS wire-format parity', () => {
-  it('formats distances exactly like the VTS serializer (signed target, unsigned stop)', () => {
-    const t = adaptPaperOpenTrade(baseOpenRow);
-    // (105-102)/102*100 = 2.9412 → '+2.94%'; (98-102)/102*100 = -3.9216 → '-3.92%'
-    expect(t.distanceToTarget).toBe('+2.94%');
-    expect(t.distanceToStop).toBe('-3.92%');
+  it('B-DISPLAY-TRIGGER-PRICE: the price-relative distance strings are gone — "N/A" always, never an entry fallback', () => {
+    // No client renders them (the shared "Dist. T/S (from entry)" cell computes from entry). They used to fall back to
+    // the ENTRY price when the current price was missing, which is exactly the substitution this batch removes.
+    expect(adaptPaperOpenTrade(baseOpenRow).distanceToTarget).toBe('N/A');
+    expect(adaptPaperOpenTrade({ ...baseOpenRow, currentPrice: null }).distanceToStop).toBe('N/A');
   });
 
-  it('emits N/A when target/stop are zero, like VTS', () => {
-    const t = adaptPaperOpenTrade({ ...baseOpenRow, takeProfit: 0, stopLoss: 0 });
-    expect(t.distanceToTarget).toBe('N/A');
-    expect(t.distanceToStop).toBe('N/A');
+  it('B-DISPLAY-TRIGGER-PRICE: an absent price stays absent — no entry fallback, and $ Value is the entry basis', () => {
+    const t = adaptPaperOpenTrade({ ...baseOpenRow, currentPrice: null, grossPnl: null, netPnl: null, estTotalCost: null, estExitFee: null, estExitSlippage: null });
+    expect(t.currentPrice).toBeNull();
+    expect(t.costExitFee).toBeNull();
+    expect(t.costExitSlippage).toBeNull();
+    expect(t.costEntryFee).toBe(1.0); // persisted at creation, price-independent
+    expect(t.dollarValue).toBe(1234.57); // the server's entry basis, not a price-fed figure
+  });
+
+  it('B-DISPLAY-TRIGGER-PRICE: the Current-cell note says why there is no price, or what a shown price is', () => {
+    const base = { price: null, basis: null, detail: null, stale: false, staleReason: null, recordAgeMs: null, observationAgeMs: null } as const;
+    expect(shownPriceNote(undefined)).toBeUndefined();
+    expect(shownPriceNote({ ...base, state: 'pending_entry', reason: 'pending_entry' })).toBe('pending entry, not filled yet');
+    expect(shownPriceNote({ ...base, state: 'never_checked', reason: 'paper_engine_unavailable' })).toBe('paper engine not running');
+    expect(shownPriceNote({ ...base, state: 'never_checked', reason: 'not_checked_since_engine_start' })).toBe('not checked yet since restart');
+    expect(shownPriceNote({ ...base, state: 'no_decision', reason: 'equity_tick_missing' })).toBe('no exit price (equity_tick_missing)');
+    expect(shownPriceNote({ ...base, price: 5, state: 'held_for_booking', reason: 'held_for_booking' })).toBe('held for booking after an outage (held_for_booking)');
+    expect(shownPriceNote({ ...base, price: 5, basis: 'mark', state: 'priced', reason: 'spread_blown_off' })).toBe('mark, bid not armed (spread_blown_off)');
+    expect(shownPriceNote({ ...base, price: 5, basis: 'bid', state: 'priced', reason: 'ok' })).toBeUndefined();
+    expect(shownPriceNote({ ...base, price: 5, basis: 'bid', state: 'priced', reason: 'ok', stale: true, staleReason: 'engine_stopped' })).toBe('stale: engine_stopped');
+    expect(adaptPaperOpenTrade({ ...baseOpenRow, currentPrice: null, shownPrice: { ...base, state: 'no_decision', reason: 'cold_mark_wait' } }).currentPriceNote)
+      .toBe('no exit price (cold_mark_wait)');
   });
 
   it('signs the percent strings and applies VTS decimal precisions', () => {
     const t = adaptPaperOpenTrade(baseOpenRow);
     expect(t.grossProfitPercent).toBe('+2.00%');
     expect(t.netProfitPercent).toBe('+1.66%');
-    expect(t.dollarValue).toBe(1259.26);   // 2dp
+    expect(t.dollarValue).toBe(1234.57);   // 2dp of the entry basis
     expect(t.quantity).toBe(12.345679);    // 6dp
     // 4dp — (4.19105).toFixed(4) = '4.1910' (the double sits just under the
     // midpoint), same parseFloat(toFixed(4)) path the VTS serializer runs.

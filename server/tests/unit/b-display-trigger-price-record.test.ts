@@ -22,7 +22,11 @@ import {
   PENDING_ENTRY_REASON,
   HELD_FOR_BOOKING_REASON,
   NO_RECORD_REASON,
+  openTradeShownPrice,
+  NEVER_CHECKED_REASON,
+  ENGINE_UNAVAILABLE_REASON,
   type ExitTriggerRecord,
+  type ExitTriggerView,
 } from '../../core/trading/exit-trigger-record';
 
 const AEE = readFileSync(resolve(__dirname, '../../services/active-execution-engine.ts'), 'utf8');
@@ -250,5 +254,76 @@ describe('row 3c P9 — freshness (F-10 (i)-(iv)), with no time threshold', () =
 
   it('a record with no stated observation time reports no observation age (never invented)', () => {
     expect(exitTriggerRecordFreshness(rec(T, null), live, T).observationAgeMs).toBeNull();
+  });
+});
+
+describe('row 3c P4 — the price an Open Trades row shows (OBJ-2/OBJ-3)', () => {
+  const T = 1_800_000_000_000;
+  const view = (r: Partial<ExitTriggerRecord>, fresh: Partial<ExitTriggerView> = {}): ExitTriggerView => ({
+    record: { kind: 'decided', price: 50, basis: 'bid', reason: 'ok', detail: null, observedAtMs: T - 800, clock: 'venue', cycleStartMs: T - 500, ...r },
+    stale: false, staleReason: null, recordAgeMs: 500, observationAgeMs: 800, ...fresh,
+  });
+
+  it('priced on the bid, or on the labelled mark with its off-reason', () => {
+    expect(openTradeShownPrice({ pending: false, engineAvailable: true, view: view({}) }))
+      .toMatchObject({ price: 50, basis: 'bid', state: 'priced', observationAgeMs: 800, clock: 'venue' });
+    expect(openTradeShownPrice({ pending: false, engineAvailable: true, view: view({ basis: 'mark', reason: 'spread_blown_off' }) }))
+      .toMatchObject({ price: 50, basis: 'mark', state: 'priced', reason: 'spread_blown_off' });
+  });
+
+  it('a pending entry is deliberately not shown — the ROW decides it, whatever the record says', () => {
+    expect(openTradeShownPrice({ pending: true, engineAvailable: true, view: view({}) }))
+      .toMatchObject({ price: null, basis: null, state: 'pending_entry', reason: PENDING_ENTRY_REASON });
+  });
+
+  it('never checked: no engine in this process, or no record for the position', () => {
+    expect(openTradeShownPrice({ pending: false, engineAvailable: false, view: null })).toMatchObject({ price: null, state: 'never_checked', reason: ENGINE_UNAVAILABLE_REASON });
+    expect(openTradeShownPrice({ pending: false, engineAvailable: true, view: null })).toMatchObject({ price: null, state: 'never_checked', reason: NEVER_CHECKED_REASON });
+  });
+
+  it('no decision: a skip reason, or a decision with no price — the predicate is the price, never the basis', () => {
+    expect(openTradeShownPrice({ pending: false, engineAvailable: true, view: view({ kind: 'skipped', price: null, basis: 'none', reason: 'equity_tick_missing', observedAtMs: null }) }))
+      .toMatchObject({ price: null, basis: null, state: 'no_decision', reason: 'equity_tick_missing' });
+    // A record that names a basis but carries no price is still an absence.
+    expect(openTradeShownPrice({ pending: false, engineAvailable: true, view: view({ kind: 'skipped', price: null, basis: 'bid', reason: 'no_bid_side' }) }))
+      .toMatchObject({ price: null, basis: null, state: 'no_decision' });
+  });
+
+  it('held for booking shows the captured price with no basis claimed; staleness passes through', () => {
+    const s = openTradeShownPrice({ pending: false, engineAvailable: true,
+      view: view({ kind: 'held_for_booking', price: 47.5, basis: 'none', reason: HELD_FOR_BOOKING_REASON, observedAtMs: null }, { stale: true, staleReason: 'engine_stopped', observationAgeMs: null }) });
+    expect(s).toMatchObject({ price: 47.5, basis: null, state: 'held_for_booking', stale: true, staleReason: 'engine_stopped', observationAgeMs: null });
+  });
+});
+
+describe('row 3c P4/P6 — the open-trades route serves the record, not a midpoint or the entry price', () => {
+  const ROUTES = readFileSync(resolve(__dirname, '../../routes.ts'), 'utf8');
+  const start = ROUTES.indexOf("apiRouter.get('/active-engine/active-trades'");
+  const handler = stripLineComments(ROUTES.slice(start, ROUTES.indexOf("apiRouter.get('/active-engine/pipeline-tail'", start)));
+
+  it('the row price is the shown price, with no entry fallback left in the handler', () => {
+    expect(start).toBeGreaterThan(0);
+    expect(handler).toContain('const currentPrice = shown.price;');
+    expect(handler).not.toMatch(/entry_fallback|FALLBACK_TO_ENTRY|let currentPrice = entryPrice/);
+    expect(handler).toContain("getEngine('paper')");
+    expect(handler).not.toContain('modeRegistry');
+  });
+
+  it('the dead distance and health fields, and the four unrendered portfolio fields, are gone from THIS handler', () => {
+    for (const f of ['distanceToTP', 'distanceToSL', 'distanceToTPDollars', 'distanceToSLDollars', 'health', 'totalPositionValue', 'currentBalance', 'fallbackType', 'positionValue']) {
+      expect(handler).not.toMatch(new RegExp(`\\b${f}\\b`));
+    }
+    expect(handler).toMatch(/portfolio: \{\s*startingBalance,\s*realizedBalance,\s*midpointUnrealized\s*\}/);
+  });
+
+  it('P6: exit slippage only on a labelled-mark row; the header midpoint excludes pending rows and counts the unpriced', () => {
+    expect(handler).toContain("currentPrice !== null && shown.basis === 'mark' ? currentPrice * (SLIPPAGE_PCT / 100) * quantity : null");
+    expect(handler).toContain('excludedNoPrice: openRows.length - midCounted.length');
+    expect(handler).toMatch(/if \(!isPending && _pxCls\)/);
+  });
+
+  it('$ Value is the single entry basis; a row with no shown price is never "venue quiet" (its note would be swallowed)', () => {
+    expect(handler).toContain('entryValue: entryBasisValue(entryPrice, quantity)');
+    expect(handler).toContain('priceVenueQuiet: shown.price !== null && shown.observationAgeMs !== null && shown.observationAgeMs > VENUE_QUIET_MS');
   });
 });

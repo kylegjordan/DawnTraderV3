@@ -95,6 +95,16 @@ export interface RealizedPnlInput {
  * close endpoint — the two paths MUST produce identical numbers for identical
  * economics, which is the whole point of a single implementation.
  */
+/**
+ * The capital ACTUALLY deployed in a position: actual entry fill × quantity. The one implementation of the entry basis —
+ * `computeRealizedPnl` (and so `computeOpenPnl`) use it, and the Open Trades route ships it as the `$ Value` column for
+ * every row, priced or not (B-DISPLAY-TRIGGER-PRICE, Langston ruling 2026-12-27: the column is fixed entry exposure on
+ * both mounts, and it is the literal denominator of the two percent columns beside it). Price-independent by definition.
+ */
+export function entryBasisValue(actualEntryPrice: number, quantity: number): number {
+  return actualEntryPrice * quantity;
+}
+
 export function computeRealizedPnl(input: RealizedPnlInput): RealizedPnl {
   const { actualEntryPrice, actualExitPrice, quantity, entryFee, exitFee } = input;
 
@@ -106,7 +116,7 @@ export function computeRealizedPnl(input: RealizedPnlInput): RealizedPnl {
   // Denominator is the capital ACTUALLY deployed, consistent with the actual-fill
   // gross above. The `> 0` guard is preserved from all three original sites: a
   // zero/absent basis yields 0, never NaN or Infinity.
-  const entryValue = actualEntryPrice * quantity;
+  const entryValue = entryBasisValue(actualEntryPrice, quantity);
   const netPnlPercent = entryValue > 0 ? (netPnl / entryValue) * 100 : 0;
 
   return { grossPnl, totalCost, netPnl, netPnlPercent, entryValue };

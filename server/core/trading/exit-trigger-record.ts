@@ -140,3 +140,59 @@ export function exitTriggerRecordFreshness(
   else if (stamps.lastGuardRefusedAtMs !== null && stamps.lastGuardRefusedAtMs > record.cycleStartMs) staleReason = 'cycle_overran';
   return { stale: staleReason !== null, staleReason, recordAgeMs, observationAgeMs };
 }
+
+/** What the engine hands a reader for one position: the record plus its freshness (`getExitTriggerView`). */
+export type ExitTriggerView = { record: ExitTriggerRecord } & ReturnType<typeof exitTriggerRecordFreshness>;
+
+/**
+ * B-DISPLAY-TRIGGER-PRICE P4 — the price an Open Trades row SHOWS, and why (scope OBJ-2, OBJ-3; pre-audit F-4, F-5).
+ * The shown price is the price the exit check compared to the stop and target, never a midpoint and never the entry
+ * price. Absence is stated, with its reason:
+ *   - `pending_entry`  a resting maker entry has not filled; an exit price is deliberately not shown (F-5, case 6);
+ *   - `never_checked`  the engine holds no record for this position (case 2);
+ *   - `no_decision`    the last check decided nothing — a skip reason, or no transactable side (cases 1, 3, 4);
+ *   - `held_for_booking` an exit was decided and is held for booking after an outage, at the captured price (case 5);
+ *   - `priced`         the exit check decided on this price, on the bid or the labelled mark (case 7).
+ * The predicate is the price, never the basis (scope C-1). Staleness and ages pass through unchanged (F-10).
+ */
+export type ShownPriceState = 'priced' | 'held_for_booking' | 'pending_entry' | 'no_decision' | 'never_checked';
+
+export interface OpenTradeShownPrice {
+  price: number | null;
+  /** `bid` or `mark` only on a priced row; null otherwise (a held price's basis is not recorded). */
+  basis: 'bid' | 'mark' | null;
+  state: ShownPriceState;
+  /** The skip or absence reason; on a priced row, the trigger's own reason (an unarmed xStock's off-reason). */
+  reason: string | null;
+  detail: string | null;
+  stale: boolean;
+  staleReason: StaleReason | null;
+  recordAgeMs: number | null;
+  observationAgeMs: number | null;
+  clock: ObservationClock | null;
+}
+
+export const NEVER_CHECKED_REASON = 'not_checked_since_engine_start';
+export const ENGINE_UNAVAILABLE_REASON = 'paper_engine_unavailable';
+
+export function openTradeShownPrice(input: {
+  /** The position row is a resting maker entry (`state = 'pending'`). The ROW decides this, not the record. */
+  pending: boolean;
+  engineAvailable: boolean;
+  view: ExitTriggerView | null;
+}): OpenTradeShownPrice {
+  const none = { basis: null, detail: null, stale: false, staleReason: null, recordAgeMs: null, observationAgeMs: null, clock: null } as const;
+  if (input.pending) return { ...none, price: null, state: 'pending_entry', reason: PENDING_ENTRY_REASON };
+  if (!input.engineAvailable) return { ...none, price: null, state: 'never_checked', reason: ENGINE_UNAVAILABLE_REASON };
+  const v = input.view;
+  if (v === null) return { ...none, price: null, state: 'never_checked', reason: NEVER_CHECKED_REASON };
+  const r = v.record;
+  const fresh = { stale: v.stale, staleReason: v.staleReason, recordAgeMs: v.recordAgeMs, observationAgeMs: v.observationAgeMs, clock: r.clock, detail: r.detail };
+  if (r.kind === 'held_for_booking') {
+    return { ...fresh, price: Number.isFinite(r.price) ? r.price : null, basis: null, state: 'held_for_booking', reason: r.reason };
+  }
+  if (r.kind === 'decided' && r.price !== null && Number.isFinite(r.price) && r.price > 0 && r.basis !== 'none') {
+    return { ...fresh, price: r.price, basis: r.basis, state: 'priced', reason: r.reason };
+  }
+  return { ...fresh, price: null, basis: null, state: 'no_decision', reason: r.reason };
+}
