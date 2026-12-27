@@ -57,12 +57,12 @@ class CaptureRefused(Exception):
 # the nightly check on the fallback branch, where a changed digest is what orders the re-render. Inputs:
 #   the sha256 of the source bytes of every first-party module on the render path (RENDER_MODULES:
 #   test_step6_fences.py proves it equals the modules a fresh `import ci_build, ci_codex_capture` loads from
-#   conversation-index/ and transcript-archive/), each TAKEN BY THE MODULE ITSELF AT EXEC (`SOURCE_SHA256`, C-46) and
-#   never re-read here: dt_runlock and dt_transcript load before the run lock, and the nightly trigger then waits up
-#   to 15 min for it, so an install could swap the bin between their import and this digest. A digest read from the
-#   files then would name code that never ran, and an identical render would restamp a stale copy (Langston Part 4a).
-#   Residual: the microseconds between a module's compile and its own read of __file__, in the same import;
+#   conversation-index/ and transcript-archive/), each TAKEN BY THE MODULE ITSELF AT EXEC (`SOURCE_SHA256`, C-46);
 #   the sorted [name, length] of every loaded layer-(c) entry; and the sorted unreachable names.
+# WHY AT EXEC, never re-read here (C-46, Langston Part 4a): dt_runlock and dt_transcript load before the run lock, and
+# the nightly trigger then waits up to 15 min for it, so an install could swap the bin between their import and this
+# digest. A digest read from the files then would name code that never ran, and an identical render would restamp a
+# stale copy. Residual: the microseconds between a module's compile and its own read of __file__, in the same import.
 # KEY-INDEPENDENT on purpose: the HMAC key is fresh every run, so a digest over the macs would change every night.
 # LIMIT (Langston, C-42 PROCEED 2026-12-26): a layer-(c) value that changes at the same name and length leaves the
 # digest unchanged, and on the C-4 fallback branch the digest IS the re-render trigger, so stored copies are not

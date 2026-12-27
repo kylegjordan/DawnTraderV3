@@ -21,8 +21,8 @@ with open(__file__, "rb") as _src:   # C-46 (Langston Part 4a): this module's so
     SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()
 del _src
 
-import ci_redact
-import ci_text
+import ci_redact   # noqa: E402 - after the C-46 SOURCE_SHA256 block
+import ci_text   # noqa: E402 - after the C-46 SOURCE_SHA256 block
 
 SHARED_FIELDS = ("source_class", "role", "source_id", "date", "batches")
 

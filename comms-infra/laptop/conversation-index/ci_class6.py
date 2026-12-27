@@ -34,7 +34,7 @@ with open(__file__, "rb") as _src:   # C-46 (Langston Part 4a): this module's so
     SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()
 del _src
 
-import ci_remote
+import ci_remote   # noqa: E402 - after the C-46 SOURCE_SHA256 block
 
 REVIEWER_ROOTS = (("langston", "/home/langston/.claude/projects"), ("coltrane", "/home/coltrane/.codex/sessions"))
 REMOTE_HOST = "root@204.168.141.77"
