@@ -1,4 +1,4 @@
-OBJ-3 ENUMERATION at origin/migration/aws-supabase @ 428e8265fa46b014e7f2ebf7bb3d748337bc6854
+OBJ-3 ENUMERATION at 428e8265fa46b014e7f2ebf7bb3d748337bc6854 @ 428e8265fa46b014e7f2ebf7bb3d748337bc6854
 whole history: 20906 commits · cutoff 2026-06-24T12:07:01Z (--cutoff, from staging go-live.conf) · tick window 300 commits, oldest in window 2026-12-26T18:36:39+01:00
 alias table EQUIV (unify.py): {"B-GRID-REPRESENTABILITY":"F-G-1","B-EXIT-TRANSACTABLE-SIDE":"F-G-2","B-ATR-SOURCE-FIX":"P19-B8.5l"}
 
@@ -8,8 +8,8 @@ alias table EQUIV (unify.py): {"B-GRID-REPRESENTABILITY":"F-G-1","B-EXIT-TRANSAC
 | F-G | `F-G-2` | 51 / 0 / 51 / 0 | 2026-08-29..2026-09-28 | - · - · F_G_2_COMPLETION_REPORT.md | B-EXIT-TRANSACTABLE-SIDE: B_EXIT_TRANSACTABLE_SIDE_SCOPE.md · - · - | not in window: not enrolled |
 | F-G | `F-G` | 7 / 0 / 7 / 0 | 2026-08-25..2026-08-27 | - · - · - | - | not in window: not enrolled |
 | R-<NAME> | `R-OPENING-RANGE-DEJABREW-EDGE` | 36 / 0 / 36 / 0 | 2026-12-13..2026-12-24 | R_OPENING_RANGE_DEJABREW_EDGE_SCOPE.md · R_OPENING_RANGE_DEJABREW_EDGE_PRE_AUDIT.md · - | - | not in window: not enrolled |
-| R-<NAME> | `R-SBT-XSTOCK-PUBLISHED-BASELINE` | 11 / 0 / 11 / 0 | 2026-11-12..2026-11-30 | R_SBT_XSTOCK_PUBLISHED_BASELINE_SCOPE.md · R_SBT_XSTOCK_PUBLISHED_BASELINE_PRE_AUDIT.md · - | - | not in window: not enrolled |
 | R-<NAME> | `R-KRAKEN-OPENING-RANGE` | 9 / 0 / 9 / 0 | 2026-11-29..2026-12-03 | - · - · - | - | not in window: not enrolled |
+| R-<NAME> | `R-SBT-XSTOCK-PUBLISHED-BASELINE` | 9 / 0 / 9 / 0 | 2026-11-12..2026-11-30 | R_SBT_XSTOCK_PUBLISHED_BASELINE_SCOPE.md · R_SBT_XSTOCK_PUBLISHED_BASELINE_PRE_AUDIT.md · - | - | not in window: not enrolled |
 | R-<NAME> | `R-XSTOCK-PATTERN-TYPE` | 1 / 0 / 1 / 1 | 2026-12-26..2026-12-26 | - · - · - | - | in window, no code commit: not enrolled (applyCutoff, lastCode null) |
 | reorg-B<n> | `reorg-B2.1` | 19 / 19 / 0 / 0 | 2026-06-20..2026-06-21 | P19_REORG_B2_1_SCOPE.md · P19_REORG_B2_1_PRE_AUDIT.md · P19_REORG_B2_1_COMPLETION_REPORT.md | P19-REORG-B2.1: P19_REORG_B2_1_SCOPE.md · P19_REORG_B2_1_PRE_AUDIT.md · P19_REORG_B2_1_COMPLETION_REPORT.md | not in window: not enrolled |
 | reorg-B<n> | `reorg-B2` | 17 / 17 / 0 / 0 | 2026-06-20..2026-06-20 | P19_REORG_B2_SCOPE.md · P19_REORG_B2_PRE_AUDIT.md · P19_REORG_B2_COMPLETION_REPORT.md | P19-REORG-B2: P19_REORG_B2_SCOPE.md · P19_REORG_B2_PRE_AUDIT.md · P19_REORG_B2_COMPLETION_REPORT.md | not in window: not enrolled |
@@ -30,10 +30,280 @@ alias table EQUIV (unify.py): {"B-GRID-REPRESENTABILITY":"F-G-1","B-EXIT-TRANSAC
 
 TOTALS by class (ids · commits whole history · commits after cutoff · ids with a commit in the window):
   F-G            3 · 126 · 126 · 0
-  R-<NAME>       4 · 57 · 57 · 1
+  R-<NAME>       4 · 55 · 55 · 1
   reorg-B<n>     12 · 79 · 29 · 0
   P<n>-B-<NAME>  4 · 129 · 129 · 1
-  ALL            23 · 391 · 341 · 2
+  ALL            23 · 389 · 339 · 2
+
+BRACKETED subjects after the cutoff (leading '['; the grader returns null for all of them): 1 distinct tokens, 2 subjects:
+R-SBT-XSTOCK-PUBLISHED-BASELINE 2 [R-<NAME>]
 
 OTHER unparsed leading tokens after the cutoff (402 distinct, 5907 subjects), every one:
 PM 915 · Governance 855 · Memory 667 · Merge 527 · CC-B 246 · CC-C 227 · CC-A 203 · MEMORY_CC_B 196 · MEMORY_CC_C 131 · CC-INFRA 118 · MEMORY_CC_A 96 · Infra 94 · RUNNING_ISSUES 82 · memory 64 · Feature 52 · Running 52 · Plan 33 · Pre-audit 29 · File 28 · Release 26 · KD-67 25 · Step 23 · Codex 23 · WIP 22 · Langston 22 · MEMORY_CC_INFRA 21 · The 21 · Scope 20 · Daily 19 · row 19 · KD-231 18 · Pre-live 18 · Feature-watch 17 · MISTAKE_PATTERNS 15 · CLAUDE.md 15 · Ledger 15 · MEMORY_PM 14 · Phase 14 · Findings 14 · Decision 13 · Pricing 13 · PHASE_19_PLAN 13 · Kyle 13 · Step-4 13 · KD-197 12 · PM-HEARTBEAT 12 · Pre-Phase-25 12 · KD-184 11 · Push 11 · Coltrane 11 · OBJ-4 11 · Active-path 11 · GOVERNANCE_EXCEPTIONS 10 · KD-186 10 · Pre-sprint 10 · Analyst 10 · Row 9 · Sprint 9 · ANALYST 9 · Alert 9 · Storage 8 · Correct 8 · PRICING_DATA_ARCHITECTURE 8 · ACTIVE_PATH_FLOW 7 · KD-262 7 · KD-235 7 · Design 7 · Scratch 7 · crew-status 7 · FOLLOWUP-MEMORY 6 · KD-70 6 · KD-62 6 · Wake 6 · Revert 6 · Record 6 · Edit 6 · Study 6 · Retention 6 · B6.8 6 · Claude 5 · KD-192 5 · Fix 5 · Place 5 · INFRA 5 · NEW 5 · KD-69 5 · Task 5 · Mistake 5 · PRICE_FEED_MAP 5 · Audit 5 · Standing 5 · Weekly 4 · KD-252 4 · KD-71 4 · KD-115 4 · KD-34 4 · Reach-impact 4 · Renumber 4 · OBJ-1 4 · Step-2 4 · Pre-registration 4 · Cohort 4 · SIM 4 · Change 4 · AMENDMENT 4 · Verification 4 · Phase-25 4 · Learning 4 · Board 4 · Recommendations 4 · Deploy 3 · DEPLOY_WINDOWS 3 · Withdraw 3 · Close 3 · KD-194 3 · KD-170 3 · transcript 3 · Analysis 3 · Paper 3 · r6 3 · Reconcile 3 · Three 3 · My 3 · B-R-FROM-COST 3 · WITHDRAW 3 · Roster 3 · New 3 · Kraken 3 · wrong-object 3 · Output 3 · Price-age 3 · OBJ-3 3 · Costing 3 · Machinery 3 · HOTFIX 3 · Roadmap 3 · Part 3 · CONDUCT 3 · Shared 3 · Kyle-directed 3 · STORAGE_POLICY 3 · Crypto 3 · Completion 3 · Playbook 3 · Comms 3 · RTB 3 · KD-255 2 · KD-254 2 · KD-251 2 · KD-66 2 · KD-250 2 · KD-249 2 · KD-185 2 · KD-179 2 · KD-155 2 · KD-112 2 · C-P5 2 · KD-72 2 · Joint 2 · Status 2 · ALERT_HANDLING_PROTOCOL 2 · Edge 2 · Rule 2 · Feed-by-situation 2 · Strike 2 · fix-relocates 2 · r7 2 · r3 2 · Incident 2 · OBJ-8 2 · r11 2 · r10 2 · r9 2 · r8 2 · Section 2 · Make 2 · MISTAKE 2 · SYSTEM 2 · P-7 2 · Hotfix 2 · Positive 2 · workflow-07 2 · Phase-19 2 · Master 2 · OBJ-6b 2 · Work 2 · THE 2 · OBJ-2 2 · F11 2 · Delivery 2 · SCRATCH_CHECKLIST 2 · OBJ-0 2 · Book 2 · Give 2 · Add 2 · Flow-doc 2 · Issue-homing 2 · P25 2 · MEMORY 2 · KD-275 1 · KD-274 1 · Parked 1 · KD-183 1 · KD-253 1 · KD-75 1 · KD-243 1 · S9 1 · Land 1 · KD-212 1 · KD-209 1 · KD-210 1 · KD-207..211 1 · KD-207 1 · KD-206 1 · KD-205 1 · Align 1 · Clarify 1 · Apply 1 · Preserve 1 · R2prime 1 · KD-156 1 · KD-148 1 · Declare 1 · Birth 1 · KD-32 1 · test 1 · KD-117 1 · KD-114 1 · Old 1 · KD-113 1 · KD-110 1 · Weekend 1 · AGENTS.md 1 · Run 1 · Step-9 1 · Step-7 1 · Confidence 1 · Re-land 1 · Venue-quiet 1 · Rename 1 · PAPER-STANDARD 1 · Production-environment 1 · Closed 1 · PUSH_TO_LIVE_PLAN.md 1 · Feed 1 · Price 1 · Resumption 1 · r5 1 · r4 1 · Working 1 · Handover 1 · Three-way 1 · refusal-read-as-noise 1 · REFUTED 1 · SYSTEM_MANUAL 1 · PRICE_FEED_MAP.md 1 · INCIDENT 1 · Finish 1 · FINDING 1 · Step-10 1 · langston-recall 1 · Pre-register 1 · There 1 · Withdrawn 1 · WITHDRAWN 1 · Canonical 1 · Recover 1 · Sort 1 · Repair 1 · Helsinki 1 · contaminated-feed 1 · r14 1 · r13 1 · guard-tests-the-wrong-absence 1 · INSTRUCTION-IN-THE-BODY 1 · Changes 1 · A 1 · Headless 1 · Hurdle 1 · BLOCKER-3 1 · Data 1 · P-8 1 · P-3 1 · P-5 1 · Degradation 1 · Context-limit 1 · Units 1 · Rule-adherence 1 · Model-switch 1 · Archive-use 1 · MULTI_ASSET 1 · Policy 1 · TGT 1 · Treadmill 1 · Cross-reference 1 · Asserted 1 · Composition 1 · Cohort-liveness 1 · Wire 1 · OBJ-5 1 · ROW 1 · Stub 1 · Pricing-trust 1 · Both 1 · MECHANISM_INTEGRATION_PLAN 1 · SEARCH_SURFACES 1 · Third 1 · Per-site 1 · Second 1 · Measured 1 · Correcting 1 · Root 1 · Deployed 1 · Q3 1 · ANSWERED 1 · Exit-path 1 · Re-frame 1 · shell-mangled-text 1 · Observation 1 · Gate 1 · Sealed 1 · Re-verified 1 · verification-weaker-than-claim 1 · RECORD 1 · Staging 1 · Staging-login 1 · Slim 1 · Track 1 · Write 1 · Onboard 1 · Two 1 · Census 1 · Steps 1 · CHANGES_AND_FIXES 1 · Alerts 1 · POST_AUDIT_ROADMAP 1 · Kyle-ruled 1 · tsc 1 · Report 1 · Reporting 1 · Issue-number 1 · r2 1 · Morning 1 · crew_memory 1 · Proposal 1 · Two-batch 1 · Regime 1 · P1a 1 · Target-geometry 1 · Converge 1 · Arm 1 · Cross-ref 1 · Restore 1 · GOV-ARC 1 · Sizing 1 · CI 1 · A8 1 · Pre-scope 1 · Research 1 · Step-11 1 · BATCH_CATALOG 1 · Lane 1 · Provenance 1 · arc 1 · Discharge 1 · Schedule 1 · Rev 1 · Resolve 1 · Session-storage 1 · Slot 1 · Notes 1 · Running-issues 1 · Delete 1 · Issues 1 · Current 1 · Document 1 · fresh-rules 1 · Auto-refresh 1 · Sync 1 · Register 1 · Off-hours 1 · Retract 1 · Starter 1 · Crew 1 · Paper-soak 1 · CRUX 1 · Alert-verification 1 · Anti-false-absence 1 · gitattributes 1 · Mark 1 · governance-checker 1 · Durable 1 · ROOT 1 · daily-claude-model-check 1 · Replay-parity 1 · Queue 1 · B7.1 1 · B6.9 1 · CORRECTION 1 · VTS-flow 1 · Wake-watcher 1 · Permanent 1
+
+CANDIDATE TEST over the 402 OTHER tokens (test: the token holds a dash or a digit, CLAUDE.md 3.0):
+  pass: 162 tokens, 1279 subjects; every one, as token count | rule class | shortens:
+    CC-B 246 | crew name | -
+    CC-C 227 | crew name | -
+    CC-A 203 | crew name | -
+    CC-INFRA 118 | crew name | -
+    Pre-audit 29 | workflow label | -
+    KD-67 25 | decision id (KD) | -
+    KD-231 18 | decision id (KD) | -
+    Pre-live 18 | - | -
+    Feature-watch 17 | - | SHORTENS B-FEATURE-WATCH-ROUTING
+    PHASE_19_PLAN 13 | document name | -
+    Step-4 13 | workflow label | -
+    KD-197 12 | decision id (KD) | -
+    PM-HEARTBEAT 12 | crew name | -
+    Pre-Phase-25 12 | phase reference | -
+    KD-184 11 | decision id (KD) | -
+    OBJ-4 11 | workflow label | -
+    Active-path 11 | - | -
+    KD-186 10 | decision id (KD) | -
+    Pre-sprint 10 | - | -
+    KD-262 7 | decision id (KD) | -
+    KD-235 7 | decision id (KD) | -
+    crew-status 7 | - | SHORTENS B-CREW-STATUS, B-CREW-STATUS-2
+    FOLLOWUP-MEMORY 6 | - | SHORTENS B-TOKEN-WATCH-FOLLOWUP-MEMORY
+    KD-70 6 | decision id (KD) | -
+    KD-62 6 | decision id (KD) | -
+    B6.8 6 | - | SHORTENS P19-B6.8
+    KD-192 5 | decision id (KD) | -
+    KD-69 5 | decision id (KD) | -
+    KD-252 4 | decision id (KD) | -
+    KD-71 4 | decision id (KD) | -
+    KD-115 4 | decision id (KD) | -
+    KD-34 4 | decision id (KD) | -
+    Reach-impact 4 | - | -
+    OBJ-1 4 | workflow label | -
+    Step-2 4 | workflow label | -
+    Pre-registration 4 | - | -
+    Phase-25 4 | phase reference | -
+    KD-194 3 | decision id (KD) | -
+    KD-170 3 | decision id (KD) | -
+    r6 3 | workflow label | -
+    B-R-FROM-COST 3 | - | -
+    wrong-object 3 | MISTAKE_PATTERNS slug | -
+    Price-age 3 | - | SHORTENS B-PRICE-AGE-REFUSAL, B-PRICE-AGE-TRUTH
+    OBJ-3 3 | workflow label | -
+    Kyle-directed 3 | - | -
+    KD-255 2 | decision id (KD) | -
+    KD-254 2 | decision id (KD) | -
+    KD-251 2 | decision id (KD) | -
+    KD-66 2 | decision id (KD) | -
+    KD-250 2 | decision id (KD) | -
+    KD-249 2 | decision id (KD) | -
+    KD-185 2 | decision id (KD) | -
+    KD-179 2 | decision id (KD) | -
+    KD-155 2 | decision id (KD) | -
+    KD-112 2 | decision id (KD) | -
+    C-P5 2 | plan-item label | -
+    KD-72 2 | decision id (KD) | -
+    Feed-by-situation 2 | - | SHORTENS B-FEED-BY-SITUATION-AUDIT
+    fix-relocates 2 | MISTAKE_PATTERNS slug | -
+    r7 2 | workflow label | -
+    r3 2 | workflow label | -
+    OBJ-8 2 | workflow label | -
+    r11 2 | workflow label | -
+    r10 2 | workflow label | -
+    r9 2 | workflow label | -
+    r8 2 | workflow label | -
+    P-7 2 | plan-item label | -
+    workflow-07 2 | workflow label | -
+    Phase-19 2 | phase reference | -
+    OBJ-6b 2 | workflow label | -
+    OBJ-2 2 | workflow label | -
+    F11 2 | workflow label | -
+    OBJ-0 2 | workflow label | -
+    Flow-doc 2 | - | -
+    Issue-homing 2 | - | -
+    P25 2 | phase reference | -
+    KD-275 1 | decision id (KD) | -
+    KD-274 1 | decision id (KD) | -
+    KD-183 1 | decision id (KD) | -
+    KD-253 1 | decision id (KD) | -
+    KD-75 1 | decision id (KD) | -
+    KD-243 1 | decision id (KD) | -
+    S9 1 | workflow label | -
+    KD-212 1 | decision id (KD) | -
+    KD-209 1 | decision id (KD) | -
+    KD-210 1 | decision id (KD) | -
+    KD-207..211 1 | decision id (KD) | -
+    KD-207 1 | decision id (KD) | -
+    KD-206 1 | decision id (KD) | -
+    KD-205 1 | decision id (KD) | -
+    R2prime 1 | workflow label | -
+    KD-156 1 | decision id (KD) | -
+    KD-148 1 | decision id (KD) | -
+    KD-32 1 | decision id (KD) | -
+    KD-117 1 | decision id (KD) | -
+    KD-114 1 | decision id (KD) | -
+    KD-113 1 | decision id (KD) | -
+    KD-110 1 | decision id (KD) | -
+    Step-9 1 | workflow label | -
+    Step-7 1 | workflow label | -
+    Re-land 1 | - | -
+    Venue-quiet 1 | - | SHORTENS B-VENUE-QUIET-ALERTING
+    PAPER-STANDARD 1 | - | SHORTENS B-PAPER-STANDARD-REGISTRATION
+    Production-environment 1 | - | -
+    r5 1 | workflow label | -
+    r4 1 | workflow label | -
+    Three-way 1 | - | -
+    refusal-read-as-noise 1 | MISTAKE_PATTERNS slug | -
+    Step-10 1 | workflow label | -
+    langston-recall 1 | - | -
+    Pre-register 1 | workflow label | -
+    contaminated-feed 1 | MISTAKE_PATTERNS slug | -
+    r14 1 | workflow label | -
+    r13 1 | workflow label | -
+    guard-tests-the-wrong-absence 1 | MISTAKE_PATTERNS slug | -
+    INSTRUCTION-IN-THE-BODY 1 | - | -
+    BLOCKER-3 1 | workflow label | -
+    P-8 1 | plan-item label | -
+    P-3 1 | plan-item label | -
+    P-5 1 | plan-item label | -
+    Context-limit 1 | - | -
+    Rule-adherence 1 | - | -
+    Model-switch 1 | - | -
+    Archive-use 1 | - | -
+    Cross-reference 1 | - | -
+    Cohort-liveness 1 | - | -
+    OBJ-5 1 | workflow label | -
+    Pricing-trust 1 | - | -
+    Per-site 1 | - | -
+    Q3 1 | workflow label | -
+    Exit-path 1 | - | SHORTENS B-EXIT-PATH-TYPING, B-LEGACY-LIVE-EXIT-PATH
+    Re-frame 1 | - | -
+    shell-mangled-text 1 | MISTAKE_PATTERNS slug | -
+    Re-verified 1 | - | -
+    verification-weaker-than-claim 1 | MISTAKE_PATTERNS slug | -
+    Staging-login 1 | - | -
+    Kyle-ruled 1 | - | -
+    Issue-number 1 | - | -
+    r2 1 | workflow label | -
+    Two-batch 1 | - | -
+    P1a 1 | - | -
+    Target-geometry 1 | - | -
+    Cross-ref 1 | - | -
+    GOV-ARC 1 | - | -
+    A8 1 | - | -
+    Pre-scope 1 | - | -
+    Step-11 1 | workflow label | -
+    Session-storage 1 | - | -
+    Running-issues 1 | - | -
+    fresh-rules 1 | - | -
+    Auto-refresh 1 | - | -
+    Off-hours 1 | - | -
+    Paper-soak 1 | - | -
+    Alert-verification 1 | - | -
+    Anti-false-absence 1 | - | -
+    governance-checker 1 | - | -
+    daily-claude-model-check 1 | - | -
+    Replay-parity 1 | - | -
+    B7.1 1 | - | SHORTENS P19-B7.1
+    B6.9 1 | - | SHORTENS P19-B6.9
+    VTS-flow 1 | - | -
+    Wake-watcher 1 | - | -
+  fail (no dash, no digit): 240 tokens, 4628 subjects. Of these, 100 are a whole dash segment of a known batch id (shown; not an id form, so not dispositioned as candidates):
+    PM 915 -> 2 ids (B-PM-CLAUDE, B-PM-DISCIPLINE)
+    Memory 667 -> 4 ids (B-LANGSTON-MEMORY-NOTICES, B-LANGSTON-MEMORY-WRITE-FENCE, B-MEMORY-AUTOLOAD ...)
+    Merge 527 -> 1 ids (B-CLOSE-MERGE)
+    memory 64 -> 4 ids (B-LANGSTON-MEMORY-NOTICES, B-LANGSTON-MEMORY-WRITE-FENCE, B-MEMORY-AUTOLOAD ...)
+    Feature 52 -> 1 ids (B-FEATURE-WATCH-ROUTING)
+    Plan 33 -> 5 ids (B-P19-PLAN-TO-HISTORY, B-PLAN-CURRENCY-CHECK, B-PLAN-PRICE-BASIS ...)
+    File 28 -> 4 ids (B-CONDUCT-FILE, B-DISK-FILE-TIERING, B-LANGSTON-FILE-FLOOR ...)
+    Release 26 -> 1 ids (B-SPREAD-BLOWN-RELEASE-MOVEMENT)
+    Codex 23 -> 3 ids (B-CODEX-CONVERSATION-BACKUP, B-CODEX-FAILOVER, B-CODEX-FAILOVER-AUTOMATION)
+    Langston 22 -> 17 ids (B-LANGSTON-AUTOMEMORY-TRIM, B-LANGSTON-CLAUDEMD-RESIDUAL, B-LANGSTON-CONTEXT ...)
+    Scope 20 -> 1 ids (B-MODE-DELETE-SCOPE)
+    row 19 -> 6 ids (B-ALERT-OWNER-ON-ROW, B-LANGSTON-ENQUEUE-ROW, B-OPEN-REFUSAL-DURABLE-ROW ...)
+    Ledger 15 -> 6 ids (B-ALERT-LANE-LEDGER-OWNER, B-GOV-LEDGER-GRADE, B-LANGSTON-LEDGER-SPLIT ...)
+    Phase 14 -> 4 ids (B-NEW-43-PHASE-1, B-PHASE-A2, B-PHASE-A2-DBS ...)
+    Decision 13 -> 6 ids (B-CAP-COHORT-SPLIT-DECISION, B-DECISION-INSTANT-QUOTE, B-DECISION-RECORDS ...)
+    Analyst 10 -> 1 ids (B-GOV-HYGIENE-ANALYST-1)
+    Row 9 -> 6 ids (B-ALERT-OWNER-ON-ROW, B-LANGSTON-ENQUEUE-ROW, B-OPEN-REFUSAL-DURABLE-ROW ...)
+    ANALYST 9 -> 1 ids (B-GOV-HYGIENE-ANALYST-1)
+    Alert 9 -> 13 ids (B-ALERT-ACTOR-ALLOWLIST, B-ALERT-DEDUPE-REASON-DRIFT, B-ALERT-INSERT-CONTRACT ...)
+    Storage 8 -> 6 ids (B-STORAGE-CATALOG, B-STORAGE-HARDEN, B-STORAGE-HARDEN-WAVE-A ...)
+    Wake 6 -> 12 ids (B-WAKE-ARM-EXCLUSIVE, B-WAKE-HEARTBEAT-CONTROL-DATE, B-WAKE-LEAD-NAME ...)
+    Record 6 -> 5 ids (B-EXCURSION-RECORD, B-LEARNING-RECORD-RESTART, B-TRADE-RECORD-JOINABILITY ...)
+    Retention 6 -> 6 ids (B-ARCHIVE-RETENTION-SIZING, B-EXIT-PROVENANCE-TICKER-RETENTION, B-HELSINKI-DISK-RETENTION ...)
+    Claude 5 -> 1 ids (B-PM-CLAUDE)
+    Fix 5 -> 6 ids (B-ATR-SOURCE-FIX, B-COMMS-CHUNK-FIX, B-EXPLORATION-ANNEAL-CLOSED-FIX ...)
+    NEW 5 -> 38 ids (B-NEW, B-NEW-20, B-NEW-22 ...)
+    Task 5 -> 1 ids (B-TASK-LIST-SLOT)
+    Audit 5 -> 7 ids (B-AUDIT-ROUTE-AUTH, B-CONFIDENCE-AUDIT, B-FEED-BY-SITUATION-AUDIT ...)
+    Cohort 4 -> 1 ids (B-CAP-COHORT-SPLIT-DECISION)
+    Change 4 -> 3 ids (B-CHANGE-CLASS-DOCSET-FIT, B-CHANGE-CLASS-PARSER, B-RULES-CHANGE-CLASS)
+    AMENDMENT 4 -> 1 ids (B-TOKEN-ECONOMY-AMENDMENT-1)
+    Learning 4 -> 2 ids (B-LEARNING-RECORD-RESTART, B-LEARNING-SYSTEM-CENSUS)
+    Board 4 -> 2 ids (B-CREW-BOARD-REMOVAL, B-STATUS-BOARD)
+    Deploy 3 -> 6 ids (B-DEPLOY-ACTOR-ALLOWLIST, B-DEPLOY-DRIFT-LINE, B-DEPLOY-LOCK ...)
+    Close 3 -> 3 ids (B-CLOSE-MERGE, B-CLOSE-REASON-TYPED-WRITER, B-CLOSE-WRITER-COSTS)
+    transcript 3 -> 1 ids (B-TRANSCRIPT-ARCHIVE)
+    Paper 3 -> 10 ids (B-FILTER-DIAG-PAPER, B-PAPER-CONFIRMATION-RUN, B-PAPER-EXIT-EPISODE-NOTIFY ...)
+    Reconcile 3 -> 2 ids (B-LANGSTON-RECONCILE-VERB, B-NEW-36-POLL-RECONCILE)
+    New 3 -> 38 ids (B-NEW, B-NEW-20, B-NEW-22 ...)
+    Kraken 3 -> 2 ids (B-KRAKEN-FEE-WATCH, B-KRAKEN-PRIMARY-KEY-RESOLUTION)
+    HOTFIX 3 -> 6 ids (B-BOOK-TRUNCATE-HOTFIX, B-CHAPLET-OFF-HOTFIX, B-CONDUCT-DELIVERY-HOTFIX ...)
+    CONDUCT 3 -> 2 ids (B-CONDUCT-DELIVERY-HOTFIX, B-CONDUCT-FILE)
+    Shared 3 -> 2 ids (B-ADX-TRUE-RANGE-SHARED, B-SHARED-TMP-ISOLATION)
+    Crypto 3 -> 5 ids (B-CRYPTO-BIRTH-FEED, B-CRYPTO-FEED-WATCHDOG, B-CRYPTO-MARK-AGE-GATE ...)
+    Comms 3 -> 3 ids (B-COMMS-CHUNK-FIX, B-COMMS-IMAGES, B-COMMS-IMAGES-2)
+    RTB 3 -> 9 ids (B-RTB-ADMISSION-TIEBREAK-LIVE, B-RTB-PROMOTION-RETRY-STORM, B-RTB-QUEUED-STATUS-SWEEP ...)
+    Status 2 -> 5 ids (B-CREW-STATUS, B-CREW-STATUS-2, B-RTB-QUEUED-STATUS-SWEEP ...)
+    Rule 2 -> 1 ids (B-AFTERLIVE-TOTAL-RULE)
+    SYSTEM 2 -> 2 ids (B-LEARNING-SYSTEM-CENSUS, B-SYSTEM-CONTEXT-ROW-INVARIANT)
+    Hotfix 2 -> 6 ids (B-BOOK-TRUNCATE-HOTFIX, B-CHAPLET-OFF-HOTFIX, B-CONDUCT-DELIVERY-HOTFIX ...)
+    Delivery 2 -> 1 ids (B-CONDUCT-DELIVERY-HOTFIX)
+    Book 2 -> 11 ids (B-BOOK-BBO-DIVERGENCE, B-BOOK-CHECKSUM-CIRCUIT-BREAKER, B-BOOK-STATE-RESEED-ESCAPE ...)
+    MEMORY 2 -> 4 ids (B-LANGSTON-MEMORY-NOTICES, B-LANGSTON-MEMORY-WRITE-FENCE, B-MEMORY-AUTOLOAD ...)
+    Align 1 -> 2 ids (B-DB-REGIME-ENUM-ALIGN, B-VPG-ROW-ALIGN)
+    Apply 1 -> 1 ids (B-2-LQ-APPLY)
+    Birth 1 -> 2 ids (B-CRYPTO-BIRTH-FEED, B-TOKEN-WATCH-BIRTH-CAP)
+    test 1 -> 2 ids (B-B75-SCRIPT-TEST-HARNESS, B-CI-TEST-HYGIENE)
+    Weekend 1 -> 1 ids (B-XSTOCK-WEEKEND-POSTURE)
+    Run 1 -> 2 ids (B-PAPER-CONFIRMATION-RUN, B-SCHEDULER-DOUBLE-FIRST-RUN)
+    Confidence 1 -> 1 ids (B-CONFIDENCE-AUDIT)
+    Rename 1 -> 1 ids (B-RENAME)
+    Closed 1 -> 5 ids (B-CLOSED-TRADES-CLASS-BACKFILL, B-EXPLORATION-ANNEAL-CLOSED-FIX, B-GUARDRAIL-FAIL-CLOSED ...)
+    Feed 1 -> 12 ids (B-CRYPTO-BIRTH-FEED, B-CRYPTO-FEED-WATCHDOG, B-FEED-BY-SITUATION-AUDIT ...)
+    Price 1 -> 20 ids (B-DISPLAY-TRIGGER-PRICE, B-PLAN-PRICE-BASIS, B-PRICE-AGE-REFUSAL ...)
+    Canonical 1 -> 3 ids (B-CANONICAL-BRIDGE-CHURN, B-CANONICAL-CORPUS-ACCURACY, B-CANONICAL-FREEZE)
+    Repair 1 -> 2 ids (B-GOV-HEARTBEAT-REPAIR, B-PAPER-FACTOR-CAPTURE-REPAIR)
+    Helsinki 1 -> 2 ids (B-HELSINKI-DISK-RETENTION, B-HELSINKI-MOUNT-WATCH)
+    A 1 -> 1 ids (B-STORAGE-HARDEN-WAVE-A)
+    Units 1 -> 1 ids (B-CONCENTRATION-SCORE-UNITS)
+    Policy 1 -> 3 ids (B-EXIT-POLICY-EVALUATOR, B-GUARDRAIL-POLICY-ORPHAN, B-MAXHOLD-POLICY)
+    Wire 1 -> 1 ids (B-OUTCOME-FEEDBACK-WIRE)
+    ROW 1 -> 6 ids (B-ALERT-OWNER-ON-ROW, B-LANGSTON-ENQUEUE-ROW, B-OPEN-REFUSAL-DURABLE-ROW ...)
+    Measured 1 -> 1 ids (B-SLIPPAGE-NEVER-MEASURED)
+    Root 1 -> 3 ids (B-INVENTORY-SCRIPT-ROOT-REDIRECT, B-ORPHAN-ROOT-SCANNER, B-ROOT-DUPLICATE-SCANNER-RETIRE)
+    Observation 1 -> 1 ids (B-OBSERVATION-EPOCH)
+    Gate 1 -> 13 ids (B-ACCUMULATION-GATE, B-B75-COUNT-GATE, B-CHECKER-BLOCK-GATE ...)
+    RECORD 1 -> 5 ids (B-EXCURSION-RECORD, B-LEARNING-RECORD-RESTART, B-TRADE-RECORD-JOINABILITY ...)
+    Staging 1 -> 2 ids (B-DISPATCH-STAGING-VERIFY, B-STAGING-LIVENESS-WATCH)
+    Slim 1 -> 2 ids (B-CLAUDEMD-SLIM, B-RULES-1E-LANGSTON-SLIM)
+    Write 1 -> 3 ids (B-LANGSTON-MEMORY-WRITE-FENCE, B-OHLC-WRITE-ORDER, B-WRITE-TIMEOUT-ORDERING)
+    Two 1 -> 2 ids (B-LANGSTON-TWO-WORKERS, B-TWO-CACHE-INTENT)
+    Census 1 -> 12 ids (B-CENSUS-OWNERLESS-REMAINDER, B-CENSUS-OWNERLESS-TRIAGE, B-CENSUS-PRESPRINT-LIST ...)
+    tsc 1 -> 6 ids (B-SCRIPTS-TSC-COVERAGE, B-TSC-BASELINE-FIX, B-TSC-COVERS-TESTS ...)
+    Reporting 1 -> 1 ids (B-GOV-REPORTING)
+    Regime 1 -> 5 ids (B-4-7-PER-CLASS-REGIME, B-DB-REGIME-ENUM-ALIGN, B-REGIME-INPUTS-LIVE ...)
+    Arm 1 -> 3 ids (B-ARM-REMOVAL, B-FEED-HEALTH-GRADE-ARM, B-WAKE-ARM-EXCLUSIVE)
+    Restore 1 -> 2 ids (B-ATR-RESTORE, B-SIZING-DEC-RESTORE)
+    Sizing 1 -> 4 ids (B-ARCHIVE-RETENTION-SIZING, B-SIZING-DEC-RESTORE, B-SIZING-FENCE-WALK-WIDEN ...)
+    CI 1 -> 3 ids (B-CI-SPLIT-SLOW-TESTS, B-CI-TEST-HYGIENE, B-NEW-43-CI-RECOVERY)
+    Lane 1 -> 4 ids (B-ALERT-LANE-LEDGER-OWNER, B-EXPLORATION-LANE-MARKER, B-OPENTRADE-REFRESH-LANE ...)
+    Provenance 1 -> 5 ids (B-DTREVIEW-ABSENCE-PROVENANCE, B-EXIT-PROVENANCE, B-EXIT-PROVENANCE-TICKER-RETENTION ...)
+    arc 1 -> 1 ids (B-AMR-INPUT-INTEGRITY-ARC)
+    Slot 1 -> 2 ids (B-SLOT-PLACEMENT-CHECK, B-TASK-LIST-SLOT)
+    Delete 1 -> 2 ids (B-CHAPLET-DELETE, B-MODE-DELETE-SCOPE)
+    Register 1 -> 1 ids (B-TRADE-TIER-REGISTER)
+    Crew 1 -> 5 ids (B-CREW-ACCESS-HARDEN, B-CREW-BOARD-REMOVAL, B-CREW-COORD ...)
+    Mark 1 -> 2 ids (B-CRYPTO-MARK-AGE-GATE, B-VTS-MARK-SIDE)
+    Durable 1 -> 2 ids (B-BOOK-STATE-RESTART-DURABLE, B-OPEN-REFUSAL-DURABLE-ROW)
+    ROOT 1 -> 3 ids (B-INVENTORY-SCRIPT-ROOT-REDIRECT, B-ORPHAN-ROOT-SCANNER, B-ROOT-DUPLICATE-SCANNER-RETIRE)
+    Queue 1 -> 5 ids (B-ALERT-QUEUE-INTEGRITY, B-LANGSTON-QUEUE, B-LANGSTON-QUEUE-2 ...)
+  known batch ids the SHORTENS check searched: 712

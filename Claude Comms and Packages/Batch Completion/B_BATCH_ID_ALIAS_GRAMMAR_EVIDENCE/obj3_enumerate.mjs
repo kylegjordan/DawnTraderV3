@@ -85,14 +85,21 @@ const CLASSES = [
   ['reorg-B<n>', /^reorg-B\d+(?:\.\d+)*[a-z]?$/],
   ['P<n>-B-<NAME>', /^P\d{1,3}-B-[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*$/],
 ];
-const leadToken = (s) => { const m = /^\[?([A-Za-z][A-Za-z0-9._-]*)/.exec(s); return m ? m[1].replace(/[._-]+$/, '') : null; };
+// r2 (Langston Step-2 C-2): the token is read AT INDEX 0, as the grader reads it
+// (config.mjs:77-83, m.index === 0 after trimming whitespace). A subject that leads with '[' is
+// not classed here: the grader returns null for it whatever id it carries (config.mjs:74-76
+// NOTE), so bracketed subjects are reported in their own section below, with the ids inside.
+const leadToken = (s) => { const m = /^([A-Za-z][A-Za-z0-9._-]*)/.exec(s.replace(/^\s+/, '')); return m ? m[1].replace(/[._-]+$/, '') : null; };
+const bracketToken = (s) => { const m = /^\s*\[([A-Za-z][A-Za-z0-9._-]*)/.exec(s); return m ? m[1].replace(/[._-]+$/, '') : null; };
 
-const ids = new Map(); const other = new Map();
+const ids = new Map(); const other = new Map(); const bracketed = new Map();
 commits.forEach((c, i) => {
   if (C.extractLeadingBatchId(c.subject)) return;
+  const t = Date.parse(c.date);
+  const bt = bracketToken(c.subject);
+  if (bt) { if (t >= cutoffMs) { const b = bracketed.get(bt) || { n: 0 }; b.n++; bracketed.set(bt, b); } return; }
   const tok = leadToken(c.subject);
   if (!tok) return;
-  const t = Date.parse(c.date);
   const cls = CLASSES.find(([, re]) => re.test(tok));
   if (!cls) { if (t >= cutoffMs) other.set(tok, (other.get(tok) || 0) + 1); return; }
   if (!ids.has(tok)) ids.set(tok, { id: tok, cls: cls[0], all: 0, pre: 0, post: 0, inWindow: 0, first: t, last: t, windowLastCode: null, sample: c.hash.slice(0, 9) });
@@ -142,6 +149,63 @@ let gi = 0, ga = 0, gp = 0, gw = 0;
 console.log('\nTOTALS by class (ids · commits whole history · commits after cutoff · ids with a commit in the window):');
 for (const [n] of CLASSES) { const t = totals.get(n) || { ids: 0, all: 0, post: 0, win: 0 }; gi += t.ids; ga += t.all; gp += t.post; gw += t.win; console.log(`  ${n.padEnd(14)} ${t.ids} · ${t.all} · ${t.post} · ${t.win}`); }
 console.log(`  ${'ALL'.padEnd(14)} ${gi} · ${ga} · ${gp} · ${gw}`);
+const bk = [...bracketed.entries()].sort((a, b) => b[1].n - a[1].n);
+const bkClass = (tok) => { const c = CLASSES.find(([, re]) => re.test(tok)); return c ? c[0] : (C.extractLeadingBatchId(tok) === tok ? 'parseable form' : 'not an id form'); };
+console.log(`\nBRACKETED subjects after the cutoff (leading '['; the grader returns null for all of them): ${bk.length} distinct tokens, ${bk.reduce((s, [, b]) => s + b.n, 0)} subjects:`);
+console.log(bk.map(([k, b]) => `${k} ${b.n} [${bkClass(k)}]`).join(' · ') || '(none)');
+
 const o = [...other.entries()].sort((a, b) => b[1] - a[1]);
 console.log(`\nOTHER unparsed leading tokens after the cutoff (${o.length} distinct, ${o.reduce((s, [, n]) => s + n, 0)} subjects), every one:`);
 console.log(o.map(([k, n]) => `${k} ${n}`).join(' · '));
+
+// r2 (Langston Step-2 C-3): the candidate test, applied to EVERY OTHER token.
+//  THE TEST  CLAUDE.md section 3.0 gives every batch form a dash or a digit (Phase NN,
+//            P<phase>-B<n>, B-<NAME>, B-NEW-NN, sub-batch suffixes). A token with neither cannot
+//            be a batch id; every token with one is a CANDIDATE and gets a disposition.
+//  Each candidate is printed with (a) a rule class, where one of the fixed rules below matches,
+//  and (b) SHORTENS: every batch id named in BATCH_CATALOG / MASTER_PLAN / SPRINT_TO_LIVE_PLAN /
+//  PHASE_19_PLAN at the ref, or derived from a Scope Files / Batch Completion name, that holds the
+//  token as a whole run of its dash segments (case-insensitive). A shortens hit is a lead that the
+//  token is an informal short form of a real batch, and is dispositioned by hand.
+//  The no-dash-no-digit tokens get the same SHORTENS check, printed, so the exclusion is visible.
+const RULES = [
+  ['crew name', /^(CC-(A|B|C|INFRA)|PM-HEARTBEAT)$/i],
+  ['decision id (KD)', /^KD-\d+(\.\.\d+)?$/],
+  ['workflow label', /^(Step-\d+|OBJ-\d+[a-z]?|r\d+|R2prime|S\d+|F\d+|Q\d+|BLOCKER-\d+|workflow-\d+|Pre-audit|Pre-register(ation)?)$/i],
+  ['phase reference', /^(P\d+|Phase-\d+|Pre-Phase-\d+)$/],
+  ['plan-item label', /^(P-\d+|C-P\d+)$/],
+  ['document name', /^[A-Z0-9]+(_[A-Z0-9]+)+$/],
+];
+const REG = ['1-system-manual/BATCH_CATALOG.md', '1-system-manual/MASTER_PLAN.md', '1-system-manual/SPRINT_TO_LIVE_PLAN.md', '1-system-manual/PHASE_19_PLAN.md']
+  .map((f) => git('show', `${sha}:${f}`)).join('\n');
+const MP = git('show', `${sha}:1-system-manual/MISTAKE_PATTERNS.md`).toLowerCase();
+const knownIds = new Set();
+for (const m of REG.matchAll(/(?<![A-Za-z0-9-])(P\d+-B\d+(?:\.\d+)*[a-z]?|B-[A-Z0-9][A-Z0-9.]*(?:-[A-Z0-9.]+)*)/g)) knownIds.add(m[1].replace(/[.]+$/, '').toUpperCase());
+for (const d of [...NAMES.scope, ...NAMES.pre_audit, ...NAMES.completion_report]) {
+  const m = /^(P\d+_B\d+(?:_\d+)*[a-z]?|B_[A-Z0-9_]+?)_(SCOPE|PRE_AUDIT|COMPLETION_REPORT|PROGRESS_REPORT)/i.exec(d);
+  if (m) knownIds.add(m[1].replace(/^(P\d+)_B/i, '$1-B').replace(/^(P\d+-B\d+)((?:_\d+)*)/i, (x, a, b) => a + b.replace(/_/g, '.')).replace(/^B_/i, 'B-').replace(/_/g, '-').toUpperCase());
+}
+const shortens = (tok) => {
+  const t = tok.toUpperCase().split('-');
+  const out = [];
+  for (const id of knownIds) {
+    if (id === tok.toUpperCase()) continue;
+    const seg = id.split('-');
+    for (let k = 0; k + t.length <= seg.length; k++) if (t.every((x, j) => seg[k + j] === x)) { out.push(id); break; }
+  }
+  return out.sort();
+};
+const cand = [], s0 = [], s0short = [];
+for (const [tok, n] of o) {
+  if (!/[-\d]/.test(tok)) { s0.push([tok, n]); const sh = shortens(tok); if (sh.length) s0short.push(`${tok} ${n} -> ${sh.length} ids (${sh.slice(0, 3).join(', ')}${sh.length > 3 ? ' ...' : ''})`); continue; }
+  let cls = (RULES.find(([, re]) => re.test(tok)) || [null])[0];
+  if (!cls && MP.includes('`' + tok.toLowerCase() + '`')) cls = 'MISTAKE_PATTERNS slug';
+  const sh = shortens(tok);
+  cand.push(`${tok} ${n} | ${cls || '-'} | ${sh.length ? 'SHORTENS ' + sh.join(', ') : '-'}`);
+}
+console.log(`\nCANDIDATE TEST over the ${o.length} OTHER tokens (test: the token holds a dash or a digit, CLAUDE.md 3.0):`);
+console.log(`  pass: ${cand.length} tokens, ${cand.reduce((a, x) => a + Number(x.split(' ')[1]), 0)} subjects; every one, as token count | rule class | shortens:`);
+console.log(cand.map((x) => '    ' + x).join('\n'));
+console.log(`  fail (no dash, no digit): ${s0.length} tokens, ${s0.reduce((a, [, n]) => a + n, 0)} subjects. Of these, ${s0short.length} are a whole dash segment of a known batch id (shown; not an id form, so not dispositioned as candidates):`);
+console.log(s0short.map((x) => '    ' + x).join('\n'));
+console.log(`  known batch ids the SHORTENS check searched: ${knownIds.size}`);
