@@ -295,6 +295,8 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import type { ActiveOpenPosition, TradingSettings, PriceData, InsertExecutionAttemptAudit } from '@shared/schema';
+import type { executionBlockReasonEnum } from '@shared/schema';
+type ExecutionBlockReason = (typeof executionBlockReasonEnum.enumValues)[number];
 import { contextBridge } from './context-bridge';
 import { activeFilterPool, type ActiveFilteredPair } from './active-filter-pool';
 import { validateActivePortfolioValue, nextBookFullLog, bufferedTradeNotional, type BookFullState, type StrategyType } from './active-position-sizing';
@@ -7904,7 +7906,10 @@ export class ActiveExecutionEngine {
       return {
         opened: false, stage: 'GUARDRAIL_BLOCK', reason: riskCheck.reason || riskCheck.code || 'guardrail_block', code: riskCheck.code,
         audit: {
-          blockReason: riskCheck.code as InsertExecutionAttemptAudit['blockReason'],
+          // B-BALANCE-CORRECTNESS-PROOF OBJ-4: no cast. `satisfies` anchors the check on the pgEnum's own values, so a
+          // TradeSafetyResultCode the database enum cannot store fails tsc HERE rather than throwing at insert (where the
+          // non-blocking catch would discard the row that records why the entry was refused).
+          blockReason: riskCheck.code satisfies ExecutionBlockReason,
           blockDetail: riskCheck.reason,
           entryPrice: signal.entryPrice.toString(),
           stopPrice: signal.stopPrice.toString(),

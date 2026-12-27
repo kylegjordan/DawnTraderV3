@@ -70,8 +70,11 @@ describe('execution_block_reason holds every guardrail result code', () => {
   });
   it('the one writer passes the guardrail result code into the column', () => {
     const aee = read('server/services/active-execution-engine.ts');
-    // B-OPEN-REFUSAL-DURABLE-ROW P3: the cast is now typed to the column's own enum (no `as any`); the fence's object,
-    // one writer passing the guardrail result code into the column, is unchanged.
-    expect((aee.match(/blockReason: riskCheck\.code as InsertExecutionAttemptAudit\['blockReason'\],/g) ?? []).length).toBe(1);
+    // B-BALANCE-CORRECTNESS-PROOF OBJ-4: the cast is gone; the writer passes the code through `satisfies` on the pgEnum's
+    // own values, so tsc (not only this text check) refuses a result code the enum cannot store. Fence object unchanged:
+    // one writer passing the guardrail result code into the column, and that check anchored on the enum, not a copy.
+    expect((aee.match(/blockReason: riskCheck\.code satisfies ExecutionBlockReason,/g) ?? []).length).toBe(1);
+    expect(aee).toMatch(/type ExecutionBlockReason = \(typeof executionBlockReasonEnum\.enumValues\)\[number\];/);
+    expect(aee).not.toMatch(/blockReason: riskCheck\.code as /);
   });
 });
