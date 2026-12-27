@@ -414,7 +414,10 @@ const s0Closed = (r) => cellClosed(r.inFlight) || cellClosed(r.disposition) || m
 // so a later-dated attribution cannot make a passed line read as running. The latest full ISO date left wins (Q4:
 // short dates such as "reads 12-30" are ignored). An ISO time tail is part of the date: a bare \d{4}-\d{2}-\d{2}\b
 // misses "2026-10-02T20:09:47Z", because T is a word character. A bare date ends at 23:59:59Z that day.
-// otherLeg: the expression has a standalone "or" (a quantity leg the census cannot read, condition 4).
+// otherLeg: the expression has a standalone "or" (a quantity leg the census cannot read, condition 4). A HINT, not a
+//   test: ordinary prose ("reads 12-30 or 01-04") also flags it, and a comma-joined leg does not. It moves no entry.
+// A date that does not exist ("2026-02-30", which Date.parse rolls to March 2) is not a date: it is skipped, so a
+//   line whose only date is impossible lists as undated rather than past or running on a date it never stated.
 // paused: the cell says so anywhere — the owner's action is then to re-date the line, not to remove it.
 const stripParens = (s) => { let o = '', d = 0; for (const ch of s) { if (ch === '(') d++; else if (ch === ')') d = Math.max(0, d - 1); else if (d === 0) o += ch; } return o; };
 const ISO_DATE_RE = /\b(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z)?(?!\d)/g;
@@ -423,7 +426,8 @@ export function closeDate(cell) {
   let best = null;
   for (const m of expr.matchAll(ISO_DATE_RE)) {
     const iso = m[1] + (m[2] ?? ''), ms = Date.parse(m[2] ? iso : `${m[1]}T23:59:59Z`);
-    if (Number.isFinite(ms) && (!best || ms > best.ms)) best = { iso, ms };
+    if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== m[1]) continue;
+    if (!best || ms > best.ms) best = { iso, ms };
   }
   return best && { ...best, otherLeg: /\bor\b/i.test(expr), paused: /\bpaused\b/i.test(whole) };
 }
@@ -875,9 +879,11 @@ export function censusAlert(r, { week, severity, storeUnreadable = false, boxPat
   // then (b′), then a throw. No list count is ever lost: each dropped clause keeps its count in metadata.counts and its
   // list in metadata.lists and the box file.
   // (w) goes FIRST (B-PLAN-WINDOW-EXPIRY, Langston's Step 2 ruling (A): "a new list does not outrank incumbent
-  // signals"). Real bodies W40-W52 were 872-984 characters and the (w) line is 84 at the scope ref, so it shows only
-  // when the three-example body is ≤ 916 (6 of those 13 weeks). Placed last it would evict the handover clause in an
-  // ordinary week and still be dropped at maximum sizes. Dropping it first keeps every body without it byte-identical
+  // signals"). Measured over the 13 recorded weeks W40-W52 (bodies 872-984, the (w) line 84 at the scope ref): the
+  // line would have shown in NONE of them. The seven at 935-984 are over 916 with three examples; the six at ≤ 916
+  // carry no example clause at all, so their three-example body was already over 1,000 (Langston, Step 4 gate A F-1).
+  // So the body line is for a quiet week; the delivery every week is counts.w in the slice. Placed last it would evict
+  // the handover clause in an ordinary week and still be dropped at maximum sizes. Dropping it first keeps every body without it byte-identical
   // to the pre-(w) builder (P45 pins that against a sha taken before the change); counts.w is in the slice every week.
   { const body = lineFor(3, true, true, true); if (body.length <= CENSUS_BODY_MAX) return { title, body, severity }; }
   // Then examples, then the A2 handover clause. The handover split is never lost: every unplaced item carries

@@ -451,6 +451,9 @@ const readers = (over = {}) => ({
   ok('W6 closeDate: no full date ⇒ null', cd('when the 30th close lands') === null && cd('reads 12-30 (Kyle 2026-12-01)') === null);
   ok('W7 closeDate: a bare date ends at 23:59:59Z of that day', cd('2026-12-28').ms === Date.parse('2026-12-28T23:59:59Z'));
   ok('W8 closeDate: "or" inside a word or inside the parentheses is not a leg', !cd('2026-12-01 per the report (or later)').otherLeg && !cd('2026-12-01 for the record').otherLeg);
+  ok('W8b closeDate: an impossible date is not a date (2026-02-30 is skipped, not rolled to March 2); a real one beside it still counts',
+    cd('closes 2026-02-30') === null && cd('closes 2026-02-30 or 2026-02-28').iso === '2026-02-28' && cd('closes 2026-13-01') === null,
+    JSON.stringify([cd('closes 2026-02-30'), cd('closes 2026-02-30 or 2026-02-28')]));
 
   const s5 = [['B-FEED-MISMATCH-FIX', 'CC-B', FEED], ['B-XSTOCK-FEE-CONTRACT', 'CC-B', FEE], ['B-INSTRUMENTS-OVER-RULES', 'CC-A', INSTR],
     ['B-COST-ENV-CAPTURE', 'CC-C', COST], ['B-DB-SIZE-RELIEF', 'CC-A', DBS], ['B-NO-DATE', 'CC-A', 'when the 30th close lands']]
