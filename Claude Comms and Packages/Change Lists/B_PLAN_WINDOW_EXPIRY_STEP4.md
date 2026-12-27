@@ -123,7 +123,7 @@ The pin was captured by running the UNCHANGED test file at `da0cbe897` with one 
 ## Results
 
 - `node census.test.mjs`: **263 passed, 0 failed** (240 before). `P45 lengths: body 992/1000 · counts object 281 chars, ends at metadata char 291/300`. `FENCE: 6 real results, 18 counts keys, 15 lists keys`.
-- `node poller.test.mjs`: 498 / 0 on this Windows clone; **501 / 0 at the graded ref on Linux (Langston, gate B)**. The suite is not changed by this batch; at least one test is win32-skipped (`BLOCKER-2 inode test skipped on win32`). The graded figure is 501. `heartbeat-check.test.mjs` 103 / 0. `plan-table.test.mjs` 7 / 0.
+- `node poller.test.mjs`: 498 / 0 on this Windows clone; **501 / 0 at the graded ref on Linux (Langston, gate B)**. The suite is not changed by this batch; the gap is exactly one win32-skipped block, `poller.test.mjs:1611-1627`, holding 3 `ok()` assertions (501 − 498). The graded figure is 501. `heartbeat-check.test.mjs` 103 / 0. `plan-table.test.mjs` 7 / 0.
 - `node scripts/crew-tooling/mutation-anchor-check.mjs`: 58 harnesses, 1,688 arms, **0 findings**.
 - **Dry run** `node scripts/governance-checker/census.mjs --ref f4bbb52abd0c567e5d3b405f7bd71c30e93f1ada --now 2026-12-28T09:45:00Z`: `w` = 8 — pastEnd 3 (B-FEED-MISMATCH-FIX took 2026-10-10, other leg unread, paused; B-XSTOCK-FEE-CONTRACT took 2026-10-02T20:09:47Z; B-INSTRUMENTS-OVER-RULES closed), undated 0, declaredNoLine 5 (B-ACCUMULATION-GATE §4 row 125; B-XSTOCK-BAR-AVAILABILITY, B-MEASURE-GATE, B-TOKEN-ECONOMY, B-WORKFLOW-TRIM in §0a). Body 922, `(w)` line dropped (922 + 84 > 1,000) — the pre-audit's figure, and its 3 / 5 / 5 counts (A-2, A-6).
 
@@ -140,5 +140,6 @@ The pin was captured by running the UNCHANGED test file at `da0cbe897` with one 
 SIM Monday-gate table; BATCH_CATALOG; PHASE_HISTORY; #1120 cited closure; row 1d's plan line; my own F-1 / F-3 lines; other owners' lines routed to them.
 
 ## Gate A and gate B folds (after `65dc59632`)
+- **Gate B PROCEED** (`1586873594561175788`) at `052743e09`; its two nits folded in the next commit: the harness's census clock has its own name and is written into the output as `census.nowMs`, and the poller gap is stated as exactly three assertions. (`d5cb14623...052743e09` is two commits; `ea42f909` from another batch is interleaved.)
 - **Gate A** (`1586866738086019399`, PROCEED on source): F-1 comment 6 → 0 of 13 weeks; otherLeg called a hint; F-3 impossible-date round-trip skip (W8b) — commit `d5cb14623`.
 - **Gate B** (`1586870394072203355`, CHANGES NEEDED): F-B-1 W19b pins the whole `lists.w` projection on a hand-built `w` with both flags; F-B-2 W21 now reads 2 / 3 / 4 / 5 so no number on the `(w)` line can be a constant; F-B-3 `p9_dryrun.mjs` passes the ref's commit time as `nowMs` (run on this tree at the branch head: census returns, `counts.w` 8); F-B-4 the fence's headroom note 282 → 291 (about one element); F-B-5 restated above; the `:887` comment now says P45 pins byte-identity and W20/W21 pin the order. Mutants re-run: the four F-B-1 and three F-B-2 survivors are all killed. census 265 / 0.

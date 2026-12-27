@@ -74,9 +74,10 @@ let census = null;
 try {
   // B-PLAN-WINDOW-EXPIRY made the run time a required input (runCensus refuses without it). The ref's own commit time is
   // used for BOTH trees, so the comparison stays deterministic; a tree older than that change ignores the extra field.
-  const nowMs = Date.parse(git(['show', '-s', '--format=%cI', REF]).trim());
-  const r = cen.runCensus({ ref: REF, prevRef, readers: cen.gitReaders, nowMs });
-  census = { counts: cen.censusCounts(r), lists: cen.censusLists(r) };
+  // Its own name, and recorded in the output, so the artifact carries the clock that decided list (w) (Langston gate B).
+  const censusNowMs = Date.parse(git(['show', '-s', '--format=%cI', REF]).trim());
+  const r = cen.runCensus({ ref: REF, prevRef, readers: cen.gitReaders, nowMs: censusNowMs });
+  census = { nowMs: censusNowMs, counts: cen.censusCounts(r), lists: cen.censusLists(r) };
 } catch (e) { census = { error: String(e.message || e) }; }
 
 // Set 3 over whole history: every canonical id in the alias file AT THE REF (read here, independent of the tree),
