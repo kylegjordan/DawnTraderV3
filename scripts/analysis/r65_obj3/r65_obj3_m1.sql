@@ -82,7 +82,7 @@ with t as (
   from s group by 1,2,3,4
 )
 select date_trunc('day', t.closed_at)::date d, count(*) trades,
-       round(100.0 * sum(p.rest_n) / nullif(sum(p.accepted_src),0), 2) m1_pct
+       round(100.0 * coalesce(sum(p.rest_n),0) / nullif(sum(p.accepted_src),0), 2) m1_v1_pct  -- coalesce: a measured zero, not blank (Langston r2)
 from per p join t on t.id = p.id group by 1 order by 1;
 -- lane census of ALL crypto closes in the window (does every lane carry ladderShadow?)
 select coalesce(metadata->>'admissionBasis','<none>') lane, count(*) closes, count(*) filter (where metadata ? 'ladderShadow') with_ladder
