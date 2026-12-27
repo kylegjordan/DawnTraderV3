@@ -77,7 +77,7 @@ The census is a repo-wide `git grep -nF kyle_decisions` at `6af3011b5`. It exclu
 
 - **`:1345`** (consumers) reads *"…and the Python copy `scripts/inventory/batch_ids.py`, used by `scripts/inventory/unify.py`, whose own batch `EQUIV` table is removed. `unify.py` keeps only `ISSUE_EQUIV`, keyed by issue numbers."* After the deletion both sentences are false. They are replaced by: the Python copy has **no importer**; it is kept, pinned by its test, as the one Python reading of the grammar (Langston Q2); and `unify.py` was deleted by this batch.
 - **`:1346`** (copies and pins) is accurate after the deletion. It names the fixtures arm and the corpus arm and has no import arm (§0 item 3). It gains one clause: the test's former arm, which checked that five inventory scripts imported `batch_ids.py`, went with those scripts.
-- **The folder entry:** a new row, **"the `scripts/inventory/` folder"**, goes in the same section, directly after `:1346`, because what remains of the folder is this section's pinned copy. Per the map's own header, new content goes into the relevant section, never a dated tail. The row states:
+- **The folder entry:** **"the `scripts/inventory/` folder"** goes in the same section as its own short entry after the aspect table (*corrected at Step 3, Langston carry (b), `1586809592556421284`: "directly after `:1346`" put it inside the table, splitting the copies pair under a column of grammar aspects*), because what remains of the folder is this section's pinned copy. Per the map's own header, new content goes into the relevant section, never a dated tail. The row states:
   - what remains (`batch_ids.py` and its test, and what the test controls);
   - what was removed and where it is logged (`DELETED_COMPONENTS_LOG.md`, this batch's entry; the archive copies);
   - that `PRE_LIVE_INVENTORY_DRAFT.md` and `PRE_LIVE_INVENTORY_WORKING.md` are frozen snapshots (2026-10-10) with **no code writer**;
@@ -200,7 +200,7 @@ Each item names the finding it comes from. **Nothing below is UNAUDITED.** Three
 **P4. System Impact Map (OBJ-4; from A3).** In C1:
 - correct `:1345`;
 - add the `:1346` clause;
-- add the folder row after `:1346`.
+- add the folder entry as its own short paragraph after the section's aspect table (Langston carry (b)).
 
 **P5. Deleted-components log entry (rule 18; from A6, A8 and A2).** Add `DELETED_COMPONENTS_LOG.md`, one entry, in the form of the 09-30 entry. It covers:
 - what was deleted, why (Q1/Q4), the entry-point census and the state-write census with their controls (scope §1a, r3);
