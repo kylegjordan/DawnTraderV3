@@ -31,6 +31,16 @@ export function parseLifecycleNumber(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
 }
 
+/**
+ * B-BALANCE-CORRECTNESS-PROOF OBJ-5 (Langston P7 ruling 1586588088765784127) — the WHERE the money-held reader
+ * (`guardrail-settings.ts` `readClosedTradesHotRetentionDays`) runs: the shared scope filter plus the one key, so it reads
+ * exactly the row the B75 sweep ENFORCES for `closed_trades`. A narrower-scope row is not seen here and is not a refusal:
+ * nothing that removes hot `closed_trades` rows reads it (the sweep's map is built from DATA_LIFECYCLE_SCOPE_SQL), so it
+ * cannot make the figure wrong; the sweep's own narrow-scope alert reports it. No `'*'` row ⇒ the reader refuses.
+ */
+export const CLOSED_TRADES_HOT_RETENTION_WHERE =
+  `${DATA_LIFECYCLE_SCOPE_SQL} AND constant_name = 'closed_trades.hot_retention_days'`;
+
 export const HOT_HORIZON_SQL = `SELECT constant_name, value FROM module_constants
   WHERE ${DATA_LIFECYCLE_SCOPE_SQL}
     AND constant_name LIKE '%.hot_retention_days'`;

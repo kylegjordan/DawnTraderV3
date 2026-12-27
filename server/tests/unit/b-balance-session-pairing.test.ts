@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   straddleAt: [] as Date[],
   realizedSince: [] as Date[],
   readThrows: null as Error | null,
+  where: null as unknown,
 }));
 
 vi.mock('../../services/portfolio-anchor-service.js', () => ({
@@ -32,7 +33,7 @@ vi.mock('../../storage', () => ({
   },
 }));
 vi.mock('../../db.js', () => ({
-  db: { select: () => ({ from: () => ({ where: () => ({ limit: async (n: number) => (h.retention === undefined ? [] : Array.from({ length: Math.min(n, h.retentionRows) }, () => ({ value: h.retention }))) }) }) }) },
+  db: { select: () => ({ from: () => ({ where: (w: unknown) => { h.where = w; return { limit: async (n: number) => (h.retention === undefined ? [] : Array.from({ length: Math.min(n, h.retentionRows) }, () => ({ value: h.retention }))) }; } }) }) },
 }));
 
 import { getMoneyHeld, MoneyHeldUnavailable } from '../../services/guardrail-settings';
@@ -115,8 +116,27 @@ describe('OBJ-1 / OBJ-3 — refusals THROW MoneyHeldUnavailable; nothing returns
     await refuses(/hot retention/);
   });
   it('a missing or non-positive retention constant refuses (no fallback)', async () => {
-    h.retention = undefined; await refuses(/hot_retention_days unreadable/);
+    h.retention = undefined; await refuses(/hot_retention_days has no '\*'-scope row/);
     h.retention = 0; await refuses(/hot_retention_days unreadable/);
+  });
+  // B-BALANCE-CORRECTNESS-PROOF OBJ-5 (Langston P7 ruling, C-3). This harness returns whatever rows the predicate would;
+  // whether the predicate really keeps narrow rows out is proven on real PostgreSQL in
+  // server/tests/integration/b-balance-correctness-proof-retention-db.test.ts. Here: the reader runs exactly the shared
+  // predicate, and the refusal arms.
+  it("OBJ-5: the reader's WHERE is exactly CLOSED_TRADES_HOT_RETENTION_WHERE (the shared '*' filter + the key)", async () => {
+    await expect(getMoneyHeld('paper')).resolves.toBeGreaterThan(0);
+    const { PgDialect } = await import('drizzle-orm/pg-core');
+    const { CLOSED_TRADES_HOT_RETENTION_WHERE, DATA_LIFECYCLE_SCOPE_SQL } = await import('../../services/data-archive/hot-horizon');
+    const rendered = new PgDialect().sqlToQuery(h.where as any);
+    expect(rendered.sql).toBe(CLOSED_TRADES_HOT_RETENTION_WHERE);
+    expect(rendered.sql.startsWith(DATA_LIFECYCLE_SCOPE_SQL)).toBe(true);
+    expect(rendered.params).toEqual([]);
+  });
+  it("OBJ-5: narrow only (no '*' row, so the predicate returns none) refuses", async () => {
+    h.retention = undefined; await refuses(/has no '\*'-scope row \(the row the B75 sweep enforces\)/);
+  });
+  it("OBJ-5: a '*' row seeded as a STRING refuses (the sweep would abort on it, so it is no horizon)", async () => {
+    h.retention = '365'; await refuses(/hot_retention_days unreadable \("365"\)/);
   });
   it('a retention constant matching more than one row refuses instead of picking one (Langston Step-4 (b))', async () => {
     h.retentionRows = 2; await refuses(/matches more than one row/);

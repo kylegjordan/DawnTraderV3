@@ -12,7 +12,7 @@
 import { storage } from '../storage';
 import { TradingSettings } from '@shared/schema';
 import { deriveSlotCount, resolveEffectivePositionPct } from './active-position-sizing.js';
-import { parseLifecycleNumber } from './data-archive/hot-horizon.js';
+import { CLOSED_TRADES_HOT_RETENTION_WHERE, parseLifecycleNumber } from './data-archive/hot-horizon.js';
 
 /**
  * Phase 8.8.3-H4/C7: Get portfolio balance from mode-level portfolio_state
@@ -154,24 +154,31 @@ export class MoneyHeldUnavailable extends Error {
   }
 }
 
-/** The retention of `closed_trades` in hot storage (`data_lifecycle` / `closed_trades.hot_retention_days`, the key the
- *  B75 sweep reads at `server/scripts/b75-retention-sweep.ts:203`). No fallback: a missing or non-positive value refuses. */
+/** The retention of `closed_trades` in hot storage (`data_lifecycle` / `closed_trades.hot_retention_days`), read as the
+ *  B75 sweep reads it: the sanctioned all-`'*'` row only (`CLOSED_TRADES_HOT_RETENTION_WHERE`, built on the shared
+ *  DATA_LIFECYCLE_SCOPE_SQL), so money held's age gate and the sweep's deletion horizon are the same number. No fallback:
+ *  no `'*'` row, or a value the sweep would not enforce, refuses.
+ *  B-BALANCE-CORRECTNESS-PROOF OBJ-5 (Langston P7 ruling 1586588088765784127). This narrows B-DB-SIZE-RELIEF gate-4 C-1,
+ *  which kept this reader any-scope with a two-row refusal: with all four scope columns pinned the predicate is the
+ *  table's full key, so the row-order ambiguity C-1 guarded against cannot arise; the two-row refusal stays as a cheap
+ *  assertion. A narrow row is deliberately NOT a refusal here — this reader is on the entry hot path and nothing that
+ *  removes hot `closed_trades` rows reads a narrow row. If that ever changes, this ruling re-opens. */
 async function readClosedTradesHotRetentionDays(): Promise<number> {
   const { db } = await import('../db.js');
   const { moduleConstants } = await import('@shared/schema');
-  const { and, eq } = await import('drizzle-orm');
-  // Two rows read, not one (Langston Step-4 condition (b)): the table's key is wider than these two columns, so more than
-  // one match would make the value depend on row order. Refuse instead of picking one.
+  const { sql } = await import('drizzle-orm');
   const rows = await db.select({ value: moduleConstants.value }).from(moduleConstants)
-    .where(and(eq(moduleConstants.moduleName, 'data_lifecycle'), eq(moduleConstants.constantName, 'closed_trades.hot_retention_days')))
+    .where(sql.raw(CLOSED_TRADES_HOT_RETENTION_WHERE))
     .limit(2);
   if (rows.length > 1) {
     throw new MoneyHeldUnavailable('data_lifecycle/closed_trades.hot_retention_days matches more than one row');
   }
-  const row = rows[0];
-  const days = parseLifecycleNumber(row?.value);
+  if (rows.length === 0) {
+    throw new MoneyHeldUnavailable("data_lifecycle/closed_trades.hot_retention_days has no '*'-scope row (the row the B75 sweep enforces)");
+  }
+  const days = parseLifecycleNumber(rows[0].value);
   if (days === null) {
-    throw new MoneyHeldUnavailable(`data_lifecycle/closed_trades.hot_retention_days unreadable (${JSON.stringify(row?.value ?? null)})`);
+    throw new MoneyHeldUnavailable(`data_lifecycle/closed_trades.hot_retention_days unreadable (${JSON.stringify(rows[0].value ?? null)})`);
   }
   return days;
 }

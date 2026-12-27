@@ -9,6 +9,7 @@ import {
   parseLifecycleNumber,
   DATA_LIFECYCLE_SCOPE_SQL,
   HOT_HORIZON_SQL,
+  CLOSED_TRADES_HOT_RETENTION_WHERE,
 } from '../../services/data-archive/hot-horizon.js';
 
 // B-DB-SIZE-RELIEF OBJ-3 (pre-audit P6 / F8): a by-hand reader of the HOT tables states what it read and refuses an
@@ -122,10 +123,20 @@ describe('increment 4 — the ENFORCER and the READERS share one scope filter an
 
   it('the two surviving enforcing readers use the shared value test, and wildcard readers use the shared scope predicate', () => {
     const guardrail = fs.readFileSync(path.join(ROOT, 'server/services/guardrail-settings.ts'), 'utf8');
-    expect(guardrail).toContain("import { parseLifecycleNumber } from './data-archive/hot-horizon.js';");
-    expect(guardrail).toMatch(/const days = parseLifecycleNumber\(row\?\.value\);[\s\S]{0,80}days === null/);
-    // Deliberately NOT scope-pinned: its limit(2) duplicate guard must keep refusing any second scoped row.
-    expect(guardrail).toMatch(/constantName, 'closed_trades\.hot_retention_days'\)\)\)[\s\S]{0,40}\.limit\(2\)/);
+    expect(guardrail).toContain("import { CLOSED_TRADES_HOT_RETENTION_WHERE, parseLifecycleNumber } from './data-archive/hot-horizon.js';");
+    expect(guardrail).toMatch(/const days = parseLifecycleNumber\(rows\[0\]\.value\);[\s\S]{0,80}days === null/);
+    // SCOPE-PINNED since B-BALANCE-CORRECTNESS-PROOF OBJ-5 (Langston P7 ruling 1586588088765784127), narrowing this
+    // batch's gate-4 C-1, which had kept the money-held reader any-scope with a limit(2) refusal. With all four scope
+    // columns pinned the predicate is the table's full key, so the row-order ambiguity C-1 guarded against cannot arise;
+    // limit(2) + the >1 refusal stay as a cheap assertion. WHY A NARROW ROW IS NOT A REFUSAL (the inertness derivation):
+    // the only component that removes hot closed_trades rows is the sweep, whose map is built from
+    // DATA_LIFECYCLE_SCOPE_SQL (asserted above), so a narrow row cannot change what is deleted and cannot make money held
+    // wrong; the sweep's narrow-scope alert reports it. IF ANY FUTURE COMPONENT REMOVES HOT closed_trades ROWS OFF AN
+    // ANY-SCOPE READ, THIS RULING RE-OPENS.
+    expect(CLOSED_TRADES_HOT_RETENTION_WHERE).toBe(`${DATA_LIFECYCLE_SCOPE_SQL} AND constant_name = 'closed_trades.hot_retention_days'`);
+    expect(guardrail).toMatch(/\.where\(sql\.raw\(CLOSED_TRADES_HOT_RETENTION_WHERE\)\)\s*\.limit\(2\);/);
+    expect(guardrail).toMatch(/if \(rows\.length > 1\) \{\s*throw new MoneyHeldUnavailable\('data_lifecycle\/closed_trades\.hot_retention_days matches more than one row'\)/);
+    expect(guardrail).not.toMatch(/eq\(moduleConstants\.constantName, 'closed_trades\.hot_retention_days'\)/);
 
     const capacity = fs.readFileSync(path.join(ROOT, 'server/scripts/b-xstock-bar-availability-capacity-gate.ts'), 'utf8');
     expect(capacity).toContain('DATA_LIFECYCLE_SCOPE_SQL, parseLifecycleNumber');
