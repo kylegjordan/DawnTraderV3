@@ -15,11 +15,14 @@
  * Test 13 is a SOURCE-TEXT assertion: the engine wiring has no behavioural fence and no mutation was run
  * against it (Langston Step-4 note). It catches deletion of the pinned expression, nothing more.
  * Test 14 is the same class: `_ladderSnapshot` returns Record<string, unknown>, so tsc is blind to the
- * key and this source fence is the only instrument. Its slice runs from `function _ladderSnapshot` to
- * `const LADDER_FLUSH_WALKS` (the `const ` prefix is load-bearing: the bare token also appears inside
- * `_ladderShouldFlush`), so the field must sit INSIDE the snapshot. Mutations run (row 65 Step 4 r5):
- *   old key restored → 13, 14 fail · value reworded → 14 fails · field moved out of `_ladderSnapshot`
- *   into another object later in the file → 14 fails (13 still passes: its anchor finds the moved field).
+ * key and this source fence is the only instrument. It reads the function's own body (declaration to
+ * its first column-0 `}`), strips comments, and requires the field as an uncommented property line
+ * there. What it enforces: the literal sits on a code line inside `_ladderSnapshot`, whose body is a
+ * single returned object. It does not execute the function. Mutations run (row 65 Step 4 r6):
+ *   old key restored → 13, 14 fail · value reworded → 14 fails · field commented out in place, literal
+ *   kept in the comment → 14 fails (13 passes) · field moved to an object between the function and the
+ *   next declaration → 14 fails (13 passes) · field moved to an object after the next declaration →
+ *   14 fails (13 passes). Test 13's anchor still finds a moved or commented field; 14 is the fence.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -257,13 +260,20 @@ describe('P8 — the accepted ticker-age histogram', () => {
     const aee = code('server/services/active-execution-engine.ts');
     // The snapshot is persisted; a stored row's reader never sees the source comment (Langston carry 3).
     expect(aee).not.toMatch(/maximaAreWindowBounds/);
-    // Slice ends at the next top-level declaration after the snapshot; both anchors must exist and be ordered.
+    // The body is the function itself: from its declaration to the first column-0 `}` (its own close),
+    // so an object placed after it, before or after the next declaration, is outside (Step-4 r6).
     const start = aee.indexOf('function _ladderSnapshot');
-    const end = aee.indexOf('const LADDER_FLUSH_WALKS');
     expect(start).toBeGreaterThanOrEqual(0);
-    expect(end).toBeGreaterThan(start);
-    const snap = aee.slice(start, end);
-    expect(snap.length).toBeLessThan(8000);
-    expect(snap).toMatch(/maximaBound: 'independent maxima over the position lifetime to date; not flush-window bounds; not per-event attribution',/);
+    const close = aee.slice(start).search(/\r?\n\}/);
+    expect(close).toBeGreaterThan(0);
+    // Comments are stripped before matching: a commented-out field persists nothing (Step-4 r6).
+    const body = aee
+      .slice(start, start + close)
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split(/\r?\n/)
+      .filter((line) => !/^\s*\/\//.test(line))
+      .join('\n');
+    expect(body).toMatch(/^\s*return \{$/m);
+    expect(body).toMatch(/^\s*maximaBound: 'independent maxima over the position lifetime to date; not flush-window bounds; not per-event attribution',$/m);
   });
 });
