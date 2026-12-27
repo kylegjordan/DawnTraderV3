@@ -73,3 +73,10 @@ The two surgical hunks, verbatim from the applied patch:
 
 1. Whether the per-hunk diff for `autonomy-scheduler.ts` and `routes.ts` is the whole #686 surface in those two files. I took `bf656884c..cb572666b`, which is the `5a7f8cb1e` + `cb572666b` pair. Your three-way classification used `864127d7c..cb572666b`. The two should agree on these files; I have not run yours.
 2. Whether any head-only work since the join touches the 11.7D task or the manual-run route in a way the clean `git apply -3` hides. It applied without conflict, and I read both hunks in place.
+
+## Step 5 record
+
+- **Run** `52167070989`, head `41e54a07d145f6a48190c195c187b48fac339528` (carries `4ead9919a`), 4 of 4 jobs success.
+- **The 15 cases, by difference against the previous green run** `52162704345` at `f2673aed8`: test files 597 → 600, tests passed 8371 → 8386, skipped 3 → 3. Between those two heads the only test files that changed are the three #686 files (`git diff --stat f2673aed8 41e54a07d -- '*.test.ts' server/tests`). So three new files, fifteen more passing tests and no new skips: all 15 cases ran, including the six that skip on Windows. All three files also appear by name in the run's test log.
+- **Carrier:** these counts come from the run's log, which only a repository admin can open, so for any other reader they are reported fact. The required `Run tests` step's success is what a reader can check.
+- The advisory `Enum parity` step fails the same assertion as in `52162704345`, with the same mismatch list; it is not #686's.
