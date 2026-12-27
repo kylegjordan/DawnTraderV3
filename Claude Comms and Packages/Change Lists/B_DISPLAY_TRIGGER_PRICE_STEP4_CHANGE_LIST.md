@@ -2,7 +2,7 @@
 
 change-class: architecture (unchanged; OBJ-4 amended at P7 to declare the schema add)
 Author: CC-B · written 2026-12-27, offline under PM's terms (code and history only; no staging, database or log read; R-1..R-7 owed after release-done)
-Graded ref: the branch head that carries `cffb29884` (P10). Read every commit below with `git show <sha>` at `origin/migration/aws-supabase`.
+Graded ref: `6fa21378e` (CI pending at push). Read every commit below with `git show <sha>` at `origin/migration/aws-supabase`.
 
 ## 0. What the batch does, in one paragraph
 
@@ -16,9 +16,9 @@ The paper Open Trades screen showed the live midpoint, so a position could read 
 | P1/P2/P9 | `0d070fe43` | engine records what each exit check decided on: pure `server/core/trading/exit-trigger-record.ts`; per-position `finally` composes one record per position per cycle; prune at cycle end; fence `b-display-trigger-price-record.test.ts` |
 | P4/P5/P6 | `5fabc0fd2` | route `GET /active-engine/active-trades` reads the record through `getEngine('paper').getExitTriggerView` → `openTradeShownPrice`; header midpoint total; client note, costs guard, entry-basis `$ Value`; rule-18 deletions |
 | P9 fix | `e97e870dd` | registers the record fence with the mutation-anchor check (CI red at `0d070fe43` was this; trailer `MISTAKE: ci-gate-unrun`) |
-| P7 | `51a4bd1f7` | Ready to Buy "Ask · age" from two new `rtb_signals` columns; `isPriceVenueQuiet` + `peekCachedPrice` removed |
-| P10 | `cffb29884` | System Manual §18.0.1 display row + totals note, §18.0.2 age identity; System Impact Map registry + §4.3 + §2.1.2/§2.1.3; matrix row 5 divergence note; `#573` two-panel note |
-| — | (this commit) | `#1279` filed (§5 below) and this change list |
+| P7 | `660a238e5` | Ready to Buy "Ask · age" from two new `rtb_signals` columns; `isPriceVenueQuiet` + `peekCachedPrice` removed |
+| P10 | `23d94412f` | System Manual §18.0.1 display row + totals note, §18.0.2 age identity; System Impact Map registry + §4.3 + §2.1.2/§2.1.3; matrix row 5 divergence note; `#573` two-panel note |
+| — | `891e3301d`, `6fa21378e` | `#1279` filed (§5 below), this change list, its §3 correction |
 
 P3 (storage of the record, OBJ-1) is NOT built: it waits on R-4/R-5 per the pre-audit's pre-registered decision rule.
 
