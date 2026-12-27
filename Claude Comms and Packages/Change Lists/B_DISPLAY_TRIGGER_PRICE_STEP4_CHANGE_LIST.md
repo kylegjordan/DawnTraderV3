@@ -56,7 +56,7 @@ Sort on "Ask · age" uses the ask; rows with none sort last (-1).
 
 ## 3. Shorts — reachable at either mount?
 
-**No, by construction at both writers.** Paper: the active engine's open writes the literal `side: 'buy'` (`active-execution-engine.ts:8952`; the long-only premise is stated at `server/core/trading/entry-booking.ts:24-26`, the signal is `type: 'LONG'`). VTS: `side: 'buy', // VTS trades are long-only by construction` (`vts-runner.ts:4079`). The header's directional wording ("Dist. T/S (from entry)", per unit, Langston ruling `1586565085936095334`) therefore never meets a short row from current code. **Not established offline:** that no pre-existing `sell` row sits in `active_open_positions` — that is a database read, added to the owed list as R-7 (`select side, count(*) from active_open_positions group by side`).
+**No, by construction at both writers.** Paper: the active engine's open writes the literal `side: 'buy'` (`active-execution-engine.ts:8952`; the long-only premise is stated at `server/core/trading/entry-booking.ts:24-26`, the signal is `type: 'LONG'`). VTS: the open writer (`insertOpenTrade`, `server/services/vts-trade-persistence.ts:185-218`) writes `vts_open_trades`, which has NO side column — the VTS is long-only by convention and its maker-fill check passes `side: 'buy'` (`vts-runner.ts:4079`); bearish pattern directions are filtered to BUY before any open (`signal-orchestrator.ts:2628`, `:3753`; `vts-runner.ts:6093`, `:6158`), and the DHMA short returns early `short_disabled_long_only` (`strategy-engine.ts:1566-1568`). **The protection is code convention, not a constraint:** `active_open_positions.side` has no CHECK (`shared/schema.ts:2143`, no migration adds one). The header's directional wording ("Dist. T/S (from entry)", per unit, Langston ruling `1586565085936095334`) therefore never meets a short row from current code. **Not established offline:** that no pre-existing `sell` row sits in `active_open_positions` — that is a database read, added to the owed list as R-7 (`select side, count(*) from active_open_positions group by side`).
 
 ## 4. Census and fences
 
@@ -127,3 +127,5 @@ R-1..R-6 as registered in the pre-audit `:213` (R-4/R-5 settle OBJ-1's storage c
 - P3 is not built; the record is in-memory and lost at restart by design (rows read `not checked yet since restart` until their first cycle).
 - The metrics strip above the tab still values a priceless position at entry under "marked live" (F-13): its route also feeds off-limits pages; the strip's own fix is a proposal to PM.
 - The stored position mark (`current_price` on `active_open_positions`) stays the midpoint: named beside matrix row 5, not closed (`#1152`).
+
+REVIEWER: claim-only · shorts unreachable at both mounts; `modeRegistry` never exported · both consistent with the objects; VTS writer has no side column (corrected §3); no DB CHECK on side (added) · re-derived y
