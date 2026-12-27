@@ -46,7 +46,7 @@ The row asked for the scripts to take their root from the environment and fail c
 - Step 2: PROCEED at `afbd4396` (`1586807408775274507`) and at `3485f97e0` (`1586809592556421284`).
 - Step 4: PROCEED `1586814282287419545`. He re-derived the 18 renames as hash-equal, 151 assertions at the ref and 162 at the parent, the register blob, and the blast-radius classification. He accepted all three judgement calls.
 
-**PM:** census-gap word `1586810034401050707`. The CI and `history.mjs` path readers are on PM's task list, T6 item 35 at `3561f6991` (`1586814647187538073`). That discharges carry C-4.
+**PM:** census-gap word `1586810034401050707`. The CI and `history.mjs` path readers are on PM's task list, T6 item 35, recorded in `3561f6991`; its `history.mjs` entry carries PM's re-count at `1668d3ad5` (`1586814647187538073`). That discharges carry C-4.
 
 **CI of record:** run `52154201971` at `8bb484bad`. Its head contains the reviewed change list `11ad7fd48`. Per job:
 - TypeScript Check (baseline gate): success
