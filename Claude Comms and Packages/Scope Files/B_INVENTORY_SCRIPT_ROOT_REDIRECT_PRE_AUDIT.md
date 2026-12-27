@@ -136,7 +136,7 @@ Code search (`code-refs.mjs`) and census search the **TypeScript programs**. The
   - `node scripts/crew-tooling/census.mjs --path scripts/inventory/batch_ids.test.mjs` printed `CENSUS batch_ids.test at 6af3011b5 + uncommitted changes (working tree)`, then *"NOT REACHED from any start file … entry points touching the target (0)"*.
   - `--path scripts/inventory/unify.py` printed `CENSUS unify.py at 6af3011b5 + uncommitted changes (working tree)`, reach 0, entry points 0.
   - `--path scripts/inventory/draft.py` printed `CENSUS draft.py at 6af3011b5 + uncommitted changes (working tree)`, reach 0, entry points 0.
-  - **The other ten deleted `.py` files (PM step check item 2),** each run as `--path scripts/inventory/<f>.py` at a tree whose HEAD = `ba1c22e758efca2c1fc870ec9a86892f53a8cd81`; the only uncommitted file is the memory mirror. Every run printed its own header, `CENSUS <f> at ba1c22e75 + uncommitted changes (working tree)`, followed by `reach (0 reached, 1 not)` and `entry points touching the target (0)`. The files: `plan_tables.py`, `inventory.py`, `cluster.py`, `render.py`, `issues_deep.py`, `bucket_rules.py`, `decide.py`, `sheet.py`, `status_pass.py`, `dup_sweep.py` and `clusters.py`. That is eleven files, which with `unify.py` and `draft.py` above makes all thirteen. Per the control below, these zeros carry no weight alone.
+  - **The other eleven deleted `.py` files (PM step check item 2),** each run as `--path scripts/inventory/<f>.py` at a tree whose HEAD = `ba1c22e758efca2c1fc870ec9a86892f53a8cd81`; the only uncommitted file is the memory mirror. Every run printed its own header, `CENSUS <f> at ba1c22e75 + uncommitted changes (working tree)`, followed by `reach (0 reached, 1 not)` and `entry points touching the target (0)`. The files: `plan_tables.py`, `inventory.py`, `cluster.py`, `render.py`, `issues_deep.py`, `bucket_rules.py`, `decide.py`, `sheet.py`, `status_pass.py`, `dup_sweep.py` and `clusters.py`. That is eleven files, which with `unify.py` and `draft.py` above makes all thirteen. Per the control below, these zeros carry no weight alone.
   - **Each hit accounted for:** none was reported. **Control:** the test IS started by CI (`ci.yml:343`, `:348`), yet census reported **0** entry points for it. **So the census cannot see GitHub Actions workflows, and its zero for `unify.py` and `draft.py` carries no weight on its own.** The weight rests on the scope §1a entry-point census, which searched each surface directly with a control. **DISPOSITION for the aid gap: added to an existing batch.** B-TOKEN-ECONOMY (PM Claude) holds the aids' open gap list. Its printed "cannot see" lines name host cron and systemd but not CI workflow files. The gap is raised with PM in the Step-2 dispatch.
   - **Census "cannot see" lines, quoted as printed:**
     - "type-aware uses: --path and --table run no language-server search, so readers of the target are seen only as import edges (leg 2) or raw text (--table)"
@@ -193,6 +193,7 @@ Each item names the finding it comes from. **Nothing below is UNAUDITED.** Three
 **P5. Deleted-components log entry (rule 18; from A6, A8 and A2).** Add `DELETED_COMPONENTS_LOG.md`, one entry, in the form of the 09-30 entry. It covers:
 - what was deleted, why (Q1/Q4), the entry-point census and the state-write census with their controls (scope §1a, r3);
 - the archive paths and the commit;
+- in its LEFT list, `obj3_enumerate.mjs` and the B-PRUNE-REASON-AUDIT derivation README, which read these files at fixed past refs (A10);
 - "LEFT, NAMED" for the files that stay: `batch_ids.py` and the test, `AGENTS.md:79` (r2), the frozen documents, the generated map (§2.5), and the history citers in §2.2.
 
 **C2, the register move (OBJ-2; from A2).**
@@ -216,6 +217,8 @@ Each item names the finding it comes from. **Nothing below is UNAUDITED.** Three
 - `#1119`: a resolution note, plus the `:10841` path update (§2.2).
 - `PHASE_19_PLAN.md:128`, row 3n.x: the working-file clause becomes *"the working file was `Scope Files/PRE_LIVE_INVENTORY_WORKING.md`, frozen 2026-10-10"*. It keeps the path and names the freeze date, as NEW Claude asked when agreeing to the edit (Discord `1586801130963345433`).
 - `SPRINT_TO_LIVE_PLAN.md:246` (row 1c) is updated at close (Step 10), as the plan line requires.
+
+**Local, not a repo change:** this clone's ignored `scripts/inventory/__pycache__/` is deleted with C1 (A10).
 
 **Order and safety:** C1 → C2 → C3, each with explicit paths, after `git fetch` and a pull, and each read staged before commit. **Rollback:** `git revert` of C1 restores all 18 files (the archive copies duplicate them), and of C2 restores the register path. There is nothing at runtime to roll back.
 
