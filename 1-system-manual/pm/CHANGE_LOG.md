@@ -1665,3 +1665,6 @@
 | 2026-12-27T11:29Z | decision | KD-276: both B-XSTOCK-SCAN-STALLS fixes approved | DECISIONS.md KD-276 | - |
 | 2026-12-27T11:29Z | decision | KD-277: price-history downloads allowed, nothing left in hot storage | DECISIONS.md KD-277 | - |
 | 2026-12-27T15:31Z | plan | Ten sprint rows no longer say the item waits for row 100 | SPRINT_TO_LIVE_PLAN; Langston 1586763816451055787, KD-186 r4 :140 | - |
+
+| 2026-12-27T15:39Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | row 1b status: Steps 1-10 done | 1-system-manual/pm/archive/plan/2026-12.md (c8d5de81b) |
+| 2026-12-27T15:39Z | plan | MASTER_PLAN OLD item 2a: row 1b status set, Steps 1-10 done | OLD 1586770115595342152 | - |
