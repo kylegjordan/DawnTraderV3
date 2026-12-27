@@ -1,0 +1,129 @@
+# B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) — STEP 4 CHANGE LIST
+
+change-class: architecture (unchanged; OBJ-4 amended at P7 to declare the schema add)
+Author: CC-B · written 2026-12-27, offline under PM's terms (code and history only; no staging, database or log read; R-1..R-7 owed after release-done)
+Graded ref: the branch head that carries `cffb29884` (P10). Read every commit below with `git show <sha>` at `origin/migration/aws-supabase`.
+
+## 0. What the batch does, in one paragraph
+
+The paper Open Trades screen showed the live midpoint, so a position could read safely above its stop while the exit check, on the bid, was at or through it. After this batch the Open Trades row shows the price the exit check compared (the bid, or on xStock the labelled mark), with its age, or says in the cell why there is none. Ready to Buy's "Price" column, which printed the queue-time plan level a second time, becomes "Ask · age": the ask the RTB refresh last read for the entry decision. Totals on the page state their basis. Nothing that decides reads any of the new state: this is display only.
+
+## 1. The commits
+
+| plan item | sha | what |
+|---|---|---|
+| P8 | `66b7f59c7` | delete the unmounted `PortfolioSummaryStrip` (rule 18; log + archive) |
+| P1/P2/P9 | `0d070fe43` | engine records what each exit check decided on: pure `server/core/trading/exit-trigger-record.ts`; per-position `finally` composes one record per position per cycle; prune at cycle end; fence `b-display-trigger-price-record.test.ts` |
+| P4/P5/P6 | `5fabc0fd2` | route `GET /active-engine/active-trades` reads the record through `getEngine('paper').getExitTriggerView` → `openTradeShownPrice`; header midpoint total; client note, costs guard, entry-basis `$ Value`; rule-18 deletions |
+| P9 fix | `e97e870dd` | registers the record fence with the mutation-anchor check (CI red at `0d070fe43` was this; trailer `MISTAKE: ci-gate-unrun`) |
+| P7 | `51a4bd1f7` | Ready to Buy "Ask · age" from two new `rtb_signals` columns; `isPriceVenueQuiet` + `peekCachedPrice` removed |
+| P10 | `cffb29884` | System Manual §18.0.1 display row + totals note, §18.0.2 age identity; System Impact Map registry + §4.3 + §2.1.2/§2.1.3; matrix row 5 divergence note; `#573` two-panel note |
+| — | (this commit) | `#1279` filed (§5 below) and this change list |
+
+P3 (storage of the record, OBJ-1) is NOT built: it waits on R-4/R-5 per the pre-audit's pre-registered decision rule.
+
+## 2. Every absence case — the render arm and the exact text
+
+### Open Trades (shared table `client/src/components/vts/vts-open-trades-table.tsx`, paper mount; adapter `client/src/lib/paper-trade-adapter.ts:208-221`)
+
+Route state → adapter note (`shownPriceNote`) → cell. With no shown price, the route ships `currentPrice: null` and P&L, current value, est exit fee and est total cost as null; the table's Current cell renders the note (`:360`), Total Costs renders `—` (`:413`, guard `currentPrice !== null`, Langston ruling `1586566931257884810`).
+
+| state (`openTradeShownPrice`) | cell text (exact) |
+|---|---|
+| `pending_entry` | `pending entry, not filled yet` |
+| `never_checked`, engine not running (`paper_engine_unavailable`) | `paper engine not running` |
+| `never_checked`, engine running, no record yet (e.g. after a restart) | `not checked yet since restart` |
+| `no_decision` | `no exit price (<reason>)` |
+| `held_for_booking` | `held for booking after an outage (<reason>)` |
+| `priced`, basis `mark` | price shown, note under it: `mark, bid not armed (<reason>)` |
+| `priced`, basis `bid` | price shown, no note |
+| any state with `stale` | `… · stale: <staleReason>` appended (or `stale: <reason>` alone) |
+
+The VTS mount renders the same table; its rows carry no note, so its `'Stale'` fallback at `:360` is unchanged.
+
+### Ready to Buy (`client/src/components/trading/ready-to-buy-table.tsx:452-480`, state decided server-side by `rtbAskDisplay`)
+
+| state | cell |
+|---|---|
+| `not_yet_priced` (no stored ask, or no observation instant) | `not yet priced`, title: *No Ready to Buy refresh pass has priced this row since it was queued, so there is no ask to show yet.* |
+| `unpriced` (`consecutive_unpriced_passes > 0`) | `unpriced N pass` / `unpriced N passes`, title: *The latest refresh passes held no usable ask for this row (none, or too old for the venue), so no number is shown.* |
+| `priced`, age > `VENUE_QUIET_MS` (60 s) | `VenueQuietPrice` treatment with the age |
+| `priced` | `$ask` with `Ns old` / `N min old` under it |
+
+Sort on "Ask · age" uses the ask; rows with none sort last (-1).
+
+⚠️ **Transient, stated:** rows already queued when the migration lands have `last_priced_at` set but no stored ask; they read `not yet priced` until their next priced pass writes both columns. The title's "since it was queued" is untrue for those rows for that one pass.
+
+## 3. Shorts — reachable at either mount?
+
+**No, by construction at both writers.** Paper: the active engine's open writes the literal `side: 'buy'` (`active-execution-engine.ts:8952`; the long-only premise is stated at `server/core/trading/entry-booking.ts:24-26`, the signal is `type: 'LONG'`). VTS: `side: 'buy', // VTS trades are long-only by construction` (`vts-runner.ts:4079`). The header's directional wording ("Dist. T/S (from entry)", per unit, Langston ruling `1586565085936095334`) therefore never meets a short row from current code. **Not established offline:** that no pre-existing `sell` row sits in `active_open_positions` — that is a database read, added to the owed list as R-7 (`select side, count(*) from active_open_positions group by side`).
+
+## 4. Census and fences
+
+**§9.5(a-ii) deletion census** — in `DELETED_COMPONENTS_LOG.md`, the three 2026-12-27 entries (`:2080`, `:2089`, `:2098`): the strip (P8); the route's price-fed and unrendered fields (state written: none, all response fields or locals; readers by `git grep` over `server shared client scripts`: `positionValue` had one reader, the paper adapter, now `entryValue`; `scripts/i7-map-ver.sh` reads `.positions[].symbol` only; **`server/utils/export-csv.ts` builds closed-trade CSVs and reads none of these fields**; **the 13-test paper-adapter parity suite** `server/tests/unit/paper-trade-adapter.test.ts` updated in the same commit — distance tests pin "N/A", new cases pin the absent price and the entry basis); and `isPriceVenueQuiet` / `peekCachedPrice` (callers `routes.ts:72,:4763,:4765` all removed; the peek is read-only, the predicate pure; the route fields were read only by `ready-to-buy-table.tsx`, replaced in the same commit).
+
+**C-B fences named (Langston `1586557308190720106`):**
+- `b-rtb-admission-newest-wins.test.ts:101-102` — insert/SET parity of `upsertRtbSignal`. The new columns are in neither, so the queue upsert cannot write them; passes.
+- `b79-0n-rtb-schema-legacy.test.ts` — the RTB schema fence; passes with the two added columns.
+- New `b-display-trigger-price-rtb-ask.test.ts` (11 cases): helper states, source constant, quiet; the observation instant hoisted, assigned once, from `readAtMs - ageMs`; the columns in the priced arm only, with an in-memory mutation control (`once()`); `upsertRtbSignal` and `queueSQESignal` never write them; the route uses `rtbAskDisplay` with no peek; schema + migration checks with a positive control. Registered on `not_harnesses` in `mutation-anchor-manifest.json`.
+- **Edited fence, named:** `b-entry-gate-priced-pass.test.ts` (B-ENTRY-GATE's) — its regex follows the new priced arm; the reset it guards (`consecutiveUnpricedPasses: 0`, `lastPricedAt: now`) is unchanged.
+
+**The reset is the guarantee (Langston):** an unpriced pass increments `consecutive_unpriced_passes` and writes neither ask column; `rtbAskDisplay` returns `unpriced` whenever that counter is above zero, so an ask from an earlier pass is never shown as current.
+
+Checks at P7: 8 related test files 90/90; mutation-anchor-check 0 findings (54/54) with the new file tracked; tsc baseline 301 = 301.
+
+## 5. The `modeRegistry` break — out of scope, dispositioned
+
+The plan cited `modeRegistry.getEngine('paper')` (pre-audit `:107`). `mode-registry.ts` has never exported `modeRegistry` (`git log -S modeRegistry -- server/services/mode-registry.ts` returns no commit; it exports `getEngine`, `registerEngine`, `ModeRegistry`). P4 uses the typed `getEngine('paper')` (`routes.ts:11872-11875`). The two routes that use the broken form — `/diagnostics/price-tick-cadence` (`:6903-6907`) and `/active-engine/last-cycle` (`:13563-13566`) — throw on every call and have since 2025-10-26 / 2025-12-04; tsc reports it and the error sits in the frozen baseline. Diagnostic only; nothing that trades reads either route.
+`DISPOSITION: decision required — no work in row 3c, on #1279` (proposed to PM for Kyle's list; Kyle 2026-10-19 rule).
+
+## 6. The midpoint-total design (F-11, Q-1)
+
+`portfolio.midpointUnrealized` = net unrealized at the MIDPOINT over open rows; pending entries excluded (not a position yet); rows with no usable midpoint excluded and counted, never valued at entry. The header renders realized balance + that total, labelled *(unrealized, midpoint)* with its coverage count. The rows show the exit decision's price and the header estimates value at the midpoint: deliberately different prices, stated in the System Manual §18.0.1 totals note.
+
+## 7. The P7 deviation and its one guard
+
+The plan's P7 was a relabel of the Price column. Code read: `rtb_signals.current_price` is written from the same expression as `entry_price` (orchestrator `:1718` passes `currentPrice: rawSignal.entryPrice`; queue upsert `ready_to_buy_service.ts:3116`), so a relabel would print the plan level twice. Langston PROCEED `1586576136584826891` on points 1-5, condition: name the ask's ONE source → option 1, the refresh's retirement ask.
+
+```ts
+// ready_to_buy_service.ts — hoisted beside _rpx / _rpPriced
+let _rpObservedAtMs: number | null = null;
+...
+_rpPriced = _rpUse ? { ok: true, price: _rpUse.ask, ageMs: _rpUse.ageMs, source: _rpUse.basis } : { ok: false, reason: ... };
+_rpObservedAtMs = _rpUse ? _rpUse.readAtMs - _rpUse.ageMs : null;
+...
+// per-pass UPDATE
+...(_rpPriced?.ok && _rpObservedAtMs !== null
+  ? { lastPricedAt: now, consecutiveUnpricedPasses: 0, lastPricedAsk: _rpPriced.price.toString(), lastPricedAskObservedAt: new Date(_rpObservedAtMs) }
+  : { consecutiveUnpricedPasses: (Number((signal as any).consecutiveUnpricedPasses) || 0) + 1 }),
+```
+
+**The `&& _rpObservedAtMs !== null` guard:** both values come from the same `_rpUse`, so the second predicate is true exactly when the first is. Named so it is visible: it changes no outcome today and keeps the columns from being written half-set if the two assignments ever diverge.
+
+Age identity (P10, on §18.0.2's display line): shown age = `now − last_priced_ask_observed_at` = `ageMs + (now − readAtMs)`, the current age `decideRetirement` judges (`rtb-price-retirement.ts:58`).
+
+**Expectation for Step 7, not a claim:** the refresh runs micro passes every 15 s and macro every 120 s across 8 buckets; a row priced only on macro passes will often show an age above 60 s and wear the venue-quiet treatment between passes. That is the shown ask's true age. R-list read: the share of priced rows showing quiet, per class.
+
+## 8. `current_price` — removed at Step 9, writers first (Langston's four riders)
+
+After P7 the column has no reader. At Step 9 of this batch, one commit removes its writer chain (orchestrator `:1718`, the queue insert, the upsert `set`) and drops the column:
+1. "No reader" means the field stops reaching the client — the route ships `...signal`, so the drop removes it from the payload; the client type already dropped it at P7.
+2. Remove `'currentPrice'` from `SNAPSHOT` at `b-rtb-admission-newest-wins.test.ts:47`; never the test.
+3. Hand-written DROP SQL with rollback; no drizzle-kit diff (`migrations/meta/0001_snapshot.json` is stale, `#1006`).
+4. A `DELETED_COMPONENTS_LOG` entry and an `_archive` copy at the drop.
+
+No Kyle slot needed (inside this batch), not on an off-limits page.
+
+## 9. Migration and deploy order
+
+`drizzle/migrations/2026-12-27-b-display-trigger-price-rtb-ask.sql`: `BEGIN; SET lock_timeout = '5s'; ADD COLUMN IF NOT EXISTS` × 2 (nullable, no default); comments; `COMMIT`. Rollback drops both and deletes its `_migrations` row. MANIFEST entry appended. **Not applied.** Code without the columns fails every refresh UPDATE and every RTB read, so the migration runs before the restart; the rollback runs only after the previous sha is deployed.
+
+## 10. Owed reads (after PM's release-done post)
+
+R-1..R-6 as registered in the pre-audit `:213` (R-4/R-5 settle OBJ-1's storage choice, then P3). New: **R-7** — `side` distribution in `active_open_positions` (§3), read-only `dt-sql` under PM's pool rule. Step 7 adds: the share of priced RTB rows showing venue-quiet, per class (§7).
+
+## 11. Residuals, stated
+
+- P3 is not built; the record is in-memory and lost at restart by design (rows read `not checked yet since restart` until their first cycle).
+- The metrics strip above the tab still values a priceless position at entry under "marked live" (F-13): its route also feeds off-limits pages; the strip's own fix is a proposal to PM.
+- The stored position mark (`current_price` on `active_open_positions`) stays the midpoint: named beside matrix row 5, not closed (`#1152`).
