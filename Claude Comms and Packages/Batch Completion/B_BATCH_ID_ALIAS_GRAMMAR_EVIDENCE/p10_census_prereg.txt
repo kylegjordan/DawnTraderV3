@@ -50,3 +50,10 @@ AMENDMENT 2, written 2026-12-27T19:50Z, before the W53 tick: TIMING ONLY; no pre
   New carrier: alert 69ad8c41-9961-4972-84e0-3c2ccf4f2192 (key b-batch-id-alias-grammar-obj4-comparator-census-0900, 2026-12-28T09:45Z,
   owner cc-a). The comparator runs only after gov-plancensus:2026-W53 exists; ba094a58 is not acked and is resolved with the same run
   evidence. "The W53 tick" everywhere above means the tick that wrote gov-plancensus:2026-W53.
+
+AMENDMENT 3, written 2026-12-27T20:05Z, before the W53 tick: CARRIER ONLY; no prediction, PASS or FAIL condition changes.
+  Langston accepted amendment 2 (1586831147504111770) with two asks. (1) ba094a58 is resolved now as superseded on timing, not
+  later with the comparator evidence. (2) The carrier needs a failure branch in its own body, so 69ad8c41 (none) is resolved as
+  superseded and the carrier is now alert 3dec67c1-f89a-4e36-8691-36cb7425adf4 (key b-batch-id-alias-grammar-obj4-comparator-w53-census,
+  2026-12-28T09:45Z, owner cc-a). Its body says: if gov-plancensus:2026-W53 is absent at fire time, leave the row active (no ack, no
+  resolve) and re-check; the census gate is the first SUCCESSFUL tick at or after Monday 09:00Z (poller.mjs:1017, :1020).
