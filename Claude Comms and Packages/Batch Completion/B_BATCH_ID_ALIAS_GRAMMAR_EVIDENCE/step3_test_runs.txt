@@ -1,0 +1,8 @@
+Poller logic tests: 478 passed, 0 failed
+Census rule tests: 240 passed, 0 failed
+Heartbeat tests: 103 passed, 0 failed
+Plan table tests: 7 passed, 0 failed
+batch_ids tests: 152 passed, 0 failed
+slot-check: 87 PASS, 0 FAIL
+self-test: PASS 7 FAIL 0
+langston-id-parity: 22 agree, 21 disagree (of 43 fixtures; repo copy only)

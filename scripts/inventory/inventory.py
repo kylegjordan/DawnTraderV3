@@ -12,7 +12,9 @@ def read(name):
 
 DONE_PAT = re.compile(r"✅\s*\**\s*(DONE|CLOSED|SHIPPED|COMPLETE)|\bCLOSED\s+20\d\d-\d\d-\d\d|~~[^~]{0,80}~~\s*\|", re.I)
 OPEN_HINT = re.compile(r"not started|PLACED|held|queued|OPEN|IN FLIGHT|OBSERVATION|deferred|blocked|pending|TODO|next", re.I)
-NAME_PAT = re.compile(r"`((?:B|P\d+|T|F)-[A-Z0-9][A-Z0-9._\-]+)`")
+import sys as _sys, os as _os
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from batch_ids import NAME as NAME_PAT  # B-BATCH-ID-ALIAS-GRAMMAR P-8: the one grammar, pinned to the checker's
 ISSUE_PAT = re.compile(r"`?#(\d{3,4})`?")
 OWNER_PAT = re.compile(r"\b(CC-A|CC-B|CC-C|CC-INFRA|Infra Claude|Langston|Kyle|Coltrane)\b")
 

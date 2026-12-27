@@ -23,6 +23,9 @@ const REC = '1-system-manual/pm/slot-checks/20261105T000000Z_CC-A_fixture.md';
 let failed = 0, total = 0;
 function check(name, ok, detail = '') { total++; if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${!ok && detail ? '\n      ' + String(detail).split('\n').slice(0, 6).join('\n      ') : ''}`); }
 const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: 'utf8', ...opts });
+// B-BATCH-ID-ALIAS-GRAMMAR P-7 / A-9: slot-check needs NO alias map. It compares ids as written (idsInCell against the plan's
+// own cells) and makes no document lookup; a lookup added here would need the alias file loaded first (checker.mjs aliasMap).
+check('A-9 slot-check makes no document lookup, so it needs no alias map', !/findGlobDoc|findEntryDoc|docPresent|aliasMap|loadAliases|batchNames/.test(readFileSync(SLOT_CHECK, 'utf8')));
 const root = mkdtempSync(join(tmpdir(), 'pm-slot-test-'));
 let seq = 0;
 const fresh = (label) => { const d = join(root, `${label}-${++seq}`); mkdirSync(d, { recursive: true }); return d; };

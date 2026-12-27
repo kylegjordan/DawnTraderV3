@@ -19,7 +19,7 @@ import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import {
-  extractLeadingBatchId, parentBatchId, DEADLINE_HOURS, OPEN_STATE_BACKSTOP_HOURS, OPEN_STATE_MAX_AGE_HOURS,
+  extractLeadingBatchId, resolveBatchId, parentBatchId, DEADLINE_HOURS, OPEN_STATE_BACKSTOP_HOURS, OPEN_STATE_MAX_AGE_HOURS,
   DEFAULT_CLASS, VALID_CLASSES, SHADOW_MODE, ENFORCEMENT_CUTOFF_MS,
   resolveEvidenceOrSentinel,
   EXCEPTIONS_V2_ENABLED, EXCEPTION_CONFIRMERS, EXCEPTION_ACCEPT_BY_TYPE, EXCEPTION_TYPES,
@@ -36,7 +36,7 @@ import {
 import {
   checkBatchDocset, classifyCommit, diffTouchesCoreEngine, readDeclaredClass,
   docPresent, completionReportCommitTime, scopeCommitTime, checkLedgerRows,
-  resolveGovRefSha, showFileAt, lsTreeNamesAt, findGlobDoc, planRowsByBatch, checkPlanState,
+  resolveGovRefSha, showFileAt, lsTreeNamesAt, findGlobDoc, loadAliasesAt, planRowsByBatch, checkPlanState,
 } from './checker.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -54,14 +54,19 @@ const HOUR_MS = 3600 * 1000;
 
 // Group classified commits into per-batch states.
 // `commits`: [{ date:ISO, subject, files:[] }] newest-first or any order.
-export function computeBatchStates(commits) {
+// `aliases` (B-BATCH-ID-ALIAS-GRAMMAR OBJ-1, REQUIRED): the alias map from batch-id-aliases.json. Each leading id is
+// resolved to its canonical name, so commits made under either name of one batch grade as ONE batch, with one
+// deadline and one doc-set. No map is refused rather than read as empty (an empty map splits every aliased batch).
+export function computeBatchStates(commits, aliases) {
+  if (!(aliases instanceof Map)) throw new Error('computeBatchStates: no alias map (batch-id-aliases.json, parseAliasFile)');
   const states = new Map();
   let untaggedCode = 0;
   for (const c of commits) {
     const { code, governance, housekeepingOnly } = classifyCommit(c.files);
     // B-GOV-4 OBJ-1: grade only a LEADING-token batch-id. A mid-subject reference is contextual,
     // not the commit's own batch, and must not establish/refresh a gradable batch (#350a).
-    const bid = extractLeadingBatchId(c.subject);
+    const lead = extractLeadingBatchId(c.subject);
+    const bid = lead && resolveBatchId(lead, aliases);
     if (!bid) {
       if (code && !housekeepingOnly) untaggedCode++; // C4: untagged CODE push = blind spot
       continue;
@@ -882,7 +887,7 @@ export function decideMalformedAlerts(malformed, openAlertKeys, refSha) {
 // is behind). A listed file is therefore removed from this list one commit BEFORE the file itself is deleted
 // (B-STATUS-BOARD retirement, Langston r8 C-1: `status-board.mjs` left this list in commit 1; the file itself was
 // deleted in commit 2, after the 2026-11-07 13:42Z tick had run commit 1).
-export const DRIFT_LOADED_FILES = ['poller.mjs', 'checker.mjs', 'config.mjs', 'heartbeat-check.mjs', 'census.mjs'];
+export const DRIFT_LOADED_FILES = ['poller.mjs', 'checker.mjs', 'config.mjs', 'heartbeat-check.mjs', 'census.mjs', 'batch-id-aliases.json'];
 // The blob id of one checker file at a ref, or null when the path is absent there. Throws on any other
 // failure (a bad ref, a non-blob at the path, unexpected output) — the caller fails open on a throw.
 function gitBlobAt(ref, file) {
@@ -1111,7 +1116,30 @@ export function tick(nowMs = Date.now()) {
   } else if (act === 'resolve') {
     alertSink.resolve(state.openAlerts[DRIFT_KEY]); delete state.openAlerts[DRIFT_KEY];
   }
-  const { batches, untaggedCode } = computeBatchStates(commits);
+  // B-BATCH-ID-ALIAS-GRAMMAR P-2: the alias map, read AT THE GRADED REF, before anything groups or looks up a batch.
+  // Same contract as the rulebook below (#449): an unreadable or malformed alias file REFUSES the tick with a critical
+  // alert; it never grades with an empty map, which would split every aliased batch in two and page for documents
+  // filed under the other name.
+  let aliases;
+  try {
+    aliases = loadAliasesAt(gradedRefSha);
+  } catch (e) {
+    const ALIAS_KEY = 'gov-aliases-unreadable';
+    const body = `The governance checker could not read its batch-id alias file at ${BRANCH} (${gradedRefSha}): ${String(e.message || e).slice(0, 300)}. ` +
+      `Refusing to grade this tick: grading without it would treat each aliased batch as two batches and report documents filed under the other name as missing. No alerts opened or resolved. Fix the file at the ref.`;
+    if (!state.openAlerts[ALIAS_KEY]) {
+      const id = alertSink.add({ dedupeKey: ALIAS_KEY, severity: 'critical',
+        title: `governance-checker cannot read its batch-id alias file at ${BRANCH} — grading paused`, body }, nowMs);
+      if (id) state.openAlerts[ALIAS_KEY] = id;
+    }
+    state.gradedRefSha = gradedRefSha; // #637: fetch succeeded, so the sha is real
+    state.lastTick = nowMs; saveState(state);
+    return { opened: 0, resolved: 0, untaggedCode: 0, fetchOk: true, aliasesUnreadable: true };
+  }
+  if (state.openAlerts['gov-aliases-unreadable']) {
+    alertSink.resolve(state.openAlerts['gov-aliases-unreadable']); delete state.openAlerts['gov-aliases-unreadable'];
+  }
+  const { batches, untaggedCode } = computeBatchStates(commits, aliases);
   // B-GOV-4 OBJ-3/4: enrich each batch with the shared close-detection primitive (git FIRST-ADD
   // commit time of its completion report + scope), then PIN closed-quiescent batches to their
   // immutable close event BEFORE the grandfather cutoff — so a later leading re-mention of a closed

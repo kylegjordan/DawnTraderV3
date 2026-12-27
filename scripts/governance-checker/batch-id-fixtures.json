@@ -1,0 +1,15 @@
+{
+  "_about": "B-BATCH-ID-ALIAS-GRAMMAR P-8/P-13: the shared fixture list every copy of the batch-id grammar outside the checker is pinned against. 'ids' must each read whole from a subject they appear in; 'not_ids' must read as nothing. The checker's own BATCH_ID_PATTERNS (config.mjs) is the reference: batch-ids.test.mjs fails when this list and it disagree.",
+  "ids": [
+    "P19-B6", "P19-B6.5a", "P19-B8.5l",
+    "P19-B-PERPFEED", "P19-B-DROUGHT-2", "P19-B-FEEVIABILITY", "P19-B-RENAME",
+    "P19-REORG-B2.3", "P19-REORG-B3.3x",
+    "reorg-B2", "reorg-B2.1", "reorg-B3.3", "reorg-B3.3x", "reorg-B4.1",
+    "B-NEW-53", "B-NEW-53a", "B79.0n", "B65.2-A",
+    "B-GOV", "B-GOV-4", "B-TEC-SELFHEAL", "B-NAMES.1", "B-RULES-1e", "B-BATCH-ID-ALIAS-GRAMMAR",
+    "T-W20C-SCALAR-LEG",
+    "R-OPENING-RANGE-DEJABREW-EDGE", "R-KRAKEN-OPENING-RANGE", "R-SBT-XSTOCK-PUBLISHED-BASELINE", "R-XSTOCK-PATTERN-TYPE",
+    "F-G-1", "F-G-2", "F-G"
+  ],
+  "not_ids": ["B-R-FROM-COST", "B-Q-NEW-WORK", "B-R", "B-X", "F-Group", "CC-A", "KD-67", "OBJ-4", "Step-4", "Pre-audit", "REORG-B2.3"]
+}

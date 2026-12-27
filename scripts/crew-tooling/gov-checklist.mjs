@@ -33,7 +33,21 @@ writeFileSync(join(dir, 'config.mjs'), cfgSrc);
 const C = await import(pathToFileURL(join(dir, 'config.mjs')).href);
 rmSync(dir, { recursive: true, force: true });
 
-const fileRe = C.batchIdToFileRegex(bid);
+// B-BATCH-ID-ALIAS-GRAMMAR P-7: the alias file is materialised AT THE SAME REF as the table above and parsed by that table's
+// own parser, so a document filed under either name of the batch is found. A ref whose table has no alias file (it predates
+// the batch) is graded by its own one-name rule, said so in the output; a ref whose table HAS one refuses if it cannot read it.
+let fileRe, aliasNote;
+if (C.ALIAS_FILE) {
+  let aliases;
+  try { aliases = C.parseAliasFile(git('show', `${sha}:${C.ALIAS_FILE}`)); }
+  catch (e) { die(`cannot read the batch-id alias file ${C.ALIAS_FILE} at ${ref}: ${e.message.split('\n')[0]}`); }
+  fileRe = C.batchNamesToFileRegex(bid, aliases);
+  const names = C.batchNames(bid, aliases);
+  aliasNote = names.length > 1 ? `names searched: ${names.join(', ')} (${C.ALIAS_FILE})` : `no alias for ${bid} in ${C.ALIAS_FILE}`;
+} else {
+  fileRe = C.batchIdToFileRegex(bid);
+  aliasNote = `the table at ${ref} has no alias file; one name searched`;
+}
 let cls = opt('--class'), clsNote = cls ? 'given on the command line' : '';
 let scopePath = null;
 if (!cls) {
@@ -80,7 +94,8 @@ for (const k of set.conditional) if (!(sprint && k === 'phase_19_plan')) add(k, 
 rows.push({ k: 'governance_exceptions', where: '1-system-manual/GOVERNANCE_EXCEPTIONS.md (a declared-open row)', status: 'CONDITIONAL', why: 'only if the batch enters OBSERVATION on a progress report: the completion glob cannot match a *_PROGRESS_REPORT.md, so only the open row suspends the deadline', grade: 'ungraded: reviewer' });
 
 console.log(`# Governance checklist — ${bid}`);
-console.log(`ref ${ref} = ${sha} · checker table read at that ref · class ${cls} (${clsNote})${sprint ? ' · sprint row' : ''}\n`);
+console.log(`ref ${ref} = ${sha} · checker table read at that ref · class ${cls} (${clsNote})${sprint ? ' · sprint row' : ''}`);
+console.log(`${aliasNote}\n`);
 console.log('| document | where | status | why | graded by | verdict (updated <sha> / N/A: reason) |');
 console.log('|---|---|---|---|---|---|');
 for (const r of rows) console.log(`| ${r.k} | ${r.where} | ${r.status} | ${r.why} | ${r.grade} | |`);
