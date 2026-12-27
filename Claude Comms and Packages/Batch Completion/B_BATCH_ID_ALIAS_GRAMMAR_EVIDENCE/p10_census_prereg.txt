@@ -1,0 +1,28 @@
+B-BATCH-ID-ALIAS-GRAMMAR — OBJ-4 census list (f): PRE-REGISTRATION, written 2026-12-27T15:23:54Z, before the first census on the new grammar
+(Langston Step 8 F-3, 1586765838046986302. The ISO week flips at 2026-12-28T00:00:00Z, so the first census tick is about 00:18:50Z.)
+
+WHAT WAS RUN, at ref 4b51f1edb5233ef82f529ab9665b8c9f3426133e (origin/migration/aws-supabase at writing):
+  Two worktrees at that ref. "old" has scripts/governance-checker checked out from 7dc9b95aa (pre-batch); "new" is unchanged.
+  In each: node scripts/governance-checker/census.mjs --ref 4b51f1edb5233ef82f529ab9665b8c9f3426133e   (dry run, writes nothing), keeping its (f) line.
+  In each: node census_planlines.mjs . 4b51f1edb5233ef82f529ab9665b8c9f3426133e   (this folder: installs the alias map at the ref, then lists census planLines keys).
+  state.json census.prevF, read from staging at writing: ["\u00a74:51:B-PATTERN-ENUM-DRIFT", "\u00a74:55:B-RTB-REFRESH-CONSOLIDATE", "\u00a70:B-MEASURE-GATE", "\u00a70:B-TOKEN-WATCH", "\u00a75:B-XSTOCK-FEE-CONTRACT"]
+
+RESULT AT THE REF:
+  old (f): (f) 5 lines / 5 ids: §4:51:B-PATTERN-ENUM-DRIFT §4:55:B-RTB-REFRESH-CONSOLIDATE §0:B-MEASURE-GATE §0:B-TOKEN-WATCH §5:B-XSTOCK-FEE-CONTRACT
+  new (f): (f) 5 lines / 5 ids: §4:51:B-PATTERN-ENUM-DRIFT §4:55:B-RTB-REFRESH-CONSOLIDATE §0:B-MEASURE-GATE §0:B-TOKEN-WATCH §5:B-XSTOCK-FEE-CONTRACT
+  The two are identical, and both equal prevF. The instrument can speak: it returns the 5 standing (f) keys under both trees.
+  planLines: old 307, new 311. The new grammar adds 4 lines:
+    §0:R-KRAKEN-OPENING-RANGE closed=false
+    §0:R-OPENING-RANGE-DEJABREW-EDGE closed=false
+    §4:124b:P19-B-DROUGHT-2 closed=false
+    §4:2a0f:R-XSTOCK-PATTERN-TYPE closed=true
+  No line changed key, and no line was lost.
+  None of the 4 enters (f): R-XSTOCK-PATTERN-TYPE is closed, and the other three have no completion-named file
+  (the census itself is the instrument here: its new (f) is unchanged).
+  Langston's newly readable sprint-plan forms (F-G-1 x4, F-G-2, F-G, reorg-B4 x3, reorg-B5 x2, reorg-B2, reorg-B2.3, reorg-B3.3x)
+  produce no planLines key under the new grammar (measured above), so they are not in the census three cells (section-4 batch, section-0 in-flight, section-5 item).
+
+PREDICTION FOR THE FIRST NEW-GRAMMAR CENSUS (week 2026-W53):
+  (f) NEW owed to the grammar = 0. (f) "all" = the same 5 keys, plus only what the plan gains after 4b51f1edb5233ef82f529ab9665b8c9f3426133e.
+  PASS: every (f) NEW key also appears when the old-grammar dry run is re-run at the tick's graded ref, so it is a plan change, not grammar.
+  FAIL: an (f) NEW key that the old-grammar run at the tick ref does not produce. That is an unpredicted grammar effect, and it goes to Langston.
