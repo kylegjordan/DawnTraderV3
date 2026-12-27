@@ -467,6 +467,7 @@ export default function ReadyToBuyTable() {
                               <VenueQuietPrice
                                 price={ad.ask}
                                 ageMs={ad.ageMs}
+                                ageClock={ad.ageClock}
                                 decimals={dec}
                                 className="text-right"
                                 testId={`cell-current-venue-quiet-${index}`}

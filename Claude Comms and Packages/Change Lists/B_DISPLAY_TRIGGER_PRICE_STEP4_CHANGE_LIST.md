@@ -134,7 +134,7 @@ REVIEWER: claim-only · shorts unreachable at both mounts; `modeRegistry` never 
 
 | # | Langston | fold |
 |---|---|---|
-| F-1 | the `&& _rpObservedAtMs !== null` conjunct sent a display-side gap down the UNPRICED arm, which skips `lastPricedAt` (read by B-ENTRY-GATE P7 promotion) | the arm is chosen by `_rpPriced?.ok` ALONE; the three display columns nest inside it on `_rpObserved !== null` (`ready_to_buy_service.ts`, the reconfirm UPDATE). A gap now leaves the earlier stored ask in place, aged honestly from its own instant, so it reads stale/venue-quiet — the failure lands in the cell, not the entry path. Both fences move: `b-entry-gate-priced-pass.test.ts` (P7 record) and `b-display-trigger-price-rtb-ask.test.ts` (arm shape + a mutation control that re-inserts the conjunct and is caught). |
+| F-1 | the `&& _rpObservedAtMs !== null` conjunct sent a display-side gap down the UNPRICED arm, which skips `lastPricedAt` (read by B-ENTRY-GATE P7 promotion) | the arm is chosen by `_rpPriced?.ok` ALONE; the three display columns nest inside it on `_rpObserved !== null` (`ready_to_buy_service.ts`, the reconfirm UPDATE). A gap now writes the three as NULL (r2, below), so the cell fails closed to `not yet priced` — the failure lands in the cell, not the entry path. Both fences move: `b-entry-gate-priced-pass.test.ts` (P7 record) and `b-display-trigger-price-rtb-ask.test.ts` (arm shape + a mutation control that re-inserts the conjunct and is caught). |
 | F-2 | `readAtMs − ageMs` is a RECEIPT instant on the crypto book leg and on xStock; three texts said "when the venue observed" | **persisted the clock** (the "better" option): `RetirementAsk` ok-arm gains `clock: ClockBasis` (`rtb-price-retirement.ts`); the producer carries it — crypto `selection.quote.clockBasis`, xStock `'receipt'` (`rtb-retirement-ask.ts`); new column `rtb_signals.last_priced_ask_clock TEXT` with `CHECK (… IN ('venue','receipt'))`, same migration (not yet run anywhere), rollback drops it first; written in the same nested arm, all three or none; `rtbAskDisplay` returns `ageClock` and treats a row missing any of the three as `not_yet_priced`; the age line's hover says which clock. Texts corrected: migration comments, `rtb-ask-display.ts` doc + field, `schema.ts`, `routes.ts`, the client header title, System Impact Map §4.3 bullet, System Manual §18.0.1 display row + §18.0.2 age line. |
 | F-3 | `ad.ask === null \|\| ad.ageMs === null` printed "unpriced 0 passes" | `unpriced` only on `state === 'unpriced'`; anything that is not a complete priced answer falls through to `not yet priced` (`ready-to-buy-table.tsx`). |
 | F-4 | the strip's entry fallback needs an id | **`#1280`** filed (`RUNNING_ISSUES.md`), outcome (2), decision required, proposed to PM for Kyle's list; the Step-11 record carries it. |
@@ -142,3 +142,15 @@ REVIEWER: claim-only · shorts unreachable at both mounts; `modeRegistry` never 
 | CI | the 4/4 cited (52047875005 at `ed7d7959b`) did not contain P7 or P10 | agreed — that run proves only the anchor fix. Step 5 is graded on the first run whose head contains the round-1 fold. |
 
 Tests: 45 files / 621 tests across every RTB, entry-gate, retirement and batch suite pass locally; tsc 301 = 301; mutation-anchor check 0 findings on this batch's harnesses (the one finding it prints is `b-balance-correctness-proof-roundtrip.test.ts`, another batch's unlisted file).
+
+## 13. Step 4 round 2 — Langston `1586597437731246214` at `84b2ca96a`: PROCEED; three text items + one offer, folded
+
+| # | Langston | fold |
+|---|---|---|
+| 1 | the manifest's `not_harnesses` reason still described ONE control | reason rewritten for TWO controls and how each proves uniqueness; `requires` gains `expect(anchor).toHaveLength(1);` so the second control's anchor is presence-checked too (`mutation-anchor-manifest.json`) |
+| 2 | test header said "two columns" | header rewritten: three columns, arm on `_rpPriced?.ok` alone, explicit nulls, clock CHECK, both uniqueness forms |
+| 3 | `venue-quiet-price-cell.tsx` still said "venue observation age" and its hover named no clock on the quiet arm | docblock corrected; new optional `ageClock` prop — when given (Ready to Buy passes `ad.ageClock`) the quiet hover names the clock; when absent (Open Trades, the VTS table) the hover is unchanged, so no other surface moves |
+| offer | nested else `{}` would let a reset counter render the previous ask as current | **taken**: the nested else writes `{ lastPricedAsk: null, lastPricedAskObservedAt: null, lastPricedAskClock: null }`, so a gap fails the cell closed while `last_priced_at` stays on the trading side; fences pin the null object and the counts move to 2 |
+| CI | pin a completed run, all four green, whose head has `84b2ca96a` as an ancestor | agreed; graded at Step 5 |
+
+The offer is a behaviour change on an unreachable path (`_rpPriced.ok ⟺ _rpObserved !== null`); it is listed here for Langston's ack at his next read.

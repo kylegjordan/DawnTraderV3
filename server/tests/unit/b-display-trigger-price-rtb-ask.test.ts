@@ -2,11 +2,14 @@
  * B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P7 / OBJ-4 — the Ready to Buy "Ask · age" cell.
  *
  * (1) `rtbAskDisplay`, the one place the three display states are decided (pre-audit r0.3a §6 render rule).
- * (2) Source fences on the refresh write: the observation instant is hoisted beside `_rpPriced` and derived from the usable
- *     ask's `readAtMs − ageMs` (Langston r0.3b condition — never `now − ageMs`); the two columns ride the PRICED arm only;
+ * (2) Source fences on the refresh write: the instant and its clock are hoisted beside `_rpPriced` and derived from the
+ *     usable ask (`readAtMs − ageMs`, never `now − ageMs`; its carried `clock`); the priced arm is chosen by `_rpPriced?.ok`
+ *     alone (Langston Step-4 F-1) and the THREE columns nest inside it, written as explicit nulls when the instant is absent;
  *     the queue insert and the queue upsert never name them (the B-ENTRY-GATE P7 contract).
- * (3) The route ships `askDisplay` and no longer peeks the price cache; the migration adds both columns, nullable.
- * Mutation controls mutate an in-memory copy of the source, never the file, and assert their anchor occurs EXACTLY ONCE.
+ * (3) The route ships `askDisplay` and no longer peeks the price cache; the migration adds the three columns, nullable,
+ *     the clock CHECKed to 'venue' | 'receipt'.
+ * Mutation controls mutate an in-memory copy of the source, never the file, and assert their anchor occurs EXACTLY ONCE
+ * (`once()` for a literal anchor; `toHaveLength(1)` on a line-ending-proof regex match for the arm-condition control).
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -83,15 +86,17 @@ describe('the refresh write (P7)', () => {
   });
 
   it('the arm is chosen by _rpPriced?.ok ALONE; the three display columns nest on _rpObserved inside it (Langston F-1)', () => {
-    const m = RTB.match(/\.\.\.\(_rpPriced\?\.ok\s*\?\s*\{ lastPricedAt: now, consecutiveUnpricedPasses: 0,\s*\.\.\.\(_rpObserved !== null\s*\?\s*(\{[^}]*\})\s*:\s*\{\}\) \}\s*:\s*(\{[^}]*\})\)/);
+    const m = RTB.match(/\.\.\.\(_rpPriced\?\.ok\s*\?\s*\{ lastPricedAt: now, consecutiveUnpricedPasses: 0,\s*\.\.\.\(_rpObserved !== null\s*\?\s*(\{[^}]*\})\s*:\s*(\{[^}]*\})\) \}\s*:\s*(\{[^}]*\})\)/);
     expect(m).not.toBeNull();
     expect(m![1]).toContain('lastPricedAsk: _rpPriced.price.toString()');
     expect(m![1]).toContain('lastPricedAskObservedAt: new Date(_rpObserved.atMs)');
     expect(m![1]).toContain('lastPricedAskClock: _rpObserved.clock');
-    expect(m![2]).not.toMatch(/lastPricedAsk|lastPricedAt/);
-    expect(RTB.match(/lastPricedAsk:/g)).toHaveLength(1);
-    expect(RTB.match(/lastPricedAskObservedAt:/g)).toHaveLength(1);
-    expect(RTB.match(/lastPricedAskClock:/g)).toHaveLength(1);
+    // the nested else writes the three as explicit nulls: a gap fails the display closed to 'not yet priced' (Langston r2 offer)
+    expect(m![2]).toMatch(/^\{ lastPricedAsk: null, lastPricedAskObservedAt: null, lastPricedAskClock: null \}$/);
+    expect(m![3]).not.toMatch(/lastPricedAsk|lastPricedAt/);
+    expect(RTB.match(/lastPricedAsk:/g)).toHaveLength(2); // the value and the explicit null
+    expect(RTB.match(/lastPricedAskObservedAt:/g)).toHaveLength(2);
+    expect(RTB.match(/lastPricedAskClock:/g)).toHaveLength(2);
     // the display gap never reaches the trading predicate: no `_rpObserved` term in the arm's own condition
     expect(RTB).not.toMatch(/_rpPriced\?\.ok\s*&&\s*_rpObserved/);
   });

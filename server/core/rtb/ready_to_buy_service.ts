@@ -1432,12 +1432,13 @@ class ReadyToBuyService {
                   // unpriced pass never writes over them; `passes > 0` already says the stored ask is not from this pass.
                   // The arm is chosen by `_rpPriced?.ok` ALONE (Langston F-1): `last_priced_at` is read by promotion, so a
                   // display-side gap must never send a priced pass down the unpriced arm. The three display columns are
-                  // nested on `_rpObserved` — set all three or none; a gap would leave the earlier stored ask, aged honestly.
+                  // nested on `_rpObserved` — all three set, or all three NULL: a gap fails the cell CLOSED to 'not yet priced'
+                  // (a kept older ask would render as current, since this pass resets the counter — Langston Step-4 r2).
                   ...(_rpPriced?.ok
                     ? { lastPricedAt: now, consecutiveUnpricedPasses: 0,
                         ...(_rpObserved !== null
                           ? { lastPricedAsk: _rpPriced.price.toString(), lastPricedAskObservedAt: new Date(_rpObserved.atMs), lastPricedAskClock: _rpObserved.clock }
-                          : {}) }
+                          : { lastPricedAsk: null, lastPricedAskObservedAt: null, lastPricedAskClock: null }) }
                     : { consecutiveUnpricedPasses: (Number((signal as any).consecutiveUnpricedPasses) || 0) + 1 }),
                   // ★ B-RETIRED-SCORE-REMOVAL (#558, A1): finalScore column write REMOVED (column
                   // is now nullable; dropped in Phase B). `refreshedFinalScore` still flows to the

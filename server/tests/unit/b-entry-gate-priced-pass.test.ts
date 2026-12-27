@@ -21,7 +21,7 @@ describe('P7 — the record', () => {
   it('the refresh writes it on every reconfirm: priced => stamp + reset, unpriced => +1', () => {
     // B-DISPLAY-TRIGGER-PRICE (row 3c) P7 nests the stored ask, its instant and its clock INSIDE the priced arm; the arm is
     // still chosen by `_rpPriced?.ok` alone (Langston F-1), so the stamp + reset are unchanged.
-    expect(rtb).toMatch(/\.\.\.\(_rpPriced\?\.ok\s*\?\s*\{ lastPricedAt: now, consecutiveUnpricedPasses: 0,\s*\.\.\.\(_rpObserved !== null[\s\S]*?: \{\}\) \}\s*:\s*\{ consecutiveUnpricedPasses: \(Number\(\(signal as any\)\.consecutiveUnpricedPasses\) \|\| 0\) \+ 1 \}/);
+    expect(rtb).toMatch(/\.\.\.\(_rpPriced\?\.ok\s*\?\s*\{ lastPricedAt: now, consecutiveUnpricedPasses: 0,\s*\.\.\.\(_rpObserved !== null[\s\S]*?: \{ lastPricedAsk: null, lastPricedAskObservedAt: null, lastPricedAskClock: null \}\) \}\s*:\s*\{ consecutiveUnpricedPasses: \(Number\(\(signal as any\)\.consecutiveUnpricedPasses\) \|\| 0\) \+ 1 \}/);
   });
 });
 
