@@ -17,6 +17,7 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
 
+- **2026-12-27T21:00Z:** Release plan agreed and with Kyle (1586851147220652098). #686 reviewed, at Step 5. Row 1d at Step 3. Row 65 Step 5 confirmed, parked. Four questions open to Kyle.
 - **2026-12-27T20:32Z:** Row 1d at Step 2. Learned-weights code at Step 4. Release plan r3 pair table with Langston (1586840584960872462). Queue fix approved, one restart cleared. Usage 51%. Kyle's three questions still open.
 - **2026-12-27T19:51Z:** Row 1c closed. OLD on row 1d, Step 1. Row 65's test tightened at ae4b279e6, so its CI needs a run holding that sha.
 - **2026-12-27T19:32Z:** Row 1c at Step 11. ANALYST confirms the learned-weights gap. Token Watch run 4 ended over the target, no kill. Usage 49%. Kyle's three questions still open.

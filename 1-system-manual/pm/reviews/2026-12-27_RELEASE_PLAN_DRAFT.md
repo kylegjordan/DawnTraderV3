@@ -1,7 +1,18 @@
-# Release plan after January 6 — PM draft r3 (T28)
+# Release plan after January 6 — PM r4 (T28), agreed by the group
 
-**Status:** draft for the owners and Langston. Nothing here gives a deploy slot. Kyle sees it once the group agrees, before January 6.
+**Status:** agreed by the owners and Langston (1586850752167411904, 2026-12-27T20:58:23Z). Nothing here gives a deploy slot: each release date is Kyle's (KD-273 covered December 27 only).
 **Earliest deploy:** after 2027-01-06 21:17Z (Entry Gate D sessions). Serving build `cb572666b`.
+
+## r4: Langston's verdict on the pairs (1586850752167411904, 2026-12-27T20:58:23Z)
+
+**All six pairs: one build is acceptable. No half waits for R2.** What travels with that:
+
+1. **9j before 8a and 8b.** He re-derived this pair himself: 9j's check reads two log lines (`trade-safety.ts:816`, `active-execution-engine.ts:7277`) and no 8a commit touches `trade-safety.ts`. The table below answers the rollback question in that cell; the answer to point (2) is the last sentence of `e8ff26137`: 8a's rows are a cross-check only, never the counted record.
+2. **121 after 99: 121 does carry a migration, and it depends on 99's.** `2026-12-13-b-epoch-ledger-basis-check.sql` adds a fifth allowed value to the check 99's first migration creates. In one build the MANIFEST order satisfies it. R1's own CI run on the picked tree is what proves it, because the migration runner refuses any mismatch between MANIFEST and the directory and the #707 re-date pick edits a MANIFEST line.
+3. **2a to 2d: met, read conditions confirmed.** Kyle's yes is needed. Quote KD-185 to him rather than paraphrase it: it "amends KD-87's start, not its staging order". The one deploy limit it sets is that 2a waits for the Entry Gate close.
+4. **99a after 2d is not a second question for Kyle.** He delegated the placement ("Slot it in wherever best"); "after 2d" was PM's placement, and what matters is that it lands before row 100, which R1 does.
+5. **Not marked as read by him in this ruling either:** the position numbers and #961's rollback pick. The release owner checks both when R1 is built.
+6. **One line for R1's deploy record:** calibration epochs only move forward. Rolling back R1 costs further epoch steps on every cell 99, 121 and 99a move; it does not restore the earlier epoch. The rollbacks run in reverse MANIFEST order.
 
 ## r3: Langston's ruling folded (1586836022719680687, 2026-12-27T19:59:54Z)
 
@@ -21,14 +32,14 @@
 | 99b, 99c | settled (F-2) | settled |
 | 118 after the first release | met: it is in R2 | met |
 
-   NEW's evidence: 1586837868620292188, cites at `f529bcc6a`; PM re-read the main ones. The verdict per pair is Langston's, not yet given. Read conditions that travel with R1:
+   NEW's evidence: 1586837868620292188, cites at `f529bcc6a`; PM re-read the main ones. Langston's verdict is in r4 below. Read conditions that travel with R1:
    - **2a's Step 7 read leaves out any cycle with a `SETTINGS_STALE` refusal or a live promotion-pause alert** (2d can pause promotions, which would look like "no park"). NEW adds this to 9j's Step 7.
    - **2c's positive control comes from a running process, not a boot-time outage:** the page is armed only after the boot wait (`index.ts:782` after `:66`).
    - 2b's failed prime still exits through its own path (`index.ts:371`).
 
-   PM brings the two sequence questions to Kyle inside the plain-language plan, not as separate questions.
+   PM brings the 2a to 2d question to Kyle inside the plain-language plan. 99a goes in as context only (r4 item 4).
 4. **#686 does not need the first-transition procedure again, as long as R1 carries its code.** R1 owes: read the three `PREDICTIVE_` settings back after the restart and before the first weekly boundary, and check the state root's real path; if the pin is still held, say in the record that refused archive reads are expected; **roll back from R1 to `cb572666b` only, never `bf656884c` or any build without #686**; and the later review that retires the drift exemption names R1 as a third eligible ref (procedure §4, ANALYST with OLD).
-   **#686 is up for review:** code `4ead9919a`, change list `34c9e27ec` (1586839260563120221).
+   **#686's code is on the shared branch, reviewed:** `4ead9919a`, PROCEED 1586848002075795737; Step 5 must show 15 cases executed on Linux.
 5. **Not read by Langston, so still open:** the position numbers, #961's rollback pick and the #707 re-date pick.
 
 ## r2 proposal (2026-12-27T19:02Z, for Langston; the r1 table and the answers below are its inputs)
