@@ -1,7 +1,8 @@
 # B-PLAN-WINDOW-EXPIRY — PRE-IMPLEMENTATION AUDIT AND IMPLEMENTATION PLAN
 
 **Batch:** B-PLAN-WINDOW-EXPIRY · sprint plan row 1d · `#1120` · owner CC-A · change-class: non_architecture
-**Scope:** `Claude Comms and Packages/Scope Files/B_PLAN_WINDOW_EXPIRY_SCOPE.md`, r3 APPROVED with four conditions (Langston `1586840566539485390`, recorded in scope §6b).
+**Scope:** `Claude Comms and Packages/Scope Files/B_PLAN_WINDOW_EXPIRY_SCOPE.md`, r3 APPROVED with conditions. Langston's ruling reached the channel in two texts, and both bind: `1586840566539485390` (scope §6b) and `1586842463958728847` (scope §6c, folded after PM's Step 2 check `1586844525035520304`).
+**Revision:** r2 of this document. It adds the fourth comparison arm (A-6), names the lists for what they hold (P-3), and adds the plain-language summary (Part F).
 **Audit ref:** `5cffefa0a900f25b54b662704da67697ca64b864` (origin/migration/aws-supabase at the time of writing; working tree clean of tracked changes).
 **Step:** 2 of 11. The audit comes first; every plan item in §B points back at the finding it comes from.
 
@@ -11,6 +12,7 @@
 
 - **PREVIOUSLY STATED (Langston's condition 1): the census body at maximum sizes is 992 of 1,000, a figure carried from 2026-10-21. NOW: 992 of 1,000, measured at `5cffefa0a` (`node scripts/governance-checker/census.test.mjs` prints `P45 lengths: body 992/1000`). REASON: re-measured as the condition asks; the figure has not moved.**
 - **PREVIOUSLY STATED (scope OBJ-4): 7 observation rows, 2 with §5 lines, 5 missing, marked NOT RE-READ. NOW: 7, 2 and 5, derived by code (the census's own `parsePlan` and `mapStatus` at `5cffefa0a`, finding A-6). REASON: re-derived; same result. It is still my own instrument, so the label changes to "re-derived by code", not to "independently confirmed".**
+- **PREVIOUSLY STATED (scope OBJ-1 and r1 of this document): the list is "windows that ended". NOW: "§5 lines whose stated end has passed". REASON: Langston's second ruling text, condition 4. The census reads a date in plan text; it cannot know the window finished (B-FEED-MISMATCH-FIX is paused by Kyle).**
 - **NEW NUMBER, NOT STATED BEFORE: the real census bodies are already 893 (W50), 984 (W51) and 961 (W52) characters, and a dry build at `5cffefa0a` gives 922.** This matters more than the maximum-size figure: in a real week a new clause competes for room (finding A-4).
 
 ---
@@ -28,7 +30,7 @@
 
 `SPRINT_TO_LIVE_PLAN.md:622-631`, five lines. A preview run at a pinned run time of 2026-12-28T09:45Z, using the census's own `parsePlan` and `cellClosed`:
 
-| line | close cell, in short | verdict | date taken | other legs |
+| line | close cell, in short | verdict ("ended" here = stated end passed, P-3) | date taken | other legs |
 |---|---|---|---|---|
 | B-FEED-MISMATCH-FIX | 300 taker closes or 2026-10-10 (paused …, Kyle 2026-09-30) | ended | 2026-10-10 | a count leg (unread), and a pause |
 | B-XSTOCK-FEE-CONTRACT | 2026-10-02T20:09:47Z, not extended (Langston 2026-09-29) | ended | 2026-10-02T20:09:47Z | — |
@@ -36,7 +38,7 @@
 | B-COST-ENV-CAPTURE | 2027-01-04 (…), after the 2026-12-05 weekend read (…) | running | 2027-01-04 | — |
 | B-DB-SIZE-RELIEF | 2027-02-03 — reads 12-30 (…) … (line added 2026-12-04 — … since 2026-11-29 …) | running | 2027-02-03 | — |
 
-**3 of 5 ended.** This matches scope §0 and Langston's own count.
+**3 of 5 are past their stated end.** This matches scope §0 and Langston's own count.
 
 **The attribution-date hazard (condition 3) is real at the ref, not hypothetical.** The full ISO dates in the whole cell include 2026-09-30, 2026-09-29, 2026-12-05, 2026-12-04 and 2026-11-29, and every one of them sits inside a parenthetical or after a later close date. "The latest date in the cell" gives the right answer today only because each close is later than its attributions. Removing parenthetical groups first leaves exactly one candidate per line, except COST-ENV-CAPTURE, which keeps 2027-01-04 and 2026-12-05 ("after the 2026-12-05 weekend read" is outside the parentheses). Taking the latest of the two is correct there: the window closes at its last leg.
 
@@ -50,8 +52,8 @@ B-FEED-MISMATCH-FIX's close is "300 taker closes **or** 2026-10-10", with a paus
 
 **The body.** `censusAlert` (`census.mjs:778`, ladder `:817-822`) tries, in order: examples 3 → 2 → 1 → 0, then dropping the handover clause, then dropping the (b′) clause, then throws (`:817-822`). `CENSUS_BODY_MAX` is 1,000 (`config.mjs:496`).
 - **At maximum sizes the P45 fixture lands on the LAST rung at 992 / 1,000** (measured; the body printed with every example, the handover clause and the (b′) clause gone). **There are 8 characters free and no rung left.**
-- A `(w)` clause carrying counts only, `(w) §5 windows: 999 ended, 999 undated, 999 missing [owner ? 999]`, is about 65 characters with its newline. **It does not fit at maximum sizes in any form, so Langston's fallback (counts only in the body) does not fit either.**
-- **Real weeks are close to the cap too:** W50 893, W51 984, W52 961 (the `gov-plancensus` rows in `system-alerts.jsonl`), and a dry build at `5cffefa0a` gives 922 with the handover and (b′) clauses still present and no examples. A `(w)` clause of about 65 characters takes today's 922 to about 987, which fits at the same rung. In a W51-sized week it would push the body down a rung, dropping the handover clause first.
+- A `(w)` clause carrying counts only, `(w) §5 past stated end 999, undated 999; declared observation, no §5 line 999 [owner ? 999]`, is 92 characters with its newline (84 at today's counts; measured). **It does not fit at maximum sizes in any form, so Langston's fallback (counts only in the body) does not fit either.**
+- **Real weeks are close to the cap too:** W50 893, W51 984, W52 961 (the `gov-plancensus` rows in `system-alerts.jsonl`), and a dry build at `5cffefa0a` gives 922 with the handover and (b′) clauses still present and no examples. **The (w) line at today's counts is 84 characters with its newline, so 922 becomes 1,006: over the cap by 6 in a real week, not only at maximum sizes.** Under the existing ladder that would drop today's handover clause. (Re-checked at `11241ae`, origin having moved: same nine lines, same rung.)
 
 **The counts.** `censusCounts` (`census.mjs:729`) is the first key in the metadata so that Discord's 300-character display slice shows it (`scripts/system-alerts.ts:92`, `JSON.stringify(alert.metadata).slice(0, 300)`). With every count at 9,999 the counts object ends at metadata character **282 / 300** (measured). `"w":[9999,9999,9999]` adds 21 characters, reaching 303, which is past the slice. `"w":9999` adds 9, reaching 291.
 
@@ -65,6 +67,10 @@ B-FEED-MISMATCH-FIX's close is "300 taker closes **or** 2026-10-10", with a paus
 
 - A preview by code at `5cffefa0a`: §4 has 335 rows, **1** in `observation` (row 125, B-ACCUMULATION-GATE). §0a has 112 rows; **6** are not row-backed and in `observation` (B-XSTOCK-BAR-AVAILABILITY, B-DB-SIZE-RELIEF, B-COST-ENV-CAPTURE, B-MEASURE-GATE, B-TOKEN-ECONOMY, B-WORKFLOW-TRIM). Two have §5 lines (DB-SIZE-RELIEF, COST-ENV-CAPTURE), so **5 are missing**.
 - **The blind spot this list carries:** **30 of the 112 §0a rows map to `unrecognised`.** A batch in observation whose status uses a word `STATUS_PREFIXES` does not know is invisible to OBJ-4. Stated as a residual (§D), not fixed here: the prefix list is `B-STATUS-BOARD`'s, and widening it changes the board.
+- **The fourth comparison arm (Langston's second ruling text, condition 3).** `mapStatus` takes the longest declared prefix of the stripped cell, so this list sees cells that LEAD with observation, not every batch IN observation. Measured at `5cffefa0a` with the census's own `parsePlan` and `mapStatus`, pattern `/observ/i` on the status cell, row-backed §0a rows excluded:
+  - §4: 2 cells contain it; 1 does not map to `observation`. That is row 2, B-XSTOCK-BID-TRIGGER-RELAND, mapped `in_progress` (its cell opens `⏳ OPEN`).
+  - §0a: 8 contain it; 2 do not map. B-BALANCE-SESSION-PAIRING maps `done` (`✅ CLOSED`; correctly out). B-LANGSTON-TWO-WORKERS maps `in_progress` (its cell opens `IN FLIGHT` and reads "Step 9 observation").
+  - **So 2 open batches mention observation without declaring it.** Langston re-derived the same two with the reviewed `checker.mjs`. The list does not chase them: free-text matching on "observ" would also catch closed rows and passing mentions. Instead it is named for what it holds (P-3), and the two are a stated residual (Part D). Each owner can make the status lead with `OBSERVATION` when the window is real.
 - The preview's id pattern was a rough regex. The real list uses `canonIdsIn` (alias-aware, `census.mjs:84`) on both sides, so an aliased name on one side still matches.
 
 ## A-7. Who reads what this batch writes (§9.5(a) census over the new state)
@@ -102,17 +108,18 @@ Every item names the finding it comes from.
   - collect the full ISO dates in what remains, with an optional `THH:MM[:SS]Z` tail;
   - return the latest one, or none.
   - A date with no time ends at **23:59:59Z that day**, so a window that closes "2027-01-04" is still running on the morning of the 4th.
-  - Fixtures: each of the five real cells; a cell whose parenthetical attribution date is LATER than its close (it must still list as ended); a cell with a datetime close; a cell with no date.
+  - Fixtures: each of the five real cells; a cell whose parenthetical attribution date is LATER than its close (it must still list as past its ended); a cell with a datetime close; a cell with no date.
 - **P-3 — list `w` (OBJ-1 to OBJ-4; A-2, A-5, A-6).** `listW(plan, nowMs)` returns three lists:
-  - **ended:** a §5 line whose close cell reads closed (`cellClosed`), or whose `closeDate` is before `nowMs`. The window decides; the §4/§0a status is never read for this (OBJ-2, A-5).
-  - **undated:** a §5 line that is not closed and has no date.
-  - **missing:** a §4 row, or a §0a row that is not row-backed, whose status maps to `observation` and whose canonical ids are on no §5 line, matched with `canonIdsIn` on both sides.
-  - Each entry carries `id`, `owner`, `where`, and for ended lines `took` (the date, or `closed`).
-- **P-4 — say what a date-only verdict cannot see (A-3; condition 4).** An ended entry also carries `otherLeg: true` when its close expression contains a standalone `or`, and `paused: true` when the cell contains `paused`. The body example and the box file both render them, for example `B-FEED-MISMATCH-FIX (took 2026-10-10; other leg unread; paused)`.
+  - **`pastEnd` — §5 lines whose stated end has passed:** the close cell reads closed (`cellClosed`), or its `closeDate` is before `nowMs`. The §5 cell decides; the §4/§0a status is never read for this (OBJ-2, A-5). Named for what it measures (Langston's second text, condition 4): the census reads a date, not the window.
+  - **`undated` — §5 lines with no date:** not closed, no date in the close expression.
+  - **`declaredNoLine` — batches whose status cell declares observation and that have no §5 line:** a §4 row, or a §0a row that is not row-backed, whose status maps to `observation` (a cell that leads with it, A-6), and whose canonical ids are on no §5 line, matched with `canonIdsIn` on both sides.
+  - Each entry carries `id`, `owner`, `where`, and for `pastEnd` lines `took` (the date, or `closed`).
+  - Body wording: `(w) §5 past stated end N, undated N; declared observation, no §5 line N [owner ? N]` (84 characters with its newline at today's counts).
+- **P-4 — say what a date-only verdict cannot see (A-3; condition 4).** A `pastEnd` entry also carries `otherLeg: true` when its close expression contains a standalone `or`, and `paused: true` when the cell contains `paused`. The body example and the box file both render them, for example `B-FEED-MISMATCH-FIX (took 2026-10-10; other leg unread; paused)`. For a paused line the owner's action is re-date, not remove.
 - **P-5 — the size budget (A-4; condition 1).** The recommended design, with its alternatives in §E:
-  - **counts:** one key, `w` = ended + undated + missing (+9 characters → 291 / 300 at nines). The three-way split lives in `lists.w` and the box file.
-  - **body:** a `(w)` line placed after `(f)`, with counts and owner `?` count and examples on the same rule as (a) to (f). **The ladder gains one rung, last before the throw: drop the `(w)` line.** The order becomes examples 3→2→1→0, then handover, then (b′), then (w), then throw. The `(w)` count stays in `metadata.counts.w` and the box file in every case. Today's real body (922) shows the line; only a W51-sized week or larger would lose it, and only after the handover and (b′) clauses.
-  - **P45:** the fixture carries `w` at 999 per list. New assertions: at maximum sizes the body is ≤ 1,000, at the new last rung, and contains no `(w)`; the counts object, `w` included, is recovered whole from the first 300 characters; and a mid-size fixture (today's real proportions) shows the `(w)` line. The P45 lengths print line reports the new figures.
+  - **counts:** one key, `w` = pastEnd + undated + declaredNoLine (+9 characters → 291 / 300 at nines). The three-way split lives in `lists.w` and the box file.
+  - **body:** a `(w)` line placed after `(f)`, with counts and owner `?` count, and no examples. **The `(w)` body line is the FIRST thing the ladder drops when the body is over the cap, before any existing rung:** drop `(w)`, then examples 3→2→1→0, then handover, then (b′), then throw. Two reasons. (1) The `(w)` counts are never lost, because `counts.w` sits in the metadata slice Discord shows, and the lists are in `lists.w` and the box file. (2) Placing it last would buy its line by spending today's handover clause (A-4: 922 + 84 = 1,006), which changes what an existing list shows. Dropping it first leaves every existing week's body exactly as it is now. Consequence, stated: in today's real week the body would NOT show the `(w)` line; the owner reads `counts.w` at the top of the metadata.
+  - **P45:** the fixture carries `w` at 999 per list. New assertions: at maximum sizes the body is ≤ 1,000 and contains no `(w)`, and every existing rung lands exactly where it does today (the body is byte-identical to today's P45 body); the counts object, `w` included, is recovered whole from the first 300 characters; and a small fixture with room shows the `(w)` line. The P45 lengths print line reports the new figures.
   - The end-of-file fence already requires every live counts and lists key in P45, so `w` cannot be shipped without P45 measuring it.
 - **P-6 — the box file and the dry run (A-1).** `buildWeeklyIntent` writes `w` into the box file (`poller.mjs:1004-1005`), and the dry run prints it with each entry's `took` and flags.
 - **P-7 — the first live census carries `w` (OBJ-6, A-10).** At the first census after the change reaches the checker's checkout, read its body, `counts.w` and `lists.w`, and compare them with the dry run at the same ref and run time. The W53 census (2026-12-28) almost certainly runs before this ships. The target is the first census after the merge.
@@ -182,16 +189,29 @@ Every item names the finding it comes from.
 - A batch in observation whose status word maps to `unrecognised` (30 §0a rows at the ref) is invisible to the `missing` list.
 - A close cell with an attribution date written OUTSIDE parentheses and later than the close (for example "2026-10-02, Kyle 2026-12-20") still reads as running. P-2's fixture covers the parenthetical form, which is the only form at the ref.
 - The count leg of a disjunctive close is never read. The entry says so (P-4).
+- A batch in observation whose status cell mentions observation but does not lead with it is not in `declaredNoLine`. 2 open ones at the ref: §4 row 2 B-XSTOCK-BID-TRIGGER-RELAND, and B-LANGSTON-TWO-WORKERS (A-6).
 - In a week whose body is near the cap, the `(w)` line can drop from the body. Its count is never lost (P-5).
 
 # PART E — THE DESIGN QUESTION FOR LANGSTON
 
-Condition 1's fallback (counts only in the body) does not fit at maximum sizes either (A-4). Three ways to handle that:
-- **(A) Recommended: a last-rung drop for `(w)`,** the same treatment #1180 gave (b′). The count always survives in `counts.w` and the box file. The body shows the line whenever there is room, which today there is.
+Condition 1's fallback (counts only in the body) does not fit at maximum sizes, nor in today's real week (A-4). Four ways to handle that:
+- **(A) Recommended: `(w)` is the first rung dropped.** Existing bodies are unchanged; the count always survives in `counts.w`, which is in the visible slice. The cost: the body line is absent in any week near the cap, today's included.
+- **(A′) `(w)` is the last rung dropped** (the #1180 (b′) treatment). The line shows more often, but it spends the handover clause first, today included.
 - **(B) Shorten existing fixed text** (the "Full lists: metadata.lists of this row …" line is about 150 characters) to make permanent room. That rewrites text other lists' tests match, for a gain that only matters at maximum sizes.
 - **(C) Raise `CENSUS_BODY_MAX`.** That needs the Discord render at the second re-surface re-measured against 1,900, and it moves a cap three batches have built around.
 
-**Counts:** a single `w` total (291/300), rather than a three-element array (303/300, past the slice). **Ask: rule on (A) and the single total, or name another.**
+**Counts:** a single `w` total (291/300), rather than a three-element array (303/300, past the slice). **Ask: rule on (A) or (A′), and the single total, or name another.**
+
+# PART F — PLAIN-LANGUAGE SUMMARY
+
+**What the audit turned up.** The plan's "running now" table lists five observation windows. Three of them passed their stated end weeks ago and are still listed. Five batches that say they are in observation have no line there at all. The weekly census, the Monday worklist that tells each session what in the plan needs its attention, reads that table and never notices either problem. The harder finding is space. The census message has a hard 1,000-character limit, and at its largest it already uses 992. Any new line has to be the first thing dropped when space runs out, or the whole weekly census fails to send. The census already lost an earlier addition this way, in October.
+
+**The plan.** The weekly census gets one new list with three parts:
+- table lines whose stated end has passed;
+- table lines with no date;
+- batches that declare observation but have no line in the table.
+
+It reads the dates from the close wording itself, never from the notes around it. When a line has a second condition the census cannot check, or Kyle has paused it, the entry says so. The total always rides at the top of the message where Discord shows it, and the full lists always go into the saved worklist file. The one-line summary in the message body is dropped first if a week runs out of room. No trading code changes, and nothing needs deploying to the app.
 
 ---
 

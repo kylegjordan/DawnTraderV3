@@ -56,7 +56,7 @@ PROOF: the governance commit; `#1120`'s head flipped with its citation; the `B-M
 
 - **System Impact Map**, read at `bb3d21040`: "Sprint-to-Live Plan as a checker-graded artefact" (:1311-1323) and "The governance checker's Monday gate" (:1325-1333). The census reads §4, §5 and §6 at the graded ref (:1330). §5's parse is strict-equal to `PLAN_LINE.s5Header` (:1321), so this batch **must not change the §5 header**. Its known-gaps row does not name the finished-line gap; OBJ-7 adds it.
 - **System Manual:** silent on the governance checker. That is correct for its scope (trading architecture), not a gap. The checker is System Impact Map scope.
-- **Code, read at `bb3d21040`:** `checker.mjs` `planRowsByBatch` §5 branch (:383-389, `[item, owner, closes, report]`) · `checkPlanState` (:491-510; the §5 leg grades the report only) · `census.mjs` `planLines` (:526-531; the §5 `closed` comes from `cellClosed(r.closes)`) and `listF` (:534-539) · `cellClosed` (:397-406) · `censusCounts` and the P45 slice rule (:717-745) · `runCensus` (:647; takes no run time today, which OBJ-1 needs — Step 2 picks run time or the ref's commit date) · `config.mjs` `STATUS_PREFIXES` · `checker.mjs` `presprintRows` (:417, which already carries an `ids` field per §0a row) · `poller.mjs` `runWeeklyLeg` (:1013-1050; the gate at :1017, one alert a week).
+- **Code, read at `bb3d21040`:** `checker.mjs` `planRowsByBatch` §5 branch (:390-396, `const [item, owner, closes, report] = cells;` at :395; corrected 2026-12-27 per Langston `1586842463958728847`: :383-389 is the §4 branch) · `checkPlanState` (:491-510; the §5 leg grades the report only) · `census.mjs` `planLines` (:526-531; the §5 `closed` comes from `cellClosed(r.closes)`) and `listF` (:534-539) · `cellClosed` (:397-406) · `censusCounts` and the P45 slice rule (:717-745) · `runCensus` (:647; takes no run time today, which OBJ-1 needs — Step 2 picks run time or the ref's commit date) · `config.mjs` `STATUS_PREFIXES` · `checker.mjs` `presprintRows` (:417, which already carries an `ids` field per §0a row) · `poller.mjs` `runWeeklyLeg` (:1013-1050; the gate at :1017, one alert a week).
 
 ## 5. 1.b — THE PROVENANCE READ
 
@@ -99,8 +99,8 @@ PROOF: the governance commit; `#1120`'s head flipped with its citation; the `B-M
 - **Q1 — census list or per-tick alert?** Recommendation: a **census list**. The fix is an owner's plan edit made at their own pace. The census already reads §5 and carries owners. Langston's 09-30 ruling names the census's blindness as the gap. A per-tick `gov-planwindow:<id>` would be a persistent-condition alert family, re-minting on every resolve.
 - **Q2 — the date the exit test compares against:** the census run time (`nowMs`, threaded into `runCensus`) or the graded ref's commit date? Recommendation: **run time**. A window ends on the calendar, not at a commit, and the run is weekly, so a ref a day stale cannot hide a month-old line.
 - **Q3 — the entry signal:** plan status (`observation`, §4 and §0a), as proposed. The alternatives are the board's Observation column (not in the graded ref, so the checker cannot read it) and progress-only reports (F-2: noisy). Step 2 measures all three at one ref and reports where they disagree.
-- **Q5 — the reverted `2b01ba513`:** was `f.exits` reverted for a reason that bears on this batch, or was it an unrelated rollback? My plan: Step 2 reads the 2026-10-21 exchange and states the reason before any code. If the reason was a defect in carrying the window's end on list (f), OBJ-1 must not repeat it. If you remember the reason, a line here saves the search.
 - **Q4 — scope of `ended` (b):** the latest full ISO date only. Short dates such as *"reads 12-30"* are ignored, so `B-DB-SIZE-RELIEF`'s cell resolves to 2027-02-03. Confirm.
+- **Q5 — the reverted `2b01ba513`:** was `f.exits` reverted for a reason that bears on this batch, or was it an unrelated rollback? My plan: Step 2 reads the 2026-10-21 exchange and states the reason before any code. If the reason was a defect in carrying the window's end on list (f), OBJ-1 must not repeat it. If you remember the reason, a line here saves the search.
 
 ## 6b. STEP 1 RULING — APPROVED r3 WITH FOUR CONDITIONS (Langston `1586840566539485390`, 2026-12-27)
 
@@ -110,6 +110,13 @@ Q1 census list: agreed (a per-tick family on a persistent condition would be ack
 2. **The clock is injected into `runCensus`**, never `Date.now()` inside a rule, and every fixture pins it.
 3. **Harvest the date from the close expression, not the whole cell**, and fixture a cell whose attribution date is later than its close, so a future-dated attribution cannot suppress an ended line.
 4. **A disjunctive close (e.g. `B-FEED-MISMATCH-FIX`: a quantity leg, a date and a Kyle pause)** still lists, but its entry names the date it took and that the quantity leg is unread.
+
+## 6c. THE SECOND STEP 1 RULING TEXT — FOLDED AT STEP 2 (Langston `1586842463958728847`, 2026-12-27T20:25Z)
+
+Langston's ruling reached the channel in two texts. Both bind; the second adds these, raised by PM's Step 2 check (`1586844525035520304`):
+- **Condition 3 (second text):** `mapStatus` takes the longest declared prefix, so OBJ-4 sees cells that LEAD with observation, not batches IN observation (`B-LANGSTON-TWO-WORKERS` maps to `in_progress` while its cell reads "Step 9 observation"; §4 row 2 the same under `⏳ OPEN`). Step 2 adds that fourth comparison arm, and OBJ-4's list is named for what it holds: **batches whose status cell declares observation**.
+- **Condition 4 (second text):** the list is named for what it measures, **the line's stated end has passed**, not "the window ended". `B-FEED-MISMATCH-FIX` is paused by Kyle, so its owner's action is re-date, not remove.
+- The §5 branch cite is corrected above (§4); Q4 now precedes Q5; the `DEPLOY_WINDOWS.jsonl` row is justified explicitly at Step 2 (pre-audit A-10).
 
 ## 7. WHAT THIS BATCH DOES NOT DO
 
