@@ -58,8 +58,17 @@ def utc(t=None):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() if t is None else t))
 
 
+def _git(args):
+    """git, with a git that cannot be started (not installed, not on PATH) a refusal rather than a traceback
+    (Part 3a round 3: main and verify catch InstallRefused only)."""
+    try:
+        return subprocess.run(["git"] + list(args), capture_output=True)
+    except OSError as e:
+        raise InstallRefused("git could not be run (%s: %s)" % (type(e).__name__, e))
+
+
 def repo_top():
-    p = subprocess.run(["git", "-C", HERE, "rev-parse", "--show-toplevel"], capture_output=True)
+    p = _git(["-C", HERE, "rev-parse", "--show-toplevel"])
     if p.returncode != 0:
         raise InstallRefused("not inside a git checkout: %s" % p.stderr.decode("utf-8", "replace").strip())
     return p.stdout.decode("utf-8").strip()
@@ -67,7 +76,7 @@ def repo_top():
 
 def blob(top, sha, path):
     """The file's bytes as committed at `sha`. A failed read is a refusal, never an empty file."""
-    p = subprocess.run(["git", "-C", top, "show", "%s:%s" % (sha, path)], capture_output=True)
+    p = _git(["-C", top, "show", "%s:%s" % (sha, path)])
     if p.returncode != 0:
         raise InstallRefused("git show %s:%s failed: %s" % (sha, path, p.stderr.decode("utf-8", "replace").strip()))
     return p.stdout
@@ -76,7 +85,7 @@ def blob(top, sha, path):
 def full_sha(top, sha):
     if not (isinstance(sha, str) and len(sha) == 40 and all(c in "0123456789abcdef" for c in sha)):
         raise InstallRefused("the sha must be the full 40-character lowercase commit id, not %r" % (sha,))
-    p = subprocess.run(["git", "-C", top, "cat-file", "-t", sha], capture_output=True)
+    p = _git(["-C", top, "cat-file", "-t", sha])
     if p.returncode != 0 or p.stdout.strip() != b"commit":
         raise InstallRefused("%s is not a commit in this checkout: %s" % (sha, p.stderr.decode("utf-8", "replace").strip()))
     return sha
@@ -117,21 +126,38 @@ def lock_name_of(source):
 
 
 PROBE_MODULES = ("dt_archive_trigger", "dt_archive_run", "ci_build", "ci_codex_capture")
-PROBE = ("import importlib, sys\nsys.path.insert(0, sys.argv[1])\n"
-         "for m in sys.argv[2:]:\n    print(importlib.import_module(m).__file__)\n")
+PROBE_MARK = "IMPORT-PROBE "
+# The child imports the probe modules, then judges EVERY first-party module it loaded (any frozen .py name) against the
+# folder itself, and prints one verdict line after everything else. Round 3 (Langston 1586553619644289067): the verdict
+# is judged in the child and read back as one marked line, so a path with a space, or a module that prints at import,
+# cannot be misread as a module path; and a first-party module that resolves elsewhere (a modules' own sys.path insert
+# reaching a folder ahead of the bin) is named, not only a probe module.
+PROBE = ("import importlib, os, sys\n"
+         "folder, names = sys.argv[1], sys.argv[2].split(',')\n"
+         "sys.path.insert(0, folder)\n"
+         "for m in sys.argv[3:]:\n    importlib.import_module(m)\n"
+         "want = os.path.normcase(os.path.abspath(folder))\n"
+         "def where(n):\n    f = getattr(sys.modules[n], '__file__', None) or ''\n"
+         "    return os.path.normcase(os.path.dirname(os.path.abspath(f))) if f else None\n"
+         "bad = sorted('%s from %s' % (n, getattr(sys.modules[n], '__file__', None))\n"
+         "             for n in names if n in sys.modules and where(n) != want)\n"
+         "print('\\n" + PROBE_MARK + "' + ('OK' if not bad else 'OUTSIDE ' + ' | '.join(bad)))\n")
 
 
 def import_problem(folder, python=sys.executable):
-    """None when every PROBE_MODULES module imports, and from `folder` itself; else what went wrong
-    (Part 3a BLOCKER-1)."""
-    p = subprocess.run([python, "-I", "-B", "-c", PROBE, folder] + list(PROBE_MODULES), capture_output=True)
-    out = p.stdout.decode("utf-8", "replace").split()
+    """None when every PROBE_MODULES module imports and every first-party module it loads comes from `folder` itself;
+    else what went wrong (Part 3a BLOCKER-1, round 3)."""
+    names = ",".join(sorted(f[:-3] for _, f in FROZEN if f.endswith(".py")))
+    p = subprocess.run([python, "-I", "-B", "-c", PROBE, folder, names] + list(PROBE_MODULES), capture_output=True)
     if p.returncode != 0:
         return p.stderr.decode("utf-8", "replace").strip()[-400:]
-    want = os.path.normcase(os.path.abspath(folder))
-    if len(out) != len(PROBE_MODULES) or any(os.path.normcase(os.path.dirname(os.path.abspath(f))) != want for f in out):
-        return "a module loaded from outside %s: %s" % (folder, out)
-    return None
+    marked = [l for l in p.stdout.decode("utf-8", "replace").splitlines() if l.startswith(PROBE_MARK)]
+    if not marked:
+        return "the import probe printed no verdict"
+    verdict = marked[-1][len(PROBE_MARK):].strip()
+    if verdict == "OK":
+        return None
+    return "a first-party module loaded from outside %s: %s" % (folder, verdict[len("OUTSIDE "):])
 
 
 def _sha256(path):
@@ -232,9 +258,11 @@ def install(sha, by, dest=DEST, root=ROOT, top=None, now=None, python=sys.execut
         drop_lock(root)
     seeded = subprocess.run([python, "-I", "-B", "-c",
                              "import sys; sys.path.insert(0, sys.argv[1]); import dt_archive_trigger as t\n"
-                             "try:\n    t.seed_open(sys.argv[2]); print('seeded')\n"
-                             "except FileExistsError:\n    print('kept')\n", dest, root], capture_output=True)
-    disposition = seeded.stdout.decode("utf-8", "replace").strip()
+                             "try:\n    t.seed_open(sys.argv[2]); print('\\nSEED seeded')\n"
+                             "except FileExistsError:\n    print('\\nSEED kept')\n", dest, root], capture_output=True)
+    # the same marked-line read as the import probe: a module printing at import must not hide the disposition
+    marked = [l for l in seeded.stdout.decode("utf-8", "replace").splitlines() if l.startswith("SEED ")]
+    disposition = marked[-1][len("SEED "):].strip() if marked else ""
     if seeded.returncode != 0 or disposition not in ("seeded", "kept"):
         raise InstallRefused("installed, but the capture open set could not be seeded: %s"
                              % seeded.stderr.decode("utf-8", "replace").strip()[-400:])

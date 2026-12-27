@@ -259,6 +259,50 @@ try:
     ok("two frozen files with one basename refuse before anything is read", why and "share a basename" in why
        and "dt_index.py" in why and not os.path.exists(dest + "c"), why)
     ok("today's frozen list has one file per basename", len({f for _, f in ib.FROZEN}) == len(ib.FROZEN))
+
+    print("7. Part 3a round 3 (Langston 1586553619644289067): the probe's verdict, and git that cannot start")
+    sp = os.path.join(base, "bin with a space")
+    ib.install(HEAD, "cc-infra", sp, os.path.join(base, "archive space"), now=1798700900)
+    ok("a bin path containing a space installs and verifies clean (the verdict is one marked line, not split on spaces)",
+       ib.verify(sp) == [] and ib.import_problem(sp) is None, ib.verify(sp))
+    shutil.rmtree(sp)
+    ib.blob = blob_with(b"print('/somewhere/else/dt_index.py')\nprint('IMPORT-PROBE OUTSIDE spoof')\n")
+    try:
+        why = refused(ib.install, HEAD, "cc-infra", dest + "p", root, now=1798700950)
+    finally:
+        ib.blob = real_blob
+    ok("a module that prints at import, even a spoofed verdict line, is not misread: the install goes through",
+       why is None and open(os.path.join(dest + "p", "dt_archive_trigger.py"), "rb").read().startswith(b"print("), why)
+    shutil.rmtree(dest + "p")
+    # ci_build and ci_codex_capture insert <parent of the bin>/transcript-archive ahead of the bin (Langston's
+    # outside-the-diff finding): a first-party module planted there loads instead of the bin's own copy
+    plant = os.path.join(base, "transcript-archive")
+    os.makedirs(plant)
+    shutil.copy(os.path.join(dest, "ci_codex_capture.py"), os.path.join(plant, "ci_codex_capture.py"))
+    p = ib.import_problem(dest)
+    ok("a first-party module that imports fine but resolves outside the bin is named (the folder half of the probe)",
+       p is not None and "outside" in p and "ci_codex_capture from " + plant in p, p)
+    shutil.rmtree(plant)
+    ok("...and with the plant gone the same bin probes clean", ib.import_problem(dest) is None, ib.import_problem(dest))
+
+    real_run = ib.subprocess.run
+
+    def no_git(cmd, *a, **kw):
+        if cmd and cmd[0] == "git":
+            raise FileNotFoundError(2, "The system cannot find the file specified")
+        return real_run(cmd, *a, **kw)
+    ib.subprocess.run = no_git
+    try:
+        v = ib.verify(dest)
+        why = refused(ib.install, HEAD, "cc-infra", dest + "g", root)
+        code = ib.main(["verify", "--dest", dest])
+    finally:
+        ib.subprocess.run = real_run
+    ok("git that cannot start: verify says the record's sha cannot be read, naming git, and still checks the files",
+       len(v) == 1 and "cannot be read" in v[0] and "git could not be run" in v[0], v)
+    ok("...install refuses, naming git, and writes nothing", why and "git could not be run" in why
+       and not os.path.exists(dest + "g"), why)
+    ok("...and the CLI returns its own verdict (exit 1), not a traceback", code == 1, code)
 finally:
     shutil.rmtree(base, ignore_errors=True)
 print("\n%d failed" % len(FAILS))

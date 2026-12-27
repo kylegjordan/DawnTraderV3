@@ -4,12 +4,12 @@ in CI (ci.yml is under the 5h2 hold), so this receipt IS the evidence a Step-4 d
 
     python -I comms-infra/laptop/run_step6_gates.py [--jobs N]
 
-WHAT IT RUNS - derived, never a hand list, except the three Step-6 files that grade no closure module by name:
+WHAT IT RUNS - derived, never a hand list, except the four Step-6 files that grade no closure module by name:
   for every module in the first-party import closure of dt_archive_trigger.py (test_step6_fences.closure, the same
   closure C-15 fences) and every data file that closure reads by path (dt_secret_hashes.py), its `test_<name>.py` and
   `mutate_<name>.py` where they exist beside it; plus
-  test_install_bin.py, test_step6_fences.py (runner=/arity, closure, import-set and render-path fences) and
-  mutate_step6_fences.py. Each runs as `python -I <file>` in its own folder; its exit code is the verdict, never a
+  test_install_bin.py, mutate_install_bin.py (Step 4 Part 3a), test_step6_fences.py (runner=/arity, closure, import-set
+  and render-path fences) and mutate_step6_fences.py. Each runs as `python -I <file>` in its own folder; its exit code is the verdict, never a
   grep of its output.
 WHAT IT RECORDS (C-21): the commit sha as CONTEXT ONLY, and for every graded file the sha256 of the bytes the run loaded
   - closure modules from `module.__file__` in a fresh import, everything else from the opened path - hashed BEFORE the
@@ -33,8 +33,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 TA = os.path.join(HERE, "transcript-archive")
 CI = os.path.join(HERE, "conversation-index")
-STEP6_EXTRA = (os.path.join(TA, "test_install_bin.py"), os.path.join(TA, "test_step6_fences.py"),
-               os.path.join(TA, "mutate_step6_fences.py"))
+STEP6_EXTRA = (os.path.join(TA, "test_install_bin.py"), os.path.join(TA, "mutate_install_bin.py"),
+               os.path.join(TA, "test_step6_fences.py"), os.path.join(TA, "mutate_step6_fences.py"))
 EXTRA_GRADED = (os.path.join(TA, "install_bin.py"),)   # graded by test_install_bin.py, outside the trigger's closure
 RECEIPTS = os.path.join("Claude Comms and Packages", "Change Lists", "B_CONVERSATION_INDEX_STEP6_RECEIPTS.md")
 RECEIPTS_HEAD = """# B-CONVERSATION-INDEX Step 6 — gate receipts

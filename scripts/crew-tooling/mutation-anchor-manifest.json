@@ -1016,6 +1016,25 @@
    "batch": "B-CONVERSATION-INDEX",
    "ci": null,
    "base": "comms-infra/laptop/conversation-index"
+  },
+  {
+   "id": 64,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_install_bin.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 37,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 18,
+   "introduced": "B-CONVERSATION-INDEX Step 4 Part 3a",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/install_bin.py"
   }
  ],
  "not_harnesses": [
