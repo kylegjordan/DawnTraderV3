@@ -4,7 +4,8 @@
 
 > **r0.2 (PM Step-1 check, Discord `1586505993267712042`):** §4 gains the panel's Tier-1 provenance under its FORMER file name, and the panel's design rule from `B-FILTER-DIAG-STANDARDIZE` reshapes OBJ-4 (judgement call 5). Nothing else changed.
 
-change-class: non_architecture
+change-class: architecture
+> **Re-declared from `non_architecture` at Step 4 (Langston, 549d194ee review, alert `98d23a90`):** the batch changes what "strategy null" means for six crypto reasons (signal pipeline) and adds a component, so `SYSTEM_MANUAL` and `SYSTEM_IMPACT_MAP` are required, not judged. Both were already judged applicable in the Step-4 change list; the move adds no other document.
 
 **Row:** `SPRINT_TO_LIVE_PLAN.md` §4 row 3b (`#1130`). **Owner:** CC-C (ANALYST Claude). **Slot:** PM 20261226T192448Z CC-C position C (Discord `1586491247747670157`), Kyle's direction of Dec 23 ~19:02Z. **Board:** card `PVTI_lAHODmulEM4BfQP4zhVX29E`.
 **PM limits for Steps 1-2:** offline only — no code, deploy, staging read or database read; any database read is listed as a Step 2 item for after release-done. A count or report row that could only sit on the main Dashboard stops the batch and goes to PM (the main Dashboard is off-limits until the cleanup phase). Here every surface is the **VTS Filter Diagnostics tab** and its two endpoints — not the main Dashboard.

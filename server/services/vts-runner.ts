@@ -102,7 +102,7 @@ import { noteVtsCloseFriction, vtsFrictionSinceBoot } from './vts-friction-ledge
 import { stepNoTriggerStreak, type NoTriggerStreak } from '../core/trading/vts-no-trigger-streak.js';
 import { refuseTakerBooking, bookedQuantity } from '../core/trading/entry-booking.js';
 import { entryWindowRefusalAt } from '../core/trading/entry-window.js'; // B-ENTRY-GATE (#1224) P3v
-import { addTwinOutcomes, bookingRefusalGate, type VtsBookingRefusalFixed, type VtsBookingRefusalReason } from '../core/trading/vts-booking-refusal.js'; // #1130 P1-P2
+import { addTwinOutcomes, bookingRefusalGate, type TwinOutcomeKey, type VtsBookingRefusalFixed, type VtsBookingRefusalReason } from '../core/trading/vts-booking-refusal.js'; // #1130 P1-P2
 import { XsVtsInstrument, parseQuoteNumber, type XsQuoteRow } from '../asset_classes/xstock_spot/vts-xs-instrument.js';
 import { readXstockSigmaCacheConfig } from '../asset_classes/xstock_spot/mark-staleness-config.js';
 import { selectExitTrigger, exitTriggerClass, type ExitTriggerRefusal } from '../core/trading/exit-trigger.js';
@@ -5652,7 +5652,8 @@ const LIVE_TWIN_DEPS: TwinDeps = {
 export async function maybeOpenTwin(input: MaybeOpenTwinInput, deps: TwinDeps = LIVE_TWIN_DEPS): Promise<void> {
   // ⛔ #1130 C-1 (Langston): normalised BEFORE the try — an absent record must never throw into TWIN_FAIL and stop a twin.
   const out: Record<string, number> = input.outcomes ?? {};
-  const count = (key: string): void => { out[key] = (out[key] ?? 0) + 1; };
+  // Step-4 F2 residual (Langston): typed, so a key minted at a new site here must be a labelled outcome.
+  const count = (key: TwinOutcomeKey): void => { out[key] = (out[key] ?? 0) + 1; };
   count(TWIN_OUTCOME_ATTEMPTED);
   try {
     const chosenTrade = deps.getChosen(input.chosenTradeId);
