@@ -30,6 +30,7 @@ import 'dotenv/config';
 import pg from 'pg';
 import { getStorageClient, sha256Hex } from '../services/data-archive/storage-client.js';
 import { loadColdLimits } from '../services/data-archive/cold-limits.js';
+import { DATA_LIFECYCLE_SCOPE_SQL } from '../services/data-archive/hot-horizon.js';
 import { addAlert } from '../services/system-alerts.js';
 
 const { Client } = pg;
@@ -42,7 +43,7 @@ async function loadColdBucket(): Promise<{ bucket: string; setupMs: number }> {
   await c.connect();
   try {
     const r = await c.query(
-      `SELECT value FROM module_constants WHERE module_name='data_lifecycle' AND constant_name='cold_bucket' LIMIT 1`,
+      `SELECT value FROM module_constants WHERE ${DATA_LIFECYCLE_SCOPE_SQL} AND constant_name='cold_bucket' LIMIT 1`,
     );
     const v = r.rows[0]?.value;
     if (typeof v !== 'string' || v.length === 0) {

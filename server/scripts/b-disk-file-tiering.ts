@@ -39,6 +39,7 @@ import {
   warmObjectPath, type Candidate, type DiskFileSpec, type NameBounds, type SpecWindow,
 } from '../services/data-archive/disk-file-tiering.js';
 import { VTS_REPLAY_FLOOR_SQL, replayFloorDayMs, timestampMs } from '../services/data-archive/vts-replay-floor.js';
+import { DATA_LIFECYCLE_SCOPE_SQL } from '../services/data-archive/hot-horizon.js';
 
 const { Client } = pg;
 // Not /tmp: in a world-writable sticky /tmp another uid holding this path would make every later run
@@ -57,7 +58,7 @@ interface Cfg {
   runCapBytes: number;
   backlogFreeBytes: number;
   freeFloorBytes: number;
-  /** every `data_lifecycle` row, for a folder's own window key (P2b) — read per folder, never through `num()` */
+  /** every sanctioned-scope ('*') `data_lifecycle` row (#1281: the sweep's own filter), for a folder's own window key (P2b) — read per folder, never through `num()` */
   constants: ReadonlyMap<string, unknown>;
 }
 
@@ -66,7 +67,7 @@ function log(msg: string): void {
 }
 
 async function loadConfig(client: pg.Client): Promise<Cfg> {
-  const r = await client.query(`SELECT constant_name, value FROM module_constants WHERE module_name = 'data_lifecycle'`);
+  const r = await client.query(`SELECT constant_name, value FROM module_constants WHERE ${DATA_LIFECYCLE_SCOPE_SQL}`);
   const map = new Map<string, unknown>(r.rows.map((row) => [row.constant_name as string, row.value]));
   const str = (k: string): string => {
     const v = map.get(k);

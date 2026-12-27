@@ -25,6 +25,7 @@ import pg from 'pg';
 import { countGzipJsonlLines, exportPartition } from '../services/data-archive/partition-exporter.js';
 import { getStorageClient, type StorageClient } from '../services/data-archive/storage-client.js';
 import { loadColdLimits } from '../services/data-archive/cold-limits.js';
+import { DATA_LIFECYCLE_SCOPE_SQL } from '../services/data-archive/hot-horizon.js';
 import {
   evidenceExistsForManifest,
   proofCountStillMatches,
@@ -58,7 +59,7 @@ export interface ContextBridgeConfig {
 
 async function loadConfig(client: pg.Client): Promise<ContextBridgeConfig> {
   const r = await client.query(
-    `SELECT constant_name, value FROM module_constants WHERE module_name = 'data_lifecycle'`,
+    `SELECT constant_name, value FROM module_constants WHERE ${DATA_LIFECYCLE_SCOPE_SQL}`, // #1281: the sweep's scope
   );
   const map = new Map<string, unknown>();
   for (const row of r.rows) map.set(row.constant_name, row.value);
