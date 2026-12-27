@@ -30,7 +30,11 @@ function csv(header: readonly string[], rows: Array<Array<string | number>>): st
 /** The read-back as PostgreSQL prints it (measured 2026-12-24: 120 s reads `2min`). */
 const pgText = (s: number) => (s % 60 === 0 ? `${s / 60}min` : `${s}s`);
 const head = (s: number) => csv(['statement_timeout'], [[pgText(s)]]);
-const horizon = (days = 30) => csv(['constant_name', 'value'], ['signal_eval_archive', 'signal_eval_provenance', 'pair_scan_archive', 'xstock_spot_ohlc_15m_snapshot'].map((t) => [`${t}.hot_retention_days`, days]));
+/** The lifecycle read: four hot horizons plus the stored-bar table's keep floor (null leaves the floor row out). */
+const horizon = (days = 30, floor: number | string | null = 240) => csv(['constant_name', 'value'], [
+  ...['signal_eval_archive', 'signal_eval_provenance', 'pair_scan_archive', 'xstock_spot_ohlc_15m_snapshot'].map((t) => [`${t}.hot_retention_days`, days]),
+  ...(floor === null ? [] : [['xstock_spot_ohlc_15m_snapshot.keep_floor_rows', floor]]),
+]);
 /** Daily partitions from..to (UTC days), in the catalog's printed shape, plus a DEFAULT partition that must not count. */
 function partitions(fromDay: string, toDay: string, skip: string[] = []): string {
   const rows: Array<Array<string>> = [];
@@ -360,28 +364,60 @@ describe('the extract run', () => {
     if (!r.ok) expect(r.message).toMatch(/returned 2401 rows, over the bound of 2400 \(computed ceiling 2400/);
   });
 
-  it('refuses when the count-bounded pre-window bars reach past the stored-bar table\'s hot horizon (first reading), before coverage', async () => {
+  // Langston C-1 (1586705606067101778): the keep floor holds the newest 240 per symbol whatever their age, so a bar past
+  // the day horizon is a deliberately retained bar. MUTATION: restore the refusal on spanMs and this run refuses.
+  it('a pre-window bar past the stored-bar table\'s day horizon is RECORDED, not refused: it is held by the keep floor', async () => {
     const h = happy();
     // 30-day horizon from NOW (Dec 23 12:00Z) starts Nov 23 12:00Z; a pre-window bar on Nov 20 is past it.
     h[IX.bars] = csv(BAR_HEAD, [['AAPLx', Date.parse('2026-11-20T00:00:00Z'), 1, 1, 1, 1, 1], ['MSFTx', Date.parse('2026-12-10T00:00:00Z'), 1, 1, 1, 1, 1]]);
-    const { t } = scripted(h);
-    const x = io(t);
+    const r = await runExtract(OPTS, io(scripted(h).t));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const pre = r.manifest.preWindow as { spanMs: number; pastHorizonStart: { horizonStartIso: string; symbols: number }; oldest: Array<{ symbol: string }> };
+    expect(pre.pastHorizonStart).toEqual({ horizonStartIso: '2026-11-23T12:00:00.000Z', symbols: 1 });
+    expect(pre.oldest[0].symbol).toBe('AAPLx');
+    expect(pre.spanMs).toBe(Date.parse('2026-12-10T00:00:00Z') - Date.parse('2026-11-20T00:00:00Z'));
+    expect(r.manifest.keepFloor).toMatchObject({ key: 'xstock_spot_ohlc_15m_snapshot.keep_floor_rows', rows: 240, preWindowBars: PRE_WINDOW_BARS });
+  });
+
+  // MUTATION: drop the floor check and each of these runs on to the data reads.
+  it.each([
+    ['absent', null, /no valid data_lifecycle xstock_spot_ohlc_15m_snapshot.keep_floor_rows/],
+    // CSV-quoted so the stored value is the JSON STRING "240", which the value column's JSON.parse yields as a string.
+    ['a string', '"""240"""', /no valid data_lifecycle xstock_spot_ohlc_15m_snapshot.keep_floor_rows/],
+    ['not whole', 240.5, /no valid data_lifecycle/],
+    ['under the pre-window count', 239, /keeps only 239 bars per symbol beyond its day horizon/],
+  ])('a keep floor that is %s refuses before any data read', async (_what, floor, msg) => {
+    const x = io(scripted([horizon(30, floor as number | string | null)]).t);
     const r = await runExtract(OPTS, x);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toMatch(/pre-window bars reach back to 2026-11-20T00:00:00.000Z, past the stored-bar table's hot horizon/);
-    expect(labels(x.client)).not.toContain('coverage');
+    if (!r.ok) expect(r.message).toMatch(msg);
+    expect(x.client.callsUsed).toBe(1);
     expect(fs.existsSync(out('manifest.json'))).toBe(false);
   });
 
-  it('a pre-window bar inside the first horizon reading but outside the last one refuses at the end (the bar guard)', async () => {
-    // A bar 20 days before NOW: inside a 30-day horizon, outside a 10-day one read at the end.
-    const h = happy({ after: horizon(10) });
-    h[IX.bars] = csv(BAR_HEAD, [['AAPLx', NOW - 20 * DAY, 1, 1, 1, 1, 1], ['MSFTx', Date.parse('2026-12-10T00:00:00Z'), 1, 1, 1, 1, 1]]);
-    const { t } = scripted(h);
-    const r = await runExtract(OPTS, io(t));
+  it('a keep floor above the pre-window count passes', async () => {
+    const h = happy();
+    h[0] = horizon(30, 300);
+    const r = await runExtract(OPTS, io(scripted(h).t, {}));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toMatch(/hot horizon/);
+    // The last reading still carries 240, so the run reaches the end and refuses there on the changed floor: the first
+    // check passed (MUTATION: refuse above the count and this stops at call 1).
+    if (!r.ok) expect(r.message).toMatch(/keep floor changed during the run \(first reading 300, last 240\)/);
+  });
+
+  // Langston C-2: the old end-guard test passed on the horizon-changed check, never on the bar guard; the bar guard is
+  // deleted with C-1, and this end check differs from the start ONLY in the floor, so only the floor check can fire.
+  it('a keep floor that changes between the first and the last reading refuses at the end, with the bar diagnosis', async () => {
+    const x = io(scripted(happy({ after: horizon(30, 250) })).t);
+    const r = await runExtract(OPTS, x);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/^REFUSED: the stored-bar table's keep floor changed during the run \(first reading 240, last 250\)/);
+    expect(x.client.callsUsed).toBe(35);
     expect(fs.existsSync(out('manifest.json'))).toBe(false);
+    const refused = fs.readFileSync(out('REFUSED.txt'), 'utf8');
+    expect(refused).toMatch(/diagnosis: \{/);
+    expect(refused).toMatch(/"oldest": \[/);
   });
 
   it('a stated bar bound above the computed ceiling refuses before the bar read: it may tighten, never loosen', async () => {
@@ -826,6 +862,16 @@ describe('Step 9 r4 — pausing at a slot end and continuing in the next (Langst
     expect(x.client.callsUsed).toBe(0);
   });
 
+  // MUTATION: skip the floor comparison at the slot start and this continuation finishes on a floor that moved.
+  it('a continuation whose slot-start keep floor differs from the first reading refuses', async () => {
+    const { results } = await pausedRun();
+    const x = io(scripted([horizon(30, 250), ...results.slice(6)]).t);
+    const r = await runExtract({ ...OPTS, continueRun: true }, x);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/at the start of invocation 2: REFUSED: the stored-bar table's keep floor changed \(first reading 240, now 250\)/);
+    expect(x.client.callsUsed).toBe(1);
+  });
+
   // MUTATION: skip the slot horizon read and this continuation finishes on a horizon that moved.
   it('a continuation whose slot-start horizon differs from the first reading refuses', async () => {
     const { results } = await pausedRun();
@@ -890,8 +936,15 @@ describe('the bar ceiling and the partition bound', () => {
     ];
     const s = preWindowSummary(rows, ['A', 'B', 'C'], from, 2);
     expect(s).toEqual({ preWindowBars: 2, earliestIso: '2026-12-05T14:30:00.000Z', spanMs: at(from) - at('2026-12-05T14:30:00Z'), full: 2,
-      short: [{ symbol: 'C', stored: 0, earliestIso: null }] });
-    expect(preWindowSummary([], ['A'], from, 2)).toEqual({ preWindowBars: 2, earliestIso: null, spanMs: 0, full: 0, short: [{ symbol: 'A', stored: 0, earliestIso: null }] });
+      short: [{ symbol: 'C', stored: 0, earliestIso: null }],
+      oldest: [{ symbol: 'A', stored: 2, earliestIso: '2026-12-05T14:30:00.000Z' }, { symbol: 'B', stored: 2, earliestIso: '2026-12-08T20:00:00.000Z' }],
+      pastHorizonStart: null });
+    expect(preWindowSummary([], ['A'], from, 2)).toEqual({ preWindowBars: 2, earliestIso: null, spanMs: 0, full: 0, short: [{ symbol: 'A', stored: 0, earliestIso: null }], oldest: [], pastHorizonStart: null });
+    // The furthest-reaching symbols are named whether full or short (Langston minor 1); a horizon start counts those past it.
+    const h = preWindowSummary(rows, ['A', 'B', 'C'], from, 2, at('2026-12-07T00:00:00Z'));
+    expect(h.pastHorizonStart).toEqual({ horizonStartIso: '2026-12-07T00:00:00.000Z', symbols: 1 });
+    const many = Array.from({ length: 7 }, (_, i) => ({ symbol: `S${i}`, timestamp: at('2026-12-09T00:00:00Z') - i * 900_000 }));
+    expect(preWindowSummary(many, many.map((m) => m.symbol), from, 1).oldest.map((o) => o.symbol)).toEqual(['S6', 'S5', 'S4', 'S3', 'S2']);
   });
   it('preWindowSummary refuses a symbol over its limit, a bar for an unsampled symbol, and an unreadable timestamp', () => {
     const from = '2026-12-10T00:00:00Z';

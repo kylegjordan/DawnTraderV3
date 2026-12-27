@@ -558,5 +558,6 @@ describe('extract SQL (OBJ-0 sampler, P1 bounds, Step 9 r4 one slice per call)',
     expect(() => barsSql('xstock_spot', ['AAPLx'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z', -1)).toThrow(/whole number/);
     expect(() => barsSql('xstock_spot', ['AAPLx'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z', 2.5)).toThrow(/whole number/);
     expect(() => barsSql('xstock_spot', ["A'x"], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z', 240)).toThrow(/plain form/);
+    expect(() => barsSql('xstock_spot', ['AAPLx', 'MSFTx', 'AAPLx'], '2026-12-05T00:00:00Z', '2026-12-20T00:00:00Z', 240)).toThrow(/duplicate symbol\(s\) "AAPLx"/);
   });
 });

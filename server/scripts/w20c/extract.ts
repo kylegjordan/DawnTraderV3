@@ -5,7 +5,8 @@
  *   snapshot.json  every `module_constants` row (P2), in the shape the settings cache holds
  *   sample.csv     the kept `sampleSql` rows, the P6 scan columns included (row_kind, slice_from and slice_n ride along;
  *                  the replay reads none of them; the per-slice markers are checked and stripped before it is written)
- *   bars.csv       the sampled symbols' stored 15-minute bars from (window start − MAX_BARS bars) to the window end
+ *   bars.csv       the sampled symbols' stored 15-minute bars: the newest MAX_BARS per symbol before the window start,
+ *                  then every bar to the window end (bounded by count, not by time)
  *   counts.csv     the per-(slice × cell) count at the same bounds (the database-side count the sample is checked
  *                  against), with one '*' total row per slice
  *   coverage.csv   the left-join coverage per (slice × cell) (inner-join loss against the base denominator), '*' totals too
@@ -44,7 +45,8 @@
  * REFUSES — writing REFUSED.txt — when: the output directory already holds anything (fresh run); the restart gap is
  * under one bar; the window ends in the future, has no deploy before it, or is empty inside one build; the slice length
  * does not divide 24; the budget cannot cover the run; either horizon reading cannot serve the window plus its bar
- * warm-up, or a later reading differs from the first; a partitioned table's partitions do not cover the window plus its
+ * warm-up, or a later reading differs from the first; the stored-bar table's keep floor is absent, invalid or under
+ * MAX_BARS, or a later reading differs from the first; a partitioned table's partitions do not cover the window plus its
  * warm-up; a call's statement limit did not read back; a heavy call exceeds the fit bar; the predicted draw exceeds
  * SAMPLE_MAX_ROWS; a sample call reaches its LIMIT; the sample's markers or rows disagree with the count; the kept rows
  * differ from the prediction; the bar read exceeds its ceiling; the orphan counts do not add up; the settings snapshot is
@@ -64,7 +66,7 @@ import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { HOT_HORIZON_SQL, decideEraWithWarmup, parseHorizonRows } from '../../services/data-archive/hot-horizon';
+import { DATA_LIFECYCLE_SCOPE_SQL, decideEraWithWarmup, parseHorizonRows } from '../../services/data-archive/hot-horizon';
 import { DT_SQL_BUSY_DEFAULTS, DtSqlClient, DtSqlRefusal, csvBlocks, parseCsv, type CsvRecord, type DtSqlTransport } from './dt-sql-client';
 import {
   CALL_STATEMENT_BUDGET_S, COUNT_HEADER, COVERAGE_HEADER, DT_SQL_CALL_TIMEOUT_S, MAX_MARKERS_PER_SLICE, ORPHAN_HEADER, SAMPLE_HEADER,
@@ -79,16 +81,33 @@ export const SAMPLE_MAX_ROWS = 5000;
 /** The tables the window reads; each must be inside its hot horizon for the window start minus the bar warm-up. */
 export const HORIZON_TABLES: readonly string[] = ['signal_eval_archive', 'signal_eval_provenance', 'pair_scan_archive', 'xstock_spot_ohlc_15m_snapshot'];
 /**
- * The nominal warm-up for the EARLY checks only (the first horizon decision and the partition coverage, before anything
- * else is read): MAX_BARS bar periods of wall-clock time. It no longer bounds the bar read — stored xStock bars are
- * sparse, so 240 of them reach further back than 60 hours. The bar read is bounded by count (PRE_WINDOW_BARS), and the
- * span it actually reached is checked against the bar table's horizon after the read (`preWindowSummary`).
+ * The nominal warm-up for the HORIZON CHECKS: MAX_BARS bar periods of wall-clock time. It sizes the first horizon
+ * decision, the partition coverage, the slot-start guard and the end guard, all four over HORIZON_TABLES, so it also
+ * sizes the stored-bar table's leg of the two guards (Langston minor 3, 1586705606067101778). It does NOT bound the bar
+ * read: stored xStock bars are sparse, so 240 of them reach further back than 60 hours. The bar read is bounded by
+ * count (PRE_WINDOW_BARS); its completeness rests on the table's keep floor (BAR_FLOOR_KEY), checked before any data
+ * read, and how far back it reached is recorded per symbol (`preWindowSummary`), never refused on.
  */
 export const BAR_WARMUP_MS = MAX_BARS * XSTOCK_BAR_INTERVAL_MS;
 /** The prior bars the replay can ask for, by count: the newest MAX_BARS stored bars per symbol before the window start. */
 export const PRE_WINDOW_BARS = MAX_BARS;
 /** The stored-bar table, the only one the pre-window leg reads. */
 export const BAR_TABLE: string = BAR_TABLE_BY_CLASS.xstock_spot;
+/**
+ * The stored-bar table's keep floor (row 107 Step 9, Langston C-1, 1586705606067101778): the retention sweep keeps the
+ * newest `keep_floor_rows` bars per symbol whatever their age (`xstock-snapshot-retention.ts` floor_boundary; the
+ * archive population is `bucket_ts < oldest_kept_bucket`), and `assertSnapshotFloorCoversLiveCap` refuses a floor
+ * under the live cap. So the age of the 240th-newest bar is not a hazard; a floor under PRE_WINDOW_BARS is.
+ */
+export const BAR_FLOOR_KEY = `${BAR_TABLE}.keep_floor_rows`;
+/**
+ * The lifecycle read each horizon call makes: every table's hot horizon plus the stored-bar table's keep floor, under
+ * the one scope filter the retention sweep enforces (DATA_LIFECYCLE_SCOPE_SQL). One statement, so the floor costs no
+ * extra call; `splitLifecycle` separates the two.
+ */
+export const LIFECYCLE_SQL = `SELECT constant_name, value FROM module_constants
+  WHERE ${DATA_LIFECYCLE_SCOPE_SQL}
+    AND (constant_name LIKE '%.hot_retention_days' OR constant_name = '${BAR_FLOOR_KEY}')`;
 export const DAY_MS = 86_400_000;
 /**
  * The shortest restart gap (Langston gate 1, ruling 3): one bar period, the term that binds a straddling bucket. The
@@ -137,10 +156,20 @@ export interface PreWindowSummary {
   full: number;
   /** Symbols with fewer: the hot store holds no older bar for them, so a row needing more is unrebuildable from it. */
   short: Array<{ symbol: string; stored: number; earliestIso: string | null }>;
+  /** The symbols whose pre-window reach is longest, full or short (Langston minor 1): the oldest PRE_WINDOW_OLDEST_NAMED. */
+  oldest: Array<{ symbol: string; stored: number; earliestIso: string }>;
+  /**
+   * Recorded, never refused on (Langston C-1): how many symbols reach back past the bar table's hot-horizon start. Those
+   * bars are held by the keep floor, not by the day horizon. Null when no horizon start was supplied.
+   */
+  pastHorizonStart: { horizonStartIso: string; symbols: number } | null;
 }
 
+/** How many of the furthest-reaching symbols the summary names. */
+export const PRE_WINDOW_OLDEST_NAMED = 5;
+
 /** Per symbol, how many of the returned bars sit before the window start, and how far back the read reached. */
-export function preWindowSummary(bars: Row[], symbols: readonly string[], fromIso: string, preWindowBars = PRE_WINDOW_BARS): PreWindowSummary {
+export function preWindowSummary(bars: Row[], symbols: readonly string[], fromIso: string, preWindowBars = PRE_WINDOW_BARS, horizonStartMs: number | null = null): PreWindowSummary {
   const fromMs = Date.parse(fromIso);
   const per = new Map<string, { n: number; earliest: number | null }>(symbols.map((s) => [s, { n: 0, earliest: null }]));
   for (const b of bars) {
@@ -154,17 +183,25 @@ export function preWindowSummary(bars: Row[], symbols: readonly string[], fromIs
   }
   let earliest: number | null = null;
   const short: PreWindowSummary['short'] = [];
+  const reach: Array<{ symbol: string; stored: number; earliest: number }> = [];
   for (const [symbol, e] of per) {
     if (e.n > preWindowBars) throw new Error(`bars: ${symbol} returned ${e.n} pre-window bars, over the per-symbol limit ${preWindowBars}`);
-    if (e.earliest !== null) earliest = earliest === null ? e.earliest : Math.min(earliest, e.earliest);
+    if (e.earliest !== null) {
+      earliest = earliest === null ? e.earliest : Math.min(earliest, e.earliest);
+      reach.push({ symbol, stored: e.n, earliest: e.earliest });
+    }
     if (e.n < preWindowBars) short.push({ symbol, stored: e.n, earliestIso: e.earliest === null ? null : new Date(e.earliest).toISOString() });
   }
+  reach.sort((a, b) => a.earliest - b.earliest || (a.symbol < b.symbol ? -1 : 1));
   return {
     preWindowBars,
     earliestIso: earliest === null ? null : new Date(earliest).toISOString(),
     spanMs: earliest === null ? 0 : fromMs - earliest,
     full: symbols.length - short.length,
     short,
+    oldest: reach.slice(0, PRE_WINDOW_OLDEST_NAMED).map((r) => ({ symbol: r.symbol, stored: r.stored, earliestIso: new Date(r.earliest).toISOString() })),
+    pastHorizonStart: horizonStartMs === null ? null
+      : { horizonStartIso: new Date(horizonStartMs).toISOString(), symbols: reach.filter((r) => r.earliest < horizonStartMs).length },
   };
 }
 
@@ -514,6 +551,38 @@ export function horizonRows(rows: Row[]): HorizonReading['rows'] {
   });
 }
 
+/**
+ * One lifecycle read (LIFECYCLE_SQL) split into the horizon rows every guard compares, unchanged in shape, and the
+ * stored-bar table's keep floor. A floor that is absent, or not a positive whole number, reads null: no fallback.
+ */
+export function splitLifecycle(rows: Row[]): { horizon: HorizonReading['rows']; keepFloorRows: number | null } {
+  const all = horizonRows(rows);
+  const floor = all.filter((r) => r.constant_name === BAR_FLOOR_KEY);
+  if (floor.length > 1) throw new Error(`lifecycle read returned ${floor.length} rows for ${BAR_FLOOR_KEY}; the scope filter allows one`);
+  const v = floor[0]?.value;
+  return {
+    horizon: all.filter((r) => r.constant_name !== BAR_FLOOR_KEY),
+    keepFloorRows: typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null,
+  };
+}
+
+/**
+ * The config invariant the count-bounded bar read rests on (Langston C-1), checked before any data read: the table must
+ * keep at least PRE_WINDOW_BARS bars per symbol beyond its day horizon. What it does NOT prove, stated so it is not read
+ * as more: the floor keeps the newest bars per symbol up to the read, so for a window that ends in the past a
+ * symbol's 240 bars before the window start can still fall outside both the floor and the day horizon. Such a symbol
+ * comes back short, is named in the manifest, and its rows that need more drop as history_unavailable in the replay.
+ */
+export function decideBarFloor(keepFloorRows: number | null, preWindowBars = PRE_WINDOW_BARS): { ok: true } | { ok: false; message: string } {
+  if (keepFloorRows === null) {
+    return { ok: false, message: `REFUSED: no valid data_lifecycle ${BAR_FLOOR_KEY} (absent, or not a positive whole number); the pre-window bar read rests on it and has no fallback.` };
+  }
+  if (preWindowBars > keepFloorRows) {
+    return { ok: false, message: `REFUSED: the stored-bar table keeps only ${keepFloorRows} bars per symbol beyond its day horizon (${BAR_FLOOR_KEY}), fewer than the ${preWindowBars} the pre-window leg asks for; older bars may be in the warm tier.` };
+  }
+  return { ok: true };
+}
+
 /** A whole-second ISO bound: the lower bound rounds up and the upper bound rounds down, so the window only shrinks. */
 export function isoSeconds(ms: number, round: 'up' | 'down'): string {
   const s = round === 'up' ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
@@ -600,6 +669,8 @@ interface RunState {
   stamps: RunStamps;
   startedMs: number;
   horizonBefore: HorizonReading;
+  /** The stored-bar table's keep floor at the first reading; every later lifecycle read must return the same. */
+  barKeepFloorRows: number;
   completed: CompletedCall[];
   invocations: Array<{ n: number; startedMs: number; gitHead: string; gitDirty: boolean; stopByMs: number | null; endedAs?: string; endedMs?: number }>;
 }
@@ -647,11 +718,17 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
     inv.endedAs = how; inv.endedMs = io.nowMs();
     saveState();
   };
-  const refuse = (message: string, transportFailed = false): ExtractResult => {
+  /**
+   * A refusal writes REFUSED.txt, never manifest.json (a manifest means a finished run; --continue keys on it). After the
+   * bar read a refusal also carries the bar diagnosis (Langston minor 1), so a spent slot still says which symbols
+   * reached how far.
+   */
+  const refuse = (message: string, transportFailed = false, diagnosis: unknown = null): ExtractResult => {
     const transport = transportFailed
       ? '\nThe ssh transport failed (exit 255), so the call\'s state is unknown: check `dt-sql --status` before anything else, and if it reads LOCKED tell CC-INFRA. Never unlock it.\n'
       : '';
-    writeDurable('REFUSED.txt', `${message}\n${transport}\ncalls used this invocation: ${io.client.callsUsed}\n${io.client.log.join('\n')}\n`);
+    const diag = diagnosis === null ? '' : `\ndiagnosis: ${JSON.stringify(diagnosis, null, 2)}\n`;
+    writeDurable('REFUSED.txt', `${message}\n${transport}${diag}\ncalls used this invocation: ${io.client.callsUsed}\n${io.client.log.join('\n')}\n`);
     endInvocation('refused');
     return { ok: false, message };
   };
@@ -760,19 +837,22 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
     let partitionText: string;
     if (!continueRun) {
       // (1) horizon, then the decision on it before anything else is read; (2) partition coverage over the window plus warm-up.
-      const hCall = await call('horizon-before', 'horizon-before', HOT_HORIZON_SQL);
+      const hCall = await call('horizon-before', 'horizon-before', LIFECYCLE_SQL);
       const hText = hCall.text;
       writeDurable('calls/horizon-before.csv', hText);
-      const before: HorizonReading = { rows: horizonRows(parseCsv(hText)), nowMs: io.nowMs() };
+      const lifecycle = splitLifecycle(parseCsv(hText));
+      const before: HorizonReading = { rows: lifecycle.horizon, nowMs: io.nowMs() };
       const early = decideEraWithWarmup(bounded.fromIso, BAR_WARMUP_MS, [...HORIZON_TABLES], parseHorizonRows(before.rows), before.nowMs);
       if (!early.ok) return refuse(`before the extract: ${early.message}`);
+      const floor = decideBarFloor(lifecycle.keepFloorRows);
+      if (!floor.ok) return refuse(`before the extract: ${floor.message}`);
       const pCall = await call('partitions', 'partition-coverage', PARTITION_BOUNDS_SQL);
       partitionText = pCall.text;
       writeDurable('partitions.csv', partitionText);
       const coverFromMsEarly = Date.parse(bounded.fromIso) - BAR_WARMUP_MS;
       const gapEarly = partitionGap(parseCsv(partitionText), PARTITIONED_TABLES, coverFromMsEarly, Date.parse(bounded.toIso));
       if (gapEarly) return refuse(`REFUSED: a window table is not covered by its partitions (tiered out, or never created) — ${gapEarly}.`);
-      state = { stamps, startedMs: invocationStartMs, horizonBefore: before, completed: [], invocations: [{ n: 1, startedMs: invocationStartMs, gitHead: head.sha, gitDirty: head.dirty, stopByMs }] };
+      state = { stamps, startedMs: invocationStartMs, horizonBefore: before, barKeepFloorRows: lifecycle.keepFloorRows!, completed: [], invocations: [{ n: 1, startedMs: invocationStartMs, gitHead: head.sha, gitDirty: head.dirty, stopByMs }] };
       state.completed.push({ key: 'horizon-before', file: 'calls/horizon-before.csv', sha256: sha256(hText), wallMs: hCall.wallMs, invocation: 1, atMs: io.nowMs() });
       state.completed.push({ key: 'partitions', file: 'partitions.csv', sha256: sha256(partitionText), wallMs: pCall.wallMs, invocation: 1, atMs: io.nowMs() });
       saveState();
@@ -781,16 +861,20 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
       const st = state!;
       let slotText: string;
       try {
-        slotText = (await call(`slot-horizon-${st.invocations.length}`, 'slot-horizon', HOT_HORIZON_SQL)).text;
+        slotText = (await call(`slot-horizon-${st.invocations.length}`, 'slot-horizon', LIFECYCLE_SQL)).text;
       } catch (e) {
         // A held continuation names the call the work resumes at, not the slot read (Langston r5 minor 3).
         if (e instanceof PauseRun) throw new PauseRun(plan.find((k) => !done.has(k)) ?? e.nextKey, e.why, e.detail);
         throw e;
       }
       writeDurable(`calls/slot-horizon-${st.invocations.length}.csv`, slotText);
-      const slot: HorizonReading = { rows: horizonRows(parseCsv(slotText)), nowMs: io.nowMs() };
+      const slotLifecycle = splitLifecycle(parseCsv(slotText));
+      const slot: HorizonReading = { rows: slotLifecycle.horizon, nowMs: io.nowMs() };
       const g = guardHorizons(st.horizonBefore, slot, bounded.fromIso, BAR_WARMUP_MS, [...HORIZON_TABLES]);
       if (!g.ok) return refuse(`at the start of invocation ${st.invocations.length}: ${g.message}`);
+      if (slotLifecycle.keepFloorRows !== st.barKeepFloorRows) {
+        return refuse(`at the start of invocation ${st.invocations.length}: REFUSED: the stored-bar table's keep floor changed (first reading ${st.barKeepFloorRows}, now ${slotLifecycle.keepFloorRows}) — POPULATION MAY BE TRUNCATED.`);
+      }
       partitionText = fs.readFileSync(at('partitions.csv'), 'utf8');
     }
     const st = state!;
@@ -850,11 +934,12 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
     if (bars.length > barBound) {
       return refuse(`REFUSED: the bar read returned ${bars.length} rows, over the bound of ${barBound} (computed ceiling ${ceiling.rows} = ${ceiling.symbols} symbols × (${ceiling.preWindowBars} + ${ceiling.windowDays} days × ${ceiling.barsPerDay})${maxBarRows !== null ? `; stated bound ${maxBarRows}` : ''}).`);
     }
-    // How far back the count reached, held to the bar table's hot horizon under the first reading (and the last, at (8)):
-    // a pre-window bar older than the horizon start means a shorter symbol's history may continue in the warm tier.
-    const preWindow = preWindowSummary(bars, symbols, bounded.fromIso);
-    const barEarly = decideEraWithWarmup(bounded.fromIso, preWindow.spanMs, [BAR_TABLE], parseHorizonRows(st.horizonBefore.rows), st.horizonBefore.nowMs);
-    if (!barEarly.ok) return refuse(`REFUSED: the pre-window bars reach back to ${preWindow.earliestIso}, past the stored-bar table's hot horizon — ${barEarly.message}`);
+    // How far back the count reached, RECORDED and never refused on (Langston C-1): a bar older than the day horizon is
+    // held by the keep floor, checked at the first read. A symbol short of PRE_WINDOW_BARS is named in the manifest.
+    const barHorizonDays = parseHorizonRows(st.horizonBefore.rows).get(BAR_TABLE);
+    const preWindow = preWindowSummary(bars, symbols, bounded.fromIso, PRE_WINDOW_BARS,
+      typeof barHorizonDays === 'number' ? st.horizonBefore.nowMs - barHorizonDays * DAY_MS : null);
+    const barDiagnosis = { preWindow, barRows: bars.length };
     const barsFromIso = preWindow.earliestIso ?? bounded.fromIso;
 
     // (6) coverage with its orphan anti-count, one call per slice; (7) the settings snapshot.
@@ -875,15 +960,17 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
     const orphans = parseOrphans(orphanRows, slices);
     const snapshotRaw = await step('settings', 'calls/settings.csv', 'settings-snapshot', () => SETTINGS_SNAPSHOT_SQL, null);
     const snapshot = toSnapshotRows(parseCsv(snapshotRaw));
-    if (snapshot.length === 0) return refuse('REFUSED: the settings snapshot is empty; the replay cannot run against settings it did not load.');
+    if (snapshot.length === 0) return refuse('REFUSED: the settings snapshot is empty; the replay cannot run against settings it did not load.', false, barDiagnosis);
 
     // (8) the horizon again: identical to the first reading, and the window still servable under it.
-    const afterText = await step('horizon-after', 'calls/horizon-after.csv', 'horizon-after', () => HOT_HORIZON_SQL, null);
-    const after: HorizonReading = { rows: horizonRows(parseCsv(afterText)), nowMs: io.nowMs() };
+    const afterText = await step('horizon-after', 'calls/horizon-after.csv', 'horizon-after', () => LIFECYCLE_SQL, null);
+    const afterLifecycle = splitLifecycle(parseCsv(afterText));
+    const after: HorizonReading = { rows: afterLifecycle.horizon, nowMs: io.nowMs() };
     const guard = guardHorizons(st.horizonBefore, after, bounded.fromIso, BAR_WARMUP_MS, [...HORIZON_TABLES]);
-    if (!guard.ok) return refuse(guard.message);
-    const barGuard = guardHorizons(st.horizonBefore, after, bounded.fromIso, preWindow.spanMs, [BAR_TABLE]);
-    if (!barGuard.ok) return refuse(`the pre-window bars (back to ${preWindow.earliestIso}): ${barGuard.message}`);
+    if (!guard.ok) return refuse(guard.message, false, barDiagnosis);
+    if (afterLifecycle.keepFloorRows !== st.barKeepFloorRows) {
+      return refuse(`REFUSED: the stored-bar table's keep floor changed during the run (first reading ${st.barKeepFloorRows}, last ${afterLifecycle.keepFloorRows}) — POPULATION MAY BE TRUNCATED.`, false, barDiagnosis);
+    }
 
     const snapshotText = JSON.stringify(snapshot);
     const files: Record<string, string> = {
@@ -902,8 +989,10 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
       spec: bounded, stamps,
       restartGap: { ms: restartGapMs, minimumMs: RESTART_GAP_MIN_MS, basis: 'one 15-minute bar period; producer warm-up on the four tables read at gate 2, none longer' },
       barCeiling: { ...ceiling, statedBound: maxBarRows, bound: barBound, observed: bars.length },
-      preWindow: { ...preWindow, note: 'bounded by count: the newest pre-window bars per symbol; a short symbol has no older bar in the hot store, so its rows that need more drop as history_unavailable in the replay' },
+      preWindow: { ...preWindow, note: 'bounded by count: the newest pre-window bars per symbol; a short symbol has no older bar in the hot store, so its rows that need more drop as history_unavailable in the replay. spanMs and pastHorizonStart are recorded, not refused on: bars past the day horizon are held by the keep floor.' },
+      keepFloor: { key: BAR_FLOOR_KEY, rows: st.barKeepFloorRows, preWindowBars: PRE_WINDOW_BARS, checked: 'before any data read, and held equal at every later lifecycle read' },
       revisionCoverage: revisionCoverage(bars),
+      revisionCoverageNote: 'spans every returned bar, so up to PRE_WINDOW_BARS pre-window bars per symbol; runs extracted before the count-bounded read covered only a 60-hour pre-window slice, so do not compare revision coverage across the two',
       partitionCoverage: { tables: PARTITIONED_TABLES, fromIso: new Date(coverFromMs).toISOString(), toIso: bounded.toIso, partitionsRead: parseCsv(partitionText).length },
       callBudget: { maxCalls: io.client.maxQueryCalls, retryAllowance, plannedCalls: 5 + 3 * slices.length },
       sampleMaxRows: SAMPLE_MAX_ROWS, sampleRowLimit: SAMPLE_ROW_LIMIT,
