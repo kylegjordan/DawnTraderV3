@@ -48,7 +48,7 @@
 
 ## ★★★ CURRENT POSITION (2026-12-23, S10 Claude) — READ FIRST
 ▶ **Row 65 · STEP: 5 of 11 DONE (CI 52009811057 4/4 @bfb0c2e6e ⊃ b8bd35c13) · NEXT STEP: 6 of 11 PARKED (after release-done). OBJ-3 after release-done. Step 11: C-1 reach.**
-▶ **Row 87a B-BALANCE-CORRECTNESS-PROOF (#614) · arch · STEP: 1 of 11 r0.2 3082c3229 (2 rulings+PM) sent 1586562077454114948 · NEXT 2 on PM word after ruling.** §D reads after release-done.
+▶ **Row 87a B-BALANCE-CORRECTNESS-PROOF (#614) · arch · STEP: 1 of 11 APPROVED (r0.3 23dbc1e6c) · NEXT 2 on PM word.** §D reads after release-done.
 ▶ **Row 3b B-VTS-BOOKING-REFUSAL-VISIBILITY (#1130) · class ARCHITECTURE (236f57e74) · STEP 4 PROCEED 1586541616901136420 (folds 549d194ee+236f57e74) · STEP: 5 DONE (CI 52032867591 4/4 @eec82332e) · NEXT 6 PARKED (release-done).** Step 11: P6 verbatim + guard. After release-done: DB reads §D.1-3, file §D.4 row (gates Step 6).
 ▶ **124b STEP: 2 of 11** reader PROCEED, conditions folded 569cfc6be. KD-273 Dec 27 release → preflight (b4c081b0). e1d4b0e6, d34a3f96 mine: no ack.
 ▶ **Row 113 B-EXIT-DECISION-RUNG-STAMP · tag tool STEP: 6 of 11 INSTALLED 12-23 (02a4a1840, CI 51257993150) · tag proof PASSED · NEXT: attempt booking holds (A5).** KD-256: ≤24h span, Kyle flips, attempt after flip. KD-252: INFRA custody + cleanup, ANALYST read-only verification after release (retained-source + reader attestation; one tagged client proves both terminals + release). GOV_EXC d4e8061b2 open. **Row 118 B-RECORDER-BOOT-SET · STEP: 5 DONE (CI 51275652373) · NEXT 6 PARKED** (kept, KD-259; release + PM slot); GOV_EXC 50cb3395c (alert e9fd5baf).
