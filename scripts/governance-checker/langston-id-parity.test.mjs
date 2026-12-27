@@ -5,6 +5,8 @@
 // expression and the checker's BATCH_ID_PATTERNS VISIBLE: on the shared fixture list it FAILS when the two disagree.
 // ⚠️ It reads the REPO copy only. It cannot see the copy installed on Helsinki, and a green result says nothing about the
 // installed grammar. Infra Claude owns the install; this batch changes neither copy (Q5).
+// ⛔ Deliberately NOT in CI: it is RED by design until Infra Claude aligns the tool (22 agree / 21 disagree at 66134bf0e).
+// Wiring it into ci.yml would red the Test Suite on every push.
 // Run: node scripts/governance-checker/langston-id-parity.test.mjs   (exit 0 = the repo copy agrees on every fixture)
 import { spawnSync, execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';

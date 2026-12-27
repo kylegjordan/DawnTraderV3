@@ -46,7 +46,7 @@ if (C.ALIAS_FILE) {
   aliasNote = names.length > 1 ? `names searched: ${names.join(', ')} (${C.ALIAS_FILE})` : `no alias for ${bid} in ${C.ALIAS_FILE}`;
 } else {
   fileRe = C.batchIdToFileRegex(bid);
-  aliasNote = `the table at ${ref} has no alias file; one name searched`;
+  aliasNote = `the table at ${ref} has no alias file, so only ${bid} was searched: a document filed under another name of this batch reads MISSING`;
 }
 let cls = opt('--class'), clsNote = cls ? 'given on the command line' : '';
 let scopePath = null;

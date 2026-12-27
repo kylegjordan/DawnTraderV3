@@ -340,6 +340,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/governance-checker/plan-table.test.mjs
 
+      # B-BATCH-ID-ALIAS-GRAMMAR (Langston Step-4 Part B C-2): scripts/inventory/batch_ids.py holds a hand copy of the
+      # checker's BATCH_ID_PATTERNS. This pins it on the shared fixtures AND on every backtick token in the four governed
+      # documents, so a later config.mjs change that the copy misses goes red here, not when someone remembers. Its own `if`.
+      - name: Inventory batch-id grammar pin (Python copy)
+        if: ${{ !cancelled() }}
+        run: node scripts/inventory/batch_ids.test.mjs
+
       # B-WAKE-OWNER-LOSS-VISIBLE (#1142, Langston Step-2 B1): the wake filter's forced-failure legs and the alert hook's
       # pure split logic, so the lost-routing record's write AND read paths are evaluated on every push, not only on the
       # laptop. Same P30/Q33 form: a step inside Test Suite, its own `if`, no npm ci or Postgres needed. The filter

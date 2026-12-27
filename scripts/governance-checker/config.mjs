@@ -30,7 +30,10 @@ export const BATCH_ID_PATTERNS = [
   // commits carry is its own line and an ALIAS of the canonical (batch-id-aliases.json; case-exact).
   /(?<![A-Za-z0-9_-])P\d{1,3}-REORG-B\d+(?:\.\d+)*[a-z]?\b/, // P19-REORG-B2.3, P19-REORG-B3.3x
   /(?<![A-Za-z0-9_-])reorg-B\d+(?:\.\d+)*[a-z]?\b/,          // reorg-B2.3, reorg-B3.3x (aliases of P19-REORG-B<n>)
-  /(?<![A-Za-z0-9_-])B-NEW-\d+[a-z]?\b/,                     // B-NEW-53, B-NEW-53a (historical)
+  // The B-NEW sub-batch B-NEW-53.1 is its OWN id (real leading subjects: 53a208880, a6767cd75). Without the .<n> tail this
+  // line read it as the parent B-NEW-53 while the B-<NAME> line below read it whole, so the result hung on array order
+  // (Langston Step-4 Part B C-1). parentBatchId keeps it separate from B-NEW-53: closing one never silences the other.
+  /(?<![A-Za-z0-9_-])B-NEW-\d+[a-z]?(?:\.\d+)?\b/,           // B-NEW-53, B-NEW-53a, B-NEW-53.1 (historical)
   /(?<![A-Za-z0-9_-])B\d{2,}\.\d+[a-z]?(?:-[A-Z])?\b/,       // B79.0n, B4.6-B style
   // B-GOV-4 OBJ-2: capture the FULL hyphenated name. The old `(?:-\d+)?` only allowed a
   // single numeric suffix (B-GOV-2) and TRUNCATED multi-segment names — B-TEC-SELFHEAL was

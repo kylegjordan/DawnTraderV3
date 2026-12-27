@@ -42,6 +42,25 @@ subjects.forEach((s, i) => {
   ok(`${s}: unquoted Python read agrees with BATCH_ID_PATTERNS`, JSON.stringify(pyText[i]?.[0]) === JSON.stringify(js ? [js] : []), `py=${JSON.stringify(pyText[i]?.[0])} js=${js}`);
   ok(`${s}: is_batch_id agrees`, pyText[i]?.[1] === (js === s));
 });
+// 1d. The LIVE population, not only the fixtures (Langston Step-4 Part B (i), 1586733530417733740: this is the control
+// that found B-NEW-53.1, a real form the 43 fixtures left out). Every backtick token in the four governed documents that
+// name batches, read by both: the Python whole-id test must equal the checker's, and the Python unquoted read must
+// return what the checker returns. A token list that is empty or small fails, so a broken read cannot pass as agreement.
+const DOCS = ['1-system-manual/PHASE_19_PLAN.md', '1-system-manual/SPRINT_TO_LIVE_PLAN.md', '1-system-manual/RUNNING_ISSUES.md', '1-system-manual/BATCH_CATALOG.md'];
+const tokens = [...new Set(DOCS.flatMap((d) => [...readFileSync(join(ROOT, d), 'utf8').matchAll(/`([^`\s]{2,80})`/g)].map((m) => m[1])))];
+ok('the corpus read finds the governed documents\' tokens (control: more than 5,000)', tokens.length > 5000, `tokens=${tokens.length}`);
+ok('the corpus holds the B-NEW sub-batch form (control: a B-NEW-<n>.<n> token is present)', tokens.some((x) => /^B-NEW-\d+\.\d+$/.test(x)));
+const c = py(['--read-text'], JSON.stringify(tokens));
+ok('the corpus read runs in Python', c.status === 0, c.stderr);
+const pyCorpus = c.status === 0 ? JSON.parse(c.stdout) : [];
+const disagree = [];
+tokens.forEach((s, i) => {
+  const js = extractBatchId(`x ${s} y`);
+  const pyFirst = pyCorpus[i]?.[0]?.[0] ?? null;
+  if (pyCorpus[i]?.[1] !== (extractBatchId(s) === s) || pyFirst !== js) disagree.push(`${s} py=${pyFirst}/${pyCorpus[i]?.[1]} js=${js}`);
+});
+ok(`the Python copy agrees with BATCH_ID_PATTERNS on all ${tokens.length} corpus tokens`, disagree.length === 0, disagree.slice(0, 10).join('; '));
+
 // 1c. Every inventory script reads ids through batch_ids.py and holds no grammar of its own.
 for (const f of ['unify.py', 'inventory.py', 'issues_deep.py', 'status_pass.py', 'dup_sweep.py']) {
   const src = readFileSync(join(HERE, f), 'utf8');

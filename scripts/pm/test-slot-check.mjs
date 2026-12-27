@@ -25,6 +25,11 @@ function check(name, ok, detail = '') { total++; if (!ok) failed++; console.log(
 const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: 'utf8', ...opts });
 // B-BATCH-ID-ALIAS-GRAMMAR P-7 / A-9: slot-check needs NO alias map. It compares ids as written (idsInCell against the plan's
 // own cells) and makes no document lookup; a lookup added here would need the alias file loaded first (checker.mjs aliasMap).
+// ⚠️ It DOES join ids (slot-check.mjs, task-list ids to planRowsByBatch and the pre-sprint rows), and neither planRowsByBatch
+// nor idsInCell resolves an alias. That is safe only because nothing names a batch by an alias where the join reads it:
+// measured by Langston at 66134bf0e (Step-4 Part B, 1586733530417733740), the five task lists hold 0 alias-form ids
+// (controls 50/43/12/38/8 B- lines) and the sprint plan's 5 alias-form lines are mid-cell prose, not row keys. An alias
+// written as a task-list id or a row key would miss its row silently.
 check('A-9 slot-check makes no document lookup, so it needs no alias map', !/findGlobDoc|findEntryDoc|docPresent|aliasMap|loadAliases|batchNames/.test(readFileSync(SLOT_CHECK, 'utf8')));
 const root = mkdtempSync(join(tmpdir(), 'pm-slot-test-'));
 let seq = 0;

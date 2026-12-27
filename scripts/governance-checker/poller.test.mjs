@@ -318,7 +318,7 @@ ok('PM Claude alert actor cannot confirm a governance exception', !EXCEPTION_CON
     ['B-R-FROM-COST rename', null, null],
     ['B-Q-NEW-WORK x', null, null],    // any one-letter first segment, not only the retired one (Langston Step-3 condition: a carrier)
     // unchanged forms
-    ['B-RULES-1e x', 'B-RULES-1e', 'B-RULES-1e'], ['B-TEC-SELFHEAL x', 'B-TEC-SELFHEAL', 'B-TEC-SELFHEAL'], ['B-NEW-53a x', 'B-NEW-53a', 'B-NEW-53a'],
+    ['B-RULES-1e x', 'B-RULES-1e', 'B-RULES-1e'], ['B-TEC-SELFHEAL x', 'B-TEC-SELFHEAL', 'B-TEC-SELFHEAL'], ['B-NEW-53a x', 'B-NEW-53a', 'B-NEW-53a'], ['B-NEW-53.1 x', 'B-NEW-53.1', 'B-NEW-53.1'],
     ['P19-B6.5a x', 'P19-B6.5a', 'P19-B6.5a'], ['B79.0n x', 'B79.0n', 'B79.0n'], ['T-W20C x', 'T-W20C', 'T-W20C'], ['P19-B8.5l x', 'P19-B8.5l', 'P19-B8.5l'],
   ];
   const failures = (pats) => CASES.filter(([subj, lead, disp]) => extractLeadingBatchId(subj, pats) !== lead || extractBatchId(subj, pats) !== disp)
@@ -527,9 +527,11 @@ ok('PM Claude alert actor cannot confirm a governance exception', !EXCEPTION_CON
   ok('#508: transitive to bare parent', batches.find((b) => b.batchId === 'P19-B8')?.hasGovernance === true);
 }
 {
-  // letter-named ids are NOT parent/child in parentBatchId (P-form family only). NOTE:
-  // extractLeadingBatchId('B-NEW-53.1 …') already yields 'B-NEW-53' (pre-existing pattern —
-  // the .1 never reaches propagation), so the guard here is the pure function's null.
+  // letter-named ids are NOT parent/child in parentBatchId (P-form family only). Since B-BATCH-ID-ALIAS-GRAMMAR
+  // (Part B C-1) the grammar reads 'B-NEW-53.1 …' whole, so the .1 DOES reach propagation and this null is what keeps
+  // B-NEW-53.1 from being graded as, or silencing, B-NEW-53.
+  ok('C-1: B-NEW-53.1 leads as its own id', extractLeadingBatchId('B-NEW-53.1 (#207): admitted-features read') === 'B-NEW-53.1');
+  ok('C-1: B-NEW-53 is unchanged', extractLeadingBatchId('B-NEW-53 close') === 'B-NEW-53');
   ok('#508: parentBatchId(B-NEW-53.1) is null (no letter-named propagation)', parentBatchId('B-NEW-53.1') === null);
   ok('#508: parentBatchId(B-GOV-4) is null', parentBatchId('B-GOV-4') === null);
   ok('#508: parentBatchId(P19-B8.4b) → P19-B8.4', parentBatchId('P19-B8.4b') === 'P19-B8.4');
