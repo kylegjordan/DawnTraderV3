@@ -706,6 +706,27 @@ function loadExceptions(ref) {
   return EXCEPTIONS_V2_ENABLED ? parseExceptions(raw) : parseExceptionsLegacy(raw);
 }
 
+// B-BATCH-ID-ALIAS-GRAMMAR (Langston Step-4 Part A C-1): every batch is graded under its CANONICAL id, so a ledger row
+// keyed by an alias (a reorg-B<n> row is well-formed, so the malformed check cannot catch it) would match nothing. PURE:
+// re-keys both parsers' output through resolveBatchId. When an alias row and a canonical row give the same batch two
+// values, the CANONICAL row wins (open-since and class-override); an alias row never overrides one written by the
+// canonical name. Measured by Langston at 66134bf0e: 0 of 182 ledger rows are keyed by an alias or a canonical, so this changes
+// no grading at activation; it is for the next row.
+export function canonicalizeExceptions(ex, aliases) {
+  const canon = (bid) => resolveBatchId(bid, aliases);
+  const isCanon = (bid) => canon(bid) === bid;
+  const reMap = (m) => {
+    const out = new Map();
+    for (const [k, v] of m) { const c = canon(k); if (!out.has(c) || isCanon(k)) out.set(c, v); }
+    return out;
+  };
+  const naConfirmed = new Set([...ex.naConfirmed].map((k) => {
+    const i = k.indexOf(':');
+    return i < 0 ? k : `${canon(k.slice(0, i))}${k.slice(i)}`;
+  }));
+  return { ...ex, open: new Set([...ex.open].map(canon)), openSince: reMap(ex.openSince), naConfirmed, classOverride: reMap(ex.classOverride) };
+}
+
 // TODAY'S RULE, unchanged — the loop body of the pre-batch loadExceptions, with only its read lifted
 // into the `raw` argument. Selected while EXCEPTIONS_V2_ENABLED is false; DELETED with the flag in the
 // batch's Step-10 commit. Exported so poller.test.mjs pins the flag-off behaviour.
@@ -1126,7 +1147,7 @@ export function tick(nowMs = Date.now()) {
   } catch (e) {
     const ALIAS_KEY = 'gov-aliases-unreadable';
     const body = `The governance checker could not read its batch-id alias file at ${BRANCH} (${gradedRefSha}): ${String(e.message || e).slice(0, 300)}. ` +
-      `Refusing to grade this tick: grading without it would treat each aliased batch as two batches and report documents filed under the other name as missing. No alerts opened or resolved. Fix the file at the ref.`;
+      `Refusing to grade this tick: grading without it would treat each aliased batch as two batches and report documents filed under the other name as missing. No batch was graded on this tick. Fix the file at the ref.`;
     if (!state.openAlerts[ALIAS_KEY]) {
       const id = alertSink.add({ dedupeKey: ALIAS_KEY, severity: 'critical',
         title: `governance-checker cannot read its batch-id alias file at ${BRANCH} — grading paused`, body }, nowMs);
@@ -1168,11 +1189,11 @@ export function tick(nowMs = Date.now()) {
   // tick with zero opens/resolves so nothing is mis-graded off a rulebook we could not read.
   let exceptions;
   try {
-    exceptions = loadExceptions(gradedRefSha);
+    exceptions = canonicalizeExceptions(loadExceptions(gradedRefSha), aliases);
   } catch (e) {
     const EXC_KEY = 'gov-exceptions-unreadable';
     const body = `The governance checker could not read GOVERNANCE_EXCEPTIONS.md at ${BRANCH} (${gradedRefSha}): ${String(e.message || e).slice(0, 300)}. ` +
-      `Refusing to grade this tick — grading with no rulebook would re-open every dispositioned batch (#449). No alerts opened or resolved. Investigate the checker's git access to the ref.`;
+      `Refusing to grade this tick — grading with no rulebook would re-open every dispositioned batch (#449). No batch was graded on this tick. Investigate the checker's git access to the ref.`;
     if (!state.openAlerts[EXC_KEY]) {
       const id = alertSink.add({ dedupeKey: EXC_KEY, severity: 'critical',
         title: `governance-checker cannot read its rulebook at ${BRANCH} — grading paused`, body }, nowMs);

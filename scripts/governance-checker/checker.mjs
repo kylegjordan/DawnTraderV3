@@ -15,7 +15,7 @@ import {
   DOCS, CLASS_DOCSET, DEFAULT_CLASS, HOLLOW_NET_LINE_FLOOR, REQUIRED_IF,
   CODE_PREFIXES, GOVERNANCE_PREFIXES, HOUSEKEEPING_ONLY_PATHS, HOUSEKEEPING_ONLY_BASENAMES,
   SCOPE_DIR, CHANGE_CLASS_MARKER, VALID_CLASSES, CORE_ENGINE_PATHS,
-  extractBatchId, batchIdToFileRegex, LEDGER_ROWS, GOV_REF, PLAN_LINE, extractLeadingBatchId,
+  extractBatchId, LEDGER_ROWS, GOV_REF, PLAN_LINE, extractLeadingBatchId,
   STATUS_PREFIXES, BATCH_ID_PATTERNS, ALIAS_FILE, parseAliasFile, batchNamesToFileRegex,
 } from './config.mjs';
 
@@ -322,7 +322,7 @@ export function ledgerRowInText(text, spec) {
 // firstAddCommitMs ALSO returns null ⇒ not graded ⇒ an OPEN alert RESOLVES — the opposite direction from a failed
 // `git show`; it shows as a flap plus a spurious governance-checker resolve, not a silent loss (Langston Step 4, c4).
 // INHERITED EDGE (reader r2): the
-// report list comes from findGlobDoc → batchIdToFileRegex (config.mjs), which accepts a separator-led suffix, so
+// report list comes from findGlobDoc → batchNamesToFileRegex (config.mjs; every name of the batch), which accepts a separator-led suffix, so
 // a batch id can match a NEIGHBOUR's report (`B-DISCORD` ↔ `B_DISCORD_<X>_COMPLETION_REPORT.md`): the earliest
 // of them sets the date and any of them can carry the row. Every doc-set check shares this; not changed here.
 export function checkLedgerRows(batchId, io = { findGlobDoc, completionReportCommitTime, showFile }) {

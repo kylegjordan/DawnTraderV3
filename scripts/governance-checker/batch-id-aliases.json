@@ -1,5 +1,5 @@
 {
-  "readme": "B-BATCH-ID-ALIAS-GRAMMAR (#1116): the ONE place a batch's second name is defined. Each row maps an alias to its canonical batch id and cites the ruling that made it. Read by the governance checker AT THE GRADED REF (fail closed: a missing, empty or unparseable file refuses the tick), by scripts/crew-tooling, and by scripts/inventory/unify.py. Both names must parse whole under BATCH_ID_PATTERNS (config.mjs); resolution is one step and case-exact.",
+  "readme": "B-BATCH-ID-ALIAS-GRAMMAR (#1116): the ONE place a batch's second name is defined. Each row maps an alias to its canonical batch id and cites the ruling that made it. Read by the governance checker AT THE GRADED REF (fail closed: a missing, empty or unparseable file refuses the tick), by scripts/crew-tooling, and by scripts/inventory/unify.py. Both names must parse whole under BATCH_ID_PATTERNS (config.mjs); resolution is one step and case-exact. ADDING A ROW IS A GOVERNED EDIT, under the same gate as a pattern line (Langston Step-4 Part A (i)): the batch's scope first-add is the latest over all its names, so a new row can move a closed batch's scope time later and change whether its close is pinned, retroactively.",
   "aliases": [
     {
       "alias": "B-GRID-REPRESENTABILITY",

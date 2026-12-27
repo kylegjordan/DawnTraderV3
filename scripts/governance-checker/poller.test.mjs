@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdi
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { computeBatchStates, decideAlerts, applyCutoff, anchorClosedBatches, decideOrphanSweep, decideStaleOpenAlertDrops, makeVerifyLedgerRow, parseExceptions, parseExceptionsLegacy, decideMalformedAlerts, DRIFT_LOADED_FILES, driftAlertAction, checkerCodeDrift, driftAlertBody, writeStateAtomic, resolveGradedRef, checkerResolveEvidence, decidePlanLineAlerts, decidePlanReadAlerts, decidePlanLineTick, runPlanLineRule, makeVerifyPlanLine, planMalformedSignature, PLANLINE_UNREADABLE_KEY, PLANLINE_LISTING_EMPTY_KEY, PLANLINE_MALFORMED_KEY, maybeRunWeekly, buildAddCommand, weekGateMs, weeklySeverity } from './poller.mjs';
+import { canonicalizeExceptions, computeBatchStates, decideAlerts, applyCutoff, anchorClosedBatches, decideOrphanSweep, decideStaleOpenAlertDrops, makeVerifyLedgerRow, parseExceptions, parseExceptionsLegacy, decideMalformedAlerts, DRIFT_LOADED_FILES, driftAlertAction, checkerCodeDrift, driftAlertBody, writeStateAtomic, resolveGradedRef, checkerResolveEvidence, decidePlanLineAlerts, decidePlanReadAlerts, decidePlanLineTick, runPlanLineRule, makeVerifyPlanLine, planMalformedSignature, PLANLINE_UNREADABLE_KEY, PLANLINE_LISTING_EMPTY_KEY, PLANLINE_MALFORMED_KEY, maybeRunWeekly, buildAddCommand, weekGateMs, weeklySeverity } from './poller.mjs';
 import { decideHeartbeat, CENSUS_SILENT_KEY } from './heartbeat-check.mjs';
 import { CENSUS_FAILED_KEY, MISTAKEPASS_FAILED_KEY } from './census.mjs';
 import { BATCH_ID_PATTERNS, parseAliasFile, resolveBatchId, batchNames, batchIdToFileRegex, extractBatchId, extractLeadingBatchId, parentBatchId, resolveEvidenceOrSentinel, LEDGER_ROWS, DOCS, VALID_CLASSES, UMBRELLA_NOT_IMPLEMENTED, EXCEPTIONS_MALFORMED_PREFIX, EXCEPTIONS_MALFORMED_TYPE_CAP, EXCEPTION_CONFIRMERS, isoWeek, resolveGovRefEnv, DEFAULT_GOV_REF, GOV_REF, PLAN_LINE } from './config.mjs';
@@ -1625,6 +1625,33 @@ if (process.platform !== 'win32') {
   rmSync(dir, { recursive: true, force: true });
 } else {
   console.log('  (BLOCKER-2 inode test skipped on win32 — CI runs it on Linux)');
+}
+
+{
+  // B-BATCH-ID-ALIAS-GRAMMAR (Langston Step-4 Part A C-1): a ledger row keyed by an ALIAS reaches the canonical batch,
+  // under BOTH parsers; a canonical row beats an alias row for the same batch; an unaliased row is untouched.
+  const A = new Map([['reorg-B2', 'P19-REORG-B2'], ['reorg-B3', 'P19-REORG-B3']]);
+  const raw = exLedger(
+    exRow('reorg-B2', 'open', 'open since 2026-09-01T00:00:00Z', 'langston'),
+    exRow('reorg-B2', 'na-skip', 'sim', 'langston'),
+    exRow('reorg-B2', 'class-override', 'declared:sub_batch', 'langston'),
+    exRow('P19-REORG-B3', 'class-override', 'declared:non_architecture', 'langston'),
+    exRow('reorg-B3', 'class-override', 'declared:architecture', 'langston'),
+    exRow('B-PLAIN', 'open', 'open since 2026-09-02T00:00:00Z', 'langston'));
+  for (const [name, parse] of [['legacy', parseExceptionsLegacy], ['v2', parseExceptions]]) {
+    const before = parse(raw), x = canonicalizeExceptions(before, A);
+    ok(`ALIAS-EX ${name}: the raw parse keys the alias row literally (the defect this closes)`, before.open.has('reorg-B2') && !before.open.has('P19-REORG-B2'));
+    ok(`ALIAS-EX ${name}: an alias open row reaches the canonical batch`, x.open.has('P19-REORG-B2') && !x.open.has('reorg-B2'));
+    ok(`ALIAS-EX ${name}: its open-since moves with it`, x.openSince.get('P19-REORG-B2') === Date.parse('2026-09-01T00:00:00Z'));
+    ok(`ALIAS-EX ${name}: an alias na-skip reaches the canonical batch`, x.naConfirmed.has('P19-REORG-B2:sim') && !x.naConfirmed.has('reorg-B2:sim'));
+    ok(`ALIAS-EX ${name}: an alias class-override reaches the canonical batch`, x.classOverride.get('P19-REORG-B2') === 'sub_batch');
+    ok(`ALIAS-EX ${name}: the canonical row beats the alias row`, x.classOverride.get('P19-REORG-B3') === 'non_architecture' && !x.classOverride.has('reorg-B3'));
+    ok(`ALIAS-EX ${name}: an unaliased row is untouched`, x.open.has('B-PLAIN') && x.openSince.get('B-PLAIN') === Date.parse('2026-09-02T00:00:00Z'));
+    ok(`ALIAS-EX ${name}: an empty alias map changes nothing`, JSON.stringify([...canonicalizeExceptions(before, new Map()).open].sort()) === JSON.stringify([...before.open].sort()));
+  }
+  ok('ALIAS-EX the v2 malformed list passes through', Array.isArray(canonicalizeExceptions(parseExceptions(raw), A).malformed));
+  ok('ALIAS-EX the tick reads the ledger through canonicalizeExceptions',
+    /exceptions = canonicalizeExceptions\(loadExceptions\(gradedRefSha\), aliases\)/.test(readFileSync(new URL('./poller.mjs', import.meta.url), 'utf8')));
 }
 
 console.log(`\nPoller logic tests: ${pass} passed, ${fail} failed`);
