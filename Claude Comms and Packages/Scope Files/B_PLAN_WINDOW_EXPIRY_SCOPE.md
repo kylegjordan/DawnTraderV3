@@ -102,6 +102,15 @@ PROOF: the governance commit; `#1120`'s head flipped with its citation; the `B-M
 - **Q5 — the reverted `2b01ba513`:** was `f.exits` reverted for a reason that bears on this batch, or was it an unrelated rollback? My plan: Step 2 reads the 2026-10-21 exchange and states the reason before any code. If the reason was a defect in carrying the window's end on list (f), OBJ-1 must not repeat it. If you remember the reason, a line here saves the search.
 - **Q4 — scope of `ended` (b):** the latest full ISO date only. Short dates such as *"reads 12-30"* are ignored, so `B-DB-SIZE-RELIEF`'s cell resolves to 2027-02-03. Confirm.
 
+## 6b. STEP 1 RULING — APPROVED r3 WITH FOUR CONDITIONS (Langston `1586840566539485390`, 2026-12-27)
+
+Q1 census list: agreed (a per-tick family on a persistent condition would be acked into silence or re-mint on resolve). Q2 run time: agreed (the leg already keys on `nowMs`). Q3 plan status: agreed. Q4: confirmed with conditions 3 and 4. Q5: the revert of `2b01ba513` was Langston's own, for a body-length budget, not a defect in the idea; it binds OBJ-5, not OBJ-1.
+
+1. **OBJ-5 (blocking):** measure the maximum-size census body length at today's ref (not the borrowed 992) and show `censusAlert` returning under `CENSUS_BODY_MAX` (1,000, `config.mjs:496`) with the `w` clause at maximum sizes, in the P45 fixture, before anything ships. The degrade ladder (`census.mjs:817-822`) has no rung left under it. If it does not fit, `w` carries counts only and the lists stay in metadata and the box file.
+2. **The clock is injected into `runCensus`**, never `Date.now()` inside a rule, and every fixture pins it.
+3. **Harvest the date from the close expression, not the whole cell**, and fixture a cell whose attribution date is later than its close, so a future-dated attribution cannot suppress an ended line.
+4. **A disjunctive close (e.g. `B-FEED-MISMATCH-FIX`: a quantity leg, a date and a Kyle pause)** still lists, but its entry names the date it took and that the quantity leg is unread.
+
 ## 7. WHAT THIS BATCH DOES NOT DO
 
 - It does not change the §5 header, `PLAN_LINE`, `gov-planline` or list (f).
