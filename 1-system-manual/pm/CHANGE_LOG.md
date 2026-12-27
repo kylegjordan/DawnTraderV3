@@ -1668,3 +1668,4 @@
 
 | 2026-12-27T15:39Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | row 1b status: Steps 1-10 done | 1-system-manual/pm/archive/plan/2026-12.md (c8d5de81b) |
 | 2026-12-27T15:39Z | plan | MASTER_PLAN OLD item 2a: row 1b status set, Steps 1-10 done | OLD 1586770115595342152 | - |
+| 2026-12-27T17:32Z | batch-open | B-INVENTORY-SCRIPT-ROOT-REDIRECT (row 1c) Step 1, OLD, scope r0 0cf0d321b | MASTER_PLAN OLD item 2a | - |
