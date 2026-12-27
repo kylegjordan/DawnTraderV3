@@ -1632,3 +1632,5 @@
 | 2026-12-26T21:12Z | plan | Row 2a0j Step 2 opened offline | PM 1586491938348212239; Langston 1586491833201066025 | - |
 | 2026-12-26T21:48Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | row 2a0j Step 3 opened offline | 1-system-manual/pm/archive/plan/2026-12.md (1ddc77f90) |
 | 2026-12-26T21:48Z | plan | Row 2a0j Step 3 opened offline | PM 1586501062037344338; Langston 1586499956196249745 | - |
+| 2026-12-26T23:51Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | NEW wait-fill: row 3c Steps 1 and 2 offline after 2a0j parked | 1-system-manual/pm/archive/plan/2026-12.md (5ee3289b3) |
+| 2026-12-26T23:51Z | plan | Row 2a0j parked before Step 6; row 3c Step 1 opened offline for NEW | slot check 20261226T234918Z_CC-B; PM session message | - |
