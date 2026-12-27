@@ -1640,3 +1640,6 @@
 | 2026-12-27T01:19Z | plan | Row 3b parked before Step 6; row 87a Step 1 opened offline for ANALYST | slot-check: 1-system-manual/pm/slot-checks/20261227T011646Z_CC-C_offline-wait-fill-after-row-3b-parks-bef.md; Kyle 2026-12-23 19:02Z | - |
 | 2026-12-27T02:32Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | Row 87a Step 2 opened offline | 1-system-manual/pm/archive/plan/2026-12.md (f3c15377a) |
 | 2026-12-27T02:32Z | plan | Row 87a Step 2 opened offline for ANALYST | Langston 1586563802969940040; PM 1586572384281043075 | - |
+| 2026-12-27T03:32Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | Row 87a Step 3 opened offline | 1-system-manual/pm/archive/plan/2026-12.md (ff7589ebb) |
+| 2026-12-27T03:32Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | Row 3c Step 4 with Langston | 1-system-manual/pm/archive/plan/2026-12.md (ff7589ebb) |
+| 2026-12-27T03:33Z | plan | Row 87a Step 3 opened offline; row 3c built except P3, to Step 4 | Langston 1586579014418694303, 1586557308190720106; PM 1586580055826632707 | - |
