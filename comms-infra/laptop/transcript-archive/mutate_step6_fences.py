@@ -37,6 +37,8 @@ MUTATIONS = [
         'print("\\n%d failed" % len(FAILS))', "call(len, [], runner=OKRUN)\n" + TAIL)),
     ("a runner parameter on a function with no contract (BLOCKER-11)", replace(
         'print("\\n%d failed" % len(FAILS))', "def helper(runner=OKRUN):\n    return runner\n" + TAIL)),
+    ("a runner passed POSITIONALLY to a function with no contract (BLOCKER-11, Part 3b F-1)", replace(
+        'print("\\n%d failed" % len(FAILS))', "def precompact_run(runner=OKRUN):\n    return sorted(runner)\n" + TAIL)),
 ]
 
 
