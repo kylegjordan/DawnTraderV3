@@ -62,6 +62,9 @@ These cannot be open-ended deferrals — without them, flipping the timer on mis
 | `fixtures/` | pinned inputs for the tests (e.g. the exceptions ledger at `a3097dc6a`, the equivalence pin) | — |
 | `governance-checker.{service,timer}` | systemd oneshot + 30-min timer (own process, isolated, local clone only) | — |
 | `governance-checker-heartbeat.{service,timer}` · `governance-checker-heartbeat-failed-notify.service` | the heartbeat's own unit + timer, and the `OnFailure=` notifier that says when the heartbeat itself dies | — |
+| `tick.sh` · `governance-checker.service.d/20-auto-redeploy.conf` | one tick under the checker lock, with git's automatic cleanup off for every git command in it; the drop-in makes it the unit's only command (B-CHECKER-REPACK-KILL) | `test_repack_kill.py` (Linux, hand-run) |
+| `checker_gc.py` · `governance-checker-gc.{service,timer}` · `checker-gc-failed@.service` | the clone's cleanup, in the foreground, under the same lock, and the page when it fails | `test_repack_kill.py` (Linux, hand-run) |
+| `test_repack_kill.py` | Linux harness for the two above, entirely in a temporary directory; `--mutants` re-runs it against 13 mutated copies, each judged by exit code | self |
 
 ## Run locally
 ```
@@ -80,3 +83,21 @@ Rock-solid/deterministic (live): required-doc presence and the 4h deadline. Empt
 
 ## Deploy (done 2026-06-24; self-updating since 2026-07-11)
 Clone at `/opt/governance-checker/DawnTraderV3` (plain disk, NOT gdrive — C6); state in `/var/lib/governance-checker`; unit + 30-min timer enabled 2026-06-24 (`go-live.conf`: `GOV_SHADOW=0`); the auto-redeploy drop-in landed 2026-07-11 (B-GOV-INTEGRITY-0), so every tick fast-forwards the clone first. Alerts go through the existing `system-alerts add` / `resolve --by governance-checker --evidence <ref>` (`--evidence` mandatory since B-GOV-INTEGRITY-1; `governance-checker` is an allowlisted actor since #987). *(The original five-step "NOT YET DONE" checklist is in git history; every step is done.)*
+
+## Clone upkeep (B-CHECKER-REPACK-KILL, row 1j2, `#1278`) — install, proof and rollback
+
+**Why:** git ends a fetch or merge by starting its automatic cleanup in the background, and systemd killed it when the tick ended, leaving half-written packs (4.15 GiB on Dec 23). Now the tick runs with that cleanup off and the cleanup runs in its own unit under the same lock. The design, the alerts and what is covered: System Impact Map, "Checker clone upkeep".
+⛔ **A deploy installs none of this, and neither does the clone's own fast-forward** — those update the clone, not `/usr/local` or `/etc/systemd`. After any change to `tick.sh`, `checker_gc.py` or a unit file, re-copy it and re-check its hash (the `dt-deploy` lesson, `#1004`).
+⛔ **Checker rows are RESOLVE-ONLY once this is in:** an acknowledgement silences that condition for good.
+
+**Install (as root on staging, in the PM slot; `<sha>` = the reviewed commit):**
+1. Save the old drop-in: `cp -p /etc/systemd/system/governance-checker.service.d/20-auto-redeploy.conf /root/ic_1j2_dropin.before` and check `sha256sum` = `41c2a4b556fec011f64ccf214c58a5e11af5280ab46f06b33a8e71a885b24e55` (526 B). A different hash stops the install.
+2. Re-read the clone's main pack size and confirm `GC_BASIS_BYTES` in the gc unit (re-time the cleanup if it has moved past 150%).
+3. Copy each file from `git show <sha>:<path>` (never the laptop working tree — it is CRLF): `tick.sh` → `/usr/local/bin/governance-checker-tick` (0755), `checker_gc.py` → `/usr/local/lib/governance-checker/checker_gc.py` (0644), the three units → `/etc/systemd/system/`, the drop-in → `/etc/systemd/system/governance-checker.service.d/20-auto-redeploy.conf`. Each `sha256sum` must equal `git show <sha>:<path> | sha256sum`.
+4. `systemctl daemon-reload`, then `systemctl show -p ExecStart -p ExecStartPre governance-checker.service`: exactly ONE `ExecStart` (`/usr/local/bin/governance-checker-tick`) and NO `ExecStartPre`. Anything else: roll back.
+5. `systemctl enable --now governance-checker-gc.timer`.
+
+**Proof:** the next tick's journal has no `[gov-tick] REFUSED` and carries the poller's `poller running at deployed HEAD` line; the next gc run logs `[checker-gc] rc=0 … packs N->M … tmp_files A->B` and `systemctl show -p Result governance-checker-gc.service` reads `success`; no new `tmp_*` under the clone's `.git/objects/pack/` after it.
+**P4b (the one-time column backfill)** does not run: it needs an app deploy, so the conditions open at install are declared uncovered (System Impact Map entry).
+
+**Rollback (any step failing, or on the owner's call):** `systemctl disable --now governance-checker-gc.timer`; `cp -p /root/ic_1j2_dropin.before /etc/systemd/system/governance-checker.service.d/20-auto-redeploy.conf` (hash back to `41c2a4b5…`); remove the three units, `/usr/local/bin/governance-checker-tick` and `/usr/local/lib/governance-checker/`; `systemctl daemon-reload`; `systemctl show -p ExecStartPre governance-checker.service` shows the old fetch and merge again. The checker code (P4/P4c) is rolled back by a revert commit on the review branch, which the clone pulls on its next tick.
