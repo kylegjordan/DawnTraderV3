@@ -1646,4 +1646,4 @@
 | 2026-12-27T04:11Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | #1281 item on B-DB-SIZE-RELIEF | 1-system-manual/pm/archive/plan/2026-12.md (c105e58a8) |
 | 2026-12-27T04:11Z | plan | #1281 added to B-DB-SIZE-RELIEF (CC-A), after the Dec 27 release; deploy after Jan 6 21:17Z | Langston 1586588088765784127; OLD 1586596769180155996; PM 1586597197066146043; slot-check 20261227T040931Z_CC-A | - |
 | 2026-12-27T04:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | Row 3c Step 5 | 1-system-manual/pm/archive/plan/2026-12.md (b3b8e19ec) |
-| 2026-12-27T04:33Z | plan | Row 3c B-DISPLAY-TRIGGER-PRICE to Step 5 | Langston 1586597437731246214 | - |
+| 2026-12-27T04:31Z | plan | Row 3c B-DISPLAY-TRIGGER-PRICE to Step 5 | Langston 1586597437731246214 | - |
