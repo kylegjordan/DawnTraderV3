@@ -53,6 +53,9 @@ import hmac
 import json
 import re
 import sys
+with open(__file__, "rb") as _src:   # C-46 (Langston Part 4a): this module's source bytes AT EXEC, for redactor_digest
+    SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()
+del _src
 
 # ---- (a) shapes. ORDER MATTERS: the more specific pattern first, so a key is named by its own kind. --------------
 SHAPES = [

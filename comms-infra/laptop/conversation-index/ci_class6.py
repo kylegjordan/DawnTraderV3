@@ -26,9 +26,13 @@ name with a space or a shell character can therefore never reach the remote shel
 WHEN ON, the pull is read-only over the existing root SSH path (`ci_remote`), as a tar stream into the laptop's private
 raw store; distilling and redacting happen on the laptop. Nothing is installed on Helsinki.
 """
+import hashlib
 import os
 import re
 import tarfile
+with open(__file__, "rb") as _src:   # C-46 (Langston Part 4a): this module's source bytes AT EXEC, for redactor_digest
+    SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()
+del _src
 
 import ci_remote
 

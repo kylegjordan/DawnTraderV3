@@ -8,8 +8,12 @@ CLASS 6 (`reviewer_histories`) is OFF by setting (pre-audit A62). The collector 
 `CLASS-6 GATE` below, only when the setting is `on` with a decision row. While OFF the build prints
 `class 6 reviewer histories: OFF (setting) — 0 files opened` and touches nothing of theirs.
 """
+import hashlib
 import os
 import sys
+with open(__file__, "rb") as _src:   # C-46 (Langston Part 4a): this module's source bytes AT EXEC, for redactor_digest
+    SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()
+del _src
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "transcript-archive"))

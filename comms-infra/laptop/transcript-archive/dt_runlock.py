@@ -17,8 +17,12 @@ both (Langston piece A condition 1).
 
 `utc()` is the ONE copy of the stamp format: the lock's second field, RUNS.log and `last_success` all read it.
 """
+import hashlib
 import os
 import time
+with open(__file__, "rb") as _src:   # C-46 (Langston Part 4a): this module's source bytes AT EXEC, for redactor_digest
+    SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()
+del _src
 
 LOCK_NAME = ".run.lock"
 STAMP = "%Y-%m-%dT%H:%M:%SZ"

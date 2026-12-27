@@ -522,28 +522,52 @@ def main():
                  "no layer (c) at all": dt_transcript.Redactor()}
         for what, r in moved.items():
             check(cap.redactor_digest(r) != d0, "13 the digest did not move on %s" % what)
-        mod = sys.modules["ci_text"]
+        # C-46 (Langston Part 4a): each module's sha is the one it took over its own source at exec, never re-read
+        for name in cap.RENDER_MODULES:
+            m = sys.modules[name]
+            with open(m.__file__, "rb") as fh:
+                on_disk = hashlib.sha256(fh.read()).hexdigest()
+            check(getattr(m, "SOURCE_SHA256", None) == on_disk,
+                  "13 %s's import-time SOURCE_SHA256 is not the sha of the file it was loaded from" % name)
+        mod = sys.modules["dt_transcript"]
         orig = mod.__file__
-        alt = os.path.join(tmp, "ci_text_changed.py")
+        alt = os.path.join(tmp, "dt_transcript_changed.py")
         with open(orig, "rb") as fh, open(alt, "wb") as out:
             out.write(fh.read() + b"\n# one byte more\n")
         try:
-            mod.__file__ = alt
-            check(cap.redactor_digest(base) != d0, "13 the digest did not move on a render-path source change")
+            mod.__file__ = alt     # the file changed under a loaded module (an install between import and capture)
+            check(cap.redactor_digest(base) == d0,
+                  "13 the digest re-read a render-path file at capture: it must name the code that was loaded (C-46)")
         finally:
             mod.__file__ = orig
-        check(cap.redactor_digest(base) == d0, "13 positive control: the restored source gives the first digest back")
-        gone = sys.modules.pop("ci_remote")
-        try:
+        for name in ("dt_transcript", "ci_text"):   # one loaded before the run lock, one after (each must count)
+            m = sys.modules[name]
+            sha0 = m.SOURCE_SHA256
             try:
-                cap.redactor_digest(base)
-                refused = None
-            except cap.CaptureRefused as e:
-                refused = str(e)
-        finally:
-            sys.modules["ci_remote"] = gone
-        check(refused is not None and "ci_remote" in refused, "13 a render-path module not loaded did not refuse: %r"
-              % refused)
+                m.SOURCE_SHA256 = "0" * 64   # the code that ran differs
+                check(cap.redactor_digest(base) != d0, "13 the digest did not move on a render-path source change (%s)"
+                      % name)
+            finally:
+                m.SOURCE_SHA256 = sha0
+        check(cap.redactor_digest(base) == d0, "13 positive control: the restored source gives the first digest back")
+        for how in ("not loaded", "no import-time sha"):
+            gone = sys.modules.pop("ci_remote") if how == "not loaded" else None
+            if gone is None:
+                sha_r = sys.modules["ci_remote"].SOURCE_SHA256
+                del sys.modules["ci_remote"].SOURCE_SHA256
+            try:
+                try:
+                    cap.redactor_digest(base)
+                    refused = None
+                except cap.CaptureRefused as e:
+                    refused = str(e)
+            finally:
+                if gone is not None:
+                    sys.modules["ci_remote"] = gone
+                else:
+                    sys.modules["ci_remote"].SOURCE_SHA256 = sha_r
+            check(refused is not None and "ci_remote" in refused,
+                  "13 a render-path module %s did not refuse: %r" % (how, refused))
         s13, a13 = os.path.join(tmp, "s13"), os.path.join(tmp, "a13")
         write(os.path.join(s13, "2026", "12", "26", "r.jsonl"),
               [meta("f" * 8 + "-1111-2222-3333-444455556666", r"C:\DawnTraderV3-infra", "2026-12-26T10:00:00Z"),

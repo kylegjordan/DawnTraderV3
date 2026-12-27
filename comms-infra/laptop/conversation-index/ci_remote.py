@@ -5,7 +5,11 @@ Every remote read the index could ever make goes through `invoke`, so a test can
 on ANY call (pre-audit A62, C-3: unconditional, no host-string predicate). Nothing in the build calls this while
 class 6 is OFF; the class-6 collector is the only caller.
 """
+import hashlib
 import subprocess
+with open(__file__, "rb") as _src:   # C-46 (Langston Part 4a): this module's source bytes AT EXEC, for redactor_digest
+    SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()
+del _src
 
 
 def invoke(argv, stdin_bytes=None, timeout=600):

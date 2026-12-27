@@ -989,14 +989,16 @@
      "target": 2
     }
    ],
-   "declared": 53,
+   "declared": 56,
    "introduced": "dc412e05a",
    "batch": "B-CONVERSATION-INDEX",
    "ci": null,
    "base": "comms-infra/laptop/conversation-index",
    "targets": {
     "dt_index.py": "comms-infra/laptop/transcript-archive/dt_index.py",
-    "dt_archive.py": "comms-infra/laptop/transcript-archive/dt_archive.py"
+    "dt_archive.py": "comms-infra/laptop/transcript-archive/dt_archive.py",
+    "dt_transcript.py": "comms-infra/laptop/transcript-archive/dt_transcript.py",
+    "dt_runlock.py": "comms-infra/laptop/transcript-archive/dt_runlock.py"
    }
   },
   {

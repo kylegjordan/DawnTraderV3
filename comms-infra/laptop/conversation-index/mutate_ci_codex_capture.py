@@ -107,7 +107,8 @@ MUTANTS = [
     ("M32 unreachable names left out of the digest", CI, "ci_codex_capture.py", '    unreachable = sorted({u.partition(" (")[0] for u in red.layer_c_unreachable})', "    unreachable = []",
      "13 the digest did not move on an added unreachable name"),
     ("M33 a render-path module not loaded is skipped", CI, "ci_codex_capture.py",
-     '            raise CaptureRefused("redactor digest: %s is not loaded from a file" % name)', "            continue",
+     '            raise CaptureRefused("redactor digest: %s is not loaded with an import-time source sha" % name)',
+     "            continue",
      "13 a render-path module not loaded did not refuse"),
     ("M34 a render-path module missing from the list", CI, "ci_codex_capture.py",
      '                  "ci_text", "dt_runlock", "dt_transcript")', '                  "dt_runlock", "dt_transcript")',
@@ -170,6 +171,19 @@ MUTANTS = [
     ("M52 FINDING-2 every opened file counted as parsed", CI, "ci_codex_capture.py",
      "        yielded = False", '        rec["parsed"].append(rel); yielded = True',
      "1 parsed"),
+    # Langston Part 4a (C-46): the digest names the code that was LOADED - each module's sha taken at its own exec
+    ("M53 C-46 the digest re-reads the files at capture", CI, "ci_codex_capture.py",
+     '        sha = getattr(sys.modules.get(name), "SOURCE_SHA256", None)',
+     '        sha = hashlib.sha256(open(sys.modules[name].__file__, "rb").read()).hexdigest()',
+     "13 the digest re-read a render-path file at capture"),
+    ("M54 C-46 dt_transcript's sha taken over other bytes", TR, "dt_transcript.py",
+     "    SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()",
+     '    SOURCE_SHA256 = hashlib.sha256(_src.read() + b"x").hexdigest()',
+     "13 dt_transcript's import-time SOURCE_SHA256"),
+    ("M55 C-46 dt_runlock's sha taken over other bytes", TR, "dt_runlock.py",
+     "    SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()",
+     "    SOURCE_SHA256 = hashlib.sha256(_src.read()[1:]).hexdigest()",
+     "13 dt_runlock's import-time SOURCE_SHA256"),
 ]
 
 

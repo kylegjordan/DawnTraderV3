@@ -13,9 +13,13 @@ NO label, NO topic, NO path under a restricted root. A restricted passage, or on
 refuses the build (P4c).
 """
 import csv
+import hashlib
 import io
 import os
 import sqlite3
+with open(__file__, "rb") as _src:   # C-46 (Langston Part 4a): this module's source bytes AT EXEC, for redactor_digest
+    SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()
+del _src
 
 import ci_redact
 import ci_text

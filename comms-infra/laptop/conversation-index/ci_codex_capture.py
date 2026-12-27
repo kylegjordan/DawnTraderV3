@@ -32,12 +32,15 @@ import json
 import os
 import shutil
 import sys
+with open(__file__, "rb") as _src:   # C-46 (Langston Part 4a): this module's source bytes AT EXEC, for redactor_digest
+    SOURCE_SHA256 = hashlib.sha256(_src.read()).hexdigest()
+del _src
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)   # C-1: `python -I` keeps the script's own folder off sys.path
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "transcript-archive"))
 import ci_codex   # noqa: E402
-import dt_runlock   # noqa: E402 - a leaf (imports os and time only), so this module's closure stays small (C-2, C-38)
+import dt_runlock   # noqa: E402 - a leaf (stdlib only: hashlib, os, time), so this module's closure stays small (C-2, C-38)
 
 RAW_DIR, READABLE_DIR = "codex-raw", "codex-readable"
 STANDALONE_REFUSED = ("REFUSED: layer (c) needs every machine's fingerprints; run dt_archive_run.py, which captures "
@@ -52,9 +55,13 @@ class CaptureRefused(Exception):
 # THE REDACTOR DIGEST (plan r1 item 2, r2 L56-57, r15 C-37): which redaction produced a readable copy, recorded in its
 # manifest as PROVENANCE. It is not the repair trigger - re-render-and-compare is (r2) - unless the C-4 measurement puts
 # the nightly check on the fallback branch, where a changed digest is what orders the re-render. Inputs:
-#   the sha256 of the source bytes of every first-party module on the render path, read from the file each loaded
-#   module came from (RENDER_MODULES: test_step6_fences.py proves it equals the modules a fresh
-#   `import ci_build, ci_codex_capture` loads from conversation-index/ and transcript-archive/);
+#   the sha256 of the source bytes of every first-party module on the render path (RENDER_MODULES:
+#   test_step6_fences.py proves it equals the modules a fresh `import ci_build, ci_codex_capture` loads from
+#   conversation-index/ and transcript-archive/), each TAKEN BY THE MODULE ITSELF AT EXEC (`SOURCE_SHA256`, C-46) and
+#   never re-read here: dt_runlock and dt_transcript load before the run lock, and the nightly trigger then waits up
+#   to 15 min for it, so an install could swap the bin between their import and this digest. A digest read from the
+#   files then would name code that never ran, and an identical render would restamp a stale copy (Langston Part 4a).
+#   Residual: the microseconds between a module's compile and its own read of __file__, in the same import;
 #   the sorted [name, length] of every loaded layer-(c) entry; and the sorted unreachable names.
 # KEY-INDEPENDENT on purpose: the HMAC key is fresh every run, so a digest over the macs would change every night.
 # LIMIT (Langston, C-42 PROCEED 2026-12-26): a layer-(c) value that changes at the same name and length leaves the
@@ -68,14 +75,14 @@ RENDER_MODULES = ("ci_build", "ci_class6", "ci_codex", "ci_codex_capture", "ci_i
 
 def redactor_digest(red):
     """sha256 hex over the render-path sources and `red`'s layer-(c) names, lengths and unreachable names. A module on
-    the list that is not loaded, or has no file, REFUSES: a digest over fewer sources reads as a complete one."""
+    the list that is not loaded, or carries no import-time SOURCE_SHA256, REFUSES: a digest over fewer sources reads as
+    a complete one."""
     mods = []
     for name in RENDER_MODULES:
-        path = getattr(sys.modules.get(name), "__file__", None)
-        if not path:
-            raise CaptureRefused("redactor digest: %s is not loaded from a file" % name)
-        with open(path, "rb") as fh:
-            mods.append([name, hashlib.sha256(fh.read()).hexdigest()])
+        sha = getattr(sys.modules.get(name), "SOURCE_SHA256", None)
+        if not sha:
+            raise CaptureRefused("redactor digest: %s is not loaded with an import-time source sha" % name)
+        mods.append([name, sha])
     layer_c = sorted([n, ln] for ln, macs in red.by_len.items() for n in macs.values())
     unreachable = sorted({u.partition(" (")[0] for u in red.layer_c_unreachable})
     blob = json.dumps({"modules": mods, "layer_c": layer_c, "unreachable": unreachable}, sort_keys=True,
