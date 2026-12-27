@@ -1,0 +1,52 @@
+== F7 at 2026-12-27T09:14:28.521Z
+BUILD_SHA cb572666b8526b8cb81b48d6fb9374c825a29246
+cb572666b8526b8cb81b48d6fb9374c825a29246
+pm2 dawntrader pid 153873 restart_time 731 pm_uptime 1798362754484 status online cwd /home/deploy/dawntrader
+PID=153873 pm_uptime=1798362754484
+== deploy record
+sha=cb572666b8526b8cb81b48d6fb9374c825a29246
+restart_time=731
+deployed_at=2026-12-27T09:12:44Z
+deployed_by_claimed=cc-b
+deployed_via=deploy@dawntrader-staging via direct
+check_failure_window_s=16
+migrate_ran_at=2026-12-27T09:12:27Z
+migrate_ms=827
+register_sha=7951b76843e58ab548df07cde54fb958166f229a
+register_blob=7ed9605900358d4bb14a17599e56f6524b23fa65
+in_window=B-DB-REACHABILITY-ALERT/cc-b/open,B-DB-UNREACHABLE-POSTURE/cc-b/open,B-ENTRY-GATE-INC-D/cc-b/open,B-ENTRY-GATE-INC-E/cc-b/open,B-EXCURSION-RECORD/cc-b/open,B-ORCH-BAR-TIME/cc-b/open,B-OUTCOME-CORPUS-CAPTURE/cc-b/open,B-PAPER-LANE-PROVENANCE/cc-b/open,B-RECORDER-BOOT-SET/cc-c/open,B-RTB-PROMOTION-RETRY-STORM/cc-b/open,B-RTB-REFRESH-INCARNATION/cc-b/open,B-TEC-PRIME-BOOT-RACE/cc-b/open,B-VTS-CRYPTO-DI-CARRY/cc-b/open,B-VTS-REPLAY-GAPS/cc-a/open,B-WORKFLOW-TRIM/pm-claude/stale,B-WS-RECONNECT-BACKOFF-RESET/cc-b/open,B-XSTOCK-INTAKE-SELF-RECOVERY/cc-c/open
+window_notice=alerted
+migration_check=pass
+allowed_unmatched=none
+allowed_unmatched_reason=none
+== worktree
+porcelain_rc=0
+95c5a05b5673684f7f5a42855f60f5ec9a584792324d9c78b28ef3add12c9036  bridge/canonical/phase9_predictive-learning.json
+763 B
+== ml/status
+{"ok":true,"servingProcess":{"buildSha":"cb572666b8526b8cb81b48d6fb9374c825a29246","pid":153873,"startedAt":"2026-12-27T09:12:34.489Z"},"schedulerStatus":{"isInitialized":true,"lastCalibrationTime":"2026-12-27T09:12:50.304Z","calibrationRunCount":1,"nextScheduledRun":"2026-12-27T16:00:00.000Z"},"recalibrationStatus":{"lastRun":"2026-12-21T08:39:43.275Z","version":3,"regimes":5,"checksum":"c0851640","sha256":"cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264","descriptor":{"sha256":"cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264","bytes":854,"version":3},"held":true,"filename":"/var/lib/dawntrader/predictive-weights/generations/cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264.json","bytes":854,"historyPending":false},"canonicalFile":{"path":"/var/lib/dawntrader/predictive-weights/generations/cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264.json","size":854,"modified":"2026-12-23T18:53:04.151Z"}}dt-api: HTTP 200 GET /api/calibration/ml/status
+
+== state root
+{"sha256":"cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264","bytes":854,"version":3}
+keys ['bytes', 'sha256', 'version'] types {'sha256': 'str', 'bytes': 'int', 'version': 'int'}
+/var/lib/dawntrader/predictive-weights/current.json 101 B regular file
+/var/lib/dawntrader/predictive-weights/generations/cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264.json 854 B regular file
+cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264  /var/lib/dawntrader/predictive-weights/generations/cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264.json
+== (a) env stamp vs start
+env_mtime=1798362626 start=1798362754 diff=128
+fallback start=1798362753
+== (a) file check re-run
+control one good interval: 1 (want 1)
+control five intervals: 0 (want 0)
+usage: node r2_windows_check.cjs <path to .env> | --loaded
+== (b) loader with the process's own node
+exe=/usr/bin/node v20.20.0
+  2026-12-30T14:30:00.000Z -> 2026-12-30T21:00:00.000Z
+  2026-12-31T14:30:00.000Z -> 2026-12-31T21:00:00.000Z
+  2027-01-06T14:30:00.000Z -> 2027-01-06T21:00:00.000Z
+RESULT PASS
+== (c) environ names (as deploy)
+NODE_ENV: 1
+PORT: 1
+ENTRY_GATE_EVIDENCE_WINDOWS_UTC: 0
+== end 2026-12-27T09:14:28.964Z

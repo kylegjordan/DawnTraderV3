@@ -1,0 +1,16 @@
+B-DB-REACHABILITY-ALERT	code commits 2, in serving build 0	split=True	newest 3d0bada8a db-pool-alerts.ts(M):differs b-db-pool-alerts.test.ts(M):differs
+B-DB-UNREACHABLE-POSTURE	code commits 10, in serving build 0	split=True	newest 27035b4e0 settings-staleness-gate.ts(M):absent b-db-unreachable-posture-pl1-pause-alert.test.ts(M):absent
+B-ENTRY-GATE-INC-D	code commits 0, in serving build 0	split=False	newest - 
+B-ENTRY-GATE-INC-E	code commits 0, in serving build 0	split=True	newest - 
+B-EXCURSION-RECORD	code commits 4, in serving build 0	split=False	newest 83483024b 2026-12-23-b-excursion-record.sql(M):absent excursion-compute.ts(M):absent excursion-cron.ts(M):absent excursion-job.ts(M):absent
+B-ORCH-BAR-TIME	code commits 4, in serving build 0	split=True	newest d63eb45b7 b-orch-bar-time-converter.test.ts(M):absent
+B-OUTCOME-CORPUS-CAPTURE	code commits 8, in serving build 0	split=False	newest bec1e4d9f outcome-corpus-ledger.ts(M):absent
+B-PAPER-LANE-PROVENANCE	code commits 3, in serving build 0	split=True	newest 86f815777 signal-eval-archiver.ts(M):differs signal-orchestrator.ts(M):differs
+B-RECORDER-BOOT-SET	code commits 5, in serving build 0	split=False	newest 80a34aee7 crypto-recorder-boot-record.ts(M):absent b-recorder-boot-set.test.ts(M):absent
+B-RTB-PROMOTION-RETRY-STORM	code commits 11, in serving build 0	split=True	newest c77f79948 2026-12-04-b-rtb-promotion-retry-storm-rollback.sql(M):absent active-execution-engine.ts(M):differs b-rtb-promotion-retry-storm-global-streak.test.ts(M):absent b-rtb-promotion-retry-storm.test.ts(M):absent
+B-RTB-REFRESH-INCARNATION	code commits 2, in serving build 0	split=True	newest fccae1ab4 active-execution-engine.ts(M):differs b-rtb-refresh-incarnation.test.ts(M):absent
+B-TEC-PRIME-BOOT-RACE	code commits 2, in serving build 0	split=False	newest e939087a3 index.ts(M):differs
+B-VTS-CRYPTO-DI-CARRY	code commits 1, in serving build 0	split=False	newest c6f6f7ed7 2026-12-14-b-vts-crypto-di-carry-epoch-rollback.sql(A):absent 2026-12-14-b-vts-crypto-di-carry-epoch.sql(A):absent MANIFEST.txt(M):differs vts-runner.ts(M):differs
+B-VTS-REPLAY-GAPS	code commits 8, in serving build 0	split=True	newest 1f9c6b2af mutation-anchor-manifest.json(M):absent
+B-WS-RECONNECT-BACKOFF-RESET	code commits 0, in serving build 0	split=True	newest - 
+B-XSTOCK-INTAKE-SELF-RECOVERY	code commits 9, in serving build 2	split=False	newest 937aef6a6 surface-baseline.json(M):differs typed-exclusions.json(M):differs
