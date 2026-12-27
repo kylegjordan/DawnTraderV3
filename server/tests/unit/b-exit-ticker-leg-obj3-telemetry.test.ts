@@ -10,7 +10,10 @@
  * MUTATIONS (C-5: RUN, and their results are recorded in the Step-4 change list):
  *   M1 move the 100 ms R edge to 101                  → test 1 fails
  *   M2 move the 1,950 ms age edge to 1,951            → test 10 fails
- *   M3 count the poll at completion, not at the send  → tests 3, 7 and 9 fail
+ *   M3 count the poll at completion, not at the send  → tests 3, 7 and 9c fail
+ *   M4 drop the adapter's restRttNeverSent             → test 9d fails
+ * Test 13 is a SOURCE-TEXT assertion: the engine wiring has no behavioural fence and no mutation was run
+ * against it (Langston Step-4 note). It catches deletion of the pinned expression, nothing more.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -116,6 +119,19 @@ describe('P7 — the round-trip counter module', () => {
     const s = getRestRtt(61_000);
     expect(s).toMatchObject({ pid: process.pid, startedAtMs: 1_000, sinceMs: 60_000 });
   });
+
+  it('6b. the snapshot states its own reach: two of four writers graded, flight over R samples only (Step-4 C-1, C-3)', () => {
+    const s = getRestRtt();
+    expect(Object.keys(s.writers).sort()).toEqual(['rest_adapter', 'rest_poller']);
+    expect(s.writersGraded).toMatch(/rest_batch and rest_engine are ungraded, not zero/);
+    expect(s.flightCoverage).toMatch(/cover rSamples only; a sentFailed send records no duration/);
+    const t = restRttSend('rest_adapter');
+    (t as any).sentAtMono = performance.now() - 300;
+    restRttFailed(t);
+    const w = getRestRtt().writers.rest_adapter;
+    expect(Object.values(w.flightHist).reduce((a, x) => a + x, 0)).toBe(0); // the failed send's 300 ms is nowhere
+    expect(w.maxFlightMs).toBe(0);
+  });
 });
 
 describe('P7 — the price cache poller', () => {
@@ -179,6 +195,14 @@ describe('P7 — the live pricing adapter', () => {
     expect(getRestRtt().writers.rest_poller.polls).toBe(0);
   });
 
+  it('9d. the rate-limiter refusal is never-sent at the adapter too: no fetch, no poll (Step-4 C-2)', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    vi.spyOn(restRateLimiter, 'check').mockReturnValue(false);
+    await lpa.fetchFromKrakenRest(SYM, 'crypto_spot');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(getRestRtt().writers.rest_adapter).toMatchObject({ polls: 0, sentFailed: 0, neverSent: 1 });
+  });
+
   it('9c. ⛔ a fetch that has not returned is counted as a poll in flight', async () => {
     vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(new Promise(() => {}) as any);
     void lpa.fetchFromKrakenRest(SYM, 'crypto_spot');
@@ -210,6 +234,10 @@ describe('P8 — the accepted ticker-age histogram', () => {
 
   it('13. the engine feeds it the ticker rung\'s own age, and the snapshot copies it flat with the ceiling', () => {
     const aee = code('server/services/active-execution-engine.ts');
+    // Both anchors must exist: a renamed end anchor gives indexOf -1, and slice(i, -1) would pass vacuously (Step-4 note).
+    for (const a of ['function _ladderAccumulate', 'function _ladderShouldFlush', 'function _ladderSnapshot', 'maximaAreWindowBounds']) {
+      expect(aee.indexOf(a)).toBeGreaterThanOrEqual(0);
+    }
     const acc = aee.slice(aee.indexOf('function _ladderAccumulate'), aee.indexOf('function _ladderShouldFlush'));
     expect(acc).toMatch(/if \(leg === 'ticker'\) \{\s*const k = acceptedAgeKey\(sel\.quote\.basis, sel\.quote\.producer, sel\.quote\.ageMs\);/);
     const snap = aee.slice(aee.indexOf('function _ladderSnapshot'), aee.indexOf('maximaAreWindowBounds'));

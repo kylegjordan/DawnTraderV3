@@ -16,7 +16,10 @@
  *     `ageMs > maxAgeMs` (`server/core/calculations/level-basis.ts:231`), so a quote exactly at the
  *     ceiling is accepted and must land in a bucket below `over<ceiling>`;
  *   - `over<ceiling>` is a STRUCTURAL ZERO kept as an invariant: a count there means the gate and this
- *     recorder disagree about the ceiling, which is a finding, never a datum.
+ *     recorder disagree about the ceiling, which is a finding, never a datum. The histogram starts
+ *     empty, so a held invariant shows as an ABSENT key, not a 0. Its control sits in the same ladder
+ *     snapshot: the ticker-rung entries of `byAcceptedSource` must sum to the histogram's total
+ *     (Langston Step-4 note).
  */
 import { EXIT_TRIGGER_MAX_AGE_MS } from './crypto-touch.js';
 

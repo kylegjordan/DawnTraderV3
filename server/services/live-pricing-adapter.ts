@@ -11,7 +11,7 @@ import { trackPipelineTime } from './system-health-service.js';
 // P19-B8.9 (OBJ-2): class resolution for the xstock REST class-gate (shared module, no cycle).
 import { type AssetClass } from '../../shared/asset-classes.js';
 import { assetSymbolKey, parseAssetSymbolKey, AssetSymbolKeyRefusal } from '../markets/asset-symbol-key.js';
-import { restRttSend, restRttOk, restRttFailed, type RestRttTicket } from './market-data/rest-rtt-telemetry.js';
+import { restRttSend, restRttOk, restRttFailed, restRttNeverSent, type RestRttTicket } from './market-data/rest-rtt-telemetry.js';
 
 /**
  * Phase 27.F.15.D: Live Pricing Adapter
@@ -807,6 +807,8 @@ export class LivePricingAdapter {
         const cached = this.priceCache.get(this.keyOf(symbol, assetClass));
         console.log(`[8.8.5][REST_BLOCKED] ${symbol}: Rate limited, using cached price=${cached?.price ?? 'none'} observedAt=${cached?.observedAt ?? 'none'}`);
         krakenWebSocketAdapter.incrementRestFallbackBlocked();
+        // Row 65 OBJ-3 P7 (Langston Step-4 C-2): the pre-send refusal, counted apart from polls.
+        restRttNeverSent('rest_adapter');
         // ⛔ B-PRICE-AGE-TRUTH (#951): this branch used to `return cached?.price ?? null` — a BARE
         //    NUMBER. The caller could not tell it from a genuine venue read and stamped it
         //    `observedAt: Date.now()`, so a price of arbitrary age was recorded as observed-now.

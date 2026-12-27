@@ -2,8 +2,20 @@
  * B-EXIT-TICKER-LEG-ADAPTER-SIDES OBJ-3, P7 (pre-audit §I r2; Langston APPROVED 1586753193654751336).
  *
  * WHAT THIS IS FOR: the frozen keep-or-fix rule (options paper r2 §4.2) needs R, the round trip of a
- * crypto REST ticker request, for each REST writer that stamps sides into the price cache. No
- * instrument recorded it (pre-audit F9). This module COUNTS ONLY: it changes no stamp, no ceiling,
+ * crypto REST ticker request. No instrument recorded it (pre-audit F9).
+ *
+ * ⛔ TWO OF THE FOUR REST SIDE WRITERS ARE INSTRUMENTED, AND THE SNAPSHOT SAYS SO (Langston Step-4 C-1,
+ * the same narrowing he made for `restReceiptOrdering`, #1146). Four REST writers stamp sides into the
+ * price cache: `rest_poller`, `rest_batch`, `rest_adapter`, `rest_engine` (`price-cache.ts`). Only
+ * `rest_poller` and `rest_adapter` are instrumented here, because only they appear on clean-regime
+ * ticker-leg walks (pre-audit §H, re-derived by Langston 1586719406451597384). `rest_batch` and
+ * `rest_engine` are UNGRADED: their absence from `writers` is not a zero.
+ *
+ * ⛔ `flightHist` IS OVER `rSamples`, NOT OVER `polls` (Langston Step-4 C-3). A send that ends as
+ * `sentFailed` (an HTTP error, an error body, an empty result, an invalid price, a throw) records NO
+ * duration anywhere, so a venue answering errors slowly is invisible to R. Only the counts say how
+ * much of `polls` the histogram covers. (`neverSent` differs: the poller's `safeFetch` bounds its wait
+ * at about 5 s by construction.) This module COUNTS ONLY: it changes no stamp, no ceiling,
  * no refusal and no decision. The stamps the writers put into the cache are exactly as before.
  *
  * ⛔ THE POLL IS COUNTED AT THE SEND INSTANT, NOT AT COMPLETION (Langston C-1). A request that hangs
@@ -13,7 +25,8 @@
  * Every send ends as exactly ONE of: an R sample (the response was processed to the write step), a
  * sent-and-failed (it ended without reaching the write step), or it is still in flight. A send that
  * never happened is not a poll: the poller's rate-budget refusal (`price-cache.ts` `safeFetch`) is
- * counted as `neverSent`, apart. The poller is one request at a time, so 1 in flight is normal
+ * counted as `neverSent`, apart, and so is the adapter's rate-limiter refusal (Langston Step-4 C-2:
+ * without it the adapter's `neverSent` was a zero that measured nothing). The poller is one request at a time, so 1 in flight is normal
  * mid-request; a residual that grows is the finding.
  *
  * ⛔ R'S UNIT IS ONE REST REQUEST, NOT ONE SYMBOL (Langston C-2). One poller request covers up to 100
@@ -154,6 +167,8 @@ export interface RestRttSnapshot {
   edgesMs: number[];
   bucketConvention: string;
   unitOfObservation: string;
+  writersGraded: string;
+  flightCoverage: string;
   writers: Record<RestRttWriter, RestRttWriterSnapshot>;
 }
 
@@ -183,6 +198,8 @@ export function getRestRtt(nowMs: number = Date.now()): RestRttSnapshot {
     edgesMs: [...REST_RTT_EDGES_MS],
     bucketConvention: '[lower, edge) half-open; the last bucket holds values at or above the last edge',
     unitOfObservation: 'one REST request; a poller request covers up to 100 pairs; distinctRestPairs is the union covered, never a denominator',
+    writersGraded: 'rest_poller and rest_adapter of the four REST side writers; rest_batch and rest_engine are ungraded, not zero',
+    flightCoverage: 'flightHist and maxFlightMs cover rSamples only; a sentFailed send records no duration',
     writers,
   };
 }
