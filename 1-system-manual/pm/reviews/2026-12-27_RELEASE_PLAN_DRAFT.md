@@ -1,7 +1,29 @@
-# Release plan after January 6 — PM draft r2 (T28)
+# Release plan after January 6 — PM draft r3 (T28)
 
 **Status:** draft for the owners and Langston. Nothing here gives a deploy slot. Kyle sees it once the group agrees, before January 6.
 **Earliest deploy:** after 2027-01-06 21:17Z (Entry Gate D sessions). Serving build `cb572666b`.
+
+## r3: Langston's ruling folded (1586836022719680687, 2026-12-27T19:59:54Z)
+
+1. **Fact 2 confirmed (his "fact 1"); #686's code goes on the shared branch before any cut.** He re-derived it from the commit's parents and a comparison of all 47 files. No new slot and no extra approval: his Step 4 review plus CI, inside the open #686 batch (KD-248). ANALYST confirmed the same by blob hash (1586824531232817203).
+   - **The regression would be silent.** The drift checker exempts the weights file (`comms-infra/discord/dt-deploy-drift.sh:388`, `scripts/analysis/test-drift-runtime-predicate.py:83`; read by PM). A cut without #686 would pass R1 and then block R2 about a week later. The tracked file is 763 B, version 1; the live one is 854 B, version 3.
+   - **Size of the pick:** four files added; five that apply whole; `autonomy-scheduler.ts` per hunk; `routes.ts` two hunks, five lines.
+2. **R1 = `c070c3dbc` plus the four picks: PROCEED, with two conditions.** (a) That exact tree has never existed, so it needs its own four green CI jobs before it is called R1. (b) R1's deploy record carries a table: per batch, the one check to read first if something goes wrong.
+   - For the record, not a gap: `archive-count-estimate.ts` (2 lines) and its test (1 line) also differ from the serving build at 164; the shared branch's table list is a superset.
+3. **Reading checks in order is not enough by itself.** For each pair, one line saying which of these holds, and on what evidence: (1) the second half cannot change what the first half's check measures; (2) the first check's failure would still mean something once both are live; (3) the order is not itself a Kyle decision about deploying in sequence.
+
+| pair | (1) and (2), from the owner | (3), read by PM |
+|---|---|---|
+| 2a, 2b, 2c, 2d | NEW, owed | Kyle approved this sequence: KD-87 (2a ahead of 172), KD-94 (59g4 and 59g4a after 2a and 2b), KD-185 (staging order unchanged). One build needs his yes |
+| 9j (2a) before 8a and 8b | NEW and ANALYST, owed | no Kyle decision found; the plan rows and exceptions rows set it |
+| 99a after 2d | NEW, owed | Kyle approved KD-240, whose text puts the deploy after 2d; his words were "Slot it in wherever best". One build needs his yes |
+| 121 after 99 | NEW, owed | KD-207 r4 puts them together ("99/121"), before 101m and 100; no sequence between the two found |
+| 99b, 99c | settled (F-2) | settled |
+| 118 after the first release | met: it is in R2 | met |
+
+   PM brings the two sequence questions to Kyle inside the plain-language plan, not as separate questions.
+4. **#686 does not need the first-transition procedure again, as long as R1 carries its code.** R1 owes: read the three `PREDICTIVE_` settings back after the restart and before the first weekly boundary, and check the state root's real path; if the pin is still held, say in the record that refused archive reads are expected; **roll back from R1 to `cb572666b` only, never `bf656884c` or any build without #686**; and the later review that retires the drift exemption names R1 as a third eligible ref (procedure §4, ANALYST with OLD).
+5. **Not read by Langston, so still open:** the position numbers, #961's rollback pick and the #707 re-date pick.
 
 ## r2 proposal (2026-12-27T19:02Z, for Langston; the r1 table and the answers below are its inputs)
 
