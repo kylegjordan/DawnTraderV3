@@ -105,6 +105,26 @@ The scripts write in three ways:
 
 No surviving file reads any of those outputs (scope §1a; `relay.py:48` is a prefix match on a different file). **A deletion with zero callers whose written state has no surviving reader is the §9.5(a-ii) bar, and it is met.**
 
+### 2.9 A9 — the prune rule cites a line in a file this batch deletes (OBJ-3 / P7; PM step check item 4)
+
+- **The behaviour the rule forbids lives in a script being deleted.** `issues_deep.py:16` (`RESOLVED`) and `:42` mark an entry `resolved-in-body` when a status word appears anywhere in its body. That is exactly what the C-6 rule forbids.
+- **The rule depends on that file.** The rule at `RUNNING_ISSUES.md:10816`, clause (1), defines an entry's extent by *"all three heading formats `issues_deep.py:15` accepts"*. `:15` is the `HEAD` pattern: a `##`/`###`/`####` heading, a `- **` list head, or a `**` bold head, each followed by `#<n>`. Once the file is deleted, that citation points at nothing.
+- **The ledger header carries no prune note.** It is read at `:1-8`: Last Updated, Status Key, Location note, Status note.
+- **The entry's own "still owed" line is superseded.** `:10816`'s *"Still owed … the rule as a header note in `issues_deep.py`, `bucket_rules.py` and `draft.py`"* is superseded by Langston's Q5: the note goes in the ledger's own header, because those scripts are deleted.
+- **So P7's header note states the three heading formats in words, not by line reference.** It cites the archived copy (`issues_deep.py.<date>-B-INVENTORY-SCRIPT-ROOT-REDIRECT.removed:15`) for provenance only. The `#1114` note records that the "still owed" line is discharged by this note under Q5.
+
+### 2.10 A10 — the fresh reader's leads, each re-derived at the ref (PM step check item 1)
+
+One claim-only reader was handed the absence claim (§3 `REVIEWER:` line). It found **no starter**. Its leads, each re-derived:
+
+- **The `1c` block reads five scripts as text, and it runs in CI.** Already A1; it goes in the same commit.
+- **`Change Lists/B_PRUNE_REASON_AUDIT_STEP2_DERIVATION/` reads `items_v3.json`, `decisions.json` and `manual_extra.json`.** Its `README.md:12-13` extracts them with `git show "$PIN:scripts/inventory/…"`, where `PIN=be3322b7641d42e33f638420647f429585d846af`. That reads at a **fixed past ref**, which keeps the blobs after this deletion. **No work, withdrawn.**
+- **`Batch Completion/B_BATCH_ID_ALIAS_GRAMMAR_EVIDENCE/obj3_enumerate.mjs:50` reads `unify.py` via `git show ${sha}:…` at its `--ref`.** That is a recorded evidence run; reproducing it means naming a pre-deletion ref, which still holds the file. This is the same standing as every evidence script pinned to a ref. **No work, withdrawn.** It is noted in the DCL entry's LEFT list so a later failed re-run at HEAD is not mistaken for a break.
+- **`scripts/inventory/__pycache__/` holds bytecode dated 2026-12-27 12:21-12:22Z** for `batch_ids`, `dup_sweep`, `inventory`, `issues_deep`, `status_pass` and `unify`. It is ignored (`.gitignore:24`) and sits in **this session's own clone**, which no other session works in. **HYPOTHESIS:** this session compiled or imported them during the r2 work. Either way, it is local, untracked and not a starter. **Disposition: no repo work.** The local folder is deleted with C1 so no stale bytecode outlives its source in this clone.
+- **Usage lines in `status_pass.py:10` and `decide.py:1`.** They go with their files.
+- **Off-repo copies of `draft.py` and `render.py` (DCL `:1186`: 14 deleted by CC-A on 09-30; Infra held 4).** These are already recorded. The documents they would write are frozen, and the transcript census shows no run after the freeze. **No work.**
+- **Generic `scripts/` walkers** (`codex-export/build-codex-repo.mjs`, `db-map`, a fence test). `db-map` is A5. The other two walk the tree to *list* or *fence* files: with the files deleted there is nothing for them to read. This was not opened file by file, so it is labelled **NOT RE-READ**.
+
 ---
 
 ## 3. AUDIT AIDS RUN
@@ -116,6 +136,7 @@ Code search (`code-refs.mjs`) and census search the **TypeScript programs**. The
   - `node scripts/crew-tooling/census.mjs --path scripts/inventory/batch_ids.test.mjs` printed `CENSUS batch_ids.test at 6af3011b5 + uncommitted changes (working tree)`, then *"NOT REACHED from any start file … entry points touching the target (0)"*.
   - `--path scripts/inventory/unify.py` printed `CENSUS unify.py at 6af3011b5 + uncommitted changes (working tree)`, reach 0, entry points 0.
   - `--path scripts/inventory/draft.py` printed `CENSUS draft.py at 6af3011b5 + uncommitted changes (working tree)`, reach 0, entry points 0.
+  - **The other ten deleted `.py` files (PM step check item 2),** each run as `--path scripts/inventory/<f>.py` at a tree whose HEAD = `ba1c22e758efca2c1fc870ec9a86892f53a8cd81`; the only uncommitted file is the memory mirror. Every run printed its own header, `CENSUS <f> at ba1c22e75 + uncommitted changes (working tree)`, followed by `reach (0 reached, 1 not)` and `entry points touching the target (0)`. The files: `plan_tables.py`, `inventory.py`, `cluster.py`, `render.py`, `issues_deep.py`, `bucket_rules.py`, `decide.py`, `sheet.py`, `status_pass.py`, `dup_sweep.py` and `clusters.py`. That is eleven files, which with `unify.py` and `draft.py` above makes all thirteen. Per the control below, these zeros carry no weight alone.
   - **Each hit accounted for:** none was reported. **Control:** the test IS started by CI (`ci.yml:343`, `:348`), yet census reported **0** entry points for it. **So the census cannot see GitHub Actions workflows, and its zero for `unify.py` and `draft.py` carries no weight on its own.** The weight rests on the scope §1a entry-point census, which searched each surface directly with a control. **DISPOSITION for the aid gap: added to an existing batch.** B-TOKEN-ECONOMY (PM Claude) holds the aids' open gap list. Its printed "cannot see" lines name host cron and systemd but not CI workflow files. The gap is raised with PM in the Step-2 dispatch.
   - **Census "cannot see" lines, quoted as printed:**
     - "type-aware uses: --path and --table run no language-server search, so readers of the target are seen only as import edges (leg 2) or raw text (--table)"
@@ -133,6 +154,8 @@ Code search (`code-refs.mjs`) and census search the **TypeScript programs**. The
   - `manual_extra.json`: 5 commits, including `f34dd1c74` (§2.7). Its DCL `:1480` hit was followed (§2.7).
   - `manual_keys.json`: 1 commit; DCL `:1161`.
   - `sort_sheet.json`: 6 commits; DCL `:1161`.
+  - **`scripts/governance-checker/batch-id-aliases.json`, which C1 edits (PM step check item 3).** Header *"at origin/migration/aws-supabase (ba1c22e758ef; no fetch performed)"*: 3 commits, all attributed to B-BATCH-ID-ALIAS-GRAMMAR (`d821d7f74`, `2c597189a`, `3011cddbe`). RUNNING_ISSUES `:637` (`#341`) and `:10818` (`#1116`) cite it. **Hits followed:** both are row 1b's issues, and both concern the alias rows, not the readme string. C1 changes only the readme's reader list (A4), and row 1b's Step-11 report records the edit on `#1116`. The DCL and `DECISIONS.md` hits are 0.
+- **`REVIEWER: claim-only · "name the objects that would settle 'nothing at the ref starts, imports or runs the thirteen, and no surviving file reads what they write', then: what other states of the world are consistent?" · no starter found; 7 leads, each re-derived in §2.10 (A1 already; 2 dissolved at fixed refs; 1 local ignored bytecode; 3 no work) · re-derived y`** (PM step check item 1). The second load-bearing absence, *"every state the scripts write has no surviving reader"* (A8), was routed to the same reader inside the same claim. **NOT RE-READ:** the two generic `scripts/` walkers named in §2.10.
   - **"Not covered" line, quoted:** *"batch-ids only in commit bodies; issues citing the component by prose name, not file name; history before the first commit of the path; phase-scoped sub-batch ids"*.
 - **Database map:** read for the folder (§2.5). This batch touches no table.
 - **The eight blind-spot lines:**
@@ -174,7 +197,7 @@ Each item names the finding it comes from. **Nothing below is UNAUDITED.** Three
 
 **C2, the register move (OBJ-2; from A2).**
 
-**P6. Move the decisions register.**
+**P6. Move the decisions register.** *(PM, 1586803866610172089: OLD writes the `pm/INDEX.md` row in C2.)*
 - `git mv scripts/inventory/kyle_decisions.json 1-system-manual/pm/decisions/kyle_decisions.json`, byte-identical.
 - Add one `pm/INDEX.md` row naming it a closed record, with `DECISIONS.md` as the live ledger.
 - **Proof:** `git rev-parse <C2>:1-system-manual/pm/decisions/kyle_decisions.json` equals `git rev-parse 6af3011b5:scripts/inventory/kyle_decisions.json`.
@@ -183,9 +206,10 @@ Each item names the finding it comes from. **Nothing below is UNAUDITED.** Three
 
 **C3, the pointers and the prune rule (OBJ-3, OBJ-5; from A2 and the scope).**
 
-**P7. The prune rule reaches `RUNNING_ISSUES.md` (OBJ-3).**
+**P7. The prune rule reaches `RUNNING_ISSUES.md` (OBJ-3; from A9).**
 - Add one reading note to `RUNNING_ISSUES.md`'s top-of-file header block, beside the status key and location notes. It carries the C-6 rule (`:10816`: *"a status word is never a prune reason"*, plus its four positive clauses) and cites `#1114`.
-- Add a `#1114` note citing Langston's Q5 ruling and that header line.
+- Clause (1)'s three heading formats are written **in words** (A9), not as `issues_deep.py:15`.
+- Add a `#1114` note citing Langston's Q5 ruling and that header line, and recording that the entry's "still owed" script-header line is discharged by it.
 
 **P8. Truth fixes to the pointers (OBJ-5; from A2 and Langston's correction 4).**
 - `Scope Files/PRE_LIVE_SPRINT.md:21`: the sentence naming row 1c becomes past tense. The scripts were deleted by this batch, not redirected; the decisions register is at its new path.
