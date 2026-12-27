@@ -1086,3 +1086,95 @@ UNRUN    comms-infra/laptop/transcript-archive/test_dt_dupes.py
 UNRUN    comms-infra/laptop/transcript-archive/test_dt_handoff.py
 UNRUN    comms-infra/laptop/transcript-archive/test_load_handoff.py
 ```
+
+## Run 2026-12-27T07:11:32Z — PASS
+
+- commit (context only): `edf21c0792f57fe85502d965eeb09ee7d733e21c`
+- platform: win32, Python 3.13.7; 21 gates, 6 at a time; finished 2026-12-27T07:26:01Z
+- verdict: PASS
+
+```
+GATE  exit 0          8.3s  comms-infra/laptop/conversation-index/mutate_ci_class6.py  | mutate_ci_class6: 11/11 killed
+GATE  exit 0        228.4s  comms-infra/laptop/conversation-index/mutate_ci_codex_capture.py  | mutate_ci_codex_capture: 56/56 killed
+GATE  exit 0         62.2s  comms-infra/laptop/conversation-index/mutate_ci_gate.py  | mutate_ci_gate: 12/12 killed
+GATE  exit 0          0.8s  comms-infra/laptop/conversation-index/test_ci_class6.py  | test_ci_class6: PASS (0 failure(s))
+GATE  exit 0          2.9s  comms-infra/laptop/conversation-index/test_ci_codex_capture.py  | test_ci_codex_capture: PASS (0 failure(s))
+GATE  exit 0        734.7s  comms-infra/laptop/transcript-archive/mutate_dt_archive.py  | 83/83 caught (0 of them by a crash rather than an assertion)
+GATE  exit 0        861.0s  comms-infra/laptop/transcript-archive/mutate_dt_archive_run.py  | 61/61 caught (0 of them by a crash rather than an assertion)
+GATE  exit 0        313.9s  comms-infra/laptop/transcript-archive/mutate_dt_archive_trigger.py  | 65/65 caught (0 of them by a crash rather than an assertion) - platform win32
+GATE  exit 0        251.8s  comms-infra/laptop/transcript-archive/mutate_dt_index_recall.py  | 35/35 caught (0 of them by a crash rather than an assertion)
+GATE  exit 0        169.2s  comms-infra/laptop/transcript-archive/mutate_dt_secret_hashes.py  | 35/35 caught (0 of them by a crash rather than an assertion)
+GATE  exit 0         34.0s  comms-infra/laptop/transcript-archive/mutate_dt_transcript.py  | 60/60 caught (0 of them by a crash rather than an assertion)
+GATE  exit 0        521.5s  comms-infra/laptop/transcript-archive/mutate_install_bin.py  | 22/22 caught - platform win32
+GATE  exit 0        209.3s  comms-infra/laptop/transcript-archive/mutate_step6_fences.py  | 6/6 caught - platform win32
+GATE  exit 0          8.6s  comms-infra/laptop/transcript-archive/test_dt_archive.py  | 0 failed
+GATE  exit 0         11.4s  comms-infra/laptop/transcript-archive/test_dt_archive_run.py  | 0 failed
+GATE  exit 0          3.0s  comms-infra/laptop/transcript-archive/test_dt_archive_trigger.py  | 0 failed
+GATE  exit 0          6.6s  comms-infra/laptop/transcript-archive/test_dt_index_recall.py  | 0 failed
+GATE  exit 0          3.4s  comms-infra/laptop/transcript-archive/test_dt_secret_hashes.py  | 0 failed
+GATE  exit 0          0.4s  comms-infra/laptop/transcript-archive/test_dt_transcript.py  | 0 failed
+GATE  exit 0         78.2s  comms-infra/laptop/transcript-archive/test_install_bin.py  | 0 failed
+GATE  exit 0         39.2s  comms-infra/laptop/transcript-archive/test_step6_fences.py  | 0 failed
+FILE  732f051397e6ac072c226dde7f2e9fe3ef22b2dd874641a88866b64373570c3d  comms-infra/laptop/conversation-index/ci_build.py
+FILE  a262c0f1deeecdf0cbe2cbe167a68521fb8f8ff009e94766751edef70f343e2d  comms-infra/laptop/conversation-index/ci_class6.py
+FILE  c5626c5ee7f032907d88490b0eab552c32bdb21df09eadf4df413747b350bcca  comms-infra/laptop/conversation-index/ci_codex.py
+FILE  1e9e1badf6b2cbee133005bfd1eb8208151836f9cb63177d4f795e238ec15001  comms-infra/laptop/conversation-index/ci_codex_capture.py
+FILE  8c8e6bfe51841620ff5a8cecbdf0b10a4253c6a72a9899b7e126a6bee193b4be  comms-infra/laptop/conversation-index/ci_gate.py
+FILE  967f7a2ba9e615ade6feb0b161feca2c89a66edc06d84c4d07cf490fff99d34c  comms-infra/laptop/conversation-index/ci_index.py
+FILE  01e9e60543c15b5ce5a85893c5b65f11a17df0d86d9061b6734c4c59223b9c8f  comms-infra/laptop/conversation-index/ci_redact.py
+FILE  a70423e22926197c201c7bf6bae5021c57e19830accba0548170e72cf9b76c02  comms-infra/laptop/conversation-index/ci_remote.py
+FILE  a43063f172cd93a5664987d2ebbbc2f4c134b4188811484ddc9cc2e504f2bd35  comms-infra/laptop/conversation-index/ci_text.py
+FILE  c63facd50e0d0790eeb1200006ec9ebe3ced6800196d41bc8c84b79dd46933d5  comms-infra/laptop/conversation-index/measure_render_c4.py
+FILE  64ab759268080e8bf2213c2087b9c51175ee903b545d270c2d8b3bbc27cba0f6  comms-infra/laptop/conversation-index/mutate_ci_class6.py
+FILE  c7747ac705d0d3649f9103cbc41115d1c15b781be30845a2a78fe1c59942a7e8  comms-infra/laptop/conversation-index/mutate_ci_codex_capture.py
+FILE  fbebeeb35e4125323401897e820b8382032feaf27ac70c584e648e08eb0e4b5e  comms-infra/laptop/conversation-index/mutate_ci_gate.py
+FILE  b2aa79790604a04c68480ca5246f3b4fadb73c41c6262b5c814217f21f35f5ac  comms-infra/laptop/conversation-index/test_ci_class6.py
+FILE  413a48729e0423397da984c968a93937ac4544564d1bec29f3ffcafd71efaf6b  comms-infra/laptop/conversation-index/test_ci_codex_capture.py
+FILE  26ea895dc06504b8a49777ff9401995f52975994e128dd0ec0cec667c4d86604  comms-infra/laptop/run_step6_gates.py
+FILE  0bc15219941930b9bc1295a715e35229b402db0eab862dc90d310c8d08990be0  comms-infra/laptop/transcript-archive/dt_archive.py
+FILE  bd2ffe250c1986e2b80694cbf1c9e227d2196070b25876c7d1c4a73f35ae5283  comms-infra/laptop/transcript-archive/dt_archive_run.py
+FILE  5f50b0038e5ad7c0291e1efcdf10777574757ef6cffe206c1d72a6f0b462f8d1  comms-infra/laptop/transcript-archive/dt_archive_trigger.py
+FILE  e206c466f2a1cf496efb7879eec9fbb6c1733a98e82ab27e8738366c3b1bd860  comms-infra/laptop/transcript-archive/dt_index.py
+FILE  402dee9405ce27d5e8f3a0acd8880fe5f89ad1ff356cba6b8dc6e813b789b5cd  comms-infra/laptop/transcript-archive/dt_recall.py
+FILE  71e3dfe1937a87177b44ecd1f272944d971de4114b0339d9a73cf34cb61d01c8  comms-infra/laptop/transcript-archive/dt_runlock.py
+FILE  53e5a3733bdf16501daa9cb2f50fdbdb6f67af3505768fcebc892e4b0dd2712a  comms-infra/laptop/transcript-archive/dt_secret_hashes.py
+FILE  6d3a3085aa6d7d6328d2a6e84eb12f034dc19dfa56bae82d1b6a0499d3026018  comms-infra/laptop/transcript-archive/dt_transcript.py
+FILE  f7baf9d77f4af4529a667a54eed4a36f6525c739df128a01e84b0a5cd16a6774  comms-infra/laptop/transcript-archive/install_bin.py
+FILE  3d756ebb20e3be1c6f027356747f85a1463810f2d9e1244a8a17a5732667d22d  comms-infra/laptop/transcript-archive/mutate_dt_archive.py
+FILE  b3a24c618eb59f6d281746fd10204ad52fdb7eb9fef656f0819db597565c2373  comms-infra/laptop/transcript-archive/mutate_dt_archive_run.py
+FILE  0946edac423068464bc3004280108a3badde38a0f516b2d98ef5aeb6e62a3733  comms-infra/laptop/transcript-archive/mutate_dt_archive_trigger.py
+FILE  ebba41ebca67559c10c25bf59f6be0e4c96a014af358950e5f0e4d827f8641cd  comms-infra/laptop/transcript-archive/mutate_dt_index_recall.py
+FILE  2d453ff04289b6163284c1d4df86630ecf5877c7dbef275b5599f95d04613bef  comms-infra/laptop/transcript-archive/mutate_dt_secret_hashes.py
+FILE  b4f55319024c02ea40968de0a98bd45450f85cfb87dbe014597588d38aa35625  comms-infra/laptop/transcript-archive/mutate_dt_transcript.py
+FILE  106b1fb721b678ab6f8ba21f4eeabe191f122b54f0e26b622dd89dffda21fdb9  comms-infra/laptop/transcript-archive/mutate_install_bin.py
+FILE  47183a9682eeeba284734931648e8d147747b56023f159b29d7f9b32fd4326b4  comms-infra/laptop/transcript-archive/mutate_step6_fences.py
+FILE  2f37b7c653b5089d6ef28fe8f30ec1e19ac1764675d38d7ab6ddaacfeb6e39db  comms-infra/laptop/transcript-archive/test_dt_archive.py
+FILE  4daaf02d2be1c965c75b51498b037ec21371360ed1bd14388af3ea434431a9cf  comms-infra/laptop/transcript-archive/test_dt_archive_run.py
+FILE  31756a128dce52ac7dc7279efd377f5b5cb1d3d50ece76bd3801f47169d4cc01  comms-infra/laptop/transcript-archive/test_dt_archive_trigger.py
+FILE  cace3b1e589a3c3cf56affe08b2b81eb3efc90525285283a76f5e3672e94829f  comms-infra/laptop/transcript-archive/test_dt_index_recall.py
+FILE  3f39c1b2f96fea109e065081de32360ea6d52f9ff95a07fc7fd4b970143baeab  comms-infra/laptop/transcript-archive/test_dt_secret_hashes.py
+FILE  c1a2de11d4a3ab19e3bc09790b83274dc4be171b2b2bc1c881b285d8c922df2f  comms-infra/laptop/transcript-archive/test_dt_transcript.py
+FILE  1a474b9dbfbc8cbd3b4a2c7a193e8bc2f80bf28728b72dae21fbe411c669fa56  comms-infra/laptop/transcript-archive/test_install_bin.py
+FILE  7b1a24a8eefc64a23e0a037c1f405d21f7b7974661d839ae419a40d648bf619e  comms-infra/laptop/transcript-archive/test_step6_fences.py
+UNGATED  comms-infra/laptop/conversation-index/ci_build.py  (no test gate named for it or listed in COVERS; another gate may still import it)
+UNGATED  comms-infra/laptop/conversation-index/ci_codex.py  (no test or mutate gate named for it or listed in COVERS; another gate may still import it)
+UNGATED  comms-infra/laptop/conversation-index/ci_gate.py  (no test gate named for it or listed in COVERS; another gate may still import it)
+UNGATED  comms-infra/laptop/conversation-index/ci_index.py  (no test gate named for it or listed in COVERS; another gate may still import it)
+UNGATED  comms-infra/laptop/conversation-index/ci_redact.py  (no test gate named for it or listed in COVERS; another gate may still import it)
+UNGATED  comms-infra/laptop/conversation-index/ci_remote.py  (no test or mutate gate named for it or listed in COVERS; another gate may still import it)
+UNGATED  comms-infra/laptop/conversation-index/ci_text.py  (no test or mutate gate named for it or listed in COVERS; another gate may still import it)
+UNGATED  comms-infra/laptop/conversation-index/measure_render_c4.py  (no test or mutate gate named for it or listed in COVERS; another gate may still import it)
+UNGATED  comms-infra/laptop/run_step6_gates.py  (no test or mutate gate named for it or listed in COVERS; another gate may still import it)
+UNGATED  comms-infra/laptop/transcript-archive/dt_runlock.py  (no test or mutate gate named for it or listed in COVERS; another gate may still import it)
+UNRUN    comms-infra/laptop/conversation-index/mutate_ci_reconcile.py
+UNRUN    comms-infra/laptop/conversation-index/test_ci_publish.py
+UNRUN    comms-infra/laptop/conversation-index/test_ci_reconcile.py
+UNRUN    comms-infra/laptop/transcript-archive/mutate_dt_dispatch_census.py
+UNRUN    comms-infra/laptop/transcript-archive/mutate_dt_dupes.py
+UNRUN    comms-infra/laptop/transcript-archive/mutate_dt_handoff.py
+UNRUN    comms-infra/laptop/transcript-archive/mutate_load_handoff.py
+UNRUN    comms-infra/laptop/transcript-archive/test_dt_dispatch_census.py
+UNRUN    comms-infra/laptop/transcript-archive/test_dt_dupes.py
+UNRUN    comms-infra/laptop/transcript-archive/test_dt_handoff.py
+UNRUN    comms-infra/laptop/transcript-archive/test_load_handoff.py
+```
