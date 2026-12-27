@@ -24,7 +24,7 @@ vi.mock('../../services/data-archive/pair-scan-archiver.js', async () => {
 import { W20C_DB_TOUCHED, w20cBackgroundTouches, w20cDbTouchCount, w20cDescribeTouch, w20cInRow, w20cIsRegisteredEscape, w20cRowTouchCount, w20cRowTouchTotal, w20cSetPhase } from './throwing-db';
 import { _seedModuleCacheForTests, clearModuleConstantsCache } from '../../services/module-constants-service';
 import { parseCsv } from './dt-sql-client';
-import { assembleBars, comparatorControl, explainMismatch, funnel, gradedOutcomes, parseSampleRow, perturbationMoved, replayRow, SCALAR_TO_INDICATOR, type AssemblyDrop, type MismatchCause, type ReplayMode, type RowOutcome, type ScalarName } from './replay';
+import { assembleBars, comparatorControl, comparatorPairs, explainMismatch, funnel, gradedOutcomes, parseSampleRow, perturbationMoved, replayRow, SCALAR_TO_INDICATOR, type AssemblyDrop, type MismatchCause, type ReplayMode, type RowOutcome, type ScalarName } from './replay';
 import { prepareEngine, realReplayDeps, resolveXstockDbsSettings } from './real-deps';
 import type { ReplayBar } from './hash-leg';
 
@@ -151,11 +151,18 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
     const fed = await run({ kind: 'fed' });
     const perturbations: Record<string, { compared: number; moved: number }> = {};
     const comparator: Record<string, ReturnType<typeof comparatorControl>> = {};
+    const pairs: Record<string, ReturnType<typeof comparatorPairs>> = {};
     for (const scalar of Object.keys(SCALAR_TO_INDICATOR) as ScalarName[]) {
       const perturbed = await run({ kind: 'fed', perturb: { scalar, factor: 1.5 } });
       perturbations[scalar] = perturbationMoved(fed, perturbed);
       comparator[scalar] = comparatorControl(fed, perturbed);
+      pairs[scalar] = comparatorPairs(fed, perturbed);
     }
+    // The zero-perturbation arm (Langston, row 107 Step 9 on 90a75ce8d): the base run against itself must move nothing,
+    // and its disagree count must equal the graded rows that disagree with live (the fed cells' k), or the comparator is
+    // not comparing against live. It is a second, unperturbed fed run, so it also checks the replay is repeatable.
+    const zeroRun = await run({ kind: 'fed' });
+    const zeroPerturbation = comparatorControl(fed, zeroRun);
 
     const lanes = [...new Set(rows.map((r) => r.lane))].sort();
     const cells = lanes.flatMap((lane) => (['recomputed', 'fed'] as const).map((mode) => ({
@@ -185,6 +192,10 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
     expect(gradedOutcomes(fed).length, 'comparator control graded set = the fed cells\' n').toBe(fedN);
     // The PUBLISHED figure, per perturbation, not only the recomputed one (Langston F-2).
     for (const [scalar, c] of Object.entries(comparator)) expect(c.graded, `comparator-control.json graded (${scalar}) = the fed cells' n`).toBe(fedN);
-    fs.writeFileSync(path.join(dir, 'comparator-control.json'), JSON.stringify(comparator, null, 2));
+    const fedK = cells.filter((c) => c.mode === 'fed').reduce((s, c) => s + c.funnel.k, 0);
+    expect(zeroPerturbation.graded, 'zero-perturbation graded = the fed cells\' n').toBe(fedN);
+    expect(zeroPerturbation.moved, 'zero-perturbation moved').toBe(0);
+    expect(zeroPerturbation.disagree, 'zero-perturbation disagree = the fed cells\' k').toBe(fedK);
+    fs.writeFileSync(path.join(dir, 'comparator-control.json'), JSON.stringify({ perScalar: comparator, zeroPerturbation, pairs }, null, 2));
   }, 6 * 60 * 60_000);
 });

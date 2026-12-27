@@ -607,6 +607,26 @@ export function comparatorControl(baseRun: ReadonlyArray<RowOutcome>, perturbedR
   return out;
 }
 
+export interface ComparatorPair { archiveId: string; live: Decision; baseReplay: Decision; perturbedReplay: Decision; moved: boolean; disagree: boolean }
+
+/**
+ * The explicit live-vs-replay pairs behind `comparatorControl` (Langston, row 107 Step 9 on 90a75ce8d): per live arm, the
+ * first `limit` base-graded rows the perturbation moved, each with the LIVE decision, the base replay and the perturbed
+ * replay side by side, so a reader can see that `disagree` was judged against live and not against the base replay.
+ */
+export function comparatorPairs(baseRun: ReadonlyArray<RowOutcome>, perturbedRun: ReadonlyArray<RowOutcome>, limit = 1): Record<Decision['arm'], ComparatorPair[]> {
+  const base = new Map(gradedOutcomes(baseRun).map((o) => [o.archiveId, o]));
+  const out: Record<Decision['arm'], ComparatorPair[]> = { fired: [], no_fire: [] };
+  for (const p of perturbedRun) {
+    const b = base.get(p.archiveId);
+    if (!b || p.replay === null || b.replay === null) continue;
+    const moved = b.replay.arm !== p.replay.arm || b.replay.reason !== p.replay.reason;
+    if (!moved || out[b.live.arm].length >= limit) continue;
+    out[b.live.arm].push({ archiveId: p.archiveId, live: b.live, baseReplay: b.replay, perturbedReplay: p.replay, moved, disagree: !decisionsAgree(b.live, p.replay) });
+  }
+  return out;
+}
+
 /** OBJ-2's discriminating control: did perturbing one scalar change the decision on at least one row the base run replayed? */
 export function perturbationMoved(baseRun: ReadonlyArray<RowOutcome>, perturbedRun: ReadonlyArray<RowOutcome>): { compared: number; moved: number } {
   const byId = new Map(baseRun.filter((o) => o.replay !== null).map((o) => [o.archiveId, o.replay!]));

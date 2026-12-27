@@ -1,0 +1,50 @@
+# Row 107: the 64 rows that hash-matched on the first bars read (run F, Dec 24 12:50Z) and mismatched on the second (run G, Dec 27 10:35Z).
+# Same extract, same 1,060 replayed rows; only bars.csv differs. Window = the replay's own settled set (assembleBars).
+import csv, json, collections, sys, datetime
+S = sys.argv[1]
+def bars(p):
+    B = collections.defaultdict(dict)
+    for r in csv.DictReader(open(p, encoding='utf-8')):
+        B[r['symbol']][int(r['timestamp'])] = tuple(float(r[k]) for k in ('open','high','low','close','volume'))
+    return B
+BF, BG = bars(f'{S}/w20c-replay-F/bars.csv'), bars(f'{S}/w20c-replay-G/bars.csv')
+assert all(set(BF[s]) == set(BG[s]) for s in BF) and set(BF) == set(BG), 'key sets differ'
+sample = {r['archive_id']: r for r in csv.DictReader(open(f'{S}/w20c-replay-F/sample.csv', encoding='utf-8'))}
+def outcomes(x): return {o['archiveId']: o for o in json.load(open(f'{S}/w20c-replay-{x}/results.json'))['recomputed'] if o['lane'] == 'vts'}
+OF, OG = outcomes('F'), outcomes('G')
+assert set(OF) == set(OG)
+def window(r, B):
+    sb = int(datetime.datetime.fromisoformat(r['settled_bucket_ts'].replace('+00','+00:00') if r['settled_bucket_ts'].endswith('+00') else r['settled_bucket_ts']).timestamp()*1000)
+    exp = min(int(r['settled_bar_count']), 240)
+    ts = sorted(t for t in B[r['symbol']] if t <= sb)[-exp:]
+    return ts, sb
+cls = collections.defaultdict(list)
+for k in OF:
+    a, b = OF[k]['hash'], OG[k]['hash']
+    cls[(a, b)].append(k)
+print({f'{a}->{b}': len(v) for (a, b), v in cls.items()})
+dec = lambda r: datetime.datetime.fromisoformat(r['captured_at'].replace('+00','+00:00') if r['captured_at'].endswith('+00') else r['captured_at'])
+rows = []
+for group in [('hash-match','hash-mismatch'), ('hash-match','hash-match'), ('hash-mismatch','hash-match')]:
+    summ = collections.Counter()
+    for k in cls[group]:
+        r = sample[k]; ts, sb = window(r, BF)
+        ch = [t for t in ts if BF[r['symbol']][t] != BG[r['symbol']][t]]
+        pos = [len(ts) - 1 - ts.index(t) for t in ch]   # 0 = newest settled bar at the decision
+        sign = collections.Counter()
+        for t in ch:
+            o, n = BF[r['symbol']][t], BG[r['symbol']][t]
+            for i, nm in enumerate(('open','high','low','close','volume')):
+                sign[nm + ('+' if n[i] > o[i] else '-' if n[i] < o[i] else '=')] += 1
+        summ['rows'] += 1; summ['rows_with_change'] += bool(ch); summ['changed_bars'] += len(ch)
+        for s_, c in sign.items(): summ[s_] += c
+        rows.append(dict(group='->'.join(group), archive_id=k, symbol=r['symbol'], decision_utc=r['captured_at'], window_bars=len(ts),
+                         changed_bars=len(ch), newest_changed_pos=min(pos) if pos else '', oldest_changed_pos=max(pos) if pos else '',
+                         changed_bar_utc=';'.join(datetime.datetime.utcfromtimestamp(t/1000).strftime('%m-%d %H:%M') for t in ch[:6])))
+    print('->'.join(group), dict(summ))
+w = csv.DictWriter(open(f'{S}/w20c_regress64.csv', 'w', newline='', encoding='utf-8'), fieldnames=list(rows[0]))
+w.writeheader(); w.writerows(rows)
+lost = [x for x in rows if x['group'] == 'hash-match->hash-mismatch']
+print('lost: changed_bars distribution', collections.Counter(x['changed_bars'] for x in lost))
+print('lost: newest changed position (0 = last settled bar)', collections.Counter(x['newest_changed_pos'] for x in lost))
+print('lost: by symbol', len({x['symbol'] for x in lost}), 'symbols;', collections.Counter(x['decision_utc'][:10] for x in lost))

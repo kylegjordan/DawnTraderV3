@@ -856,6 +856,25 @@ describe('Step 9 r4 — pausing at a slot end and continuing in the next (Langst
     expect(b.ok).toBe(false);
     if (!b.ok) expect(b.message).toMatch(/^REFUSED: this continuation runs on a working tree with uncommitted changes/);
     expect(dirty.client.callsUsed).toBe(0);
+    // A paused run whose FIRST invocation was dirty (written by an older build) refuses a clean continuation at the same sha.
+    fresh(); await pausedRun();
+    const runPath = path.join(dir, 'out', 'run.json');
+    const st = JSON.parse(fs.readFileSync(runPath, 'utf8')); st.invocations[0].gitDirty = true; fs.writeFileSync(runPath, JSON.stringify(st));
+    const clean = io(scripted([]).t);
+    const c = await runExtract({ ...OPTS, continueRun: true }, clean);
+    expect(c.ok).toBe(false);
+    if (!c.ok) expect(c.message).toMatch(/^REFUSED: the paused run started on a working tree with uncommitted changes \(HEAD abc123\)/);
+    expect(clean.client.callsUsed).toBe(0);
+  });
+
+  // MUTATION: delete the fresh-run dirty refusal and the run proceeds to its first dt-sql call.
+  it('a fresh run on a dirty tree refuses before any call (Langston row 107 Step 9 on 90a75ce8d)', async () => {
+    fresh();
+    const dirty = io(scripted([]).t, { gitHead: () => ({ sha: 'abc123', dirty: true }) });
+    const r = await runExtract(OPTS, dirty);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/^REFUSED: this run would start on a working tree with uncommitted changes \(HEAD abc123\)/);
+    expect(dirty.client.callsUsed).toBe(0);
   });
 
   // MUTATION: leave the bar bound out of the stamps and a continuation silently re-states it.

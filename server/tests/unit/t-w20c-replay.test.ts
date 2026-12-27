@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  assembleBars, comparatorControl, compareScan, decisionsAgree, explainMismatch, feedScalars, funnel, gradedOutcomes, parseSampleRow, perturbationMoved, replayRow,
+  assembleBars, comparatorControl, comparatorPairs, compareScan, decisionsAgree, explainMismatch, feedScalars, funnel, gradedOutcomes, parseSampleRow, perturbationMoved, replayRow,
   roundToScale, settingsEra, type ArchivedScan, type MismatchCause, type ReplayDeps, type ReplayedScan, type RowOutcome, type SampleRow,
 } from '../../scripts/w20c/replay';
 import type { ReplayBar } from '../../scripts/w20c/hash-leg';
@@ -145,6 +145,7 @@ describe('settingsEra (P7) and decisionsAgree', () => {
     expect(decisionsAgree({ arm: 'no_fire', reason: 'x' }, { arm: 'no_fire', reason: 'y' })).toBe(false);
     expect(decisionsAgree({ arm: 'no_fire', reason: null }, { arm: 'no_fire', reason: 'unknown' })).toBe(false);
     expect(decisionsAgree({ arm: 'fired', reason: null }, { arm: 'no_fire', reason: 'x' })).toBe(false);
+    expect(decisionsAgree({ arm: 'no_fire', reason: 'x' }, { arm: 'fired', reason: null })).toBe(false); // a live no-fire whose replay fired
     expect(decisionsAgree({ arm: 'fired', reason: null }, { arm: 'fired', reason: null })).toBe(true);
   });
 });
@@ -338,6 +339,33 @@ describe('funnel (P8) and perturbationMoved (OBJ-2 control)', () => {
     const base = [outcome({ archiveId: 'n1', live: { arm: 'no_fire', reason: 'r' }, replay: { arm: 'no_fire', reason: 'q' }, agree: false })];
     const pert = [outcome({ archiveId: 'n1', replay: { arm: 'no_fire', reason: 'r' } })];
     expect(comparatorControl(base, pert)).toMatchObject({ moved: 1, disagree: 0, movedButAgree: 1 });
+  });
+  // Langston (row 107 Step 9 on 90a75ce8d): the base run against itself moves nothing, and its disagree count is the graded
+  // rows that disagree with live (k), not 0; a comparator judging against the base replay would return disagree 0 here.
+  it('comparatorControl with no perturbation: moved 0, disagree = the graded rows that disagree with live', () => {
+    const base = [
+      outcome({ archiveId: 'a' }),
+      outcome({ archiveId: 'k1', live: { arm: 'no_fire', reason: 'r' }, replay: { arm: 'no_fire', reason: 'q' }, agree: false }),
+      outcome({ archiveId: 'k2', live: { arm: 'no_fire', reason: 'r' }, replay: { arm: 'fired', reason: null }, agree: false }),
+    ];
+    expect(comparatorControl(base, base)).toMatchObject({ graded: 3, moved: 0, disagree: 2, movedButAgree: 0 });
+  });
+  it('comparatorPairs shows LIVE, the base replay and the perturbed replay side by side, first moved row per live arm', () => {
+    const base = [
+      outcome({ archiveId: 'f1' }), outcome({ archiveId: 'f2' }),
+      outcome({ archiveId: 'n1', live: { arm: 'no_fire', reason: 'r' }, replay: { arm: 'no_fire', reason: 'q' }, agree: false }),
+      outcome({ archiveId: 'u1', hash: 'hash-mismatch' }),
+    ];
+    const pert = [
+      outcome({ archiveId: 'f1' }),                                                   // unmoved: not listed
+      outcome({ archiveId: 'f2', replay: { arm: 'no_fire', reason: 'z' } }),
+      outcome({ archiveId: 'n1', replay: { arm: 'no_fire', reason: 'r' } }),          // moved onto live: disagree false
+      outcome({ archiveId: 'u1', replay: { arm: 'no_fire', reason: 'z' } }),          // not graded in base: not listed
+    ];
+    expect(comparatorPairs(base, pert)).toEqual({
+      fired: [{ archiveId: 'f2', live: { arm: 'fired', reason: null }, baseReplay: { arm: 'fired', reason: null }, perturbedReplay: { arm: 'no_fire', reason: 'z' }, moved: true, disagree: true }],
+      no_fire: [{ archiveId: 'n1', live: { arm: 'no_fire', reason: 'r' }, baseReplay: { arm: 'no_fire', reason: 'q' }, perturbedReplay: { arm: 'no_fire', reason: 'r' }, moved: true, disagree: false }],
+    });
   });
   // Langston F-2: `graded` is published as the Map's size, so a repeated archive id would shrink it unnoticed.
   // MUTATION: delete the size check and this returns graded 1 instead of throwing.

@@ -798,6 +798,9 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
       // too, and the bars statement's symbols are not known when the stamps are taken. So a continuation runs only on the
       // same clean commit the run started on: any change to the extract code, in any statement, refuses here.
       const firstHead = stored.invocations[0];
+      // Clean must hold for the FIRST invocation too (Langston, row 107 Step 9 on 90a75ce8d): a run started dirty at X and
+      // continued clean at X passes both checks below while running code the paused run never ran.
+      if (firstHead.gitDirty) return refuse(`REFUSED: the paused run started on a working tree with uncommitted changes (HEAD ${firstHead.gitHead}), so the code it ran is not a commit; rerun whole into a new directory.`);
       if (head.dirty) return refuse(`REFUSED: this continuation runs on a working tree with uncommitted changes (HEAD ${head.sha}); a continuation runs only on the clean commit the run started on (${firstHead.gitHead}).`);
       if (head.sha !== firstHead.gitHead) return refuse(`REFUSED: this continuation runs on commit ${head.sha}, but the paused run started on ${firstHead.gitHead} — the extract code may have changed; rerun whole into a new directory.`);
       for (const c of stored.completed) {
@@ -847,6 +850,9 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
 
     let partitionText: string;
     if (!continueRun) {
+      // The manifest stamps gitHead as the run's provenance; on a dirty tree that stamp names code that did not run, so a
+      // fresh run refuses one before any call (Langston, row 107 Step 9 on 90a75ce8d; runs are cut from a clean worktree).
+      if (head.dirty) return refuse(`REFUSED: this run would start on a working tree with uncommitted changes (HEAD ${head.sha}); the manifest's gitHead would name code that did not run. Run from a clean checkout.`);
       // (1) horizon, then the decision on it before anything else is read; (2) partition coverage over the window plus warm-up.
       const hCall = await call('horizon-before', 'horizon-before', LIFECYCLE_SQL);
       const hText = hCall.text;
