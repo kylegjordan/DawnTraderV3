@@ -171,9 +171,10 @@ This holds only for rows minted after install (coverage below).
 opened / held / escalated, and **escalation-refused with a sink whose resolve does not land** (the add returns the same
 row: state keeps the info row and `info`). Run at the topic head, laptop: `Poller logic tests: 514 passed, 0 failed`.
 
-PREVIOUSLY STATED: 514 passed at `53df421e1`. NOW: 517 at `53df421e1` (Langston's run at the ref; my 514 did not
-reproduce there, cause not established), and 519 after the Step 4 round-1 fixes (A.7). REASON: his measurement at the
-ref replaces mine.
+PREVIOUSLY STATED: 514 passed at `53df421e1`, cause of the gap to Langston's 517 not established. NOW: on Linux (CI,
+Langston) 517 at `53df421e1`, 522 at `b12d1cfdb`, 524 after round 2; on the Windows laptop always 3 fewer. REASON: the
+three BLOCKER-2 assertions (`poller.test.mjs`, the `process.platform !== 'win32'` block) run on Linux only. The mutant
+deltas are the review artifact; the absolute total depends on the platform.
 
 ## A.5 P4 condition 1 — the collision check, RE-RUN for Step 4 (the store is mutable)
 
@@ -187,12 +188,13 @@ Staging, `/var/log/dawntrader/system-alerts.jsonl`, read 2026-12-27 18:35:59Z, r
 - Positive control: 26 checker rows carry a column key, all resolved (the weekly legs).
 
 PREVIOUSLY STATED (pre-audit r7, Dec 26 12:30Z): 21 active + 3 acknowledged open checker rows. NOW: 23 + 3. REASON:
-the store is live; two more conditions opened since. All 26 are uncovered (next section).
+the store is live; two more conditions opened since. Every open checker row is uncovered (next section).
 
 ## A.6 Coverage, stated (the System Impact Map entry carries the same)
 
 - **Covered:** every checker condition whose first add after install mints a new row.
-- **Uncovered:** the conditions open at install (26 today). **P4b falls back: declared uncovered** (PM: no app deploy
+- **Uncovered:** the conditions open at install — read the count live at install (26 here at 18:35:59Z; 27 at
+  22:51Z, Langston). **P4b falls back: declared uncovered** (PM: no app deploy
   before Jan 6 21:17Z, and P4b's backfill function would reach staging only with one). For an uncovered row a
   state-file loss mints a fresh row beside it, which is visible. `7051cf96` stays acknowledged and excluded (your r8
   disposition).
@@ -217,6 +219,19 @@ the store is live; two more conditions opened since. All 26 are uncovered (next 
   refusal; a good fetch clears it. **Mutant: drop the increment = 1 FAIL, exit 1.**
 - **Judgement calls 1 and 2, your SIM sentences.** The `scheduled`-row adoption caveat and the 1,900-character cut
   (0 bodies cross it; `decideMalformedAlerts` the one unbounded body) are in the System Impact Map entry.
+
+### A.7b Step 4 round 2 (Langston `1586882217374777427`: C-1, C-2, C-3 CLEAR; C-4 CHANGES-NEEDED)
+
+- **C-4, the clear is now fenced.** The good-fetch bookkeeping moves out of `tick()` into `export function
+  applyFetchOk(state, sink)` (streak, severity and refusal count reset; an open fetch-fail row resolved); `tick()` calls
+  it at the same point. Test: a refusal, then `applyFetchOk`, asserts the count is 0, the streak and severity reset and
+  the row resolved. **Mutant: drop `state.fetchFailEscalationRefused = 0` = 1 FAIL, exit 1.** Not fenced: deleting the
+  `applyFetchOk` call from `tick()` (tick is not driven by the suite; the same was true of the streak reset before).
+- **The comment and the SIM now say who reads the count:** a person opening `state.json`; the heartbeat reads
+  `lastTick` alone.
+- **A.6 no longer freezes a count** (read it at install).
+- **Held, per your ruling:** Part C's `CHECKER_LOCK_WAIT_S = '300'` premise ("worst 22.0 s") is corrected when P5
+  unholds.
 
 ---
 

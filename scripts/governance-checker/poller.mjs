@@ -1103,11 +1103,18 @@ export function applyFetchFailAlert(state, want, payload, sink, nowMs) {
   if (id && id !== oldId) { state.openAlerts[FETCH_KEY] = id; state.fetchFailSev = 'warning'; return 'escalated'; }
   state.openAlerts[FETCH_KEY] = oldId; state.fetchFailSev = 'info';
   // Step 4 judgement call 3: counted on the state as well as logged, so a refusal that persists is a readable fact in
-  // state.json (which the heartbeat already reads), not only a journal line. Cleared when a fetch succeeds.
+  // state.json, not only a journal line. Its only reader is a person opening state.json: the heartbeat reads lastTick
+  // alone. Cleared by applyFetchOk, so it counts refusals since the last good fetch, not a lifetime total.
   state.fetchFailEscalationRefused = (state.fetchFailEscalationRefused ?? 0) + 1;
   console.warn(`[gov-checker] fetch-fail escalation NOT applied: the resolve of ${oldId} did not land ` +
     `(${id ? 'the add returned the same row' : 'the add returned no id'}); retrying on the next failed tick`);
   return 'escalation-refused';
+}
+// The good-fetch bookkeeping, lifted out of tick() (Step 4 C-4) so a test drives it: the streak, the severity and the
+// refusal count reset, and an open fetch-fail row is resolved. Exported for that test only.
+export function applyFetchOk(state, sink) {
+  state.fetchFailStreak = 0; state.fetchFailSev = undefined; state.fetchFailEscalationRefused = 0;
+  if (state.openAlerts[FETCH_KEY]) { sink.resolve(state.openAlerts[FETCH_KEY]); delete state.openAlerts[FETCH_KEY]; }
 }
 export function tick(nowMs = Date.now()) {
   const state = loadState();
@@ -1138,13 +1145,12 @@ export function tick(nowMs = Date.now()) {
     state.lastTick = nowMs; saveState(state);
     return { opened: 0, resolved: 0, untaggedCode: 0, fetchOk: false };
   }
-  state.fetchFailStreak = 0; state.fetchFailSev = undefined; state.fetchFailEscalationRefused = 0;
   // Layer-B evidence seam (#447): the exact ref sha this tick grades at, so every resolve the checker
   // issues carries a re-derivable reference (`git show <sha>:<doc>`) that Layer-A can shape-validate.
   // P58 (5) / N8: it is now set by gitFetchAndLog → resolveGradedRef — the RESOLVER'S sha, the one every
   // checker read in this process uses — in place of the separate `rev-parse BRANCH` that stood here. A
   // rev-parse failure there throws out of the tick (fail-closed) rather than grading with no sha.
-  if (state.openAlerts[FETCH_KEY]) { alertSink.resolve(state.openAlerts[FETCH_KEY]); delete state.openAlerts[FETCH_KEY]; }
+  applyFetchOk(state, alertSink);
   // OBJ-4 (B-GOV-ORPHAN-CLASS): per-tick store-reconcile. state.openAlerts is only a dedup cache; the
   // alert STORE is the SSOT. Snapshot the live (active+scheduled) id set ONCE here — BEFORE the drift/
   // exceptions/decideAlerts adds so the prune can't race this tick's own writes (Langston Step-2) — and

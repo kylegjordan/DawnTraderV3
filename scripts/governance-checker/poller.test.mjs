@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdi
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { canonicalizeExceptions, computeBatchStates, decideAlerts, applyCutoff, anchorClosedBatches, decideOrphanSweep, decideStaleOpenAlertDrops, makeVerifyLedgerRow, parseExceptions, parseExceptionsLegacy, decideMalformedAlerts, DRIFT_LOADED_FILES, driftAlertAction, checkerCodeDrift, driftAlertBody, writeStateAtomic, resolveGradedRef, checkerResolveEvidence, decidePlanLineAlerts, decidePlanReadAlerts, decidePlanLineTick, runPlanLineRule, makeVerifyPlanLine, planMalformedSignature, PLANLINE_UNREADABLE_KEY, PLANLINE_LISTING_EMPTY_KEY, PLANLINE_MALFORMED_KEY, maybeRunWeekly, buildAddCommand, weekGateMs, weeklySeverity, sinkIntent, RESOLVE_ONLY_NOTE, applyFetchFailAlert, FETCH_KEY, makeAlertSink } from './poller.mjs';
+import { canonicalizeExceptions, computeBatchStates, decideAlerts, applyCutoff, anchorClosedBatches, decideOrphanSweep, decideStaleOpenAlertDrops, makeVerifyLedgerRow, parseExceptions, parseExceptionsLegacy, decideMalformedAlerts, DRIFT_LOADED_FILES, driftAlertAction, checkerCodeDrift, driftAlertBody, writeStateAtomic, resolveGradedRef, checkerResolveEvidence, decidePlanLineAlerts, decidePlanReadAlerts, decidePlanLineTick, runPlanLineRule, makeVerifyPlanLine, planMalformedSignature, PLANLINE_UNREADABLE_KEY, PLANLINE_LISTING_EMPTY_KEY, PLANLINE_MALFORMED_KEY, maybeRunWeekly, buildAddCommand, weekGateMs, weeklySeverity, sinkIntent, RESOLVE_ONLY_NOTE, applyFetchFailAlert, FETCH_KEY, makeAlertSink, applyFetchOk } from './poller.mjs';
 import { decideHeartbeat, CENSUS_SILENT_KEY } from './heartbeat-check.mjs';
 import { CENSUS_FAILED_KEY, MISTAKEPASS_FAILED_KEY } from './census.mjs';
 import { BATCH_ID_PATTERNS, parseAliasFile, resolveBatchId, batchNames, batchIdToFileRegex, extractBatchId, extractLeadingBatchId, parentBatchId, resolveEvidenceOrSentinel, LEDGER_ROWS, DOCS, VALID_CLASSES, UMBRELLA_NOT_IMPLEMENTED, EXCEPTIONS_MALFORMED_PREFIX, EXCEPTIONS_MALFORMED_TYPE_CAP, EXCEPTION_CONFIRMERS, isoWeek, resolveGovRefEnv, DEFAULT_GOV_REF, GOV_REF, PLAN_LINE } from './config.mjs';
@@ -1678,6 +1678,18 @@ if (process.platform !== 'win32') {
   ok('P4(2) an add that returns no id records nothing', applyFetchFailAlert(st2, 'info', payload, s2, NOW) === 'none' && !st2.openAlerts[FETCH_KEY]);
   ok('P4(2) a refused escalation is counted on the state', st.fetchFailEscalationRefused === 1,
     st.fetchFailEscalationRefused);
+  // Step 4 C-4: a refusal, then a good fetch, clears the count (refusals since the last good fetch, not a lifetime).
+  const s3 = store({ on: true }); const st3 = { openAlerts: {} };
+  applyFetchFailAlert(st3, 'info', payload, s3, NOW);
+  applyFetchFailAlert(st3, 'warning', payload, s3, NOW);
+  const openId = st3.openAlerts[FETCH_KEY];
+  s3.resolve = (id) => { const r = s3.rows.find((x) => x.id === id); if (r) r.state = 'resolved'; };
+  applyFetchOk(st3, s3);
+  ok('C-4 a good fetch after a refusal clears the refusal count', st3.fetchFailEscalationRefused === 0,
+    st3.fetchFailEscalationRefused);
+  ok('C-4 … resets the streak and severity, and resolves the open fetch-fail row', st3.fetchFailStreak === 0
+    && st3.fetchFailSev === undefined && !st3.openAlerts[FETCH_KEY]
+    && s3.rows.find((r) => r.id === openId).state === 'resolved');
 
   // Step 4 C-1: drive the REAL sink with an injected runner and read the command it sends, so the wiring of
   // sinkIntent into add() is fenced, not only the pure helpers.
