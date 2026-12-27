@@ -1661,3 +1661,4 @@
 | 2026-12-27T10:28Z | plan | Token Watch P10 ahead of 1j2, Linux tests right after the 107 pilot; OLD offline order 1b, 1c, 1d, 1e | KD-274; OLD 1586690186383855640 | - |
 | 2026-12-27T10:28Z | decision | KD-274: adjusted Token Watch install terms | DECISIONS.md KD-274 | - |
 | 2026-12-27T10:51Z | decision | KD-275: outside-data scale needs a sourced baseline and monitoring; design not approved | KD-275 | - |
+| 2026-12-27T10:58Z | note | Opened vs closed since 09-28: batches 162/86, issues 193/96; no staging release Dec 7 to Dec 27; at least 28 batches wait for staging | reviews/2026-12-27_OPENED_VS_CLOSED.md | - |
