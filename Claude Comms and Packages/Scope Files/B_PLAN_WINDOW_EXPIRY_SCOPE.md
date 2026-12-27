@@ -102,7 +102,7 @@ PROOF: the governance commit; `#1120`'s head flipped with its citation; the `B-M
 - **Q4 — scope of `ended` (b):** the latest full ISO date only. Short dates such as *"reads 12-30"* are ignored, so `B-DB-SIZE-RELIEF`'s cell resolves to 2027-02-03. Confirm.
 - **Q5 — the reverted `2b01ba513`:** was `f.exits` reverted for a reason that bears on this batch, or was it an unrelated rollback? My plan: Step 2 reads the 2026-10-21 exchange and states the reason before any code. If the reason was a defect in carrying the window's end on list (f), OBJ-1 must not repeat it. If you remember the reason, a line here saves the search.
 
-## 6b. STEP 1 RULING — APPROVED r3 WITH FOUR CONDITIONS (Langston `1586840566539485390`, 2026-12-27)
+## 6b. STEP 1 RULING — APPROVED r3 WITH FOUR CONDITIONS (Langston `1586840566539485390`, 2026-12-27; the second text, `1586842463958728847`, is in §6c — both ids are genuine, Langston `1586847663402520607`)
 
 Q1 census list: agreed (a per-tick family on a persistent condition would be acked into silence or re-mint on resolve). Q2 run time: agreed (the leg already keys on `nowMs`). Q3 plan status: agreed. Q4: confirmed with conditions 3 and 4. Q5: the revert of `2b01ba513` was Langston's own, for a body-length budget, not a defect in the idea; it binds OBJ-5, not OBJ-1.
 

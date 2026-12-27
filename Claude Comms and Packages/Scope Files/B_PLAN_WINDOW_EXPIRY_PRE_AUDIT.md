@@ -30,11 +30,11 @@
 
 `SPRINT_TO_LIVE_PLAN.md:622-631`, five lines. A preview run at a pinned run time of 2026-12-28T09:45Z, using the census's own `parsePlan` and `cellClosed`:
 
-| line | close cell, in short | verdict ("ended" here = stated end passed, P-3) | date taken | other legs |
+| line | close cell, in short | verdict (P-3 names) | date taken | other legs |
 |---|---|---|---|---|
-| B-FEED-MISMATCH-FIX | 300 taker closes or 2026-10-10 (paused …, Kyle 2026-09-30) | ended | 2026-10-10 | a count leg (unread), and a pause |
-| B-XSTOCK-FEE-CONTRACT | 2026-10-02T20:09:47Z, not extended (Langston 2026-09-29) | ended | 2026-10-02T20:09:47Z | — |
-| B-INSTRUMENTS-OVER-RULES | ✅ CLOSED 2026-10-01 … | ended (closed marker) | — | — |
+| B-FEED-MISMATCH-FIX | 300 taker closes or 2026-10-10 (paused …, Kyle 2026-09-30) | pastEnd | 2026-10-10 | a count leg (unread), and a pause |
+| B-XSTOCK-FEE-CONTRACT | 2026-10-02T20:09:47Z, not extended (Langston 2026-09-29) | pastEnd | 2026-10-02T20:09:47Z | — |
+| B-INSTRUMENTS-OVER-RULES | ✅ CLOSED 2026-10-01 … | pastEnd (closed marker) | — | — |
 | B-COST-ENV-CAPTURE | 2027-01-04 (…), after the 2026-12-05 weekend read (…) | running | 2027-01-04 | — |
 | B-DB-SIZE-RELIEF | 2027-02-03 — reads 12-30 (…) … (line added 2026-12-04 — … since 2026-11-29 …) | running | 2027-02-03 | — |
 
@@ -61,7 +61,7 @@ B-FEED-MISMATCH-FIX's close is "300 taker closes **or** 2026-10-10", with a paus
 
 ## A-5. OBJ-2: a closed batch status with an open window
 
-`BATCH_CATALOG.md:416` records the CLOSED-PENDING-VERIFY state (scope OBJ-2): a batch closed in §4 or §0a whose window is still open. The window decides "ended", never the batch status. `cellClosed` is applied to the **§5 close cell only**, so a closed §4 row does not make its §5 line ended. Confirmed by reading `planLines` (`census.mjs:526-531`), which takes §5's `closed` from `r.closes` alone.
+`BATCH_CATALOG.md:416` records the CLOSED-PENDING-VERIFY state (scope OBJ-2): a batch closed in §4 or §0a whose window is still open. The §5 close cell decides `pastEnd`, never the batch status. `cellClosed` is applied to the **§5 close cell only**, so a closed §4 row does not put its §5 line in `pastEnd`. Confirmed by reading `planLines` (`census.mjs:526-531`), which takes §5's `closed` from `r.closes` alone.
 
 ## A-6. OBJ-4: batches in observation with no §5 line
 
@@ -70,7 +70,7 @@ B-FEED-MISMATCH-FIX's close is "300 taker closes **or** 2026-10-10", with a paus
 - **The fourth comparison arm (Langston's second ruling text, condition 3).** `mapStatus` takes the longest declared prefix of the stripped cell, so this list sees cells that LEAD with observation, not every batch IN observation. Measured at `5cffefa0a` with the census's own `parsePlan` and `mapStatus`, pattern `/observ/i` on the status cell, row-backed §0a rows excluded:
   - §4: 2 cells contain it; 1 does not map to `observation`. That is row 2, B-XSTOCK-BID-TRIGGER-RELAND, mapped `in_progress` (its cell opens `⏳ OPEN`).
   - §0a: 8 contain it; 2 do not map. B-BALANCE-SESSION-PAIRING maps `done` (`✅ CLOSED`; correctly out). B-LANGSTON-TWO-WORKERS maps `in_progress` (its cell opens `IN FLIGHT` and reads "Step 9 observation").
-  - **So 2 open batches mention observation without declaring it.** Langston re-derived the same two with the reviewed `checker.mjs`. The list does not chase them: free-text matching on "observ" would also catch closed rows and passing mentions. Instead it is named for what it holds (P-3), and the two are a stated residual (Part D). Each owner can make the status lead with `OBSERVATION` when the window is real.
+  - **So 2 open batches mention observation without declaring it.** Langston re-derived the same two with the reviewed `checker.mjs`. The list does not chase them: free-text matching on "observ" would also catch closed rows and passing mentions. **If a "contains observation" arm is ever written, it must exclude the terminal states (`done`, `moved`); unfiltered it returns 3 at the ref, one of them a closed batch (Langston, `1586847663402520607`).** Instead it is named for what it holds (P-3), and the two are a stated residual (Part D). Each owner can make the status lead with `OBSERVATION` when the window is real.
 - The preview's id pattern was a rough regex. The real list uses `canonIdsIn` (alias-aware, `census.mjs:84`) on both sides, so an aliased name on one side still matches.
 
 ## A-7. Who reads what this batch writes (§9.5(a) census over the new state)
@@ -94,7 +94,8 @@ The new state is a list `w` in four places: the alert body, `metadata.counts`, `
 
 ## A-10. Observation window for this batch's own verification (skill item 5)
 
-OBJ-6 reads the first live census after the change lands. That runs in the governance checker on staging (`/opt/governance-checker/DawnTraderV3`), which pulls the review branch itself; `dt-deploy` restarts the app, not the checker. **An app deploy cannot disturb this window**, so no `DEPLOY_WINDOWS.jsonl` row is filed. (The no-app-deploy hold to 2027-01-06T21:17Z is unaffected: this batch ships no app code.)
+OBJ-6 reads the first live census after the change lands. That runs in the governance checker on staging (`/opt/governance-checker/DawnTraderV3`), which pulls the review branch itself; `dt-deploy` restarts the app, not the checker. **An app deploy cannot disturb this window**, so no `DEPLOY_WINDOWS.jsonl` row is filed (accepted by Langston, `1586847663402520607`). (The no-app-deploy hold to 2027-01-06T21:17Z is unaffected: this batch ships no app code.)
+**Residual, which the register cannot guard:** a later push to the review branch reaches the checker's clone itself, so the census OBJ-6 reads may run on a ref newer than the one this batch ships. P-7 therefore compares the live census with a dry run at the live census's OWN ref (`metadata.ref` and the box file's `ref`), not at this batch's sha.
 
 ---
 
@@ -108,7 +109,7 @@ Every item names the finding it comes from.
   - collect the full ISO dates in what remains, with an optional `THH:MM[:SS]Z` tail;
   - return the latest one, or none.
   - A date with no time ends at **23:59:59Z that day**, so a window that closes "2027-01-04" is still running on the morning of the 4th.
-  - Fixtures: each of the five real cells; a cell whose parenthetical attribution date is LATER than its close (it must still list as past its ended); a cell with a datetime close; a cell with no date.
+  - Fixtures: each of the five real cells; a cell whose parenthetical attribution date is LATER than its close (it must still list as `pastEnd`); a cell with a datetime close; a cell with no date.
 - **P-3 — list `w` (OBJ-1 to OBJ-4; A-2, A-5, A-6).** `listW(plan, nowMs)` returns three lists:
   - **`pastEnd` — §5 lines whose stated end has passed:** the close cell reads closed (`cellClosed`), or its `closeDate` is before `nowMs`. The §5 cell decides; the §4/§0a status is never read for this (OBJ-2, A-5). Named for what it measures (Langston's second text, condition 4): the census reads a date, not the window.
   - **`undated` — §5 lines with no date:** not closed, no date in the close expression.
@@ -189,7 +190,7 @@ Every item names the finding it comes from.
 - A batch in observation whose status word maps to `unrecognised` (30 §0a rows at the ref) is invisible to the `missing` list.
 - A close cell with an attribution date written OUTSIDE parentheses and later than the close (for example "2026-10-02, Kyle 2026-12-20") still reads as running. P-2's fixture covers the parenthetical form, which is the only form at the ref.
 - The count leg of a disjunctive close is never read. The entry says so (P-4).
-- A batch in observation whose status cell mentions observation but does not lead with it is not in `declaredNoLine`. 2 open ones at the ref: §4 row 2 B-XSTOCK-BID-TRIGGER-RELAND, and B-LANGSTON-TWO-WORKERS (A-6).
+- **The class `declaredNoLine` cannot see: cells that map to a RECOGNISED non-observation state (`in_progress`, `queued`, …) but whose text says the batch is in observation.** The 30-`unrecognised` residual above is a different gap and cannot reach these. A batch in observation whose status cell mentions observation but does not lead with it is not in `declaredNoLine`. 2 open ones at the ref: §4 row 2 B-XSTOCK-BID-TRIGGER-RELAND, and B-LANGSTON-TWO-WORKERS (A-6).
 - In a week whose body is near the cap, the `(w)` line can drop from the body. Its count is never lost (P-5).
 
 # PART E — THE DESIGN QUESTION FOR LANGSTON
@@ -200,7 +201,7 @@ Condition 1's fallback (counts only in the body) does not fit at maximum sizes, 
 - **(B) Shorten existing fixed text** (the "Full lists: metadata.lists of this row …" line is about 150 characters) to make permanent room. That rewrites text other lists' tests match, for a gain that only matters at maximum sizes.
 - **(C) Raise `CENSUS_BODY_MAX`.** That needs the Discord render at the second re-surface re-measured against 1,900, and it moves a cap three batches have built around.
 
-**Counts:** a single `w` total (291/300), rather than a three-element array (303/300, past the slice). **Ask: rule on (A) or (A′), and the single total, or name another.**
+**Counts:** a single `w` total (291/300), rather than a three-element array (303/300, past the slice). **RULED (Langston `1586847663402520607`): (A) approved — `(w)` drops FIRST, before the handover clause and (b′) — and the single `counts.w` total approved.** His real-body series: W47 909, W48 947, W49 935, W50 893, W51 984, W52 961. "A new list does not outrank incumbent signals."
 
 # PART F — PLAIN-LANGUAGE SUMMARY
 
