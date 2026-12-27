@@ -61,3 +61,7 @@ comms-infra/laptop/ssh-keyholder/*.ps1 text eol=crlf
 comms-infra/laptop/transcript-archive/*.py text eol=lf
 comms-infra/laptop/cc-wake-filter.py text eol=lf
 scripts/obs-windows.py text eol=lf
+# B-CONVERSATION-INDEX Step 4 F-3 (Langston, 2026-12-27): the Step-6 gate runner refuses any graded file that differs
+# from its blob, and under core.autocrlf=true this folder checked out CRLF (8 files, the 05:18:14Z receipt FAIL).
+comms-infra/laptop/conversation-index/*.py text eol=lf
+comms-infra/laptop/run_step6_gates.py text eol=lf

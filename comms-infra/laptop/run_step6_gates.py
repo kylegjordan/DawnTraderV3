@@ -14,7 +14,9 @@ WHAT IT RUNS - derived, never a hand list, except STEP6_EXTRA, the suites the na
   (the planted-secret gate; its mutants edit ci_gate, ci_build, ci_index, ci_redact and dt_transcript) join STEP6_EXTRA.
 WHAT IT LISTS, verdict-neutral: `UNGATED <file>` for a graded production file with no test_ or mutate_ gate named for
   it or declared in COVERS, and `UNRUN <suite>` for a test_*.py / mutate_*.py in either folder that this run left out.
-  Both are by NAME: an UNGATED module may still be imported by a gate, and an UNRUN suite may test nothing graded.
+  Both are by NAME: an UNGATED module may still be imported by a gate; an UNRUN suite may test nothing graded, or
+  may still be RUN by a gate (Langston 4b F-4: mutate_ci_gate runs test_ci_publish unmutated as a control, and
+  judges its P1-P4 mutants by it, so that suite's result on current bytes decides a gate's exit code).
 WHAT IT RECORDS (C-21): the commit sha as CONTEXT ONLY, and for every graded file the sha256 of the bytes the run loaded
   - closure modules from `module.__file__` in a fresh import, everything else from the opened path - hashed BEFORE the
   gates and again AFTER them. The receipt binds on that per-file set: a reviewer re-derives each line with
