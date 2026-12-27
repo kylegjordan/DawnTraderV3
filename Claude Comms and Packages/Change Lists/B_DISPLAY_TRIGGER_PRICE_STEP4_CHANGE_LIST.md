@@ -20,7 +20,7 @@ The paper Open Trades screen showed the live midpoint, so a position could read 
 | P10 | `23d94412f` | System Manual §18.0.1 display row + totals note, §18.0.2 age identity; System Impact Map registry + §4.3 + §2.1.2/§2.1.3; matrix row 5 divergence note; `#573` two-panel note |
 | — | `891e3301d`, `6fa21378e` | `#1279` filed (§5 below), this change list, its §3 correction |
 
-P3 (storage of the record, OBJ-1) is NOT built: it waits on R-4/R-5 per the pre-audit's pre-registered decision rule.
+P3 (storage of the record, OBJ-1): settled as **M, engine memory** by the pre-registered rule on R-4/R-5 (§14, §15). No storage code beyond P1's map; the decision is written at the map's declaration.
 
 ## 2. Every absence case — the render arm and the exact text
 
@@ -124,7 +124,7 @@ R-1..R-6 as registered in the pre-audit `:213` (R-4/R-5 settle OBJ-1's storage c
 
 ## 11. Residuals, stated
 
-- P3 is not built; the record is in-memory and lost at restart by design (rows read `not checked yet since restart` until their first cycle).
+- P3 chose M (§15): the record is in engine memory and lost at restart by design (rows read `not checked yet since restart` until their first cycle). A cross-process display (row 179) must solve that itself.
 - The metrics strip above the tab still values a priceless position at entry under "marked live" (F-13): its route also feeds off-limits pages; the strip's own fix is a proposal to PM.
 - The stored position mark (`current_price` on `active_open_positions`) stays the midpoint: named beside matrix row 5, not closed (`#1152`).
 
@@ -164,3 +164,8 @@ The offer is a behaviour change on an unreachable path (`_rpPriced.ok ⟺ _rpObs
 - **R-6 pending rows:** **0 in the week.** 83 `[AJ10.3][OPEN_POSITION_OK]` lines Dec 20-27, none with the pending-maker receipt; `closed_trades.metadata ? 'paperMakerPlacement'` = 0 ever; `active_open_positions` has no `pending` row now. (Maker entries still happen — `closed_trades.chosen_entry_mode='maker'` 1,346, latest 09:15Z today — they do not rest as pending rows.) Case 6 is code-reachable and unexercised in the window.
 - **R-7 side and state:** paper / buy / open: crypto 4, xStock 16. No `sell` row, no `pending` row.
 **§5 rule applied, as pre-registered:** `I` = 1500 ms. Even `P` = 1 gives `A = 1000/1500 = 0.67`/s, above the 0.2 bar that applies with no reader (R-4 found none); at the week's per-class peaks (`P` ≤ 24) `A` ≤ 16/s. **⇒ M, engine memory. No new columns, no migration for OBJ-1.** `H` (free pool connections) was not read; it can only push toward M, which is already the outcome. P3 is built as M next, offline.
+
+## 15. P3 — STORAGE SETTLED AS M (2026-12-27, laptop only; for Step 4 delta review)
+- **Rule (pre-audit §5, written before the reads):** choose S if R-4 finds a reader and `A ≤ 1.0`/s, or no reader and `A ≤ 0.2`/s; otherwise M. **Inputs (§14):** R-4 no database reader (positive control: the same catalog reads see 2 views, 135 functions, 168 triggers); `I` = 1500 ms, so `A = P × 1000 / 1500` ≥ 0.67/s for any `P` ≥ 1, above 0.2. **⇒ M.** `H` (free pool connections) was not read; the burst term can only push toward M.
+- **What changed:** one comment at the record's declaration (`active-execution-engine.ts`, above `_exitTriggerRecords`) stating the decision, its inputs, the restart behaviour and that adding columns needs the rule re-run. No behaviour change, no migration. §1's P3 line and §11's residual corrected.
+- **Owed at Step 10 (pre-audit §2, SIM silence flagged at :46):** a System Impact Map entry for the engine's in-process per-position record that a route reads — shared state, restart behaviour, reader (`/active-engine/active-trades`), precedent `getEngineSessionStart`.
