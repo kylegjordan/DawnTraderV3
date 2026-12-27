@@ -286,6 +286,28 @@ on its next tick), and the **units are hand-run in a PM slot** (README "Clone up
 hash each, `daemon-reload`, the `ExecStart` proof, enable the timer; rollback restores the saved drop-in).
 P4b does not run (declared uncovered).
 
+**The clone cleaned itself once on 12-27, and what that does and does not show** (Langston 1586829120933863517,
+re-derived as `deploy`; every figure below is his or reproduced by both of us):
+- The 18:48:53Z tick fetched the 51st pack and git started its background cleanup. Its last action was the
+  `objects/info` write at 18:49:24.001Z (after the pack writes, the old-pack unlinks, `info/refs` and
+  `commit-graph`); the tick ended 18:49:26Z. **Margin 2.0 s** (I first said 3.5 s, timing it from the last pack
+  file, which is not the last step).
+- The margin came from a slow tick (29 s), not a fast cleanup (~27 s). The next tick took 11 s (19:18:56 to
+  19:19:07Z). On a tick that short the cleanup dies with the tick, every time; nothing controls tick length.
+- The 15 leftover temp files (12-23 16:39:26Z to 23:09:42Z, about one per 30-min tick, 57 MB growing to
+  553 MB) are about 14 attempts that did not finish, against this one that did: roughly 1 finish in 15.
+- The trigger is spent: no `gc.*` setting exists anywhere, so the defaults hold (50 packs, 6,700 loose
+  objects) and today there are 2 packs and about 45 loose. Waiting will not show the race again for an
+  unmeasured time. The install's deliberate-kill proof (Part B) stages it instead of waiting for it.
+
+**Two install rules from the same read:**
+- `GC_BASIS_BYTES` is compared with the **main pack file** (`conditions`, B.2: main pack > 1.5 x basis). Three
+  different numbers fit a loose label today: main pack 563,178,777 B, both packs 567,087,574 B, and
+  `count-objects -v` size-pack 559,237 KiB = 572,658,688 B. The install sets it to the main pack's byte size
+  read at install time (563,178,777 B as of 12-27, replacing the 553,989,325 B in B.1) and records which file.
+- `git count-objects -v` now prints 15 `warning: garbage found:` lines on every call (the temp files). No
+  install step reads success from a pipeline whose stderr is hidden or filtered.
+
 **DEPLOY_WINDOWS row** — committed on the topic immediately before the merge, so it reaches the review branch in the
 same push as the checker code, with `opened_at` the time of that commit (drafted, not yet committed):
 ```json
