@@ -1,10 +1,11 @@
-# B-INVENTORY-SCRIPT-ROOT-REDIRECT — SCOPE (r0.1)
+# B-INVENTORY-SCRIPT-ROOT-REDIRECT — SCOPE (r1)
 
 change-class: non_architecture
 
 - **Sprint row:** `SPRINT_TO_LIVE_PLAN.md` §4 row 1c (Wave 0), owner CC-A (OLD Claude). Order: `MASTER_PLAN.md` item 2a (1b, then 1c, 1d, 1e; offline while the deploy hold lasts).
 - **Issue:** `#1119` (Langston, `B-PLAN-CURRENCY-CHECK` Step-2 part 3, 2026-09-30). Row 1a `B-PRUNE-REASON-AUDIT` (`#1114`) added a header-note item and a System Impact Map item to this row on 2026-12-06.
 - **r0.1 (2026-12-27):** PM's Step-1 check (Discord 1586790218399490162) folded: all four introducing commits quoted, the search scope stated per file, an already-exists line, the completion reports named (§2); PM's Q3 answer folded (Discord 1586790038170239060, §4).
+- **r1 (2026-12-27): LANGSTON RULED** on r0 (Discord 1586791100012826627, read at `ccd912b61`; it crossed with r0.1): **Q1 DELETE** (vacating his 2026-09-30 Q34), **Q2 KEEP** `batch_ids.py` + its test + its CI step, **Q4 ARCHIVE** all six data files including `clusters.py` and `sort_sheet.json`, **Q5 YES with a condition**, plus a **CHANGES-NEEDED before Step 2 closes** (the CI test reads five of the deleted scripts). All folded below; Branch B is struck. End state: `scripts/inventory/` holds `batch_ids.py` and `batch_ids.test.mjs` only.
 - **No app code, no deploy, no restart.** Crew tooling and governance files only. All refs below are `origin/migration/aws-supabase` at `c825d6164a6fd94f7531d893bacb0f9d04499804` unless stated.
 
 ---
@@ -17,11 +18,11 @@ change-class: non_architecture
 
 **THE FACT THAT POSTDATES THAT RULING (measured here, at the ref):** on **2026-10-10** both documents the two writers produce were marked **FROZEN SNAPSHOTS** (`3d35285e2`, CC-C, citing Langston's fix-follows-pointer; banner line 3 of each file): *"FROZEN SNAPSHOT of the 2026-09-23 pre-live inventory — NOT A PLAN, DO NOT WORK FROM IT."* And the draft has been **edited by hand four times since the scripts last ran** (last script run `011ff77fa`, 2026-09-23; hand edits `908495dfb`, `3d35285e2`, `598645d17`, `3a0608252`). So a correct run of `draft.py` or `render.py`, with the repo root set right, would **overwrite a frozen document and drop those edits**. That is the exact hazard Langston ruled on for the four generators deleted by row 1 (*"DELETE, don't de-fang … a deleted script cannot be re-armed by restoring a line"*, Q4; `DELETED_COMPONENTS_LOG.md:1163`). A fail-closed root removes the *wrong-clone* write; it does not remove the *right-clone overwrite of a frozen file*.
 
-**Second fact:** the intermediate files the chain reads (`items_v2.json`, `inventory_raw.json`, `inventory_clustered.json`, `plan_tables.json`, `issues_deep.json`, and the scratch `items_v3.json` / `decisions.json` / `manual_extra.json`) are NOT in the scratchpad folder the scripts name (`C:\Users\kyleg\AppData\Local\Temp\claude\C--DawnTraderV3-new\0fe1c46a-…\scratchpad`): listed 2026-12-27, it holds 18 entries, none of them. The scripts look for their inputs only there, so the chain cannot be re-run as written.
+**~~Second fact~~ — STRUCK FROM THE BASIS (Langston r1):** r0 argued the chain cannot be re-run because its scratch inputs are missing. Not load-bearing and not ruled on: `status_pass.py:17-22` and `dup_sweep.py:10-13` read the repo through `git -C REPO show origin/migration/aws-supabase` (a clone as git transport, not a worktree) and run anywhere, and an absent temp folder on one machine self-heals the moment an earlier stage runs. **The basis is the freeze plus the unconditional truncating writes** (`draft.py:5`/`:308`, `render.py:5`/`:67`, both `io.open(DEST, "w", …)`), both at the ref.
 
-**`NOT RE-READ`:** the two facts above are the basis of Q1 and were not routed to a fresh reader; Langston is the second pass. Re-derive: `git log -- "Claude Comms and Packages/Scope Files/PRE_LIVE_INVENTORY_DRAFT.md"` and `sed -n 3p` of each document at the ref; `ls` of the named scratchpad folder.
+**`NOT RE-READ`:** the freeze banner was re-read by Langston at `ccd912b61`; the four hand edits to the draft he did not re-derive and did not rest on. Re-derive: `git log -- "Claude Comms and Packages/Scope Files/PRE_LIVE_INVENTORY_DRAFT.md"` and `sed -n 3p` of each document at the ref; `ls` of the named scratchpad folder.
 
-⇒ **Q1 to Langston, the scope's fork:** redirect (his 09-30 ruling) or delete (the 10-10 freeze plus his Q4 reasoning). My recommendation is **delete the generator chain**; §3 gives both branches so the ruling, not this draft, chooses.
+⇒ **RULED: DELETE (Langston r1, Q1).** *"A fail-closed root removes the wrong-clone write and leaves the right-clone overwrite of a frozen, hand-edited document. That is exactly my Q4 reasoning on the four siblings: delete, don't de-fang."*
 
 ---
 
@@ -30,7 +31,7 @@ change-class: non_architecture
 - **System Impact Map:** no entry for `scripts/inventory/` as a component (2 lines name the folder, both in the batch-id grammar section added by row 1b at `:1345-1346`, about `batch_ids.py` and its test). Row 1a's addition to this row is that missing entry. **That silence is the governance gap the row already names.**
 - **System Manual:** 0 lines name `scripts/inventory`, `PRE_LIVE_INVENTORY` or `kyle_decisions` (control: the same search returns 4 lines for "governance checker|dt-deploy"). Crew tooling, no trading behaviour: System Manual scope does not apply.
 - **What runs these scripts:** nothing automatic was found for the four deleted siblings on 2026-09-30 (`DELETED_COMPONENTS_LOG.md:1170`, each search with a known positive). **Not yet re-run for these scripts: Step 2 owes the same entry-point census with controls.**
-- **Code outside the folder that uses it:** `.github/workflows/ci.yml:348` runs `batch_ids.test.mjs`. `docs/database-map/manifest.json` and `population.json` list each script as a file (static inventory, regenerated weekly). No other code imports or calls anything in the folder (`comms-infra/discord/alert_lane.py:539` matches the word `batch_ids` as a local variable, not an import; git grep over `*.py *.mjs *.ts *.yml *.json *.sh`, excluding the folder's own data and the Comms folder; control: it finds the CI line).
+- **Code outside the folder that uses it:** `.github/workflows/ci.yml:348` runs `batch_ids.test.mjs`. ⚠️ **r1 — the reader census r0 missed (Langston CHANGES-NEEDED, §9.5(a-ii)):** that test READS five of the scripts this batch deletes — `batch_ids.test.mjs:66-71` loops over `unify.py`, `inventory.py`, `issues_deep.py`, `status_pass.py`, `dup_sweep.py` with `readFileSync`, and `:72` reads `unify.py` again for the `EQUIV` assertion. Deleting them without editing the test throws ENOENT and turns the CI step *"Inventory batch-id grammar pin (Python copy)"* red. Folded into this batch (disposition 1): OBJ-1b. The same goes for `SYSTEM_IMPACT_MAP.md:1345` (names `unify.py` as `batch_ids.py`'s consumer) and `:1346` (describes the pin): OBJ-4. `docs/database-map/manifest.json` and `population.json` list each script as a file (static inventory, regenerated weekly). No other code imports or calls anything in the folder (`comms-infra/discord/alert_lane.py:539` matches the word `batch_ids` as a local variable, not an import; git grep over `*.py *.mjs *.ts *.yml *.json *.sh`, excluding the folder's own data and the Comms folder; control: it finds the CI line).
 
 ## 2. PROVENANCE READ (1.b)
 
@@ -53,7 +54,7 @@ change-class: non_architecture
 > *"Kyle walked all 13 decisions on 2026-09-28 (record: scripts/inventory/kyle_decisions.json)"*
 - `batch_ids.py` came in with row 1b (`3011cddbe`); its intent is recorded in that batch's scope.
 
-**Does it already exist?** *Branch A (delete):* N/A, nothing is built. *Branch B (redirect):* no shared Python helper takes a repo root from the environment. One script reads `DT_REPO` (`status_pass.py:17`, with the fallback this batch removes). The pattern that exists repo-wide derives the root from the script's own location: `REPO_ROOT = resolve(SCRIPT_DIR, '..', '..')` in `scripts/governance-checker/checker.mjs:23` and `census.mjs:34`, a local `repo_root()` in `scripts/analysis/test-drift-runtime-predicate.py:151`, and `batch_ids.py`, which finds its alias file from `__file__`. ⇒ **If Q1 rules redirect, I would propose a root derived from the script's own location, not an environment variable**: it cannot point at another clone by construction, and a run with nothing set does the right thing. Langston's 09-30 wording was "from the environment"; this is a proposed amendment for him to rule on, not a silent change.
+**Does it already exist?** N/A under the ruled deletion: nothing is built. *(Kept for the record, the redirect branch read:)* no shared Python helper takes a repo root from the environment. One script reads `DT_REPO` (`status_pass.py:17`, with the fallback this batch removes). The pattern that exists repo-wide derives the root from the script's own location: `REPO_ROOT = resolve(SCRIPT_DIR, '..', '..')` in `scripts/governance-checker/checker.mjs:23` and `census.mjs:34`, a local `repo_root()` in `scripts/analysis/test-drift-runtime-predicate.py:151`, and `batch_ids.py`, which finds its alias file from `__file__`. ⇒ **If Q1 rules redirect, I would propose a root derived from the script's own location, not an environment variable**: it cannot point at another clone by construction, and a run with nothing set does the right thing. Langston's 09-30 wording was "from the environment"; this is a proposed amendment for him to rule on, not a silent change.
 
 **Original intent:** a one-time, regenerable extraction for Kyle's 2026-09-23 pre-live inventory; its outputs fed the sprint plan. **Current state:** that purpose is finished. The sprint plan is hand-maintained (Langston 2026-09-29) and is the only live plan; both inventory outputs are frozen (2026-10-10); `PRE_LIVE_SPRINT.md:21` says *"DO NOT RE-RUN `scripts/inventory/`"*.
 
@@ -73,45 +74,43 @@ change-class: non_architecture
 | `sheet.py` | reads scratch `items_v3.json`, writes nothing | (5) delete |
 | `status_pass.py` | reads the folder's own `items_v3.json`, `manual_extra.json`, `decisions.json`; repo root from `DT_REPO`, **falling back to NEW's clone** (`:17`) | (5) delete (a status pass over a frozen list) |
 | `dup_sweep.py` | reads the folder's own data; `REPO` hard-coded to NEW's clone (`:10`) | (5) delete |
-| `batch_ids.py` + `batch_ids.test.mjs` + the CI step | the Python copy of the checker's batch-id grammar, pinned by row 1b; its only importers are five of the scripts above | **Q2 — held until row 1b's Step 11 review of the grammar copies outside `scripts/inventory/`.** If that review gives it a consumer, (1) keep; if not, (5) delete with its CI step, because a pinned copy with no reader is one more copy to drift. |
-| `kyle_decisions.json` | Kyle's 2026-09-28/29 decisions register (22 keys; last commit `015adfe7b`); cited by the `B_ARCHIVE_RETENTION_SIZING` completion report, `RUNNING_ISSUES` #698 and #1079, the `B_SIZING_DEC_RESTORE` scope and `PRE_LIVE_SPRINT.md:21` | (2) keep, move to a governed home — **Q3** |
-| `items_v3.json`, `decisions.json`, `manual_extra.json`, `manual_keys.json` | the frozen list's data, read only by the scripts above | (5) if the chain goes: archive with the chain, or keep as provenance next to `clusters.py` — **Q4** |
-| `clusters.py`, `sort_sheet.json` | data kept by Langston's Q23 as provenance (no reader since 2026-09-30) | (1) unchanged, unless Q4 moves the folder's data together |
+| `batch_ids.py` + `batch_ids.test.mjs` + the CI step | the Python copy of the checker's batch-id grammar, pinned by row 1b. **r0's premise was wrong:** it is not a copy with no reader. `batch_ids.test.mjs:45-63` runs it in CI against every backtick token in four governed documents, a live control over a live corpus that caught `B-NEW-53.1` where the fixtures missed it | **(1) KEEP (Langston r1, Q2).** Delete only the `1c` block (`:65-72`) whose subjects are gone; the fixture, corpus and alias arms stay untouched (`:50`: *"Never weaken, narrow or skip this control to make it pass"*). Row 1b's Step 11 keeps a relocation question (where the copy lives once the folder around it is empty), not a cut. |
+| `kyle_decisions.json` | Kyle's 2026-09-28/29 decisions register (22 keys; last commit `015adfe7b`); cited by the `B_ARCHIVE_RETENTION_SIZING` completion report, `RUNNING_ISSUES` #698 and #1079, the `B_SIZING_DEC_RESTORE` scope and `PRE_LIVE_SPRINT.md:21` | (2) keep, move to `1-system-manual/pm/decisions/kyle_decisions.json` (Q3, PM) |
+| `items_v3.json`, `decisions.json`, `manual_extra.json`, `manual_keys.json` | the frozen list's data, read only by the scripts above | **(5) archive (Langston r1, Q4)** to `_archive/deleted-code/` with the `.removed` suffix, logged as **provenance for the 2026-09-23 inventory, not retired code** |
+| `clusters.py`, `sort_sheet.json` | data kept by Langston's 09-30 Q23 as provenance (no reader since 2026-09-30); `clusters.py` is a runnable 39-line module | **(5) archive with the rest (Langston r1, Q4, retiring his own Q23 keep):** a `.py` with no reader in a live scripts folder is the accidental re-entry hazard |
 
-**If Q1 rules REDIRECT instead,** the dispositions above become (2) for every script, with the §3 branch-B objective.
 
 ## 3. OBJECTIVES
 
-**OBJ-1 — no script in `scripts/inventory/` can write into another session's clone or into a frozen document.**
-- *Branch A (delete, recommended):* the twelve scripts in §2 are deleted under rule 18, archived to `1-system-manual/_archive/deleted-code/` with the `.removed` suffix, and logged in `DELETED_COMPONENTS_LOG.md` with the entry-point census (Step 2) and the state-write census: each script's written files and their surviving readers.
-- *Branch B (redirect):* every kept script takes its repo root AND its work folder from the environment, refuses to run when either is unset, refuses any write outside the work folder, and refuses to overwrite a file whose first lines carry the FROZEN banner.
-- **PROOF:** (A) `git ls-files scripts/inventory/*.py` at the close commit lists only what §2 keeps, and a repo-wide search at the ref finds no surviving importer or caller (control: the same search finds a kept file's known reference, e.g. the CI line). (B) for each kept script, a run with the variables unset exits non-zero having written nothing; a run aimed at a frozen file exits non-zero and leaves its hash unchanged; each refusal is mutation-proved (remove the guard, the run writes). **FAIL:** any script still names `C:\DawnTraderV3-new` or the `0fe1c46a…` scratchpad (search at the ref, control: the search finds today's hits before the change).
+**OBJ-1 — no script in `scripts/inventory/` can write into another session's clone or into a frozen document, because the generators are gone.**
+- **OBJ-1a:** the twelve scripts in §2 and the six data files (`items_v3.json`, `decisions.json`, `manual_extra.json`, `manual_keys.json`, `clusters.py`, `sort_sheet.json`) are removed under rule 18: archived to `1-system-manual/_archive/deleted-code/` with the `.removed` suffix and logged in `DELETED_COMPONENTS_LOG.md` with the entry-point census (Step 2) and the state-write census (each file's written state and its surviving readers). The data files are logged as provenance for the 2026-09-23 inventory.
+- **OBJ-1b (Langston CHANGES-NEEDED):** in the SAME commit, `batch_ids.test.mjs` loses only its `1c` block (`:65-72`, the five-script import check and the `unify.py` `EQUIV` check). The fixture arm, the corpus arm (`:45-63`) and the alias and refusal arms are unchanged.
+- **PROOF:** `git ls-tree --name-only <close ref> scripts/inventory/` lists exactly `batch_ids.py` and `batch_ids.test.mjs`; a repo-wide search at that ref finds no surviving importer, reader or caller of any removed file (control: the same search finds the CI line for the kept test); CI's Test Suite is green on the deletion commit with the step *"Inventory batch-id grammar pin (Python copy)"* passing; `git diff` of the test shows only lines in the `1c` block removed, and its pass count drops by exactly the `1c` assertions (11) and no other. **FAIL:** any file anywhere in the repo names `C:\DawnTraderV3-new` as a script root or the `0fe1c46a…` scratchpad (search at the close ref; control: the search finds today's hits at `0cf0d321b`), or any non-`1c` assertion disappears.
 
 **OBJ-2 — `kyle_decisions.json` moves to `1-system-manual/pm/decisions/kyle_decisions.json` (Q3, PM), with every live citation updated in the same commit, and one `pm/INDEX.md` line naming it a closed record with `DECISIONS.md` as the live ledger.**
-- **PROOF:** the file exists at the new path with a blob identical to `scripts/inventory/kyle_decisions.json` at `c825d6164`; a search for the old path finds only history records (the deleted-components log, frozen snapshots, closed reports), each listed in the commit message. **FAIL:** a live document still cites the old path.
+- **PROOF:** **blob-hash equality** (Langston r1): `git rev-parse <close ref>:1-system-manual/pm/decisions/kyle_decisions.json` equals `git rev-parse c825d6164:scripts/inventory/kyle_decisions.json`; the `pm/INDEX.md` line quoted at the ref; a search for the old path finds only history records (the deleted-components log, frozen snapshots, closed reports), each listed in the commit message. **FAIL:** a live document still cites the old path.
 
-**OBJ-3 — the prune-rule header notes (row 1a's addition).**
-- *Branch A:* discharged by deletion — the three files that would carry the note no longer exist. Recorded as such on `#1114`, **only on Langston's ruling (Q5)**, since he approved the addition.
-- *Branch B:* the note is added to `issues_deep.py`, `bucket_rules.py` and `draft.py` as row 1a worded it.
-- **PROOF:** (A) Langston's ruling cited on `#1114`; (B) the three header lines quoted at the ref.
+**OBJ-3 — the prune rule reaches its new audience (row 1a's header-note item, discharged by deletion on Langston's Q5 condition).** With `issues_deep.py` gone, the next prune is done by hand against `RUNNING_ISSUES.md`. The C-6 rule (`RUNNING_ISSUES.md:10816`: *"a status word is never a prune reason"* and its four positive clauses) goes as a short reading note in that file's own top-of-file header block, beside the status key and location notes, citing `#1114`. The discharge is recorded on `#1114` citing Langston's ruling AND that header line; deletion alone does not discharge it.
+- **PROOF:** the header line quoted at the close ref; the `#1114` note quoted, naming both citations.
 
-**OBJ-4 — the folder gets a System Impact Map entry** stating what remains, what each remaining file is for, what was removed and where it is logged, that the two inventory documents are frozen with no code writer, and the new home of the decisions register.
+**OBJ-4 — the folder gets a System Impact Map entry** stating what remains (`batch_ids.py` and its test, and what the test controls), what was removed and where it is logged, that the two inventory documents are frozen with no code writer, and the new home of the decisions register. **In the same commit as the deletion, `SYSTEM_IMPACT_MAP.md:1345` and `:1346` are corrected** (`unify.py` is no longer a consumer; the pin's description loses the import arm) — Langston r1, a content update in this batch, not a later one.
 - **PROOF:** the entry quoted at the ref; each file it names exists (or is named as removed) at the same ref.
 
 **OBJ-5 — the pointers that describe the scripts tell the truth.** `PRE_LIVE_SPRINT.md:21` (its sentence naming row 1c), the `#1119` entry, and the sprint plan row 1c status. The two frozen snapshots are NOT edited beyond a one-line pointer if Langston asks for one (they are frozen).
 - **PROOF:** each line quoted at the ref.
 
-**OBJ-6 — the database map stops listing deleted scripts** at its next weekly regeneration (Branch A only). Not forced by hand: the map is generated.
+**OBJ-6 — the database map stops listing deleted scripts** at its next weekly regeneration Not forced by hand: the map is generated.
 - **PROOF:** the first regeneration after the close commit, read for the folder. This is an observation that falls after the close; it is carried as an open-at-close item on `#1119`, owner CC-A, cleared by that regeneration.
 
-## 4. QUESTIONS FOR LANGSTON
+## 4. RULINGS (all questions settled)
 
-- **Q1** — Redirect (your 2026-09-30 Q34) or delete (the 2026-10-10 freeze, and your Q4 reasoning on the sibling generators)? I recommend delete: a correct redirect still lets a right-clone run overwrite a frozen, hand-edited document, and the chain's inputs no longer exist.
-- **Q2** — `batch_ids.py`, its test and its CI step: hold the call until row 1b's Step 11 review of the outside grammar copies, as proposed?
-- **Q3 — SETTLED by PM (Discord 1586790038170239060):** `1-system-manual/pm/decisions/kyle_decisions.json`, the folder that already holds single decision papers, on two terms: (1) the content stays byte-identical, a dated record of Kyle's 2026-09-28/29 answers from before the KD numbers started; (2) one line in `1-system-manual/pm/INDEX.md` says what it is and that `DECISIONS.md` is the live ledger, so nobody adds to the old file. OBJ-2 carries both terms.
-- **Q1 addendum** — if redirect: a root derived from the script's own location rather than an environment variable (§2, "Does it already exist?")?
-- **Q4** — The frozen data files: archive them with the chain, or keep them in place as provenance beside `clusters.py` and `sort_sheet.json`?
-- **Q5** — Under Branch A, may OBJ-3 be recorded as discharged by deletion?
+- **Q1 — DELETE** (Langston r1, 1586791100012826627; vacates his 2026-09-30 §10f Q34). The "cannot be re-run" leg is struck from the basis (§0).
+- **Q1 addendum (r0.1, root derived from the script's location)** — moot under deletion.
+- **Q2 — KEEP** `batch_ids.py`, its test and its CI step, disposition (1); delete only the test's `1c` block.
+- **Q3 — PM** (1586790038170239060): `1-system-manual/pm/decisions/kyle_decisions.json`, byte-identical, plus one `pm/INDEX.md` line; Langston adds blob-hash equality to the proof.
+- **Q4 — ARCHIVE all six** data files, `clusters.py` and `sort_sheet.json` included, as provenance.
+- **Q5 — YES, with the condition** that the C-6 rule lands in `RUNNING_ISSUES.md`'s header block and `#1114` cites both (OBJ-3).
+- **CHANGES-NEEDED before Step 2 closes** — the test's reads of five deleted scripts and the two map lines (OBJ-1b, OBJ-4). The Step-2 reader census must show this closed.
 
 ## 5. OWNERSHIP AND COORDINATION
 
@@ -121,6 +120,7 @@ change-class: non_architecture
 
 ## 6. RISKS
 
-- **Deleting a script someone still runs by hand.** The Step-2 census reads the session transcripts index and the scheduled-task lists for invocations since 2026-10-10; a hit moves that script to Branch B.
+- **Deleting a script someone still runs by hand.** The Step-2 census reads the session transcripts index and the scheduled-task lists for invocations since 2026-10-10; a hit goes back to Langston before that script is cut.
 - **A citation to the old register path is missed.** The OBJ-2 search runs at the close ref, over the whole repo, with the old path as the pattern and a control.
-- **Row 1b's review gives `batch_ids.py` a new consumer later.** Q2 holds that call, so nothing is cut early.
+- **The test edit weakens the control.** OBJ-1b's proof diffs the test and counts the dropped assertions, so any removal outside the `1c` block fails the objective.
+- **Deleting the files before the test edit lands.** The deletion and the test edit ride ONE commit; a commit that deletes without the edit reddens CI.
