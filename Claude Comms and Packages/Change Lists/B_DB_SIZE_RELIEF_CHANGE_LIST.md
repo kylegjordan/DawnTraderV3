@@ -279,3 +279,54 @@ The premise test is updated to the new wording (33/33).
 
 Runtime commits carried: mine (fold r2 `7bce81c0b` + `d37751b0c`; `15e579c43`) and Infra's P7 page. All are Step-4 PROCEED.
 **The owed `dt-api` read (Langston's Step-8 line):** `rolling_24h` at 11:05:39-11:05:50Z, the first call after the restart, wall 10.7 s. **`signal_eval_provenance` `rowsInWindow: 93,505`, `rowsInWindowKind: 'exact'`, `timedOut: false`.** The 0.153 s slice is reproduced live: UNAVAILABLE before, EXACT now. Other rows: `pair_scan_archive` 83,583 exact; `signal_eval_archive` 1,951,654 exact / ≈ 32,833,305; `exit_decision_archive` 27; `macro_feed_archive` 1,442. 5 of 5 `timedOut: false`.
+
+
+## Step 9 iterate — #1281: every installed data_lifecycle reader goes through the sweep's scope (2026-12-27, CC-A)
+
+**Why this is here.** `#1281` (CC-C, homed by Langston `1586588088765784127` C6 as an item on this batch) named two installed readers, `b-disk-file-tiering.ts:69` and `b75-cold-rotator.ts:78`, that build their settings map from every `data_lifecycle` row whatever its scope. The fix was to narrow both to `DATA_LIFECYCLE_SCOPE_SQL` (increment 4's predicate, `hot-horizon.ts:25-26`), or record why each needs every scope. PM placed it after the #686 release (1586687040370638881).
+
+**Pattern census, not symptom census** (`git grep` at `6ebf3180e` for `module_name *= *'data_lifecycle'` and `module_name='data_lifecycle'`, `server/` and `scripts/`, tests excluded). The two named sites are not the whole class. Unscoped reads found: **six**, all in `server/scripts/`.
+
+| site at `6ebf3180e` | shape | what a narrow row under a `'*'` name would do |
+|---|---|---|
+| `b-disk-file-tiering.ts:69` | settings map, last row wins | change a folder's tiering window, free floor or bucket by row order |
+| `b75-cold-rotator.ts:78` | settings map, last row wins | change warm/cold windows and buckets by row order |
+| `context-bridge-log-ttl.ts:61` | settings map, last row wins | change `context_bridge_log.hot_retention_days`, a **deletion horizon**, by row order (not in the #1281 entry) |
+| `b75-cold-bind.ts:247` | `rows[0]` of `cold_bucket` | pick an arbitrary bucket (not in the entry) |
+| `b75-cold-proof.ts:144` | `rows[0]` of `cold_bucket` | same (not in the entry) |
+| `b75-cold-liveness.ts:45` | `LIMIT 1` of `cold_bucket` | same (not in the entry) |
+
+Already scoped, unchanged: `b75-cold-audit.ts:154` and `cold-limits.ts:32` (all four `'*'` terms inline); `refusal-outcome-resolver.ts:276,597` (`getConstant(..., GLOBAL_KEY)`, `module-constants-service.ts:106-111`, all four dimensions `'*'`); `b75-retention-sweep.ts:332` is the deliberate narrow-row detector; `scripts/b-new-34b-prewarm-snapshot.ts:259` is scoped. Left on purpose: `scripts/analysis/paper_standard/s5_query.sql:344` (a by-hand read in the registered paper-standard query set; it enforces nothing, and changing a registered query is not this batch's to do; today it reads the same value, 0 narrow rows).
+
+**Provenance.** The three map readers and the single-value reads came in with `f4e6a73f6` (B75 Step 3, 2026-05-06: rotator, context bridge), `aa85e743c` (B-STORAGE-HARDEN Wave A, 2026-07-08: liveness), `8f59fce0d` / `0f7960de7` / `fe9c14450` (B-DISK-FILE-TIERING, 2026-11-04 to 11-14: tiering, bind, proof). None of those commit messages, nor `BATCH_75_SCOPE.md` at `f4e6a73f6`, gives a reason to read every scope; the module has only ever been seeded with `'*'` rows (35 of 35 at `a0b264364`; 0 narrow at Langston's 2026-12-27 03:33Z read). So no reader needs every scope. Intent `INFERRED-FROM-CODE AND THE RECORD`: the unscoped form was the default shape of the time, not a choice. `bridge/canonical/` predates B75 and does not cover these scripts.
+
+**Change.** Each of the six now imports `DATA_LIFECYCLE_SCOPE_SQL` from `hot-horizon.js` (a module with no imports of its own, so it adds nothing to the scripts' load) and uses it as its WHERE (the three maps) or in place of `module_name = 'data_lifecycle'` (the three `cold_bucket` reads). The primary key of `module_constants` is the six columns, so the filter yields at most one row per name and the maps and `rows[0]` reads become deterministic. Behaviour today: unchanged, because every row is `'*'`. Behaviour if someone seeds a narrow row: these readers ignore it, the same as the sweep, and the sweep's narrow-scope alert reports it.
+
+**Fence** (`b-db-size-relief-hot-horizon.test.ts`, `wiring`): a repo-wide scan of non-test `server/**/*.ts` flags any `module_name = 'data_lifecycle'` read whose next four lines do not carry all four `'*'` terms (comments and the sweep's narrow detector excepted), so a seventh reader is caught too; an in-test control proves the scanner flags both unscoped shapes and passes a scoped one; the walk and reader counts are asserted above floors so an empty offender list means something; and a per-site check pins the import and the use in each of the six.
+- **Mutation proof:** with the six scripts put back to their `6ebf3180e` text, the scan fails and lists exactly `b-disk-file-tiering.ts:69`, `b75-cold-bind.ts:247`, `b75-cold-liveness.ts:45`, `b75-cold-proof.ts:144`, `b75-cold-rotator.ts:78`, `context-bridge-log-ttl.ts:61`; restored, it passes.
+- hot-horizon suite 20/20. Neighbouring suites (`b-disk-file-tiering*`, `b-b75*`, `b-staging-liveness-watch`): 8 failed / 329 passed / 13 skipped, **the same set before and after the change** (`b-disk-file-tiering-amendment1` H-2 block and `b-staging-liveness-watch` file load; both in the local-only baseline). `check-tsc-baseline.mjs`: 301 = 301.
+
+**Not yet established.** The change takes effect on staging only after a deploy, which waits for a PM slot after 2027-01-06T21:17Z. Step 7 then reads the first tiering run (daily, 02:45Z), the next Monday liveness run (04:00Z) and the Feb 1 rotator run (03:00Z), pins the tree each run executed and asserts the six `DATA_LIFECYCLE_SCOPE_SQL` uses are present in it, and confirms each loads its config and finishes as before. `context-bridge-log-ttl` is not installed, and bind and proof are by-hand tools, so those three are verified by the fence only.
+
+### Step 4 folds — Langston's PROCEED on #1281 at `8788b56758f8` (Discord 1586692193341411369), C-1 to C-4 folded (2026-12-27, CC-A)
+
+Langston's ruling on the ask: fold all six readers, hold none out (a pattern fence cannot coexist with a deliberately unfixed member of the pattern). Only the test file changes; no production line moves.
+
+| finding | fold |
+|---|---|
+| C-1 the fence walked `server/` only | the walk now covers every non-test `.ts` file under `server/` **and** `scripts/`, with a second positive control that the `scripts/` tree was reached. The two `.sql` sites are stated out of reach in the comment, with why: the fee-contract baselines file is already pinned to all five terms by the gate-4 C-2 test, and `s5_query.sql:344` is a registered by-hand read this batch does not amend. |
+| C-2 the floor counted mentions | the counter is now `lifecycleReaderSites`: non-comment lines that query the module by literal, by `${DATA_LIFECYCLE_SCOPE_SQL}`, or through the constants service. Measured at the working tree: **18 sites in 13 files** (`server/` 16, `scripts/` 2). Floor set at `>= 15`. A control line in the in-test control shows a comment and an error string do not count. |
+| C-3 the narrow-detector exemption was window-scoped | the exemption is now **pinned**: the test asserts the exempt lines are exactly the two deliberate detectors, `scripts/b-new-34b-prewarm-snapshot.ts` and `server/scripts/b75-retention-sweep.ts`, one each. A third `IS DISTINCT FROM '*'` near an unscoped read fails the test by name. |
+| C-4 forward-only window | stated in the comment as the known false-positive direction (fails red, the safe way). |
+| C-5 | no work, as ruled. |
+
+**Mutation, re-run on the widened fence:** with the six scripts restored to their `6ebf3180e` text, the repo-wide test fails and lists exactly `b-disk-file-tiering.ts:69`, `b75-cold-bind.ts:247`, `b75-cold-liveness.ts:45`, `b75-cold-proof.ts:144`, `b75-cold-rotator.ts:78`, `context-bridge-log-ttl.ts:61`; restored, `git status` shows no change under `server/scripts/`. Suite 20/20; `check-tsc-baseline` 301 = 301.
+
+**The DEPLOY_WINDOWS question — answered: the Step-7 read is outside KD-56's trigger, and no `open` row is filed.** Reasons, each checkable:
+1. **What Step 7 reads is a scheduled run, not a window.** The installed jobs are root crons (per the OBJ-2 census, `B_MECHANICS_AUDIT_EVIDENCE/OBJ2_CHUNKS/OBJ2_D_CENSUS.txt:133-136`): file tiering daily at 02:45Z, cold liveness weekly on Monday at 04:00Z, cold rotator monthly on the 1st at 03:00Z. `context-bridge-log-ttl` is **not installed** (same file, `:144`), so it has no run to read and is verified by the fence only, like bind and proof. ⚠️ This corrects the "next nightly run of each script" line above: only tiering is nightly.
+2. **A later deploy cannot disturb that read.** Each run is a fresh process started from the deployed checkout that reads only the database; nothing it reads lives in the app's memory, and an app restart does not touch it. A later deploy carries this change forward rather than removing it, unless it reverts these lines, which review would show.
+3. **The one way a deploy could touch a run** is landing during it (the tree reset while the job is mid-run). The crew's standing quiet hours already keep long work out of 02:00-03:15Z, and the Monday 04:00Z liveness run is a single short read. That is ordinary deploy timing, not a reason to hold other sessions' deploys with an open row.
+4. ~~Filing a row would cost others for nothing~~ **STRUCK (Langston, `1586698308233994251`): wrong on the parser's own semantics.** A stale window does not block a deploy and any deploy may name an open one (`scripts/obs-windows.py` header, scope J3), so a row would block only until its `review_by`, not for a month. The no-row ruling rests on reasons 1-3.
+**Langston's ruling (`1586698308233994251`): the reading stands, no `open` row** — the KD-56 trigger is about populations that accumulate (a soak, a trading session, a count of closes; `workflow-02-audit-and-plan`), and Step 7 reads discrete scheduled runs. **His condition, adopted:** reason 2 is an assertion over a ~5-week gap, so **at each Step-7 run I pin the tree that run executed** (the deploy record's sha, checked against the checkout's own sha at run time) **and assert the six `DATA_LIFECYCLE_SCOPE_SQL` uses are present in it.** That replaces trust in review with a read.
+
+*(The "Not yet established" paragraph above was edited in place, Langston `1586703364585164913`; the earlier per-script nightly wording is withdrawn.)*

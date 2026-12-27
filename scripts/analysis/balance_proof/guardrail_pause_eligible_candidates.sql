@@ -82,7 +82,9 @@ select w.s as window_start, w.e as window_end, hours.h as hour_utc,
        count(a.id) filter (where a.decision = 'BLOCKED' and a.block_reason = 'MAX_TOTAL_EXPOSURE') as blocked_by_guardrail,
        count(a.id) filter (where a.decision = 'BLOCKED' and a.block_reason is distinct from 'MAX_TOTAL_EXPOSURE') as blocked_other,
        count(a.id) filter (where a.decision = 'OPENED') as opened,
-       count(a.id) filter (where a.decision = 'REFUSED') as refused_classify_era2
+       -- decision::text, not the enum literal: REFUSED joins execution_decision only with row 8a's migration, and an
+       -- enum literal the type does not hold is a parse error that kills this statement before era 2 exists.
+       count(a.id) filter (where a.decision::text = 'REFUSED') as refused_classify_era2
 from w cross join hours
 left join execution_attempt_audit a
   on a.mode = 'paper' and a.created_at >= greatest(hours.h, w.s) and a.created_at < least(hours.h + interval '1 hour', w.e)

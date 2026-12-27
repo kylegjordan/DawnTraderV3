@@ -20,7 +20,9 @@ FOLDED = re.compile(r"FOLD(ED)?\s+(INTO|IN)\b|folded into|absorbed into|ABSORBED
 SUPERSEDED = re.compile(r"SUPERSEDED BY|superseded", re.I)
 HOME_LINE = re.compile(r"\bHOME\b[^\n]{0,260}")
 HOME_ROW = re.compile(r"\brow\s+[*`\s]*([0-9][0-9A-Za-z.\-]*[0-9A-Za-z])")
-HOME_NAME = re.compile(r"`((?:B|F|P\d+|T)-[A-Z0-9][A-Z0-9._\-]+)`")
+import sys as _sys, os as _os
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from batch_ids import NAME as HOME_NAME  # B-BATCH-ID-ALIAS-GRAMMAR P-8: the one grammar, pinned to the checker's
 
 starts = [(i, m) for i, l in enumerate(lines) for m in [HEAD.match(l)] if m]
 res = []

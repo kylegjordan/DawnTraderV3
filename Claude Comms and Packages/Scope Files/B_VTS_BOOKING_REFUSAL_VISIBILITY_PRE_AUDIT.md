@@ -343,6 +343,28 @@ REVIEWER: claim-only · three mechanism claims (crypto booking refusals filed as
 
 ---
 
+### D-RESULTS — §D.1-§D.3 read 2026-12-27 11:4xZ (ANALYST slot 5, after PM's release-done 1586682503610245264; serving build `cb572666b`, live 09:12:44Z). §D.4 and §D.5 stay drafted until Step 6.
+
+**§D.1 baseline — `signal_eval_archive`, 7 complete UTC days 2026-12-20 00:00Z → 2026-12-27 00:00Z, by `asset_class, mode, source, reject_stage, gate_decision->>'reason', ->>'gate'`** (`dt-sql`, one statement, nice 19):
+
+| class | mode / source | stage | reason | gate label | rows |
+|---|---|---|---|---|---:|
+| crypto | vts / vts-runner | strategy_internal | `maker_marketable_dropped` | strategy_internal | 908 (147 symbols) |
+| crypto | vts / vts-runner | strategy_internal | the other five crypto literals (`taker_no_entry_ask`, `ask_at_or_through_target`, `ask_at_or_through_stop`, `entry_window`, `booked_price_invalid`) | — | **0 each** |
+| xStock (control) | vts / vts-runner | tcl | `taker_no_entry_ask` 985 · `maker_marketable_dropped` 98 · `stop_distance_at_fill` 27 · `entry_window` 22 · `taker_entry_size_unknown` 13 · `ask_at_or_through_stop` 1 | `entry_ask`, except `maker_marketable` for the dropped maker | 1,146 |
+| not this batch | paper_sim / rtb-refresh, active-execution-engine | rtb_price, entry_fill | `ask_at_or_through_*`, `stop_distance_at_fill`, `entry_window` | rtb_price, entry_fill | crypto 96, xStock 219 |
+
+- **Positive control, deviation stated:** §D.1 named `conditions_not_met` as the control. **It returns zero rows: that literal is not an archived reason.** `conditions_not_met` is the generic slot; each strategy null is archived under its specific reason. Control used instead, same day, same filter shape (crypto, 2026-12-26): `range_not_found` 19,164, `price_position` 18,494, `breakout_fail` 17,638 at `vts / strategy_internal`. So the instrument does see strategy-internal rows, and `maker_marketable_dropped`'s 908 shows the booking-refusal path archives there. **The five zeros are measured zeros on a path proven to write, not a blind read.** The paper rows at `rtb_price`/`entry_fill` share literals with the VTS booking reasons and are a different lane; Step 7 filters on `mode = 'vts'`.
+- A3 confirmed at the archive: xStock's dropped-maker row is gated `maker_marketable`, every other xStock booking row `entry_ask`; crypto's carries the stage name `strategy_internal`.
+
+**§D.2 — the kill switch:** `module_constants` `data_archive / * / * / * / * / b70_signal_eval_pre_filter_capture = true` (updated 2026-05-04 22:26:36Z, `b70-data-archive`), read by `archive-config.ts:85-88`. **The switch is ON**, so pre-filter and strategy-internal rows are archived today and §A8's "booking rows at `tcl` survive the switch" changes nothing at the current value; it matters only if the switch is turned off.
+
+**§D.3 — API snapshot before deploy** (`dt-api GET`, both HTTP 200, 2026-12-27 11:46:33Z):
+- **Crypto `/api/vts/filter-diagnostics`, rolling-24h `vtsEvaluation`:** `signalsRejected` 0 · `quantStrategyNulls` 49,130 · `patternStrategyNulls` 39,986 · `nullReasons.conditionsNotMet` 68,732 · `nullReasonDetail` 20 keys, including `maker_marketable_dropped` 10 (the largest: `range_not_found` 19,656, `price_position` 14,524, `breakout_fail` 13,227). `lastCycleVtsEval.timestamp` 1798371939433 (11:45:39Z): 26 quant / 33 pattern nulls, `conditionsNotMet` 37, no booking key.
+- ⚠️ **The rolling 24 h holds 10 `maker_marketable_dropped`; the archive holds 59 on 12-26 alone.** The window spans the 09:12:44Z restart and hydrates from disk (§0), so the two are different populations. Not compared, and Step 7's conservation identity is graded within the API window only.
+- **xStock `/api/xstocks/filter-diagnostics`:** every counter 0, `nullReasonDetail` empty. Two reasons, both expected: the xStock lifetime counters reset on the 09:12:44Z restart (`scanner.ts:951`), and Sunday is outside the 24/5 window. **So xStock has no pre-deploy snapshot with content; Step 7 reads xStock on a weekday, after a restart-free stretch.**
+- Raw JSON kept in the session scratchpad, not the repo (27,850 B and 80,779 B); the fields above are the record.
+
 ## E. ONE NOTE TO ANOTHER SESSION
 
 CC-B (row 107) is told once that OBJ-1 moves crypto booking refusals from W20C's `no_fire` arm to `fired` at its deploy (§A8). Their one-deploy-interval rule already covers it. This is information they do not have; no thread follows.

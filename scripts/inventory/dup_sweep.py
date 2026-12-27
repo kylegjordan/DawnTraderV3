@@ -1,6 +1,11 @@
 """Sweep for plan rows the extractor dropped because a row id is reused. For every PHASE_19_PLAN table row
 (read at the ref) name its primary batch and check whether the inventory holds it by key, name, or any text."""
 import io, json, re, os, subprocess, collections
+import sys as _sys, os as _os
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from batch_ids import ANY as _BATCH_ANY
+# B-BATCH-ID-ALIAS-GRAMMAR P-8: a batch id by the one grammar, or a finding id (F-1, F-A(b)), whichever comes first.
+PRIMARY = re.compile(r"(" + _BATCH_ANY.pattern[1:-1] + r"|F-[0-9A-F](?:\([a-z]\))?)")
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = r"C:\DawnTraderV3-new"
 subprocess.check_call(["git", "-C", REPO, "fetch", "-q", "origin"])
@@ -39,7 +44,7 @@ for t in tables:
     print(f"\n# table L{t['start']}: {t['header']}")
     for n, c in t["rows"]:
         rid = re.sub(r"[*`~]", "", c[0]).strip()
-        m = re.search(r"(B-[A-Z0-9][A-Z0-9-]+|P19-B[0-9][0-9.a-z]*|F-G-[0-9]|F-[0-9A-F](?:\([a-z]\))?)", " ".join(c[:2]))
+        m = PRIMARY.search(" ".join(c[:2]))
         nm = m.group(1) if m else ""
         held = (nm and (nm in keys or nm in names)) or (f"row:{rid}" in keys and not nm)
         in_blob = bool(nm) and nm in blob

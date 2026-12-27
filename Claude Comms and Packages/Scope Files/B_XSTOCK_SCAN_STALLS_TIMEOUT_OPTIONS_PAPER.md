@@ -6,7 +6,7 @@
 
 ## 1. What happens, in plain terms
 
-Every 30 seconds the FX5 scanner checks a batch of 75 xStocks, with 25 seconds to finish. The first thing each check does is load the last 60 hours of 15-minute price bars for those 75 xStocks from the database. That load usually takes about a second. Sometimes it takes 25 seconds. The database then stops it, the check fails, and those 75 xStocks are not scanned that cycle.
+Every 30 seconds the xStock scanner (`XstockSpotScannerService`, `scanner.ts:147`; FX5 is the crypto scanner and is not involved) checks a batch of 75 xStocks, with 25 seconds to finish. The first thing each check does is load the last 60 hours of 15-minute price bars for those 75 xStocks from the database. That load usually takes about a second. Sometimes it takes 25 seconds. The database then stops it, the check fails, and those 75 xStocks are not scanned that cycle.
 
 Over the last 30 days this happened 27 times, every time on that one bar load (26 named outright, the 27th tied with another read in the same minute). It is not the price read that the pool-waits alert keeps naming; that alert is about other parts of the system waiting their turn, and it is a separate symptom (row 119).
 

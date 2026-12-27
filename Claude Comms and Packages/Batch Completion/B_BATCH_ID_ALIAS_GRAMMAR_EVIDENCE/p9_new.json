@@ -1,0 +1,884 @@
+{
+ "codeRoot": "C:/Users/kyleg/AppData/Local/Temp/claude/082dc79f682c0b74/66dbb030-b3cb-4448-8086-39344c645007/scratchpad/wt-new",
+ "ref": "66134bf0e7603464e8e9936b5820a17cecb2f1a7",
+ "prevRef": "6cce9520638ddf5e4610b8df1084494a693d6e87",
+ "aliasAware": true,
+ "cutoff": "2026-06-24T12:07:01.000Z",
+ "nowMs": 1798375149000,
+ "commits": 300,
+ "untaggedCode": 1,
+ "batches": [
+  {
+   "id": "B-BALANCE-CORRECTNESS-PROOF",
+   "lastCodeRaw": "2026-12-27T11:32:04.000Z",
+   "lastCode": "2026-12-27T11:32:04.000Z",
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-27T01:28:33.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": true
+  },
+  {
+   "id": "B-BATCH-ID-ALIAS-GRAMMAR",
+   "lastCodeRaw": "2026-12-27T12:32:43.000Z",
+   "lastCode": "2026-12-27T12:32:43.000Z",
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-27T10:27:15.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": true
+  },
+  {
+   "id": "B-CONVERSATION-INDEX",
+   "lastCodeRaw": "2026-12-27T04:31:39.000Z",
+   "lastCode": "2026-12-27T04:31:39.000Z",
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-23T22:16:28.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": true
+  },
+  {
+   "id": "B-DB-SIZE-RELIEF",
+   "lastCodeRaw": "2026-12-27T10:41:23.000Z",
+   "lastCode": "2026-12-27T10:41:23.000Z",
+   "completionAddTime": null,
+   "scopeAddTime": "2026-11-06T22:26:08.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": true
+  },
+  {
+   "id": "B-DISPLAY-TRIGGER-PRICE",
+   "lastCodeRaw": "2026-12-27T12:29:11.000Z",
+   "lastCode": "2026-12-27T12:29:11.000Z",
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-26T23:58:33.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": true
+  },
+  {
+   "id": "B-EXIT-TICKER-LEG-ADAPTER-SIDES",
+   "lastCodeRaw": "2026-12-27T12:19:56.000Z",
+   "lastCode": "2026-12-27T12:19:56.000Z",
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-26T19:39:23.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": true
+  },
+  {
+   "id": "B-MECHANICS-AUDIT",
+   "lastCodeRaw": null,
+   "lastCode": null,
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-23T03:30:31.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": false
+  },
+  {
+   "id": "B-NEWS-ALTDATA-LAYER",
+   "lastCodeRaw": "2026-12-26T19:19:22.000Z",
+   "lastCode": "2026-12-26T19:19:22.000Z",
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-23T20:29:59.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": true
+  },
+  {
+   "id": "B-NULL-REASON-LOCAL",
+   "lastCodeRaw": null,
+   "lastCode": null,
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-26T13:20:16.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": false
+  },
+  {
+   "id": "B-PRICE-DOC-CONSOLIDATE",
+   "lastCodeRaw": null,
+   "lastCode": null,
+   "completionAddTime": null,
+   "scopeAddTime": null,
+   "reopened": false,
+   "pinned": false,
+   "enforceable": false
+  },
+  {
+   "id": "B-SYSTEM-CONTEXT-ROW-INVARIANT",
+   "lastCodeRaw": "2026-12-26T22:59:24.000Z",
+   "lastCode": "2026-12-26T22:59:24.000Z",
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-26T20:50:13.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": true
+  },
+  {
+   "id": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
+   "lastCodeRaw": null,
+   "lastCode": null,
+   "completionAddTime": null,
+   "scopeAddTime": "2026-11-05T09:37:16.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": false
+  },
+  {
+   "id": "B-VPNL-WRITER-BOUND",
+   "lastCodeRaw": "2026-12-26T19:48:09.000Z",
+   "lastCode": "2026-12-26T19:48:09.000Z",
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-26T16:47:50.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": true
+  },
+  {
+   "id": "B-VTS-BOOKING-REFUSAL-VISIBILITY",
+   "lastCodeRaw": "2026-12-27T00:33:49.000Z",
+   "lastCode": "2026-12-27T00:33:49.000Z",
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-26T22:03:27.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": true
+  },
+  {
+   "id": "B-VTS-REPLAY-GAPS",
+   "lastCodeRaw": null,
+   "lastCode": null,
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-10T23:51:12.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": false
+  },
+  {
+   "id": "B-WORKFLOW-TRIM",
+   "lastCodeRaw": null,
+   "lastCode": null,
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-10T22:24:26.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": false
+  },
+  {
+   "id": "B-XSTOCK-SCAN-STALLS",
+   "lastCodeRaw": "2026-12-27T12:27:31.000Z",
+   "lastCode": "2026-12-27T12:27:31.000Z",
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-24T11:32:17.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": true
+  },
+  {
+   "id": "B-XSTOCK-VOLUME-CARRY",
+   "lastCodeRaw": "2026-12-26T21:54:17.000Z",
+   "lastCode": "2026-12-26T21:54:17.000Z",
+   "completionAddTime": null,
+   "scopeAddTime": "2026-12-26T19:29:55.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": true
+  },
+  {
+   "id": "P19-B-FEEVIABILITY",
+   "lastCodeRaw": null,
+   "lastCode": null,
+   "completionAddTime": null,
+   "scopeAddTime": "2026-08-10T13:55:57.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": false
+  },
+  {
+   "id": "R-XSTOCK-PATTERN-TYPE",
+   "lastCodeRaw": null,
+   "lastCode": null,
+   "completionAddTime": null,
+   "scopeAddTime": null,
+   "reopened": false,
+   "pinned": false,
+   "enforceable": false
+  },
+  {
+   "id": "T-W20C-SCALAR-LEG",
+   "lastCodeRaw": "2026-12-27T12:22:02.000Z",
+   "lastCode": "2026-12-27T12:22:02.000Z",
+   "completionAddTime": null,
+   "scopeAddTime": "2026-09-13T10:14:53.000Z",
+   "reopened": false,
+   "pinned": false,
+   "enforceable": true
+  }
+ ],
+ "tick": {
+  "toOpen": [
+   {
+    "key": "gov-openmaxage:B-DB-SIZE-RELIEF",
+    "severity": "warning",
+    "title": "Open batch B-DB-SIZE-RELIEF has been OPEN > 7d — close it or re-justify"
+   },
+   {
+    "key": "gov-staleopen:B-NEWS-ALTDATA-LAYER",
+    "severity": "info",
+    "title": "Open batch B-NEWS-ALTDATA-LAYER has been open > 48h — still legitimately open?"
+   },
+   {
+    "key": "gov-staleopen:T-W20C-SCALAR-LEG",
+    "severity": "info",
+    "title": "Open batch T-W20C-SCALAR-LEG has been open > 48h — still legitimately open?"
+   }
+  ],
+  "toResolveKeys": [
+   "gov-classundeclared:B-BALANCE-CORRECTNESS-PROOF",
+   "gov-classundeclared:B-BATCH-ID-ALIAS-GRAMMAR",
+   "gov-classundeclared:B-CONVERSATION-INDEX",
+   "gov-classundeclared:B-DB-SIZE-RELIEF",
+   "gov-classundeclared:B-DISPLAY-TRIGGER-PRICE",
+   "gov-classundeclared:B-EXIT-TICKER-LEG-ADAPTER-SIDES",
+   "gov-classundeclared:B-NEWS-ALTDATA-LAYER",
+   "gov-classundeclared:B-SYSTEM-CONTEXT-ROW-INVARIANT",
+   "gov-classundeclared:B-VPNL-WRITER-BOUND",
+   "gov-classundeclared:B-VTS-BOOKING-REFUSAL-VISIBILITY",
+   "gov-classundeclared:B-XSTOCK-SCAN-STALLS",
+   "gov-classundeclared:B-XSTOCK-VOLUME-CARRY",
+   "gov-classundeclared:T-W20C-SCALAR-LEG",
+   "gov-deadline:B-BALANCE-CORRECTNESS-PROOF",
+   "gov-deadline:B-BATCH-ID-ALIAS-GRAMMAR",
+   "gov-deadline:B-CONVERSATION-INDEX",
+   "gov-deadline:B-DISPLAY-TRIGGER-PRICE",
+   "gov-deadline:B-EXIT-TICKER-LEG-ADAPTER-SIDES",
+   "gov-deadline:B-SYSTEM-CONTEXT-ROW-INVARIANT",
+   "gov-deadline:B-VPNL-WRITER-BOUND",
+   "gov-deadline:B-VTS-BOOKING-REFUSAL-VISIBILITY",
+   "gov-deadline:B-XSTOCK-VOLUME-CARRY",
+   "gov-malformed-open:B-DB-SIZE-RELIEF",
+   "gov-malformed-open:B-EXIT-TICKER-LEG-ADAPTER-SIDES",
+   "gov-malformed-open:B-NEWS-ALTDATA-LAYER",
+   "gov-malformed-open:B-VPNL-WRITER-BOUND",
+   "gov-malformed-open:T-W20C-SCALAR-LEG",
+   "gov-underdeclared:B-BALANCE-CORRECTNESS-PROOF",
+   "gov-underdeclared:B-BATCH-ID-ALIAS-GRAMMAR",
+   "gov-underdeclared:B-CONVERSATION-INDEX",
+   "gov-underdeclared:B-DB-SIZE-RELIEF",
+   "gov-underdeclared:B-DISPLAY-TRIGGER-PRICE",
+   "gov-underdeclared:B-EXIT-TICKER-LEG-ADAPTER-SIDES",
+   "gov-underdeclared:B-NEWS-ALTDATA-LAYER",
+   "gov-underdeclared:B-SYSTEM-CONTEXT-ROW-INVARIANT",
+   "gov-underdeclared:B-VPNL-WRITER-BOUND",
+   "gov-underdeclared:B-VTS-BOOKING-REFUSAL-VISIBILITY",
+   "gov-underdeclared:B-XSTOCK-SCAN-STALLS",
+   "gov-underdeclared:B-XSTOCK-VOLUME-CARRY",
+   "gov-underdeclared:T-W20C-SCALAR-LEG"
+  ],
+  "sweepResolve": [],
+  "sweepKeep": [],
+  "liveKeys": 25
+ },
+ "plan": {
+  "toOpen": [],
+  "toResolveKeys": [
+   "gov-planline-listing-empty",
+   "gov-planline-malformed",
+   "gov-planline-unreadable",
+   "gov-planline:B-AFTERLIVE-TOTAL-RULE:s4",
+   "gov-planline:B-ATR-BAD-PRINT:s4",
+   "gov-planline:B-BOOK-STATE-RESTART-DURABLE:s4",
+   "gov-planline:B-CENSUS-OWNERLESS-REMAINDER:s4",
+   "gov-planline:B-CENSUS-OWNERLESS-TRIAGE:s4",
+   "gov-planline:B-CLOSE-WRITER-COSTS:s4",
+   "gov-planline:B-CLUSTER-BUS-PERSIST-DISPOSITION:s4",
+   "gov-planline:B-CODEX-FAILOVER:s4",
+   "gov-planline:B-COST-MATH-CONSOLIDATION:s4",
+   "gov-planline:B-CRON-VERIFIER-QUERY-FAIL:s4",
+   "gov-planline:B-CRYPTO-FEED-WATCHDOG:s4",
+   "gov-planline:B-DEAD-CODE-REACHABILITY-CENSUS:s4",
+   "gov-planline:B-DISK-HEADROOM:s4",
+   "gov-planline:B-DTREVIEW-ABSENCE-PROVENANCE:s4",
+   "gov-planline:B-ENGINE-HEARTBEAT-DEAD-PATHS:s4",
+   "gov-planline:B-ENTRY-CONSUMPTION-FRESHNESS:s4",
+   "gov-planline:B-EXPECTANCY-TUNING-ROWS-RETIRE:s4",
+   "gov-planline:B-FEED-HEALTH-GRADE-ARM:s4",
+   "gov-planline:B-FORMULA-HEALTH-AUDIT-FRESHNESS:s4",
+   "gov-planline:B-HEALTH-CHECK-REMOVAL:s4",
+   "gov-planline:B-INSTRUMENTS-OVER-RULES:s5",
+   "gov-planline:B-KRAKEN-PRIMARY-KEY-RESOLUTION:s4",
+   "gov-planline:B-LEDGER-TAIL-DISPOSITION:s4",
+   "gov-planline:B-LIVE-BANNER-ACTIVE-HOTFIX:s4",
+   "gov-planline:B-NETEV-REFUSAL-INSTRUMENT:s4",
+   "gov-planline:B-OHLC-FRAME-GUARD:s4",
+   "gov-planline:B-ORCHESTRATOR-ROUTES-REMOVAL:s4",
+   "gov-planline:B-PAPER-STANDARD-REGISTRATION:s4",
+   "gov-planline:B-PLAN-CURRENCY-CHECK:s4",
+   "gov-planline:B-PRICE-STALENESS-BOUND:s4",
+   "gov-planline:B-PRUNE-REASON-AUDIT:s4",
+   "gov-planline:B-REST-SIDES-TO-CACHE:s4",
+   "gov-planline:B-ROOT-DUPLICATE-SCANNER-RETIRE:s4",
+   "gov-planline:B-RR-FLOOR-HEADROOM:s4",
+   "gov-planline:B-RTB-ADMISSION-TIEBREAK-LIVE:s4",
+   "gov-planline:B-RTB-QUEUED-STATUS-SWEEP:s4",
+   "gov-planline:B-RTB-REFRESH-CONSOLIDATE:s4",
+   "gov-planline:B-RTB-REFRESH-LIVE-PRICE:s4",
+   "gov-planline:B-SILENT-STRATEGY-CENSUS:s4",
+   "gov-planline:B-SIZING-DEC-RESTORE:s4",
+   "gov-planline:B-SYMBOL-CLASS-IDENTITY:s4",
+   "gov-planline:B-TOKEN-BURN-CUT:s4",
+   "gov-planline:B-UNIVERSE-REFRESH-ACTS:s4",
+   "gov-planline:B-VENUE-QUIET-ALERTING:s4",
+   "gov-planline:B-VTS-NO-DECISION-VALVE:s4",
+   "gov-planline:B-VTS-TELEMETRY-AGGREGATES:s4",
+   "gov-planline:B-WAKE-ARM-EXCLUSIVE:s4",
+   "gov-planline:B-WAKE-HEARTBEAT-CONTROL-DATE:s4",
+   "gov-planline:B-WAKE-LEASE-PID-REUSE:s4",
+   "gov-planline:B-WAKE-OWNER-LOSS-VISIBLE:s4",
+   "gov-planline:B-WAKE-SELF-ADVANCE-LEAD:s4",
+   "gov-planline:B-WAKE-STATE-UNSAVED-LOUD:s4",
+   "gov-planline:B-WS-SUBSCRIBE-CLASS-FILTER:s4",
+   "gov-planline:B-XSTOCK-CORRELATION-COLLECT:s4",
+   "gov-planline:B-XSTOCK-FEE-CONTRACT:s5"
+  ],
+  "liveness": "[gov-checker] planline: enabled ref=66134bf0e7603464e8e9936b5820a17cecb2f1a7 rows4=335 rows5=5 ids=229 graded=55 legs=55 fail=0 malformed=0"
+ },
+ "census": {
+  "counts": {
+   "h": 953,
+   "n": 837,
+   "o": 536,
+   "a": [
+    0,
+    0
+   ],
+   "b": [
+    528,
+    8,
+    345,
+    178,
+    0,
+    5,
+    4,
+    0,
+    0,
+    1,
+    1,
+    2
+   ],
+   "c": [
+    0,
+    0,
+    0
+   ],
+   "cx": 1,
+   "d": 0,
+   "dx": 8,
+   "e": [
+    73,
+    2
+   ],
+   "f": [
+    5,
+    5
+   ],
+   "g": 1,
+   "sc": 0,
+   "r": 8,
+   "al": 0,
+   "po": 1,
+   "hv": [
+    176,
+    3,
+    96,
+    77,
+    0
+   ]
+  },
+  "lists": {
+   "a": [],
+   "b": [
+    [
+     237,
+     "U5",
+     "2026-11-10"
+    ],
+    [
+     1256,
+     "U4",
+     "2026-11-16"
+    ],
+    [
+     1270,
+     "U1",
+     "2026-12-11"
+    ],
+    [
+     1276,
+     "U6"
+    ],
+    [
+     1277,
+     "U6"
+    ],
+    [
+     1279,
+     "U1"
+    ],
+    [
+     1280,
+     "U1"
+    ],
+    [
+     1281,
+     "U1"
+    ]
+   ],
+   "hv": {
+    "placed": [
+     160,
+     174,
+     200,
+     211,
+     214,
+     225,
+     238,
+     303,
+     321,
+     323,
+     331,
+     384,
+     385,
+     388,
+     389,
+     390,
+     393,
+     403,
+     406,
+     407,
+     409,
+     410,
+     411,
+     422,
+     435,
+     437,
+     439,
+     440,
+     442,
+     445,
+     523,
+     525,
+     541,
+     565,
+     575,
+     578,
+     580,
+     582,
+     584,
+     586,
+     587,
+     591,
+     596,
+     620,
+     623,
+     624,
+     633,
+     667,
+     674,
+     677,
+     696,
+     702,
+     703,
+     732,
+     749,
+     751,
+     908,
+     916,
+     924,
+     936,
+     937,
+     938,
+     939,
+     945,
+     948,
+     949,
+     950,
+     952,
+     953,
+     954,
+     956,
+     957,
+     958,
+     960,
+     961,
+     962,
+     964,
+     1073,
+     1083,
+     1085,
+     1086,
+     1087,
+     1143,
+     1165,
+     1197,
+     1198,
+     1201,
+     1206,
+     1207,
+     1216,
+     1237,
+     1253,
+     1258,
+     1259,
+     1261,
+     1269
+    ],
+    "closed": [
+     146,
+     170,
+     212,
+     227,
+     228,
+     230,
+     232,
+     236,
+     295,
+     299,
+     300,
+     301,
+     320,
+     325,
+     326,
+     327,
+     328,
+     329,
+     342,
+     343,
+     345,
+     346,
+     347,
+     348,
+     381,
+     395,
+     404,
+     418,
+     431,
+     433,
+     461,
+     462,
+     500,
+     509,
+     511,
+     516,
+     520,
+     524,
+     536,
+     554,
+     555,
+     562,
+     576,
+     595,
+     607,
+     613,
+     650,
+     691,
+     750,
+     754,
+     756,
+     911,
+     913,
+     915,
+     955,
+     969,
+     971,
+     992,
+     997,
+     1001,
+     1021,
+     1027,
+     1047,
+     1065,
+     1075,
+     1076,
+     1098,
+     1145,
+     1146,
+     1151,
+     1170,
+     1173,
+     1199,
+     1208,
+     1215,
+     1243,
+     1255
+    ],
+    "vanished": []
+   },
+   "sc": [],
+   "reused": [
+    559,
+    561,
+    642,
+    646,
+    648,
+    660,
+    741,
+    921
+   ],
+   "po": [
+    1261
+   ],
+   "al": null,
+   "c": [],
+   "cx": [
+    696
+   ],
+   "d": [],
+   "dx": [
+    "51",
+    "51b",
+    "58",
+    "88",
+    "108",
+    "135a",
+    "165",
+    "173"
+   ],
+   "e": [
+    [
+     "78",
+     "19b"
+    ],
+    [
+     "99",
+     "row 100"
+    ]
+   ],
+   "f": {
+    "new": [
+     "§4:51:B-PATTERN-ENUM-DRIFT",
+     "§4:55:B-RTB-REFRESH-CONSOLIDATE",
+     "§0:B-MEASURE-GATE",
+     "§0:B-TOKEN-WATCH",
+     "§5:B-XSTOCK-FEE-CONTRACT"
+    ],
+    "all": [
+     "§4:51:B-PATTERN-ENUM-DRIFT",
+     "§4:55:B-RTB-REFRESH-CONSOLIDATE",
+     "§0:B-MEASURE-GATE",
+     "§0:B-TOKEN-WATCH",
+     "§5:B-XSTOCK-FEE-CONTRACT"
+    ]
+   },
+   "g": {
+    "diffs": [
+     {
+      "session": "CC-B",
+      "recount": 99,
+      "table": 100
+     },
+     {
+      "session": "CC-C",
+      "recount": 88,
+      "table": 85
+     },
+     {
+      "session": "CC-INFRA",
+      "recount": 55,
+      "table": 54
+     }
+    ],
+    "commit": null,
+    "sameCommit": null
+   }
+  }
+ },
+ "aliasRows": [
+  {
+   "alias": "B-GRID-REPRESENTABILITY",
+   "canonical": "F-G-1",
+   "ruling": "One batch, two names, both on its BATCH_CATALOG.md entry (\"F-G-1 / B-GRID-REPRESENTABILITY\"); carried from scripts/inventory/unify.py EQUIV (\"Langston-ruled equivalences\", 0f6f445f3) by B-BATCH-ID-ALIAS-GRAMMAR OBJ-1."
+  },
+  {
+   "alias": "B-EXIT-TRANSACTABLE-SIDE",
+   "canonical": "F-G-2",
+   "ruling": "One batch, two names, both on its BATCH_CATALOG.md entry (\"F-G-2 / B-EXIT-TRANSACTABLE-SIDE\"); carried from scripts/inventory/unify.py EQUIV (\"Langston-ruled equivalences\", 0f6f445f3) by B-BATCH-ID-ALIAS-GRAMMAR OBJ-1."
+  },
+  {
+   "alias": "B-ATR-SOURCE-FIX",
+   "canonical": "P19-B8.5l",
+   "ruling": "One batch, two names, both on its BATCH_CATALOG.md row (\"P19-B8.5l (B-ATR-SOURCE-FIX ...)\"); carried from scripts/inventory/unify.py EQUIV (\"Langston-ruled equivalences\", 0f6f445f3) by B-BATCH-ID-ALIAS-GRAMMAR OBJ-1."
+  },
+  {
+   "alias": "reorg-B2",
+   "canonical": "P19-REORG-B2",
+   "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+  },
+  {
+   "alias": "reorg-B2.1",
+   "canonical": "P19-REORG-B2.1",
+   "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+  },
+  {
+   "alias": "reorg-B2.2",
+   "canonical": "P19-REORG-B2.2",
+   "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+  },
+  {
+   "alias": "reorg-B2.3",
+   "canonical": "P19-REORG-B2.3",
+   "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+  },
+  {
+   "alias": "reorg-B3",
+   "canonical": "P19-REORG-B3",
+   "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+  },
+  {
+   "alias": "reorg-B3.1",
+   "canonical": "P19-REORG-B3.1",
+   "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+  },
+  {
+   "alias": "reorg-B3.2",
+   "canonical": "P19-REORG-B3.2",
+   "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+  },
+  {
+   "alias": "reorg-B3.3",
+   "canonical": "P19-REORG-B3.3",
+   "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+  },
+  {
+   "alias": "reorg-B3.3x",
+   "canonical": "P19-REORG-B3.3x",
+   "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+  },
+  {
+   "alias": "reorg-B3.3y",
+   "canonical": "P19-REORG-B3.3y",
+   "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+  },
+  {
+   "alias": "reorg-B4",
+   "canonical": "P19-REORG-B4",
+   "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+  },
+  {
+   "alias": "reorg-B4.1",
+   "canonical": "P19-REORG-B4.1",
+   "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+  }
+ ],
+ "aliasVerdicts": {
+  "F-G-1": {
+   "completionAddTime": "2026-11-06T10:19:21.000Z",
+   "scopeAddTime": null,
+   "hasCompletionReport": true,
+   "pinned": true,
+   "reopened": false
+  },
+  "F-G-2": {
+   "completionAddTime": "2026-09-28T21:27:42.000Z",
+   "scopeAddTime": "2026-08-26T21:27:08.000Z",
+   "hasCompletionReport": true,
+   "pinned": true,
+   "reopened": false
+  },
+  "P19-B8.5l": {
+   "completionAddTime": "2026-07-27T12:41:33.000Z",
+   "scopeAddTime": "2026-07-27T12:07:35.000Z",
+   "hasCompletionReport": true,
+   "pinned": true,
+   "reopened": false
+  },
+  "P19-REORG-B2": {
+   "completionAddTime": "2026-06-20T10:49:53.000Z",
+   "scopeAddTime": "2026-06-20T00:08:45.000Z",
+   "hasCompletionReport": true,
+   "pinned": true,
+   "reopened": false
+  },
+  "P19-REORG-B2.1": {
+   "completionAddTime": "2026-06-21T10:43:52.000Z",
+   "scopeAddTime": "2026-06-20T23:04:34.000Z",
+   "hasCompletionReport": true,
+   "pinned": true,
+   "reopened": false
+  },
+  "P19-REORG-B2.2": {
+   "completionAddTime": "2026-06-23T20:02:25.000Z",
+   "scopeAddTime": "2026-06-21T10:15:02.000Z",
+   "hasCompletionReport": true,
+   "pinned": true,
+   "reopened": false
+  },
+  "P19-REORG-B2.3": {
+   "completionAddTime": "2026-06-27T08:39:32.000Z",
+   "scopeAddTime": "2026-06-26T22:39:51.000Z",
+   "hasCompletionReport": true,
+   "pinned": true,
+   "reopened": false
+  },
+  "P19-REORG-B3": {
+   "completionAddTime": "2026-06-23T23:36:41.000Z",
+   "scopeAddTime": "2026-06-22T10:55:19.000Z",
+   "hasCompletionReport": true,
+   "pinned": true,
+   "reopened": false
+  },
+  "P19-REORG-B3.1": {
+   "completionAddTime": null,
+   "scopeAddTime": null,
+   "hasCompletionReport": false,
+   "pinned": false,
+   "reopened": false
+  },
+  "P19-REORG-B3.2": {
+   "completionAddTime": null,
+   "scopeAddTime": null,
+   "hasCompletionReport": false,
+   "pinned": false,
+   "reopened": false
+  },
+  "P19-REORG-B3.3": {
+   "completionAddTime": "2026-06-24T18:00:56.000Z",
+   "scopeAddTime": "2026-06-24T17:48:40.000Z",
+   "hasCompletionReport": true,
+   "pinned": true,
+   "reopened": false
+  },
+  "P19-REORG-B3.3x": {
+   "completionAddTime": "2026-06-24T21:57:56.000Z",
+   "scopeAddTime": "2026-06-24T21:50:31.000Z",
+   "hasCompletionReport": true,
+   "pinned": true,
+   "reopened": false
+  },
+  "P19-REORG-B3.3y": {
+   "completionAddTime": "2026-06-24T21:32:00.000Z",
+   "scopeAddTime": null,
+   "hasCompletionReport": true,
+   "pinned": true,
+   "reopened": false
+  },
+  "P19-REORG-B4": {
+   "completionAddTime": "2026-06-25T21:44:42.000Z",
+   "scopeAddTime": "2026-06-25T10:10:02.000Z",
+   "hasCompletionReport": true,
+   "pinned": true,
+   "reopened": false
+  },
+  "P19-REORG-B4.1": {
+   "completionAddTime": "2026-06-25T22:46:36.000Z",
+   "scopeAddTime": "2026-06-25T22:34:37.000Z",
+   "hasCompletionReport": true,
+   "pinned": true,
+   "reopened": false
+  }
+ }
+}

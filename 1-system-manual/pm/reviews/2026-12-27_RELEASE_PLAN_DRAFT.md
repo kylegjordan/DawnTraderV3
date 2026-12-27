@@ -1,0 +1,39 @@
+# Release plan after January 6 — PM draft r1 (T28)
+
+**Status:** draft for the owners and Langston. Nothing here gives a deploy slot. Kyle sees it once the group agrees, before January 6.
+**Earliest deploy:** after 2027-01-06 21:17Z (Entry Gate D sessions). Serving build `cb572666b`.
+
+## Facts read (2026-12-27 12:51Z, `git log --first-parent cb572666b..origin/migration/aws-supabase`)
+- 274 first-parent commits touch `server`, `client`, `shared` or `drizzle`. The code of nearly every waiting batch is already on the shared branch, in the order below.
+- `cb572666b` was cut as a side branch from `bf656884c` (parents `5a7f8cb1e`, then `bf656884c`). A release can be cut the same way: a side branch off the serving build, or a point on the shared branch.
+- A cut at a point on the shared branch carries everything before it. A side branch carries only what is picked, but each pick is new code that needs its own tests and review.
+- The alert lock `35fa803be` (Nov 27) is the 13th app commit in line and is not in the serving build. So EVERY cut on the shared branch carries it, and it must not ship without the KD-276 batching fix (`a27c9a802`: 97 writers, 17 written, 80 threw).
+
+## Order on the branch (position of first and last production-code commit)
+| cut | positions | batches |
+|---|---|---|
+| **R1** | 0-115 | B-PRICE-SIDE-BY-JOB, KRAKEN-PRIMARY-KEY, UNIVERSE-REFRESH-ACTS, BID-TRIGGER-RELAND (first part), VTS-REST-DEADLINE, ALERT-QUEUE-INTEGRITY, PRICE-FEED-COVERAGE, REGIME-ENUM-ALIGN, SYMBOL-CLASS-IDENTITY, COST-ENV-CAPTURE, INTAKE-SELF-RECOVERY, 2a RTB-PROMOTION-RETRY-STORM (91-92), 2b TEC-PRIME-BOOT-RACE (99-100), XSTOCK-ATR-RECORD, 2c DB-REACHABILITY-ALERT (102-105), 2d DB-UNREACHABLE-POSTURE (108-115) · **plus the KD-276 fix** |
+| **R2** | 117-145 | NETEV-REFUSAL-INSTRUMENT remainder, 99 EPOCH-PARITY-FENCE (124-129), OPEN-REFUSAL-DURABLE-ROW, VTS-REPLAY-GAPS |
+| **R3** | 147-194 | 121 ROLLBACK-EPOCH-FORWARD (147-153), STALE-BOOK-DEPTH-REFUSAL, 99a VTS-CRYPTO-DI-CARRY, 185 code (no table drop), 104 EXCURSION-RECORD, 118 RECORDER-BOOT-SET, 120, 106 PAPER-LANE-PROVENANCE, 119 A/B, 99b RTB-REFRESH-INCARNATION (183), 99c ORCH-BAR-TIME (189-191) |
+| **R4** | 196-273 | 123 P6, 124c objectives 6 and 9, 107's code, Entry Gate increment E (211), 114, #707 (222), 52a, 115, 65, 19a, 2a0j, 3b, 3c, 87a, #1281 |
+
+## Known order limits
+- 2a, 2b, 2c, 2d in that order (KD-185, MASTER_PLAN §2 NEW item 3); 2a waits for the Entry Gate close.
+- 121 after 99 defines the epoch stamp. 99a after 2d (KD-240). 99b live before 106 Step 7 and before row 100 (KD-258); 99c after 99b is live and verified, before row 100 (KD-260).
+- 185's table drop after 99 fence-a and 121 are live and verified, never with 99.
+- #707 re-dates its migration, runner and register before the deploy that carries it.
+- After a passing KD-183 drill, no deploy until the D3 tally is read. The nginx fence stays until the end-of-pin lift.
+
+## Conflicts the draft does not settle
+1. **99c needs 99b live and verified first, but both sit in R3** (183 and 189), and 106 (176-180) sits before 99b. Either R3 splits at 183, or the group agrees one release with 99b verified first.
+2. **The KD-276 fix is not written yet** and will land after position 273. For R1 it must be carried onto the release cut. That is new code on that cut: Langston's review and tests there.
+3. **Later repairs to earlier batches** sit late on the branch (BID-TRIGGER-RELAND at 235, ENTRY-GATE at 211). A cut before the repair ships the unrepaired version.
+4. R1 is large (about 115 app commits). Its risk is that a fault cannot be traced quickly to one batch.
+
+## Asked of the group
+- **Each owner:** for your batches, (a) any that cannot ship in the cut shown; (b) any later commit that repairs earlier code and must travel with it; (c) your Step 7 reads that need an observation window with no other deploy in it, and how long; (d) migrations that need a stopped app or an order.
+- **Langston:** four cuts on the shared branch as above, or one release of the whole branch with staged verification? Which is safer, and what is the smallest number you would accept?
+
+## Checks
+- Position table: first-parent read above. The commit subject names the batch, so code landed inside a merge commit is listed under the merge, not its batch: owners confirm their row.
+- NOT read: whether each cut builds and passes tests on its own.

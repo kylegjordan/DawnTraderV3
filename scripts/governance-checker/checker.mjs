@@ -15,8 +15,8 @@ import {
   DOCS, CLASS_DOCSET, DEFAULT_CLASS, HOLLOW_NET_LINE_FLOOR, REQUIRED_IF,
   CODE_PREFIXES, GOVERNANCE_PREFIXES, HOUSEKEEPING_ONLY_PATHS, HOUSEKEEPING_ONLY_BASENAMES,
   SCOPE_DIR, CHANGE_CLASS_MARKER, VALID_CLASSES, CORE_ENGINE_PATHS,
-  extractBatchId, batchIdToFileRegex, LEDGER_ROWS, GOV_REF, PLAN_LINE, extractLeadingBatchId,
-  STATUS_PREFIXES,
+  extractBatchId, LEDGER_ROWS, GOV_REF, PLAN_LINE, extractLeadingBatchId,
+  STATUS_PREFIXES, BATCH_ID_PATTERNS, ALIAS_FILE, parseAliasFile, batchNamesToFileRegex,
 } from './config.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -163,6 +163,34 @@ export function classifyCommit(files) {
   return { code, governance, housekeepingOnly };
 }
 
+// ── B-BATCH-ID-ALIAS-GRAMMAR OBJ-1 / C-1: the alias map every document lookup reads ──────────────────────────
+// A batch's documents can be filed under ANY of its names (F-G-2's scope is B_EXIT_TRANSACTABLE_SIDE_SCOPE.md;
+// reorg-B3.3's is REORG_B3.3_SCOPE.md), so every lookup below matches the canonical id AND every alias.
+// The map is SET once by the entry point that read ALIAS_FILE (the poller and the census at the graded ref,
+// loadAliasesAt; a preview or crew tool its own way). UNSET ⇒ every lookup THROWS: a lookup run without the
+// aliases reports a document filed under the other name as missing, i.e. it pages for a document that exists,
+// and a silently-empty map would do that with no error anywhere (the #449 shape).
+let ALIASES = null;
+export function setAliasMap(map) {
+  if (!(map instanceof Map)) throw new Error('setAliasMap: not a Map (load it with parseAliasFile)');
+  ALIASES = map;
+  return map;
+}
+export function aliasMap() {
+  if (!ALIASES) throw new Error(`checker.mjs: the batch-id alias map is not loaded; read ${ALIAS_FILE} at the graded ref (loadAliasesAt) before any document lookup`);
+  return ALIASES;
+}
+// Read the alias file AT `ref` and set it. showFileAt returns null for an absent file, which parseAliasFile
+// refuses ("empty or unread"); a malformed file throws too. The caller turns a throw into its own refusal.
+export function loadAliasesAt(ref, show = showFileAt) {
+  return setAliasMap(parseAliasFile(show(ref, ALIAS_FILE)));
+}
+// The offline tools (backtest, previews) read at GOV_REF, as every symbolic reader here does.
+export function loadAliasesAtGovRef() {
+  return setAliasMap(parseAliasFile(showFile(ALIAS_FILE)));
+}
+const namesRegex = (batchId) => batchNamesToFileRegex(batchId, aliasMap());
+
 // ── presence ─────────────────────────────────────────────────────────────────
 // file-glob doc: does a file in `dir` whose name matches BOTH the batch-id and the
 // doc's `match` pattern exist? Returns the matching path(s).
@@ -171,7 +199,7 @@ export function classifyCommit(files) {
 // serves both paths and no per-id ls-tree runs. Omitted, it is read here exactly as before.
 export function findGlobDoc(batchId, docKey, names = lsTreeNames(DOCS[docKey].dir)) {
   const spec = DOCS[docKey];
-  const re = batchIdToFileRegex(batchId);
+  const re = namesRegex(batchId);
   return names
     .filter((name) => re.test(name) && spec.match.test(name))
     .map((name) => join(spec.dir, name));
@@ -182,7 +210,7 @@ export function findEntryDoc(batchId, docKey) {
   const spec = DOCS[docKey];
   const content = showFile(spec.path);
   if (content === null) return false;
-  return batchIdToFileRegex(batchId).test(content);
+  return namesRegex(batchId).test(content);
 }
 
 export function docPresent(batchId, docKey) {
@@ -294,7 +322,7 @@ export function ledgerRowInText(text, spec) {
 // firstAddCommitMs ALSO returns null ⇒ not graded ⇒ an OPEN alert RESOLVES — the opposite direction from a failed
 // `git show`; it shows as a flap plus a spurious governance-checker resolve, not a silent loss (Langston Step 4, c4).
 // INHERITED EDGE (reader r2): the
-// report list comes from findGlobDoc → batchIdToFileRegex (config.mjs), which accepts a separator-led suffix, so
+// report list comes from findGlobDoc → batchNamesToFileRegex (config.mjs; every name of the batch), which accepts a separator-led suffix, so
 // a batch id can match a NEIGHBOUR's report (`B-DISCORD` ↔ `B_DISCORD_<X>_COMPLETION_REPORT.md`): the earliest
 // of them sets the date and any of them can carry the row. Every doc-set check shares this; not changed here.
 export function checkLedgerRows(batchId, io = { findGlobDoc, completionReportCommitTime, showFile }) {
@@ -416,9 +444,12 @@ export function presprintRows(planText) {
   return { items, malformed, conflicts, headerLine: headers[0] };
 }
 // Exact ids in a cell, as a SET — never substring (Langston's pre-audit r3 condition: `B-TOKEN-WATCH` must not
-// match row 197a's `B-TOKEN-WATCH-AUTH`). EVERY config grammar form (the B79.0n form included, Langston Step-2 r5 fold) plus the F-G-* form it lacks (config.mjs:30-31) and
-// the PAPER-RESET-* procedure name.
-const CELL_ID = /(?<![A-Za-z0-9-])(?:P\d{1,3}-B\d+(?:\.\d+)?[a-z]?|B-NEW-\d+[a-z]?|B\d{2,}\.\d+[a-z]?(?:-[A-Z])?|B-[A-Z][A-Z0-9]+(?:-(?:[A-Z0-9]*\d[a-z]|[A-Z0-9]+))*(?:\.\d+)?|T-[A-Z][A-Z0-9]+(?:-[A-Z0-9]+)*|F-G-\d+[a-z]?|PAPER-RESET-\d+)(?![A-Za-z0-9_])(?!-[A-Za-z0-9])/g;
+// match row 197a's `B-TOKEN-WATCH-AUTH`; census.test.mjs PS10 is that fixture). DERIVED from BATCH_ID_PATTERNS
+// (B-BATCH-ID-ALIAS-GRAMMAR P-5, Langston Step-2 Q6): this was a third hand copy of the grammar, kept because the
+// commit grammar lacked the F-G-* form; that form is now a pattern line, so the reason for the copy is gone.
+// The one form that is NOT a batch id, the PAPER-RESET-<n> procedure name, is added here. The boundaries are
+// the copy's own: no letter, digit or hyphen before; no letter, digit, underscore or `-<alnum>` after.
+const CELL_ID = new RegExp(`(?<![A-Za-z0-9-])(?:${[...BATCH_ID_PATTERNS.map((re) => re.source), 'PAPER-RESET-\\d+'].map((src) => `(?:${src})`).join('|')})(?![A-Za-z0-9_])(?!-[A-Za-z0-9])`, 'g');
 export function idsInCell(cell) { return [...new Set(deMark(cell).match(CELL_ID) || [])]; }
 // The seven plain states (config.mjs STATUS_PREFIXES): strip leading non-alphanumerics, longest prefix wins.
 const PREFIXES_LONGEST_FIRST = [...STATUS_PREFIXES].sort((a, b) => b[0].length - a[0].length);
@@ -567,7 +598,7 @@ export function recentBatchIds(n = 200) {
 // `change-class:` marker. Returns { class, declared, scopePath } — class falls back to
 // DEFAULT_CLASS (strictest) when undeclared/missing/unparseable (fail-closed, Langston).
 export function readDeclaredClass(batchId) {
-  const re = batchIdToFileRegex(batchId);
+  const re = namesRegex(batchId);
   // prefer a file whose name has the batch-id AND looks like a scope (not pre-audit/change-list)
   // .sort() for deterministic selection when a batch has multiple scope files (Langston Step-4 a).
   const candidates = lsTreeNames(SCOPE_DIR).filter((n) => re.test(n) && /SCOPE/i.test(n)).sort();

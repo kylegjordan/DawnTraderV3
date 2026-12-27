@@ -1,0 +1,88 @@
+# LANDING CHECK (Langston Step-4 Part A condition (iii); PM release 1586740706494521495). Generated 2026-12-27T13:47:45Z.
+# Landing head = 50b745fa9d0cfe0f58c138d1ccae89ba86645879: the approved tip 4c0b6b4140d0dac36bf6c56f9d9b4fc18c1e9090 rebased onto origin/migration/aws-supabase 1aae8ca25.
+#   The 20 commits it was rebased over touch none of the batch's 41 files: git diff 4c0b6b414 50b745fa9d0cfe0f58c138d1ccae89ba86645879 -- <those 41> is empty.
+# 1. Suites at the landing head (Windows; Linux adds 3 inode checks to poller): poller 498/0, census 240/0, heartbeat 103/0,
+#    plan-table 7/0, batch_ids 162/0, slot-check 87 PASS/0 FAIL, closeout self-test 7/0; parity RED by design 22 agree/23 disagree of 45;
+#    CLAUDE.md 77955 of 78000 B.
+# 2. P-9 below: OLD tree 7dc9b95aa vs NEW tree 50b745fa9d0cfe0f58c138d1ccae89ba86645879, both graded AT 50b745fa9d0cfe0f58c138d1ccae89ba86645879, NOW_MS 1798379101047 (the landing time, not the earlier fixed NOW),
+#    census window from 6cce9520638ddf5e4610b8df1084494a693d6e87. Every OLD-vs-NEW set is 0, as approved. Versus p9b: enforceable 13 -> 11 under BOTH trees
+#    and gov-staleopen:B-NEWS-ALTDATA-LAYER leaves the NEW-opens-already-open context list: the window moved, the same under either tree.
+# 3. Leading-id diff, OLD vs NEW extractLeadingBatchId over the head's 300-commit window (p9c_leading.json): 298 same, 0 lost, 0 changed,
+#    2 gained, both null -> id and both with no CODE_PREFIXES file, so neither is enforceable:
+#      ff6b21c70 -> P19-B-FEEVIABILITY (1 file: Change Lists/P19_B_FEEVIABILITY_686_P1_OLD_WRITER_FREE.md)
+#      9a4533371 -> R-XSTOCK-PATTERN-TYPE (2 files: RUNNING_ISSUES.md, SPRINT_TO_LIVE_PLAN.md)
+#    Alias resolution fires on 0 leading ids in the window.
+# 4. Live open keys re-read from staging /var/lib/governance-checker/state.json (live gradedRefSha 56021fceb): 25 gov- keys,
+#    identical to the 13:2xZ read (p9c_live_keys.txt).
+# 5. Commit rate on origin/migration/aws-supabase at 13:47Z: 445 in the last day, 241/day over 3 days, 243/day over 7 days.
+#    The 300-commit window spans 2026-12-26T20:03:05Z to 2026-12-27T13:41:41Z, about 17.6 hours: it turns over in under a day.
+
+P-9 dry run at ref 50b745fa9d0cfe0f58c138d1ccae89ba86645879 (window 300 commits; census window from 6cce9520638ddf5e4610b8df1084494a693d6e87); cutoff 2026-06-24T12:07:01.000Z
+OLD tree aliasAware=false batches=19 enforceable=11; NEW tree aliasAware=true batches=21 enforceable=11; live open gov keys=25
+
+(a) THE TICK — batch rules on the 300-commit window
+  SET 1 would-mint minus already-active (NEW opens, not open live, OLD would not open) (0)
+  SET 1 (context) NEW opens that are already open live (2)
+  gov-openmaxage:B-DB-SIZE-RELIEF
+  gov-staleopen:T-W20C-SCALAR-LEG
+  SET 2 active that would clear (open live; OLD keeps it; NEW resolves it) (0)
+  SET 2 batches graded today that leave grading (enforceable OLD, not NEW) (0)
+  SET 2 (reverse) batches that newly enter grading (enforceable NEW, not OLD) (0)
+  batches in the window only under NEW (the grammar reads them now) (2)
+  P19-B-FEEVIABILITY
+  R-XSTOCK-PATTERN-TYPE
+  batches in the window only under OLD (0)
+  SET 3 verdict flips per id (same id under both trees) (0)
+  orphan sweep resolves OLD only (live keys) (0)
+  orphan sweep resolves NEW only (live keys) (0)
+  orphan sweep over 25 live keys: OLD resolve 0 keep 0; NEW resolve 0 keep 0
+  tick opens OLD only (0)
+  tick opens NEW only (0)
+  tick resolves OLD only (0)
+  tick resolves NEW only (0)
+  SET 3 (whole history) every alias-file canonical id, close/scope/pin verdict under each tree
+    same  F-G-1 (alias B-GRID-REPRESENTABILITY): OLD {"completionAddTime":"2026-11-06T10:19:21.000Z","scopeAddTime":null,"hasCompletionReport":true,"pinned":true,"reopened":false}
+    FLIP  F-G-2 (alias B-EXIT-TRANSACTABLE-SIDE): OLD {"completionAddTime":"2026-09-28T21:27:42.000Z","scopeAddTime":null,"hasCompletionReport":true,"pinned":true,"reopened":false}
+           NEW {"completionAddTime":"2026-09-28T21:27:42.000Z","scopeAddTime":"2026-08-26T21:27:08.000Z","hasCompletionReport":true,"pinned":true,"reopened":false}
+    same  P19-B8.5l (alias B-ATR-SOURCE-FIX): OLD {"completionAddTime":"2026-07-27T12:41:33.000Z","scopeAddTime":"2026-07-27T12:07:35.000Z","hasCompletionReport":true,"pinned":true,"reopened":false}
+    same  P19-REORG-B2 (alias reorg-B2): OLD {"completionAddTime":"2026-06-20T10:49:53.000Z","scopeAddTime":"2026-06-20T00:08:45.000Z","hasCompletionReport":true,"pinned":true,"reopened":false}
+    same  P19-REORG-B2.1 (alias reorg-B2.1): OLD {"completionAddTime":"2026-06-21T10:43:52.000Z","scopeAddTime":"2026-06-20T23:04:34.000Z","hasCompletionReport":true,"pinned":true,"reopened":false}
+    same  P19-REORG-B2.2 (alias reorg-B2.2): OLD {"completionAddTime":"2026-06-23T20:02:25.000Z","scopeAddTime":"2026-06-21T10:15:02.000Z","hasCompletionReport":true,"pinned":true,"reopened":false}
+    same  P19-REORG-B2.3 (alias reorg-B2.3): OLD {"completionAddTime":"2026-06-27T08:39:32.000Z","scopeAddTime":"2026-06-26T22:39:51.000Z","hasCompletionReport":true,"pinned":true,"reopened":false}
+    same  P19-REORG-B3 (alias reorg-B3): OLD {"completionAddTime":"2026-06-23T23:36:41.000Z","scopeAddTime":"2026-06-22T10:55:19.000Z","hasCompletionReport":true,"pinned":true,"reopened":false}
+    same  P19-REORG-B3.1 (alias reorg-B3.1): OLD {"completionAddTime":null,"scopeAddTime":null,"hasCompletionReport":false,"pinned":false,"reopened":false}
+    same  P19-REORG-B3.2 (alias reorg-B3.2): OLD {"completionAddTime":null,"scopeAddTime":null,"hasCompletionReport":false,"pinned":false,"reopened":false}
+    FLIP  P19-REORG-B3.3 (alias reorg-B3.3): OLD {"completionAddTime":"2026-06-24T18:00:56.000Z","scopeAddTime":null,"hasCompletionReport":true,"pinned":true,"reopened":false}
+           NEW {"completionAddTime":"2026-06-24T18:00:56.000Z","scopeAddTime":"2026-06-24T17:48:40.000Z","hasCompletionReport":true,"pinned":true,"reopened":false}
+    FLIP  P19-REORG-B3.3x (alias reorg-B3.3x): OLD {"completionAddTime":"2026-06-24T21:57:56.000Z","scopeAddTime":null,"hasCompletionReport":true,"pinned":true,"reopened":false}
+           NEW {"completionAddTime":"2026-06-24T21:57:56.000Z","scopeAddTime":"2026-06-24T21:50:31.000Z","hasCompletionReport":true,"pinned":true,"reopened":false}
+    same  P19-REORG-B3.3y (alias reorg-B3.3y): OLD {"completionAddTime":"2026-06-24T21:32:00.000Z","scopeAddTime":null,"hasCompletionReport":true,"pinned":true,"reopened":false}
+    same  P19-REORG-B4 (alias reorg-B4): OLD {"completionAddTime":"2026-06-25T21:44:42.000Z","scopeAddTime":"2026-06-25T10:10:02.000Z","hasCompletionReport":true,"pinned":true,"reopened":false}
+    same  P19-REORG-B4.1 (alias reorg-B4.1): OLD {"completionAddTime":"2026-06-25T22:46:36.000Z","scopeAddTime":"2026-06-25T22:34:37.000Z","hasCompletionReport":true,"pinned":true,"reopened":false}
+
+(b) THE PLAN-LINE RULE
+  SET 1 would-mint minus already-active (0)
+  SET 2 active that would clear (0)
+  opens OLD only (0)
+  opens NEW only (0)
+  resolves OLD only (0)
+  resolves NEW only (0)
+
+(c) THE WEEKLY CENSUS (counts are a weekly report, not alerts; a changed count is the change)
+  count b: [528,8,345,175,1,7,4,0,0,1,1,2] -> [528,8,345,178,0,5,4,0,0,1,1,2]
+  count d: 1 -> 0
+  count dx: 9 -> 8
+  list d leaves (1)
+  "124b"
+  list d enters (0)
+  list dx leaves (1)
+  "2a0f"
+  list dx enters (0)
+
+(d) LOOKUP-DEFECT CLASS — an OLD would-mint whose document the NEW tree finds under an alias
+  OLD tick opens a doc alert NEW does not (0)
+
+(e) PER BATCH, the P19-B-<NAME> ids
+  P19-B-FEEVIABILITY: OLD not in window
+                      NEW {"id":"P19-B-FEEVIABILITY","lastCodeRaw":null,"lastCode":null,"completionAddTime":null,"scopeAddTime":"2026-08-10T13:55:57.000Z","reopened":false,"pinned":false,"enforceable":false}
+  any tick alert naming one (0)

@@ -39,6 +39,7 @@ import {
   type B2ListedVersion,
 } from '../services/data-archive/storage-client.js';
 import { loadColdLimits } from '../services/data-archive/cold-limits.js';
+import { DATA_LIFECYCLE_SCOPE_SQL } from '../services/data-archive/hot-horizon.js';
 import { isDirectEntry } from './direct-entry.js';
 
 export interface UnboundColdRow {
@@ -244,7 +245,7 @@ async function main(): Promise<void> {
   await client.connect();
   try {
     const c = await client.query(
-      `SELECT value FROM module_constants WHERE module_name = 'data_lifecycle' AND constant_name = 'cold_bucket'`,
+      `SELECT value FROM module_constants WHERE ${DATA_LIFECYCLE_SCOPE_SQL} AND constant_name = 'cold_bucket'`,
     );
     if (typeof c.rows[0]?.value !== 'string') throw new Error('[B75 cold-bind] missing data_lifecycle.cold_bucket');
     const bucket: string = c.rows[0].value;

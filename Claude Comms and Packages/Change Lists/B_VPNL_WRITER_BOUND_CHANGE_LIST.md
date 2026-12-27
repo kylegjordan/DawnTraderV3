@@ -92,7 +92,7 @@ SELECT ..., (percentile_cont(0.5) WITHIN GROUP (ORDER BY virtual_pnl_pct))::floa
 - Related suites 85/85 locally; tsc baseline 313 = 313. CI: run for `287a4a547` pending at push; `4f6f6bc55` contained in a later run.
 
 ## ⚠ NOT RE-READ / NOT EXECUTED
-- **The aggregator SQL has not run against Postgres** (no staging read under PM's terms; no local Postgres). Syntax at risk: `percentile_cont … WITHIN GROUP … FILTER` with an outer cast (parenthesised), `->>`/`::float` casts. Step 7 runs it first thing; a failure there is a Step 9 fold.
+- **DISCHARGED 2026-12-27, see "AGGREGATOR SQL RUN" below.** ~~The aggregator SQL has not run against Postgres~~ (no staging read under PM's terms; no local Postgres). Syntax at risk: `percentile_cont … WITHIN GROUP … FILTER` with an outer cast (parenthesised), `->>`/`::float` casts. Step 7 runs it first thing; a failure there is a Step 9 fold.
 
 ## Judgement calls — attack these
 1. **Config-refused rows are written only after the ATR check passes** — a trade with no ATR still writes nothing, refused config or not (pre-batch skip kept). Should a refused config write before the ATR skip?
@@ -114,3 +114,8 @@ SELECT ..., (percentile_cont(0.5) WITHIN GROUP (ORDER BY virtual_pnl_pct))::floa
 - O-6: R-1/R-3/R-4 re-run by a non-author before OBJ-1 closes.
 - DEPLOY_WINDOWS row lands before Step 6, after PM's release-done post (draft in pre-audit §10 O-3).
 - Timing question (when the replay runs) is PM T6 item 52 for Kyle; nothing here depends on it.
+## AGGREGATOR SQL RUN — ALL FOUR STATEMENTS EXECUTE ON POSTGRES (2026-12-27 11:57:13Z, PM slot 6)
+- One dt-sql call (an earlier attempt failed in 1 s on my own wrong column name in the O-4 line before any aggregator statement ran). The four statements were rendered from `exit-strategy-ablation-aggregator.ts` at the ref with `windowStart` = 2026-12-26T00:00Z and no regime, class or calibration clause (the widest form), read-only, 60 s limit, 2 s wall.
+- **Syntax risk discharged:** `percentile_cont … WITHIN GROUP … FILTER` with the parenthesised outer cast, and the `->>`/`::float` casts, all parse and run.
+- **The population it read:** 468 rows, created Dec 26 01:01:29Z → Dec 27 06:10:34Z = 12 variants × 39 trades; distinct-trade count (non-A, P&L not NULL) 39. Every row is pre-batch: no `validity` key (all read `ok`), `window_end_gap_s` and `window_coverage` absent, so gap_unknown 39 and coverage_known 0 on every variant; 0 rows with NULL P&L. Variant A ties itself 39 of 39 (diff 0 by construction).
+- This is a parse-and-run check on today's rows, not Step 7: the batch is not deployed, so nothing here exercises its writer.

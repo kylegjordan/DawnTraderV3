@@ -45,18 +45,24 @@ with e as (
 ), newest as (
   select v, n from e order by v desc limit 1
 ), c as (
-  select 'a. the first version is 1 and its old_balance is NULL' clause,
+  -- executeReanchor (portfolio-anchor-service.ts) writes old_balance = the existing portfolio_state balance whenever a state
+  -- row exists, and version = (its anchor_version ?? 0) + 1. So a version-1 row carries a non-NULL old_balance whenever a
+  -- state row stood at version 0 before the ledger began: the discriminator is that version-0 row, not the event's age.
+  -- The ledger cannot see that row, so a non-NULL v1 old_balance is PARTIAL with its figure named, never PASS or FAIL.
+  -- (B-BALANCE-CORRECTNESS-PROOF §D, Langston gate 1 ruling 1586706786205966448.)
+  select 'a. the first version is 1; its old_balance is NULL, or a version-0 state balance the ledger cannot check' clause,
          count(*) checked,
-         count(*) filter (where v <> 1 or o is not null) failures,
-         string_agg(case when v <> 1 or o is not null then 'v' || v || ' old=' || coalesce(o::text, 'null') end, ' ') detail
+         count(*) filter (where v <> 1) failures,
+         string_agg(case when v <> 1 or o is not null then 'v' || v || ' old=' || coalesce(o::text, 'null') end, ' ') detail,
+         count(*) filter (where v = 1 and o is not null) partials
   from e where v_prev is null
   union all
   select 'b. versions are contiguous', count(*), count(*) filter (where v <> v_prev + 1),
-         string_agg(case when v <> v_prev + 1 then 'v' || v_prev || ' then v' || v end, ' ')
+         string_agg(case when v <> v_prev + 1 then 'v' || v_prev || ' then v' || v end, ' '), 0
   from e where v_prev is not null
   union all
   select 'c. old_balance(v) = new_balance(v-1)', count(*), count(*) filter (where o is distinct from n_prev),
-         string_agg(case when o is distinct from n_prev then 'v' || v || ' old=' || coalesce(o::text, 'null') || ' prior new=' || n_prev end, ' ')
+         string_agg(case when o is distinct from n_prev then 'v' || v || ' old=' || coalesce(o::text, 'null') || ' prior new=' || n_prev end, ' '), 0
   from e where v_prev is not null
   union all
   select 'd. portfolio_state equals the newest ledger row', (select count(*) from s),
@@ -67,10 +73,11 @@ with e as (
               else 0 end,
          'state ' || coalesce((select balance::text || ' at v' || anchor_version from s limit 1), 'none')
            || ', newest ledger ' || coalesce((select n::text || ' at v' || v from newest), 'none')
-           || ', state rows ' || (select count(*) from s)
+           || ', state rows ' || (select count(*) from s),
+         0
 )
 select 'I1' invariant, clause,
-       case when failures > 0 then 'FAIL' when checked = 0 then 'NO DATA' else 'PASS' end verdict,
+       case when failures > 0 then 'FAIL' when checked = 0 then 'NO DATA' when partials > 0 then 'PARTIAL' else 'PASS' end verdict,
        checked, failures,
        coalesce(detail, '') || ' | population: ' || (select count(*) from e) || ' versions, '
          || coalesce((select min(t)::text || ' to ' || max(t)::text from e), 'none') detail

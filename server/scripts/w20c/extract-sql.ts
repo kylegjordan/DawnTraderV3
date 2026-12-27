@@ -438,6 +438,10 @@ export function barsSql(assetClass: string, symbols: string[], fromIso: string, 
   const table = BAR_TABLE_BY_CLASS[assetClass];
   if (!table) throw new Error(`no stored bar history is known for ${assetClass}: its rows cannot be replayed (reported, not dropped)`);
   if (symbols.length === 0) throw new Error('barsSql: no symbols');
+  // A duplicate would double that symbol's pre-window leg and surface later as "over the per-symbol limit"; name it here
+  // instead (Langston minor 4, 1586705606067101778).
+  const dupes = [...new Set(symbols.filter((s, i) => symbols.indexOf(s) !== i))];
+  if (dupes.length > 0) throw new Error(`barsSql: duplicate symbol(s) ${dupes.map((s) => JSON.stringify(s)).join(', ')}`);
   if (!Number.isInteger(preWindowBars) || preWindowBars < 0) throw new Error(`barsSql: preWindowBars must be a whole number, got ${preWindowBars}`);
   const plain = symbols.map((s) => {
     if (!/^[A-Za-z0-9._/-]+$/.test(s)) throw new Error(`symbol not in the plain form: ${JSON.stringify(s)}`);

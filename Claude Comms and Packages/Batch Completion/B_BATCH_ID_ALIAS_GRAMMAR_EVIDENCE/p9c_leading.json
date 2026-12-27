@@ -1,0 +1,38 @@
+{
+ "ref": "HEAD",
+ "window": 300,
+ "first": "2026-12-26T21:03:05+01:00",
+ "last": "2026-12-27T14:41:41+01:00",
+ "same": 298,
+ "lost": 0,
+ "gained": 2,
+ "changed": 0,
+ "aliasResolvedLeadingIds": 0,
+ "diffs": [
+  {
+   "sha": "ff6b21c70",
+   "date": "2026-12-27T10:57:50+01:00",
+   "old": null,
+   "new": "P19-B-FEEVIABILITY",
+   "canonical": "P19-B-FEEVIABILITY",
+   "files": 1,
+   "codePrefixFiles": [],
+   "fileList": [
+    "Claude Comms and Packages/Change Lists/P19_B_FEEVIABILITY_686_P1_OLD_WRITER_FREE.md"
+   ]
+  },
+  {
+   "sha": "9a4533371",
+   "date": "2026-12-26T22:00:17+01:00",
+   "old": null,
+   "new": "R-XSTOCK-PATTERN-TYPE",
+   "canonical": "R-XSTOCK-PATTERN-TYPE",
+   "files": 2,
+   "codePrefixFiles": [],
+   "fileList": [
+    "1-system-manual/RUNNING_ISSUES.md",
+    "1-system-manual/SPRINT_TO_LIVE_PLAN.md"
+   ]
+  }
+ ]
+}

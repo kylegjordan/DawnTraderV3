@@ -27,8 +27,8 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BATCH_ID_PATTERNS, extractLeadingBatchId, batchIdToFileRegex, DOCS, CENSUS_BODY_MAX, isoWeek } from './config.mjs';
-import { findGlobDoc, showFileAt, lsTreeNamesAt, presprintRows, mapStatus } from './checker.mjs';
+import { BATCH_ID_PATTERNS, extractLeadingBatchId, DOCS, CENSUS_BODY_MAX, isoWeek, ALIAS_FILE, parseAliasFile, resolveBatchId, batchNames, batchNamesToFileRegex } from './config.mjs';
+import { findGlobDoc, showFileAt, lsTreeNamesAt, presprintRows, mapStatus, setAliasMap, aliasMap } from './checker.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(SCRIPT_DIR, '..', '..');
@@ -73,9 +73,15 @@ export function idsIn(text) {
   for (const m of String(text ?? '').matchAll(ID_RE)) if (!out.includes(m[0])) out.push(m[0]);
   return out;
 }
+// B-BATCH-ID-ALIAS-GRAMMAR P-6: a batch is found under ANY of its names (the alias map checker.mjs holds; runCensus
+// sets it from batch-id-aliases.json at the census ref), so an issue homed on one name and a plan line under the other
+// are the same batch. Unset ⇒ aliasMap() throws: the census refuses rather than count one batch as two.
 export function hasId(text, id) {
-  return new RegExp(`(?<![A-Za-z0-9-])${esc(id)}(?![A-Za-z0-9_])(?!-[A-Za-z0-9])(?!\\.\\d)`).test(String(text ?? ''));
+  const t = String(text ?? '');
+  return batchNames(id, aliasMap()).some((n) => new RegExp(`(?<![A-Za-z0-9-])${esc(n)}(?![A-Za-z0-9_])(?!-[A-Za-z0-9])(?!\\.\\d)`).test(t));
 }
+// Every id in a text under its CANONICAL name, each once.
+const canonIdsIn = (text) => [...new Set(idsIn(text).map((id) => resolveBatchId(id, aliasMap())))];
 const hasNum = (text, n) => new RegExp(`#${n}(?!\\d)`).test(String(text ?? ''));
 
 // ── sessions (owner display; the §6 recount) ─────────────────────────────────────────────────────────────
@@ -486,7 +492,8 @@ const AFTER_ROW = /\bafter row (\d+[a-z0-9]*(?:\.[a-z0-9]+)?)\b/g;   // deeper i
 const AFTER_S0 = /\bafter §0 `?([#A-Za-z0-9:._-]*[#:A-Z0-9][#A-Za-z0-9:._-]*)`?/g;
 const batchTokens = (cell) => new Set((String(cell).replace(/[*`]/g, '').match(/[#A-Za-z0-9._-]+/g) || []).map((t) => t.replace(/\.+$/, '')));
 export function listE(plan) {
-  const rows = plan.s4, s0Ids = new Set(plan.s0.flatMap((r) => idsIn(r.inFlight)));
+  // s0Ids holds canonical names, so a note naming either name of a §0 batch reaches it (P-6).
+  const rows = plan.s4, s0Ids = new Set(plan.s0.flatMap((r) => canonIdsIn(r.inFlight))), inS0 = (x) => s0Ids.has(resolveBatchId(x, aliasMap()));
   const refs = [], unmatched = [], viaS0 = [];
   let rowRefs = 0; const rowUnmatched = [];
   const earlierHas = (i, x) => rows.slice(0, i).some((e) => e.rowNo === x || batchTokens(e.batch).has(x));
@@ -495,14 +502,14 @@ export function listE(plan) {
       const x = m[1].replace(/[.:,]+$/, '');
       refs.push({ row: r.rowNo, target: x });
       if (earlierHas(i, x)) continue;
-      if (s0Ids.has(x)) { viaS0.push({ row: r.rowNo, target: x }); continue; }
+      if (inS0(x)) { viaS0.push({ row: r.rowNo, target: x }); continue; }
       const later = rows.slice(i + 1).find((e) => e.rowNo === x || batchTokens(e.batch).has(x));
       unmatched.push({ row: r.rowNo, target: x, why: later ? `later (row ${later.rowNo})` : 'names no row', owner: firstSession(r.owner) });
     }
     for (const m of r.note.matchAll(AFTER_S0)) {
       const x = m[1].replace(/[.:,]+$/, '');
       refs.push({ row: r.rowNo, target: `§0 ${x}` });
-      if (s0Ids.has(x)) viaS0.push({ row: r.rowNo, target: x });
+      if (inS0(x)) viaS0.push({ row: r.rowNo, target: x });
       else unmatched.push({ row: r.rowNo, target: `§0 ${x}`, why: 'names no §0 line', owner: firstSession(r.owner) });
     }
     for (const m of r.note.matchAll(AFTER_ROW)) {
@@ -514,12 +521,13 @@ export function listE(plan) {
 }
 
 // ══ PLAN LINES WITH A REPORT — lists (a) and (f) ═════════════════════════════════════════════════════════
-// Plan lines: §4 batch cells, §0 in-flight cells, §5 item cells; each id on them (config.mjs grammar).
+// Plan lines: §4 batch cells, §0 in-flight cells, §5 item cells; each id on them (config.mjs grammar), under its
+// canonical name, so a line naming either name of one batch is one line for that batch (P-6).
 export function planLines(plan) {
   const out = [];
-  for (const r of plan.s4) for (const id of idsIn(r.batch)) out.push({ key: `§4:${r.rowNo}:${id}`, id, closed: cellClosed(r.status), owner: firstSession(r.owner), where: `§4 row ${r.rowNo}` });
-  for (const r of plan.s0) if (!r.rowBacked) for (const id of idsIn(r.inFlight)) out.push({ key: `§0:${id}`, id, closed: s0Closed(r), owner: firstSession(r.session), where: '§0' });
-  for (const r of plan.s5) for (const id of idsIn(r.item)) out.push({ key: `§5:${id}`, id, closed: cellClosed(r.closes), owner: firstSession(r.owner), where: '§5' });
+  for (const r of plan.s4) for (const id of canonIdsIn(r.batch)) out.push({ key: `§4:${r.rowNo}:${id}`, id, closed: cellClosed(r.status), owner: firstSession(r.owner), where: `§4 row ${r.rowNo}` });
+  for (const r of plan.s0) if (!r.rowBacked) for (const id of canonIdsIn(r.inFlight)) out.push({ key: `§0:${id}`, id, closed: s0Closed(r), owner: firstSession(r.session), where: '§0' });
+  for (const r of plan.s5) for (const id of canonIdsIn(r.item)) out.push({ key: `§5:${id}`, id, closed: cellClosed(r.closes), owner: firstSession(r.owner), where: '§5' });
   return out;
 }
 // (f): closed-less lines whose id has a completion-named file. NEW = not in the previous census's set (condition 3).
@@ -538,7 +546,7 @@ export function listA(plan, addedNames) {
   const pls = planLines(plan), out = [];
   for (const name of addedNames) {
     if (!DOCS.completion_report.match.test(name)) continue;
-    const hit = pls.filter((p) => batchIdToFileRegex(p.id).test(name));
+    const hit = pls.filter((p) => batchNamesToFileRegex(p.id, aliasMap()).test(name));
     if (hit.length === 0) out.push({ file: name, verdict: 'in-no-plan-line', owner: null });
     else if (!hit.some((p) => p.closed)) out.push({ file: name, verdict: 'not-closed-in-plan', where: [...new Set(hit.map((p) => p.where))], owner: hit[0].owner });
   }
@@ -643,6 +651,8 @@ export function runCensus({ ref, prevRef, readers, prevF = null, historyDepth = 
     if (typeof t !== 'string' || t.trim() === '') throw new Error(`census: git show ${ref}:${p} returned nothing — refusing`);
     return t;
   };
+  // P-6: the alias map at the census ref, before any id is read; a missing or malformed file refuses the census.
+  setAliasMap(parseAliasFile(read(ALIAS_FILE)));
   const ledger = parseLedger(read(CENSUS_SOURCES.ledger));
   // DRY RUN ONLY (Step 4 G7-8, Langston's same-ref control): `openScope: 'r1'` restricts OPEN to the audit's R1 set, so
   // placement at the audit's ref can be compared like-for-like with its 352/117 and 354/115. The live tick never sets it.

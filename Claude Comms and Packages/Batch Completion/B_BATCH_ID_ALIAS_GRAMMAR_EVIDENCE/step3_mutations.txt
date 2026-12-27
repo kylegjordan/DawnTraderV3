@@ -1,0 +1,32 @@
+M1 PS10 boundary: drop (?!-[A-Za-z0-9]) from the derived CELL_ID
+  file scripts/governance-checker/checker.mjs · test census.test.mjs · expected a FAIL naming 'PS10b'
+  summary: Census rule tests: 239 passed, 1 failed
+  RED as expected: FAIL: PS10b a shorter id is not read out of a longer hyphenated token (F-G-1-EXTRA, P19-B6-FOO) ["F-G-1","P19-B6"]
+M1b PS10 two-layer: drop the outer lookahead AND cap the B- tail to one segment
+  file scripts/governance-checker/checker.mjs · test census.test.mjs · expected a FAIL naming 'PS10 '
+  summary: Census rule tests: 236 passed, 4 failed
+  RED as expected: FAIL: PS10 `B-TOKEN-WATCH` is its own id, not a prefix of `B-TOKEN-WATCH-AUTH`
+M2 PS11b: derive CELL_ID from all but the last pattern line
+  file scripts/governance-checker/checker.mjs · test census.test.mjs · expected a FAIL naming 'PS11b'
+  summary: Census rule tests: 239 passed, 1 failed
+  RED as expected: FAIL: PS11b idsInCell reads every config id form, plus PAPER-RESET-* [["P19-B6.5a"],["P19-B-DROUGHT-2"],["P19-REORG-B3.3x"],["reorg-B3.3x"],["B-NEW-53a"],["B79.0n"],["B-TEC-SELFHEAL"],["T-W20C-SCALAR-LEG"],["R-SBT-SIM"],["F-G-1"],[],["PAPER-RESET-3000"]]
+M3 drift canary: drop batch-id-aliases.json from DRIFT_LOADED_FILES
+  file scripts/governance-checker/poller.mjs · test poller.test.mjs · expected a FAIL naming 'ALIAS-2'
+  summary: Poller logic tests: 477 passed, 1 failed
+  RED as expected: FAIL: ALIAS-2 batch-id-aliases.json is in DRIFT_LOADED_FILES (the box running a stale alias file is reported)
+M4 grouping: computeBatchStates keys on the raw leading id, not its canonical
+  file scripts/governance-checker/poller.mjs · test poller.test.mjs · expected a FAIL naming 'ALIAS-1'
+  summary: Poller logic tests: 477 passed, 1 failed
+  RED as expected: FAIL: ALIAS-1 commits under either name of one batch group as ONE canonical batch
+M5 census: planLines keeps the raw id (no canonical)
+  file scripts/governance-checker/census.mjs · test census.test.mjs · expected a FAIL naming 'P-6'
+  summary: Census rule tests: 238 passed, 2 failed
+  RED as expected: FAIL: P-6 a plan line under the alias carries the CANONICAL id ["B-OMEGA"] | FAIL: P-6 a plan line under the alias and a report under the canonical name are one batch in list (f) ["B-OMEGA"]
+M6 lookup: findGlobDoc uses the canonical id only (no alias arm)
+  file scripts/governance-checker/checker.mjs · test poller.test.mjs · expected a FAIL naming 'ALIAS-3'
+  summary: Poller logic tests: 474 passed, 4 failed
+  RED as expected: FAIL: ALIAS-3 canonical P19-REORG-B3.3 finds the alias-named scope REORG_B3.3_SCOPE.md | FAIL: ALIAS-3 canonical F-G-2 finds the alias-named scope B_EXIT_TRANSACTABLE_SIDE_SCOPE.md | FAIL: ALIAS-3 alias B-EXIT-TRANSACTABLE-SIDE finds the canonical-named report F_G_2_COMPLETION_REPORT.md
+M7 census loader: runCensus does not read the alias file
+  file scripts/governance-checker/census.mjs · test census.test.mjs · expected a FAIL naming 'P-6 runCensus REFUSES'
+  summary: Census rule tests: 238 passed, 2 failed
+  RED as expected: FAIL: P-6 runCensus REFUSES when the alias file is absent at the ref (OBJ-1 missing-file fixture) | FAIL: P-6 runCensus REFUSES a malformed alias file

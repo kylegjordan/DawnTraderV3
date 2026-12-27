@@ -1,0 +1,80 @@
+{
+  "readme": "B-BATCH-ID-ALIAS-GRAMMAR (#1116): the ONE place a batch's second name is defined. Each row maps an alias to its canonical batch id and cites the ruling that made it. Read by the governance checker AT THE GRADED REF (fail closed: a missing, empty or unparseable file refuses the tick), by scripts/crew-tooling, and by scripts/inventory/unify.py. Both names must parse whole under BATCH_ID_PATTERNS (config.mjs); resolution is one step and case-exact. ADDING A ROW IS A GOVERNED EDIT, under the same gate as a pattern line (Langston Step-4 Part A (i)): the batch's scope first-add is the latest over all its names, so a new row can move a closed batch's scope time later and change whether its close is pinned, retroactively.",
+  "aliases": [
+    {
+      "alias": "B-GRID-REPRESENTABILITY",
+      "canonical": "F-G-1",
+      "ruling": "One batch, two names, both on its BATCH_CATALOG.md entry (\"F-G-1 / B-GRID-REPRESENTABILITY\"); carried from scripts/inventory/unify.py EQUIV (\"Langston-ruled equivalences\", 0f6f445f3) by B-BATCH-ID-ALIAS-GRAMMAR OBJ-1."
+    },
+    {
+      "alias": "B-EXIT-TRANSACTABLE-SIDE",
+      "canonical": "F-G-2",
+      "ruling": "One batch, two names, both on its BATCH_CATALOG.md entry (\"F-G-2 / B-EXIT-TRANSACTABLE-SIDE\"); carried from scripts/inventory/unify.py EQUIV (\"Langston-ruled equivalences\", 0f6f445f3) by B-BATCH-ID-ALIAS-GRAMMAR OBJ-1."
+    },
+    {
+      "alias": "B-ATR-SOURCE-FIX",
+      "canonical": "P19-B8.5l",
+      "ruling": "One batch, two names, both on its BATCH_CATALOG.md row (\"P19-B8.5l (B-ATR-SOURCE-FIX ...)\"); carried from scripts/inventory/unify.py EQUIV (\"Langston-ruled equivalences\", 0f6f445f3) by B-BATCH-ID-ALIAS-GRAMMAR OBJ-1."
+    },
+    {
+      "alias": "reorg-B2",
+      "canonical": "P19-REORG-B2",
+      "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+    },
+    {
+      "alias": "reorg-B2.1",
+      "canonical": "P19-REORG-B2.1",
+      "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+    },
+    {
+      "alias": "reorg-B2.2",
+      "canonical": "P19-REORG-B2.2",
+      "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+    },
+    {
+      "alias": "reorg-B2.3",
+      "canonical": "P19-REORG-B2.3",
+      "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+    },
+    {
+      "alias": "reorg-B3",
+      "canonical": "P19-REORG-B3",
+      "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+    },
+    {
+      "alias": "reorg-B3.1",
+      "canonical": "P19-REORG-B3.1",
+      "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+    },
+    {
+      "alias": "reorg-B3.2",
+      "canonical": "P19-REORG-B3.2",
+      "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+    },
+    {
+      "alias": "reorg-B3.3",
+      "canonical": "P19-REORG-B3.3",
+      "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+    },
+    {
+      "alias": "reorg-B3.3x",
+      "canonical": "P19-REORG-B3.3x",
+      "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+    },
+    {
+      "alias": "reorg-B3.3y",
+      "canonical": "P19-REORG-B3.3y",
+      "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+    },
+    {
+      "alias": "reorg-B4",
+      "canonical": "P19-REORG-B4",
+      "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+    },
+    {
+      "alias": "reorg-B4.1",
+      "canonical": "P19-REORG-B4.1",
+      "ruling": "Langston Step-2 ruling on B-BATCH-ID-ALIAS-GRAMMAR Q2 (Discord 1586713313210015828): canonical P19-REORG-B<n>, the lowercase reorg-B<n> the commits carry is its alias. The twelve ids are the reorg-B<n> class enumerated at 428e8265f (OBJ-3)."
+    }
+  ]
+}

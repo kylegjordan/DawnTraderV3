@@ -13,11 +13,13 @@ OUT = r"C:\Users\kyleg\AppData\Local\Temp\claude\C--DawnTraderV3-new\0fe1c46a-a3
 def rd(n): return io.open(os.path.join(R, n), encoding="utf-8").read()
 def clean(t, n=420): return re.sub(r"\s+", " ", re.sub(r"[*`⭐⛔⚠️✅★⇒~>|]+", " ", t)).strip()[:n]
 
-NAME = re.compile(r"`((?:B|P\d+|T|F)-[A-Z0-9][A-Z0-9._\-]+)`")
-EQUIV = {  # Langston-ruled equivalences
-    "B-GRID-REPRESENTABILITY": "F-G-1", "B-EXIT-TRANSACTABLE-SIDE": "F-G-2",
-    "B-ATR-SOURCE-FIX": "P19-B8.5l",
-}
+import sys as _sys, os as _os
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from batch_ids import NAME, load_aliases, canonical, is_batch_id
+# B-BATCH-ID-ALIAS-GRAMMAR P-8: the grammar and the Langston-ruled BATCH equivalences come from the one source the checker
+# reads (scripts/governance-checker/batch-id-aliases.json, via batch_ids.py); this file held its own copy until then.
+# ISSUE_EQUIV / ALIAS below map ISSUE numbers, not batch ids, and stay here.
+ALIASES = load_aliases()
 ISSUE_EQUIV = {"560": "377", "581": "P19-B8.5l"}
 ALIAS = {"594": None, "983": "984"}  # #648 was renumbered FROM #594 (a different, closed issue); #984 from #983
 
@@ -35,7 +37,7 @@ for h, txt, rows in PT:
         body = " | ".join(c[1:])
         lead = re.sub(r"^[\s*⭐⛔⚠️✅★]+", "", c[1])
         nm = [NAME.match(lead).group(1)] if NAME.match(lead) else []   # its OWN identifier, never one it mentions
-        name = EQUIV.get(nm[0], nm[0]) if nm else ""
+        name = canonical(nm[0], ALIASES) if nm else ""
         prim = re.search(r"\(`?#(\d{3,4})`?", c[1])
         stcell = c[-1] if h == 31 else (c[3] if len(c) > 3 else "")
         items.append({"key": name or f"row:{rid}", "name": name, "row": rid, "phase": "19",
@@ -88,7 +90,7 @@ for tl, own in [("CC_A_SESSION_TASK_LIST.md", "CC-A"), ("CC_B_SESSION_TASK_LIST.
         if not re.match(r"^(\d+[a-z]?\.|[-*])\s", t): continue
         nm = NAME.findall(t)
         if not nm: continue
-        name = EQUIV.get(nm[0], nm[0])
+        name = canonical(nm[0], ALIASES)
         items.append({"key": name, "name": name, "row": "", "phase": "tasklist", "primary_issue": "",
                       "status_text": clean(t, 160), "text": clean(t), "src": f"{tl}:{ln}", "owner": own})
 
@@ -106,8 +108,8 @@ for it in items:
     h = it.get("declared_home") or ""
     if h in row_to_key:
         it["key"] = row_to_key[h]
-    elif re.match(r"^(B|F|P\d+|T)-", h):
-        it["key"] = EQUIV.get(h, h)
+    elif is_batch_id(h):
+        it["key"] = canonical(h, ALIASES)
     elif it["primary_issue"] in issue_to_key:
         it["key"] = issue_to_key[it["primary_issue"]]
 

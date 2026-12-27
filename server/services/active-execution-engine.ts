@@ -1773,6 +1773,15 @@ export class ActiveExecutionEngine {
   // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P1/P2 — what the exit check decided on, per position per cycle, for the Open
   // Trades screen (`core/trading/exit-trigger-record.ts`). `_exitTriggerRecords` keeps the last record per open position;
   // the two `_exitTick*` maps are the current tick's notes, composed and cleared by the per-position `finally`.
+  // P3 STORAGE = ENGINE MEMORY (pre-audit §5 rule, applied to the Step 2 reads R-4/R-5 at cb572666b, 2026-12-27): no
+  // database object reads `active_open_positions` for this record (R-4: views, functions, rules and triggers — the
+  // database catalog only; the repo's analysis/verify SQL reads were dispositioned separately as not needing it), and
+  // at `monitoring_interval_ms` 1500 even one open position gives a WORST-CASE 0.67 writes a second (every check a
+  // skip transition). 0.67 sits between §5's two bars (0.2 with no reader, 1.0 with one), so the decision turns on
+  // R-4's zero: a reader would flip it to stored columns. So the record is NOT persisted: after a restart a row reads
+  // "not checked yet since restart" until its first cycle.
+  // A cross-process display (the live process split, row 179) must solve this itself; do not add columns here without
+  // re-running that rule.
   // ⛔ LAZY (`??=` at every write), never relied on as initialized: two runtime tests build this engine with
   // `Object.create(proto)`, which runs no field initializers (`b-class-leg-fill-mode-engine.test.ts`,
   // `b-xstock-bid-trigger-reland-inc2-chain.test.ts`).

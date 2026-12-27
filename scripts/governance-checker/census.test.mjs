@@ -11,8 +11,12 @@ import {
   tallyMistakes, mistakePassAlert, ownerOfIssue, idsIn, hasId, headStatement, DATED_EXCLUSIONS, TITLE_MAX, gitReaders,
   historyStruck, parseHandover, HANDOVER_FILE_RE, tailStatusWord, recountAfterLive,
 } from './census.mjs';
-import { CENSUS_BODY_MAX } from './config.mjs';
-import { presprintRows, idsInCell, mapStatus, planRowsByBatch } from './checker.mjs';
+import { CENSUS_BODY_MAX, BATCH_ID_PATTERNS, parseAliasFile } from './config.mjs';
+import { presprintRows, idsInCell, mapStatus, planRowsByBatch, setAliasMap } from './checker.mjs';
+// B-BATCH-ID-ALIAS-GRAMMAR: hasId, planLines and the report lookups read the alias map; these fixtures name no aliased
+// batch except where an alias test sets its own map (and restores this one).
+setAliasMap(new Map());
+const ALIAS_FIXTURE = JSON.stringify({ aliases: [{ alias: 'B-OMEGA', canonical: 'B-ALPHA', ruling: 'fixture' }] });
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { if (cond) pass++; else { fail++; console.log(`  FAIL: ${name} ${extra}`); } };
@@ -134,7 +138,8 @@ const throws = (fn, re) => { try { fn(); return false; } catch (e) { return re.t
   ok('ids: a full name, not its prefix', idsIn('HOME: B-GOV-REPORTING (CC-A)').join() === 'B-GOV-REPORTING');
   ok('ids: bare B-GOV does not match inside B-GOV-REPORTING', !hasId('B-GOV-REPORTING', 'B-GOV') && hasId('see B-GOV here', 'B-GOV'));
   ok('ids: B-RULES-1e and T-W20C-SCALAR-LEG parse (P31)', idsIn('B-RULES-1e and T-W20C-SCALAR-LEG').join() === 'B-RULES-1e,T-W20C-SCALAR-LEG');
-  ok('ids: F-G-1 has no id (Q7: no F-G pattern)', idsIn('F-G-1 reopens').length === 0);
+  // B-BATCH-ID-ALIAS-GRAMMAR P-4 CHANGED this test: F-G-<n> is now a config.mjs form (it read no id under Q7).
+  ok('ids: F-G-1 is one id (P-4 grammar)', idsIn('F-G-1 reopens').join() === 'F-G-1');
 }
 
 // ── the plan fixture ──
@@ -197,7 +202,11 @@ const plan = parsePlan(PLAN);
 {
   const d = listD(plan), rows = d.rows.map((x) => x.row);
   ok('(d) the row-107 shape (item cell is exactly one batch id) is listed', rows.includes('107'));
-  ok('(d) row 16 (F-G-1, no F-G pattern — Q7) is listed on its status leg', rows.includes('16'));
+  // P-4 CHANGED this test: row 16's batch cell F-G-1 now parses, so list (d) skips it (census.mjs listD). The status-leg
+  // positive it carried is re-pointed to the same row with an unparseable batch cell.
+  ok('(d) row 16 (batch cell F-G-1, an id under P-4) is NOT listed', !rows.includes('16'));
+  const dU = listD(parsePlan(PLAN.replace('| 16 | F-G-1 reopens | F-G-1 |', '| 16 | F-G-1 reopens | — batch named at Step 1 |'))).rows.map((x) => x.row);
+  ok('(d) a not-QUEUED row with no batch-cell id is listed on its status leg (re-pointed from row 16)', dU.includes('16'));
   ok('(d) a QUEUED unnamed row is not listed', !rows.includes('108'));
   ok('(d) a pointer row is EXCLUDED from the status leg, and recorded', !rows.includes('32') && d.excluded.some((x) => x.row === '32'));
   ok('(d) a closed unnamed row is EXCLUDED from the status leg, and recorded', !rows.includes('109') && d.excluded.some((x) => x.row === '109'));
@@ -379,6 +388,7 @@ const WORLD = {
   [`1-system-manual/RUNNING_ISSUES.md`]: LEDGER, [`1-system-manual/SPRINT_TO_LIVE_PLAN.md`]: PLAN,
   [`Claude Comms and Packages/Scope Files/PRE_LIVE_SPRINT.md`]: '## After live — 1\n- B-AFTER — x\n## Parked by Kyle — 0\n',
   [`1-system-manual/POST_AUDIT_ROADMAP.md`]: '| 19-1 | a | b |',
+  ['scripts/governance-checker/batch-id-aliases.json']: ALIAS_FIXTURE,
 };
 const readers = (over = {}) => ({
   show: (ref, p) => (p in (over.files || {}) ? over.files[p] : WORLD[p]),
@@ -662,12 +672,23 @@ function frameResurface(alert, d, nowMs) {
   ok('PS9 four rows read, one malformed, two one-copy conflicts, no throw', r.items.length === 3 && r.malformed.length === 1 && r.conflicts.length === 2);
   ok('PS10 `B-TOKEN-WATCH` is its own id, not a prefix of `B-TOKEN-WATCH-AUTH`',
     JSON.stringify(idsInCell('B-TOKEN-WATCH')) === '["B-TOKEN-WATCH"]' && !idsInCell('B-TOKEN-WATCH-AUTH').includes('B-TOKEN-WATCH'));
-  ok('PS11 F-G ids are seen (the config grammar cannot, config.mjs:30-31)', idsInCell('F-G-1 and F-G-2').length === 2);
+  // B-BATCH-ID-ALIAS-GRAMMAR P-5 (Q6 condition): PS10's fixture is held by TWO layers in the derived CELL_ID — the B- line's own
+  // multi-segment tail and CELL_ID's outer `(?!-[A-Za-z0-9])` — so dropping either alone leaves it green (step-3 mutation record).
+  // PS10b is the case the OUTER boundary alone holds: a line that stops at `\b` before `-<alnum>` (F-G-1, P19-B6).
+  ok('PS10b a shorter id is not read out of a longer hyphenated token (F-G-1-EXTRA, P19-B6-FOO)',
+    JSON.stringify(idsInCell('F-G-1-EXTRA and P19-B6-FOO')) === '[]', JSON.stringify(idsInCell('F-G-1-EXTRA and P19-B6-FOO')));
+  ok('PS11 F-G ids are seen (a config.mjs form since B-BATCH-ID-ALIAS-GRAMMAR P-4; CELL_ID is derived from it)', idsInCell('F-G-1 and F-G-2').length === 2);
   // Re-homed from status-board.test.mjs SB28 (B-STATUS-BOARD retirement, Langston Step-4 C-1): idsInCell is a checker.mjs
   // export the census and scripts/pm/slot-check.mjs still read. Every config id form is read in a table cell (B79.0n was
   // the form once missing, Langston Step-2 r5), plus F-G-* and PAPER-RESET-*.
-  ok('PS11b idsInCell reads every config id form, plus F-G-* and PAPER-RESET-*', ['P19-B6.5a', 'B-NEW-53a', 'B79.0n', 'B-RULES-1e', 'B-TEC-SELFHEAL', 'T-W20C-SCALAR-LEG', 'F-G-1', 'PAPER-RESET-3000']
-    .every((id) => idsInCell(`see ${id} here`).join() === id), JSON.stringify(['B79.0n', 'P19-B6.5a'].map((id) => idsInCell(`see ${id} here`))));
+  // B-BATCH-ID-ALIAS-GRAMMAR P-5: CELL_ID is DERIVED from BATCH_ID_PATTERNS, so this fence carries ONE example per pattern
+  // line and fails if a line is added with no example here (the count check) or any example is not read whole.
+  const PS11B = ['P19-B6.5a', 'P19-B-DROUGHT-2', 'P19-REORG-B3.3x', 'reorg-B3.3x', 'B-NEW-53a', 'B79.0n', 'B-TEC-SELFHEAL', 'T-W20C-SCALAR-LEG', 'R-SBT-SIM', 'F-G-1', 'F-G'];
+  ok('PS11b one example per BATCH_ID_PATTERNS line (add an example when you add a pattern)', PS11B.length === BATCH_ID_PATTERNS.length, `${PS11B.length} examples, ${BATCH_ID_PATTERNS.length} patterns`);
+  ok('PS11b each example is read whole by exactly the pattern line it stands for', PS11B.every((id, i) => new RegExp(`^(?:${BATCH_ID_PATTERNS[i].source})$`).test(id)),
+    JSON.stringify(PS11B.filter((id, i) => !new RegExp(`^(?:${BATCH_ID_PATTERNS[i].source})$`).test(id))));
+  ok('PS11b idsInCell reads every config id form, plus PAPER-RESET-*', [...PS11B, 'B-RULES-1e', 'PAPER-RESET-3000']
+    .every((id) => idsInCell(`see ${id} here`).join() === id), JSON.stringify([...PS11B, 'PAPER-RESET-3000'].map((id) => idsInCell(`see ${id} here`))));
   // Langston's pre-audit condition 4: a broken §0a must not freeze the §4/§5 rule.
   const broken = PLAN.replace('| stage | order | item |', '| stage | ordr | item |');
   let p4ok = true; try { planRowsByBatch(broken); } catch { p4ok = false; }
@@ -680,6 +701,26 @@ function frameResurface(alert, d, nowMs) {
     ['IN FLIGHT — Step 7', 'in_progress'], ['STEP 7 of 11', 'in_progress'], ['⏸ PAUSED', 'parked'], ['FOLDED into row 2', 'moved'],
     ['BUILT — deploy after', 'built'], ['—', 'unrecognised'], ['REOPENED — Step 3', 'unrecognised']];
   for (const [cell, want] of cases) ok(`PS14 status "${cell}" → ${want}`, mapStatus(cell).state === want, mapStatus(cell).state);
+}
+
+// ── B-BATCH-ID-ALIAS-GRAMMAR OBJ-4 (P-6): one batch under two names is ONE batch to the census ──
+{
+  setAliasMap(parseAliasFile(ALIAS_FIXTURE));                 // B-OMEGA → B-ALPHA (a name that is NOT a prefix-extension of the canonical, so the mutation discriminates)
+  const planOld = parsePlan(PLAN.replace('| 1 | first | B-ALPHA |', '| 1 | first | B-OMEGA |'));
+  const ids = planLines(planOld).filter((p) => p.where === '§4 row 1').map((p) => p.id);
+  ok('P-6 a plan line under the alias carries the CANONICAL id', JSON.stringify(ids) === '["B-ALPHA"]', JSON.stringify(ids));
+  const fA = listF(planOld, ['B_ALPHA_COMPLETION_REPORT.md'], null);
+  ok('P-6 a plan line under the alias and a report under the canonical name are one batch in list (f)', fA.ids.filter((x) => x === 'B-ALPHA').length === 1 && !fA.ids.includes('B-OMEGA'), JSON.stringify(fA.ids));
+  const fB = listF(plan, ['B_OMEGA_COMPLETION_REPORT.md'], null);
+  ok('P-6 a plan line under the canonical name finds a report filed under the alias', fB.ids.includes('B-ALPHA'), JSON.stringify(fB.ids));
+  ok('P-6 hasId finds a batch by either name', hasId('HOME: B-OMEGA (CC-A)', 'B-ALPHA') && hasId('HOME: B-ALPHA (CC-A)', 'B-OMEGA'));
+  ok('P-6 listA matches an alias-named report to the canonical plan line', listA(plan, ['B_OMEGA_COMPLETION_REPORT.md']).every((x) => x.verdict !== 'in-no-plan-line'));
+  setAliasMap(new Map());
+  ok('P-6 mutation: with no aliases the alias-named report is NOT found from the canonical line', !listF(plan, ['B_OMEGA_COMPLETION_REPORT.md'], null).ids.includes('B-ALPHA'));
+  ok('P-6 runCensus REFUSES when the alias file is absent at the ref (OBJ-1 missing-file fixture)',
+    throws(() => runCensus({ ref: 'a', prevRef: 'b', readers: readers({ files: { 'scripts/governance-checker/batch-id-aliases.json': null } }) }), /batch-id-aliases\.json returned nothing/));
+  ok('P-6 runCensus REFUSES a malformed alias file', throws(() => runCensus({ ref: 'a', prevRef: 'b', readers: readers({ files: { 'scripts/governance-checker/batch-id-aliases.json': '{"aliases": [' } }) }), /unparseable/));
+  setAliasMap(new Map());
 }
 
 // ── THE FENCE (#1180, Langston Step 4; at the END so every real runCensus result above is in the union) ──

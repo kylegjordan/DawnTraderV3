@@ -39,6 +39,7 @@ import {
   type TransferPhaseLog,
 } from '../services/data-archive/storage-client.js';
 import { coldLimitsFromMap } from '../services/data-archive/cold-limits.js';
+import { DATA_LIFECYCLE_SCOPE_SQL } from '../services/data-archive/hot-horizon.js';
 import { isDirectEntry } from './direct-entry.js';
 
 const { Client } = pg;
@@ -75,7 +76,7 @@ function warmWindowForTable(cfg: ColdRotatorConfig, sourceTable: string): number
 
 async function loadConfig(client: pg.Client): Promise<ColdRotatorConfig> {
   const r = await client.query(
-    `SELECT constant_name, value FROM module_constants WHERE module_name = 'data_lifecycle'`,
+    `SELECT constant_name, value FROM module_constants WHERE ${DATA_LIFECYCLE_SCOPE_SQL}`, // #1281: the sweep's scope
   );
   const map = new Map<string, unknown>();
   for (const row of r.rows) map.set(row.constant_name, row.value);

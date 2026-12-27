@@ -10,6 +10,9 @@ HELPFUL items the far hits are read too — a missed close there costs attention
 Every hit is a LEAD for a reader, never a verdict.   Usage: python status_pass.py [ref]
 """
 import io, json, re, os, sys, subprocess
+import sys as _sys, os as _os
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from batch_ids import ANY as BATCH_ANY
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.environ.get("DT_REPO", r"C:\DawnTraderV3-new")
 REF = sys.argv[1] if len(sys.argv) > 1 else "origin/migration/aws-supabase"
@@ -47,7 +50,7 @@ def nearest(body, pos):
     return abs(m.start() - pos), body[max(0, m.start() - 70):m.start() + 110].replace("\n", " ")
 hits = []
 for n, rid, body in trows:
-    names = set(re.findall(r"(B-[A-Z0-9][A-Z0-9-]+|P19-B[0-9][0-9.a-z]*|F-G-[0-9])", body))
+    names = set(BATCH_ANY.findall(body))  # B-BATCH-ID-ALIAS-GRAMMAR P-8: the one grammar
     for i in open_items:
         b = fb(i)
         own = bool(i.get("row")) and i["row"] == rid and rid_count[rid] == 1

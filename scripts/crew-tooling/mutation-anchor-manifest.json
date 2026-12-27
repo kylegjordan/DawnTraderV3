@@ -666,7 +666,7 @@
      "target": 0
     }
    ],
-   "declared": 39,
+   "declared": 42,
    "introduced": "e4cb4ab82",
    "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
    "ci": 230,
@@ -1054,6 +1054,24 @@
    "batch": "B-CONVERSATION-INDEX",
    "ci": null,
    "target": "comms-infra/laptop/transcript-archive/install_bin.py"
+  },
+  {
+   "id": 57,
+   "harness": "token-watch/tests/mutate_p10_measure.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 20,
+   "forms": [
+    {
+     "find": 2,
+     "target": 1
+    }
+   ],
+   "declared": 82,
+   "introduced": "this commit",
+   "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
+   "ci": null,
+   "base": "token-watch"
   }
  ],
  "not_harnesses": [
@@ -1072,15 +1090,6 @@
   {
    "path": "token-watch/tools/measure_followup_memory.py",
    "reason": "production tool and row 42's target: its .count(':') != 1 is a parse check (:600)"
-  },
-  {
-   "path": "token-watch/tools/p10_custody/measure_followup_memory.py",
-   "reason": "P10 custody copy, byte-pinned to 136e8c093 by the launcher's PINS and run by nothing in CI: its .count(':') != 1 is a parse check (:600), not a mutation"
-  },
-  {
-   "path": "token-watch/tools/p10_custody/replay_followup_startup.py",
-   "reason": "P10 custody copy, byte-pinned to 136e8c093 by the launcher's PINS and run by nothing in CI: startup instrumentation with a self-asserting source anchor (:63)",
-   "requires": ["if source.count(old) != 1:"]
   },
   {
    "path": "token-watch/tests/test_mutations.py",

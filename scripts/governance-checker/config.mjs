@@ -11,11 +11,30 @@
 
 import { openSync, writeFileSync, fsyncSync, closeSync, renameSync } from 'node:fs';
 
-// Ordered most-specific → least-specific so the first match wins (sub-batch before batch).
+// B-BATCH-ID-ALIAS-GRAMMAR (#1116) — THE ONE SOURCE OF BATCH-ID FORMS. Every other reader derives
+// from this array (census ID_RE, checker CELL_ID) or is pinned to it by a test (scripts/inventory,
+// the Langston memory writer's repo copy). A new id form is not usable until it has a line here;
+// a second name for one batch needs a row in batch-id-aliases.json (resolved by resolveBatchId).
+// EVERY line opens with the same LEFT guard, (?<![A-Za-z0-9_-]): no letter, digit, underscore or
+// hyphen before the id. That guard, not the array's order, is what stops a line matching INSIDE a
+// longer id (B-DROUGHT-2 inside P19-B-DROUGHT-2; R-FROM-COST inside B-R-FROM-COST). The order is
+// hand-edited, so a fence that held only by position would break on the next insert. Proven by
+// running the fixture table over shuffled copies of this array (poller.test.mjs, "ALIAS-GRAMMAR").
+// Each line carries its example forms in a same-line comment (counted by the same test).
 export const BATCH_ID_PATTERNS = [
-  /\bP\d{1,3}-B\d+(?:\.\d+)?[a-z]?\b/,      // P19-B6, P19-B6.5a  (phase-scoped batch + sub-batch)
-  /\bB-NEW-\d+[a-z]?\b/,                     // B-NEW-53, B-NEW-53a (historical)
-  /\bB\d{2,}\.\d+[a-z]?(?:-[A-Z])?\b/,       // B79.0n, B4.6-B style
+  /(?<![A-Za-z0-9_-])P\d{1,3}-B\d+(?:\.\d+)?[a-z]?\b/,      // P19-B6, P19-B6.5a  (phase-scoped batch + sub-batch)
+  // The phase-scoped NAMED form carries the full multi-segment tail of the B-<NAME> line below: the naive
+  // \bP\d{1,3}-B-[A-Z][A-Z0-9]+\b reads `P19-B-DROUGHT-2 Step 3` as P19-B-DROUGHT (the #350 truncation).
+  /(?<![A-Za-z0-9_-])P\d{1,3}-B-[A-Z][A-Z0-9]+(?:-(?:[A-Z0-9]*\d[a-z]|[A-Z0-9]+))*\b/,  // P19-B-PERPFEED, P19-B-DROUGHT-2
+  // The Phase-19 reorg family: canonical P19-REORG-B<n> (Langston Step-2 Q2). The lowercase reorg-B<n> the
+  // commits carry is its own line and an ALIAS of the canonical (batch-id-aliases.json; case-exact).
+  /(?<![A-Za-z0-9_-])P\d{1,3}-REORG-B\d+(?:\.\d+)*[a-z]?\b/, // P19-REORG-B2.3, P19-REORG-B3.3x
+  /(?<![A-Za-z0-9_-])reorg-B\d+(?:\.\d+)*[a-z]?\b/,          // reorg-B2.3, reorg-B3.3x (aliases of P19-REORG-B<n>)
+  // The B-NEW sub-batch B-NEW-53.1 is its OWN id (real leading subjects: 53a208880, a6767cd75). Without the .<n> tail this
+  // line read it as the parent B-NEW-53 while the B-<NAME> line below read it whole, so the result hung on array order
+  // (Langston Step-4 Part B C-1). parentBatchId keeps it separate from B-NEW-53: closing one never silences the other.
+  /(?<![A-Za-z0-9_-])B-NEW-\d+[a-z]?(?:\.\d+)?\b/,           // B-NEW-53, B-NEW-53a, B-NEW-53.1 (historical)
+  /(?<![A-Za-z0-9_-])B\d{2,}\.\d+[a-z]?(?:-[A-Z])?\b/,       // B79.0n, B4.6-B style
   // B-GOV-4 OBJ-2: capture the FULL hyphenated name. The old `(?:-\d+)?` only allowed a
   // single numeric suffix (B-GOV-2) and TRUNCATED multi-segment names — B-TEC-SELFHEAL was
   // graded as the phantom `B-TEC` (#350 second failure mode). `(?:-[A-Z0-9]+)*` captures every
@@ -25,11 +44,20 @@ export const BATCH_ID_PATTERNS = [
   // (`[A-Z0-9]*\d[a-z]`) — the lettered sub-batch form B-RULES-1a / B-RULES-1e. Without it the old
   // pattern could not end on the digit (no word boundary between `1` and `e`), backtracked, and
   // graded the PHANTOM `B-RULES` for every B-RULES-1<x> commit. `B-RULES-1c/1d x` → B-RULES-1c.
-  /\bB-[A-Z][A-Z0-9]+(?:-(?:[A-Z0-9]*\d[a-z]|[A-Z0-9]+))*(?:\.\d+)?\b/,  // B-NAMES, B-GOV, B-GOV-2, B-TEC-SELFHEAL, B-NAMES.1, B-RULES-1e
-  // P31 (CD-A10): the T-* form (T-W20C-SCALAR-LEG), which no pattern matched, so those commits were
-  // untagged and the batch never graded. No F-G-* line: that grammar gap is B-BATCH-ID-ALIAS-GRAMMAR
-  // (#1116, Langston §10d Q7), not this batch.
-  /\bT-[A-Z][A-Z0-9]+(?:-[A-Z0-9]+)*\b/,     // T-W20C-SCALAR-LEG
+  // The first segment needs TWO characters, so a one-letter name (B-R, B-R-FROM-COST) reads as nothing. That is
+  // deliberate: the only id ever filed in that form, B-R-FROM-COST, is RETIRED (Langston, B_EXIT_POLICY_EVALUATOR_
+  // PROBLEM_FRAMING_r3.md:3), and teaching the grader to read it would revive it (B-BATCH-ID-ALIAS-GRAMMAR §7a r4).
+  // ⚠️ A NEW id filed in that form would be UNGRADED, and the only signal is the poller's low-severity untaggedCode warning
+  // (no alert). Its carriers: CLAUDE.md §3.0 tells a namer not to use the form, and the negative fixtures
+  // (batch-id-fixtures.json not_ids; poller.test.mjs ALIAS-G) fail if this line ever starts reading it by accident.
+  /(?<![A-Za-z0-9_-])B-[A-Z][A-Z0-9]+(?:-(?:[A-Z0-9]*\d[a-z]|[A-Z0-9]+))*(?:\.\d+)?\b/,  // B-NAMES, B-GOV, B-GOV-2, B-TEC-SELFHEAL, B-NAMES.1, B-RULES-1e
+  // P31 (CD-A10): the T-* form, which no pattern matched, so those commits were untagged and the batch never graded.
+  /(?<![A-Za-z0-9_-])T-[A-Z][A-Z0-9]+(?:-[A-Z0-9]+)*\b/,     // T-W20C-SCALAR-LEG
+  /(?<![A-Za-z0-9_-])R-[A-Z][A-Z0-9]+(?:-[A-Z0-9]+)*\b/,     // R-OPENING-RANGE-DEJABREW-EDGE, R-SBT-XSTOCK-PUBLISHED-BASELINE
+  // The F-G family (#1116, Langston §10d Q7). The bare parent F-G is graded as its OWN id (Q1) and is not
+  // aliased to a child: it spans both. Its lookaheads, not its position after F-G-<n>, keep it off F-G-1.
+  /(?<![A-Za-z0-9_-])F-G-\d+[a-z]?\b/,                       // F-G-1, F-G-2
+  /(?<![A-Za-z0-9_-])F-G(?![A-Za-z0-9_])(?!-[A-Za-z0-9])/,   // F-G (the bare parent; never the prefix of F-G-1 or F-Group)
 ];
 
 // Commits that legitimately carry NO batch tag (not code pushes — pre-audit §1.b.i).
@@ -40,8 +68,9 @@ export const HOUSEKEEPING_ONLY_PATHS = [
 ];
 export const HOUSEKEEPING_ONLY_BASENAMES = ['MEMORY.md', 'CLAUDE.md'];
 
-export function extractBatchId(subject) {
-  for (const re of BATCH_ID_PATTERNS) {
+// `patterns` defaults to BATCH_ID_PATTERNS; the order-independence test passes shuffled copies (B-BATCH-ID-ALIAS-GRAMMAR OBJ-2).
+export function extractBatchId(subject, patterns = BATCH_ID_PATTERNS) {
+  for (const re of patterns) {
     const m = subject.match(re);
     if (m) return m[0];
   }
@@ -74,9 +103,9 @@ export function parentBatchId(bid) {
 // NOTE (Langston Step-4 minor): a bracketed/quoted leading id (`[B-GOV-4] …`) returns null because
 // m.index fails on the `[`. Fine under the bare-id-leading convention (pre-audit §5); revisit only
 // if the subject-prefix convention ever changes (it would quietly drop those batches from grading).
-export function extractLeadingBatchId(subject) {
+export function extractLeadingBatchId(subject, patterns = BATCH_ID_PATTERNS) {
   const s = subject.replace(/^\s+/, '');
-  for (const re of BATCH_ID_PATTERNS) {
+  for (const re of patterns) {
     const m = s.match(re);
     if (m && m.index === 0) return m[0];
   }
@@ -94,6 +123,57 @@ export function batchIdToFileRegex(bid) {
   // so "P19-B3" ≠ "P19-B3b" (real lettered sub-batches exist). Separator-led suffixes
   // (".md", "_COMPLETION", "-x") still match.
   return new RegExp(`(?<![A-Za-z0-9])${flex}(?![._-]?\\d)(?![A-Za-z])`, 'i');
+}
+
+// B-BATCH-ID-ALIAS-GRAMMAR OBJ-1 (#1116): batch-id ALIASES, one batch with two names. The ONE place an
+// equivalence is defined is ALIAS_FILE. PURE (scope A1): config.mjs READS NOTHING. Every caller supplies the
+// file's text, read its own way (the poller at the graded ref, the crew tools from their blob or tree, the
+// tests inline), because config.mjs importing checker.mjs's git readers would be an import cycle on this
+// very module. A loader that degraded to an empty map would grade every aliased batch under two names with
+// no error anywhere, so parseAliasFile THROWS on anything it cannot trust, and every consumer below refuses
+// a missing map rather than treating it as empty.
+export const ALIAS_FILE = 'scripts/governance-checker/batch-id-aliases.json';
+export function parseAliasFile(text) {
+  if (typeof text !== 'string' || text.trim() === '') throw new Error(`${ALIAS_FILE}: empty or unread; refusing (an empty alias map grades one batch under two names)`);
+  let doc;
+  try { doc = JSON.parse(text); } catch (e) { throw new Error(`${ALIAS_FILE}: unparseable JSON (${e.message})`); }
+  const rows = doc && Array.isArray(doc.aliases) ? doc.aliases : null;
+  if (!rows || rows.length === 0) throw new Error(`${ALIAS_FILE}: no "aliases" rows`);
+  const map = new Map();
+  rows.forEach((r, i) => {
+    const where = `${ALIAS_FILE} row ${i + 1}`;
+    for (const k of ['alias', 'canonical', 'ruling']) {
+      if (typeof r?.[k] !== 'string' || r[k].trim() === '') throw new Error(`${where}: missing "${k}" (every row cites the ruling that made it)`);
+    }
+    for (const k of ['alias', 'canonical']) {
+      if (extractLeadingBatchId(r[k]) !== r[k]) throw new Error(`${where}: ${k} "${r[k]}" is not one whole batch id under BATCH_ID_PATTERNS`);
+    }
+    if (r.alias === r.canonical) throw new Error(`${where}: alias equals its canonical ("${r.alias}")`);
+    if (map.has(r.alias)) throw new Error(`${where}: duplicate alias "${r.alias}"`);
+    map.set(r.alias, r.canonical);
+  });
+  for (const [a, c] of map) {
+    if (map.has(c)) throw new Error(`${ALIAS_FILE}: "${a}" maps to "${c}", which is itself an alias; resolution is one step`);
+  }
+  return map;
+}
+function requireAliasMap(aliases, who) {
+  if (!(aliases instanceof Map)) throw new Error(`${who}: no alias map (load ${ALIAS_FILE} with parseAliasFile; a missing map is refused, never read as empty)`);
+}
+// The canonical id for any name; case-exact (REORG-B2.3 is not reorg-B2.3).
+export function resolveBatchId(id, aliases) {
+  requireAliasMap(aliases, 'resolveBatchId');
+  return aliases.get(id) ?? id;
+}
+// Every name of a batch: its canonical id first, then each alias of it.
+export function batchNames(id, aliases) {
+  const canonical = resolveBatchId(id, aliases);
+  return [canonical, ...[...aliases].filter(([, c]) => c === canonical).map(([a]) => a)];
+}
+// A filename matcher for a batch under ALL its names (C-1: a document filed under either name is found from
+// either). Each name keeps batchIdToFileRegex's exact-not-prefix boundaries.
+export function batchNamesToFileRegex(id, aliases) {
+  return new RegExp(batchNames(id, aliases).map((n) => `(?:${batchIdToFileRegex(n).source})`).join('|'), 'i');
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

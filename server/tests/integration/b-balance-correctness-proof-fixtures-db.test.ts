@@ -133,9 +133,19 @@ describe.skipIf(!DB)('B-BALANCE-CORRECTNESS-PROOF OBJ-1 — the proof and its fi
     expect(v.get('I1 c.')?.verdict).toBe('FAIL');
   });
 
-  it('I1 fixture: a non-NULL v1 old_balance fails clause a', async () => {
+  it('I1 fixture: a non-NULL v1 old_balance (a version-0 state row before the ledger) reads PARTIAL and names the figure', async () => {
+    // executeReanchor writes the existing state balance as old_balance; the ledger cannot check a version-0 row (Langston C-b).
     await client.query(`UPDATE portfolio_anchor_events SET old_balance = 900.00 WHERE anchor_version = 1`);
-    expect((await proof()).get('I1 a.')?.verdict).toBe('FAIL');
+    const a = (await proof()).get('I1 a.');
+    expect(a?.verdict).toBe('PARTIAL');
+    expect(a?.detail).toContain('v1 old=900.00');
+  });
+
+  it('I1 fixture: a first ledger row that is not version 1 fails clause a', async () => {
+    await client.query(`DELETE FROM portfolio_anchor_events WHERE anchor_version = 1`);
+    const a = (await proof()).get('I1 a.');
+    expect(a?.verdict).toBe('FAIL');
+    expect(a?.detail).toContain('v2');
   });
 
   it('I2 fixture: one mis-persisted pnl fails clause a and names the row', async () => {
@@ -143,6 +153,24 @@ describe.skipIf(!DB)('B-BALANCE-CORRECTNESS-PROOF OBJ-1 — the proof and its fi
     const v = await proof();
     expect(v.get('I2 a.')?.verdict).toBe('FAIL');
     expect(v.get('I2 a.')?.detail).toContain('B stop_hit');
+  });
+
+  it('I2 fixture: a row with reconstructed_net_pnl set reads clause b PARTIAL and is left out of clause a', async () => {
+    // Red arm for b (Langston 29(b)): the clean world holds none, so a clean PASS on b controlled nothing until this ran.
+    await client.query(`UPDATE closed_trades SET reconstructed_net_pnl = -4.10 WHERE id = 'B'`);
+    const v = await proof();
+    expect(v.get('I2 b.')?.verdict).toBe('PARTIAL');
+    expect(v.get('I2 b.')?.detail).toContain('B');
+    expect(v.get('I2 a.')?.verdict).toBe('PASS'); // counted, not compared
+  });
+
+  it('I2 fixture: a row missing a fill column reads clause c PARTIAL and is left out of clause a', async () => {
+    // Red arm for c (Langston 29(b)).
+    await client.query(`UPDATE closed_trades SET actual_exit_price = NULL WHERE id = 'B'`);
+    const v = await proof();
+    expect(v.get('I2 c.')?.verdict).toBe('PARTIAL');
+    expect(v.get('I2 c.')?.detail).toContain('B stop_hit');
+    expect(v.get('I2 a.')?.verdict).toBe('PASS');
   });
 
   it('I2 boundary: an error inside column rounding is not a failure (tolerance is not zero)', async () => {

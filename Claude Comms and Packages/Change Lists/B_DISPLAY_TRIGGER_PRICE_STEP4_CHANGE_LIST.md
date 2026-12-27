@@ -20,7 +20,7 @@ The paper Open Trades screen showed the live midpoint, so a position could read 
 | P10 | `23d94412f` | System Manual §18.0.1 display row + totals note, §18.0.2 age identity; System Impact Map registry + §4.3 + §2.1.2/§2.1.3; matrix row 5 divergence note; `#573` two-panel note |
 | — | `891e3301d`, `6fa21378e` | `#1279` filed (§5 below), this change list, its §3 correction |
 
-P3 (storage of the record, OBJ-1) is NOT built: it waits on R-4/R-5 per the pre-audit's pre-registered decision rule.
+P3 (storage of the record, OBJ-1): settled as **M, engine memory** by the pre-registered rule on R-4/R-5 (§14, §15). No storage code beyond P1's map; the decision is written at the map's declaration.
 
 ## 2. Every absence case — the render arm and the exact text
 
@@ -124,7 +124,7 @@ R-1..R-6 as registered in the pre-audit `:213` (R-4/R-5 settle OBJ-1's storage c
 
 ## 11. Residuals, stated
 
-- P3 is not built; the record is in-memory and lost at restart by design (rows read `not checked yet since restart` until their first cycle).
+- P3 chose M (§15): the record is in engine memory and lost at restart by design (rows read `not checked yet since restart` until their first cycle). A cross-process display (row 179) must solve that itself.
 - The metrics strip above the tab still values a priceless position at entry under "marked live" (F-13): its route also feeds off-limits pages; the strip's own fix is a proposal to PM.
 - The stored position mark (`current_price` on `active_open_positions`) stays the midpoint: named beside matrix row 5, not closed (`#1152`).
 
@@ -154,3 +154,24 @@ Tests: 45 files / 621 tests across every RTB, entry-gate, retirement and batch s
 | CI | pin a completed run, all four green, whose head has `84b2ca96a` as an ancestor | agreed; graded at Step 5 |
 
 The offer is a behaviour change on an unreachable path (`_rpPriced.ok ⟺ _rpObserved !== null`); it is listed here for Langston's ack at his next read.
+
+## 14. Step 2 reads R-1..R-7 — RESULTS (2026-12-27, PM slot 4; staging serves `cb572666b`, which does not contain this batch)
+- **R-1 gap at exit:** `[EXIT_TRIGGER]` lines in out logs Dec 20 12:01Z → 11:38Z Dec 27 (37 files): **66 exits** (xStock 59 = 42 stop + 17 target, all `basis=bid`; crypto 7 stop). `|trigger − mark| / mark`: **xStock median 0.073 %, p95 0.437 %, max 0.493 %; crypto median 0.164 %, p95 = max 0.479 % (n 7)**. No exit had trigger = mark. Population: exits only, not every tick.
+- **R-2 xStock basis:** `book_state.spread_blown_enabled` = 1 for `xstock_spot` (since 2026-10-16). `[3n.q7][XS_FRAME]` per-tick lines in error logs Dec 19-25 (8 files): **1,619,167 frames, every one `frame=ok basis=raw_guarded on=bid`; `frame=none` 0, `on=mark` 0** (Dec 26-27 none: venue closed). So on every evaluated xStock tick in the week the exit was decided on the bid, which the screen does not show.
+- **R-3 BEFORE (Claude-in-Chrome, 11:38-11:39Z, Sunday):** Open Trades 20/20 rows: 4 crypto with a live current price; **16 xStock, each showing Current = Entry, `venue quiet`, gross P/L $0.00**. Ready to Buy: 3 crypto signals (CC, CAP, CRV), Price = Entry; no xStock row. Screenshots in the session's tool-results.
+- **R-4 database readers:** no view, materialized view, function, trigger or rewrite rule references `active_open_positions`. Positive control: the same catalog reads see 2 public views, 135 public functions, 168 triggers.
+- **R-5:** `active_execution.monitoring_interval_ms` = **1500** (global, since 2026-05-05). Open paper positions per hour over 169 h (from `closed_trades.opened_at/closed_at`): **crypto median 5, peak 8; xStock median 15, peak 16**. Control: open now 4 + 16 = R-7.
+- **R-6 pending rows:** **0 in the week.** 83 `[AJ10.3][OPEN_POSITION_OK]` lines Dec 20-27, none with the pending-maker receipt; `closed_trades.metadata ? 'paperMakerPlacement'` = 0 ever; `active_open_positions` has no `pending` row now. (Maker entries still happen — `closed_trades.chosen_entry_mode='maker'` 1,346, latest 09:15Z today — they do not rest as pending rows.) Case 6 is code-reachable and unexercised in the window.
+- **R-7 side and state:** paper / buy / open: crypto 4, xStock 16. No `sell` row, no `pending` row.
+**§5 rule applied, as pre-registered:** `I` = 1500 ms. Even `P` = 1 gives `A = 1000/1500 = 0.67`/s, above the 0.2 bar that applies with no reader (R-4 found none); at the week's per-class peaks (`P` ≤ 24) `A` ≤ 16/s. **⇒ M, engine memory. No new columns, no migration for OBJ-1.** `H` (free pool connections) was not read; it can only push toward M, which is already the outcome. P3 is built as M next, offline.
+
+## 15. P3 — STORAGE SETTLED AS M (2026-12-27, laptop only; for Step 4 delta review)
+- **Rule (pre-audit §5, written before the reads):** choose S if R-4 finds a reader and `A ≤ 1.0`/s, or no reader and `A ≤ 0.2`/s; otherwise M. **Inputs (§14):** R-4 no database reader (positive control: the same catalog reads see 2 views, 135 functions, 168 triggers); `I` = 1500 ms, so `A = P × 1000 / 1500` ≥ 0.67/s for any `P` ≥ 1, above 0.2. **⇒ M.** `H` (free pool connections) was not read; the burst term can only push toward M.
+- **What changed:** one comment at the record's declaration (`active-execution-engine.ts`, above `_exitTriggerRecords`) stating the decision, its inputs, the restart behaviour and that adding columns needs the rule re-run. No behaviour change, no migration. §1's P3 line and §11's residual corrected.
+- **Step 10, SIM (corrected after Langston's delta review `1586726…`):** the System Impact Map entry already landed at P10 (`23d94412f`, `SYSTEM_IMPACT_MAP.md:78`: per-engine state, writer, deleter, the one reader, lost at restart by design, display only). The pre-audit `:46` silence it answered is closed. **Only one clause is outstanding at Step 10:** the `getEngineSessionStart` precedent (another in-process engine value a route reads). This line previously said the whole entry was owed; it was written from the pre-audit without re-reading the SIM at head.
+
+## 16. P3 DELTA — LANGSTON PROCEED (`744930821`), three items folded (2026-12-27)
+- **PROCEED** on the P3 delta; he re-derived I = 1500 and R-4's zero on staging himself, with his own positive control on the function-body search.
+- **Item 1 (SIM):** §15's owed line corrected above: the SIM entry landed at P10; only the `getEngineSessionStart` precedent clause is owed at Step 10.
+- **Item 2 (for the Step 11 record, stated plainly):** the outcome was named before the rule was applied. P10 (`23d94412f`, 03:26:56Z) wrote *"lost at restart by design"* into the System Impact Map; the §5 rule was applied to R-4/R-5 at 12:29:11Z. The outcome is right (M), but on this decision the pre-registration carried no force: P3 is recorded as **rule-consistent, not rule-decided**.
+- **Item 3 (comment, `active-execution-engine.ts` P3 block):** now says the 0.67 is a WORST CASE (every check a skip transition); that 0.67 sits between §5's two bars (0.2 no reader, 1.0 with one), so the decision turns on R-4's zero; and that R-4 measured the database catalog only, the repo's analysis/verify SQL reads being dispositioned separately. Comment only, no behaviour change.

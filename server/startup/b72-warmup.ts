@@ -195,6 +195,11 @@ const PREFETCH_MODULES = [
   // The gate below only proves the module is non-empty; the migration's own check block is what requires all 8 rows.
   // Seeds: 2026-12-04-b-rtb-promotion-retry-storm.sql.
   'rtb_promotion',
+  // B-BALANCE-CORRECTNESS-PROOF (#614, row 87a) OBJ-6: the money-held refusal-page threshold `refusal_alert_streak`, read
+  // sync by money-held-refusal-alert.ts on every refusal. Unlisted, the read throws and the page fires on the FIRST refusal
+  // (louder, never silent); listed, it pages after N consecutive refused calls (N = 10, pre-audit §D.8 r3).
+  // Seeds: 2026-12-27-b-balance-correctness-proof-money-held-streak-seed.sql (checks the one global row).
+  'money_held',
   // Future: more Slice 2/3/4 modules added here as source replacements ship.
 ];
 
@@ -227,10 +232,13 @@ export async function warmModuleConstantsForSyncCallers(): Promise<void> {
     if (rowCount === 0) {
       // Hard fail per Kyle directive: no silent fallback. If the migration
       // didn't seed rows, server should not start.
+      // Names the module, not a migration: each module has its own seed file (see its comment in PREFETCH_MODULES
+      // above). Naming the 2026-05-05 B72 file for every module misdirected the reader (row 87a, Langston C-1;
+      // the 2026-07-22 misdiagnosis recorded above is the same failure).
       throw new Error(
-        `[B72][warmup] module '${moduleName}' has zero rows — ` +
-        `Drizzle migration drizzle/migrations/2026-05-05-b72-dbs-routing-guards.sql ` +
-        `has not been applied to this database. Apply migration before starting server.`,
+        `[B72][warmup] module '${moduleName}' has zero rows in module_constants — ` +
+        `the migration that seeds this module has not been applied to this database ` +
+        `(its seed file is named beside '${moduleName}' in PREFETCH_MODULES). Apply it before starting the server.`,
       );
     }
   }
