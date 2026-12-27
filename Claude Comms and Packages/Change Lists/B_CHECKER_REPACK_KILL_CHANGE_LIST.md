@@ -227,8 +227,9 @@ the store is live; two more conditions opened since. Every open checker row is u
   it at the same point. Test: a refusal, then `applyFetchOk`, asserts the count is 0, the streak and severity reset and
   the row resolved. **Mutant: drop `state.fetchFailEscalationRefused = 0` = 1 FAIL, exit 1.** Not fenced: deleting the
   `applyFetchOk` call from `tick()` (tick is not driven by the suite; the same was true of the streak reset before).
-- **The comment and the SIM now say who reads the count:** a person opening `state.json`; the heartbeat reads
-  `lastTick` alone.
+- **The comment and the SIM now say who reads the count:** no code reads it — the heartbeat reads `lastTick`, the
+  weekly-gate anchors and `gradedRefSha`, none of them this field — so its reader is a person opening `state.json`
+  (corrected at C-5, Langston: an earlier wording said the heartbeat reads `lastTick` alone, which is false).
 - **A.6 no longer freezes a count** (read it at install).
 - **Held, per your ruling:** Part C's `CHECKER_LOCK_WAIT_S = '300'` premise ("worst 22.0 s") is corrected when P5
   unholds.

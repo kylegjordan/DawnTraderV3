@@ -1103,8 +1103,8 @@ export function applyFetchFailAlert(state, want, payload, sink, nowMs) {
   if (id && id !== oldId) { state.openAlerts[FETCH_KEY] = id; state.fetchFailSev = 'warning'; return 'escalated'; }
   state.openAlerts[FETCH_KEY] = oldId; state.fetchFailSev = 'info';
   // Step 4 judgement call 3: counted on the state as well as logged, so a refusal that persists is a readable fact in
-  // state.json, not only a journal line. Its only reader is a person opening state.json: the heartbeat reads lastTick
-  // alone. Cleared by applyFetchOk, so it counts refusals since the last good fetch, not a lifetime total.
+  // state.json, not only a journal line. No code reads it: the heartbeat reads lastTick, the weekly-gate anchors and
+  // gradedRefSha, none of them this field; its reader is a person opening state.json. Cleared by applyFetchOk, so it counts refusals since the last good fetch, not a lifetime total.
   state.fetchFailEscalationRefused = (state.fetchFailEscalationRefused ?? 0) + 1;
   console.warn(`[gov-checker] fetch-fail escalation NOT applied: the resolve of ${oldId} did not land ` +
     `(${id ? 'the add returned the same row' : 'the add returned no id'}); retrying on the next failed tick`);
