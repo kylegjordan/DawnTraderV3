@@ -183,6 +183,8 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
     // count must be the fed cells' n summed, or the control did not run on the rows the grade counted.
     const fedN = cells.filter((c) => c.mode === 'fed').reduce((s, c) => s + c.funnel.n, 0);
     expect(gradedOutcomes(fed).length, 'comparator control graded set = the fed cells\' n').toBe(fedN);
+    // The PUBLISHED figure, per perturbation, not only the recomputed one (Langston F-2).
+    for (const [scalar, c] of Object.entries(comparator)) expect(c.graded, `comparator-control.json graded (${scalar}) = the fed cells' n`).toBe(fedN);
     fs.writeFileSync(path.join(dir, 'comparator-control.json'), JSON.stringify(comparator, null, 2));
   }, 6 * 60 * 60_000);
 });

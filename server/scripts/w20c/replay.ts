@@ -586,7 +586,10 @@ export interface ComparatorControl { graded: number; replayed: number; moved: nu
  * only (`decisionsAgree`: reason is null for a fire), so the split is reported per live arm.
  */
 export function comparatorControl(baseRun: ReadonlyArray<RowOutcome>, perturbedRun: ReadonlyArray<RowOutcome>): ComparatorControl {
-  const base = new Map(gradedOutcomes(baseRun).map((o) => [o.archiveId, o]));
+  const graded = gradedOutcomes(baseRun);
+  const base = new Map(graded.map((o) => [o.archiveId, o]));
+  // The published `graded` is the Map's size, so a repeated archive id would shrink it silently (Langston F-2).
+  if (base.size !== graded.length) throw new Error(`comparatorControl: ${graded.length - base.size} repeated archive id(s) among the ${graded.length} graded rows`);
   const arm = (): ComparatorControlArm => ({ n: 0, replayed: 0, moved: 0, disagree: 0 });
   const out: ComparatorControl = { graded: base.size, replayed: 0, moved: 0, disagree: 0, movedButAgree: 0, byArm: { fired: arm(), no_fire: arm() } };
   for (const b of base.values()) out.byArm[b.live.arm].n++;

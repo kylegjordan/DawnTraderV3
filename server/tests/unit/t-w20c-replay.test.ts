@@ -308,8 +308,10 @@ describe('funnel (P8) and perturbationMoved (OBJ-2 control)', () => {
     expect(gradedOutcomes(rows).map((o) => o.archiveId)).toEqual(['g1', 'g2']);
     expect(funnel([], rows).n).toBe(2);
   });
-  // Langston (row 107 Step 9): k = 0 is only evidence if the comparator can return false on the same rows. MUTATION: make
-  // the control read `agree` from the base run, or compare base replay to perturbed replay, and the disagree counts go to 0.
+  // Langston (row 107 Step 9): k = 0 is only evidence if the comparator can return false on the same rows. MUTATIONS, RUN
+  // (not predicted; Langston F-1): (1) `disagree = b.agree !== true` fails this test AND the movedButAgree test below;
+  // (2) `disagree = !decisionsAgree(b.replay, p.replay)` PASSES this test unchanged (disagree 2, fired 1 / no_fire 1) and
+  // is caught ONLY by the movedButAgree test. That test is the whole fence against mutation (2).
   it('comparatorControl compares the perturbed replay to LIVE on the base-graded rows, split by live arm', () => {
     const base = [
       outcome({ archiveId: 'f1' }),                                                                    // fire, graded
@@ -336,5 +338,11 @@ describe('funnel (P8) and perturbationMoved (OBJ-2 control)', () => {
     const base = [outcome({ archiveId: 'n1', live: { arm: 'no_fire', reason: 'r' }, replay: { arm: 'no_fire', reason: 'q' }, agree: false })];
     const pert = [outcome({ archiveId: 'n1', replay: { arm: 'no_fire', reason: 'r' } })];
     expect(comparatorControl(base, pert)).toMatchObject({ moved: 1, disagree: 0, movedButAgree: 1 });
+  });
+  // Langston F-2: `graded` is published as the Map's size, so a repeated archive id would shrink it unnoticed.
+  // MUTATION: delete the size check and this returns graded 1 instead of throwing.
+  it('comparatorControl refuses repeated archive ids among the graded rows', () => {
+    const base = [outcome({ archiveId: 'g1' }), outcome({ archiveId: 'g1' })];
+    expect(() => comparatorControl(base, [])).toThrow(/1 repeated archive id\(s\) among the 2 graded rows/);
   });
 });
