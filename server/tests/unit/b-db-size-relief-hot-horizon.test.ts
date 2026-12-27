@@ -129,11 +129,17 @@ describe('increment 4 — the ENFORCER and the READERS share one scope filter an
     // batch's gate-4 C-1, which had kept the money-held reader any-scope with a limit(2) refusal. With all four scope
     // columns pinned the predicate is the table's full key, so the row-order ambiguity C-1 guarded against cannot arise;
     // limit(2) + the >1 refusal stay as a cheap assertion. WHY A NARROW ROW IS NOT A REFUSAL (the inertness derivation):
-    // the only component that removes hot closed_trades rows is the sweep, whose map is built from
+    // nothing that removes hot closed_trades rows reads a retention row at all except the sweep, whose map is built from
     // DATA_LIFECYCLE_SCOPE_SQL (asserted above), so a narrow row cannot change what is deleted and cannot make money held
     // wrong; the sweep's narrow-scope alert reports it. IF ANY FUTURE COMPONENT REMOVES HOT closed_trades ROWS OFF AN
     // ANY-SCOPE READ, THIS RULING RE-OPENS.
     expect(CLOSED_TRADES_HOT_RETENTION_WHERE).toBe(`${DATA_LIFECYCLE_SCOPE_SQL} AND constant_name = 'closed_trades.hot_retention_days'`);
+    // Gate B C-1: the line above compares against the same imported constant, so it passes for any value of it. Pin the
+    // constant's own text: drop a scope term and the reader can match more than one row (money held refuses on the entry
+    // path) while the sweep's map changes silently.
+    for (const term of ["module_name = 'data_lifecycle'", "exchange = '*'", "asset_class = '*'", "strategy = '*'", "regime = '*'"]) {
+      expect(DATA_LIFECYCLE_SCOPE_SQL, term).toContain(term);
+    }
     expect(guardrail).toMatch(/\.where\(sql\.raw\(CLOSED_TRADES_HOT_RETENTION_WHERE\)\)\s*\.limit\(2\);/);
     expect(guardrail).toMatch(/if \(rows\.length > 1\) \{\s*throw new MoneyHeldUnavailable\('data_lifecycle\/closed_trades\.hot_retention_days matches more than one row'\)/);
     expect(guardrail).not.toMatch(/eq\(moduleConstants\.constantName, 'closed_trades\.hot_retention_days'\)/);
