@@ -18,7 +18,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 from batch_ids import NAME, load_aliases, canonical, is_batch_id
 # B-BATCH-ID-ALIAS-GRAMMAR P-8: the grammar and the Langston-ruled BATCH equivalences come from the one source the checker
 # reads (scripts/governance-checker/batch-id-aliases.json, via batch_ids.py); this file held its own copy until then.
-# ISSUE_EQUIV / ALIAS below map ISSUE numbers, not batch ids, and stay here.
+# ISSUE_EQUIV / ALIAS below are keyed by ISSUE numbers and define no equivalence between two batch ids, so they stay here.
 ALIASES = load_aliases()
 ISSUE_EQUIV = {"560": "377", "581": "P19-B8.5l"}
 ALIAS = {"594": None, "983": "984"}  # #648 was renumbered FROM #594 (a different, closed issue); #984 from #983

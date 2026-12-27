@@ -46,6 +46,8 @@ subjects.forEach((s, i) => {
 // that found B-NEW-53.1, a real form the 43 fixtures left out). Every backtick token in the four governed documents that
 // name batches, read by both: the Python whole-id test must equal the checker's, and the Python unquoted read must
 // return what the checker returns. A token list that is empty or small fails, so a broken read cannot pass as agreement.
+// IF A CORPUS CHECK EVER FIRES, the governed documents now hold a form the two copies read differently: pin that token into
+// batch-id-fixtures.json and fix the copy that is wrong. Never weaken, narrow or skip this control to make it pass.
 const DOCS = ['1-system-manual/PHASE_19_PLAN.md', '1-system-manual/SPRINT_TO_LIVE_PLAN.md', '1-system-manual/RUNNING_ISSUES.md', '1-system-manual/BATCH_CATALOG.md'];
 const tokens = [...new Set(DOCS.flatMap((d) => [...readFileSync(join(ROOT, d), 'utf8').matchAll(/`([^`\s]{2,80})`/g)].map((m) => m[1])))];
 ok('the corpus read finds the governed documents\' tokens (control: more than 5,000)', tokens.length > 5000, `tokens=${tokens.length}`);

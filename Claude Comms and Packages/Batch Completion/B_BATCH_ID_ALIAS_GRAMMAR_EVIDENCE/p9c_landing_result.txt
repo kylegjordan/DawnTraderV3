@@ -1,6 +1,10 @@
 # LANDING CHECK (Langston Step-4 Part A condition (iii); PM release 1586740706494521495). Generated 2026-12-27T13:47:45Z.
-# Landing head = 50b745fa9d0cfe0f58c138d1ccae89ba86645879: the approved tip 4c0b6b4140d0dac36bf6c56f9d9b4fc18c1e9090 rebased onto origin/migration/aws-supabase 1aae8ca25.
-#   The 20 commits it was rebased over touch none of the batch's 41 files: git diff 4c0b6b414 50b745fa9d0cfe0f58c138d1ccae89ba86645879 -- <those 41> is empty.
+# Measured head = 50b745fa9d0cfe0f58c138d1ccae89ba86645879: the approved tip 4c0b6b4140d0dac36bf6c56f9d9b4fc18c1e9090 rebased onto 1aae8ca25. Every check below ran there.
+#   50b745fa9 is NOT the landed commit and is on no branch: three late commits arrived while landing, so the branch was rebased twice more and landed as
+#   9a259d5f0c3c2170ab5727e9f480213b507c6557. What carries the checks across is TREE IDENTITY (Langston Step 8, 1586765838046986302): the 25 files outside
+#   Claude Comms that the three code commits touch (3011cddbe, 75e7208b4, 2c597189a) have identical blobs at 50b745fa9, 9a259d5f0, 2afaa9d61 (CI head),
+#   afe6205fa (checker clone) and 4052bcd6a; the three late commits (cc776d135, f0ac81728, c68eb1d7c) touch none of them.
+#   The 20 commits of the first rebase touch none of the batch's 41 files either: git diff 4c0b6b414 50b745fa9 -- <those 41> is empty.
 # 1. Suites at the landing head (Windows; Linux adds 3 inode checks to poller): poller 498/0, census 240/0, heartbeat 103/0,
 #    plan-table 7/0, batch_ids 162/0, slot-check 87 PASS/0 FAIL, closeout self-test 7/0; parity RED by design 22 agree/23 disagree of 45;
 #    CLAUDE.md 77955 of 78000 B.
