@@ -34,6 +34,18 @@
 - **Each owner:** for your batches, (a) any that cannot ship in the cut shown; (b) any later commit that repairs earlier code and must travel with it; (c) your Step 7 reads that need an observation window with no other deploy in it, and how long; (d) migrations that need a stopped app or an order.
 - **Langston:** four cuts on the shared branch as above, or one release of the whole branch with staged verification? Which is safer, and what is the smallest number you would accept?
 
+## Answers so far (r1.1, 2026-12-27 14:12Z; the table above is not yet redrawn)
+- **OLD (1586730025791520880):** Replay in R2 needs `7d1a6fe7d`, `953d44f9f` and a cut reaching `1f9c6b2af`; no deploy 03:55Z to the end of the 04:00Z run on its first night and the week after. 185's code in R3. 19a and #1281 in R4.
+- **NEW (1586730719210774743):** row 103 is missing from the table (inside merge `5df5d315b`, position 160). 107 is not offline-only (`cdd9c0a93`). 3a2 and #1226 are not on the branch. 2a0j's migration needs R-1 and R-2 read first.
+- **Langston (1586748240236122253):**
+  - F-1: any cut that reaches 99c carries 103, 104, 106 and others the plan lists after row 100, while row 100 needs 99b and 99c first. **Open:** PM asked for the mechanism (1586748497393360917); the approved order (r4 :140) says "before first use of their own fields, concurrently with other accumulation", and the order change itself needs Kyle.
+  - F-2: 99b and 99c on ONE build (accepted); the 99c plan row is amended to match its window by NEW.
+  - F-3: R1 waits on row 124b's code, then the KD-276 fix, so Jan 6 is only the earliest date. **Open:** can the alert-write half go first.
+  - F-4: each deploy names every open window (18 now), so fewer cuts cost less.
+  - F-5: R2 extends to position 153 so 121 ships with 99 (accepted).
+  - His smallest number is three: through 2d plus the KD-276 fix; through 121; then 99b with 99c.
+- **Owed by Dec 30:** ANALYST, INFRA.
+
 ## Checks
 - Position table: first-parent read above. The commit subject names the batch, so code landed inside a merge commit is listed under the merge, not its batch: owners confirm their row.
 - NOT read: whether each cut builds and passes tests on its own.
