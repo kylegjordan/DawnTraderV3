@@ -44,7 +44,14 @@
   - F-4: each deploy names every open window (18 now), so fewer cuts cost less.
   - F-5: R2 extends to position 153 so 121 ships with 99 (accepted).
   - His smallest number is three: through 2d plus the KD-276 fix; through 121; then 99b with 99c.
-- **Owed by Dec 30:** ANALYST, INFRA.
+- **ANALYST (1586784040894210130, 1586784062108864657; PM checked: all 31 commits are on the branch at the positions given, 283 in total at 16:33Z):**
+  - R1: PRICE-SIDE-BY-JOB 1-70, carrying a dt-deploy change (67) that does not install itself, so the release owner installs it by hand before the next deploy. #961 at 11 and 20: its rollback `f95a7487f` (236) sits after the cut and must be copied onto it; no rollback, no deploy. #1073 at 12. 196a at 102, no window needed. COST-ENV-CAPTURE and INTAKE-SELF-RECOVERY already serve.
+  - R2: 8a at 137-143, two migrations in one deploy, before 8b.
+  - R3: 8b 157-158 after 8a. 118 at 167-175: no other deploy from its deploy until the first 03:00Z crypto universe refresh. 120 (176-180) and 119 (182-196) together; the evidence is the first clean restart on that build.
+  - R4: 65 at 240 and 280-283 needs one process lifetime, about 1-3 days with no deploy or restart. 3b 245-247; 87a 253-278 with two migrations; #707 135 and 221-223, re-dated first. 124c objectives 6 (199) and 9 (229-232) do not ship until Kyle has seen the design, so any cut past 199 needs his answer or a backout.
+- **Settled 15:15Z:** F-1 closed, no order change needed. F-3: Langston sees nothing against the freeze repair going first; with Kyle. It settles before 124b opens its window, or waits for that window to close.
+- **For r2:** 118 and 65 each need quiet time after their deploy, so R3 and R4 cannot follow within a day of each other.
+- **Owed by Dec 30:** INFRA.
 
 ## Checks
 - Position table: first-parent read above. The commit subject names the batch, so code landed inside a merge commit is listed under the merge, not its batch: owners confirm their row.
