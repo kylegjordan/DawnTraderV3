@@ -31,6 +31,9 @@ import {
 
 const AEE = readFileSync(resolve(__dirname, '../../services/active-execution-engine.ts'), 'utf8');
 const stripLineComments = (s: string) => s.replace(/\/\/[^\n]*/g, '');
+// Mutation controls below mutate an in-memory copy of the engine source, never the file, and each asserts its anchor
+// occurs EXACTLY ONCE before replacing (registered as a self-asserting fence in the mutation-anchor manifest).
+const once = (s: string) => { expect(AEE.split(s).length - 1).toBe(1); return s; };
 
 /** Text from `open` (an index of `{` or `(`) to its matching close, inclusive. */
 function balanced(src: string, open: number): string {
@@ -103,7 +106,7 @@ describe('row 3c P9 — every exit from the per-position loop leaves one record'
   });
 
   it('MUTATION CONTROL: remove the cold-mark note and the check names that exit', () => {
-    const mutated = AEE.replace("this._noteExitSkip(position.id, 'cold_mark_wait');", '');
+    const mutated = AEE.replace(once("this._noteExitSkip(position.id, 'cold_mark_wait');"), '');
     expect(mutated).not.toBe(AEE);
     expect(preCheckExits(mutated).unnoted).toHaveLength(1);
   });
@@ -139,7 +142,7 @@ describe('row 3c P9 — every exit from the per-position loop leaves one record'
   });
 
   it('MUTATION CONTROL: a return placed before the decision write is caught', () => {
-    const mutated = AEE.replace('const _trigCls = exitTriggerClass(positionAssetClass);', 'if (!position) return null;\n      const _trigCls = exitTriggerClass(positionAssetClass);');
+    const mutated = AEE.replace(once('const _trigCls = exitTriggerClass(positionAssetClass);'), 'if (!position) return null;\n      const _trigCls = exitTriggerClass(positionAssetClass);');
     expect(mutated).not.toBe(AEE);
     const body = methodBody(mutated, 'private async checkExitConditions(');
     expect(body.slice(0, body.indexOf('(this._exitTickDecisions ??= new Map()).set(position.id,'))).toMatch(/\breturn\b/);

@@ -1181,6 +1181,13 @@
   {
    "path": "server/tests/integration/b-rollback-epoch-forward-db.test.ts",
    "reason": "vitest test: its .replace strips the one top-level BEGIN;/COMMIT; pair from a rollback file read into memory so the test can run it inside its own transaction; it asserts each occurs exactly once first and never writes the file (row 121 B-ROLLBACK-EPOCH-FORWARD)"
+  },
+  {
+   "path": "server/tests/unit/b-display-trigger-price-record.test.ts",
+   "reason": "self-asserting fence: its two mutation controls mutate an in-memory copy of active-execution-engine.ts, never the file, and each asserts its anchor occurs exactly once before replacing (row 3c B-DISPLAY-TRIGGER-PRICE P9)",
+   "requires": [
+    "const once = (s: string) => { expect(AEE.split(s).length - 1).toBe(1); return s; };"
+   ]
   }
  ],
  "unchecked": [
