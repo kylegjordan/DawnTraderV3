@@ -254,7 +254,11 @@ function _ladderSnapshot(acc: LadderShadowAcc): Record<string, unknown> {
     // a per-event attribution. `markAgeUnknown` keeps `maxMarkAgeMs`'s denominator recoverable.
     // ⛔ Do NOT "fix" this by resetting counters at flush: the cumulative accumulator is what makes
     // the age-histogram control hold (non-book_top `byAcceptedSource` entries == histogram total).
-    maximaAreWindowBounds: true,
+    // ⛔ THE STORED ROW SAYS THE BOUND ITSELF (row 65 Step 4, Langston fold-confirm 2, carry 3): this
+    // field replaced a boolean that claimed the maxima were window bounds, false once F-2 corrected the
+    // comment above. The snapshot is persisted (ladderShadow, and the close carry), and a reader of a
+    // stored row never sees this comment, so the value carries the meaning, as `flushBound` does.
+    maximaBound: 'independent maxima over the position lifetime to date; not flush-window bounds; not per-event attribution',
   };
 }
 

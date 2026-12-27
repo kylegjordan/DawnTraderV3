@@ -235,15 +235,23 @@ describe('P8 — the accepted ticker-age histogram', () => {
   it('13. the engine feeds it the ticker rung\'s own age, and the snapshot copies it flat with the ceiling', () => {
     const aee = code('server/services/active-execution-engine.ts');
     // Both anchors must exist: a renamed end anchor gives indexOf -1, and slice(i, -1) would pass vacuously (Step-4 note).
-    for (const a of ['function _ladderAccumulate', 'function _ladderShouldFlush', 'function _ladderSnapshot', 'maximaAreWindowBounds']) {
+    for (const a of ['function _ladderAccumulate', 'function _ladderShouldFlush', 'function _ladderSnapshot', 'maximaBound:']) {
       expect(aee.indexOf(a)).toBeGreaterThanOrEqual(0);
     }
     const acc = aee.slice(aee.indexOf('function _ladderAccumulate'), aee.indexOf('function _ladderShouldFlush'));
     expect(acc).toMatch(/if \(leg === 'ticker'\) \{\s*const k = acceptedAgeKey\(sel\.quote\.basis, sel\.quote\.producer, sel\.quote\.ageMs\);/);
-    const snap = aee.slice(aee.indexOf('function _ladderSnapshot'), aee.indexOf('maximaAreWindowBounds'));
+    const snap = aee.slice(aee.indexOf('function _ladderSnapshot'), aee.indexOf('maximaBound:'));
     expect(snap).toContain('acceptedTickerAgeHist: { ...acc.acceptedTickerAgeHist }');
     expect(snap).toContain('acceptedTickerAgeCeilingMs: EXIT_TRIGGER_MAX_AGE_MS');
     // ⛔ flat by declaration: a nested record would alias the live accumulator through the one-level spread
     expect(aee).toMatch(/acceptedTickerAgeHist: Record<string, number>;/);
+  });
+
+  it('14. the stored snapshot states its maxima bound in the value, and the false boolean is gone', () => {
+    const aee = code('server/services/active-execution-engine.ts');
+    // The snapshot is persisted; a stored row's reader never sees the source comment (Langston carry 3).
+    expect(aee).not.toMatch(/maximaAreWindowBounds/);
+    const snap = aee.slice(aee.indexOf('function _ladderSnapshot'), aee.indexOf('function _ladderShouldFlush') > aee.indexOf('function _ladderSnapshot') ? aee.indexOf('function _ladderShouldFlush') : undefined);
+    expect(snap).toMatch(/maximaBound: 'independent maxima over the position lifetime to date; not flush-window bounds; not per-event attribution',/);
   });
 });
