@@ -1,11 +1,12 @@
 /**
  * P19-B8.9 (OBJ-5) — the venue-quiet Current-price treatment, in ONE portable place.
  *
- * PURELY PRESENTATIONAL: the server decides whether a price is venue-quiet (the single
- * shared notion — non-fresh-venue read: a non-Kraken-venue source OR older than the
- * quiet threshold) and ships a `priceVenueQuiet` boolean on both the Open Trades and
- * Ready-to-Buy payloads. This component only RENDERS that state; it never re-decides
- * quiet client-side (Langston Step-4 item 2 — one notion of quiet, no per-surface drift).
+ * PURELY PRESENTATIONAL: the server decides whether a price is venue-quiet and ships it
+ * (Open Trades: `priceVenueQuiet`; Ready to Buy: `askDisplay.venueQuiet`). Since
+ * B-DISPLAY-TRIGGER-PRICE (row 3c) both surfaces show the price the decision compared, and
+ * quiet means one thing on both: its venue observation age is over VENUE_QUIET_MS. This
+ * component only RENDERS that state; it never re-decides quiet client-side (Langston
+ * Step-4 item 2 — one notion of quiet, no per-surface drift).
  *
  * When quiet, it shows the last known value muted with an explicit "venue quiet" badge —
  * never a bare number impersonating a live mark, never a third-party number (the fetchers

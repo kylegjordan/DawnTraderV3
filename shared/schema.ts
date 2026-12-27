@@ -2305,7 +2305,10 @@ export const rtbSignals = pgTable("rtb_signals", {
   // `paper_sim` precedent, these hold no real data to preserve). §15: removed rather than
   // left lingering, so nothing here looks wired when it is not. See DELETED_COMPONENTS_LOG.
   // Market data for display (Directive 8.8.4-C.14.A)
-  currentPrice: decimal("current_price", { precision: 20, scale: 8 }), // Current market price at queue time
+  // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) F-7: NOT a market price. The queue write sets it from the signal's
+  // entry level (signal-orchestrator.ts, `currentPrice: rawSignal.entryPrice`), the same value as `entry_price`, and only
+  // a re-queue upsert rewrites it. No reader after P7; its removal is a Step-9 follow-up migration in that batch.
+  currentPrice: decimal("current_price", { precision: 20, scale: 8 }),
   volume24h: decimal("volume_24h", { precision: 20, scale: 2 }), // 24h USD volume
   // Queue management
   // B-RTB-QUEUED-STATUS-SWEEP (row 59g): NO default — an insert that omits the status fails (the one insert passes
@@ -2319,6 +2322,12 @@ export const rtbSignals = pgTable("rtb_signals", {
   // B-ENTRY-GATE (#1224) P7: written ONLY by the refresh, never by the queue upsert (a re-issue keeps the priced history).
   lastPricedAt: timestamp("last_priced_at", { withTimezone: true }), // the last pass with an admissible live ask
   consecutiveUnpricedPasses: integer("consecutive_unpriced_passes").notNull().default(0), // passes since, with none
+  // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P7: the ask the last PRICED pass read, and when the venue observed it
+  // (read instant minus its age, never the pass clock). Same contract as the two above: written ONLY by the refresh, in
+  // the priced arm of the same UPDATE, never by the queue upsert, and never cleared. NULL until a row's first priced pass.
+  // Display only: nothing in admission, ranking or promotion reads them.
+  lastPricedAsk: decimal("last_priced_ask", { precision: 20, scale: 8 }),
+  lastPricedAskObservedAt: timestamp("last_priced_ask_observed_at", { withTimezone: true }),
   // B-RTB-PROMOTION-RETRY-STORM (#1136) P4: `missed_refreshes` DROPPED - no writer since the per-signal refresh retired
   // (DELETED_COMPONENTS_LOG). The two promotion columns below are written ONLY by the promotion path (claim/finalize),
   // NEVER by the queue upsert - a re-issue keeps its park and its attempt count (C-4; fenced in

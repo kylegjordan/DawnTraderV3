@@ -288,3 +288,4 @@
 2026-12-24-b-trade-record-joinability.sql
 2026-12-24-b-news-altdata-macro-multiplier-retire.sql
 2026-12-26-b-system-context-row-invariant.sql
+2026-12-27-b-display-trigger-price-rtb-ask.sql

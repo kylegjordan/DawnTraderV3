@@ -69,7 +69,7 @@ import { num, honestNetPnl, countedTrades, computeRollingEarnings, computeFeeDra
 import { raiseOutcomeSeamAlerts } from './services/outcome-seam-alerts';
 import { marketVolumeCache } from './services/market-volume-cache.js';
 import { b5SizingAudit } from './services/b5-sizing-audit.js';
-import { livePricingAdapter, isRestFallbackSource, isPriceVenueQuiet, VENUE_QUIET_MS } from './services/live-pricing-adapter.js';
+import { livePricingAdapter, isRestFallbackSource, VENUE_QUIET_MS } from './services/live-pricing-adapter.js';
 import { krakenWebSocketAdapter } from './exchanges/kraken/kraken-websocket-adapter.js';
 import { c5FinancialDiagnostics } from './services/c5-financial-diagnostics.js';
 import { clearReadyToBuy } from './utils/clear-routines.js';
@@ -4734,6 +4734,8 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           _indicatorsByClass[cls] = { marketRegime: null, globalFrictionScore: null };
         }
       }
+      const { rtbAskDisplay } = await import('./core/rtb/rtb-ask-display.js');
+      const _askNowMs = Date.now();
       const signalsWithQuantity = signals.map(signal => {
         const storedQuantity = signal.quantity ? parseFloat(String(signal.quantity)) : 0;
         const storedNotional = signal.notional ? parseFloat(String(signal.notional)) : 0;
@@ -4754,16 +4756,11 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         const rank = readyToBuyService.getDisplayRankKey(signal as any, _cls ?? undefined);
         const _ind = (_cls && _indicatorsByClass[_cls]) || { marketRegime: null, globalFrictionScore: null };
 
-        // P19-B8.9 (OBJ-5): venue-quiet state for the Current column — a cache PEEK,
-        // never a fetch (the display chain no longer asks REST). Quiet = we hold no
-        // venue-tagged value fresher than the quiet threshold; the row's stored
-        // currentPrice keeps rendering, but wearing its honest badge.
-        // B-SYMBOL-CLASS-IDENTITY P6a: the cache is keyed by (class, symbol). No valid class = no peek = quiet.
-        const _peekCls = asValidAssetClass(_cls);
-        const _peek = _peekCls ? livePricingAdapter.peekCachedPrice(signal.symbol, _peekCls) : null;
-        // P19-B8.9 (OBJ-5): the ONE shared predicate; no cache entry = quiet by construction.
-        const priceVenueQuiet = !_peek || isPriceVenueQuiet(_peek.source, _peek.ageMs);
-        const priceAgeMs = _peek ? _peek.ageMs : null;
+        // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P7 / OBJ-4: the "Ask · age" cell — the ask the paper entry decision
+        // compares, as the refresh last stored it, aged from when the venue observed it, in one of three stated states.
+        // Replaces the P19-B8.9 cache peek, which badged the row's stored `currentPrice` — the queue-time PLAN level, not a
+        // market price (F-7) — so a row could read "fresh" beside an hours-old entry. Quiet is now the shown ask's own age.
+        const askDisplay = rtbAskDisplay(signal as any, _askNowMs, VENUE_QUIET_MS);
 
         return {
           ...signal,
@@ -4773,8 +4770,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           strategyWeight,
           rankScore: rank.value,
           rankArm: rank.arm,
-          priceVenueQuiet,
-          priceAgeMs,
+          askDisplay,
           marketRegime: _ind.marketRegime,
           // Named for the client's existing cell/sort plumbing; the VALUE is the
           // class-level (global) friction score — per-PAIR friction is a queue-time

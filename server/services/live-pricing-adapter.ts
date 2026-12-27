@@ -366,17 +366,14 @@ export function isKrakenVenueSource(source: string): boolean {
 }
 
 /**
- * P19-B8.9 (OBJ-5) — the SINGLE definition of "venue quiet", so the Open Trades and
- * Ready-to-Buy display surfaces cannot drift (Langston Step-4 item 2). Quiet = the price
- * in hand is NOT a fresh venue read: either its source is not a Kraken venue feed, or it
- * is older than the quiet threshold. Each surface feeds its best-available data (Open
- * Trades: the served getPriceWithFallback source+age; RTB: a cache peek — no cache entry
- * at all is quiet by construction, handled by the caller). One predicate, two call sites.
+ * The "venue quiet" threshold: a shown price older than this (by its venue OBSERVATION age) is badged quiet on the
+ * Open Trades and Ready to Buy surfaces. P19-B8.9 (OBJ-5) introduced it with `isPriceVenueQuiet` (source OR age) and the
+ * RTB cache peek `peekCachedPrice`; B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P4/P7 moved both surfaces onto the price
+ * the decision itself compared (the exit trigger; the RTB refresh's stored ask), whose source is a venue by
+ * construction, so the one rule is now `observation age > VENUE_QUIET_MS` and both helpers were removed with their
+ * last callers (DELETED_COMPONENTS_LOG, 2026-12-27).
  */
 export const VENUE_QUIET_MS = 60_000;
-export function isPriceVenueQuiet(source: string, ageMs: number | null | undefined): boolean {
-  return !isKrakenVenueSource(source) || (ageMs != null && ageMs > VENUE_QUIET_MS);
-}
 
 // P19-B8.9 (OBJ-1): binanceSymbolFor + fetchFromBinance + fetchFromCoinGecko are RETIRED
 // (rule 18 — see DELETED_COMPONENTS_LOG.md). The display fallback venue is now Kraken REST
@@ -537,24 +534,6 @@ export class LivePricingAdapter {
       lastTradePrice: cached.lastTradePrice,
       lastTradeReceivedAtMs: cached.lastTradeReceivedAtMs,
     };
-  }
-
-  /**
-   * P19-B8.9 (OBJ-5): TTL-free cache peek — read-only, NEVER fetches. Serves the
-   * venue-quiet display state (RTB current column): the caller sees what we hold,
-   * how old it is, and from which source, and renders honesty instead of a bare
-   * number. Distinct from getPrice (1s TTL gate) and getPriceWithFallback (fetches).
-   */
-  peekCachedPrice(symbol: string, assetClass: AssetClass): { price: number; source: CachedPrice['source']; ageMs: number } | null {
-    const cached = this.priceCache.get(this.keyOf(symbol, assetClass));
-    // row 33 P3: an entry whose observation time is not finite has no statable age ⇒ no peek ⇒ the caller's
-    // `!_peek` reads it as venue-quiet (the safe direction; a NaN age would read NOT quiet, a false-fresh badge).
-    if (!cached || !(cached.price > 0) || !Number.isFinite(cached.observedAt)) {
-      return null;
-    }
-    // row 33 P3: the age a reader sees is the OBSERVATION age. `cachedAt` is a receipt time every cache write renews —
-    // a re-served price read "fresh" here (the RTB "Current" column) while it was minutes old.
-    return { price: cached.price, source: cached.source, ageMs: Date.now() - cached.observedAt };
   }
 
   /**
@@ -863,12 +842,11 @@ export class LivePricingAdapter {
         // ⛔⛔ WHAT A NaN WOULD REACH — as of `B-PRICE-STALENESS-BOUND` P3 (row 33, 2026-10-11), BOTH:
         //    (1) the provenance columns — `entryObservedAtMs` and `exitObservedAtMs` (engine,
         //        `active-portfolio-manager.ts`) — a CORRUPT PROVENANCE COLUMN; and
-        //    (2) `isPriceVenueQuiet` (:381), at both call sites, which since P3 derive their age FROM
-        //        `observedAt`: `routes.ts:4932` via `peekCachedPrice` (`Date.now() - cached.observedAt`)
-        //        and `routes.ts:12106` via `:11931` (`Date.now() - new Date(liveQuote.timestamp)`, where a
-        //        re-served `timestamp` is now `observedIso(observedAt)`). A NaN age reads NOT quiet — a
-        //        false-fresh badge. ⇒ every P3 site requires `Number.isFinite(observedAt)` before it presents
-        //        a price, exactly as this branch does, and `peekCachedPrice` returns no peek (read as quiet).
+        //    (2) the venue-quiet display badge, which since P3 derived its age FROM `observedAt` (then via
+        //        `isPriceVenueQuiet` and the RTB `peekCachedPrice`). A NaN age reads NOT quiet — a false-fresh
+        //        badge. ⇒ every P3 site requires `Number.isFinite(observedAt)` before it presents a price, exactly
+        //        as this branch does. (Both of those helpers were REMOVED by B-DISPLAY-TRIGGER-PRICE, row 3c,
+        //        2026-12-27: the display now ages the price the decision compared, never a cache peek.)
         //    (Before P3, (2) was unreachable — Langston's Step-4 ruling for `B-PRICE-AGE-TRUTH`, withdrawn by him
         //    for the code after P3, 2026-10-11 gate 3.) The guard here is kept.
         // ⚠️ RECORDED RATHER THAN QUIETLY EDITED, because in a batch whose whole thesis is

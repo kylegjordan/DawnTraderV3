@@ -1188,6 +1188,13 @@
    "requires": [
     "const once = (s: string) => { expect(AEE.split(s).length - 1).toBe(1); return s; };"
    ]
+  },
+  {
+   "path": "server/tests/unit/b-display-trigger-price-rtb-ask.test.ts",
+   "reason": "self-asserting fence: its one mutation control mutates an in-memory copy of ready_to_buy_service.ts, never the file, and asserts its anchor occurs exactly once before replacing; its other .replace calls are regex comment-strippers, not mutations (row 3c B-DISPLAY-TRIGGER-PRICE P7)",
+   "requires": [
+    "const once = (s: string) => { expect(RTB.split(s).length - 1).toBe(1); return s; };"
+   ]
   }
  ],
  "unchecked": [
