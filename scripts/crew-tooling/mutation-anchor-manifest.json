@@ -303,7 +303,7 @@
      "find": 0
     }
    ],
-   "declared": 63,
+   "declared": 65,
    "introduced": "10beede2e",
    "batch": "B-TRANSCRIPT-ARCHIVE",
    "ci": null,
@@ -989,7 +989,7 @@
      "target": 2
     }
    ],
-   "declared": 52,
+   "declared": 53,
    "introduced": "dc412e05a",
    "batch": "B-CONVERSATION-INDEX",
    "ci": null,

@@ -145,23 +145,28 @@ def capture(sessions_root, archive_root, redact, dry=False, red=None):
         raise CaptureRefused("capture needs this process to hold the run lock %s (C-2); run dt_archive_run.py"
                              % os.path.join(archive_root, dt_runlock.LOCK_NAME))
     rec = {"units": 0, "new": 0, "appended": 0, "unchanged": 0, "restamped": 0, "repaired": [], "bytes": 0, "headerless": [],
-           "unmapped": [], "refused": [], "files": 0, "checked": [], "recaptured": [], "read": [],
+           "unmapped": [], "refused": [], "files": 0, "checked": [], "recaptured": [], "parsed": [],
            "items": {"refused": [], "unmapped": [], "headerless": []}}
     digest = rec["redactor"] = None if red is None else redactor_digest(red)
-    # `read`, `checked`, `recaptured` and `items` are for the nightly trigger's capture keys (plan r5 C-9, r7): the bare
-    # session ids and file paths it holds open and later re-reads clean. `checked` = an existing stored copy was
+    # `parsed`, `checked`, `recaptured` and `items` are for the nightly trigger's capture keys (plan r5 C-9, r7): the
+    # bare session ids and file paths it holds open and later re-reads clean. `parsed` = a file that yielded at least
+    # one unit of any kind tonight (Langston Part 2 FINDING-2): opening a file is not re-examining it, so a held file
+    # that is now empty or has no complete line stays held. `checked` = an existing stored copy was
     # verified; `recaptured` = a session written from empty this run (a first capture, or a re-take after a refused copy
     # was moved aside: Part 1 F-2, so that remedy clears the refused key too). The texts above stay the human record.
     for path in sorted(glob.glob(os.path.join(sessions_root, "**", "*.jsonl"), recursive=True)):
         rec["files"] += 1
         rel = os.path.relpath(path, sessions_root).replace(os.sep, "/")
-        rec["read"].append(rel)
         with open(path, "rb") as fh:
             raw = fh.read()
         # ONLY WHOLE LINES: the piece after the last newline is either empty or a line still being written, which
         # waits for the next run (the same rule as dt_archive).
         lines = raw.split(b"\n")[:-1]
+        yielded = False
         for u in ci_codex.units(lines):
+            if not yielded:
+                rec["parsed"].append(rel)
+                yielded = True
             if u["session_id"] is None:
                 rec["headerless"].append("%s (%d lines)" % (rel, len(u["records"])))
                 _item(rec, "headerless", rel)

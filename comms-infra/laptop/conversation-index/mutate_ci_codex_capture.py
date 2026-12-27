@@ -166,6 +166,10 @@ MUTANTS = [
      '            return "readable unreadable (%s)" % type(e).__name__, text, False',
      '            return "readable unreadable", text, False',
      "15 F-1: an unopenable copy"),
+    # Langston Part 2 FINDING-2: a file the glob opened is not a file that was re-examined
+    ("M52 FINDING-2 every opened file counted as parsed", CI, "ci_codex_capture.py",
+     "        yielded = False", '        rec["parsed"].append(rel); yielded = True',
+     "1 parsed"),
 ]
 
 

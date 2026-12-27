@@ -396,12 +396,12 @@ RK, UK, HK = (k for _, k in tr.CAPTURE_KEYS)
 ITEM_KEYS = (RK, UK, HK)
 
 
-def rec(files=2, units=2, refused=(), unmapped=(), headerless=(), checked=("s1",), read=("a.jsonl", "b.jsonl"),
+def rec(files=2, units=2, refused=(), unmapped=(), headerless=(), checked=("s1",), parsed=("a.jsonl", "b.jsonl"),
         recaptured=()):
     return {"status": "ok", "files": files, "units": units, "new": 0, "appended": 0, "unchanged": units, "bytes": 0,
             "refused": ["%s: stored copy is not a prefix of the session (rewritten in place?)" % i for i in refused],
             "unmapped": ["%s CC-X" % i for i in unmapped], "headerless": ["%s (3 lines)" % i for i in headerless],
-            "repaired": [], "checked": list(checked), "recaptured": list(recaptured), "read": list(read),
+            "repaired": [], "checked": list(checked), "recaptured": list(recaptured), "parsed": list(parsed),
             "items": {"refused": list(refused), "unmapped": list(unmapped), "headerless": list(headerless)}}
 
 
@@ -493,20 +493,39 @@ print("10b. BLOCKER-2: a key resolves only over a population that could have nam
 base, root, st = cap_root()
 night(st, root, NOW, runner=caprun(rec(refused=("s9",), unmapped=("u.jsonl",), headerless=("h.jsonl",))))
 ok("three rows open", all(len(open_rows(st, k)) == 1 for k in ITEM_KEYS), st.rows)
-for label, cap in (("0 files read", rec(files=0, units=0, checked=(), read=())),
-                   ("files but no units", rec(files=1, units=0, checked=(), read=("u.jsonl", "h.jsonl")))):
+for label, cap in (("0 files read", rec(files=0, units=0, checked=(), parsed=())),
+                   ("files but no units", rec(files=1, units=0, checked=(), parsed=("u.jsonl", "h.jsonl")))):
     c = len(st.calls)
     r = night(st, root, NOW + DAY, runner=caprun(cap))
     ok("%s: no item key is resolved or added" % label, all(touched(st, c, k) == [] for k in ITEM_KEYS) and r[0] == 0, st.calls[c:])
 c = len(st.calls)
-night(st, root, NOW + 2 * DAY, runner=caprun(rec(files=1, units=0, headerless=("h.jsonl",), checked=(), read=("u.jsonl", "h.jsonl"))))
+night(st, root, NOW + 2 * DAY, runner=caprun(rec(files=1, units=0, headerless=("h.jsonl",), checked=(), parsed=("u.jsonl", "h.jsonl"))))
 ok("every unit headerless: refused and unmapped untouched (their populations are 0), headerless held",
    touched(st, c, RK) == [] and touched(st, c, UK) == [] and touched(st, c, HK) == ["add"], st.calls[c:])
 c = len(st.calls)
-night(st, root, NOW + 3 * DAY, runner=caprun(rec(units=1, checked=("s9",), read=("u.jsonl", "h.jsonl"))))
+night(st, root, NOW + 3 * DAY, runner=caprun(rec(units=1, checked=("s9",), parsed=("u.jsonl", "h.jsonl"))))
 ok("positive control: a clean read over all three populations resolves all three", all(open_rows(st, k) == [] for k in ITEM_KEYS)
    and openset(root) == {k: [] for k in ITEM_KEYS}, (st.rows, openset(root)))
 shutil.rmtree(base)
+
+# Langston Part 2 FINDING-1: C-9 for the per-file keys, isolated from the population floor. Each night reads 2 files and
+# 2 units (every floor passes), so only the per-file clean set can hold the row: a held path not parsed tonight keeps
+# its key open; parsed again, it resolves. r5 extended C-9 to these keys because a file that stops being read would
+# otherwise resolve unmapped without any role having changed.
+for n, k in (("unmapped", UK), ("headerless", HK)):
+    base, root, st = cap_root()
+    night(st, root, NOW)
+    night(st, root, NOW + DAY, runner=caprun(rec(**{n: ("b.jsonl",)})))
+    c = len(st.calls)
+    night(st, root, NOW + 2 * DAY, runner=caprun(rec(files=2, units=2, parsed=("a.jsonl",))))
+    ok("FINDING-1 %s: a clean night that did not parse the held file leaves the row open (every floor passes)" % n,
+       len(open_rows(st, k)) == 1 and touched(st, c, k) == [] and openset(root).get(k) == ["b.jsonl"],
+       (st.calls[c:], openset(root)))
+    c = len(st.calls)
+    night(st, root, NOW + 3 * DAY, runner=caprun(rec(files=2, units=2, parsed=("a.jsonl", "b.jsonl"))))
+    ok("...positive control: the held file parsed again resolves %s and clears its open list" % n,
+       open_rows(st, k) == [] and touched(st, c, k) == ["resolve-key"] and openset(root).get(k) == [], st.calls[c:])
+    shutil.rmtree(base)
 
 print("10c. BLOCKER-4/5: a degraded open set adds the state key and nothing else, and leaves the file as found")
 
@@ -595,7 +614,7 @@ for st_name, detail, want in (("absent", "ci_codex_capture.py is in none of x", 
 # Part 3 (Langston, test leg 2): the clean-set and count fields are type-checked like the items. Each bad shape below
 # would otherwise resolve the open refused key (the string "s9" set-ifies to {"s", "9"}; a dropped list reads as empty)
 for label, bad in (("recaptured as a string", {"recaptured": "s9"}), ("checked missing", {"checked": None}),
-                   ("read holding a non-string", {"read": [1]}), ("files as a bool", {"files": True}),
+                   ("parsed holding a non-string", {"parsed": [1]}), ("files as a bool", {"files": True}),
                    ("units negative", {"units": -1})):
     base, root, st = cap_root()
     night(st, root, NOW, runner=caprun(rec(refused=("s9",))))

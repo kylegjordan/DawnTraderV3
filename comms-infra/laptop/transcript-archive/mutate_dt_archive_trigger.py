@@ -92,6 +92,14 @@ MUTATIONS = [
         '    if st == "failed":\n        return degraded(', '    if False:\n        return degraded(')),
     ("capture: refused resolves without re-reading every open id (C-9)", replace(
         " and clean[n] and all(i in clean[n] for i in new[k]):", " and clean[n]:")),
+    # Langston Part 2 FINDING-1: C-9 for the per-file keys had no test of its own (the C-9 mutants above edit the shared
+    # line, which the refused test kills); this one keeps the refused leg and drops only the per-file legs
+    ("capture: unmapped and headerless resolve without re-reading every open path (FINDING-1)", replace(
+        " and clean[n] and all(i in clean[n] for i in new[k]):",
+        " and clean[n] and (n != \"refused\" or all(i in clean[n] for i in new[k])):")),
+    # Langston Part 2 FINDING-2: the per-file clean set is the files that yielded a unit
+    ("capture: the per-file clean set taken from checked ids instead of parsed paths (FINDING-2)", replace(
+        '             "unmapped": set(cap["parsed"]),', '             "unmapped": set(cap["checked"]),')),
     ("capture: the population floor dropped (r4 BLOCKER-2)", replace(
         "        elif files > 0 and pop[n] > 0 and clean[n]", "        elif clean[n] or True")),
     ("capture: refused may resolve over an empty clean set (C-9)", replace(
@@ -130,7 +138,7 @@ MUTATIONS = [
     ("F-2: recaptured left out of the refused clean set", replace(' | set(cap["recaptured"])', '')),
     # Part 3 (Langston, test leg 2): the clean-set and count fields are type-checked with the items
     ("Part 3: the id lists not type-checked", replace(
-        '            and all(_id_list(cap.get(f)) for f in ("checked", "recaptured", "read"))\n', '')),
+        '            and all(_id_list(cap.get(f)) for f in ("checked", "recaptured", "parsed"))\n', '')),
     ("Part 3: the id lists checked as lists only, strings inside not checked", replace(
         '    return isinstance(v, list) and all(isinstance(i, str) for i in v)', '    return isinstance(v, list)')),
     ("Part 3: the counts not type-checked", replace(

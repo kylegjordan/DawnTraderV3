@@ -55,7 +55,8 @@ into alerts, on a successful night only (a night that never reached capture touc
     could have named one (r4: files > 0 and the key's own population > 0) AND every item named while its row has been
     open was re-read clean tonight (r5 C-9: refused over the ids capture `checked` (an existing copy verified) or
     `recaptured` (written from empty: the re-take after a refused copy is moved aside, Step 4 Part 1 F-2), which
-    together must be non-empty; the per-file keys over the paths it `read`). Anything else leaves the key untouched:
+    together must be non-empty; the per-file keys over the paths it `parsed`, a file that yielded at least one unit:
+    opening a file is not re-reading it, Langston Part 2 FINDING-2). Anything else leaves the key untouched:
     a smaller read never clears it.
   * the OPEN SET, `<root>/.capture-open.json` (r6 BLOCKER-3), the items each key has named since its row opened. Only
     this leg writes it (tmp + replace), BEFORE the add (a crash after the add over-holds, never under-holds), and a key's
@@ -253,7 +254,8 @@ def _item_alert(name, key, items, stamp):
             "captured, as of %s: " % (what, stamp))
     tail = (". The current list is the run's last line and ~/.claude/transcript-archive/RUNS.log on the laptop; the "
             "queue does not refresh this body. It resolves itself only when every %s listed is re-read clean: a %s "
-            "deleted on the Codex side holds this open until a person looks. Owner: Infra Claude. " % (what, what)
+            "deleted or emptied on the Codex side holds this open until a person looks. Owner: Infra Claude. "
+            % (what, what)
             + NO_ACK)
     return key, CAPTURE_TITLES[name], head + ", ".join(items)[:max(0, 1500 - len(head) - len(tail))] + tail
 
@@ -294,7 +296,7 @@ def capture_plan(cap, root, stamp):
     # field (a string `recaptured` would set-ify into characters) is a LOUD unreadable record, never a quiet resolve.
     # The items lists too (CN-2): their elements reach ", ".join in _item_alert, where a non-string would raise
     if not (isinstance(items, dict) and all(_id_list(items.get(n)) for n, _ in CAPTURE_KEYS)
-            and all(_id_list(cap.get(f)) for f in ("checked", "recaptured", "read"))
+            and all(_id_list(cap.get(f)) for f in ("checked", "recaptured", "parsed"))
             and all(_count(cap.get(f)) for f in ("files", "units"))):
         return degraded("codex capture record unreadable (status %r)" % (st,))
     keys, why = read_open(root)
@@ -312,8 +314,8 @@ def capture_plan(cap, root, stamp):
     pop = {"refused": units, "unmapped": units + len(items["unmapped"]),
            "headerless": units + len(items["unmapped"]) + len(items["headerless"])}
     clean = {"refused": set(cap["checked"]) | set(cap["recaptured"]),   # Part 1 F-2
-             "unmapped": set(cap["read"]),
-             "headerless": set(cap["read"])}
+             "unmapped": set(cap["parsed"]),       # Part 2 FINDING-2: yielded a unit, not merely opened
+             "headerless": set(cap["parsed"])}
     for n, k in CAPTURE_KEYS:
         if items[n]:
             plan["adds"].append(_item_alert(n, k, items[n], stamp))

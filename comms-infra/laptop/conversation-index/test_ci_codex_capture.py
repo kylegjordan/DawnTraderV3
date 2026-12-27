@@ -111,8 +111,20 @@ def main():
         # the bare names the nightly trigger holds open (plan r5 C-9, r7): paths for the per-file keys, ids for refused
         check(rec["items"] == {"refused": [], "unmapped": ["2026/12/20/rollout-b.jsonl"],
                                "headerless": ["2026/12/20/rollout-a.jsonl"]}
-              and rec["read"] == ["2026/12/20/rollout-a.jsonl", "2026/12/20/rollout-b.jsonl"],
-              "1 items: the trigger's paths are wrong %r / %r" % (rec["items"], rec["read"]))
+              and rec["parsed"] == ["2026/12/20/rollout-a.jsonl", "2026/12/20/rollout-b.jsonl"],
+              "1 items: the trigger's paths are wrong %r / %r" % (rec["items"], rec["parsed"]))
+        # Langston Part 2 FINDING-2: `parsed` is a file that yielded a unit, not a file the glob opened. A file with no
+        # complete line (emptied, or rewritten in place mid-line) is counted in `files` and is NOT parsed, so a per-file
+        # key holding it stays open; a file whose only unit is headerless IS parsed (it was re-examined).
+        s2, a2 = os.path.join(tmp, "sessions2"), os.path.join(tmp, "archive2")
+        os.makedirs(s2)
+        with open(os.path.join(s2, "e.jsonl"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write('{"type":"session_meta","partial')   # no newline at all: no complete line
+        write(os.path.join(s2, "h.jsonl"), [msg("user", "no header here")])
+        write(os.path.join(s2, "m.jsonl"), [meta("sess-infra-9", "C:\\DawnTraderV3-infra"), msg("user", "q")])
+        r2 = capture_(s2, a2, red())
+        check(r2["files"] == 3 and r2["parsed"] == ["h.jsonl", "m.jsonl"],
+              "1 parsed: a file with no complete line must not count as parsed, %r / %r" % (r2["files"], r2["parsed"]))
         # the write path redacts on its own: a later run's re-render check would heal an unredacted copy, which must
         # not be what keeps a planted value out of the readable copy
         hum1 = open(os.path.join(arch, "codex-readable", "INFRA", "sess-infra-1.md"), encoding="utf-8").read()
