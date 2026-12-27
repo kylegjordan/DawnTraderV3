@@ -3,6 +3,7 @@
 **Row 1b · owner CC-A (OLD Claude) · change-class: non_architecture (as declared in the scope) · Step 2, r1.**
 **Scope:** `B_BATCH_ID_ALIAS_GRAMMAR_SCOPE.md`, APPROVED by Langston (`1586701801556803727`) and confirmed PROCEED TO STEP 2 on r4 (`1586703364585164913`), his Step-2 carries C-1..C-3 folded at `efe91cd08`.
 **Read at:** `origin/migration/aws-supabase` @ `428e8265fa46b014e7f2ebf7bb3d748337bc6854` unless a line says otherwise. Every `path:line` is from that ref.
+**r2 (this revision):** closes PM's five form gaps (`1586710020073066598`) — §3a hop census and removal census, §6 runs for `inventory.py`, `gov-checklist.mjs`, `closeout.mjs`, the cannot-see lines of all three aids, and the P-4/P-10 back-references (A-10, A-11).
 
 ---
 
@@ -70,6 +71,26 @@
 
 ---
 
+**A-10 — The four id forms, each against the subjects that carry it.** OBJ-3's output (§7) is the audit of P-4: every form's real subjects at the ref (`F-G`, `F-G-1`, `F-G-2`; four `R-*`; twelve `reorg-B*` incl. `reorg-B3.3x`/`B3.3y` lowercase suffixes; four `P19-B-<NAME>` incl. the two-segment `P19-B-DROUGHT-2`). Each P-4 pattern is fixed against that list, and the shuffle test's mutation fixtures come from it, not from hand-written ids.
+
+**A-11 — `CLAUDE.md` §3.0 and `workflow-hotfix/SKILL.md:94` restate id forms by hand.** Both are prose copies of the grammar (blind-spot line 2's class): `CLAUDE.md` §3.0 names `P<phase>-B<n>`, sub-batches, `B-<NAME>` and `B-NEW-NN`, and none of the four forms this batch adds; the hotfix skill (`:94`) restates the extractor's matching behaviour by hand (*"matches a batch-id ANYWHERE in the subject"*), which the leading-token grader no longer shares. Every added form would otherwise need a third prose edit. Read at the ref for this revision; the full text is re-read at Step 3 before editing.
+
+## 3a. HOP CENSUS AND REMOVAL CENSUS (§9.5(a), (a-ii))
+
+**Hop census — per component this batch changes** (repo-wide `git grep` at HEAD, tests included and named):
+| component | writes / creates | reads | mutates | deletes | schedules |
+|---|---|---|---|---|---|
+| `BATCH_ID_PATTERNS` (`config.mjs:15`) | **one:** its declaration (`git grep "BATCH_ID_PATTERNS\s*=\|BATCH_ID_PATTERNS.push\|.splice"` → `config.mjs` only) | `config.mjs:44`, `:79`; `census.mjs:30`, `:69` | **none** (same grep; the array is never pushed or spliced) | **none** | none — read at import by the poller tick and by hand-run tools (§2) |
+| the alias file (new, P-1) | **one:** the hand-edited file, by commit | the poller (P-2), census (P-6), `gov-checklist.mjs`/`closeout.mjs` (P-7), `unify.py` (P-8), the drift canary (`DRIFT_LOADED_FILES`) | **none** at runtime (the loader is pure, A1) | **none**; a deletion trips the drift canary and the fail-closed loader | none |
+| `CELL_ID` (`checker.mjs:421`) | **one:** its declaration | `idsInCell` `:422` → `scripts/pm/slot-check.mjs:201` | **none** | **none** | none |
+| `EQUIV` (`unify.py:17`) | **one:** its declaration | **only `unify.py` itself:** `:38`, `:91`, `:110` | **none** | **none** | none — `unify.py` is run by hand |
+| `NAME`/`NAME_PAT` (`unify.py:16`, `inventory.py:15`) | one declaration each | their own files only | none | none | none — both run by hand |
+
+**Removal census — `EQUIV` (P-8 removes the dict from `unify.py`):**
+- **Readers of `EQUIV`:** `git grep -n EQUIV` at HEAD, every hit followed. Code readers: `unify.py:38`, `:91`, `:110` — all inside the file that loses it, all re-pointed at the alias file by P-8. Not readers: `obj3_enumerate.mjs:51-54,111` parses the dict as **evidence of the pre-change state** (after P-8 it is re-run with the alias file, and the change is recorded in its header); `B_PRUNE_REASON_AUDIT_STEP2_DERIVATION/c3.py:14` holds its own frozen `ISSUE_EQUIV`/`ALIAS` copy, a closed batch's derivation, not a reader; every other hit is the English word (`USD_EQUIVALENTS`, `EQUIVALENT mutant`, `EQUIVALENCE TEST`). `ISSUE_EQUIV` (`unify.py:21`, `:78`) and `ALIAS` stay — they map issue numbers and inventory keys, not batch ids.
+- **State the removed code writes:** none of its own; `EQUIV` feeds the `name`/`key` fields `unify.py` writes to `items_v2.json` (`:133`). That file lands in a **hard-coded scratchpad outside the repo** (`unify.py:12`, NEW Claude's session) and its one repo reader is `bucket_rules.py:8`, which reads it from the same scratchpad (`cluster.py:11` reads `inventory.py`'s output `inventory_raw.json`, the file P-8's `NAME_PAT` change feeds — same mapping, same surviving reader); after P-8 the same keys are produced from the alias file, so every surviving reader sees the same mapping. **No surviving reader loses a value.**
+- ⚠️ **Row 1c overlap, not a conflict:** `#1119` (row 1c, `B-INVENTORY-SCRIPT-ROOT-REDIRECT`, mine, next in the chain) re-points `unify.py:11`/`inventory.py:7` and their scratchpad `OUT` to an environment root that fails closed. P-8 touches only the alias read (resolved from `__file__`, scope A2) and the name pattern, so the two edits do not overlap in lines; 1c lands after 1b and inherits P-8 unchanged.
+
 ## 4. IMPLEMENTATION PLAN — each item names the finding it falls out of
 
 | P | change | objective | from |
@@ -77,17 +98,17 @@
 | P-1 | New `scripts/governance-checker/batch-id-aliases.json`: rows `{alias, canonical, ruling}` (the three `EQUIV` rows plus the `reorg-B<n>` → `P19-REORG-B<n>` rows if Q2 is ruled that way). `config.mjs` gains pure `parseAliasFile(text)` (throws on empty, unparseable, duplicate alias, a row without its ruling) and `resolveBatchId(id, map)` (case-exact). **`config.mjs` reads nothing.** | OBJ-1 | scope A1, A-9 |
 | P-2 | Poller reads the file with `showFileAt(gradedRefSha, …)` under the `loadExceptions` fail-loud contract (`poller.mjs:699`, called at `:1143`): missing/empty/unparseable ⇒ the tick refuses and alerts, never grades with no aliases. `DRIFT_LOADED_FILES` (`:885`) gains `batch-id-aliases.json` in the same commit; canary mutation-proved. | OBJ-1 | scope F-2, `#449` |
 | P-3 | **Alias-aware lookup at every A-2 site:** a batch's names are its canonical id plus every alias; `findGlobDoc`, `findEntryDoc`, `completionReportCommitTime`, `scopeCommitTime` and the crew-tool sites try all of them. Fixtures: the F-G pair and the `REORG_B3.3` pair, each mutation-proved (remove the alias arm ⇒ the fixture pages), **asserting BOTH directions** — canonical id finding the alias-named file AND alias finding the canonical-named file — because the dry run canonicalises first, so the direction that pages is canonical → alias-named file (Langston's Step-2 forward note, `1586707792683868313`). | OBJ-1 | A-2, C-1, D-6 |
-| P-4 | Grammar: `F-G-<n>[a-z]?`; bare `F-G` with a negative lookahead; `R-<NAME>`; `reorg-B<n>(.<n>)*[a-z]?` admitting the lowercase token; `P<n>-B-<NAME>` with the multi-segment tail; left-boundary guard on `:28`; shuffle proof with mutation; `P19-B-DROUGHT-2` whole. | OBJ-2 | scope OBJ-2 |
+| P-4 | Grammar: `F-G-<n>[a-z]?`; bare `F-G` with a negative lookahead; `R-<NAME>`; `reorg-B<n>(.<n>)*[a-z]?` admitting the lowercase token; `P<n>-B-<NAME>` with the multi-segment tail; left-boundary guard on `:28`; shuffle proof with mutation; `P19-B-DROUGHT-2` whole. | OBJ-2 | A-10 (scope OBJ-2) |
 | P-5 | `CELL_ID` (`checker.mjs:421`) is **derived** from `BATCH_ID_PATTERNS` plus the one non-batch form `PAPER-RESET-<n>`, with the same boundaries; a test asserts every pattern line is inside it. The comment's "F-G-\* form it lacks" is removed with the reason. | OBJ-2 (fold, disposition 1) | A-3 |
 | P-6 | Census (`census.mjs:67-73`) resolves aliases through the injected loader so one batch is counted once; the plan-row readers (`checker.mjs:338`, `census.mjs:396,472-473`) are re-run on the fixture plan in the tests. | OBJ-4 | A-4 |
 | P-7 | Crew tools: `gov-checklist.mjs` materialises both blobs at the ref; `closeout.mjs` reads the working-tree file through the loader and refuses naming it; `test-slot-check.mjs` needs nothing (A-9), stated in its test. | OBJ-1 (F-1) | A-2, A-9, C-2 |
 | P-8 | `unify.py`: `EQUIV` removed, aliases read from the file by path resolved from `__file__` (A2); `unify.py:16` and `inventory.py:15` name patterns replaced by one shared expression **pinned by a test** against `BATCH_ID_PATTERNS` on a fixture list (Python cannot import the `.mjs`). | OBJ-1 + fold | scope A2, A-5 |
 | P-9 | **OBJ-5 dry run, widened:** at the activation ref, (a) the tick's batch rules over the 300-commit window, (b) the plan-line rule and (c) the weekly census over the whole plan, (d) the lookup-defect class (a would-mint whose document exists under an alias), (e) per batch for the four `P19-B-<NAME>` ids; would-mint minus already-active; clone ref asserted equal to the graded ref. Nothing reaches the live tick until Langston rules on the measured list. | OBJ-5 | A-1, A-4, A-2, D-1 |
-| P-10 | `CLAUDE.md` §3.0: the id forms are replaced by a pointer to `BATCH_ID_PATTERNS` and the alias file (names no forms; folds `T-<NAME>`); `workflow-hotfix/SKILL.md:94` likewise. | OBJ-6 | scope Q4 |
+| P-10 | `CLAUDE.md` §3.0: the id forms are replaced by a pointer to `BATCH_ID_PATTERNS` and the alias file (names no forms; folds `T-<NAME>`); `workflow-hotfix/SKILL.md:94` likewise. | OBJ-6 | A-11 (scope Q4) |
 | P-11 | `1-system-manual/DEPLOY_WINDOWS.jsonl` `open` row for this batch, filed in this commit (§5). | §5a | A-7, D-4 |
 | P-12 | Step 10: a SIM component entry for the batch-id grammar + alias file (readers, writers, the drift canary, the fail-closed loader). | governance | source 3 gap |
 
-**UNAUDITED:** none. P-10's two documents are read in full at Step 3 before editing; they hold text, not code.
+**UNAUDITED:** none. P-4 falls out of A-10 and P-10 out of A-11 (r1 cited only the scope for both: PM's gap 5). P-10's two documents are read in full again at Step 3 before editing; they hold text, not code.
 
 ---
 
@@ -106,8 +127,13 @@ Tree: `HEAD` = `efe91cd08968c6808a7737bef58be39fcb817df4` for the code-search an
 | code search | `node scripts/crew-tooling/code-refs.mjs <s>` for `extractLeadingBatchId`, `extractBatchId`, `batchIdToFileRegex`, `BATCH_ID_PATTERNS`, `DRIFT_LOADED_FILES`, `parentBatchId` | no ref printed (KD-118 caveat; `git rev-parse HEAD` recorded above); each returns `"error": "no top-level declaration of \"<s>\" found"`, `program_files: 1538` | none — blind (A-8) |
 | census | `node scripts/crew-tooling/census.mjs --path <f>` for `config.mjs`, `poller.mjs`, `checker.mjs`, `census.mjs`, `unify.py`, `gov-checklist.mjs`, `closeout.mjs`, `test-slot-check.mjs` | `CENSUS <name> at efe91cd08 + uncommitted changes (working tree)`; every file `NOT REACHED from any start file` | one: `config.mjs` → `[setInterval] server/services/drift-detector.ts:104` — **not relevant:** that file imports no `scripts/governance-checker` module (its `import` lines name no `config.mjs`); a basename match |
 | history | `node scripts/crew-tooling/history.mjs <f> --ref origin/migration/aws-supabase` for `config.mjs` (27 commits, 9 batches), `poller.mjs` (36, 11), `checker.mjs` (18, 8), `census.mjs` (21, 6), `unify.py` (1 commit, unattributed: `0f6f445f3`) | headers as quoted | followed: `B-GOV` `3d3dce073`, `B-GOV-4` `48a535294`, `B-STATUS-BOARD` `7688177f6` (A-3), `B-PLAN-CURRENCY-CHECK` `fc2f88112` |
+| history (r2) | same command for `scripts/inventory/inventory.py`, `scripts/crew-tooling/gov-checklist.mjs`, `scripts/crew-tooling/closeout.mjs` | `HISTORY … at origin/migration/aws-supabase (9d54e3b14b2d; no fetch performed)`: inventory.py 1 commit, unattributed (`e477dbaa4`); gov-checklist.mjs 1 commit, `B-WORKFLOW-TRIM` (`c0c9ca24c`); closeout.mjs 4 commits, `B-WORKFLOW-IMPROVE` | followed: `RUNNING_ISSUES` `#1119` (cites inventory.py; row 1c, §3a overlap note); `#744` (cites closeout.mjs: the mechanism-not-rule ruling that built it — no bearing on the alias read, not relevant); `DELETED_COMPONENTS_LOG` 2026-09-30 sprint-plan generators (siblings of inventory.py deleted by B-PLAN-CURRENCY-CHECK; inventory.py itself was kept — not relevant) |
+| census (r2) | `node scripts/crew-tooling/census.mjs --path scripts/inventory/inventory.py` | `CENSUS inventory.py at 9d54e3b14 + uncommitted changes (working tree)`; `NOT REACHED from any start file`; entry points 0 | none (a hand-run script, §2) |
 
-**"Cannot see" lines, as the census printed them:**
+**"Cannot see" lines, per aid, as printed.**
+*Code search* (`unresolved_surfaces`, every run): *"raw SQL strings (table and column names in sql`...` or text queries)"* · *"string-keyed access (obj[name], route strings, config keys, JSON)"* · *"dynamic import() with a computed path, require() of a computed path"* · *"JavaScript (.mjs/.js/.cjs) anywhere, and shell, Python and systemd files: none is in either TypeScript program. scripts/ holds most of the JavaScript, including the crew tooling itself"* · *"TypeScript outside both tsconfig includes (client/src, shared, server): scripts/ is the largest …"* — the fourth line is why every run returned no declaration (A-8).
+*History* (`not covered`, every run): *"batch-ids only in commit bodies; issues citing the component by prose name, not file name; history before the first commit of the path; phase-scoped sub-batch ids (e.g. P19-B8.5l): the parent-document fallback matches only B<number> ids; ledger rows are matched by BASENAME …; former names are proven by one rename …; multi-hop renames are not tested"* — the first clause matters here: the batch ids this batch cannot parse are exactly the ones history cannot attribute, so `unify.py` and `inventory.py` read as unattributed.
+*Census:*
 - *"type-aware uses: --path and --table run no language-server search, so readers of the target are seen only as import edges (leg 2) or raw text (--table)"*
 - *"shell, Python and systemd files are read for entry-point lines only, never as importers"*
 - *"entry points not using .start / setInterval / cron.schedule / cron.createTask / cronRegistry.register (setTimeout chains, event listeners, queue consumers)"*
