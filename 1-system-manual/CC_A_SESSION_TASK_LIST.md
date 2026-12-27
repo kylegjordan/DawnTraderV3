@@ -21,7 +21,7 @@
 > The master plan wins if this copy differs. Your rows not yet in §2 stay in `SPRINT_TO_LIVE_PLAN.md` under your owner tag until PM places them. The older order blocks this replaces (calibration-first r4 copy, the 2026-11-04 order, the pre-sprint list and the derived queue) are in git at `f18350544`.
 
 1. Row 19 `B-SYMBOL-CLASS-IDENTITY` follow-up 2 — one ticker shared by a coin and an xStock is two instruments. **CLOSED 12-07** (Step 11 `19f8e92cb`, on Langston's confirm).
-2. Dated returns protected: `B-DB-SIZE-RELIEF` Step 10 observation (reads Dec 30/31, Jan 4); Opening Range custody (Infra acquires by Dec 9 00:00Z, OLD holds, expiry Dec 11).
+2. Dated returns protected: `B-DB-SIZE-RELIEF` Step 10 observation (reads Dec 30/31, Jan 4) plus item #1281 (narrow two storage readers to the shared scope): offline only after release-done, deploy after Jan 6 21:17Z in a PM slot (PM 1586597197066146043); Opening Range custody (Infra acquires by Dec 9 00:00Z, OLD holds, expiry Dec 11).
 3. Row 152 `B-NETEV-REFUSAL-INSTRUMENT` — record why Net Expectancy refuses a signal, with proof the inputs can be replayed, so fitting never runs on guesses. EARLY. **CLOSED 12-07** (Step 11 `5a34782e7`, on Langston's approval). OLD's next item is item 5, `B-VTS-REPLAY-GAPS`, while item 4 waits on ANALYST's row 119.
 4. Row 119a `B-TICKER-OUTAGE-HOLD` — hold xStock ticker ticks through outages. Waits on ANALYST's row 119 fix.
 5. `B-VTS-REPLAY-GAPS` — nightly VTS replay stops mislabelling open trades. After 119a.
