@@ -842,6 +842,22 @@ describe('Step 9 r4 — pausing at a slot end and continuing in the next (Langst
     expect(x.client.callsUsed).toBe(0);
   });
 
+  // MUTATION: delete the commit check and both runs continue (and finish) on code the paused run never ran.
+  it('a continuation on a different commit, or on a dirty tree, refuses before any call (Langston Step 4 on 1c3e07a0e)', async () => {
+    await pausedRun();
+    const moved = io(scripted([]).t, { gitHead: () => ({ sha: 'def456', dirty: false }) });
+    const a = await runExtract({ ...OPTS, continueRun: true }, moved);
+    expect(a.ok).toBe(false);
+    if (!a.ok) expect(a.message).toMatch(/^REFUSED: this continuation runs on commit def456, but the paused run started on abc123/);
+    expect(moved.client.callsUsed).toBe(0);
+    fresh(); await pausedRun(); // a refusal leaves REFUSED.txt, which itself blocks a later continuation
+    const dirty = io(scripted([]).t, { gitHead: () => ({ sha: 'abc123', dirty: true }) });
+    const b = await runExtract({ ...OPTS, continueRun: true }, dirty);
+    expect(b.ok).toBe(false);
+    if (!b.ok) expect(b.message).toMatch(/^REFUSED: this continuation runs on a working tree with uncommitted changes/);
+    expect(dirty.client.callsUsed).toBe(0);
+  });
+
   // MUTATION: leave the bar bound out of the stamps and a continuation silently re-states it.
   it('a continuation with a different bar bound refuses (Langston r4 minor: the bound is stamped)', async () => {
     await pausedRun();

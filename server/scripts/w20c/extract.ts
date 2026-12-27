@@ -690,7 +690,11 @@ function fileSafe(iso: string): string {
   return iso.replace(/[:.]/g, '');
 }
 
-/** The SQL a continuation must regenerate byte for byte: the count, coverage and sample statements of the first slice. */
+/**
+ * The SQL a continuation must regenerate byte for byte: the count, coverage and sample statements of the first slice.
+ * It does NOT cover the bars or lifecycle statements; the continuation's commit check (same clean commit as the first
+ * invocation) is what holds those.
+ */
 export function sqlFingerprint(spec: ExtractSpec, slices: Slice[]): string {
   return sha256([cellCountSql(spec, slices[0]), coverageSql(spec, slices[0]), sampleSql(spec, slices, [], 0, SAMPLE_ROW_LIMIT)].join('\n'));
 }
@@ -789,6 +793,13 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
         const diff = Object.keys(stamps).filter((k) => stableJson((stored.stamps as unknown as Record<string, unknown>)[k]) !== stableJson((stamps as unknown as Record<string, unknown>)[k]));
         return refuse(`REFUSED: this continuation does not match the paused run on ${diff.join(', ')} (stored ${stableJson(Object.fromEntries(diff.map((k) => [k, (stored.stamps as unknown as Record<string, unknown>)[k]])))}, now ${stableJson(Object.fromEntries(diff.map((k) => [k, (stamps as unknown as Record<string, unknown>)[k]])))}) — the build boundary, the window or the extract changed; rerun whole into a new directory.`);
       }
+      // The extract code itself, held to the first invocation's build (Langston, Step 4 on 1c3e07a0e). The SQL fingerprint
+      // covers the count, coverage and sample statements only; the bars and lifecycle statements are generated from code
+      // too, and the bars statement's symbols are not known when the stamps are taken. So a continuation runs only on the
+      // same clean commit the run started on: any change to the extract code, in any statement, refuses here.
+      const firstHead = stored.invocations[0];
+      if (head.dirty) return refuse(`REFUSED: this continuation runs on a working tree with uncommitted changes (HEAD ${head.sha}); a continuation runs only on the clean commit the run started on (${firstHead.gitHead}).`);
+      if (head.sha !== firstHead.gitHead) return refuse(`REFUSED: this continuation runs on commit ${head.sha}, but the paused run started on ${firstHead.gitHead} — the extract code may have changed; rerun whole into a new directory.`);
       for (const c of stored.completed) {
         if (!fs.existsSync(at(c.file)) || sha256(fs.readFileSync(at(c.file), 'utf8')) !== c.sha256) return refuse(`REFUSED: ${c.file}, recorded as completed, is missing or changed on disk.`);
       }
