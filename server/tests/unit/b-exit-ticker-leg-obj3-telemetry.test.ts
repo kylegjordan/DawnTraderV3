@@ -14,6 +14,12 @@
  *   M4 drop the adapter's restRttNeverSent             → test 9d fails
  * Test 13 is a SOURCE-TEXT assertion: the engine wiring has no behavioural fence and no mutation was run
  * against it (Langston Step-4 note). It catches deletion of the pinned expression, nothing more.
+ * Test 14 is the same class: `_ladderSnapshot` returns Record<string, unknown>, so tsc is blind to the
+ * key and this source fence is the only instrument. Its slice runs from `function _ladderSnapshot` to
+ * `const LADDER_FLUSH_WALKS` (the `const ` prefix is load-bearing: the bare token also appears inside
+ * `_ladderShouldFlush`), so the field must sit INSIDE the snapshot. Mutations run (row 65 Step 4 r5):
+ *   old key restored → 13, 14 fail · value reworded → 14 fails · field moved out of `_ladderSnapshot`
+ *   into another object later in the file → 14 fails (13 still passes: its anchor finds the moved field).
  */
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -251,7 +257,13 @@ describe('P8 — the accepted ticker-age histogram', () => {
     const aee = code('server/services/active-execution-engine.ts');
     // The snapshot is persisted; a stored row's reader never sees the source comment (Langston carry 3).
     expect(aee).not.toMatch(/maximaAreWindowBounds/);
-    const snap = aee.slice(aee.indexOf('function _ladderSnapshot'), aee.indexOf('function _ladderShouldFlush') > aee.indexOf('function _ladderSnapshot') ? aee.indexOf('function _ladderShouldFlush') : undefined);
+    // Slice ends at the next top-level declaration after the snapshot; both anchors must exist and be ordered.
+    const start = aee.indexOf('function _ladderSnapshot');
+    const end = aee.indexOf('const LADDER_FLUSH_WALKS');
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const snap = aee.slice(start, end);
+    expect(snap.length).toBeLessThan(8000);
     expect(snap).toMatch(/maximaBound: 'independent maxima over the position lifetime to date; not flush-window bounds; not per-event attribution',/);
   });
 });
