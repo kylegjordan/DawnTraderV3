@@ -1,0 +1,14 @@
+# B-CHECKER-REPACK-KILL (row 1j2) — when the checker clone's cleanup runs. At :40, clear of the Token Watch
+# follow-up's :00 and summary's :12 starts and the minute-:20 birth cap, and only in hours outside the staging
+# windows 02:00-03:15Z and 08:00-10:30Z. A checker tick that overlaps is not a problem: the shared lock makes the
+# cleanup skip (it never waits), and it runs again an hour later.
+[Unit]
+Description=B-CHECKER-REPACK-KILL governance-checker clone cleanup timer
+
+[Timer]
+OnCalendar=*-*-* 00,01,03..07,10..23:40:00 UTC
+Persistent=false
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

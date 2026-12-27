@@ -1,0 +1,30 @@
+# B-CHECKER-REPACK-KILL (row 1j2, KD-264, #1278) — the checker clone's cleanup, in the foreground, under the lock.
+# Installed by copy to /etc/systemd/system/ (README "Clone upkeep"); the script it runs is installed by copy too.
+# The tick (tick.sh) runs with git's automatic cleanup off; this unit is where that cleanup happens instead.
+[Unit]
+Description=B-CHECKER-REPACK-KILL governance-checker clone cleanup (git gc --auto, foreground, under the checker lock)
+OnFailure=checker-gc-failed@%n.service
+
+[Service]
+Type=oneshot
+# deploy, as the clone's packs are deploy:deploy; a root cleanup would leave packs a deploy fetch cannot prune.
+User=deploy
+WorkingDirectory=/opt/governance-checker/DawnTraderV3
+Environment=SYSTEM_ALERTS_FILE=/var/log/dawntrader/system-alerts.jsonl
+Environment=GOV_STAGING_REPO=/home/deploy/dawntrader
+# The main pack size the timeout below was set on (bytes, re-read at install). The run alerts past 150% of it:
+# re-time the cleanup then, and reset this and TimeoutStartSec together.
+Environment=GC_BASIS_BYTES=553989325
+# Skip (not fail, so no page) while the Token Watch summary runs: exit 1-254 on ExecCondition skips the run
+# without marking the unit failed (systemd.service(5)). That keeps the two heaviest jobs apart on the start path.
+ExecCondition=/bin/sh -c '! systemctl is-active --quiet token-watch-summary.service'
+ExecStart=/usr/bin/python3 -I /usr/local/lib/governance-checker/checker_gc.py run
+# Lowest CPU and disk priority; capped at 1.6x the measured 940 MiB peak so a normal cleanup is never capped; and
+# if the box runs short, the kernel takes this (which re-runs at its next timer) before the trading app.
+Nice=19
+IOSchedulingClass=idle
+MemoryMax=1536M
+OOMScoreAdjust=500
+# At least ten times the measured cold run (9.07-9.8 s on two threads, pre-audit A9; set again from the one-thread
+# measurement on the install-day copy). Generous on purpose: what a tight ceiling kills is the repack itself.
+TimeoutStartSec=300

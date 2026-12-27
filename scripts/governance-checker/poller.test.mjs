@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdi
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { computeBatchStates, decideAlerts, applyCutoff, anchorClosedBatches, decideOrphanSweep, decideStaleOpenAlertDrops, makeVerifyLedgerRow, parseExceptions, parseExceptionsLegacy, decideMalformedAlerts, DRIFT_LOADED_FILES, driftAlertAction, checkerCodeDrift, driftAlertBody, writeStateAtomic, resolveGradedRef, checkerResolveEvidence, decidePlanLineAlerts, decidePlanReadAlerts, decidePlanLineTick, runPlanLineRule, makeVerifyPlanLine, planMalformedSignature, PLANLINE_UNREADABLE_KEY, PLANLINE_LISTING_EMPTY_KEY, PLANLINE_MALFORMED_KEY, maybeRunWeekly, buildAddCommand, weekGateMs, weeklySeverity } from './poller.mjs';
+import { computeBatchStates, decideAlerts, applyCutoff, anchorClosedBatches, decideOrphanSweep, decideStaleOpenAlertDrops, makeVerifyLedgerRow, parseExceptions, parseExceptionsLegacy, decideMalformedAlerts, DRIFT_LOADED_FILES, driftAlertAction, checkerCodeDrift, driftAlertBody, writeStateAtomic, resolveGradedRef, checkerResolveEvidence, decidePlanLineAlerts, decidePlanReadAlerts, decidePlanLineTick, runPlanLineRule, makeVerifyPlanLine, planMalformedSignature, PLANLINE_UNREADABLE_KEY, PLANLINE_LISTING_EMPTY_KEY, PLANLINE_MALFORMED_KEY, maybeRunWeekly, buildAddCommand, weekGateMs, weeklySeverity, sinkIntent, RESOLVE_ONLY_NOTE, applyFetchFailAlert, FETCH_KEY } from './poller.mjs';
 import { decideHeartbeat, CENSUS_SILENT_KEY } from './heartbeat-check.mjs';
 import { CENSUS_FAILED_KEY, MISTAKEPASS_FAILED_KEY } from './census.mjs';
 import { batchIdToFileRegex, extractBatchId, extractLeadingBatchId, parentBatchId, resolveEvidenceOrSentinel, LEDGER_ROWS, DOCS, VALID_CLASSES, UMBRELLA_NOT_IMPLEMENTED, EXCEPTIONS_MALFORMED_PREFIX, EXCEPTIONS_MALFORMED_TYPE_CAP, EXCEPTION_CONFIRMERS, isoWeek, resolveGovRefEnv, DEFAULT_GOV_REF, GOV_REF, PLAN_LINE } from './config.mjs';
@@ -1526,6 +1526,57 @@ if (process.platform !== 'win32') {
   rmSync(dir, { recursive: true, force: true });
 } else {
   console.log('  (BLOCKER-2 inode test skipped on win32 — CI runs it on Linux)');
+}
+
+// ── B-CHECKER-REPACK-KILL P4 / P4c / P4 condition (2) ──
+{
+  // P4: every add the sink makes carries the store's duplicate guard, keyed on its own dedupe key.
+  const plain = sinkIntent({ dedupeKey: 'gov-drift', severity: 'warning', title: 't', body: 'b.' });
+  ok('P4 an add with no store key gets its own dedupe key as the store key', plain.storeDedupeKey === 'gov-drift');
+  ok('P4 … and its add command carries --dedupe-key', buildAddCommand({ nowMs: NOW, ...plain }).includes(" --dedupe-key 'gov-drift'"));
+  const weekly = sinkIntent({ dedupeKey: 'gov-census:2026-W52', storeDedupeKey: 'gov-census:2026-W52:x', severity: 'info', title: 't', body: 'b.' });
+  ok('P4 an explicit store key is kept as given', weekly.storeDedupeKey === 'gov-census:2026-W52:x');
+  // P4c: every body says an ack is a permanent mute; a body that already says so is not doubled.
+  ok('P4c a body gains the resolve-only note', plain.body === `b. ${RESOLVE_ONLY_NOTE}`);
+  const already = sinkIntent({ dedupeKey: 'k', severity: 'info', title: 't', body: 'x. Do not acknowledge it: y.' });
+  ok('P4c a body that already says "do not acknowledge" is left alone', already.body === 'x. Do not acknowledge it: y.');
+  const states = [{ batchId: 'P19-UMB', firstCode: NOW - 60 * HOUR, lastCode: NOW - 60 * HOUR, hasGovernance: false }];
+  const exc = { open: new Set(['P19-UMB']), openSince: new Map([['P19-UMB', NOW - 60 * HOUR]]), naConfirmed: new Set() };
+  const stale = decideAlerts(states, exc, NOW).toOpen.find((a) => a.dedupeKey === 'gov-staleopen:P19-UMB');
+  ok('P4c the gov-staleopen body no longer invites confirmation by ack', !!stale && !/Confirm it is still legitimately open or close it\./.test(stale.body));
+  ok('P4c … and says not to acknowledge it', !!stale && /Do not acknowledge it: an acknowledgement silences this condition permanently\./.test(stale.body));
+  ok('P4c … and is not given the generic note on top', !!stale && sinkIntent(stale).body === stale.body);
+
+  // P4 condition (2): a fake store with the real add semantics — a non-resolved row with the same key is returned.
+  const store = (refuseResolve) => {
+    const rows = []; let n = 0;
+    return {
+      rows,
+      add(intent) { const i = sinkIntent(intent);
+        const hit = rows.find((r) => r.key === i.storeDedupeKey && r.state !== 'resolved');
+        if (hit) return hit.id; const id = `id-${++n}`; rows.push({ id, key: i.storeDedupeKey, sev: i.severity, state: 'active' }); return id; },
+      resolve(id) { if (refuseResolve.on) return; const r = rows.find((x) => x.id === id); if (r) r.state = 'resolved'; },
+    };
+  };
+  const payload = (sev) => ({ dedupeKey: FETCH_KEY, severity: sev, title: 't', body: 'b.' });
+  const refuse = { on: false };
+  const s = store(refuse); const st = { openAlerts: {} };
+  ok('P4(2) first failed tick opens the info row', applyFetchFailAlert(st, 'info', payload, s, NOW) === 'opened' && st.fetchFailSev === 'info');
+  const infoId = st.openAlerts[FETCH_KEY];
+  ok('P4(2) a second info tick holds', applyFetchFailAlert(st, 'info', payload, s, NOW) === 'held' && st.openAlerts[FETCH_KEY] === infoId);
+  refuse.on = true;
+  const r1 = applyFetchFailAlert(st, 'warning', payload, s, NOW);
+  ok('P4(2) an escalation whose resolve did not land is REFUSED, not recorded as warning', r1 === 'escalation-refused', r1);
+  ok('P4(2) … the state keeps the info row and "info"', st.openAlerts[FETCH_KEY] === infoId && st.fetchFailSev === 'info');
+  ok('P4(2) … and no warning row was minted', !s.rows.some((r) => r.sev === 'warning'));
+  refuse.on = false;
+  const r2 = applyFetchFailAlert(st, 'warning', payload, s, NOW);
+  ok('P4(2) the next failed tick escalates once the resolve lands', r2 === 'escalated' && st.fetchFailSev === 'warning', r2);
+  ok('P4(2) … to a new warning row, the info row resolved', st.openAlerts[FETCH_KEY] !== infoId
+    && s.rows.find((r) => r.id === infoId).state === 'resolved' && s.rows.find((r) => r.id === st.openAlerts[FETCH_KEY]).sev === 'warning');
+  const s2 = store({ on: false }); const st2 = { openAlerts: {}, fetchFailSev: undefined };
+  s2.add = () => null;
+  ok('P4(2) an add that returns no id records nothing', applyFetchFailAlert(st2, 'info', payload, s2, NOW) === 'none' && !st2.openAlerts[FETCH_KEY]);
 }
 
 console.log(`\nPoller logic tests: ${pass} passed, ${fail} failed`);

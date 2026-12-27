@@ -329,7 +329,8 @@ export function decideAlerts(batchStates, exceptions, nowMs, opts = {}) {
           toOpen.push({
             dedupeKey: `gov-staleopen:${s.batchId}`, severity: sev('info'),
             title: `Open batch ${s.batchId} has been open > ${opts.backstopHours ?? OPEN_STATE_BACKSTOP_HOURS}h — still legitimately open?`,
-            body: `Batch ${s.batchId} is declared OPEN (deadline suspended) but has been open over the backstop. Confirm it is still legitimately open or close it.`,
+            body: `Batch ${s.batchId} is declared OPEN (deadline suspended) but has been open over the backstop. If it is still legitimately open, leave this alert ACTIVE and keep its justification current in GOVERNANCE_EXCEPTIONS.md; if it has closed, ` +
+              `close it there and resolve this alert. Do not acknowledge it: an acknowledgement silences this condition permanently.`,
           });
         }
       }
@@ -622,8 +623,24 @@ export function buildAddCommand({ nowMs, category = 'governance', severity, titl
     `--title ${shq(title)} --body ${shq(body)} --metadata ${shq(meta)}` +
     (storeDedupeKey ? ` --dedupe-key ${shq(storeDedupeKey)}` : '');
 }
+// B-CHECKER-REPACK-KILL P4/P4c: what every add the tick makes actually sends. (1) Every add carries the store's own
+// duplicate guard (`--dedupe-key` = its dedupe key): a tick killed between an add and its state save would otherwise
+// leave a row the checker never learns of, and the next tick would mint a second copy beside it (pre-audit A4). Set
+// HERE, once, rather than at each of the eight add sites, so a future add cannot forget it; an explicit
+// `storeDedupeKey` (the weekly legs) is kept as given. (2) With the key set, the store returns any non-resolved row
+// for that key, an acknowledged one included (`addAlert`), so an ack on a checker row mutes its condition for good:
+// every body therefore says so (a body that already says it is left alone).
+export const RESOLVE_ONLY_NOTE = 'Do not acknowledge this alert: an acknowledgement silences this condition permanently. ' +
+  'Resolve it, or leave it active until the checker resolves it.';
+export function sinkIntent(intent) {
+  const storeDedupeKey = intent.storeDedupeKey ?? intent.dedupeKey;
+  const body = /do not acknowledge/i.test(intent.body ?? '') ? intent.body : `${intent.body} ${RESOLVE_ONLY_NOTE}`;
+  return { ...intent, storeDedupeKey, body };
+}
+export const FETCH_KEY = 'gov-fetch-failed';
 const alertSink = {
-  add({ dedupeKey, severity, title, body, category, metadata, storeDedupeKey }, nowMs) {
+  add(intent, nowMs) {
+    const { dedupeKey, severity, title, body, category, metadata, storeDedupeKey } = sinkIntent(intent);
     // OBJ-2: shadow → log-only, no queue write. Return null so the tick does NOT record it in
     // state.openAlerts (there is no real alert id), and resolve() stays a no-op in shadow.
     if (SHADOW_MODE) { appendShadowLog({ phase: 'add', dedupeKey, severity, title, body, ...(category ? { category } : {}) }); return null; }
@@ -1038,6 +1055,27 @@ export function maybeRunWeekly(state, nowMs, liveIds, deps = {}) {
   return out;
 }
 
+// The fetch-fail alert, opened or escalated info → warning (resolve the info row, re-add at warning, same key).
+// B-CHECKER-REPACK-KILL P4 condition (2): with the store's duplicate guard on every add, an escalation whose
+// resolve did not land gets the OLD info row's id back from the add. Recording that as "warning" would lose the
+// escalation for good while the state claims it happened, so the state keeps the info row and "info", and the
+// next failed tick tries the escalation again. Exported so a test can drive it with a sink that refuses resolves.
+export function applyFetchFailAlert(state, want, payload, sink, nowMs) {
+  if (!state.openAlerts[FETCH_KEY]) {
+    const id = sink.add(payload(want), nowMs);
+    if (id) { state.openAlerts[FETCH_KEY] = id; state.fetchFailSev = want; }
+    return id ? 'opened' : 'none';
+  }
+  if (!(state.fetchFailSev === 'info' && want === 'warning')) return 'held';
+  const oldId = state.openAlerts[FETCH_KEY];
+  sink.resolve(oldId); delete state.openAlerts[FETCH_KEY];
+  const id = sink.add(payload('warning'), nowMs);
+  if (id && id !== oldId) { state.openAlerts[FETCH_KEY] = id; state.fetchFailSev = 'warning'; return 'escalated'; }
+  state.openAlerts[FETCH_KEY] = oldId; state.fetchFailSev = 'info';
+  console.warn(`[gov-checker] fetch-fail escalation NOT applied: the resolve of ${oldId} did not land ` +
+    `(${id ? 'the add returned the same row' : 'the add returned no id'}); retrying on the next failed tick`);
+  return 'escalation-refused';
+}
 export function tick(nowMs = Date.now()) {
   const state = loadState();
   // OBJ-0 (auto-redeploy auditability, Langston Step-4 add #1): emit a POSITIVE per-tick record of
@@ -1051,22 +1089,13 @@ export function tick(nowMs = Date.now()) {
   // OBJ-5c: if the fetch failed, do NOT evaluate off stale state — flag + exit. A PERSISTENT
   // blind streak escalates info → warning after 3 consecutive (Langston Step-4 c: a checker
   // alive-but-network-blind for hours mustn't look healthy behind one un-paged info alert).
-  const FETCH_KEY = 'gov-fetch-failed';
   if (!fetchOk) {
     state.fetchFailStreak = (state.fetchFailStreak || 0) + 1;
     const want = state.fetchFailStreak >= 3 ? 'warning' : 'info';
     const payload = (sev) => ({ dedupeKey: FETCH_KEY, severity: sev,
       title: `governance-checker could not fetch origin (${state.fetchFailStreak} consecutive tick${state.fetchFailStreak > 1 ? 's' : ''})`,
       body: `git fetch failed; skipped evaluation to avoid false alarms off stale state. ${want === 'warning' ? 'Persistent — the checker has been network-blind across multiple ticks; enforcement is effectively paused. Investigate.' : 'Will retry next tick.'}` });
-    if (!state.openAlerts[FETCH_KEY]) {
-      const id = alertSink.add(payload(want), nowMs);
-      if (id) { state.openAlerts[FETCH_KEY] = id; state.fetchFailSev = want; }
-    } else if (state.fetchFailSev === 'info' && want === 'warning') {
-      // escalate: resolve the info alert + reopen at warning
-      alertSink.resolve(state.openAlerts[FETCH_KEY]); delete state.openAlerts[FETCH_KEY];
-      const id = alertSink.add(payload('warning'), nowMs);
-      if (id) { state.openAlerts[FETCH_KEY] = id; state.fetchFailSev = 'warning'; }
-    }
+    applyFetchFailAlert(state, want, payload, alertSink, nowMs);
     // #637 (Langston's correction to option (a)): this path updates lastTick and
     // returns with gradedRefSha null (the resolver resolves nothing on a failed fetch). Persisting the LAST GOOD
     // sha here would let the heartbeat resolve carrying a ref this tick never

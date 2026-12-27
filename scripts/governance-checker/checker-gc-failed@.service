@@ -1,0 +1,14 @@
+# B-CHECKER-REPACK-KILL (row 1j2) — pages one failure of governance-checker-gc.service, named by its OnFailure=.
+# A TEMPLATE on purpose: systemd passes MONITOR_SERVICE_RESULT, _EXIT_CODE, _EXIT_STATUS and _INVOCATION_ID only to
+# a handler triggered by a single unit (systemd.exec(5)); a shared handler would get none and page nothing useful.
+# deploy, because only deploy runs the alert command and reads the alert store.
+[Unit]
+Description=B-CHECKER-REPACK-KILL page that %i failed
+
+[Service]
+Type=oneshot
+User=deploy
+Environment=SYSTEM_ALERTS_FILE=/var/log/dawntrader/system-alerts.jsonl
+Environment=GOV_STAGING_REPO=/home/deploy/dawntrader
+ExecStart=/usr/bin/python3 -I /usr/local/lib/governance-checker/checker_gc.py failed %i
+TimeoutStartSec=180
