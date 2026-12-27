@@ -127,6 +127,13 @@ interface LadderShadowAcc {
   /** ⛔ OURS, NOT THE VENUE'S — never pooled into a refusal rate (P1-13). */
   selfSynthetic: number;
   maxAcceptedAgeMs: { book: number; ticker: number };
+  /**
+   * Row 65 OBJ-3 P8 (Langston C-4): accepted TICKER-rung ages, bucketed. ⛔ FLAT, keyed
+   * `<basis>:<producer>:<bucket>` — `_ladderSnapshot` spreads one level, so a nested per-producer
+   * object would alias this live accumulator in every flushed snapshot. Edges derive from
+   * `EXIT_TRIGGER_MAX_AGE_MS` (`server/core/trading/accepted-age-hist.ts`). The book leg keeps its max only.
+   */
+  acceptedTickerAgeHist: Record<string, number>;
   /** P1-12: was a maintained two-sided book present at all on this symbol, ever, in this position. */
   walksWithBook: number;
   /**
@@ -171,7 +178,7 @@ function _ladderAccumulate(
   if (!acc) {
     acc = {
       walks: 0, accepted: 0, refused: 0, byReason: {}, byAcceptedSource: {},
-      selfSynthetic: 0, maxAcceptedAgeMs: { book: 0, ticker: 0 },
+      selfSynthetic: 0, maxAcceptedAgeMs: { book: 0, ticker: 0 }, acceptedTickerAgeHist: {},
       walksWithBook: 0, maxMarkAgeMs: 0, markAgeUnknown: 0,
       // ⛔ SEEDED TO NOW, NEVER 0 — a zero epoch makes the very first walk look 57 years overdue
       // and fires a trivially-EMPTY flush, which would then read as the bound being satisfied.
@@ -190,6 +197,11 @@ function _ladderAccumulate(
     acc.byAcceptedSource[src] = (acc.byAcceptedSource[src] ?? 0) + 1;
     const leg = sel.quote.basis === 'book_top' ? 'book' : 'ticker';
     if (sel.quote.ageMs > acc.maxAcceptedAgeMs[leg]) acc.maxAcceptedAgeMs[leg] = sel.quote.ageMs;
+    // Row 65 OBJ-3 P8: the SAME `sel.quote.ageMs` that feeds the max above, on the ticker rung only.
+    if (leg === 'ticker') {
+      const k = acceptedAgeKey(sel.quote.basis, sel.quote.producer, sel.quote.ageMs);
+      acc.acceptedTickerAgeHist[k] = (acc.acceptedTickerAgeHist[k] ?? 0) + 1;
+    }
     return;
   }
   acc.refused++;
@@ -221,6 +233,10 @@ function _ladderSnapshot(acc: LadderShadowAcc): Record<string, unknown> {
     byAcceptedSource: { ...acc.byAcceptedSource },
     selfSynthetic: acc.selfSynthetic,
     maxAcceptedAgeMs: { ...acc.maxAcceptedAgeMs },
+    // Row 65 OBJ-3 P8: flat, so this spread copies values. The ceiling the buckets were cut against
+    // travels with them (Langston C-4), read from the constant, never a literal.
+    acceptedTickerAgeHist: { ...acc.acceptedTickerAgeHist },
+    acceptedTickerAgeCeilingMs: EXIT_TRIGGER_MAX_AGE_MS,
     walksWithBook: acc.walksWithBook,
     maxMarkAgeMs: acc.maxMarkAgeMs,
     markAgeUnknown: acc.markAgeUnknown,
@@ -719,6 +735,7 @@ import {
   EXIT_TRIGGER_MAX_AGE_MS,
   EXIT_TRIGGER_MAX_SPREAD_FRACTION,
 } from '../core/trading/crypto-touch.js';
+import { acceptedAgeKey } from '../core/trading/accepted-age-hist.js';
 // `8a-P3` — the crypto touch readers, now ONE shared module (`B-RTB-REFRESH-LIVE-PRICE`, Langston C8: this engine's and the
 // VTS's copies were identical in content); the book read is IN-MEMORY, not a venue call.
 import { CRYPTO_TOUCH_READERS } from './execution/crypto-touch-readers.js';

@@ -11,6 +11,7 @@ import { trackPipelineTime } from './system-health-service.js';
 // P19-B8.9 (OBJ-2): class resolution for the xstock REST class-gate (shared module, no cycle).
 import { type AssetClass } from '../../shared/asset-classes.js';
 import { assetSymbolKey, parseAssetSymbolKey, AssetSymbolKeyRefusal } from '../markets/asset-symbol-key.js';
+import { restRttSend, restRttOk, restRttFailed, type RestRttTicket } from './market-data/rest-rtt-telemetry.js';
 
 /**
  * Phase 27.F.15.D: Live Pricing Adapter
@@ -794,6 +795,8 @@ export class LivePricingAdapter {
    * Phase 8.8.5: Integrated RestRateLimiter to prevent Kraken bans
    */
   private async fetchFromKrakenRest(symbol: string, assetClass: AssetClass): Promise<RestFetchResult | null> {
+    // Row 65 OBJ-3 P7: the send's ticket, settled exactly once on every exit after the send (see `rest-rtt-telemetry.ts`).
+    let _rtt: RestRttTicket | null = null;
     try {
       // Phase 8.8.5: Check rate limiter before making REST call
       // B-SYMBOL-CLASS-IDENTITY G3a r1 (Langston 1577648738460110991): the limiter stays keyed by the TICKER, not the
@@ -872,6 +875,8 @@ export class LivePricingAdapter {
         krakenPair = `${krakenBase}${quote}`;
       }
       
+      // Row 65 OBJ-3 P7 (Langston C-1): counted at the send instant, immediately before the request goes out.
+      _rtt = restRttSend('rest_adapter');
       const response = await fetch(
         `https://api.kraken.com/0/public/Ticker?pair=${krakenPair}`,
         {
@@ -882,6 +887,7 @@ export class LivePricingAdapter {
 
       if (!response.ok) {
         console.log(`[8.8.3-I6][KRAKEN_REST_FAIL] ${symbol}: HTTP ${response.status}`);
+        restRttFailed(_rtt);
         return null;
       }
 
@@ -896,6 +902,7 @@ export class LivePricingAdapter {
       
       if (data.error && data.error.length > 0) {
         console.log(`[8.8.3-I6][KRAKEN_REST_ERROR] ${symbol}: ${data.error.join(', ')}`);
+        restRttFailed(_rtt);
         return null;
       }
       
@@ -903,6 +910,7 @@ export class LivePricingAdapter {
       const resultKey = Object.keys(data.result || {})[0];
       if (!resultKey) {
         console.log(`[8.8.3-I6][KRAKEN_REST_NO_DATA] ${symbol}: No result in response`);
+        restRttFailed(_rtt);
         return null;
       }
       
@@ -924,6 +932,7 @@ export class LivePricingAdapter {
       
       if (midpoint <= 0 || isNaN(midpoint)) {
         console.log(`[8.9.2][KRAKEN_REST_INVALID_PRICE] ${symbol}: bid=${bid} ask=${ask} last=${lastTrade}`);
+        restRttFailed(_rtt);
         return null;
       }
       
@@ -941,12 +950,16 @@ export class LivePricingAdapter {
         _restSides ? { bid: _restSides.bid, ask: _restSides.ask, capturedAtMs: Date.now(), writer: 'rest_adapter',
           // KD-19 P3: REST `lot volume`, CEILED to a whole base unit by Kraken — labelled, never read as exact.
           sizes: sideSizesOf(tickerData?.b?.[2], tickerData?.a?.[2], 'rest_rounded_up') } : null, resultKey);
+      // Row 65 OBJ-3 P7: the response is processed to the write step — one R sample.
+      restRttOk(_rtt, [krakenPair]);
       
       // A real venue read: `observedAt` is genuinely now, and it is the ONLY return here that
       // may say so.
       return { price: midpoint, observedAt: Date.now(), producer: 'kraken_rest_poller', lastTradePrice: _lastTradeOrNull, lastTradeReceivedAtMs: _lastTradeOrNull !== null ? Date.now() : null };
 
     } catch (error) {
+      // Row 65 OBJ-3 P7: a throw or the 5 s abort after the send; before the send `_rtt` is null and nothing is counted.
+      restRttFailed(_rtt);
       console.error(`[8.8.3-I6][KRAKEN_REST_EXCEPTION] ${symbol}:`, error);
       return null;
     }

@@ -1,6 +1,7 @@
 import { captureLevelBasisDiagnostics } from './services/market-data/kraken-price-source-diagnostics.js';
 import { priceCache } from './services/price-cache.js';
 import { getVenueTimestampPresence } from './exchanges/kraken/kraken-websocket-adapter.js';
+import { getRestRtt } from './services/market-data/rest-rtt-telemetry.js';
 import { getSideAgeRows, getSymbolGapRows, getFeedAgreementRows } from './core/calculations/level-basis.js';
 import { getBookTickerDisagreementStats } from './services/market-data/book-ticker-disagreement.js'; // B-PRICE-SIDE-BY-JOB r5 P-7e
 import type { Express, Request, Response, NextFunction, Router as ExpressRouter } from "express";
@@ -7753,6 +7754,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         // denominator a zero would be unreadable: "the venue is silent" and "our parse is wrong"
         // look identical. In-memory and process-lifetime, like the funnel beside it.
         venueTimestampPresence: getVenueTimestampPresence(),
+        // Row 65 OBJ-3 P7: the crypto REST round trip per writer, counted at the send. Small, so emitted on every read.
+        // In-memory and process-lifetime; each snapshot carries pid + startedAtMs so a windowed read can void across a restart.
+        restRtt: getRestRtt(),
         // ⭐ How old the quote was at the instant a level was built — rows, never a total.
         sideAgeAtLevelBuild: getSideAgeRows(),
         // The symbol's OWN expected inter-arrival, derived at the read site — the second gate
