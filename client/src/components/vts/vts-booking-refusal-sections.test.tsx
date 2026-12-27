@@ -113,11 +113,14 @@ describe('FilterDiagnosticsPanel — the relabelled rolling rows (FOLD-1, FOLD-3
     expect(rej).toContain('37');
     expect(rej).not.toContain('Net EV');
     expect(host.textContent).not.toContain('since process start — in-memory');
+    expect(host.textContent).toContain('rolling 24 h — Strategy & Null Reason Breakdown'); // finding 1: header = rows
   });
 
   it('xStock VTS: the same rows name the in-process lifetime, which is what that lane\u2019s counts are', () => {
     render(<FilterDiagnosticsPanel data={{ ...payload('since_process_start'), vtsEvaluation: ve } as any} isLoading={false} assetClass="xstock_spot" />);
     expect(rowText('Total Strategy Evaluations')).toContain('since process start');
     expect(rowText('Post-Signal Rejections')).toContain('since process start');
+    expect(host.textContent).toContain('since process start (resets on restart) — Strategy & Null Reason Breakdown');
+    expect(host.textContent).not.toContain('24-Hour Rolling — Strategy'); // the header no longer contradicts the rows
   });
 });

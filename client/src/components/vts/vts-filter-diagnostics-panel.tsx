@@ -1396,7 +1396,10 @@ export function FilterDiagnosticsPanel({ data, isLoading, gateDisposition = 'tag
           <CardTitle className="text-lg flex items-center justify-between">
             <span>VTS Evaluation Detail</span>
             <span className="text-sm font-normal text-muted-foreground">
-              {data?.vtsEvaluation ? '24-Hour Rolling — Strategy & Null Reason Breakdown' : 'No VTS data yet'}
+              {/* #1130 Step-4 finding 1: the header names the same lane window as the rows beneath it. */}
+              {data?.vtsEvaluation
+                ? `${windowLabel(data.bookingRefusals?.window ?? (assetClass === 'xstock_spot' ? 'since_process_start' : 'rolling_24h'))} — Strategy & Null Reason Breakdown`
+                : 'No VTS data yet'}
             </span>
           </CardTitle>
         </CardHeader>

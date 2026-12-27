@@ -20,6 +20,7 @@
 import { LEVEL_REBASE_REASON_PREFIX } from '../../services/promotion-outcome-class.js';
 import type { TakerBookingRefusal } from './entry-booking.js';
 import type { EntryWindowRefusal } from './entry-window.js';
+import type { TwinPlan } from './pending-maker-logic.js';
 import type { BookingRefusalSummary, VtsBookingVisibility, VtsBookingVisibilityWindow } from '../../../shared/vts-booking-visibility.js';
 export type { BookingRefusalSummary, VtsBookingVisibility, VtsBookingVisibilityWindow };
 
@@ -119,7 +120,22 @@ export interface VtsBookingWindowInput {
 
 /** P6 — the plain-language label for a twin outcome key; an unknown key shows under its raw name. The panel cannot import
  *  server code, so labels travel in the endpoint payload (one source, here). */
-const TWIN_OUTCOME_LABELS: Readonly<Record<string, string>> = {
+/** Step-4 finding 2 (Langston): the twin key space, closed at compile time like the refusal labels. `planTwin`'s skip
+ *  union lives in a module this batch does not own, so a reason added there without a label here is a compile error,
+ *  not a raw key on the panel. `twin_disabled` is counted as `disabled`. */
+type PlanTwinSkipReason = Extract<TwinPlan, { kind: 'skip' }>['reason'];
+export type TwinOutcomeKey =
+  | 'attempted'
+  | 'opened'
+  | 'disabled'
+  | 'skip:chosen_missing'
+  | `skip:${Exclude<PlanTwinSkipReason, 'twin_disabled'>}`
+  | `skip:${TakerBookingRefusal}`
+  | `skip:${EntryWindowRefusal}`
+  | 'skip:booked_price_invalid'
+  | 'failed:settings_unresolved'
+  | 'failed:other';
+const TWIN_OUTCOME_LABELS = {
   attempted: 'Twin attempts',
   opened: 'Twin opened',
   disabled: 'Twin switched off (setting)',
@@ -136,9 +152,9 @@ const TWIN_OUTCOME_LABELS: Readonly<Record<string, string>> = {
   'skip:booked_price_invalid': 'Skipped: booked price cannot size a trade',
   'failed:settings_unresolved': 'Failed: a setting could not be read',
   'failed:other': 'Failed: other error',
-};
+} as const satisfies Record<TwinOutcomeKey, string>;
 export function twinOutcomeLabel(key: string): string {
-  return Object.prototype.hasOwnProperty.call(TWIN_OUTCOME_LABELS, key) ? TWIN_OUTCOME_LABELS[key] : key;
+  return Object.prototype.hasOwnProperty.call(TWIN_OUTCOME_LABELS, key) ? TWIN_OUTCOME_LABELS[key as TwinOutcomeKey] : key;
 }
 
 
