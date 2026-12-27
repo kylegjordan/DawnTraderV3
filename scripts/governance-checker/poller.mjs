@@ -997,12 +997,13 @@ function buildWeeklyIntent(leg, { state, week, nowMs, liveIds, ref, prevRef, d }
   const dedupeKey = `${leg.prefix}${week}`;
   const { severity, storeUnreadable } = weeklySeverity(state.openAlerts, leg.prefix, week, liveIds);
   if (leg.name === 'census') {
-    const r = runCensus({ ref, prevRef, readers: d.readers, prevF: state.census?.prevF ?? null });
+    // B-PLAN-WINDOW-EXPIRY: list (w) is judged at this tick's own clock (runCensus refuses without one).
+    const r = runCensus({ ref, prevRef, readers: d.readers, nowMs, prevF: state.census?.prevF ?? null });
     const counts = censusCounts(r), lists = censusLists(r);
     const text = censusAlert(r, { week, severity, storeUnreadable });
     // §10e Q19: the box file is written BEFORE the add; a failure throws (the week is not recorded).
     d.writeBox(week, { week, ref, prevRef, generatedAt: new Date(nowMs).toISOString(), counts, selfCheck: r.selfCheck,
-      a: r.a, b: { ...r.b }, c: r.c, d: r.d, e: r.e, f: { all: r.f.all, new: r.f.new }, g: r.g, ownerSources: r.ownerSources });
+      a: r.a, b: { ...r.b }, c: r.c, d: r.d, e: r.e, f: { all: r.f.all, new: r.f.new }, g: r.g, w: r.w, ownerSources: r.ownerSources });
     return { intent: { dedupeKey, storeDedupeKey: dedupeKey, category: 'verification', severity, title: text.title, body: text.body,
       metadata: censusMetadata({ counts, dedupeKey, week, ref, lists }) }, after: () => { state.census = { prevF: r.f.all }; } };
   }

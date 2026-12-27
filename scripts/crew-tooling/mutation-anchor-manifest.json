@@ -1105,7 +1105,7 @@
   },
   {
    "path": "scripts/governance-checker/census.test.mjs",
-   "reason": "mutates the PLAN fixture text (:141), not a source anchor"
+   "reason": "mutates the PLAN fixture text (its PLAN.replace calls, e.g. PS16 and PS17; a line number here went stale), not a source anchor"
   },
   {
    "path": "comms-infra/staging/tests/c10_express_variants.js",
