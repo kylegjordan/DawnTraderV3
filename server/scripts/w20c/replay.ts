@@ -565,6 +565,45 @@ export function funnel(drops: ReadonlyArray<AssemblyDrop>, outcomes: ReadonlyArr
   return f;
 }
 
+/**
+ * The rows `funnel` counts in `n`: hash-match, input-agree, replayed, settings-same — the same order, so a caller can
+ * assert the two agree. Used by the comparator control below, never in place of the funnel.
+ */
+export function gradedOutcomes(outcomes: ReadonlyArray<RowOutcome>): RowOutcome[] {
+  return outcomes.filter((o) => o.hash === 'hash-match' && o.input.status === 'input-agree' && o.notReplayed === null && o.era === 'settings-same');
+}
+
+export interface ComparatorControlArm { n: number; replayed: number; moved: number; disagree: number }
+export interface ComparatorControl { graded: number; replayed: number; moved: number; disagree: number; movedButAgree: number; byArm: Record<Decision['arm'], ComparatorControlArm> }
+
+/**
+ * The positive control for `decisionsAgree` on the graded rows (Langston, row 107 Step 9, 2026-12-27): `perturbationMoved`
+ * compares replay to replay, so it proves the detector is sensitive to a scalar, not that `agree` can come out false. Here,
+ * for the rows the BASE run graded, the perturbed replay is compared to the LIVE decision through `decisionsAgree` (the
+ * `agree` the perturbed run already carries). `moved` counts rows whose perturbed decision differs from the base replay;
+ * `disagree` counts rows whose perturbed decision the comparator calls different from live. moved > 0 with disagree 0 would
+ * mean the comparator cannot return false; disagree > 0 shows the false branch on these rows. A fire compares the arm
+ * only (`decisionsAgree`: reason is null for a fire), so the split is reported per live arm.
+ */
+export function comparatorControl(baseRun: ReadonlyArray<RowOutcome>, perturbedRun: ReadonlyArray<RowOutcome>): ComparatorControl {
+  const base = new Map(gradedOutcomes(baseRun).map((o) => [o.archiveId, o]));
+  const arm = (): ComparatorControlArm => ({ n: 0, replayed: 0, moved: 0, disagree: 0 });
+  const out: ComparatorControl = { graded: base.size, replayed: 0, moved: 0, disagree: 0, movedButAgree: 0, byArm: { fired: arm(), no_fire: arm() } };
+  for (const b of base.values()) out.byArm[b.live.arm].n++;
+  for (const p of perturbedRun) {
+    const b = base.get(p.archiveId);
+    if (!b || p.replay === null || b.replay === null) continue;
+    const a = out.byArm[b.live.arm];
+    out.replayed++; a.replayed++;
+    const moved = b.replay.arm !== p.replay.arm || b.replay.reason !== p.replay.reason;
+    const disagree = !decisionsAgree(b.live, p.replay);
+    if (moved) { out.moved++; a.moved++; }
+    if (disagree) { out.disagree++; a.disagree++; }
+    if (moved && !disagree) out.movedButAgree++;
+  }
+  return out;
+}
+
 /** OBJ-2's discriminating control: did perturbing one scalar change the decision on at least one row the base run replayed? */
 export function perturbationMoved(baseRun: ReadonlyArray<RowOutcome>, perturbedRun: ReadonlyArray<RowOutcome>): { compared: number; moved: number } {
   const byId = new Map(baseRun.filter((o) => o.replay !== null).map((o) => [o.archiveId, o.replay!]));

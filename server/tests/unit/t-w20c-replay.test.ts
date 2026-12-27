@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  assembleBars, compareScan, decisionsAgree, explainMismatch, feedScalars, funnel, parseSampleRow, perturbationMoved, replayRow,
+  assembleBars, comparatorControl, compareScan, decisionsAgree, explainMismatch, feedScalars, funnel, gradedOutcomes, parseSampleRow, perturbationMoved, replayRow,
   roundToScale, settingsEra, type ArchivedScan, type MismatchCause, type ReplayDeps, type ReplayedScan, type RowOutcome, type SampleRow,
 } from '../../scripts/w20c/replay';
 import type { ReplayBar } from '../../scripts/w20c/hash-leg';
@@ -295,5 +295,46 @@ describe('funnel (P8) and perturbationMoved (OBJ-2 control)', () => {
     const base = [outcome({ archiveId: 'a' }), outcome({ archiveId: 'b' }), outcome({ archiveId: 'c', replay: null })];
     const pert = [outcome({ archiveId: 'a', replay: { arm: 'no_fire', reason: 'x' } }), outcome({ archiveId: 'b' }), outcome({ archiveId: 'c' })];
     expect(perturbationMoved(base, pert)).toEqual({ compared: 2, moved: 1 });
+  });
+  it('gradedOutcomes is exactly the rows funnel counts in n', () => {
+    const rows = [
+      outcome({ archiveId: 'g1' }), outcome({ archiveId: 'g2', agree: false }),
+      outcome({ archiveId: 'x1', hash: 'hash-mismatch' }), outcome({ archiveId: 'x2', hash: 'hash-absent' }),
+      outcome({ archiveId: 'x3', input: { status: 'input-divergent', diverged: ['x'], reportedDiffs: [] } }),
+      outcome({ archiveId: 'x4', input: { status: 'input-unknown', diverged: [], reportedDiffs: [] } }),
+      outcome({ archiveId: 'x5', notReplayed: 'detect_error', replay: null, agree: null }),
+      outcome({ archiveId: 'x6', era: 'settings-differ' }), outcome({ archiveId: 'x7', era: 'settings-unknown' }),
+    ];
+    expect(gradedOutcomes(rows).map((o) => o.archiveId)).toEqual(['g1', 'g2']);
+    expect(funnel([], rows).n).toBe(2);
+  });
+  // Langston (row 107 Step 9): k = 0 is only evidence if the comparator can return false on the same rows. MUTATION: make
+  // the control read `agree` from the base run, or compare base replay to perturbed replay, and the disagree counts go to 0.
+  it('comparatorControl compares the perturbed replay to LIVE on the base-graded rows, split by live arm', () => {
+    const base = [
+      outcome({ archiveId: 'f1' }),                                                                    // fire, graded
+      outcome({ archiveId: 'f2' }),                                                                    // fire, graded
+      outcome({ archiveId: 'n1', live: { arm: 'no_fire', reason: 'r' }, replay: { arm: 'no_fire', reason: 'r' } }), // no_fire, graded
+      outcome({ archiveId: 'n2', live: { arm: 'no_fire', reason: 'r' }, replay: { arm: 'no_fire', reason: 'r' } }), // no_fire, graded
+      outcome({ archiveId: 'u1', hash: 'hash-mismatch' }),                                             // not graded
+    ];
+    const pert = [
+      outcome({ archiveId: 'f1', replay: { arm: 'no_fire', reason: 'z' } }),                           // moved, disagrees
+      outcome({ archiveId: 'f2' }),                                                                    // unmoved, agrees
+      outcome({ archiveId: 'n1', replay: { arm: 'no_fire', reason: 'other' } }),                       // reason moved, disagrees
+      outcome({ archiveId: 'n2', replay: null, notReplayed: 'detect_error' }),                         // not replayed
+      outcome({ archiveId: 'u1', replay: { arm: 'no_fire', reason: 'z' } }),                           // ignored: not graded in base
+    ];
+    expect(comparatorControl(base, pert)).toEqual({
+      graded: 4, replayed: 3, moved: 2, disagree: 2, movedButAgree: 0,
+      byArm: { fired: { n: 2, replayed: 2, moved: 1, disagree: 1 }, no_fire: { n: 2, replayed: 1, moved: 1, disagree: 1 } },
+    });
+  });
+  it('comparatorControl counts movedButAgree: legitimate only where the base row itself disagreed with live', () => {
+    // Where the base row AGREED, a moved decision must disagree, so movedButAgree > 0 there means the comparator is broken.
+    // Here the base replay disagreed (a graded k row) and the perturbed replay lands ON live: moved, agrees — correctly.
+    const base = [outcome({ archiveId: 'n1', live: { arm: 'no_fire', reason: 'r' }, replay: { arm: 'no_fire', reason: 'q' }, agree: false })];
+    const pert = [outcome({ archiveId: 'n1', replay: { arm: 'no_fire', reason: 'r' } })];
+    expect(comparatorControl(base, pert)).toMatchObject({ moved: 1, disagree: 0, movedButAgree: 1 });
   });
 });

@@ -24,7 +24,7 @@ vi.mock('../../services/data-archive/pair-scan-archiver.js', async () => {
 import { W20C_DB_TOUCHED, w20cBackgroundTouches, w20cDbTouchCount, w20cDescribeTouch, w20cInRow, w20cIsRegisteredEscape, w20cRowTouchCount, w20cRowTouchTotal, w20cSetPhase } from './throwing-db';
 import { _seedModuleCacheForTests, clearModuleConstantsCache } from '../../services/module-constants-service';
 import { parseCsv } from './dt-sql-client';
-import { assembleBars, explainMismatch, funnel, parseSampleRow, perturbationMoved, replayRow, SCALAR_TO_INDICATOR, type AssemblyDrop, type MismatchCause, type ReplayMode, type RowOutcome, type ScalarName } from './replay';
+import { assembleBars, comparatorControl, explainMismatch, funnel, gradedOutcomes, parseSampleRow, perturbationMoved, replayRow, SCALAR_TO_INDICATOR, type AssemblyDrop, type MismatchCause, type ReplayMode, type RowOutcome, type ScalarName } from './replay';
 import { prepareEngine, realReplayDeps, resolveXstockDbsSettings } from './real-deps';
 import type { ReplayBar } from './hash-leg';
 
@@ -150,8 +150,11 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
     const recomputed = await run({ kind: 'recomputed' });
     const fed = await run({ kind: 'fed' });
     const perturbations: Record<string, { compared: number; moved: number }> = {};
+    const comparator: Record<string, ReturnType<typeof comparatorControl>> = {};
     for (const scalar of Object.keys(SCALAR_TO_INDICATOR) as ScalarName[]) {
-      perturbations[scalar] = perturbationMoved(fed, await run({ kind: 'fed', perturb: { scalar, factor: 1.5 } }));
+      const perturbed = await run({ kind: 'fed', perturb: { scalar, factor: 1.5 } });
+      perturbations[scalar] = perturbationMoved(fed, perturbed);
+      comparator[scalar] = comparatorControl(fed, perturbed);
     }
 
     const lanes = [...new Set(rows.map((r) => r.lane))].sort();
@@ -176,5 +179,10 @@ describe.skipIf(!DIR)('W20C replay — the extract', () => {
     expect(recomputed.length + [...drops.values()].flat().length).toBe(rows.length);
     // Written only after every gate passes, so a failed gate never leaves a complete-looking artifact to byte-compare.
     fs.writeFileSync(path.join(dir, 'results.json'), JSON.stringify({ rows: rows.length, cells, perturbations, recomputed, fed }, null, 2));
+    // The comparator's positive control (`comparatorControl`), in its own file so results.json keeps its shape. Its graded
+    // count must be the fed cells' n summed, or the control did not run on the rows the grade counted.
+    const fedN = cells.filter((c) => c.mode === 'fed').reduce((s, c) => s + c.funnel.n, 0);
+    expect(gradedOutcomes(fed).length, 'comparator control graded set = the fed cells\' n').toBe(fedN);
+    fs.writeFileSync(path.join(dir, 'comparator-control.json'), JSON.stringify(comparator, null, 2));
   }, 6 * 60 * 60_000);
 });
