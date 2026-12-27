@@ -290,3 +290,4 @@
 2026-12-26-b-system-context-row-invariant.sql
 2026-12-27-b-display-trigger-price-rtb-ask.sql
 2026-12-27-b-balance-correctness-proof-mirror-snapshot.sql
+2026-12-27-b-balance-correctness-proof-money-held-streak-seed.sql

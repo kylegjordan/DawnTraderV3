@@ -156,11 +156,8 @@ function prefetchedModules(): Set<string> {
  *  the home is checked by READING THE PLAN for the row, never by the shape of a sentence. */
 // B-FEED-HEALTH-GRADE-ARM (#1123, row 3a) discharged the last one: `feed_health` is prefetched, its alerts clear on recovery.
 const PREFETCH_EXCEPTIONS: Array<{ module: string; reason: string; batch: string; owner: string; planRow: string }> = [
-  // Row 87a OBJ-6 (P8): the refusal-page threshold is read sync but has NO row until the batch's §D.8 read sizes it, and
-  // warming a zero-row module throws at boot. Unwarmed, the read throws and the page fires on the FIRST refusal (louder,
-  // never silent). Dropped in the commit that seeds the row and adds `money_held` to PREFETCH_MODULES.
-  { module: 'money_held', reason: 'refusal_alert_streak is seeded from the §D.8 read; until then the read throws and the page fires on the first refusal',
-    batch: 'B-BALANCE-CORRECTNESS-PROOF', owner: 'CC-C', planRow: '87a' },
+  // Row 87a OBJ-6 (P8) discharged its entry: `money_held` is seeded (2026-12-27-b-balance-correctness-proof-money-held-
+  // streak-seed.sql, N = 10) and prefetched in the same commit.
 ];
 
 /** The active plan's §4 rows as the plan's own tally rule defines them: a table line of exactly 7 cells whose first cell
@@ -268,7 +265,7 @@ describe('8a-P4c inc 3 — BLOCKER-1 class: every sync-read module_constants mod
   });
 
   it('the ONLY misses are the declared exceptions — each with a reason and a placed home — and none is stale', () => {
-    expect(PREFETCH_EXCEPTIONS.map((e) => e.module)).toEqual(['money_held']); // row 87a, until §D.8
+    expect(PREFETCH_EXCEPTIONS.map((e) => e.module)).toEqual([]); // row 87a's money_held entry discharged with its seed
     const rows = planRows();
     expect(rows.size).toBeGreaterThan(200); // the plan parsed (229 rows at build)
     for (const e of PREFETCH_EXCEPTIONS) {
