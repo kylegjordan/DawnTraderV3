@@ -34,8 +34,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TA = os.path.join(HERE, "transcript-archive")
 CI = os.path.join(HERE, "conversation-index")
 STEP6_EXTRA = (os.path.join(TA, "test_install_bin.py"), os.path.join(TA, "mutate_install_bin.py"),
-               os.path.join(TA, "test_step6_fences.py"), os.path.join(TA, "mutate_step6_fences.py"))
-EXTRA_GRADED = (os.path.join(TA, "install_bin.py"),)   # graded by test_install_bin.py, outside the trigger's closure
+               os.path.join(TA, "test_step6_fences.py"), os.path.join(TA, "mutate_step6_fences.py"),
+               # Langston Part 4b FINDING-1: dt_index is in the closure, but its suites carry a two-module name
+               os.path.join(TA, "test_dt_index_recall.py"), os.path.join(TA, "mutate_dt_index_recall.py"))
+# A graded module counts as gated by a test_/mutate_ named after it, or by a STEP6_EXTRA gate declared here.
+COVERS = {"install_bin": ("test_install_bin.py", "mutate_install_bin.py"),
+          "dt_index": ("test_dt_index_recall.py", "mutate_dt_index_recall.py")}
+EXTRA_GRADED = (os.path.join(TA, "install_bin.py"),       # graded by test_install_bin.py, outside the trigger's closure
+                os.path.join(CI, "measure_render_c4.py"))  # Langston 4b note: hash-only, no gate; binds its bytes
 RECEIPTS = os.path.join("Claude Comms and Packages", "Change Lists", "B_CONVERSATION_INDEX_STEP6_RECEIPTS.md")
 RECEIPTS_HEAD = """# B-CONVERSATION-INDEX Step 6 — gate receipts
 
@@ -90,6 +96,21 @@ def gates_for(clos, data=()):
     return out + [g for g in STEP6_EXTRA if g not in out]
 
 
+def ungated(prod, gates):
+    """[(path, missing kinds)] for each graded production file with no test_ or no mutate_ gate in this run.
+    BY NAME ONLY: a module another gate imports and exercises (ci_build under test_ci_class6) is still listed."""
+    names = {os.path.basename(g) for g in gates}
+    out = []
+    for path in sorted(prod):
+        m = os.path.splitext(os.path.basename(path))[0]
+        cover = COVERS.get(m, ())
+        miss = [k for k in ("test", "mutate")
+                if "%s_%s.py" % (k, m) not in names and not any(c.startswith(k + "_") and c in names for c in cover)]
+        if miss:
+            out.append((path, miss))
+    return out
+
+
 def run_gate(path):
     t0 = time.time()
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
@@ -129,6 +150,10 @@ def main(argv):
         results = sorted(ex.map(run_gate, gates), key=lambda r: rel(r[0]))
     after = {p: sha_file(p) for p in graded}
     lines, bad = [], []
+    code, out, err = git("status", "--porcelain", "--", HERE)   # Langston 4b note: the clean check holds at the END too
+    if code != 0 or out.strip():
+        bad.append("comms-infra/laptop not clean at the end of the run: %s"
+                   % (out.decode("utf-8", "replace").strip() or err).replace("\n", ", "))
     for path, c, secs, last in results:
         lines.append("GATE  exit %-7s %6.1fs  %s  | %s" % (c, secs, rel(path), last))
         if c != 0:
@@ -145,6 +170,10 @@ def main(argv):
         if flag != "ok":
             bad.append("%s %s" % (r, flag))
         lines.append("FILE  %s  %s%s" % (before[p], r, "" if flag == "ok" else "  <- " + flag))
+    prod = set(mods.values()) | set(data) | set(EXTRA_GRADED) | {os.path.abspath(__file__)}
+    for path, miss in ungated(prod, gates):   # Langston 4b FINDING-1: the blind spot lands on the receipt
+        lines.append("UNGATED  %s  (no %s gate named for it or listed in COVERS; another gate may still import it)"
+                     % (rel(path), " or ".join(miss)))
     verdict = "PASS" if not bad else "FAIL: " + "; ".join(bad)
     for l in lines:
         print(l)
