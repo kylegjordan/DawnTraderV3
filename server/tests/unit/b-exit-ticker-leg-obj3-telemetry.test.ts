@@ -16,13 +16,16 @@
  * against it (Langston Step-4 note). It catches deletion of the pinned expression, nothing more.
  * Test 14 is the same class: `_ladderSnapshot` returns Record<string, unknown>, so tsc is blind to the
  * key and this source fence is the only instrument. It reads the function's own body (declaration to
- * its first column-0 `}`), strips comments, and requires the field as an uncommented property line
- * there. What it enforces: the literal sits on a code line inside `_ladderSnapshot`, whose body is a
- * single returned object. It does not execute the function. Mutations run (row 65 Step 4 r6):
+ * its first column-0 `}`), strips comments, requires `return {` to be the body's first code line, and
+ * requires the field as an uncommented property line after it. What it enforces: the literal sits on a
+ * code line of the returned object literal in `_ladderSnapshot`. It does not execute the function.
+ * Mutations run (row 65 Step 4 r6, plus r7's sixth):
  *   old key restored → 13, 14 fail · value reworded → 14 fails · field commented out in place, literal
  *   kept in the comment → 14 fails (13 passes) · field moved to an object between the function and the
  *   next declaration → 14 fails (13 passes) · field moved to an object after the next declaration →
- *   14 fails (13 passes). Test 13's anchor still finds a moved or commented field; 14 is the fence.
+ *   14 fails (13 passes) · field moved to a local object built inside the body above the return →
+ *   14 fails (13 also fails, but only because its end anchor is the field). Test 13's anchor still
+ *   finds a moved or commented field; 14 is the fence.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -273,7 +276,11 @@ describe('P8 — the accepted ticker-age histogram', () => {
       .split(/\r?\n/)
       .filter((line) => !/^\s*\/\//.test(line))
       .join('\n');
-    expect(body).toMatch(/^\s*return \{$/m);
-    expect(body).toMatch(/^\s*maximaBound: 'independent maxima over the position lifetime to date; not flush-window bounds; not per-event attribution',$/m);
+    // The return object must be the body's FIRST code line, and the field must sit after it, so a local
+    // object built above the return cannot satisfy the fence (Langston Step-4 r7, carry 1).
+    const codeLines = body.split('\n').slice(1).filter((line) => line.trim() !== '');
+    expect(codeLines[0]).toMatch(/^\s*return \{$/);
+    const afterReturn = codeLines.slice(1).join('\n');
+    expect(afterReturn).toMatch(/^\s*maximaBound: 'independent maxima over the position lifetime to date; not flush-window bounds; not per-event attribution',$/m);
   });
 });
