@@ -1662,3 +1662,5 @@
 | 2026-12-27T10:28Z | decision | KD-274: adjusted Token Watch install terms | DECISIONS.md KD-274 | - |
 | 2026-12-27T10:51Z | decision | KD-275: outside-data scale needs a sourced baseline and monitoring; design not approved | KD-275 | - |
 | 2026-12-27T10:58Z | note | Opened vs closed since 09-28: batches 162/86, issues 193/96; no staging release Dec 7 to Dec 27; at least 28 batches wait for staging | reviews/2026-12-27_OPENED_VS_CLOSED.md | - |
+| 2026-12-27T11:29Z | decision | KD-276: both B-XSTOCK-SCAN-STALLS fixes approved | DECISIONS.md KD-276 | - |
+| 2026-12-27T11:29Z | decision | KD-277: price-history downloads allowed, nothing left in hot storage | DECISIONS.md KD-277 | - |
