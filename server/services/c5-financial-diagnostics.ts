@@ -285,31 +285,17 @@ class C5FinancialDiagnostics {
         timestamp: new Date().toISOString()
       };
 
-      // ★★ DEMOTED TO OBSERVED AT STEP-4 — because as constructed this check CANNOT FIRE, and
-      // saying so is better than shipping a green light that means nothing (Langston, Step-4).
-      // The caller (`active-execution-engine.ts:2268`) destructures `{ grossPnl, totalCost, netPnl }`
-      // from ONE `computeRealizedPnl` call and passes `grossPnl` and `netPnl` here, with
-      // `dbNetPnl`/`apiNetPnl` OMITTED — so those two comparisons are `undefined ⇒ true`, and
-      // `engineMatch` compares `grossPnl − (entryFee + exitFee)` against a `netPnl` that IS
-      // `grossPnl − totalCost` where `totalCost === entryFee + exitFee`. **Bit-identical by
-      // construction.** Re-anchoring it to the shared model fixed the 17 false MISMATCHes and, in
-      // the same stroke, made it unfalsifiable — an always-RED check became an always-GREEN one,
-      // which is exactly the failure this batch flagged at site 6, on the worse polarity.
-      // ⚠️ THE REAL INVARIANT IS STILL UNCHECKED and is named rather than faked: engine-computed
-      // net vs the net actually PERSISTED (the numeric column round-trip, where drift genuinely
-      // lives). ★ HOMED AS #620, owner CC-C — an earlier draft said only "a follow-up", which is
-      // the vague deferral §13 forbids and pointed an operator at nothing.
-      // ★ AND THE BLOCKER IS SCOPE, NOT FLAKINESS — correcting a false constraint this comment
-      // previously asserted. `active-execution-engine.ts:1995-2027` writes `pnl` to the row BY
-      // `trade.id` BEFORE `:2268` fires, so a re-fetch would be a DETERMINISTIC primary-key read
-      // of a row just written — not a second live read that can race. Deferring it is a scope
-      // decision, and #620 must not inherit a technical objection that does not exist.
-      // ★★ #620 NOW WIRED — this check ASSERTS again, but on the RIGHT comparison.
-      // `dbNetPnl` is supplied by the engine from `updateClosedTrade`'s own `.returning()` row,
-      // so the PERSISTED net is compared against the ENGINE-COMPUTED net at ZERO extra DB cost.
-      // ⚠️ THE OTHER COMPARISON STAYS UNASSERTED AND THAT IS DELIBERATE: `calculatedNetPnl` vs
-      // `engineNetPnl` is TAUTOLOGICAL — both descend from ONE `computeRealizedPnl` call, so it
-      // can never fail and a green result there means nothing. Reported, never asserted.
+      // ★ WHAT THIS CHECK ASSERTS (B-BALANCE-CORRECTNESS-PROOF OBJ-2, closing #620): the net the ENGINE computed against
+      // the net the DATABASE holds for the row, read as money held reads it (`persistedHonestNetPnl`, the `HONEST_PNL`
+      // expression), taken from the write's own returned row — so it costs no extra read. That round-trip is the one hop
+      // where drift can live (numeric column precision, a writer storing a different figure).
+      // ⚠️ THE OTHER COMPARISON IS REPORTED, NEVER ASSERTED: `calculatedNetPnl` vs `engineNetPnl` both descend from one
+      // `computeRealizedPnl` call, so it cannot fail and a green result there means nothing (B-COST-MATH-CONSOLIDATION
+      // Step 4 found this check had become always-green that way; `84fb20b8f` wired the round-trip).
+      // COVERAGE: the engine's own close (`active-execution-engine.ts`, the `logPnlReconciliation` call) and the
+      // engine-stop cleanup close (`active-engine-service.ts`, `closeStaleRecordAtReferenceBody`). NAMED OUT: the
+      // never-filled booking — no fill and no net, so a comparison there could only be two zeros.
+      // A caller that supplies no persisted value is logged `OBSERVED`, never counted as a pass.
       if (dbNetPnl !== undefined) {
         const roundTripOk = Math.abs(engineNetPnl - dbNetPnl) <= tolerance;
         if (!roundTripOk) {

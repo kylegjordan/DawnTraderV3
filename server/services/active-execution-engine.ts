@@ -699,7 +699,7 @@ import { resolveBookStateConfigSync } from '../asset_classes/xstock_spot/book-st
 // fill sites via the single cost-model merge (no static fee field).
 import { getFrictionForAssetClass } from '../core/math/cost-model.js';
 // B-COST-MATH-CONSOLIDATION: the SINGLE source of trade P&L arithmetic (was inlined here).
-import { computeRealizedPnl } from '../core/math/trade-pnl.js';
+import { computeRealizedPnl, persistedHonestNetPnl } from '../core/math/trade-pnl.js';
 // P19-B7.2c: the pending-maker hard-drop timeout (per-class, fail-hard, load-time invariant).
 import { resolveFillPolicy, resolveMakerMaxPendingMs } from './maker-taker-config.js';
 import type { FillPolicy } from '../core/math/maker-taker-decision.js';
@@ -6783,9 +6783,8 @@ export class ActiveExecutionEngine {
         await emitCloseLearningAndArchive();
       }
       // Capture the round-trip value at the OUTER scope (see the hoist above).
-      _persistedNetPnl = _persistedTrade?.netPnl != null
-        ? parseFloat(_persistedTrade.netPnl.toString())
-        : undefined;
+      // B-BALANCE-CORRECTNESS-PROOF OBJ-2 [C1]: read as money held reads it (HONEST_PNL), not the bare net_pnl column.
+      _persistedNetPnl = persistedHonestNetPnl(_persistedTrade);
 
       // Log the exit event with C2 breakdown
       await storage.createActiveTradeLog(this.mode, {

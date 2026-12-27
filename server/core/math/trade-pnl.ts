@@ -185,3 +185,18 @@ export function closeFillCosts(i: { fillPrice: number; quantity: number; request
   const notional = i.fillPrice * i.quantity;
   return { exitFee: notional * (i.feePercent / 100), exitSlippage: (i.requestedPrice - i.fillPrice) * i.quantity };
 }
+
+/**
+ * B-BALANCE-CORRECTNESS-PROOF OBJ-2 [C1] — the persisted net of a just-written `closed_trades` row, read the way MONEY
+ * HELD reads it: the JS form of `storage.ts` `HONEST_PNL` = `COALESCE(reconstructed_net_pnl, pnl)`. Comparing the engine
+ * net against the bare `net_pnl` column would prove a column money held never sums. A fence test ties the two spellings. Lives here, in
+ * the one P&L module, because it is pure and no test replaces this module with a stand-in.
+ * Undefined only when there is no row or neither column holds a value; a non-numeric value parses to NaN and so FAILS
+ * the round-trip rather than being skipped.
+ */
+export function persistedHonestNetPnl(
+  row: { reconstructedNetPnl?: string | number | null; pnl?: string | number | null } | null | undefined,
+): number | undefined {
+  const v = row?.reconstructedNetPnl ?? row?.pnl;
+  return v == null ? undefined : parseFloat(v.toString());
+}

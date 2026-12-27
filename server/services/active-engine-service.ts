@@ -23,7 +23,7 @@ import { asValidAssetClass } from '../../shared/asset-classes.js';
 import { resolveFillDepthGateConfig } from './execution/depth-gate-config.js';
 import { withModeShared, withPositionClose } from './execution/position-close-latch.js';
 import { getFrictionForAssetClass } from '../core/math/cost-model.js';
-import { computeRealizedPnl, referenceFillPrice, closeFillCosts } from '../core/math/trade-pnl.js';
+import { computeRealizedPnl, referenceFillPrice, closeFillCosts, persistedHonestNetPnl } from '../core/math/trade-pnl.js';
 import { rtbMetricsService } from './rtb-metrics-service.js';
 import { krakenWebSocketAdapter } from '../exchanges/kraken/kraken-websocket-adapter.js';
 import { c5FinancialDiagnostics } from './c5-financial-diagnostics.js';
@@ -563,17 +563,26 @@ async function closeStaleRecordAtReferenceBody(
           exitObservedAtMs: quote.observedAt,
           exitFillArm: 'synthetic_reference',
         };
+        let persisted;
         if (guarded) {
           const result = await storage.closePaperXstockTrade(trade, position, close);
           if (!result.committed) return result.trade?.closedAt ? 'already_closed' : 'left_open';
+          persisted = result.trade;
         } else {
           // ⛔ B-DB-UNREACHABLE-POSTURE PL-7 (#1260): the write only matches an OPEN record, so no row means another writer
           // booked it between this pass's read and its write — report it as already closed, exactly as the guarded arm does.
-          if (!(await storage.updateClosedTrade(mode, trade.id, close))) {
+          persisted = await storage.updateClosedTrade(mode, trade.id, close);
+          if (!persisted) {
             console.warn(`[B-DB-UNREACHABLE-POSTURE][PATH11_ALREADY_BOOKED:${mode}] ${trade.symbol} trade=${trade.id}: record closed by another writer before this pass wrote it — nothing booked`);
             return 'already_closed';
           }
         }
+        // B-BALANCE-CORRECTNESS-PROOF OBJ-2 (Langston ruling on coverage): this close computes a real net, so it gets the
+        // same round-trip check as the engine's own close — engine net against the row's persisted net as money held reads it.
+        c5FinancialDiagnostics.logPnlReconciliation(
+          mode, trade.id, trade.symbol, grossPnl, entryFee, entrySlippage, exitFee, exitSlippage, netPnl,
+          persistedHonestNetPnl(persisted),
+        );
 
         // Emit trade lifecycle event for diagnostics
         const strategy = trade.strategyName || 'unknown';
