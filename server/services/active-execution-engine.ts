@@ -247,9 +247,13 @@ function _ladderSnapshot(acc: LadderShadowAcc): Record<string, unknown> {
     // means changing the constant mints every later row with a FALSE bound, tsc green throughout.
     flushBound: `<=${Math.round(LADDER_FLUSH_MS / 1000)}s of unflushed age as observed at the next walk`,
     // ⚠️ LIMIT, STATED RATHER THAN FIXED (Langston, condition-3 rider): `maxMarkAgeMs` and
-    // `maxAcceptedAgeMs` are INDEPENDENT MAXIMA OVER THE FLUSH WINDOW. They BOUND the window; they
-    // do NOT attribute an individual divergence, and the pair must never be read as a per-event
-    // attribution. `markAgeUnknown` keeps `maxMarkAgeMs`'s denominator recoverable.
+    // `maxAcceptedAgeMs` are INDEPENDENT MAXIMA OVER THE POSITION'S LIFETIME TO DATE, not over the
+    // flush window: a flush resets only `lastFlushAtMs` and `walksSinceFlush`, and the accumulator is
+    // deleted only at close (row 65 Step 4, Langston F-2; corrected from "over the flush window").
+    // They BOUND; they do NOT attribute an individual divergence, and the pair must never be read as
+    // a per-event attribution. `markAgeUnknown` keeps `maxMarkAgeMs`'s denominator recoverable.
+    // ⛔ Do NOT "fix" this by resetting counters at flush: the cumulative accumulator is what makes
+    // the age-histogram control hold (non-book_top `byAcceptedSource` entries == histogram total).
     maximaAreWindowBounds: true,
   };
 }

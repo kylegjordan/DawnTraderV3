@@ -141,7 +141,7 @@ export function restRttFailed(ticket: RestRttTicket | null): void {
   _state.get(ticket.writer)!.sentFailed++;
 }
 
-/** The request was refused before it was sent (the poller's rate budget). Not a poll. */
+/** The request was refused before it was sent (the poller's rate budget, or the adapter's rate limiter). Not a poll. */
 export function restRttNeverSent(writer: RestRttWriter): void {
   _state.get(writer)!.neverSent++;
 }
