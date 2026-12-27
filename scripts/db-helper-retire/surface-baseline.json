@@ -227,6 +227,12 @@
       }
     },
     {
+      "path": "scripts/analysis/balance_proof/money_held_log_check.mjs",
+      "markers": {
+        "dt_sql": 1
+      }
+    },
+    {
       "path": "scripts/analysis/kd121_coverage.py",
       "markers": {
         "dt_sql": 3
@@ -604,6 +610,20 @@
       "path": "server/tests/integration/b-alert-insert-contract-db.test.ts",
       "markers": {
         "database_url": 2
+      }
+    },
+    {
+      "path": "server/tests/integration/b-balance-correctness-proof-fixtures-db.test.ts",
+      "markers": {
+        "database_url": 2,
+        "node_postgres_constructor": 2
+      }
+    },
+    {
+      "path": "server/tests/integration/b-balance-correctness-proof-retention-db.test.ts",
+      "markers": {
+        "database_url": 2,
+        "node_postgres_constructor": 2
       }
     },
     {
