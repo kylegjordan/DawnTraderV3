@@ -542,9 +542,13 @@ class TaskPriorityQueue(_queue.Queue):
 # KD-44 (Kyle 2026-11-05): Langston reviews two pieces of work at once. A batch's rounds must still be
 # reviewed in arrival order, so every task carries a LANE KEY and two tasks with the same key never run at
 # once. The key fails CLOSED (Langston, Step 1 C-6): a task whose opening names no batch, or more than one,
-# goes into ONE shared serial lane - never "no key, so parallel". (Known cost, Step 9 2026-12-27: a
-# dispatch that genuinely names two batches stays in the shared lane, about 4 a week; Langston offered
-# set-keying and it was declined as not worth changing the lane model for.) An escalated alert keys by the alert
+# goes into ONE shared serial lane - never "no key, so parallel". (Known cost, Step 9 2026-12-27, measured
+# on 1,061 dispatches 12-20..12-27: about 23 a week go to the shared lane that a batch lane would have run
+# sooner - 3 genuinely name two batches, 1 names a bare folder ("... and B_MECHANICS_AUDIT_EVIDENCE.", no "/"
+# and no extension, so it reads as a second batch), and 19 name a batch ONLY inside a file or folder name, which
+# used to open a private lane and now waits in the shared one. Keeping file and folder names out of the opening
+# removes the 19. Set-keying was offered by Langston and declined, so a shared task naming batch X still does not
+# exclude a batch:X task.) An escalated alert keys by the alert
 # lane's own precedent key (template, symbol) (Step 2 D-3/AM-3), so two escalations of one template and
 # symbol never interleave their markers; different symbols run in different lanes.
 SHARED_LANE = "shared"
@@ -577,11 +581,13 @@ def opening_line(text):
 # shared lane behind unrelated work (90 of 1,057 dispatches 12-20..12-27); a path that is the ONLY candidate would
 # open a lane no other task uses, "no key, so parallel" wearing a key (17 of 1,059). So a candidate is dropped when
 # its whitespace-delimited token holds "/" or "\", or when the candidate is followed in its token by a file
-# extension and nothing else; an opening left with no candidate goes to the shared lane as any keyless task does.
+# extension and nothing else (once wrapping punctuation and a trailing ":<line>" or ":<line>-<line>" cite are
+# removed); an opening left with no candidate goes to the shared lane as any keyless task does.
 # The extension must start with a letter, so a numbered follow-on such as B-GOV.2 keeps its id (the P-form
 # suffix in P19-B6.5a is part of the id pattern itself, so it never reaches this check).
 _TOKEN_TAIL_PUNCT = ".,;:!?)]}>'\"`*"
 _FILE_EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]{0,7}")
+_LINE_CITE_RE = re.compile(r":[0-9]+(?:-[0-9]+)?$")
 
 
 def _is_path_candidate(line, m):
@@ -591,7 +597,7 @@ def _is_path_candidate(line, m):
     token = line[start:] if end < 0 else line[start:end]
     if "/" in token or "\\" in token:
         return True
-    core = token.rstrip(_TOKEN_TAIL_PUNCT)
+    core = _LINE_CITE_RE.sub("", token.rstrip(_TOKEN_TAIL_PUNCT)).rstrip(_TOKEN_TAIL_PUNCT)
     rest = core[m.end() - start:]
     return bool(rest) and _FILE_EXT_RE.fullmatch(rest) is not None
 

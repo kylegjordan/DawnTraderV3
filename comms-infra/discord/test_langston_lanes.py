@@ -89,6 +89,17 @@ ok("an id ending a sentence keeps its lane (a full stop is not an extension)",
    q.lane_key(text("Langston, this is for B-GOV.")) == "batch:B-GOV")
 ok("the P-form suffix is not read as an extension", q.batch_ids_in_opening("Langston, P19-B6.5a Step 4") == {"P19-B6.5A"})
 ok("a numbered follow-on is not a file extension", q.batch_ids_in_opening("Langston, B-GOV.2 follow-up") == {"B-GOV"})
+OPEN_BACKTICK = "Langston — B-BALANCE-CORRECTNESS-PROOF Step 2: `B_BALANCE_CORRECTNESS_PROOF_PRE_AUDIT.md`, r3"
+ok("Langston fixture 1586582816387239967: a backticked file name with a trailing comma -> not an id",
+   q.batch_ids_in_opening(OPEN_BACKTICK)
+   == {"B-BALANCE-CORRECTNESS-PROOF"})
+ok("a file name with a line cite -> not an id",
+   q.batch_ids_in_opening("Langston, B-GOV r2, see B_GOV_SCOPE.md:120-151.") == {"B-GOV"})
+ok("a file name with a single-line cite -> not an id",
+   q.batch_ids_in_opening("Langston, B-GOV r2 at B_GOV_SCOPE.md:12") == {"B-GOV"})
+ok("a bare folder name with no slash or extension is still read as an id (the known cost)",
+   q.lane_key(text("Langston — B-MECHANICS-AUDIT r2 under OBJ5_CHECKLIST and B_MECHANICS_AUDIT_EVIDENCE."))
+   == q.SHARED_LANE)
 ok("two real batches with a path beside them -> still two ids (the known shared-lane cost)",
    q.lane_key(text("Langston, B-GOV and B-WAKE-OPENING-LIST, see Scope Files/B_GOV_SCOPE.md")) == q.SHARED_LANE)
 
