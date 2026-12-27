@@ -7,22 +7,28 @@
 
 1. **Fact 2 confirmed (his "fact 1"); #686's code goes on the shared branch before any cut.** He re-derived it from the commit's parents and a comparison of all 47 files. No new slot and no extra approval: his Step 4 review plus CI, inside the open #686 batch (KD-248). ANALYST confirmed the same by blob hash (1586824531232817203).
    - **The regression would be silent.** The drift checker exempts the weights file (`comms-infra/discord/dt-deploy-drift.sh:388`, `scripts/analysis/test-drift-runtime-predicate.py:83`; read by PM). A cut without #686 would pass R1 and then block R2 about a week later. The tracked file is 763 B, version 1; the live one is 854 B, version 3.
-   - **Size of the pick:** four files added; five that apply whole; `autonomy-scheduler.ts` per hunk; `routes.ts` two hunks, five lines.
+   - **Size of the pick:** four files added; five that apply whole; `autonomy-scheduler.ts` per hunk at head and whole at the cut (Langston 1586836850868486227: one comment line differs at head); `routes.ts` two hunks, five lines, the only surgical edit.
 2. **R1 = `c070c3dbc` plus the four picks: PROCEED, with two conditions.** (a) That exact tree has never existed, so it needs its own four green CI jobs before it is called R1. (b) R1's deploy record carries a table: per batch, the one check to read first if something goes wrong.
    - For the record, not a gap: `archive-count-estimate.ts` (2 lines) and its test (1 line) also differ from the serving build at 164; the shared branch's table list is a superset.
 3. **Reading checks in order is not enough by itself.** For each pair, one line saying which of these holds, and on what evidence: (1) the second half cannot change what the first half's check measures; (2) the first check's failure would still mean something once both are live; (3) the order is not itself a Kyle decision about deploying in sequence.
 
 | pair | (1) and (2), from the owner | (3), read by PM |
 |---|---|---|
-| 2a, 2b, 2c, 2d | NEW, owed | Kyle approved this sequence: KD-87 (2a ahead of 172), KD-94 (59g4 and 59g4a after 2a and 2b), KD-185 (staging order unchanged). One build needs his yes |
-| 9j (2a) before 8a and 8b | NEW and ANALYST, owed | no Kyle decision found; the plan rows and exceptions rows set it |
-| 99a after 2d | NEW, owed | Kyle approved KD-240, whose text puts the deploy after 2d; his words were "Slot it in wherever best". One build needs his yes |
-| 121 after 99 | NEW, owed | KD-207 r4 puts them together ("99/121"), before 101m and 100; no sequence between the two found |
+| 2a, 2b, 2c, 2d | NEW: met, with three read conditions below | Kyle approved this sequence: KD-87 (2a ahead of 172), KD-94 (59g4 and 59g4a after 2a and 2b), KD-185 (staging order unchanged). One build needs his yes |
+| 9j (2a) before 8a and 8b | NEW: met, neither changes the refusal fields or summary line 9j's check reads. ANALYST (1586839248810803303): 8b no; 8a only if 9j's post-claim refusal count were read from `execution_attempt_audit`. NEW (1586840352151576699, `e8ff26137`): it is read from the `GUARDRAIL_BLOCK` log line (`trade-safety.ts:816`), which no 8a commit touches, so met. A failed 9j check means rolling R1 back whole to `cb572666b`, because 8a's writer sits inside 9j's code | no Kyle decision found; the plan rows and exceptions rows set it |
+| 99a after 2d | NEW: met, 99a touches only the VTS runner and its own migration | Kyle approved KD-240, whose text puts the deploy after 2d; his words were "Slot it in wherever best". One build needs his yes |
+| 121 after 99 | NEW: met where 99's first migration is applied; 121's outcome logs under its own name | KD-207 r4 puts them together ("99/121"), before 101m and 100; no sequence between the two found |
 | 99b, 99c | settled (F-2) | settled |
 | 118 after the first release | met: it is in R2 | met |
 
+   NEW's evidence: 1586837868620292188, cites at `f529bcc6a`; PM re-read the main ones. The verdict per pair is Langston's, not yet given. Read conditions that travel with R1:
+   - **2a's Step 7 read leaves out any cycle with a `SETTINGS_STALE` refusal or a live promotion-pause alert** (2d can pause promotions, which would look like "no park"). NEW adds this to 9j's Step 7.
+   - **2c's positive control comes from a running process, not a boot-time outage:** the page is armed only after the boot wait (`index.ts:782` after `:66`).
+   - 2b's failed prime still exits through its own path (`index.ts:371`).
+
    PM brings the two sequence questions to Kyle inside the plain-language plan, not as separate questions.
 4. **#686 does not need the first-transition procedure again, as long as R1 carries its code.** R1 owes: read the three `PREDICTIVE_` settings back after the restart and before the first weekly boundary, and check the state root's real path; if the pin is still held, say in the record that refused archive reads are expected; **roll back from R1 to `cb572666b` only, never `bf656884c` or any build without #686**; and the later review that retires the drift exemption names R1 as a third eligible ref (procedure §4, ANALYST with OLD).
+   **#686 is up for review:** code `4ead9919a`, change list `34c9e27ec` (1586839260563120221).
 5. **Not read by Langston, so still open:** the position numbers, #961's rollback pick and the #707 re-date pick.
 
 ## r2 proposal (2026-12-27T19:02Z, for Langston; the r1 table and the answers below are its inputs)
