@@ -31,7 +31,8 @@
 --      (ii) an auto_divergence row must breach one arm at the CURRENT thresholds: the row stores no asset class and the
 --      thresholds may have changed since, so a pass is consistency, not proof. With the class unknown, each arm is read at
 --      its LARGEST value across the per-class rows, so a pass means the row breaches under every candidate threshold; a
---      row that breaches only under a smaller class's value reads PARTIAL (thresholds differ by scope), never a pass.
+--      row that breaches only under a smaller class's value reads PARTIAL (thresholds differ by scope), never a pass; a
+--      row that breaches no class's value (within the SMALLEST on both arms) still reads FAIL.
 
 -- 1. I1 — single writer, no out-of-band write.
 with e as (
@@ -156,8 +157,10 @@ with e as (
 ), th as (
   select max((value #>> '{}')::numeric) filter (where constant_name = 'max_divergence_bps') max_bps,
          max((value #>> '{}')::numeric) filter (where constant_name = 'min_notional_delta_max') max_delta,
-         count(distinct value) filter (where constant_name = 'max_divergence_bps') n_bps,
-         count(distinct value) filter (where constant_name = 'min_notional_delta_max') n_delta
+         min((value #>> '{}')::numeric) filter (where constant_name = 'max_divergence_bps') min_bps,
+         min((value #>> '{}')::numeric) filter (where constant_name = 'min_notional_delta_max') min_delta,
+         count(distinct (value #>> '{}')::numeric) filter (where constant_name = 'max_divergence_bps') n_bps,
+         count(distinct (value #>> '{}')::numeric) filter (where constant_name = 'min_notional_delta_max') n_delta
   from module_constants where module_name = 'friction_divergence'
 )
 select v, t, reason, o old_balance, n new_balance, n - o rebase, snap mirror_snapshot_figure,
@@ -172,6 +175,7 @@ select v, t, reason, o old_balance, n new_balance, n - o rebase, snap mirror_sna
        when d is null and m is null then 'FAIL no trigger recorded'
        when (select max_bps from th) is null or (select max_delta from th) is null then 'PARTIAL thresholds unreadable'
        when abs(d) > (select max_bps from th) or m > (select max_delta from th) then 'consistent'
+       when coalesce(abs(d) <= (select min_bps from th), true) and coalesce(m <= (select min_delta from th), true) then 'FAIL no arm breached at current thresholds'
        when (select n_bps from th) > 1 or (select n_delta from th) > 1 then 'PARTIAL thresholds differ by scope'
        else 'FAIL no arm breached at current thresholds'
   end trigger_check
@@ -185,8 +189,10 @@ with e as (
 ), th as (
   select max((value #>> '{}')::numeric) filter (where constant_name = 'max_divergence_bps') max_bps,
          max((value #>> '{}')::numeric) filter (where constant_name = 'min_notional_delta_max') max_delta,
-         count(distinct value) filter (where constant_name = 'max_divergence_bps') n_bps,
-         count(distinct value) filter (where constant_name = 'min_notional_delta_max') n_delta
+         min((value #>> '{}')::numeric) filter (where constant_name = 'max_divergence_bps') min_bps,
+         min((value #>> '{}')::numeric) filter (where constant_name = 'min_notional_delta_max') min_delta,
+         count(distinct (value #>> '{}')::numeric) filter (where constant_name = 'max_divergence_bps') n_bps,
+         count(distinct (value #>> '{}')::numeric) filter (where constant_name = 'min_notional_delta_max') n_delta
   from module_constants where module_name = 'friction_divergence'
 ), r as (
   select v,
@@ -199,6 +205,7 @@ with e as (
          when d is null and m is null then 'FAIL'
          when (select max_bps from th) is null or (select max_delta from th) is null then 'PARTIAL'
          when abs(d) > (select max_bps from th) or m > (select max_delta from th) then 'PASS'
+         when coalesce(abs(d) <= (select min_bps from th), true) and coalesce(m <= (select min_delta from th), true) then 'FAIL'
          when (select n_bps from th) > 1 or (select n_delta from th) > 1 then 'PARTIAL'
          else 'FAIL'
     end trg

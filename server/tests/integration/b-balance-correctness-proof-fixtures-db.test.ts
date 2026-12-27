@@ -208,5 +208,8 @@ describe.skipIf(!DB)('B-BALANCE-CORRECTNESS-PROOF OBJ-1 — the proof and its fi
     // breaching under EVERY candidate threshold is a pass (positive control)
     await client.query(`UPDATE portfolio_anchor_events SET divergence_bps = 120 WHERE anchor_version = 2`);
     expect((await proof()).get('I4 c.')?.verdict).toBe('PASS');
+    // C-3(b): differing classes must not kill the FAIL arm — 10 bps breaches neither class's ceiling
+    await client.query(`UPDATE portfolio_anchor_events SET divergence_bps = 10, min_notional_delta = 0 WHERE anchor_version = 2`);
+    expect((await proof()).get('I4 c.')?.verdict).toBe('FAIL');
   });
 });
