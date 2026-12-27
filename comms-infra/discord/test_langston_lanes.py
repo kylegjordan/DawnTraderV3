@@ -97,6 +97,13 @@ ok("a file name with a line cite -> not an id",
    q.batch_ids_in_opening("Langston, B-GOV r2, see B_GOV_SCOPE.md:120-151.") == {"B-GOV"})
 ok("a file name with a single-line cite -> not an id",
    q.batch_ids_in_opening("Langston, B-GOV r2 at B_GOV_SCOPE.md:12") == {"B-GOV"})
+ok("Langston C-3: tabs are whitespace too, so a tab-separated file name is not an id",
+   q.batch_ids_in_opening("Langston,\tB_GOV_SCOPE.md\tis the file") == set())
+OPEN_OWN_BATCH_PATH = "File: /home/langston/inbox/B-NEWS-ALTDATA-LAYER/S124C_COVERAGE_IV.md"
+ok("known gap (Langston C-1, real opening 1586430050323136543): a path naming the task's OWN batch -> shared",
+   q.lane_key(text(OPEN_OWN_BATCH_PATH)) == q.SHARED_LANE)
+ok("... and a markdown link drops the same way",
+   q.batch_ids_in_opening("Langston, [B-GOV](https://example.com/x) r2") == set())
 ok("a bare folder name with no slash or extension is still read as an id (the known cost)",
    q.lane_key(text("Langston — B-MECHANICS-AUDIT r2 under OBJ5_CHECKLIST and B_MECHANICS_AUDIT_EVIDENCE."))
    == q.SHARED_LANE)

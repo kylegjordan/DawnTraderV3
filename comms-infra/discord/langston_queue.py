@@ -542,13 +542,18 @@ class TaskPriorityQueue(_queue.Queue):
 # KD-44 (Kyle 2026-11-05): Langston reviews two pieces of work at once. A batch's rounds must still be
 # reviewed in arrival order, so every task carries a LANE KEY and two tasks with the same key never run at
 # once. The key fails CLOSED (Langston, Step 1 C-6): a task whose opening names no batch, or more than one,
-# goes into ONE shared serial lane - never "no key, so parallel". (Known cost, Step 9 2026-12-27, measured
-# on 1,061 dispatches 12-20..12-27: about 23 a week go to the shared lane that a batch lane would have run
-# sooner - 3 genuinely name two batches, 1 names a bare folder ("... and B_MECHANICS_AUDIT_EVIDENCE.", no "/"
-# and no extension, so it reads as a second batch), and 19 name a batch ONLY inside a file or folder name, which
-# used to open a private lane and now waits in the shared one. Keeping file and folder names out of the opening
-# removes the 19. Set-keying was offered by Langston and declined, so a shared task naming batch X still does not
-# exclude a batch:X task.) An escalated alert keys by the alert
+# goes into ONE shared serial lane - never "no key, so parallel". (Known cost of the Step 9 file-name rule
+# below, from Langston's re-derivation 1586839138186043543 over the 1,072 langston_inbound openings from
+# 2026-12-20 00:00Z to 2026-12-27 20:05Z, old rule against new: 89 tasks move from the shared lane to their
+# batch lane, and 17 move from a lane to the shared lane. 16 of those 17 had opened a lane named for a document
+# that no other task used; they now wait in the shared lane. One, 1586430050323136543 ("File:
+# /home/langston/inbox/B-NEWS-ALTDATA-LAYER/S124C_COVERAGE_IV.md"), named its own batch only inside a path and
+# LOSES its correct lane: lanes are compared by equality, so the shared lane does not exclude
+# batch:B-NEWS-ALTDATA-LAYER, and that round can run beside a sibling round of its own batch. That breaks the
+# KD-44 arrival-order rule for that batch, not just its wait. A markdown link, [B-GOV](https://.../x), drops the
+# same way. Keying a shared task to the batches its paths name would cover it; Langston offered that and it was
+# declined (1586822913519263851), so the gap is recorded on #1248. Keeping file and folder names, and links,
+# out of the opening avoids it.) An escalated alert keys by the alert
 # lane's own precedent key (template, symbol) (Step 2 D-3/AM-3), so two escalations of one template and
 # symbol never interleave their markers; different symbols run in different lanes.
 SHARED_LANE = "shared"
@@ -578,8 +583,8 @@ def opening_line(text):
 
 # A FILE OR FOLDER NAME IS NOT A BATCH ID (Step 9, 2026-12-27, Langston 1586822690713509951). Read with "_" as
 # "-", `Scope Files/B_X_PRE_AUDIT.md` would name a second batch, B-X-PRE-AUDIT, and push a dispatch for B-X into the
-# shared lane behind unrelated work (90 of 1,057 dispatches 12-20..12-27); a path that is the ONLY candidate would
-# open a lane no other task uses, "no key, so parallel" wearing a key (17 of 1,059). So a candidate is dropped when
+# shared lane behind unrelated work; a path that is the ONLY candidate would open a lane named for a document
+# (counts and the one case that loses its lane: the known-cost note above). So a candidate is dropped when
 # its whitespace-delimited token holds "/" or "\", or when the candidate is followed in its token by a file
 # extension and nothing else (once wrapping punctuation and a trailing ":<line>" or ":<line>-<line>" cite are
 # removed); an opening left with no candidate goes to the shared lane as any keyless task does.

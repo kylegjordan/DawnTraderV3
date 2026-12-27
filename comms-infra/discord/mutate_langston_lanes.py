@@ -27,6 +27,27 @@ MUTATIONS = {
     "no right-hand boundary": ("    r\"(?![A-Za-z0-9_-])\")", "    r\"\")"),
     "release does not free the lane": ("            self.running.pop(task.get(\"_lane\"), None)\n", "            pass\n"),
     "flags ignored": ("                if may_take is None or may_take(worker):\n", "                if True:\n"),
+    # Step 9 (2026-12-27): the file-name rule, Langston C-2 and C-3 (1586839138186043543).
+    "a slash in the token is not a path": ('    if "/" in token or "\\\\" in token:\n', '    if "\\\\" in token:\n'),
+    "a backslash in the token is not a path": ('    if "/" in token or "\\\\" in token:\n', '    if "/" in token:\n'),
+    "no extension check": ("    return bool(rest) and _FILE_EXT_RE.fullmatch(rest) is not None\n",
+                           "    return False\n"),
+    "a digit-first extension counts": ('_FILE_EXT_RE = re.compile(r"\\.[A-Za-z][A-Za-z0-9]{0,7}")',
+                                       '_FILE_EXT_RE = re.compile(r"\\.[A-Za-z0-9]{1,8}")'),
+    "path candidates kept (findall, no filter)": (
+        "    return {normalise_batch_id(m.group(1)) for m in _BATCH_ID_RE.finditer(line) "
+        "if not _is_path_candidate(line, m)}",
+        "    return {normalise_batch_id(g) for g in _BATCH_ID_RE.findall(line)}"),
+    "no trailing punctuation strip": (
+        '    core = _LINE_CITE_RE.sub("", token.rstrip(_TOKEN_TAIL_PUNCT)).rstrip(_TOKEN_TAIL_PUNCT)',
+        '    core = token'),
+    "no line-cite strip": (
+        '    core = _LINE_CITE_RE.sub("", token.rstrip(_TOKEN_TAIL_PUNCT)).rstrip(_TOKEN_TAIL_PUNCT)',
+        '    core = token.rstrip(_TOKEN_TAIL_PUNCT)'),
+    "a line cite's range part not stripped": ('_LINE_CITE_RE = re.compile(r":[0-9]+(?:-[0-9]+)?$")',
+                                              '_LINE_CITE_RE = re.compile(r":[0-9]+$")'),
+    "opening not whitespace-normalised": ('    line = " ".join(opening_line(text).split())\n',
+                                          '    line = opening_line(text)\n'),
 }
 
 
