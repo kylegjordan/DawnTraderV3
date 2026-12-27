@@ -1,4 +1,4 @@
-# T-W20C-SCALAR-LEG — AS-OF BAR REBUILD: PRE-REGISTRATION DRAFT r1 (INPUT TO #707 P10)
+# T-W20C-SCALAR-LEG — AS-OF BAR REBUILD: PRE-REGISTRATION DRAFT r2 (INPUT TO #707 P10)
 
 > **Status: DRAFT for Langston, offline, written 2026-12-27 before any rebuild data exists.** Not approved. Nothing here runs before PM's go after Dec 30 (PM, 14:33Z). Row 107 stays at Step 9.
 > **r1, 2026-12-27 (Langston 14:44Z, re-read at `6f1957556`): the as-of rebuild is NOT row 107 Step 9 work and needs no new slot. It is `#707` P10, "Make replay and calibration era-aware" (`B_XSTOCK_BAR_AVAILABILITY_PRE_AUDIT.md:247`, Kyle-agreed batch, CC-C's), whose `:249` names B5 provenance replay, the predecessor of `server/scripts/w20c/`, as a migration target. This draft is handed to P10 as input; it is not a row 107 plan. Row 107's pause/resume and the P10 owner call are Kyle's, via PM's slot check; nobody here places either.**
@@ -59,3 +59,10 @@ A new offline module beside the harness (`server/scripts/w20c/`). It reads resto
 - That the decision's bars came from store state (C2 and the owed source read).
 - That `visible_by` is the moment a reader could first have seen a revision, rather than a certificate time set later. If it is set later, C2(a) separates the two, because the fuller version was fed before the thinner.
 - The read cost beyond the estimate in §4.
+
+## 10. Carried for P10 from Langston on the warm-read control (14:59Z, ruled on the 13:58Z control), r2
+1. **Grade at the as-of boundary, not at the endpoints.** On Dec 5, 1,002 bars had differing revisions, but only 930 had first ≠ latest. The other 72 differ only in their interior revisions, so a first-vs-latest predicate passes them vacuously. C2, and any grading of the rebuild, compares the as-of winner itself.
+2. **Do not quote the Dec 27 control figures.** The control's files were deleted at 13:58:49Z, so the numbers 1,621 / 1,002 / 930 and both sha256 values are reported fact and are not reproducible. Whoever writes the P10 pre-registration re-derives the population counts at that time with `b75-rehydrate.ts`, which is read-only and governed-direct.
+3. **The integrity leg is not a self-comparison (his question, answered at the ref).** The manifest checksum is written at ARCHIVE time by `b75-retention-sweep.ts`: it is computed over the exported file (`:815`), the uploaded object is download-verified against it before the hot partition is dropped (`:822-825`), and it is stored in `data_archive_manifest` (`:508-548`). `b75-rehydrate.ts` downloads fresh and compares the new file's checksum with that stored value (`:434`).
+4. **Monotonicity was reported for Dec 5's 1,621 multi-revision bars only, not for Nov 28's 469.** The P10 control reports it per label.
+5. **Cross-day revisions are an UNESTABLISHED part of the read plan, not a stated property.** A bar revised on a later day lives in a later arrival label (§4). This is the plan's assumption, to be measured, not a fact about the table.
