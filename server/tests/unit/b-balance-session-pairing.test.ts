@@ -36,6 +36,12 @@ vi.mock('../../db.js', () => ({
   db: { select: () => ({ from: () => ({ where: (w: unknown) => { h.where = w; return { limit: async (n: number) => (h.retention === undefined ? [] : Array.from({ length: Math.min(n, h.retentionRows) }, () => ({ value: h.retention }))) }; } }) }) },
 }));
 
+// B-BALANCE-CORRECTNESS-PROOF P8: the refusal monitor writes the staging alert queue; this suite tests the figure, so it is
+// stubbed here (its own suite is b-balance-correctness-proof-refusal-alert.test.ts).
+vi.mock('../../services/money-held-refusal-alert.js', () => ({
+  moneyHeldRefusalMonitor: { onRefusal: vi.fn(async () => {}), onSuccess: vi.fn(async () => {}), peek: () => ({}) },
+}));
+
 import { getMoneyHeld, MoneyHeldUnavailable } from '../../services/guardrail-settings';
 
 const DAY = 86_400_000;

@@ -196,6 +196,22 @@ async function readClosedTradesHotRetentionDays(): Promise<number> {
  * drop realized rows out of the figure); a straddler with a non-positive quantity or price; any read that throws.
  */
 export async function getMoneyHeld(mode: 'live' | 'paper'): Promise<number> {
+  // B-BALANCE-CORRECTNESS-PROOF OBJ-6 (P8): every refusal and every success passes the consecutive-refusal monitor, which
+  // pages at the DB-governed streak and clears on the next success. It never changes the value or the refusal (its own
+  // failures are logged and swallowed), and it sits here so all five producers reach it before any carrier exists.
+  const { moneyHeldRefusalMonitor } = await import('./money-held-refusal-alert.js');
+  let moneyHeld: number;
+  try {
+    moneyHeld = await computeMoneyHeld(mode);
+  } catch (error) {
+    await moneyHeldRefusalMonitor.onRefusal(mode, error instanceof MoneyHeldUnavailable ? error.reason : String(error));
+    throw error;
+  }
+  await moneyHeldRefusalMonitor.onSuccess(mode);
+  return moneyHeld;
+}
+
+async function computeMoneyHeld(mode: 'live' | 'paper'): Promise<number> {
   if (mode !== 'paper') {
     throw new MoneyHeldUnavailable(`mode=${mode}: live money held is the exchange balance (Phase 21), not defined from the paper ledger`);
   }
