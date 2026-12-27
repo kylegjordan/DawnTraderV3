@@ -17,6 +17,7 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
 
+- **2026-12-27 01:33Z:** NEW: 3c Step 2 approved in full (1586557308190720106), Step 3 open on every part except P3 and storage choices. ANALYST: 87a scope r0.1 with Langston, 3 step-check gaps posted (1586557321482473553). INFRA: 5b Part 3a round 3 being prepared.
 - **2026-12-27 01:19Z:** usage 26%. NEW: 3c Step 3 open offline in part (P1, P2, P6, P8, P9). ANALYST: 3b Step 5 done, parked; 87a Step 1 scope opened offline. INFRA: 5b Part 3a round 2 with Langston. OLD resting until 08:15Z prep. CI green at eec82332e. Release still set for 09:00Z.
 - **2026-12-27 00:31Z:** usage 25%. NEW: 2a0j parked, 3c Step 1 scope r0.4 with Langston. ANALYST: 3b Step 4 PROCEED at 549d194ee, Step 5 CI next, then parks. INFRA: 5b Part 2 findings with Langston. OLD resting until 08:15Z prep. CI green at 910b53bea. Release still set for 09:00Z.
 - **2026-12-26 23:31Z:** usage 23%. NEW 2a0j Step 5: Test Suite red on 52018212250 and 52020685916 (unregistered test), fixed 9782cfac1, run 52023769562 green 4/4 at 0015b48d6. ANALYST 3b Step 2 cleared, Step 3 offline open. INFRA 5b fold passed both halves, Parts 2 to 4 next. OLD resting until 08:15Z prep. Release still set for 09:00Z.
