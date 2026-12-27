@@ -1,0 +1,583 @@
+{
+ "ref": "e7185b7d6ecd0a9be8ad64b638e5364d3b7f45b3",
+ "since": "2026-01-01",
+ "commitsInRange": 16641,
+ "oldest": "2026-01-01T22:16:59Z",
+ "newest": "2026-12-27T18:26:36+01:00",
+ "aliasRows": 15,
+ "controls": [
+  {
+   "s": "reorg-B2: crafted control subject",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "s": "reorg-B3.3x Step 3: crafted control subject",
+   "n": "reorg-B3.3x",
+   "canon": "P19-REORG-B3.3x"
+  },
+  {
+   "s": "reorg-B4.1 — crafted control subject",
+   "n": "reorg-B4.1",
+   "canon": "P19-REORG-B4.1"
+  }
+ ],
+ "controlsPass": true,
+ "perAliasControlPass": "15 of 15",
+ "perAliasFailures": [],
+ "aliasLeadingCommits": [
+  {
+   "h": "6f8ebb41b",
+   "d": "2026-06-27T10:39:32+02:00",
+   "s": "reorg-B2.3 Step-10/11 governance + completion report (Langston Step-8 PASS): SYSTEM_MANUAL reorg-B2.3 subsection + SIM singletons callout + RUNNING_ISSUES #399 + BATCH_CATALOG + PHASE_HISTORY + PHASE_19_PLAN §1/§5 + (D) decision",
+   "n": "reorg-B2.3",
+   "canon": "P19-REORG-B2.3"
+  },
+  {
+   "h": "4b3387e79",
+   "d": "2026-06-27T10:25:55+02:00",
+   "s": "reorg-B2.3 Step-4 fixes (Langston): CF-1 strategy REQUIRED (no silent permissive branch — empty/falsy fail CLOSED, tsc enforces all callers); CF-2 add rrSumSqEvals paired counter for the restore-seam (#399 homed at 25-20); resolveCanonicalStrategy falsy-guard (no hot-path crash); alert mode:'paper' fires-on-all-modes metadata note. Bench: tsc-baseline GREEN, 19/19 tests PASS",
+   "n": "reorg-B2.3",
+   "canon": "P19-REORG-B2.3"
+  },
+  {
+   "h": "21c387b7c",
+   "d": "2026-06-27T10:14:18+02:00",
+   "s": "reorg-B2.3 Step-4 dispatch doc (embedded snippets + CF-1 22-caller token trace + CF-2 rrSumSq eviction-parity proof + bench results)",
+   "n": "reorg-B2.3",
+   "canon": "P19-REORG-B2.3"
+  },
+  {
+   "h": "7b5512ec4",
+   "d": "2026-06-27T10:12:55+02:00",
+   "s": "reorg-B2.3 [Step-3]: per-(strategy×class) minRR gate — getPerClassTargetGate(assetClass,strategy?) canonicalizes at single chokepoint (reuses normalizeStrategy SSOT + resolveCanonicalStrategy fail-closed wrapper); unknown-token→min_rr_unknown_floor (max-per-class) + loud tripwire counter; rrSumSq instrumentation (OBJ-6); migration seeds 13 per-strategy floors + class *=2.0 + unknown-floors; 21 callers pass token; tests. Bench: tsc-baseline GREEN, 9/9 new + 30/30 affected PASS",
+   "n": "reorg-B2.3",
+   "canon": "P19-REORG-B2.3"
+  },
+  {
+   "h": "9bbf4e3ee",
+   "d": "2026-06-27T08:54:23+02:00",
+   "s": "reorg-B2.3 [1/N WIP]: SSOT canonicalization — add range_trading→range_trade alias to LEGACY_TO_CANONICAL + resolveCanonicalStrategy() fail-closed wrapper (null-on-miss, reuses normalizeStrategy per Langston-approved no-duplicate). Gate wiring + migration + rrSumSq + callers follow.",
+   "n": "reorg-B2.3",
+   "canon": "P19-REORG-B2.3"
+  },
+  {
+   "h": "5fcec36c3",
+   "d": "2026-06-27T08:45:34+02:00",
+   "s": "reorg-B2.3: Kyle DECISION (D) 2026-06-27 = KEEP ACTIVE, judge later on results — 3 low-mean strategies stay active at data-derived floors, trade-vs-shelve deferred to Phase-25 25-20 on win-rate (not reward-size); batch ships formula floors unchanged",
+   "n": "reorg-B2.3",
+   "canon": "P19-REORG-B2.3"
+  },
+  {
+   "h": "3ba6a089b",
+   "d": "2026-06-27T01:34:22+02:00",
+   "s": "reorg-B2.3 pre-audit REV2 (Langston Step-2): crypto morning_star 1.39 not 1.0 (no unsuppress-as-side-effect); strip net-EV claim — RR≠NetExpectancy, (D) is a 25-20 win-rate question; suppression-% not decision-grade (§5r13) + strong_bull_trend anomaly EXPLAINED (rrSuppressionRate denom incl atr/stop short-circuits, floor confirmed 2.5); SIM+SysManual Step-10 homes named",
+   "n": "reorg-B2.3",
+   "canon": "P19-REORG-B2.3"
+  },
+  {
+   "h": "bb324de76",
+   "d": "2026-06-27T01:26:53+02:00",
+   "s": "reorg-B2.3 Step-2 PRE-AUDIT: empirical per-(strategy×class) floor derivation from live 48h tracker (arithmetic shown) + all 10 Langston deliverables; FINDING: (D) governs 3 sub-1.0-mean strategies (morning_star both + volatility_edge-crypto + support_bounce-crypto), not just morning_star",
+   "n": "reorg-B2.3",
+   "canon": "P19-REORG-B2.3"
+  },
+  {
+   "h": "a3a77f152",
+   "d": "2026-06-27T01:02:50+02:00",
+   "s": "reorg-B2.3 OBJ-5: unknown-token FAILS CLOSED (max per-class floor, not permissive *) + counter=tripwire-with-§13-home + trace StrategyType-vs-canonical number (Langston Step-2)",
+   "n": "reorg-B2.3",
+   "canon": "P19-REORG-B2.3"
+  },
+  {
+   "h": "385d03e56",
+   "d": "2026-06-27T01:00:32+02:00",
+   "s": "reorg-B2.3 OBJ-5: unknown-token must go LOUD not identity-return (Langston Step-2); memory captures full pre-audit deliverables",
+   "n": "reorg-B2.3",
+   "canon": "P19-REORG-B2.3"
+  },
+  {
+   "h": "b284a2ab5",
+   "d": "2026-06-27T00:58:32+02:00",
+   "s": "reorg-B2.3 OBJ-1/5: adopt single-chokepoint canonicalization (Langston) — canonicalizeStrategyName INSIDE getPerClassTargetGate; 22 callers pass raw token; literals CI tripwire replaces by-construction; double-gate moot",
+   "n": "reorg-B2.3",
+   "canon": "P19-REORG-B2.3"
+  },
+  {
+   "h": "40057fff4",
+   "d": "2026-06-27T00:52:00+02:00",
+   "s": "reorg-B2.3 Step-1 LANGSTON-CLEARED: §4 locked (mean×0.90/1.0-floor/200+2.0), +OBJ-5 canonicalizeStrategyName SSOT+loud-fallback, +OBJ-6 rrSumSq instrumentation; §4-D morning_star = Kyle's OPEN call (de-attributed CC-A per his correction)",
+   "n": "reorg-B2.3",
+   "canon": "P19-REORG-B2.3"
+  },
+  {
+   "h": "162005e5f",
+   "d": "2026-06-27T00:39:51+02:00",
+   "s": "reorg-B2.3 Step-1 scope: per-(strategy×asset_class) minRR baseline-set from live per-class meanRR; mechanism + data + §4 calibration decisions for Langston",
+   "n": "reorg-B2.3",
+   "canon": "P19-REORG-B2.3"
+  },
+  {
+   "h": "a671b1289",
+   "d": "2026-06-26T00:46:36+02:00",
+   "s": "reorg-B4.1 Step-10/11: governance close (Langston Step-8 + staging-UI-verified) — Shadows tab",
+   "n": "reorg-B4.1",
+   "canon": "P19-REORG-B4.1"
+  },
+  {
+   "h": "153cc4235",
+   "d": "2026-06-26T00:34:37+02:00",
+   "s": "reorg-B4.1: shadow-trading visibility tab + per-cycle pool-membership record",
+   "n": "reorg-B4.1",
+   "canon": "P19-REORG-B4.1"
+  },
+  {
+   "h": "1cd953c71",
+   "d": "2026-06-25T23:44:42+02:00",
+   "s": "reorg-B4 Step-10/11: governance close (Langston Step-8 PASS) — shadow-trade telemetry layer",
+   "n": "reorg-B4",
+   "canon": "P19-REORG-B4"
+  },
+  {
+   "h": "f3cbe2d14",
+   "d": "2026-06-25T23:30:50+02:00",
+   "s": "reorg-B4: shadow-trade telemetry layer (selection-quality data engine)",
+   "n": "reorg-B4",
+   "canon": "P19-REORG-B4"
+  },
+  {
+   "h": "cf0461c50",
+   "d": "2026-06-25T16:42:06+02:00",
+   "s": "reorg-B4 Step-2 pre-audit — verified blast-radius + closed-side correction (outcomeFeedbackStore/telemetry, NOT paper_sim_trades)",
+   "n": "reorg-B4",
+   "canon": "P19-REORG-B4"
+  },
+  {
+   "h": "bffe83e89",
+   "d": "2026-06-25T12:17:30+02:00",
+   "s": "reorg-B4 Step-1 CONSENSUS — firmed objectives (separate openShadowTrades Map, decision-time scored-pool snapshot, 2 hard gates)",
+   "n": "reorg-B4",
+   "canon": "P19-REORG-B4"
+  },
+  {
+   "h": "e13012b14",
+   "d": "2026-06-25T12:10:02+02:00",
+   "s": "reorg-B4 Step-1 scope (DRAFT for Langston design consensus) + #349 PHASE_19_PLAN named home",
+   "n": "reorg-B4",
+   "canon": "P19-REORG-B4"
+  },
+  {
+   "h": "019c76db3",
+   "d": "2026-06-24T23:57:56+02:00",
+   "s": "reorg-B3.3x governance + Step-7 verified: xStock un-strangle live (the reorg-B3.3 family complete)",
+   "n": "reorg-B3.3x",
+   "canon": "P19-REORG-B3.3x"
+  },
+  {
+   "h": "53f601b93",
+   "d": "2026-06-24T23:50:31+02:00",
+   "s": "reorg-B3.3x: xStock VTS un-strangle — unify onto the shared normalizer (Langston Option B)",
+   "n": "reorg-B3.3x",
+   "canon": "P19-REORG-B3.3x"
+  },
+  {
+   "h": "2112b3a62",
+   "d": "2026-06-24T23:32:00+02:00",
+   "s": "reorg-B3.3y governance + Step-7 verified: reward<=0 tags STOPPED, valid low-RR tags continue",
+   "n": "reorg-B3.3y",
+   "canon": "P19-REORG-B3.3y"
+  },
+  {
+   "h": "2136c74fe",
+   "d": "2026-06-24T23:22:57+02:00",
+   "s": "reorg-B3.3y: symmetric invalid_geometry — drop target<=entry/reward<=0 longs (validity, not quality)",
+   "n": "reorg-B3.3y",
+   "canon": "P19-REORG-B3.3y"
+  },
+  {
+   "h": "6d2384382",
+   "d": "2026-06-24T20:07:04+02:00",
+   "s": "reorg-B3.3 Step-8 close: Langston PASS + reorg-B3.3y (#383) named home for the target<=entry validity-symmetry follow-up",
+   "n": "reorg-B3.3",
+   "canon": "P19-REORG-B3.3"
+  },
+  {
+   "h": "6fc8d9d03",
+   "d": "2026-06-24T20:00:56+02:00",
+   "s": "reorg-B3.3 governance: SYSTEM_MANUAL §11 per-path disposition + SIM §1.2a-2 + BATCH_CATALOG + PHASE_HISTORY + completion report; Step-7 TAG_NO_DROP confirmed live",
+   "n": "reorg-B3.3",
+   "canon": "P19-REORG-B3.3"
+  },
+  {
+   "h": "ed9b8b626",
+   "d": "2026-06-24T19:48:40+02:00",
+   "s": "reorg-B3.3: strategy-level VTS tag-don't-drop (CORRECTED un-strangle) — SSOT guardForcesDrop + gateDisposition threaded through 18 strategies; crypto VTS opts 'tag'",
+   "n": "reorg-B3.3",
+   "canon": "P19-REORG-B3.3"
+  },
+  {
+   "h": "d8e51f237",
+   "d": "2026-06-24T14:49:56+02:00",
+   "s": "reorg-B3.1+B3.2 governance (part 1): PHASE_HISTORY plain-lang + PHASE_19_PLAN §1 board + §5 log + MEMORY_CC_B",
+   "n": "reorg-B3.1",
+   "canon": "P19-REORG-B3.1"
+  },
+  {
+   "h": "c077faa7f",
+   "d": "2026-06-24T14:40:03+02:00",
+   "s": "reorg-B3.2: VTS gate = tag-don't-drop for quality gates (un-strangle the VTS learning engine)",
+   "n": "reorg-B3.2",
+   "canon": "P19-REORG-B3.2"
+  },
+  {
+   "h": "6715a53a3",
+   "d": "2026-06-24T11:50:58+02:00",
+   "s": "reorg-B3.1 (#378 + #379): di_at_open reads carried at-queue DI + rtb-metrics verbatim-minus-redaction",
+   "n": "reorg-B3.1",
+   "canon": "P19-REORG-B3.1"
+  },
+  {
+   "h": "66074497d",
+   "d": "2026-06-23T22:26:58+02:00",
+   "s": "reorg-B3 Step-2 pre-audit: code-verified EV-input data-flow trace + carrier design",
+   "n": "reorg-B3",
+   "canon": "P19-REORG-B3"
+  },
+  {
+   "h": "065a7a722",
+   "d": "2026-06-23T22:02:25+02:00",
+   "s": "reorg-B2.2 governance: close OBJ-A+B (per-class re-key + durable tracker + VTS-tab visibility)",
+   "n": "reorg-B2.2",
+   "canon": "P19-REORG-B2.2"
+  },
+  {
+   "h": "283bf4d6a",
+   "d": "2026-06-23T21:48:34+02:00",
+   "s": "reorg-B2.2 OBJ-B: per-(strategy,assetClass) guard-eval re-key + per-class Filter-Diagnostics surfacing",
+   "n": "reorg-B2.2",
+   "canon": "P19-REORG-B2.2"
+  },
+  {
+   "h": "5c98d7ba0",
+   "d": "2026-06-22T12:59:36+02:00",
+   "s": "reorg-B3 Step-1 CLOSED state -> MEMORY_CC_B (Langston APPROVE; Step-2 next, post-window)",
+   "n": "reorg-B3",
+   "canon": "P19-REORG-B3"
+  },
+  {
+   "h": "6b31a5b22",
+   "d": "2026-06-22T12:58:54+02:00",
+   "s": "reorg-B3 Step-1 CLOSED (Langston APPROVE) — resolutions folded",
+   "n": "reorg-B3",
+   "canon": "P19-REORG-B3"
+  },
+  {
+   "h": "29968d716",
+   "d": "2026-06-22T12:55:19+02:00",
+   "s": "reorg-B3 Step-1: scope (EV-input accuracy #233 — audit-reshaped: accuracy+strong-trend-parity, NOT the crypto opener; gate-10 re-homed)",
+   "n": "reorg-B3",
+   "canon": "P19-REORG-B3"
+  },
+  {
+   "h": "9ae60dd84",
+   "d": "2026-06-22T11:54:51+02:00",
+   "s": "reorg-B2.2 pre-audit: Langston Step-4 confirm — unversioned legacy checkpoint = mismatch (discard+log), explicit",
+   "n": "reorg-B2.2",
+   "canon": "P19-REORG-B2.2"
+  },
+  {
+   "h": "0271c1d84",
+   "d": "2026-06-22T11:41:49+02:00",
+   "s": "reorg-B2.2 state: OBJ-A approved+fixed (cf9e26d07); scope/pre-audit Langston-consensus (a1006a1b2); OBJ-B impl next/post-window",
+   "n": "reorg-B2.2",
+   "canon": "P19-REORG-B2.2"
+  },
+  {
+   "h": "a1006a1b2",
+   "d": "2026-06-22T11:39:42+02:00",
+   "s": "reorg-B2.2: fold Langston Step-1/2 flags (FLAG-1 sequencing contradiction RESOLVED -> path (a) bundle + checkpoint keySchema guard)",
+   "n": "reorg-B2.2",
+   "canon": "P19-REORG-B2.2"
+  },
+  {
+   "h": "12dddb53a",
+   "d": "2026-06-22T11:33:10+02:00",
+   "s": "reorg-B2.2 Step-2: OBJ-B pre-audit (per-class guard-drop visibility surface; VERIFIED 18 recordGuardEval sites, corrected Explore undercount of 13)",
+   "n": "reorg-B2.2",
+   "canon": "P19-REORG-B2.2"
+  },
+  {
+   "h": "cf9e26d07",
+   "d": "2026-06-22T09:18:41+02:00",
+   "s": "reorg-B2.2 OBJ-A: address Langston Step-4 (atomic checkpoint write + non-silent corrupt-reload)",
+   "n": "reorg-B2.2",
+   "canon": "P19-REORG-B2.2"
+  },
+  {
+   "h": "9fc37041f",
+   "d": "2026-06-21T12:47:34+02:00",
+   "s": "reorg-B2.1 CLOSE: MEMORY_CC_B state (B2.1 closed, B2.2 building, 48h freeze, check-CI-before-green lesson)",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "5b515b599",
+   "d": "2026-06-21T12:43:52+02:00",
+   "s": "reorg-B2.1 governance + CLOSE: completion report + Tier-1/2 docs (gates->shared guard; honest CI red->fix; OBJ-5/6 split to reorg-B2.2)",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "7bef81fd7",
+   "d": "2026-06-21T12:35:26+02:00",
+   "s": "reorg-B2.1 OBJ-4b FIX: neutralize the shared guard in 2 strategy unit tests (greens CI red since 8beb34181)",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "a2a870da9",
+   "d": "2026-06-21T12:20:43+02:00",
+   "s": "reorg-B2.2 OBJ-A: guard-eval-tracker PERSISTENCE (checkpoint+reload) — survives restarts",
+   "n": "reorg-B2.2",
+   "canon": "P19-REORG-B2.2"
+  },
+  {
+   "h": "01faa7525",
+   "d": "2026-06-21T12:15:02+02:00",
+   "s": "reorg-B2.2 Step-1: scope (tracker persistence/unfreeze + VTS-tab RR-gate visibility + normalizer retire)",
+   "n": "reorg-B2.2",
+   "canon": "P19-REORG-B2.2"
+  },
+  {
+   "h": "098b8f8be",
+   "d": "2026-06-21T03:24:47+02:00",
+   "s": "reorg-B2.1 #373: zero-code restart-detection verified AIRTIGHT (single boot-coupled zeroing; resetGuardEvalStats has zero callers) + the wire-a-reset guard condition",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "0d1f94fb2",
+   "d": "2026-06-21T03:22:55+02:00",
+   "s": "reorg-B2.1 #373: unplanned-restart detection — zero-code uptime check at read-time this window; persist/stamp hardening bundled with OBJ-5/6 (Langston)",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "83c9270de",
+   "d": "2026-06-21T03:20:28+02:00",
+   "s": "reorg-B2.1 #373: OBJ-6 re-key sequenced AFTER window (Langston); in-memory tracker = no staging restart/deploy during the >=48h window (resets it)",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "629edf837",
+   "d": "2026-06-21T03:16:48+02:00",
+   "s": "reorg-B2.1 #373: tracker non-zero SANITY MET (3 strategies/23 evals @90s) — measurement real, 48h window accumulating",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "027447a82",
+   "d": "2026-06-21T03:13:21+02:00",
+   "s": "reorg-B2.1: OBJ-4 deployed state to MEMORY + home #373 (OBJ-5 normalizer-retirement gate, concrete 3-condition window; Langston §13)",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "8beb34181",
+   "d": "2026-06-21T03:06:12+02:00",
+   "s": "reorg-B2.1 OBJ-4b: wire 10 strategies into the shared guard + suppression diagnostics endpoint",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "7fef8519d",
+   "d": "2026-06-21T02:17:24+02:00",
+   "s": "reorg-B2.1 OBJ-4a: guard-eval suppression tracker + applyGlobalGuards->GuardResult + 8 callers record",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "dee227989",
+   "d": "2026-06-21T01:58:34+02:00",
+   "s": "reorg-B2.1: home #372 (per-strategy minRR calibration; 2.5 suppresses the suite; instrumentation precursor in OBJ-4)",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "62def2a44",
+   "d": "2026-06-21T01:56:14+02:00",
+   "s": "reorg-B2.1 OBJ-4: per-strategy analysis + the minRR=2.5-suppresses-most-strategies finding",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "7f4969720",
+   "d": "2026-06-21T01:49:04+02:00",
+   "s": "reorg-B2.1: home #371 (OBJ-5 guard-equivalence reachability-delta measurement; Langston Step-4 note-2)",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "df0615727",
+   "d": "2026-06-21T01:46:12+02:00",
+   "s": "reorg-B2.1 OBJ-2/3: consolidate per-class RR + reachability into applyGlobalGuards (pure, typed gate)",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "113e658c6",
+   "d": "2026-06-21T01:27:53+02:00",
+   "s": "reorg-B2.1 OBJ-1: drop the floor-LIFT (never mutate a strategy's target) + OBJ-7 21->19 comment",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "773316dae",
+   "d": "2026-06-21T01:19:32+02:00",
+   "s": "reorg-B2.1: home #370 NetEV-judgment-validation -> Phase-25 25-19 (Kyle 2026-06-21); #338 status -> greenlit/Step-2-in-review",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "e929fe8d6",
+   "d": "2026-06-21T01:18:03+02:00",
+   "s": "reorg-B2.1 Step-2: pre-audit (2 pre-pull gates clear; RR consolidation net-neutral; xStock lift-removal firing change; no carve-outs; legacy disposition)",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "e97368264",
+   "d": "2026-06-21T01:08:33+02:00",
+   "s": "reorg-B2.1: VTS 4pct-target data study (Kyle-requested; feeds Step-2 pre-audit + Phase-25 NetEV-validation)",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "b945c2da9",
+   "d": "2026-06-21T01:04:34+02:00",
+   "s": "reorg-B2.1 Step-1: scope (move target gates into shared strategy-guard + drop floor-lift + VTS Filter-Diagnostics visibility)",
+   "n": "reorg-B2.1",
+   "canon": "P19-REORG-B2.1"
+  },
+  {
+   "h": "e069bd9e5",
+   "d": "2026-06-21T00:25:13+02:00",
+   "s": "reorg-B2 follow-up: normalizer PLACEMENT review design-ask (Kyle-requested CC<->Langston iteration)",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "cf545a84a",
+   "d": "2026-06-20T22:55:33+02:00",
+   "s": "reorg-B2 (Step-10 governance): SIM + System Manual + state docs + Phase-25 homes + issue deconfliction",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "250761929",
+   "d": "2026-06-20T22:37:36+02:00",
+   "s": "reorg-B2 Step-4 note-1 (Langston, pre-approved fold-in): boot assertion iterates CANONICAL_REGIMES",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "74681cf7e",
+   "d": "2026-06-20T22:32:40+02:00",
+   "s": "reorg-B2 Step-4 fix #2 (Langston blocker): VTS invalid_atr gets distinct LOUD treatment",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "7cbd40440",
+   "d": "2026-06-20T12:57:09+02:00",
+   "s": "reorg-B2 Step-4 fix (Langston blocker): feed real ATR to the active reachability gate",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "df69789af",
+   "d": "2026-06-20T12:49:53+02:00",
+   "s": "reorg-B2 Step-11: completion report (deploy/verify pending Langston sign-off)",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "1090d83d9",
+   "d": "2026-06-20T12:44:46+02:00",
+   "s": "reorg-B2 CI fix: use REGIMES constant in the boot assertion (regime_mapping_integrity)",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "3c7a28f12",
+   "d": "2026-06-20T12:41:15+02:00",
+   "s": "reorg-B2: home §13 follow-ups (#332 win-rate validation->B9, #333 xStock floor->Phase-25, #334 V4#2->pre-go-live cleanup)",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "4b55d9794",
+   "d": "2026-06-20T12:39:03+02:00",
+   "s": "reorg-B2 Step-3 (chunk 6): Piece C FOLDED into the normalizer (Langston consensus) + drop column",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "aaa0d8a9f",
+   "d": "2026-06-20T10:17:15+02:00",
+   "s": "reorg-B2 Step-3 (chunk 5): Piece C foundation — reachability filter helper + screener_filters column",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "d592c8e29",
+   "d": "2026-06-20T10:12:23+02:00",
+   "s": "reorg-B2 Step-3 (chunk 4): Piece A wiring — normalizer at both convergence points + V4 literal #1",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "4880d2ea2",
+   "d": "2026-06-20T09:57:08+02:00",
+   "s": "reorg-B2 Step-3 (chunk 3): Piece B DB — per-class ROI seed migration + boot assertion + Piece A resolver",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "dc5ee32a3",
+   "d": "2026-06-20T09:50:16+02:00",
+   "s": "reorg-B2 Step-3 (chunk 2): Piece B — thread assetClass through the ROI gate (per-class)",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "b41fb3e64",
+   "d": "2026-06-20T09:30:54+02:00",
+   "s": "reorg-B2 Step-3 (chunk 1): central target-normalizer (Piece A core) + OBJ-7 deletion",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "1134fdf21",
+   "d": "2026-06-20T09:19:05+02:00",
+   "s": "reorg-B2 Step-2: pre-audit (per-path map + normalizer point + sqrt-H + RR proof + seed-order)",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "a1b3a46d0",
+   "d": "2026-06-20T02:30:32+02:00",
+   "s": "reorg-B2 Step-1 RESOLVED: Langston PROCEED (Discord) + resolutions + OBJ-7 deletion + pre-audit mandate",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "h": "d6e290862",
+   "d": "2026-06-20T02:08:45+02:00",
+   "s": "reorg-B2 Step-1: target-floor + movement/reachability filter scope (both classes)",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  }
+ ]
+}
