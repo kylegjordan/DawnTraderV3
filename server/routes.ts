@@ -4757,7 +4757,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         const _ind = (_cls && _indicatorsByClass[_cls]) || { marketRegime: null, globalFrictionScore: null };
 
         // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P7 / OBJ-4: the "Ask · age" cell — the ask the paper entry decision
-        // compares, as the refresh last stored it, aged from when the venue observed it, in one of three stated states.
+        // compares, as the refresh last stored it, aged on the clock stored with it (venue stamp or our receipt), in one of three stated states.
         // Replaces the P19-B8.9 cache peek, which badged the row's stored `currentPrice` — the queue-time PLAN level, not a
         // market price (F-7) — so a row could read "fresh" beside an hours-old entry. Quiet is now the shown ask's own age.
         const askDisplay = rtbAskDisplay(signal as any, _askNowMs, VENUE_QUIET_MS);

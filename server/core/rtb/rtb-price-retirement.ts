@@ -14,6 +14,7 @@
  * Never moves a stop or a target; never re-derives levels.
  */
 import { refuseTakerBooking, type TakerBookingRefusal } from '../trading/entry-booking.js';
+import type { ClockBasis } from '../calculations/touch-price.js';
 
 /**
  * `readAtMs` + `ceilingMs` (Langston Step-4 CONDITION 1): the ask is judged fresh at READ time but acted on later — the refresh
@@ -22,7 +23,10 @@ import { refuseTakerBooking, type TakerBookingRefusal } from '../trading/entry-b
  * but stale when acted on is `unpriced` (`ask_expired`), never a retirement.
  */
 export type RetirementAsk =
-  | { ok: true; ask: number; bid: number; ageMs: number; basis: string; readAtMs: number; ceilingMs: number }
+  // `clock` (B-DISPLAY-TRIGGER-PRICE row 3c, Langston F-2): which clock `ageMs` is measured on. `'venue'` only where the
+  // source carried the venue's own stamp (crypto ticker leg with `venueObservedAtMs`, `touch-price.ts`), else `'receipt'`
+  // (crypto book leg, declared in `crypto-touch.ts`; xStock, `nowMs − tick.tsMs`). Carried so the stored ask keeps it.
+  | { ok: true; ask: number; bid: number; ageMs: number; basis: string; readAtMs: number; ceilingMs: number; clock: ClockBasis }
   | { ok: false; reason: string };
 
 /** A refusal carried from the previous pass of the same signal (xStock needs two in a row on the same level). */

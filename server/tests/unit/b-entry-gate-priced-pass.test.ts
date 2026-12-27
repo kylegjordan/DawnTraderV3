@@ -19,8 +19,9 @@ describe('P7 — the record', () => {
     expect(body).not.toMatch(/lastPricedAt|consecutiveUnpricedPasses/);
   });
   it('the refresh writes it on every reconfirm: priced => stamp + reset, unpriced => +1', () => {
-    // B-DISPLAY-TRIGGER-PRICE (row 3c) P7 added the stored ask + its observation instant to the PRICED arm; the reset is unchanged.
-    expect(rtb).toMatch(/_rpPriced\?\.ok && _rpObservedAtMs !== null\s*\?\s*\{ lastPricedAt: now, consecutiveUnpricedPasses: 0, lastPricedAsk: _rpPriced\.price\.toString\(\), lastPricedAskObservedAt: new Date\(_rpObservedAtMs\) \}\s*:\s*\{ consecutiveUnpricedPasses: \(Number\(\(signal as any\)\.consecutiveUnpricedPasses\) \|\| 0\) \+ 1 \}/);
+    // B-DISPLAY-TRIGGER-PRICE (row 3c) P7 nests the stored ask, its instant and its clock INSIDE the priced arm; the arm is
+    // still chosen by `_rpPriced?.ok` alone (Langston F-1), so the stamp + reset are unchanged.
+    expect(rtb).toMatch(/\.\.\.\(_rpPriced\?\.ok\s*\?\s*\{ lastPricedAt: now, consecutiveUnpricedPasses: 0,\s*\.\.\.\(_rpObserved !== null[\s\S]*?: \{\}\) \}\s*:\s*\{ consecutiveUnpricedPasses: \(Number\(\(signal as any\)\.consecutiveUnpricedPasses\) \|\| 0\) \+ 1 \}/);
   });
 });
 

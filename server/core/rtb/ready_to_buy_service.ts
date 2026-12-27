@@ -1246,9 +1246,10 @@ class ReadyToBuyService {
               // hygiene; the open still refuses a bad fill on its own (row 59 increment 1).
               let _rpx: RepriceAtAsk | null = null; // B-ENTRY-GATE (#1224) P6 — set inside the price block below
               let _rpPriced: SQEInput['priced']; // B-ENTRY-GATE (#1224) P2 — the same ask, handed to the SQE's EntryWindow
-              // B-DISPLAY-TRIGGER-PRICE (row 3c) P7: when the venue observed that ask — the read instant minus its age, set
-              // beside `_rpPriced` from the same usable ask and from nothing else (`now` is the pass clock, later than the read).
-              let _rpObservedAtMs: number | null = null;
+              // B-DISPLAY-TRIGGER-PRICE (row 3c) P7: the instant that ask is aged from — the read instant minus its age — and
+              // the clock that age is on ('venue' or 'receipt', carried from the source, Langston F-2). Set beside `_rpPriced`
+              // from the same usable ask and from nothing else (`now` is the pass clock, later than the read).
+              let _rpObserved: { atMs: number; clock: 'venue' | 'receipt' } | null = null;
               {
                 const _rpAsk: RetirementAsk = asks?.get(`${mode}:${signal.symbol}:${signal.strategy}`) ?? { ok: false, reason: 'ask_not_supplied' };
                 const _rpStop = parseFloat(String(signal.stopPrice));
@@ -1279,7 +1280,7 @@ class ReadyToBuyService {
                 if (_rpAsk.ok) this._maybeArchivePriceShadow(mode, signal, sqeAssetClass, _rpAsk, _rpStop, _rpTarget, _refreshState, _rp.decision);
                 const _rpUse = usableAsk(_rpAsk, _rp.decision);
                 _rpPriced = _rpUse ? { ok: true, price: _rpUse.ask, ageMs: _rpUse.ageMs, source: _rpUse.basis } : { ok: false, reason: unusableReason(_rpAsk, _rp.decision) };
-                _rpObservedAtMs = _rpUse ? _rpUse.readAtMs - _rpUse.ageMs : null;
+                _rpObserved = _rpUse ? { atMs: _rpUse.readAtMs - _rpUse.ageMs, clock: _rpUse.clock } : null;
                 this._tallyPricedHour(sqeAssetClass, normalizedSymbol, _rpUse !== null); // P7: the per-symbol record the xStock seed is read from
 
                 // ⭐ B-ENTRY-GATE (#1224) increment B, P6 (pre-audit A-4): RE-PRICE THE PLAN AT THE LIVE ASK, every priced pass.
@@ -1427,10 +1428,16 @@ class ReadyToBuyService {
                   status: 'reconfirmed',
                   confidence: confidence.toString(),
                   // B-ENTRY-GATE (#1224) P7: the priced-pass record — the refresh is its ONLY writer (the upsert never sets it).
-                  // B-DISPLAY-TRIGGER-PRICE (row 3c) P7: the ask and its observation instant ride the PRICED arm only, so an
+                  // B-DISPLAY-TRIGGER-PRICE (row 3c) P7: the ask, its instant and its clock ride the PRICED arm only, so an
                   // unpriced pass never writes over them; `passes > 0` already says the stored ask is not from this pass.
-                  ...(_rpPriced?.ok && _rpObservedAtMs !== null
-                    ? { lastPricedAt: now, consecutiveUnpricedPasses: 0, lastPricedAsk: _rpPriced.price.toString(), lastPricedAskObservedAt: new Date(_rpObservedAtMs) }
+                  // The arm is chosen by `_rpPriced?.ok` ALONE (Langston F-1): `last_priced_at` is read by promotion, so a
+                  // display-side gap must never send a priced pass down the unpriced arm. The three display columns are
+                  // nested on `_rpObserved` — set all three or none; a gap would leave the earlier stored ask, aged honestly.
+                  ...(_rpPriced?.ok
+                    ? { lastPricedAt: now, consecutiveUnpricedPasses: 0,
+                        ...(_rpObserved !== null
+                          ? { lastPricedAsk: _rpPriced.price.toString(), lastPricedAskObservedAt: new Date(_rpObserved.atMs), lastPricedAskClock: _rpObserved.clock }
+                          : {}) }
                     : { consecutiveUnpricedPasses: (Number((signal as any).consecutiveUnpricedPasses) || 0) + 1 }),
                   // ★ B-RETIRED-SCORE-REMOVAL (#558, A1): finalScore column write REMOVED (column
                   // is now nullable; dropped in Phase B). `refreshedFinalScore` still flows to the

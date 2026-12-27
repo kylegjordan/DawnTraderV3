@@ -120,7 +120,7 @@ No Kyle slot needed (inside this batch), not on an off-limits page.
 
 ## 10. Owed reads (after PM's release-done post)
 
-R-1..R-6 as registered in the pre-audit `:213` (R-4/R-5 settle OBJ-1's storage choice, then P3). New: **R-7** — `side` distribution in `active_open_positions` (§3), read-only `dt-sql` under PM's pool rule. Step 7 adds: the share of priced RTB rows showing venue-quiet, per class (§7).
+R-1..R-6 as registered in the pre-audit `:213` (R-4/R-5 settle OBJ-1's storage choice, then P3). New: **R-7** — count of `active_open_positions` by `(mode, side, state)` (§3; `state` added at Step 4, a pre-existing sell is most plausibly a pending row), read-only `dt-sql` under PM's pool rule. Step 7 adds: the share of priced RTB rows showing venue-quiet, per class (§7).
 
 ## 11. Residuals, stated
 
@@ -129,3 +129,16 @@ R-1..R-6 as registered in the pre-audit `:213` (R-4/R-5 settle OBJ-1's storage c
 - The stored position mark (`current_price` on `active_open_positions`) stays the midpoint: named beside matrix row 5, not closed (`#1152`).
 
 REVIEWER: claim-only · shorts unreachable at both mounts; `modeRegistry` never exported · both consistent with the objects; VTS writer has no side column (corrected §3); no DB CHECK on side (added) · re-derived y
+
+## 12. Step 4 round 1 — Langston `1586591433316630539` at `a0d869e80`: CHANGES-NEEDED on F-1, F-2; folded
+
+| # | Langston | fold |
+|---|---|---|
+| F-1 | the `&& _rpObservedAtMs !== null` conjunct sent a display-side gap down the UNPRICED arm, which skips `lastPricedAt` (read by B-ENTRY-GATE P7 promotion) | the arm is chosen by `_rpPriced?.ok` ALONE; the three display columns nest inside it on `_rpObserved !== null` (`ready_to_buy_service.ts`, the reconfirm UPDATE). A gap now leaves the earlier stored ask in place, aged honestly from its own instant, so it reads stale/venue-quiet — the failure lands in the cell, not the entry path. Both fences move: `b-entry-gate-priced-pass.test.ts` (P7 record) and `b-display-trigger-price-rtb-ask.test.ts` (arm shape + a mutation control that re-inserts the conjunct and is caught). |
+| F-2 | `readAtMs − ageMs` is a RECEIPT instant on the crypto book leg and on xStock; three texts said "when the venue observed" | **persisted the clock** (the "better" option): `RetirementAsk` ok-arm gains `clock: ClockBasis` (`rtb-price-retirement.ts`); the producer carries it — crypto `selection.quote.clockBasis`, xStock `'receipt'` (`rtb-retirement-ask.ts`); new column `rtb_signals.last_priced_ask_clock TEXT` with `CHECK (… IN ('venue','receipt'))`, same migration (not yet run anywhere), rollback drops it first; written in the same nested arm, all three or none; `rtbAskDisplay` returns `ageClock` and treats a row missing any of the three as `not_yet_priced`; the age line's hover says which clock. Texts corrected: migration comments, `rtb-ask-display.ts` doc + field, `schema.ts`, `routes.ts`, the client header title, System Impact Map §4.3 bullet, System Manual §18.0.1 display row + §18.0.2 age line. |
+| F-3 | `ad.ask === null \|\| ad.ageMs === null` printed "unpriced 0 passes" | `unpriced` only on `state === 'unpriced'`; anything that is not a complete priced answer falls through to `not yet priced` (`ready-to-buy-table.tsx`). |
+| F-4 | the strip's entry fallback needs an id | **`#1280`** filed (`RUNNING_ISSUES.md`), outcome (2), decision required, proposed to PM for Kyle's list; the Step-11 record carries it. |
+| R-7 | add `state` to the group-by | R-7 is now: count of `active_open_positions` by `(mode, side, state)`. |
+| CI | the 4/4 cited (52047875005 at `ed7d7959b`) did not contain P7 or P10 | agreed — that run proves only the anchor fix. Step 5 is graded on the first run whose head contains the round-1 fold. |
+
+Tests: 45 files / 621 tests across every RTB, entry-gate, retirement and batch suite pass locally; tsc 301 = 301; mutation-anchor check 0 findings on this batch's harnesses (the one finding it prints is `b-balance-correctness-proof-roundtrip.test.ts`, another batch's unlisted file).

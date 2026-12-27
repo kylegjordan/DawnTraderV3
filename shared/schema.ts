@@ -2322,12 +2322,13 @@ export const rtbSignals = pgTable("rtb_signals", {
   // B-ENTRY-GATE (#1224) P7: written ONLY by the refresh, never by the queue upsert (a re-issue keeps the priced history).
   lastPricedAt: timestamp("last_priced_at", { withTimezone: true }), // the last pass with an admissible live ask
   consecutiveUnpricedPasses: integer("consecutive_unpriced_passes").notNull().default(0), // passes since, with none
-  // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P7: the ask the last PRICED pass read, and when the venue observed it
+  // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P7: the ask the last PRICED pass read, the instant its age runs from, and its clock
   // (read instant minus its age, never the pass clock). Same contract as the two above: written ONLY by the refresh, in
   // the priced arm of the same UPDATE, never by the queue upsert, and never cleared. NULL until a row's first priced pass.
   // Display only: nothing in admission, ranking or promotion reads them.
   lastPricedAsk: decimal("last_priced_ask", { precision: 20, scale: 8 }),
   lastPricedAskObservedAt: timestamp("last_priced_ask_observed_at", { withTimezone: true }),
+  lastPricedAskClock: text("last_priced_ask_clock"), // 'venue' | 'receipt': the clock the age is on (Langston F-2; CHECK in the migration)
   // B-RTB-PROMOTION-RETRY-STORM (#1136) P4: `missed_refreshes` DROPPED - no writer since the per-signal refresh retired
   // (DELETED_COMPONENTS_LOG). The two promotion columns below are written ONLY by the promotion path (claim/finalize),
   // NEVER by the queue upsert - a re-issue keeps its park and its attempt count (C-4; fenced in

@@ -52,12 +52,13 @@ interface TradingSignal {
   entryFeeRate?: number | string | null;
   // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P7: the "Ask · age" cell, decided server-side by `rtbAskDisplay`
   // (server/core/rtb/rtb-ask-display.ts) — the ask the paper entry decision compares, as the RTB refresh last stored
-  // it, aged from when the venue observed it. Rendered as given; the client re-decides nothing. Replaces the
+  // it, aged on the clock stored with it (`ageClock`). Rendered as given; the client re-decides nothing. Replaces the
   // P19-B8.9 `priceVenueQuiet`/`priceAgeMs` cache peek, which badged the queue-time plan level (`currentPrice`).
   askDisplay?: {
     state: 'priced' | 'not_yet_priced' | 'unpriced';
     ask: number | null;
     ageMs: number | null;
+    ageClock: 'venue' | 'receipt' | null;
     unpricedPasses: number;
     venueQuiet: boolean;
     source: string | null;
@@ -365,7 +366,7 @@ export default function ReadyToBuyTable() {
                   {/* B-DISPLAY-TRIGGER-PRICE (row 3c) P7: the old "Price" cell showed `current_price`, which the queue write
                       sets from the same entry level as "Entry" — the same number twice, read as a market price. It now
                       shows the ask the entry decision compares, and "Entry" is labelled as the plan level it is. */}
-                  <SortHeader field="price" label="Ask · age" title="The ask the paper entry decision compares (a buy fills against the ask), as the Ready to Buy refresh last read it. The age is from when the venue observed that ask. 'not yet priced' = no refresh pass has priced this row yet; 'unpriced N passes' = the latest N passes held no usable ask, so no number is shown." />
+                  <SortHeader field="price" label="Ask · age" title="The ask the paper entry decision compares (a buy fills against the ask), as the Ready to Buy refresh last read it. The age runs from the venue's own stamp on the quote where it carried one, otherwise from when DawnTrader received it. 'not yet priced' = no refresh pass has priced this row yet; 'unpriced N passes' = the latest N passes held no usable ask, so no number is shown." />
                   <SortHeader field="entry" label="Plan entry" title="The entry level the signal was queued with (the plan), not a live price. It changes only when the signal is re-issued." />
                   <SortHeader field="target" label="Target" />
                   <SortHeader field="stop" label="Stop" />
@@ -452,11 +453,13 @@ export default function ReadyToBuyTable() {
                       <td className="text-right py-3 px-3 font-mono" data-testid={`text-price-${index}`}>
                         {(() => {
                           const ad = signal.askDisplay;
-                          if (!ad || ad.state === 'not_yet_priced') {
-                            return <span className="text-xs font-sans text-muted-foreground" data-testid={`text-ask-state-${index}`} title="No Ready to Buy refresh pass has priced this row since it was queued, so there is no ask to show yet.">not yet priced</span>;
-                          }
-                          if (ad.state === 'unpriced' || ad.ask === null || ad.ageMs === null) {
+                          if (ad?.state === 'unpriced') {
                             return <span className="text-xs font-sans text-muted-foreground" data-testid={`text-ask-state-${index}`} title="The latest refresh passes held no usable ask for this row (none, or too old for the venue), so no number is shown.">unpriced {ad.unpricedPasses} {ad.unpricedPasses === 1 ? 'pass' : 'passes'}</span>;
+                          }
+                          // Langston F-3: anything that is not a complete priced answer falls through to 'not yet priced', never
+                          // to 'unpriced 0 passes' (false in both halves).
+                          if (!ad || ad.state !== 'priced' || ad.ask === null || ad.ageMs === null) {
+                            return <span className="text-xs font-sans text-muted-foreground" data-testid={`text-ask-state-${index}`} title="No Ready to Buy refresh pass has priced this row since it was queued, so there is no ask to show yet.">not yet priced</span>;
                           }
                           const dec = ad.ask < 1 ? 4 : 2;
                           if (ad.venueQuiet) {
@@ -473,7 +476,7 @@ export default function ReadyToBuyTable() {
                           return (
                             <div className="flex flex-col items-end">
                               <span>${ad.ask.toFixed(dec)}</span>
-                              <span className="text-[10px] font-sans text-muted-foreground" data-testid={`text-ask-age-${index}`}>{formatAskAge(ad.ageMs)} old</span>
+                              <span className="text-[10px] font-sans text-muted-foreground" data-testid={`text-ask-age-${index}`} title={ad.ageClock === 'venue' ? "Age from the venue's own timestamp on the quote." : 'Age from when DawnTrader received the quote; this source carries no venue timestamp we use.'}>{formatAskAge(ad.ageMs)} old</span>
                             </div>
                           );
                         })()}

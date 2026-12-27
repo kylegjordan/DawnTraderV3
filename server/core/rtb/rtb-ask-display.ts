@@ -9,7 +9,7 @@
  * The rule is total over the states a row can be in (pre-audit r0.3a §6, Langston `1586554795630661736`):
  *   passes  ask     state
  *   0       NULL    not_yet_priced  — inserted, not yet through a priced refresh pass (and every row older than P7)
- *   0       set     priced          — the ask, aged from when the VENUE observed it
+ *   0       set     priced          — the ask, aged from its stored instant, on the clock stored with it (`ageClock`)
  *   > 0     either  unpriced        — the latest pass held no usable ask; a stored ask is from an earlier pass, so no
  *                                     number is shown. The guarantee is the per-pass RESET: a priced pass writes
  *                                     passes = 0 in the same statement that writes the ask (`ready_to_buy_service.ts`).
@@ -35,8 +35,13 @@ export interface RtbAskDisplay {
   state: RtbAskState;
   /** Present only when `state === 'priced'`. */
   ask: number | null;
-  /** Milliseconds since the venue observed the ask; present only when `state === 'priced'`. */
+  /** Milliseconds since the stored instant (`last_priced_ask_observed_at`); present only when `state === 'priced'`. */
   ageMs: number | null;
+  /**
+   * The clock `ageMs` is on (Langston F-2): `'venue'` = from the venue's own stamp on the quote; `'receipt'` = from when
+   * DawnTrader received it (crypto book leg, xStock). Present only when `state === 'priced'`.
+   */
+  ageClock: 'venue' | 'receipt' | null;
   unpricedPasses: number;
   venueQuiet: boolean;
   /** `RTB_ASK_SOURCE` when an ask is shown, else null. */
@@ -60,15 +65,18 @@ const toMs = (v: unknown): number | null => {
 export function rtbAskDisplay(row: {
   lastPricedAsk: unknown;
   lastPricedAskObservedAt: unknown;
+  lastPricedAskClock: unknown;
   consecutiveUnpricedPasses: unknown;
 }, nowMs: number, venueQuietMs: number): RtbAskDisplay {
   const passes = Math.max(0, Math.trunc(toFinite(row.consecutiveUnpricedPasses) ?? 0));
-  if (passes > 0) return { state: 'unpriced', ask: null, ageMs: null, unpricedPasses: passes, venueQuiet: false, source: null, reason: 'latest_passes_unpriced' };
+  if (passes > 0) return { state: 'unpriced', ask: null, ageMs: null, ageClock: null, unpricedPasses: passes, venueQuiet: false, source: null, reason: 'latest_passes_unpriced' };
   const ask = toFinite(row.lastPricedAsk);
   const observedAtMs = toMs(row.lastPricedAskObservedAt);
-  // An ask without its observation instant cannot be aged (§18.0.2: a price is shown with its age or not at all). The
-  // write sets both or neither, so this arm is reached only by a row from before P7 or a corrupt row.
-  if (ask === null || ask <= 0 || observedAtMs === null) return { state: 'not_yet_priced', ask: null, ageMs: null, unpricedPasses: 0, venueQuiet: false, source: null, reason: 'no_priced_pass_yet' };
+  const clock = row.lastPricedAskClock === 'venue' || row.lastPricedAskClock === 'receipt' ? row.lastPricedAskClock : null;
+  // An ask without its instant, or without the clock that instant is on, cannot be aged honestly (§18.0.2: a price is
+  // shown with its age or not at all). The write sets all three or none, so this arm is reached only by a row from
+  // before P7 or a corrupt row.
+  if (ask === null || ask <= 0 || observedAtMs === null || clock === null) return { state: 'not_yet_priced', ask: null, ageMs: null, ageClock: null, unpricedPasses: 0, venueQuiet: false, source: null, reason: 'no_priced_pass_yet' };
   const ageMs = Math.max(0, nowMs - observedAtMs);
-  return { state: 'priced', ask, ageMs, unpricedPasses: 0, venueQuiet: ageMs > venueQuietMs, source: RTB_ASK_SOURCE, reason: null };
+  return { state: 'priced', ask, ageMs, ageClock: clock, unpricedPasses: 0, venueQuiet: ageMs > venueQuietMs, source: RTB_ASK_SOURCE, reason: null };
 }
