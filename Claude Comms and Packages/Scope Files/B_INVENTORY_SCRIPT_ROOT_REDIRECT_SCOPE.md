@@ -1,4 +1,4 @@
-# B-INVENTORY-SCRIPT-ROOT-REDIRECT — SCOPE (r1)
+# B-INVENTORY-SCRIPT-ROOT-REDIRECT — SCOPE (r2)
 
 change-class: non_architecture
 
@@ -6,6 +6,7 @@ change-class: non_architecture
 - **Issue:** `#1119` (Langston, `B-PLAN-CURRENCY-CHECK` Step-2 part 3, 2026-09-30). Row 1a `B-PRUNE-REASON-AUDIT` (`#1114`) added a header-note item and a System Impact Map item to this row on 2026-12-06.
 - **r0.1 (2026-12-27):** PM's Step-1 check (Discord 1586790218399490162) folded: all four introducing commits quoted, the search scope stated per file, an already-exists line, the completion reports named (§2); PM's Q3 answer folded (Discord 1586790038170239060, §4).
 - **r1 (2026-12-27): LANGSTON RULED** on r0 (Discord 1586791100012826627, read at `ccd912b61`; it crossed with r0.1): **Q1 DELETE** (vacating his 2026-09-30 Q34), **Q2 KEEP** `batch_ids.py` + its test + its CI step, **Q4 ARCHIVE** all six data files including `clusters.py` and `sort_sheet.json`, **Q5 YES with a condition**, plus a **CHANGES-NEEDED before Step 2 closes** (the CI test reads five of the deleted scripts). All folded below; Branch B is struck. End state: `scripts/inventory/` holds `batch_ids.py` and `batch_ids.test.mjs` only.
+- **r2 (2026-12-27): the ENTRY-POINT CENSUS Langston's send-back required (1586792038702129203, item 5) is run, with a positive control per surface: §1a.** PM recorded the r1 rulings as PROVISIONAL ON THIS CENSUS (1586792157740802069); Langston is asked whether Q1, Q2, Q4 and Q5 stand. Also new in r2: the introducing commit for `clusters.py` and `sort_sheet.json`, the per-file rename-following search (item 2), and one more stale reader-description, the alias file's own readme (OBJ-1b).
 - **No app code, no deploy, no restart.** Crew tooling and governance files only. All refs below are `origin/migration/aws-supabase` at `c825d6164a6fd94f7531d893bacb0f9d04499804` unless stated.
 
 ---
@@ -30,18 +31,42 @@ change-class: non_architecture
 
 - **System Impact Map:** no entry for `scripts/inventory/` as a component (2 lines name the folder, both in the batch-id grammar section added by row 1b at `:1345-1346`, about `batch_ids.py` and its test). Row 1a's addition to this row is that missing entry. **That silence is the governance gap the row already names.**
 - **System Manual:** 0 lines name `scripts/inventory`, `PRE_LIVE_INVENTORY` or `kyle_decisions` (control: the same search returns 4 lines for "governance checker|dt-deploy"). Crew tooling, no trading behaviour: System Manual scope does not apply.
-- **What runs these scripts:** nothing automatic was found for the four deleted siblings on 2026-09-30 (`DELETED_COMPONENTS_LOG.md:1170`, each search with a known positive). **Not yet re-run for these scripts: Step 2 owes the same entry-point census with controls.**
-- **Code outside the folder that uses it:** `.github/workflows/ci.yml:348` runs `batch_ids.test.mjs`. ⚠️ **r1 — the reader census r0 missed (Langston CHANGES-NEEDED, §9.5(a-ii)):** that test READS five of the scripts this batch deletes — `batch_ids.test.mjs:66-71` loops over `unify.py`, `inventory.py`, `issues_deep.py`, `status_pass.py`, `dup_sweep.py` with `readFileSync`, and `:72` reads `unify.py` again for the `EQUIV` assertion. Deleting them without editing the test throws ENOENT and turns the CI step *"Inventory batch-id grammar pin (Python copy)"* red. Folded into this batch (disposition 1): OBJ-1b. The same goes for `SYSTEM_IMPACT_MAP.md:1345` (names `unify.py` as `batch_ids.py`'s consumer) and `:1346` (describes the pin): OBJ-4. `docs/database-map/manifest.json` and `population.json` list each script as a file (static inventory, regenerated weekly). No other code imports or calls anything in the folder (`comms-infra/discord/alert_lane.py:539` matches the word `batch_ids` as a local variable, not an import; git grep over `*.py *.mjs *.ts *.yml *.json *.sh`, excluding the folder's own data and the Comms folder; control: it finds the CI line).
+- **What runs these scripts:** nothing, on any surface — the census is §1a (r2). The four siblings deleted on 2026-09-30 had the same result (`DELETED_COMPONENTS_LOG.md:1170`).
+- **Code outside the folder that uses it:** `.github/workflows/ci.yml:348` runs `batch_ids.test.mjs`. ⚠️ **r1 — the reader census r0 missed (Langston CHANGES-NEEDED, §9.5(a-ii)):** that test READS five of the scripts this batch deletes — `batch_ids.test.mjs:66-71` loops over `unify.py`, `inventory.py`, `issues_deep.py`, `status_pass.py`, `dup_sweep.py` with `readFileSync`, and `:72` reads `unify.py` again for the `EQUIV` assertion. Deleting them without editing the test throws ENOENT and turns the CI step *"Inventory batch-id grammar pin (Python copy)"* red. Folded into this batch (disposition 1): OBJ-1b. The same goes for `SYSTEM_IMPACT_MAP.md:1345` (names `unify.py` as `batch_ids.py`'s consumer) and `:1346` (describes the pin): OBJ-4. ⚠️ **r2 — one more reader-description goes stale:** `scripts/governance-checker/batch-id-aliases.json:2` (its `readme`) names the alias file's readers as the checker, `scripts/crew-tooling` *"and `scripts/inventory/unify.py`"*. After the deletion the Python reader is `batch_ids.py` via `load_aliases()` (`batch_ids.py:11`, `:38`), exercised by its test; `unify.py` imported that function (`unify.py:18`, `:22`). The readme is corrected in the same commit (OBJ-1b). `AGENTS.md:79` (the ChatGPT crew's hard rule *"never run anything under `scripts/inventory/`"*) stays true and is left unchanged. `scripts/governance-checker/config.mjs:15` (the folder *"is pinned to it by a test"*) stays true. `scripts/governance-checker/fixtures/exceptions-ledger-at-a3097dc6a.md` is a frozen test fixture and is not edited. `docs/database-map/manifest.json` and `population.json` list each script as a file (static inventory, regenerated weekly). No other code imports or calls anything in the folder (`comms-infra/discord/alert_lane.py:539` matches the word `batch_ids` as a local variable, not an import; git grep over `*.py *.mjs *.ts *.yml *.json *.sh`, excluding the folder's own data and the Comms folder; control: it finds the CI line).
+
+## 1a. ENTRY-POINT CENSUS (r2 — Langston item 5, §9.5(a-ii) entry points first)
+
+**Question:** is there anything, anywhere, that starts any of the twelve scripts or reads what they write? **Searched for:** `scripts/inventory` (either slash) or any of the thirteen `.py` names, plus `kyle_decisions`. Every surface carries a known positive, so a zero below is an absence the instrument could have broken.
+
+| surface | how searched | hits | positive control (the same search finding a known item) |
+|---|---|---|---|
+| Windows Task Scheduler on this laptop | `schtasks /query /fo csv /v`, all 444 rows | **0** | `Drive|bundle` → 11 rows (e.g. `\Claude Code Session Backup`) |
+| the app's scheduled tasks (Claude desktop) | all 14 task prompt files under `~/.claude/scheduled-tasks/` | **0** | `FEATURE_WATCH` → 3 files |
+| staging cron (every user's crontab, `/etc/crontab`, `/etc/cron.d`) | 33 non-comment lines | **0** | `/home/deploy/dawntrader` → 12 references |
+| staging systemd | `systemctl cat` of every service and timer, 253 units | **0** | `governance-checker|langston-size-watch|token-watch` → 172 lines |
+| Helsinki cron | 19 non-comment lines | **0** | `governance|dt-push-notice|backup|logrotate|token-watch` → 2 |
+| Helsinki systemd | 254 units | **0** | same pattern → 4 lines |
+| Langston's auto-loaded files | `/home/langston/CLAUDE.md`, his `MEMORY.md`, `/root/.claude/CLAUDE.md` | **0** | `dt-review` → 8 and 5 |
+| repo hooks and skills at the ref | all 54 files under `.claude/hooks`, `.claude/skills` | **0** | `git commit` → 5 files |
+| user and project settings | `~/.claude/settings.json`, `.claude/settings.local.json` | **0** | (the hooks block is present: `hooks` → 3) |
+| CI and npm at the ref | `.github/workflows/ci.yml`, `package.json` | **2**, both `ci.yml` (`:343` comment, `:348` the KEPT test) | `batch_ids.test.mjs` → 1 |
+| code and config outside the folder at the ref | `git grep` over the whole tree minus Comms, `1-system-manual`, the database map and memory | **5 files**: `ci.yml` (above), `AGENTS.md:79`, `batch-id-aliases.json:2`, `config.mjs:15`, a frozen fixture — all dispositioned in §1 | the same search finds `ci.yml` |
+| governance docs that tell someone to run them | `git grep` for `python… <script>.py` over `1-system-manual` and `.claude` | **0** | any `python… *.py` → 19 lines (e.g. `python3 memory/validate.py`) |
+| **hand runs by any Claude session** | every DawnTrader session transcript (six project folders), each tool call parsed for `python … <name>.py` | **all on 2026-09-22, 09-23 and 09-28, one session (CC-B)**; **0 after the 2026-10-10 freeze** (the two December hits are a different `render.py` in a scratch folder, `pa125/render.py`) | `node … history.mjs` → 7,044 calls found |
+
+**What they write, and who reads it (state-write census):** the generators write JSON intermediates into one session's scratchpad (`OUT`, `inventory.py:8`) and, via `draft.py:5`/`:308` and `render.py:5`/`:67`, the two frozen documents. `sheet.py`, `status_pass.py` and `dup_sweep.py` print to the terminal and write no file. **No code outside the folder reads either frozen document or any intermediate or data file** (`git grep` per name over the same tree; control: `batch-id-aliases.json` → 7 files). The one name match, `decisions.json` in `comms-infra/staging/kd262-alert-hold/relay.py:48`, is a substring of a different file (`kd262-alert-hold-decisions.jsonl`), not this one. The only surviving reader of anything this batch removes is `batch_ids.test.mjs`'s `1c` block, which goes in the same commit (OBJ-1b).
+
+**Limits, stated:** the transcript search sees tool calls by Claude sessions only — a run typed by hand in a terminal, or by the ChatGPT crew (whose `AGENTS.md:79` forbids it), leaves no record there. Scheduler searches read definitions as they stand today, not their history.
 
 ## 2. PROVENANCE READ (1.b)
 
 **Corpora searched, and how:**
 - **`history.mjs` on all fourteen files in scope** (the twelve scripts, `batch_ids.py`, `kyle_decisions.json`), `--ref origin/migration/aws-supabase` at `0cf0d321b`. Every pre-December commit is unattributed (the inventory commits carry no batch id); the only attributed batch on any of them is `B-BATCH-ID-ALIAS-GRAMMAR` (`3011cddbe`, `d821d7f74`: the batch-id import, row 1b). Ledger rows it lists: `#1114`, `#1119`, `#1122`, and `DELETED_COMPONENTS_LOG.md:1161`, `:1469`.
-- **Former filenames: none exist.** `git log -M --diff-filter=R -- scripts/inventory` at the ref returns 0 lines; the same command over the whole history returns renames (control: `R100 scripts/analysis/paper_standard/c2/c2_v6_reconstruction.sql → …/balance_proof/…`), so the instrument can see a rename and these paths have none.
+- **Former filenames: none exist, per file (r2, Langston item 2).** For each of the twenty files, `git log --follow --diff-filter=AR --name-status -- scripts/inventory/<file>` (follows a rename, not limited to the folder's own history) returns a single `A` and no `R`. Control: the same command on `scripts/analysis/balance_proof/balance_proof_reconstruction.sql` returns its `R100` from `scripts/analysis/paper_standard/c2/…` (`427bf8f73`). *(A whole-history `git log -S <symbol>` per script was started and abandoned at about five minutes per symbol; the rename-following search answers the same question, "did this file exist under another name".)* The folder-wide check r0.1 ran also stands: the same command over the whole history returns renames (control: `R100 scripts/analysis/paper_standard/c2/c2_v6_reconstruction.sql → …/balance_proof/…`), so the instrument can see a rename and these paths have none.
 - **`git log --diff-filter=A` per file** for the introducing commits (below), and `git grep` for `scripts/inventory`, `kyle_decisions` and `PRE_LIVE_INVENTORY` over `BATCH_CATALOG.md`, `RUNNING_ISSUES.md`, `pm/DECISIONS.md` (0 entries) and every file under `Batch Completion/`.
 - **Completion reports that cite the folder** (by path, at the ref): `B_GOV_REPORTING_COMPLETION_REPORT.md:101` (the UNCONFIRMED prune reasons were inferred from a word match at `issues_deep.py:17`, `:40`; homed to row 1); `B_PRUNE_REASON_AUDIT_COMPLETION_REPORT.md:21`, `:76` (row 1a's header-note and System Impact Map items ride row 1c; closing condition: row 1c's completion report lists them); `B_ARCHIVE_RETENTION_SIZING_COMPLETION_REPORT.md:7` (cites `kyle_decisions.json` as Kyle's record). The other hits under `Batch Completion/` are row 1b's evidence files and a pin list, which name the paths without ruling on them.
 
-**Introducing commits, quoted** (four commits brought in the fourteen files):
+**Introducing commits, quoted** (seven commits brought in the twenty files; each per file by the `--follow` search above):
 - `e477dbaa4163b317a280f9f189a30154ce0d9b78` (2026-09-23) added `plan_tables.py`, `inventory.py`, `cluster.py`, `render.py`:
 > *"Kyle 2026-09-23: compile a complete, deduped list of everything left in Phase 19 and planned for Phases 25, 16, 20 and 21 … then categorise each item: must be done before live, extremely helpful before live, or wait until after live. … This commit is the first, mechanical stage only … The extraction scripts are committed under scripts/inventory/ so the list can be regenerated at the …"*
 - `0f6f445f375fa323eab292fd70850f784eb0bb33` (2026-09-23) added `issues_deep.py`, `unify.py`, `bucket_rules.py`, `decide.py`, `draft.py`, `sheet.py` (and `decisions.json`, `items_v3.json`):
@@ -50,7 +75,9 @@ change-class: non_architecture
 > *"scripts/inventory/status_pass.py: every PHASE_19_PLAN table row carrying CLOSED/ABSORBED/WITHDRAWN (121) mapped to open draft items by row id OR batch name, all phases (19 hits)."*
 - `3aaf8c70d1dbedfbe003d65b5b1cf3799d1a07e8` (2026-09-23) added `dup_sweep.py` (and `manual_extra.json`, `manual_keys.json`):
 > *"The plan's queue table is split by a formatting break at 2.4g; the extractor never read the second half … dup_sweep.py lists every plan table row whose batch appears nowhere in the inventory; 31 live rows added (manual_extra.json)"*
-- `5106aa9a97ff3c319c07eb67a1c2c84cc914684e` (2026-09-28) added `kyle_decisions.json`:
+- `c28606e63` (2026-09-28) added `clusters.py`:
+> *"owners are split evenly by connected groups, not by earlier ownership - CC-A 45, CC-B 44, CC-C 48, Infra 45 (clusters.py asserts every push item is placed once)"*
+- `5106aa9a97ff3c319c07eb67a1c2c84cc914684e` (2026-09-28) added `kyle_decisions.json` and `sort_sheet.json`:
 > *"Kyle walked all 13 decisions on 2026-09-28 (record: scripts/inventory/kyle_decisions.json)"*
 - `batch_ids.py` came in with row 1b (`3011cddbe`); its intent is recorded in that batch's scope.
 
@@ -84,7 +111,7 @@ change-class: non_architecture
 
 **OBJ-1 — no script in `scripts/inventory/` can write into another session's clone or into a frozen document, because the generators are gone.**
 - **OBJ-1a:** the twelve scripts in §2 and the six data files (`items_v3.json`, `decisions.json`, `manual_extra.json`, `manual_keys.json`, `clusters.py`, `sort_sheet.json`) are removed under rule 18: archived to `1-system-manual/_archive/deleted-code/` with the `.removed` suffix and logged in `DELETED_COMPONENTS_LOG.md` with the entry-point census (Step 2) and the state-write census (each file's written state and its surviving readers). The data files are logged as provenance for the 2026-09-23 inventory.
-- **OBJ-1b (Langston CHANGES-NEEDED):** in the SAME commit, `batch_ids.test.mjs` loses only its `1c` block (`:65-72`, the five-script import check and the `unify.py` `EQUIV` check). The fixture arm, the corpus arm (`:45-63`) and the alias and refusal arms are unchanged.
+- **OBJ-1b (Langston CHANGES-NEEDED):** in the SAME commit, `batch_ids.test.mjs` loses only its `1c` block (`:65-72`, the five-script import check and the `unify.py` `EQUIV` check). The fixture arm, the corpus arm (`:45-63`) and the alias and refusal arms are unchanged. **Also in that commit (r2):** `batch-id-aliases.json`'s `readme` names `batch_ids.py` (and its test) as the Python reader in place of `unify.py`; the change is to the `readme` string only (proof: a JSON diff of the file shows no other key changed, and the checker's alias tests pass).
 - **PROOF:** `git ls-tree --name-only <close ref> scripts/inventory/` lists exactly `batch_ids.py` and `batch_ids.test.mjs`; a repo-wide search at that ref finds no surviving importer, reader or caller of any removed file (control: the same search finds the CI line for the kept test); CI's Test Suite is green on the deletion commit with the step *"Inventory batch-id grammar pin (Python copy)"* passing; `git diff` of the test shows only lines in the `1c` block removed, and its pass count drops by exactly the `1c` assertions (11) and no other. **FAIL:** any file anywhere in the repo names `C:\DawnTraderV3-new` as a script root or the `0fe1c46a…` scratchpad (search at the close ref; control: the search finds today's hits at `0cf0d321b`), or any non-`1c` assertion disappears.
 
 **OBJ-2 — `kyle_decisions.json` moves to `1-system-manual/pm/decisions/kyle_decisions.json` (Q3, PM), with every live citation updated in the same commit, and one `pm/INDEX.md` line naming it a closed record with `DECISIONS.md` as the live ledger.**
@@ -102,7 +129,7 @@ change-class: non_architecture
 **OBJ-6 — the database map stops listing deleted scripts** at its next weekly regeneration Not forced by hand: the map is generated.
 - **PROOF:** the first regeneration after the close commit, read for the folder. This is an observation that falls after the close; it is carried as an open-at-close item on `#1119`, owner CC-A, cleared by that regeneration.
 
-## 4. RULINGS (all questions settled)
+## 4. RULINGS (all questions answered; PROVISIONAL on the §1a census until Langston confirms them at r2 — PM, 1586792157740802069)
 
 - **Q1 — DELETE** (Langston r1, 1586791100012826627; vacates his 2026-09-30 §10f Q34). The "cannot be re-run" leg is struck from the basis (§0).
 - **Q1 addendum (r0.1, root derived from the script's location)** — moot under deletion.
@@ -111,6 +138,7 @@ change-class: non_architecture
 - **Q4 — ARCHIVE all six** data files, `clusters.py` and `sort_sheet.json` included, as provenance.
 - **Q5 — YES, with the condition** that the C-6 rule lands in `RUNNING_ISSUES.md`'s header block and `#1114` cites both (OBJ-3).
 - **CHANGES-NEEDED before Step 2 closes** — the test's reads of five deleted scripts and the two map lines (OBJ-1b, OBJ-4). The Step-2 reader census must show this closed.
+- **SENT BACK (Langston 1586792038702129203)** — items 1-4 answered in r0.1 (`689f34d0e`) plus the two commits r0.1 missed (r2); item 5, the entry-point census, is §1a (r2). Nothing is deleted until he confirms the rulings at r2.
 
 ## 5. OWNERSHIP AND COORDINATION
 
