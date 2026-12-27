@@ -484,9 +484,48 @@ PM slot 2 (`1586683336321925162`). Start line `1586693053404553240`; finish line
 4. **Graded 0 < 300 ⇒ the verdict stays INCONCLUSIVE** (condition 2: the graded count decides P8; it is not applied).
 **Positive control for the zero (stated with its reach):** the same code copy replaying run 2's extract gives 80 hash-matches (results.json `f26ff258fcae3e4f`, amendment 3). So the replay CAN return a match; that does not rule out a property of this extract that blocks matching.
 **Two observations, not causes (no read spent on them; for Langston):**
-- (a) **Run 2's 80 hash-matches sit almost all on Dec 21-22, 00:00-14:59Z:** 79 of 289 assembled there, against 1 of 559 on Dec 14-19 and 0 of 212 on Dec 21-22 15:00-23:59Z (289 + 559 + 212 = 1,060 assembled) (run 2 copy E, same script). The pilot's matching bands, Dec 23-24 00:00-14:59Z: **0 of 353** assembled. So the matches are not "recent captures" in general. They are one two-morning stretch. The pilot is also ~63 h later to pull (the entry above), so this read cannot separate a change on Dec 23 from the lag. Only Langston's two-reads-of-the-same-buckets test does that.
+- (a) **Run 2's 80 hash-matches sit almost all on Dec 21-22, 00:00-14:59Z:** 79 of 289 assembled there, against 1 of 559 on Dec 14-19 and 0 of 212 on Dec 21-22 15:00-23:59Z (289 + 559 + 212 = 1,060 assembled) (run 2 copy E, same script). The pilot's matching bands, Dec 23-24 00:00-14:59Z: **0 of 353** assembled. So the matches are not "recent captures" in general. They are one two-morning stretch. ~~The pilot is also ~63 h later to pull (the entry above), so this read cannot separate a change on Dec 23 from the lag. Only Langston's two-reads-of-the-same-buckets test does that.~~ **STRUCK (Langston `1586700335752155210`, point 2):** lag alone is already excluded, with no new read. The pilot's lowest lag tercile (64.6 h up) assembled 306 and matched 0. Run 2's Dec 21 captures sat at 65.8-83.8 h lag (bars call ~12:50Z Dec 24), inside that tercile, and matched 26 of 250 assembled. A lag-only model predicts 306 × 26/250 = **31.8** matches in tercile 1; observed **0** (Langston: P ≈ 2.5e-15). Run 2 itself already broke lag-monotonicity: Dec 22 15:00-23:59Z, its shortest lag (41.8 h), matched 0 of 111, while Dec 21 00:00-02:59Z at 83.8 h matched 9 of 18. Capture hour orders that table, not recency. **Limit:** not paired. The pilot's short-lag rows are Dec 24 captures (half session, holiday eve); run 2's are a normal Monday. This kills lag alone; it does not say what replaces it. (Re-derived here: Dec 21 assembled 18 + 88 + 43 + 30 + 71 = 250, matched 9 + 3 + 14 = 26.)
 - (b) **`history_unavailable` is 86 % here against 47 % in run 2**, and Dec 23 00:00-10:59Z assembles 0 of 979. The 60 h warm-up before Dec 23 starts Sun Dec 20 12:00Z, so it holds about two weekdays of xStock bars. That fits the warm-up finding the fix `787834e51` answers. It was not checked against the bar counts per symbol.
-**Disposition (proposed to Langston, not decided):** the registered pilot is spent and the batch's parity verdict is INCONCLUSIVE. What follows (stop the leg, re-register on a different question, or the two-read test of (a)) is his to rule on, with Kyle if it changes the row. Alert `0d333b43` (staleopen 48h) is answered from this entry when he rules; it is not acked.
+~~**Disposition (proposed to Langston, not decided):** the registered pilot is spent and the batch's parity verdict is INCONCLUSIVE. What follows (stop the leg, re-register on a different question, or the two-read test of (a)) is his to rule on, with Kyle if it changes the row. Alert `0d333b43` (staleopen 48h) is answered from this entry when he rules; it is not acked.~~ **Ruled by Langston (`1586700335752155210`): INCONCLUSIVE stands; the batch stays at Step 9 for the two-read test (registered below); the warm-up fix is decoupled and goes to Step 4 as a correctness fix, not a yield path; whether row 107 keeps a parity objective or parks it behind `#707` is Kyle's call via PM, asked WITH the two-read result. `0d333b43` stays active and unacked.**
+
+## TWO-READ TEST — REGISTERED BEFORE ANY DATA (2026-12-27, Langston `1586700335752155210` points 4 and 6)
+**Question:** for the exact bar keys the two existing extracts already hold, has the stored bar table changed since each was pulled? One variable: the pull time. The keys are not re-drawn, because symbol mix and `bar_interval_sec` are associated with matching (run 2: 900 s 17 of 376, other 62 of 125), so a fresh draw would change the factor being isolated.
+**The read (one dt-sql call, one statement, read-only):** `barsSql` (`extract-sql.ts:427`, at `a7b40afb1`) built twice and joined by `UNION ALL` with a leg label, same columns:
+- **Leg R (recency):** run 2b's sampled symbols (424, from its `sample.csv`) over its bar span, 2026-12-10T12:00Z → 2026-12-23T00:00Z. Stored copy: `w20c-run2b-dec13-23/bars.csv`, 168,622 rows, sha256 `6aa07db6…`, pulled 2026-12-24 ~12:50Z.
+- **Leg P (pilot):** the pilot's sampled symbols (439) over 2026-12-20T12:00Z → 2026-12-24T18:00Z. Stored copy: `w20c-pilot-dec23-24/bars.csv`, 69,509 rows, sha256 `bf22b4cc…`, pulled 2026-12-27 10:35:26Z.
+Expected cost: the two bars calls took 4.4 s and 3.5 s. Statement limit 60 s. Needs PM's clearance and a slot.
+**Comparison, by script, offline:** per leg, key = (symbol, timestamp). Counts: keys in both and byte-equal on every column; keys in both with any column different (which columns, and how many keys by capture day × hour band); keys only in the old file; keys only in the new read.
+**Second step, offline, only if leg R changed anywhere:** copy run 2b's extract, swap in leg R's new bars, re-replay at `a7b40afb1`, and count hash-matches against the recorded 80. That is the paired test of "the store moved after the first pull": same sample, same code, only the bars' pull time differs.
+**Readings, written now:**
+1. **Leg R unchanged (all keys byte-equal):** the stored bars for Dec 10-23 did not move between Dec 24 12:50Z and the read. Run 2's 80 matches and the pilot's zero then do not come from the store changing after a pull, for that window.
+2. **Leg R changed:** report where (days × bands). If the re-replay drops below 80, matches depend on when the store is read. That would say the stored table is rewritten after the decision, which is the bar-store fidelity question (`#707`, CC-C), not row 107's to fix.
+3. **Leg P changed since 10:35Z:** the Dec 20-24 bars are still being rewritten three days on. Report it the same way.
+4. **HYPOTHESIS, labelled and one-way (Langston point 4(iii)):** the 86 % `history_unavailable` and the 0 % hash-match on Dec 23-24 may be ONE cause: the stored bars for that window are not what the engine held. The warm-up story explains the depth shortfall (about 2 weekdays × ~47 ≈ 94 bars against `PRE_WINDOW_BARS` 240), not why all 697 that did assemble mismatch. Readings 1 and 3 can support the hypothesis (a store still moving), but an unchanged store does NOT refute it, because the store could have differed from what the engine held at capture and then stopped changing.
+**The statement, built before the read:** generator below, run from the `a7b40afb1` copy; it found 424 and 439 symbols (equal to each manifest's `symbols`); output `scratchpad/tworead.sql`, 10,691 bytes, sha256 prefix `4d6224d87fac7d75`, no backslash, opened by `set_config('statement_timeout', '60s', false)`.
+```ts
+// Row 107 two-read test: build ONE read-only statement from the reviewed barsSql, two legs, same columns.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { barsSql } from 'C:/w20c-pilot/server/scripts/w20c/extract-sql';
+const S = process.argv[2];
+function symbols(dir: string): string[] {
+  const lines = readFileSync(`${S}/${dir}/sample.csv`, 'utf8').trim().split(/\r?\n/);
+  const h = lines[0].split(','); const i = h.indexOf('symbol');
+  return [...new Set(lines.slice(1).map((l) => l.split(',')[i]).filter(Boolean))].sort();
+}
+const legs = [
+  ['R', 'w20c-run2b-dec13-23', '2026-12-10T12:00:00Z', '2026-12-23T00:00:00Z'],
+  ['P', 'w20c-pilot-dec23-24', '2026-12-20T12:00:00Z', '2026-12-24T18:00:00Z'],
+] as const;
+const parts = legs.map(([leg, dir, from, to]) => {
+  const syms = symbols(dir); console.error(leg, dir, 'symbols', syms.length);
+  const inner = barsSql('xstock_spot', syms, from, to).trim().replace(/;$/, '');
+  return `SELECT '${leg}' AS leg, q.* FROM (\n${inner}\n) q`;
+});
+const sql = `SELECT set_config('statement_timeout', '60s', false);\n${parts.join('\nUNION ALL\n')}\nORDER BY 1, 2, 3;\n`;
+if (sql.includes('\\')) throw new Error('backslash');
+writeFileSync(`${S}/tworead.sql`, sql); console.error('bytes', sql.length);
+```
+**Then:** the result goes to Langston, and with it the question for Kyle via PM: whether row 107 keeps a parity objective or parks it behind `#707`.
 
 ## STEP 9 — THE WARM-UP FIX, BUILT OFFLINE (2026-12-26; for Langston AFTER the pilot readings, per his order on `e02543683`)
 **Finding it answers:** "Two findings on the funnel" item 1 above (940 of 2,000 run-2 rows dropped `history_unavailable` because the bar read started 60 h before the window while stored xStock bars run about 47 a symbol a weekday). Disposition there: fold into this batch. Built on the laptop, no staging read; the pilot is untouched (it runs from the detached worktree at `a7b40afb1`, Amendment 3).
