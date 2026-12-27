@@ -3,7 +3,8 @@
 #   50b745fa9 is NOT the landed commit and is on no branch: three late commits arrived while landing, so the branch was rebased twice more and landed as
 #   9a259d5f0c3c2170ab5727e9f480213b507c6557. What carries the checks across is TREE IDENTITY (Langston Step 8, 1586765838046986302): the 25 files outside
 #   Claude Comms that the three code commits touch (3011cddbe, 75e7208b4, 2c597189a) have identical blobs at 50b745fa9, 9a259d5f0, 2afaa9d61 (CI head),
-#   afe6205fa (checker clone) and 4052bcd6a; the three late commits (cc776d135, f0ac81728, c68eb1d7c) touch none of them.
+#   and afe6205fa (checker clone). Later, the Step 10 commit d821d7f74 edited four of them in comment or readme text only (the alias readme,
+#   the parity header, the corpus-control note, the unify.py comment); no pattern line or alias row changed. The three late commits (cc776d135, f0ac81728, c68eb1d7c) touch none of them.
 #   The 20 commits of the first rebase touch none of the batch's 41 files either: git diff 4c0b6b414 50b745fa9 -- <those 41> is empty.
 # 1. Suites at the landing head (Windows; Linux adds 3 inode checks to poller): poller 498/0, census 240/0, heartbeat 103/0,
 #    plan-table 7/0, batch_ids 162/0, slot-check 87 PASS/0 FAIL, closeout self-test 7/0; parity RED by design 22 agree/23 disagree of 45;

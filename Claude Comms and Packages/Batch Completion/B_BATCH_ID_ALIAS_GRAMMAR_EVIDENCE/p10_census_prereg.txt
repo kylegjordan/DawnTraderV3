@@ -31,8 +31,10 @@ AMENDMENT 1, written 2026-12-27T15:34:40Z, before the W53 tick (Langston F-3 PRO
   1. THE COMPARATOR'S OWNER AND CARRIER. Owner: CC-A (OLD Claude). Carrier: a scheduled governance alert in the staging queue,
      triggering 2026-12-28T00:45:00Z, titled for this comparator (its id is in the Step 10 commit and the Discord reply). Its disposition
      is the comparator run: the old-grammar dry run (scripts from 7dc9b95aa) at the W53 tick's graded ref, set against that tick's
-     census, PASS/FAIL as above, posted to Langston, then resolved with the run's evidence. It is an alert, not a note, so it re-surfaces
-     every turn until it is done (the shape that lost two weekly reads on #1074 was a manual chain with no recurrence).
+     census, PASS/FAIL as above, posted to Langston, then resolved with the run's evidence. It is an alert, not a note: it has no recurrence;
+     it promotes to active once and stays active in the queue until it is resolved, and it is seen only through the per-turn queue
+     read (narrowed at Langston's Step 10 verification, 1586773124421263414). The shape that lost two weekly reads on #1074 was a
+     manual chain with no queue row at all.
   2. TWO MORE PREDICTIONS, id-specific and therefore stable across a moved window (from P-9 at 50b745fa9, p9c section (c)):
      list d: "124b" is NOT in the new-grammar list (the old grammar puts it there: P19-B-DROUGHT-2 is unreadable to it).
      list dx: "2a0f" is NOT in the new-grammar list (the old grammar puts it there: R-XSTOCK-PATTERN-TYPE is unreadable to it).
