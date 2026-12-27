@@ -1,0 +1,29 @@
+{
+ "ref": "6a571c4868543f82b29ff6bf3fda5c194a9d957c",
+ "since": "2026-10-01",
+ "commitsInRange": 8924,
+ "oldest": "2026-10-01T22:30:59+02:00",
+ "newest": "2026-12-27T17:09:18+01:00",
+ "aliasRows": 15,
+ "controls": [
+  {
+   "s": "reorg-B2: crafted control subject",
+   "n": "reorg-B2",
+   "canon": "P19-REORG-B2"
+  },
+  {
+   "s": "reorg-B3.3x Step 3: crafted control subject",
+   "n": "reorg-B3.3x",
+   "canon": "P19-REORG-B3.3x"
+  },
+  {
+   "s": "reorg-B4.1 — crafted control subject",
+   "n": "reorg-B4.1",
+   "canon": "P19-REORG-B4.1"
+  }
+ ],
+ "controlsPass": true,
+ "perAliasControlPass": "15 of 15",
+ "perAliasFailures": [],
+ "aliasLeadingCommits": []
+}
