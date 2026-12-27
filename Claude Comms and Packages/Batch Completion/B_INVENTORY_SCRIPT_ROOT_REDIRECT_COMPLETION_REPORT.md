@@ -56,6 +56,8 @@ The row asked for the scripts to take their root from the environment and fail c
 
 `4fabc5747` and `c2a925a62` change documents only.
 
+The OBJ-1 pin leg is discharged on a post-deletion tree by a descendant, not by the deletion commit: `8bb484bad` (another batch's head, 18:42:15Z) holds exactly `batch_ids.py` and `batch_ids.test.mjs` under `scripts/inventory/`, and its Test Suite step "Inventory batch-id grammar pin (Python copy)" is green. The runs at `c2a925a62`, `782dba288` and `5a3ba283c` were cancelled by the next push. Those commits change documents only (Langston, 1586832509797269647).
+
 **Steps 6–8 are N/A.** There is no app deploy and no UI surface: nothing under `server/`, `shared/` or `client/` changed in the batch's commits.
 
 ## Objectives
@@ -80,7 +82,14 @@ All proofs below were run at `c2a925a62` unless noted.
 **OBJ-2 evidence:**
 - `git rev-parse c2a925a62:1-system-manual/pm/decisions/kyle_decisions.json` = `git rev-parse e7185b7d6:scripts/inventory/kyle_decisions.json` = `b02f06363f4ff742ba555f565cd2eef86f5a0352`.
 - The `pm/INDEX.md` row names it a closed record, with `DECISIONS.md` as the live ledger.
-- Per scope r4, the one live mention of the old path is `RUNNING_ISSUES` `#1119`, which reads as history. It is listed here and not counted as a failure.
+- Per scope r4, a search for the old path `scripts/inventory/kyle_decisions.json` at `c2a925a62` (`git grep -n -F`) returns **10 hits**, each classified:
+  - 1 live: `RUNNING_ISSUES.md:10846` (`#1119`), which reads as history and is not counted as a failure;
+  - 1 archive: `_archive/deleted-code/sort.py.20260930-B-PLAN-CURRENCY-CHECK.removed:136`;
+  - 1 closed report: `B_ARCHIVE_RETENTION_SIZING_COMPLETION_REPORT.md:7`;
+  - 1 frozen evidence chunk: `B_MECHANICS_AUDIT_EVIDENCE/OBJ4_CHUNKS/pin_files.txt:9412`;
+  - 6 in this batch's own scope (:84, :121), pre-audit (:214, :216) and Step-4 change list (:95, :96).
+  Control: the new path `pm/decisions/kyle_decisions.json` matches 15 lines at the same ref. Nothing cites the old path as the register's current location. Langston re-derived the same 10 (1586832509797269647).
+- The history records the scope's PROOF leg says are "listed in the commit message" are only partly there: `7ec09d344`'s message names the live citer and the bare-name citers, not the archive, the closed report or `pin_files.txt`. A pushed message cannot be amended, so they are listed in the bullet above instead.
 
 ## Governance files changed
 
