@@ -155,7 +155,13 @@ function prefetchedModules(): Set<string> {
  *  The census asserts this list is exactly its misses (an exception that stops missing is stale and fails), and r3 BLOCKER-4:
  *  the home is checked by READING THE PLAN for the row, never by the shape of a sentence. */
 // B-FEED-HEALTH-GRADE-ARM (#1123, row 3a) discharged the last one: `feed_health` is prefetched, its alerts clear on recovery.
-const PREFETCH_EXCEPTIONS: Array<{ module: string; reason: string; batch: string; owner: string; planRow: string }> = [];
+const PREFETCH_EXCEPTIONS: Array<{ module: string; reason: string; batch: string; owner: string; planRow: string }> = [
+  // Row 87a OBJ-6 (P8): the refusal-page threshold is read sync but has NO row until the batch's §D.8 read sizes it, and
+  // warming a zero-row module throws at boot. Unwarmed, the read throws and the page fires on the FIRST refusal (louder,
+  // never silent). Dropped in the commit that seeds the row and adds `money_held` to PREFETCH_MODULES.
+  { module: 'money_held', reason: 'refusal_alert_streak is seeded from the §D.8 read; until then the read throws and the page fires on the first refusal',
+    batch: 'B-BALANCE-CORRECTNESS-PROOF', owner: 'CC-C', planRow: '87a' },
+];
 
 /** The active plan's §4 rows as the plan's own tally rule defines them: a table line of exactly 7 cells whose first cell
  *  is a row id (digits plus at most one letter), read ONLY inside §4 (Langston r4 residual 1 — a 7-cell id-shaped table in
@@ -195,6 +201,9 @@ const RESOLVED_NON_LITERALS: Array<{ file: string; expr: string; module: string 
   // The service itself: its four sync readers' own signatures (`moduleName:`) and its internal pass-throughs.
   { file: 'server/services/module-constants-service.ts', expr: 'moduleName', module: null, def: null },
   { file: 'server/services/module-constants-service.ts', expr: 'moduleName:', module: null, def: null },
+  // Row 87a OBJ-6: a declared PREFETCH_EXCEPTION until §D.8 (see above).
+  { file: 'server/services/money-held-refusal-alert.ts', expr: 'MONEY_HELD_THRESHOLD_MODULE', module: 'money_held',
+    def: { file: 'server/services/money-held-refusal-alert.ts', re: /MONEY_HELD_THRESHOLD_MODULE = 'money_held'/ } },
 ];
 
 type Read = { at: string; module: string };
@@ -216,8 +225,12 @@ function syncReadCensus(files: Array<{ path: string; src: string }>, prefetched:
         reads.push(r);
         if (lineAt((m.index as number) + m[0].length - arg.length) !== lineAt(m.index as number)) multiLine.push(r);
         if (!prefetched.has(lit[2])) misses.push(r);
-      } else if (!RESOLVED_NON_LITERALS.some((x) => x.file === path && x.expr === arg)) {
-        unresolved.push(`${at} ${arg}`);
+      } else {
+        const res = RESOLVED_NON_LITERALS.find((x) => x.file === path && x.expr === arg);
+        if (!res) unresolved.push(`${at} ${arg}`);
+        // a RESOLVED non-literal read of an unwarmed module is a miss like a literal one (row 87a: so a declared
+        // exception reached only through a constant is graded, and goes stale when its module is warmed)
+        else if (res.module && !prefetched.has(res.module)) misses.push({ at, module: res.module });
       }
     }
   }
@@ -255,7 +268,7 @@ describe('8a-P4c inc 3 — BLOCKER-1 class: every sync-read module_constants mod
   });
 
   it('the ONLY misses are the declared exceptions — each with a reason and a placed home — and none is stale', () => {
-    expect(PREFETCH_EXCEPTIONS.map((e) => e.module)).toEqual([]);
+    expect(PREFETCH_EXCEPTIONS.map((e) => e.module)).toEqual(['money_held']); // row 87a, until §D.8
     const rows = planRows();
     expect(rows.size).toBeGreaterThan(200); // the plan parsed (229 rows at build)
     for (const e of PREFETCH_EXCEPTIONS) {
@@ -283,7 +296,7 @@ describe('8a-P4c inc 3 — BLOCKER-1 class: every sync-read module_constants mod
     expect(census.unresolved).toEqual([]);
     for (const r of RESOLVED_NON_LITERALS) {
       if (r.def) expect(read(r.def.file)).toMatch(r.def.re);
-      if (r.module) expect(prefetched.has(r.module)).toBe(true);
+      if (r.module) expect(prefetched.has(r.module), r.module).toBe(!PREFETCH_EXCEPTIONS.some((e) => e.module === r.module));
     }
   });
 
