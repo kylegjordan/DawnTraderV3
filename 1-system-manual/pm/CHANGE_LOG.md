@@ -1660,3 +1660,4 @@
 | 2026-12-27T10:28Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | Release live; KD-274; OLD offline order | 1-system-manual/pm/archive/plan/2026-12.md (94fb6a9b0) |
 | 2026-12-27T10:28Z | plan | Token Watch P10 ahead of 1j2, Linux tests right after the 107 pilot; OLD offline order 1b, 1c, 1d, 1e | KD-274; OLD 1586690186383855640 | - |
 | 2026-12-27T10:28Z | decision | KD-274: adjusted Token Watch install terms | DECISIONS.md KD-274 | - |
+| 2026-12-27T10:51Z | decision | KD-275: outside-data scale needs a sourced baseline and monitoring; design not approved | KD-275 | - |
