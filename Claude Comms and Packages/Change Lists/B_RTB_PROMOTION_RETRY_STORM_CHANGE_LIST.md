@@ -375,3 +375,7 @@ Storage: `deleteRtbSignals` `storage.ts:5117` (interface :851), `deleteRtbSignal
 - **F2 — item 5 above corrected:** the reader tests finite and non-negative only, no integrality.
 - **F3 — seed coverage stated in the System Impact Map:** four of eight classes seeded; an unseeded class runs with cap and park OFF (warned once per setting and class); an unresolvable stamp is bounded by STAMP_MISSING → DISCARD → the park-OFF delete.
 - **Gate D notes:** item 3 now names the no-CASCADE-inside-the-transaction protection; the rollback carries one comment on its DELETE/CHECK filter mismatch (fail-closed).
+
+## STEP 7 CARRY: ONE-BUILD RELEASE (PM r3 item 3, 2026-12-27)
+
+- If 9j ships in one build with 59g4a (B-DB-UNREACHABLE-POSTURE), the Step 7 read leaves out every cycle that has a `SETTINGS_STALE` refusal or a live promotion-pause alert (actor `active-promotion-loop`, `#1260`). Reason: 59g4a classes `SETTINGS_STALE` as RESTORE_GLOBAL (`promotion-outcome-class.ts:124` at `f529bcc6a`) and pauses promotions while settings are stale, so "no park observed" in such a window would be 59g4a's pause, not a 9j failure. The owner lines for every pair: Discord `1586837868620292188`.
