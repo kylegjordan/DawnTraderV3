@@ -867,7 +867,7 @@ describe('Step 9 r4 — pausing at a slot end and continuing in the next (Langst
     expect(clean.client.callsUsed).toBe(0);
   });
 
-  // MUTATION: delete the fresh-run dirty refusal and the run proceeds to its first dt-sql call.
+  // MUTATION: delete the fresh-run dirty refusal and the run proceeds to its first transport call.
   it('a fresh run on a dirty tree refuses before any call (Langston row 107 Step 9 on 90a75ce8d)', async () => {
     fresh();
     const dirty = io(scripted([]).t, { gitHead: () => ({ sha: 'abc123', dirty: true }) });
