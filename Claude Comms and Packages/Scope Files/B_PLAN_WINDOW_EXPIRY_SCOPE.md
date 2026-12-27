@@ -1,4 +1,6 @@
-# B-PLAN-WINDOW-EXPIRY — SCOPE (Step 1, r1)
+# B-PLAN-WINDOW-EXPIRY — SCOPE (Step 1, r2)
+
+> **r2 (2026-12-27):** PM's step check (`1586833918227783715`) asked for four things in §5, all folded: the provenance of the census code this batch changes, with its introducing commit quoted; a one-line intent note for what is only read; the batch's own disposition stated; and a search of `BATCH_CATALOG` and the completion reports by file and symbol name. That search turned up one relevant earlier ruling, now in §5 and as Q5.
 
 change-class: non_architecture
 **Owner:** CC-A · **Opened:** 2026-12-27 · **Placement:** `1-system-manual/SPRINT_TO_LIVE_PLAN.md` row 1d (Wave 0), after row 1c — placed by Langston, `B-PLAN-CURRENCY-CHECK` Step-2 part 1 r2 (2026-09-30T03:36Z, commit `1af79f9f1`), on Kyle's agreed list · **Issue:** `#1120` · **Card:** `PVTI_lAHODmulEM4BfQP4zhVmxGI` · **Gate:** Langston, Step 1.
@@ -60,11 +62,31 @@ PROOF: the governance commit; `#1120`'s head flipped with its citation; the `B-M
 - `bridge/canonical/`: consulted; no coverage of observation windows or the plan (a `git grep -i` for "observation window" or "running now" returns nothing). Expected: the governance checker postdates the corpus.
 - **Ledger search** (`RUNNING_ISSUES.md` for "Running now", "§5 line", "observation window"): only `#1120` covers this, plus `#1117`'s unrelated "batch running now" wording. No earlier decision covers it, so nothing here re-litigates a ruling.
 
+**The code whose behaviour changes — full provenance:**
+- `runCensus`, `censusCounts`, `censusAlert` (and the box file) were all introduced together in `fc2f88112` (2026-09-30, `B-PLAN-CURRENCY-CHECK` Step-3 Group 7). Its message, verbatim in part: *"census.mjs (NEW; P43, P45, P46): pure rules over text with injected git readers. … The CLOSED test counts a marker only at the cell's start or after a leading `<id> … —` (R2-Q3 (b)). … The counts go first in the metadata, and the box file is written before the add (Q19). Owner CC-A, no ack (Q2, R3-Q8)."*
+  - **Intent:** the census is a weekly read of the plan and ledger at a ref, made of pure rules over text, raised as one alert that CC-A owns and resolves. This batch keeps all of that. It adds a list and does not change how the alert is raised, owned or resolved.
+- `census.mjs` has 22 commits at `origin/migration/aws-supabase`. The later changes that bear on this batch:
+  - the P45 fixture fence, `7de4a5380` (2026-10-08, `B-AFTERLIVE-TOTAL-RULE`): *"a fence - every key a real census ships must be in the P45 fixture"*. OBJ-5's new key must go into that fixture.
+  - the pre-sprint table and status normaliser, `7688177f6` (2026-10-21, `B-STATUS-BOARD`).
+  - the alias-aware lookups, `3011cddbe` (2026-12-27, `B-BATCH-ID-ALIAS-GRAMMAR`). OBJ-4's canonical-id match rests on these.
+
+**What is only read — one-line intent each:**
+- `cellClosed` (`fc2f88112`): a cell reads closed only when the marker opens it or follows the leading id and dash (R2-Q3 (b)), so a mention of "closed" mid-cell is not a close.
+- `mapStatus` (`7688177f6`): *"strip leading non-alphanumerics, longest declared prefix"*, one copy, which the census and the plan-table tests already use.
+- `presprintRows` (`7688177f6`): *"a separate export, never inside planRowsByBatch (Langston pre-audit condition 4)"*, so a fault in the pre-sprint table cannot freeze `gov-planline`.
+- `planRowsByBatch`'s §5 branch (`B-PLAN-CURRENCY-CHECK`): a strict-equal header with four columns, `report` added under form C′.
+
+**`BATCH_CATALOG` and completion reports, searched by file and symbol** (`git grep -l "census.mjs\|censusCounts\|planLines"` at the ref): `BATCH_CATALOG.md` plus the reports of `B-PLAN-CURRENCY-CHECK`, `B-AFTERLIVE-TOTAL-RULE`, `B-CENSUS-OWNERLESS-REMAINDER`, `B-CENSUS-OWNERLESS-TRIAGE`, `B-LEDGER-TAIL-DISPOSITION` and `B-STATUS-BOARD` (the other hits are `B-MECHANICS-AUDIT` evidence briefs). Each report's §5, "observation" and "window" lines were read. **None of those six reports checks §5 lines against their windows.**
+- **One relevant earlier ruling, found in the commit history, not the reports:** `2b01ba513` (2026-10-21, `B-STATUS-BOARD` Step-3 part 14), *"Langston's gate-B ruling A and its condition - B-MEASURE-GATE stays on census list (f) while OBJ-4 is open, and a list-(f) line for an open window now carries what ends it (the pre-sprint line's data waiting-on): in the alert body's example, in metadata lists f.exits"*. It was **reverted the same day by `767c25f3b`**, whose message gives no reason. Neither `RUNNING_ISSUES` nor the `B-STATUS-BOARD` report mentions the revert. That ruling is close to this batch's ground: it gives a census line the thing that ends its window. **Step 2 must establish why it was reverted before building OBJ-1 to OBJ-4 (Q5).**
+
+**The batch's own disposition (§9.4):** **3 — its own batch, placed.** `HOME: B-PLAN-WINDOW-EXPIRY, owner CC-A, placed in SPRINT_TO_LIVE_PLAN.md at row 1d (Wave 0), after row 1c` (Langston `1af79f9f1`; on Kyle's agreed list). The entry side was added as an item on this agreed batch (disposition 2, Langston `1578324440419401830`).
+
 ## 6. QUESTIONS FOR LANGSTON
 
 - **Q1 — census list or per-tick alert?** Recommendation: a **census list**. The fix is an owner's plan edit made at their own pace. The census already reads §5 and carries owners. Langston's 09-30 ruling names the census's blindness as the gap. A per-tick `gov-planwindow:<id>` would be a persistent-condition alert family, re-minting on every resolve.
 - **Q2 — the date the exit test compares against:** the census run time (`nowMs`, threaded into `runCensus`) or the graded ref's commit date? Recommendation: **run time**. A window ends on the calendar, not at a commit, and the run is weekly, so a ref a day stale cannot hide a month-old line.
 - **Q3 — the entry signal:** plan status (`observation`, §4 and §0a), as proposed. The alternatives are the board's Observation column (not in the graded ref, so the checker cannot read it) and progress-only reports (F-2: noisy). Step 2 measures all three at one ref and reports where they disagree.
+- **Q5 — the reverted `2b01ba513`:** was `f.exits` reverted for a reason that bears on this batch, or was it an unrelated rollback? My plan: Step 2 reads the 2026-10-21 exchange and states the reason before any code. If the reason was a defect in carrying the window's end on list (f), OBJ-1 must not repeat it. If you remember the reason, a line here saves the search.
 - **Q4 — scope of `ended` (b):** the latest full ISO date only. Short dates such as *"reads 12-30"* are ignored, so `B-DB-SIZE-RELIEF`'s cell resolves to 2027-02-03. Confirm.
 
 ## 7. WHAT THIS BATCH DOES NOT DO
