@@ -208,3 +208,20 @@ Read-only on Helsinki; no flag or file changed.
 5. **Deviation, recorded as PREVIOUSLY/NOW in the report:** the pre-registration named `--category observation`; the alert CLI refuses it (`ALERT_CATEGORIES`, `server/services/system-alerts.ts:69-77`). Minted as `verification`. The three refused attempts created no rows (read-back: exactly 3 alerts by title).
 6. **Condition 1:** the q1 BEFORE sample is enumerated in progress report §5 (8 ids), labelled NOT RE-READ.
 7. **Condition 3 PENDING:** the flip is confirmed only by read-back — a `task-worker-2` row AND a first overlapping interval in `langston-tasks.jsonl`. At 18:37:45Z: 0 rows after the switch-on. Recorded in the report when it lands.
+
+## Step 9 — the file-name lane rule (2026-12-27)
+
+**What was wrong.** A dispatch's opening line decides its lane (KD-44: tasks in one batch's lane run in arrival order; `shared` tasks run alongside). The batch-id pattern also matched file and folder names (`B_GOV_SCOPE.md`, `/home/langston/inbox/B-X/`), so a dispatch that named a document opened a lane for a batch it was not about.
+
+**What changed, on review:**
+1. `3c2abd18d62256e4d403ec02f036fc855165c61f`: `batch_ids_in_opening` drops a candidate that is a path (contains `/` or `\`) or ends in a letter-first extension of 1-8 characters, after trailing punctuation is stripped.
+2. `a2f2b50061130b86773cf814f6445dc7b26cedbb`: a trailing line cite (`:12`, `:12-30`) is stripped before the test; Langston's fixture added. CI run 52158521624 4/4.
+3. `8901498a663366e836ab569eda3db834a2114f35`: Langston's Step-4 carries (PROCEED `1586839138186043543`). C-1, the cost comment now states his census (1,072 openings, 89 shared→batch, 17 batch→shared) and the one opening that loses its correct lane (`1586430050323136543`, a path naming its own batch), plus the markdown-link form; both are pinned as known-gap tests. C-2, the eight file-name mutants are in `mutate_langston_lanes.py` (manifest row 6 declared 9 → 18). C-3, a tab fixture and a no-normalisation mutant.
+
+**Tests at `8901498a6`** (Helsinki, and Langston independently `1586844090169950259`): `test_langston_lanes.py` 46/46, `langston_queue_test.py` 102/102, `mutate_langston_lanes.py` 18/18 caught, exit 0. The CI run at `8901498a6` was cancelled by a later push; the green runs that carry it are 52167070989 at `41e54a07d145f6a48190c195c187b48fac339528` and 52171059343 at `f4bbb52abd0c567e5d3b405f7bd71c30e93f1ada`, four jobs success each, with the three lane files the same blobs as at `8901498a6`.
+
+**Known gap, accepted:** set-keying lanes was declined (`1586822913519263851`), so a dispatch whose only id is inside a path naming its own batch goes to `shared`. Recorded on `#1248`.
+
+**C-4, stated before the restart and accepted** (Langston, `1586844090169950259`, checked at the alert queue): every pre-registered read is done (after-window from the 11-20 switch-on, W graded 12-03 on its first qualifying day 12-02, day-21 read 12-13), all ten read carriers are resolved, and q1 is a retrospective sample a restart does not touch. The restart day counts for nothing.
+
+**Install** (PM slot `1586841206753730602`): a script on Helsinki waited until both workers reported queue depth 0 with nothing enqueued after, then at 22:18:54.601Z installed `langston_queue.py` from `git show 8901498a6` (sha256 `42e4836488fca351cc306c9f2e83e0c3bf28b29cf3fbc16dd9eafb9988dda57d`; the replaced file `6abb491341f5adc0…` = `9b78492c9` kept as the rollback copy) and ran `langston-bridge-restart --now`: 0 enqueued messages without a delivered reply, floor `2026-12-26T22:19:55Z` (clamped, nothing waiting outside it), restarted 22:18:57Z, rc 0. Start line: `task workers started: task-worker-1, task-worker-2 (... one-worker flag ...: clear)`; recovery re-read 1,577 channel messages and enqueued none (340 skipped as already started and answered); the floor file was consumed. A direct import of the installed module returns `set()` for `Langston, B_GOV_SCOPE.md is the file` and `{'B-LANGSTON-TWO-WORKERS'}` for a real id. Before and after posts to PM in the channel; the first task's lane is posted there.

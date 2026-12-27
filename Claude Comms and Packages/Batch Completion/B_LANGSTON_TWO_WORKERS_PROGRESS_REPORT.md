@@ -294,6 +294,10 @@ If the batch closes with q1 unrun, the close answers the wait question (W), not 
 - **Reach.** Neither instrument sees a defect a session found after close if that session neither drew a Langston ruling nor wrote a trailer. Instrument 1 also misses a ruling whose late-stage or negative word falls after its first 1,500 characters.
 - **`NOT RE-READ`:** the classification is mine, from each ruling's own text. q4 changes no decision, so it was not given a fresh reader. Langston can re-derive it from the message ids and the two rules above.
 
+## 6i. Step 9 — the file-name lane rule (2026-12-27)
+
+A dispatch that named a document in its opening opened a lane for a batch it was not about. The fix (`3c2abd18d`, `a2f2b5006`, carries `8901498a6`) stops a file or folder name counting as a batch id; Langston PROCEED `1586839138186043543`. Full record: change list, "Step 9 — the file-name lane rule". The known gap (a path naming the task's own batch now goes to `shared`) is recorded on `#1248`. No registered read was open, so the restart counts for nothing. Installed 2026-12-27T22:18:57Z (change list for the receipt).
+
 ## 7. The pre-registered close criterion (quoted from `B_LANGSTON_TWO_WORKERS_PRE_REGISTRATION.md` §4, unchanged)
 
 - **W:** "PASS: under 20 min on the first qualifying day after switch-on"; the 7-day median is reported beside it. Per A-1, a miss is read beside the after-window's shared-lane share.
@@ -315,8 +319,9 @@ If the batch closes with q1 unrun, the close answers the wait question (W), not 
 
 - `Scope Files/B_LANGSTON_TWO_WORKERS_SCOPE.md`, `..._PRE_AUDIT.md`, `..._PRE_REGISTRATION.md`
 - `Change Lists/B_LANGSTON_TWO_WORKERS_CHANGE_LIST.md`
-- `GOVERNANCE_EXCEPTIONS.md`: the declared-open row since 2026-11-06T14:05:30Z
+- `GOVERNANCE_EXCEPTIONS.md`: the declared-open row since 2026-11-06T14:05:30Z (re-justified 2026-12-27)
 - `SPRINT_TO_LIVE_PLAN.md`: row 4a
+- `RUNNING_ISSUES.md` `#1248`: the Step-9 lane rule's accepted gap (2026-12-27)
 - Langston's `MEMORY.md`: delivery-board section shortened, retry recipe (Step 6)
 - this report
 
