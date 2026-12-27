@@ -42,8 +42,8 @@ select count(distinct id) filter (where src='ticker_bbo:kraken_rest') kr_trades,
        max(opened_at) filter (where src like 'ticker!_bbo:kraken!_%' escape '!') last_legacy_open,
        max(closed_at) filter (where src like 'ticker!_bbo:kraken!_%' escape '!') last_legacy_close,
        sum(n) filter (where closed_at > '2026-10-02T18:47:56Z') walks_after_bound,
-       sum(n) filter (where closed_at > '2026-10-02T18:47:56Z' and src like 'ticker!_bbo:kraken!_%' escape '!') legacy_walks_after_bound,
-       sum(n) filter (where src = 'ticker_bbo:unknown') unknown_walks
+       coalesce(sum(n) filter (where closed_at > '2026-10-02T18:47:56Z' and src like 'ticker!_bbo:kraken!_%' escape '!'),0) legacy_walks_after_bound, -- coalesce: Langston 1586719406451597384 note 1
+       coalesce(sum(n) filter (where src = 'ticker_bbo:unknown'),0) unknown_walks
 from s;
 -- the closes without a record: partition by close reason and hold time
 select metadata ? 'ladderShadow' has_record, close_reason, count(*) n,
