@@ -60,7 +60,7 @@ let warn: ReturnType<typeof vi.spyOn>;
 /** The C5 profit/loss lines this test produced, as [verdict, payload]. */
 const pnlLines = () => warn.mock.calls
   .filter((c) => String(c[0]).startsWith('[C5-PNL-RECON]'))
-  .map((c) => [String(c[0]).replace('[C5-PNL-RECON] ', ''), JSON.parse(String(c[1]))] as const);
+  .map((c) => [String(c[0]).slice('[C5-PNL-RECON] '.length), JSON.parse(String(c[1]))] as const);
 
 beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
