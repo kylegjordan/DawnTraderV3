@@ -20,9 +20,13 @@ DO $check$
 DECLARE
   n int;
 BEGIN
-  SELECT count(*) INTO n FROM module_constants WHERE module_name = 'money_held' AND constant_name = 'refusal_alert_streak';
+  -- Counts the same global row the DELETE removes (Langston nit): a scoped row the forward migration never created is
+  -- not this rollback's to refuse on.
+  SELECT count(*) INTO n FROM module_constants
+   WHERE module_name = 'money_held' AND constant_name = 'refusal_alert_streak'
+     AND exchange = '*' AND asset_class = '*' AND strategy = '*' AND regime = '*';
   IF n <> 0 THEN
-    RAISE EXCEPTION 'B-BALANCE-CORRECTNESS-PROOF rollback: % money_held.refusal_alert_streak row(s) remain', n;
+    RAISE EXCEPTION 'B-BALANCE-CORRECTNESS-PROOF rollback: % global money_held.refusal_alert_streak row(s) remain', n;
   END IF;
   SELECT count(*) INTO n FROM _migrations WHERE name = '2026-12-27-b-balance-correctness-proof-money-held-streak-seed.sql';
   IF n <> 0 THEN

@@ -198,7 +198,7 @@ const RESOLVED_NON_LITERALS: Array<{ file: string; expr: string; module: string 
   // The service itself: its four sync readers' own signatures (`moduleName:`) and its internal pass-throughs.
   { file: 'server/services/module-constants-service.ts', expr: 'moduleName', module: null, def: null },
   { file: 'server/services/module-constants-service.ts', expr: 'moduleName:', module: null, def: null },
-  // Row 87a OBJ-6: a declared PREFETCH_EXCEPTION until §D.8 (see above).
+  // Row 87a OBJ-6: money_held is prefetched since its seed landed (§D.8 r3); this reader stays in the census.
   { file: 'server/services/money-held-refusal-alert.ts', expr: 'MONEY_HELD_THRESHOLD_MODULE', module: 'money_held',
     def: { file: 'server/services/money-held-refusal-alert.ts', re: /MONEY_HELD_THRESHOLD_MODULE = 'money_held'/ } },
 ];

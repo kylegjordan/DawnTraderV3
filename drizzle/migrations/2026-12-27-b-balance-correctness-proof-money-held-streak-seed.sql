@@ -12,8 +12,9 @@
 --   reads, about 120 s. The unit is calls.
 -- The same commit adds money_held to the B72 boot prefetch (server/startup/b72-warmup.ts), which refuses boot if this
 --   module has zero rows; this file is what seeds it.
--- ON CONFLICT DO NOTHING keeps a hand-set value; the check then refuses unless the stored global row is a positive
---   jsonb number.
+-- ON CONFLICT DO NOTHING keeps a hand-set value; the check then refuses unless the stored global row is a jsonb
+--   INTEGER >= 1, the exact complement of the reader (money-held-refusal-alert.ts:79, Number.isInteger(t) && t >= 1).
+--   A hand-set 0.5 or 10.5 would otherwise pass here and turn the N path into the first-refusal path (Langston C-2).
 -- Rollback: 2026-12-27-b-balance-correctness-proof-money-held-streak-seed-rollback.sql — DEPLOY THE PREVIOUS SHA FIRST.
 
 BEGIN;
@@ -38,9 +39,11 @@ BEGIN
   SELECT count(*) INTO n FROM module_constants
    WHERE module_name = 'money_held' AND constant_name = 'refusal_alert_streak'
      AND exchange = '*' AND asset_class = '*' AND strategy = '*' AND regime = '*'
-     AND jsonb_typeof(value) = 'number' AND (value #>> '{}')::numeric > 0;
+     AND jsonb_typeof(value) = 'number'
+     AND (value #>> '{}')::numeric = trunc((value #>> '{}')::numeric)
+     AND (value #>> '{}')::numeric >= 1;
   IF n <> 1 THEN
-    RAISE EXCEPTION 'B-BALANCE-CORRECTNESS-PROOF seed check: expected 1 positive numeric global money_held.refusal_alert_streak row, found %', n;
+    RAISE EXCEPTION 'B-BALANCE-CORRECTNESS-PROOF seed check: expected 1 global money_held.refusal_alert_streak row holding an integer >= 1, found %', n;
   END IF;
 END $check$;
 

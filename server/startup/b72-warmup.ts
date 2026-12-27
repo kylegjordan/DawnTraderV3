@@ -232,10 +232,13 @@ export async function warmModuleConstantsForSyncCallers(): Promise<void> {
     if (rowCount === 0) {
       // Hard fail per Kyle directive: no silent fallback. If the migration
       // didn't seed rows, server should not start.
+      // Names the module, not a migration: each module has its own seed file (see its comment in PREFETCH_MODULES
+      // above). Naming the 2026-05-05 B72 file for every module misdirected the reader (row 87a, Langston C-1;
+      // the 2026-07-22 misdiagnosis recorded above is the same failure).
       throw new Error(
-        `[B72][warmup] module '${moduleName}' has zero rows — ` +
-        `Drizzle migration drizzle/migrations/2026-05-05-b72-dbs-routing-guards.sql ` +
-        `has not been applied to this database. Apply migration before starting server.`,
+        `[B72][warmup] module '${moduleName}' has zero rows in module_constants — ` +
+        `the migration that seeds this module has not been applied to this database ` +
+        `(its seed file is named beside '${moduleName}' in PREFETCH_MODULES). Apply it before starting the server.`,
       );
     }
   }
