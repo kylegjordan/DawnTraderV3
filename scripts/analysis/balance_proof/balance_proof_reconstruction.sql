@@ -29,7 +29,9 @@
 --      re-anchor by its stored mirror_snapshot (P3; NULL before 2026-12-27, read through to_jsonb so this file runs on a
 --      database without the column). Without a snapshot it is PARTIAL here; the alert copy check is in the companion.
 --      (ii) an auto_divergence row must breach one arm at the CURRENT thresholds: the row stores no asset class and the
---      thresholds may have changed since, so a pass is consistency, not proof.
+--      thresholds may have changed since, so a pass is consistency, not proof. With the class unknown, each arm is read at
+--      its LARGEST value across the per-class rows, so a pass means the row breaches under every candidate threshold; a
+--      row that breaches only under a smaller class's value reads PARTIAL (thresholds differ by scope), never a pass.
 
 -- 1. I1 — single writer, no out-of-band write.
 with e as (
@@ -67,7 +69,7 @@ with e as (
            || ', state rows ' || (select count(*) from s)
 )
 select 'I1' invariant, clause,
-       case when checked = 0 then 'NO DATA' when failures = 0 then 'PASS' else 'FAIL' end verdict,
+       case when failures > 0 then 'FAIL' when checked = 0 then 'NO DATA' else 'PASS' end verdict,
        checked, failures,
        coalesce(detail, '') || ' | population: ' || (select count(*) from e) || ' versions, '
          || coalesce((select min(t)::text || ' to ' || max(t)::text from e), 'none') detail
@@ -75,6 +77,8 @@ from c;
 
 -- 2. I2 — each close's persisted P&L is the arithmetic of its own fills.
 with t as (
+  -- actual_entry_price here (computeRealizedPnl's own basis, trade-pnl.ts) and entry_price in statement 3 (the straddler
+  -- cost's basis, storage.ts getStraddleEntryCostAt) are DIFFERENT ON PURPOSE: each matches its own source. Do not unify.
   select id, close_reason, closed_at, quantity q, actual_entry_price pe, actual_exit_price px, entry_fee fe, exit_fee fx,
          pnl, reconstructed_net_pnl rn, coalesce(reconstructed_net_pnl, pnl) honest
   from closed_trades
@@ -83,6 +87,9 @@ with t as (
   select t.*,
          (q is not null and pe is not null and px is not null and fe is not null and fx is not null and pnl is not null) has_fills,
          (px - pe) * q - (fe + fx) expected,
+         -- tol is the numeric(20,8) rounding budget, derived, not a fudge: the exit-minus-entry difference carries up to
+         -- 1e-8 of rounding through qty (abs(q) x 1e-8); qty's own half-unit rounding carries through the price difference
+         -- (abs(px - pe) x 5e-9); the two fees and pnl itself round by up to 5e-9 each (1.5e-8, budgeted as 2e-8).
          abs(q) * 0.00000001 + abs(px - pe) * 0.000000005 + 0.00000002 tol
   from t
 ), c as (
@@ -147,8 +154,10 @@ with e as (
          to_jsonb(a) -> 'mirror_snapshot' ->> 'mirrorBalanceUsd' snap
   from portfolio_anchor_events a where mode = 'paper'
 ), th as (
-  select min((value #>> '{}')::numeric) filter (where constant_name = 'max_divergence_bps') max_bps,
-         min((value #>> '{}')::numeric) filter (where constant_name = 'min_notional_delta_max') max_delta
+  select max((value #>> '{}')::numeric) filter (where constant_name = 'max_divergence_bps') max_bps,
+         max((value #>> '{}')::numeric) filter (where constant_name = 'min_notional_delta_max') max_delta,
+         count(distinct value) filter (where constant_name = 'max_divergence_bps') n_bps,
+         count(distinct value) filter (where constant_name = 'min_notional_delta_max') n_delta
   from module_constants where module_name = 'friction_divergence'
 )
 select v, t, reason, o old_balance, n new_balance, n - o rebase, snap mirror_snapshot_figure,
@@ -163,6 +172,7 @@ select v, t, reason, o old_balance, n new_balance, n - o rebase, snap mirror_sna
        when d is null and m is null then 'FAIL no trigger recorded'
        when (select max_bps from th) is null or (select max_delta from th) is null then 'PARTIAL thresholds unreadable'
        when abs(d) > (select max_bps from th) or m > (select max_delta from th) then 'consistent'
+       when (select n_bps from th) > 1 or (select n_delta from th) > 1 then 'PARTIAL thresholds differ by scope'
        else 'FAIL no arm breached at current thresholds'
   end trigger_check
 from e order by v;
@@ -173,8 +183,10 @@ with e as (
          to_jsonb(a) -> 'mirror_snapshot' ->> 'mirrorBalanceUsd' snap
   from portfolio_anchor_events a where mode = 'paper'
 ), th as (
-  select min((value #>> '{}')::numeric) filter (where constant_name = 'max_divergence_bps') max_bps,
-         min((value #>> '{}')::numeric) filter (where constant_name = 'min_notional_delta_max') max_delta
+  select max((value #>> '{}')::numeric) filter (where constant_name = 'max_divergence_bps') max_bps,
+         max((value #>> '{}')::numeric) filter (where constant_name = 'min_notional_delta_max') max_delta,
+         count(distinct value) filter (where constant_name = 'max_divergence_bps') n_bps,
+         count(distinct value) filter (where constant_name = 'min_notional_delta_max') n_delta
   from module_constants where module_name = 'friction_divergence'
 ), r as (
   select v,
@@ -187,6 +199,7 @@ with e as (
          when d is null and m is null then 'FAIL'
          when (select max_bps from th) is null or (select max_delta from th) is null then 'PARTIAL'
          when abs(d) > (select max_bps from th) or m > (select max_delta from th) then 'PASS'
+         when (select n_bps from th) > 1 or (select n_delta from th) > 1 then 'PARTIAL'
          else 'FAIL'
     end trg
   from e
@@ -202,7 +215,6 @@ with e as (
   from r where trg is not null
 )
 select 'I4' invariant, clause,
-       case when clause like 'c.%' and checked = 0 then 'PASS'
-            when checked = 0 then 'NO DATA' when failures > 0 then 'FAIL' when partials > 0 then 'PARTIAL' else 'PASS' end verdict,
+       case when checked = 0 then 'NO DATA' when failures > 0 then 'FAIL' when partials > 0 then 'PARTIAL' else 'PASS' end verdict,
        checked, failures, coalesce(detail, '') detail
 from c;

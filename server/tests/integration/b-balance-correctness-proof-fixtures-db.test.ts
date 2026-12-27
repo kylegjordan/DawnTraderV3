@@ -32,7 +32,7 @@ const TEMP_TABLES: Record<string, string> = {
   closed_trades: `id text, mode text, opened_at timestamptz, closed_at timestamptz, close_reason text, quantity numeric(20,8),
     entry_price numeric(20,8), actual_entry_price numeric(20,8), actual_exit_price numeric(20,8), entry_fee numeric(20,8),
     exit_fee numeric(20,8), pnl numeric(20,8), reconstructed_net_pnl numeric(20,8)`,
-  module_constants: 'module_name text, constant_name text, value jsonb',
+  module_constants: 'module_name text, constant_name text, asset_class text, value jsonb',
 };
 
 const MH = (stamp: string, closes: number, realized: string, moneyHeld: string) =>
@@ -86,7 +86,8 @@ describe.skipIf(!DB)('B-BALANCE-CORRECTNESS-PROOF OBJ-1 — the proof and its fi
       ('e2', 'paper', 2, 1000.00, 1200.00, 'auto_divergence', 80, 0, NULL, '{"mirrorBalanceUsd": 1200}', '2026-11-02T00:00:00Z')`);
     await client.query(`INSERT INTO portfolio_state VALUES ('paper', 'default', 1200.00, 2)`);
     await client.query(`INSERT INTO module_constants VALUES
-      ('friction_divergence', 'max_divergence_bps', '50'), ('friction_divergence', 'min_notional_delta_max', '3')`);
+      ('friction_divergence', 'max_divergence_bps', 'crypto', '50'), ('friction_divergence', 'max_divergence_bps', 'xstock_spot', '50'),
+      ('friction_divergence', 'min_notional_delta_max', 'crypto', '3'), ('friction_divergence', 'min_notional_delta_max', 'xstock_spot', '3')`);
     // C closes between the anchors; A straddles v2; B opens and closes after v2; N never filled (excluded everywhere).
     await client.query(`INSERT INTO closed_trades VALUES
       ('C', 'paper', '2026-11-01T06:00:00Z', '2026-11-01T12:00:00Z', 'target_hit', 1, 50, 50, 55, 0.2, 0.22, 4.58, NULL),
@@ -190,5 +191,22 @@ describe.skipIf(!DB)('B-BALANCE-CORRECTNESS-PROOF OBJ-1 — the proof and its fi
     const v = await proof();
     expect(v.get('I1 a.')?.verdict).toBe('NO DATA');
     expect(v.get('I4 b.')?.verdict).toBe('NO DATA');
+    expect(v.get('I4 c.')?.verdict).toBe('NO DATA'); // Gate D C-1: no auto_divergence row is nothing checked, not a pass
+  });
+
+  it('Gate D C-2: a MISSING portfolio_state row fails I1 clause d (the failure is not masked as NO DATA)', async () => {
+    await client.query('DELETE FROM portfolio_state');
+    const d = (await proof()).get('I1 d.');
+    expect(d?.verdict).toBe('FAIL');
+    expect(d?.detail).toContain('state rows 0');
+  });
+
+  it('Gate D C-3: per-class thresholds that differ never yield a pass on the looser one', async () => {
+    // v2 records 80 bps. crypto ceiling 50 is breached, xStock ceiling 100 is not; the row stores no class.
+    await client.query(`UPDATE module_constants SET value = '100' WHERE constant_name = 'max_divergence_bps' AND asset_class = 'xstock_spot'`);
+    expect((await proof()).get('I4 c.')?.verdict).toBe('PARTIAL');
+    // breaching under EVERY candidate threshold is a pass (positive control)
+    await client.query(`UPDATE portfolio_anchor_events SET divergence_bps = 120 WHERE anchor_version = 2`);
+    expect((await proof()).get('I4 c.')?.verdict).toBe('PASS');
   });
 });

@@ -72,3 +72,29 @@ New `server/services/money-held-refusal-alert.ts` (160 lines): consecutive refus
 **PREVIOUSLY STATED (plan P2):** the log lines exported to a CSV. **NOW:** a generated query. **REASON:** the comparison must read the ledger, and `dt-sql` takes SQL.
 **P9** — `guardrail_pause_eligible_candidates.sql` (both-era columns only) + `_era2.sql`; System Manual method bullet. Not run (no DB read under the terms); control = 2,413 `MAX_TOTAL_EXPOSURE` + 17 OPENED, to reproduce first.
 **Attack:** I2's tolerance; I3(d)'s ±2 s window against PM2's 1 s stamps; I4(c) is consistency at CURRENT thresholds, not proof; any state the fixtures leave unexercised.
+
+**RULING — PROCEED, six conditions (Langston, 1586628339572146348, at `9b83509b9`).** Applied in the Gate D fix commit:
+- **C-1** I4 c on an empty population now reads NO DATA (the clause-c PASS arm is gone); the empty-ledger fixture asserts `I4 c.`.
+- **C-2** I1 verdicts test `failures > 0` before `checked = 0`, so a missing `portfolio_state` row prints FAIL; new fixture.
+- **C-3** the friction thresholds are read at their LARGEST per-class value (a pass = breaches under every candidate); a row that breaches only a smaller class's value reads PARTIAL "thresholds differ by scope". The fixture's `module_constants` now carries `asset_class` with one row per class; new fixture (differing classes ⇒ PARTIAL, breach of both ⇒ PASS).
+- **C-5** the era-2 placeholder window is empty (start = end, 1970) and its hours run to just before `w.e`, so an unedited run returns no rows.
+- **C-6** (applied now, not deferred) the I2 tolerance carries its derivation; statement 2's `actual_entry_price` vs statement 3's `entry_price` is marked deliberate.
+- **C-4 ordering:** the P9 control read runs **before row 8a's sweep registration deploys** (the control window, 2026-11-07T13:20:49Z → 11-10T17:19:14Z, is inside the first 45-day sweep); if 8a lands first, `b75-rehydrate.ts` restores it from the archive before the read. PM told (1586602815759851571).
+- **Gate B's deployable re-derivation:** NOT in P2. It is outstanding and is carried to §D / Step 7 (re-derive `round(sum of deployable, 2)` from the persisted `breakdown`); until then the snapshot figure-equality check is recorded as tautological on the live path.
+
+**C-4 — EXPECTED VERDICTS, WRITTEN BEFORE THE FIRST STAGING RUN (17 clauses).** Population: paper, staging, at the run's own instant. A verdict other than the one predicted is a finding, not a tuning target.
+| clause | expected | why |
+|---|---|---|
+| I1 a. v1 old_balance null | PASS | the start row writes no prior |
+| I1 b. versions contiguous | PASS | one writer, one transaction; nothing deletes ledger rows |
+| I1 c. old(v) = new(v-1) | PASS | same |
+| I1 d. state = newest row | PASS | the live money-held fence refuses otherwise, and it is not refusing |
+| I2 a. pnl = fills arithmetic | FAIL, **every failing row closed before 2026-07-28 11:57Z** | the gross-on-actual-fills change; a failing row after that instant is a real finding |
+| I2 b. reconstructed rows | PARTIAL | reconstruction batches set `reconstructed_net_pnl` on some rows |
+| I2 c. rows missing a fill column | PARTIAL | older rows predate the fill/fee columns being written |
+| I4 b. attributed source | PARTIAL | every mirror re-anchor before 2026-12-27 has no stored snapshot; overrides carry notes |
+| I4 c. auto_divergence breaches | PASS (NO DATA if none exist) | both classes are 25 bps / 3 today, so the scope arm cannot fire |
+| I3 a.-e. (logged lines in reach) | PASS each | the logged figures are computed by the code the proof spells; population = lines the log still holds |
+| I4 d. terms fixed within an anchor | PASS | |
+| I4 e. moves only with a close | PASS | |
+| I4 f. mirror re-anchor copy | PARTIAL | pre-snapshot re-anchors whose alert has rotated out are weak negatives |

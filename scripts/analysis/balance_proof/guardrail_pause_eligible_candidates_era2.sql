@@ -3,8 +3,8 @@
 -- database. Before it, the columns read here (attempted, open_fail_stage, asset_class) do not exist and this file errors.
 -- Run: ssh root@188.245.193.8 "dt-sql --csv" < scripts/analysis/balance_proof/guardrail_pause_eligible_candidates_era2.sql
 -- Window: edit the w(s,e) literals in EVERY statement; use the same window as the main file. No backslashes anywhere.
---   The default window below is a PLACEHOLDER (the 24 h after the first-ever era-2 day is unknown at writing); a run on
---   it proves nothing until edited.
+--   The default window below is an EMPTY PLACEHOLDER (start = end, 1970): an unedited run returns NO ROWS, never a
+--   complete-looking result for a window nobody chose. The hours run to just before w.e, so an empty window has none.
 --
 -- Classification (writePromotionAttemptRow / buildPromotionAttemptRow, active-execution-engine.ts, era-2 code):
 --   eligible                                   BLOCKED or OPENED (BLOCKED = the GUARDRAIL_BLOCK stage)
@@ -15,7 +15,7 @@
 -- denominator is the first two lines; the guardrail's share is BLOCKED with the reason under test over that denominator.
 
 -- 1. The population, classified, by decision x reason x stage x class.
-with w(s, e) as (values (timestamptz '2027-01-01 00:00:00+00', timestamptz '2027-01-02 00:00:00+00'))
+with w(s, e) as (values (timestamptz '1970-01-01 00:00:00+00', timestamptz '1970-01-01 00:00:00+00'))
 select w.s as window_start, w.e as window_end,
        case when a.decision in ('BLOCKED', 'OPENED') then 'eligible'
             when a.attempted is true then 'eligible (passed guardrail, refused later)'
@@ -29,8 +29,8 @@ group by 1, 2, 3, 4, 5, 6, 7
 order by n desc;
 
 -- 2. Hour-by-hour with the era-2 split. upstream_refused hours are not guardrail hours.
-with w(s, e) as (values (timestamptz '2027-01-01 00:00:00+00', timestamptz '2027-01-02 00:00:00+00')),
-hours as (select generate_series(date_trunc('hour', w.s), w.e, interval '1 hour') as h from w)
+with w(s, e) as (values (timestamptz '1970-01-01 00:00:00+00', timestamptz '1970-01-01 00:00:00+00')),
+hours as (select generate_series(date_trunc('hour', w.s), w.e - interval '1 microsecond', interval '1 hour') as h from w)
 select w.s as window_start, w.e as window_end, hours.h as hour_utc,
        count(a.id) filter (where a.decision in ('BLOCKED', 'OPENED') or (a.decision = 'REFUSED' and a.attempted is true)) as eligible,
        count(a.id) filter (where a.decision = 'BLOCKED' and a.block_reason = 'MAX_TOTAL_EXPOSURE') as blocked_by_guardrail,
