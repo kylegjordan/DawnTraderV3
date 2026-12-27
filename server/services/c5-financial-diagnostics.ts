@@ -287,14 +287,21 @@ class C5FinancialDiagnostics {
 
       // ★ WHAT THIS CHECK ASSERTS (B-BALANCE-CORRECTNESS-PROOF OBJ-2, closing #620): the net the ENGINE computed against
       // the net the DATABASE holds for the row, read as money held reads it (`persistedHonestNetPnl`, the `HONEST_PNL`
-      // expression), taken from the write's own returned row — so it costs no extra read. That round-trip is the one hop
-      // where drift can live (numeric column precision, a writer storing a different figure).
+      // expression), taken from the write's own returned row — so it costs no extra read. What it catches is a writer
+      // storing a MATERIALLY different figure from the one the engine computed. It cannot see column precision: the
+      // columns are numeric(20,8) and the tolerance is an absolute 0.01, a million times the column quantum, so a
+      // precision round-trip (~5e-9) passes by construction. Precision is OBJ-1's I2 (the balance proof), at column
+      // precision.
       // ⚠️ THE OTHER COMPARISON IS REPORTED, NEVER ASSERTED: `calculatedNetPnl` vs `engineNetPnl` both descend from one
       // `computeRealizedPnl` call, so it cannot fail and a green result there means nothing (B-COST-MATH-CONSOLIDATION
       // Step 4 found this check had become always-green that way; `84fb20b8f` wired the round-trip).
       // COVERAGE: the engine's own close (`active-execution-engine.ts`, the `logPnlReconciliation` call) and the
-      // engine-stop cleanup close (`active-engine-service.ts`, `closeStaleRecordAtReferenceBody`). NAMED OUT: the
-      // never-filled booking — no fill and no net, so a comparison there could only be two zeros.
+      // engine-stop cleanup close (`active-engine-service.ts`, `closeStaleRecordAtReferenceBody`). Both hand the full
+      // returned row, which always carries `pnl`, so OBSERVED below is unreachable from them: an OBSERVED line from either
+      // means a writer stopped writing `pnl`. NAMED OUT: the never-filled class — three writers, the engine's
+      // never-filled booking (`active-execution-engine.ts`) and storage's paper xStock pending-maker terminal and crypto
+      // never-filled close (`storage.ts`). No fill and no net: none writes `pnl` (no column default), so a wired check
+      // there would only ever log OBSERVED.
       // A caller that supplies no persisted value is logged `OBSERVED`, never counted as a pass.
       if (dbNetPnl !== undefined) {
         const roundTripOk = Math.abs(engineNetPnl - dbNetPnl) <= tolerance;
