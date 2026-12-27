@@ -103,6 +103,8 @@ Re-read at `origin/migration/aws-supabase` (base `cb572666b` for the running bui
 
 Row 107 (`T-W20C-SCALAR-LEG`) read zero certified bars on staging on 2026-12-27, across both xStock snapshot tables as retained (60m span unread). That zero came from a population that is empty by hypothesis: nothing writes certified rows until P8 has a live caller. So it is NOT evidence that row 107's stamp check can tell certified rows from uncertified ones. **P8's Step 7 carries that test:** once P8 writes certified rows, run row 107's predicate on a population that holds both kinds (a known-positive control: at least one certified and one uncertified bar), and show it separates them. Until then, cite the row-107 zero only as "no certified rows exist yet".
 
+The 60m table stays separate (Langston, 2026-12-27, message after `7c1beaa76`). Row 107's published claim names only the 15m table, and that is correct: the 60m zero is bounded by a retention window the record does not state. At P8's verification, either read the 60m bucket range and state it, or leave the 60m leg unstated. Do not widen the 15m sentence to both tables on the strength of the 60m zero.
+
 ## 5. Pre-registered close criterion — do not data-mine
 
 The batch closes only when both the data is in **and** a decision or action has been recorded from it.
