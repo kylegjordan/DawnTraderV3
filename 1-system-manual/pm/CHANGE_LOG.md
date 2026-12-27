@@ -1654,3 +1654,9 @@
 | 2026-12-27T07:43Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | Row 87a Step 5 done, parked before Step 6 | 1-system-manual/pm/archive/plan/2026-12.md (503de3d31) |
 | 2026-12-27T07:44Z | plan | Row 87a B-BALANCE-CORRECTNESS-PROOF Step 5 done, parked before Step 6; row 5b Step 4 closed | Langston 1586650080566575155, 1586648313254645863 | - |
 | 2026-12-27T09:53Z | plan | First staging release live (KD-273); staging reads sequenced one at a time; no app deploy before Jan 6 21:17Z | PM 1586682503610245264, 1586683336321925162 | - |
+| 2026-12-27T10:28Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | Release live; KD-274; OLD offline order | 1-system-manual/pm/archive/plan/2026-12.md (94fb6a9b0) |
+| 2026-12-27T10:28Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | Release live; KD-274; OLD offline order | 1-system-manual/pm/archive/plan/2026-12.md (94fb6a9b0) |
+| 2026-12-27T10:28Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | Release live; KD-274; OLD offline order | 1-system-manual/pm/archive/plan/2026-12.md (94fb6a9b0) |
+| 2026-12-27T10:28Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | Release live; KD-274; OLD offline order | 1-system-manual/pm/archive/plan/2026-12.md (94fb6a9b0) |
+| 2026-12-27T10:28Z | plan | Token Watch P10 ahead of 1j2, Linux tests right after the 107 pilot; OLD offline order 1b, 1c, 1d, 1e | KD-274; OLD 1586690186383855640 | - |
+| 2026-12-27T10:28Z | decision | KD-274: adjusted Token Watch install terms | DECISIONS.md KD-274 | - |
