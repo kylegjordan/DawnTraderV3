@@ -17,6 +17,7 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
 
+- **2026-12-27 04:33Z:** usage 29%. CI 52051402857 at f7da3fb1d RED on one check only (ANALYST's unlisted test, fixed at 6001e8ff7); 52055652261 at 4d328a1ac running with the fix. NEW: 3c Step 4 PROCEED, Step 5. ANALYST: 87a P1, P3, P5 to P8 pushed, P2 committed. INFRA: 5b Part 3b PROCEED, folding Part 4a. OLD resting until 08:15Z; #1281 after the release. 44 packs, watch for 45 at 08:30Z.
 - **2026-12-27 03:32Z:** usage 28%. CI green at ed7d7959b (52047875005). NEW: 3c built except P3, change list ready for Step 4, waiting on CI at 6fa21378e. ANALYST: 87a Step 3 offline, P7 options with Langston. INFRA: 5b Part 3b round 2 with Langston. OLD resting until 08:15Z. 42 packs. Release still set for 09:00Z.
 - **2026-12-27 02:32Z:** usage 27%. CI RED at 0d070fe43 on the mutation-anchor manifest (NEW told, fix owed before P7). NEW: 3c Step 3, most parts pushed at 5fabc0fd2. ANALYST: 87a Step 1 approved, Step 2 open offline. INFRA: 5b Part 3a round 4. OLD resting until 08:15Z. 42 packs. Release still set for 09:00Z.
 - **2026-12-27 01:33Z:** NEW: 3c Step 2 approved in full (1586557308190720106), Step 3 open on every part except P3 and storage choices. ANALYST: 87a scope r0.1 with Langston, 3 step-check gaps posted (1586557321482473553). INFRA: 5b Part 3a round 3 being prepared.
