@@ -53,6 +53,10 @@ export interface ReanchorInput {
   minNotionalDelta?: number;
   /** Free-text provenance; REQUIRED for 'measurement_override' (enforced below). */
   note?: string;
+  /** B-BALANCE-CORRECTNESS-PROOF OBJ-1 I4 (P3): the Kraken mirror reading the new balance was taken from — figure,
+   *  per-asset breakdown, fetch time. Passed ONLY by `reanchorToLive`; every other caller leaves the column NULL.
+   *  Refused on a measurement override (a deliberate non-mirror figure) and when its figure is not the new balance. */
+  mirrorSnapshot?: { mirrorBalanceUsd: number; breakdown: unknown[]; fetchedAt: string };
 }
 
 /**
@@ -163,6 +167,14 @@ export async function executeReanchor(input: ReanchorInput): Promise<{ anchorVer
       throw new Error(`[B8.2][anchor] Refusing measurement_override without substantive provenance in 'note' — a later reader must never misread this row as a Kraken mirror`);
     }
   }
+  if (input.mirrorSnapshot !== undefined) {
+    if (reason === 'measurement_override') {
+      throw new Error(`[B8.2][anchor] Refusing measurement_override carrying a mirror snapshot — an override is by definition not a Kraken mirror`);
+    }
+    if (input.mirrorSnapshot.mirrorBalanceUsd.toFixed(2) !== newBalance.toFixed(2)) {
+      throw new Error(`[B8.2][anchor] Refusing re-anchor (${reason}): mirror snapshot figure ${input.mirrorSnapshot.mirrorBalanceUsd} is not the new balance ${newBalance}`);
+    }
+  }
 
   return await db.transaction(async (tx) => {
     const [current] = await tx
@@ -183,6 +195,7 @@ export async function executeReanchor(input: ReanchorInput): Promise<{ anchorVer
       divergenceBps: input.divergenceBps !== undefined ? input.divergenceBps.toFixed(4) : null,
       minNotionalDelta: input.minNotionalDelta ?? null,
       note: input.note ?? null,
+      mirrorSnapshot: input.mirrorSnapshot ?? null,
     });
 
     if (current) {
@@ -227,6 +240,9 @@ export async function reanchorToLive(
     newBalance: mirror.mirrorBalanceUsd,
     reason,
     ...extras,
+    // B-BALANCE-CORRECTNESS-PROOF OBJ-1 I4 (P3): keep the reading the anchor was taken from, so the balance proof can
+    // check the anchor against the account it mirrors. Before this it was quoted in the alert and then dropped.
+    mirrorSnapshot: { mirrorBalanceUsd: mirror.mirrorBalanceUsd, breakdown: mirror.breakdown, fetchedAt: mirror.fetchedAt },
   });
 
   try {

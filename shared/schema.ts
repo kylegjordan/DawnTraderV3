@@ -1328,6 +1328,10 @@ export const portfolioAnchorEvents = pgTable("portfolio_anchor_events", {
   // mirror. NULL on machine-minted events; REQUIRED (enforced in executeReanchor) for
   // 'measurement_override'.
   note: text("note"),
+  // B-BALANCE-CORRECTNESS-PROOF OBJ-1 I4 (P3): the Kraken mirror reading behind the new balance
+  // ({ mirrorBalanceUsd, breakdown, fetchedAt }). Written ONLY by reanchorToLive; NULL on every other
+  // reason path and on every row before 2026-12-27. Never back-filled.
+  mirrorSnapshot: jsonb("mirror_snapshot"),
   occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => ({
   modeVersionIdx: uniqueIndex("portfolio_anchor_events_mode_version_idx").on(table.mode, table.anchorVersion),
