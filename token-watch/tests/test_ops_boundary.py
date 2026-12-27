@@ -103,8 +103,8 @@ def foreign_hosts(texts):
 ops_texts = {f: open(os.path.join(OPS, f), encoding="utf-8").read() for f in os.listdir(OPS) if f.endswith(".py")}
 coll_texts = {f: open(os.path.join(PKG, f), encoding="utf-8").read() for f in os.listdir(PKG) if f.endswith(".py")}
 
-print("expect: ops/ holds the six jobs")
-check("ops/ modules", OPS_MODULES == ["alert_mint", "birthcap_mint", "cold_offbox", "feed_watch", "store_watch",
+print("expect: ops/ holds the seven jobs (P10 adds followup_cursor_guard, the follow-up's cursor-lost guard)")
+check("ops/ modules", OPS_MODULES == ["alert_mint", "birthcap_mint", "cold_offbox", "feed_watch", "followup_cursor_guard", "store_watch",
                                     "unit_failed"],
       repr(OPS_MODULES))
 

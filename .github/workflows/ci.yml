@@ -269,6 +269,10 @@ jobs:
           # P10 (B-TOKEN-WATCH-FOLLOWUP-MEMORY, Langston Step 4 C-4(a)): the installer's per-install history fence
           python3 token-watch/tests/test_install_history.py
           python3 token-watch/tests/mutate_install_history.py
+          # P10 (B-TOKEN-WATCH-FOLLOWUP-MEMORY, Langston approval item (b) 1585751523550433424; PM exception
+          # 1585752027588206693): the stop-post receipt, the cursor guard, the hold and the timed stop; + mutants
+          python3 token-watch/tests/test_p10_measure.py
+          python3 token-watch/tests/mutate_p10_measure.py
           python3 token-watch/tests/test_collector.py
           python3 token-watch/tests/test_round2.py
           python3 token-watch/tests/test_wiring.py
