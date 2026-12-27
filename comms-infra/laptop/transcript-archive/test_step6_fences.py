@@ -8,9 +8,11 @@ name:
 Leg 1, CLASSIFY (AST over the four files): every `runner` parameter, every `runner=` keyword and every other `runner`
   name is assigned a contract: a parameter by its function, a keyword by the function it is passed to (the suite's
   `call(fn, ...)` wrapper forwards, so it inherits `fn`'s), any other use by the function whose parameter it is. A
-  `runner` anywhere else, or passed to a function with no contract - as a keyword OR positionally (`sorted(runner)`,
-  Step 4 Part 3b F-1) - FAILS. `nightly`'s own return, a 3-tuple whose
-  third element is a problem string, is a different shape and is excluded by name (C-26 rider).
+  `runner` anywhere else, or passed to a function with no contract - as a keyword, or as a bare-name positional
+  argument (`sorted(runner)`, Step 4 Part 3b F-1) - FAILS. A positional that is not the bare name (`runner[0]`,
+  `*runner`, `runner.pop()`) is not stamped; none of those hands a callee the runner to invoke. `nightly`'s own
+  return, a 3-tuple whose third element is a problem string, is a different shape and is excluded by name (C-26
+  rider).
 Leg 2, CALL IN ISOLATION: each suite runs in its own process under a profiler that records the `runner` every contract
   function is entered with, and where it was called from. Afterwards each recorded callable is called ONCE with dummy
   arguments and its return checked against its contract; that covers arms whose test never lets the runner run
@@ -34,7 +36,8 @@ THE CLOSURE FENCE (C-15, C-18, C-43). install_bin.py's frozen list must equal, b
 THE RENDER-PATH FENCE (C-37): the first-party modules in sys.modules after a fresh `import ci_build, ci_codex_capture`
   must equal the static AST closure of those two. The runtime view is taken the instant the import returns, so it
   sees module-scope imports only (a dynamic one at module scope shows in it and not in the closure; a dead import the
-  other way). Neither instrument sees an import made later, inside a function that runs at render time (Part 3b F-2),
+  other way). Neither instrument sees a DYNAMIC import made later, inside a function that runs at render time (a
+  plain function-level `import x` is in the static closure, C-20; Part 3b F-2),
   so the decidable half is a rule instead: DYNAMIC IMPORTS, every `importlib.import_module(...)` / `__import__(...)`
   call anywhere in the closure must name a literal standard-library module (`__import__("calendar")`), never a
   variable or a first-party name. A first-party module reached that way would be on no list and never installed.
@@ -422,19 +425,30 @@ def main(runner_only=False):
         ok("a planted path-read script is found", "dt_dupes.py" in path_reads(c2.values()))
         ok("so the frozen list would then fail the module check",
            {os.path.basename(p) for p in c2.values()} != frozen_mods)
-        ctl_folders = ((ta, ib.REPO_TA), (ci, ib.REPO_CI))
-        shutil.copy(os.path.join(ci, "ci_text.py"), os.path.join(ta, "ci_text.py"))
-        c3 = closure(["dt_archive_trigger"], (ta, ci))
-        ok("a same-named ci_text.py in the transcript-archive folder fails the PAIR check (it would read, not ship)",
-           folder_pairs(c3, ctl_folders) != frozen_pairs
-           and {os.path.basename(p) for p in c3.values()} >= frozen_mods,
-           sorted(folder_pairs(c3, ctl_folders) ^ frozen_pairs))
         with open(os.path.join(ci, "ci_codex_capture.py"), "a", encoding="utf-8") as fh:
             fh.write("\n\ndef _planted_dyn(name):\n    import importlib\n    importlib.import_module('ci_config')\n"
                      "    return __import__(name), __import__('calendar')\n")
         d3 = dynamic_imports([os.path.join(ci, "ci_codex_capture.py")])
         ok("a first-party name and a variable through importlib / __import__ are refused; a literal stdlib one is not",
            sorted(l for _, _, l in d3) == ["__import__(name)", "importlib.import_module('ci_config')"], d3)
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
+    # F-3 on its OWN clean copy pair (Part 3b r2): on the planted tree above the pair set already differs, so the
+    # control could not fail
+    t = tempfile.mkdtemp(prefix="step6-closure-pair-")
+    try:
+        ta, ci = os.path.join(t, "ta"), os.path.join(t, "ci")
+        shutil.copytree(HERE, ta, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(CI, ci, ignore=shutil.ignore_patterns("__pycache__", "*.json*"))
+        ctl_folders = ((ta, ib.REPO_TA), (ci, ib.REPO_CI))
+        c0 = closure(["dt_archive_trigger"], (ta, ci))
+        ok("a clean copy pair gives exactly the frozen pairs (the pair control's baseline)",
+           folder_pairs(c0, ctl_folders) == frozen_pairs, sorted(folder_pairs(c0, ctl_folders) ^ frozen_pairs))
+        shutil.copy(os.path.join(ci, "ci_text.py"), os.path.join(ta, "ci_text.py"))
+        c3 = closure(["dt_archive_trigger"], (ta, ci))
+        ok("a same-named ci_text.py in the transcript-archive folder: every basename still matches, the PAIRS do not",
+           {os.path.basename(p) for p in c3.values()} == frozen_mods and folder_pairs(c3, ctl_folders) != frozen_pairs,
+           sorted(folder_pairs(c3, ctl_folders) ^ frozen_pairs))
     finally:
         shutil.rmtree(t, ignore_errors=True)
     ok("a capture list one short fails", copied_capture(os.path.join(HERE, "mutate_dt_archive_run.py"))
