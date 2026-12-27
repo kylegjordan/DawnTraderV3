@@ -27,7 +27,6 @@ import {
   REGIME_ARCHIVE_SCHEMA,
   ARCHIVE_DIR,
   TELEMETRY_DIR,
-  CANONICAL_PATH,
   RegimeArchiveRecord,
   RegimeArchiveMetrics,
   RegimeArchiveMetadata,
@@ -37,7 +36,9 @@ import {
   addManifestEntry,
   getManifest,
 } from '../core/archival/regime-archiver';
+import { readPredictiveWeights } from '../core/archival/predictive-weights-state';
 import { getAdjustments } from '../core/logging/predictive-adjustments';
+import type { CanonicalRegimeType } from '../config/canonical-regime-strategy-map';
 
 const MANIFEST_PATH = path.join(TELEMETRY_DIR, 'regime_performance_manifest.json');
 const MAX_RETRIES = 3;
@@ -60,19 +61,6 @@ interface TelemetrySnapshot {
       source?: string;
     };
   };
-}
-
-interface CanonicalWeights {
-  _schema?: string;
-  _metadata?: {
-    version: number;
-    source: string;
-    updatedAt: string;
-    dynamicROISettings?: {
-      baseROI?: number;
-    };
-  };
-  [regime: string]: unknown;
 }
 
 function ensureDirectories(): void {
@@ -118,23 +106,6 @@ function loadLatestTelemetry(): { snapshot: TelemetrySnapshot; version: number }
   }
 }
 
-function loadCanonicalWeights(): { weights: CanonicalWeights; version: number } | null {
-  if (!fs.existsSync(CANONICAL_PATH)) {
-    console.warn('[11.7E][Archive] Canonical weights not found');
-    return null;
-  }
-  
-  try {
-    const content = fs.readFileSync(CANONICAL_PATH, 'utf8');
-    const weights = JSON.parse(content) as CanonicalWeights;
-    const version = weights._metadata?.version || 1;
-    return { weights, version };
-  } catch (err) {
-    console.error('[11.7E][Archive] Error loading canonical weights:', err);
-    return null;
-  }
-}
-
 function validateRecord(record: Partial<RegimeArchiveRecord>): boolean {
   const requiredMetrics = ['winRate', 'avgPnL', 'skipRatio', 'confidence'];
   const missing = requiredMetrics.filter(m => 
@@ -164,8 +135,6 @@ export async function archiveRegimeMetrics(): Promise<{
   message: string;
 }> {
   console.log('[11.7E][Archive] Starting regime metrics archival...');
-  ensureDirectories();
-  
   const telemetryData = loadLatestTelemetry();
   if (!telemetryData) {
     return {
@@ -176,18 +145,28 @@ export async function archiveRegimeMetrics(): Promise<{
     };
   }
   
-  const canonicalData = loadCanonicalWeights();
-  if (!canonicalData) {
+  const { snapshot: telemetry, version: telemetryVersion } = telemetryData;
+  const regimes = Object.keys(telemetry).filter(regime => !regime.startsWith('_'));
+  let canonicalData: ReturnType<typeof readPredictiveWeights>;
+  try {
+    canonicalData = readPredictiveWeights({ requireActive: true });
+    for (const regime of regimes) {
+      if (!Object.hasOwn(canonicalData.weights, regime)) {
+        throw new Error(`No canonical weights for telemetry regime ${regime}`);
+      }
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error('[11.7E][Archive] Canonical weight read refused:', message);
     return {
       success: false,
       recordCount: 0,
       filename: null,
-      message: 'No canonical weights available',
+      message,
     };
   }
-  
-  const { snapshot: telemetry, version: telemetryVersion } = telemetryData;
-  const { weights: canonical, version: canonicalVersion } = canonicalData;
+  ensureDirectories();
+  const { weights: canonical, descriptor: { version: canonicalVersion } } = canonicalData;
   
   const fromDate = new Date();
   fromDate.setDate(fromDate.getDate() - 7);
@@ -206,11 +185,9 @@ export async function archiveRegimeMetrics(): Promise<{
   let totalConfidence = 0;
   let recordCount = 0;
   
-  for (const regime of Object.keys(telemetry)) {
-    if (regime.startsWith('_')) continue;
-    
+  for (const regime of regimes) {
     const regimeData = telemetry[regime];
-    const regimeWeights = canonical[regime] as { momentum?: number; volatility?: number; trend?: number } | undefined;
+    const regimeWeights = canonical[regime as CanonicalRegimeType];
     
     for (const strategy of Object.keys(regimeData)) {
       const strategyData = regimeData[strategy];
@@ -226,9 +203,7 @@ export async function archiveRegimeMetrics(): Promise<{
       const confidence = (winRate * 0.4 + Math.max(0, avgPnL * 10) * 0.4 + (1 - skipRatio) * 0.2);
       const dynamicROI = canonical._metadata?.dynamicROISettings?.baseROI ?? 0.02;
       
-      const momentumWeight = regimeWeights?.momentum ?? 0.33;
-      const volatilityWeight = regimeWeights?.volatility ?? 0.33;
-      const trendWeight = regimeWeights?.trend ?? 0.34;
+      const { momentum: momentumWeight, volatility: volatilityWeight, trend: trendWeight } = regimeWeights;
       
       const metrics: RegimeArchiveMetrics = {
         winRate,

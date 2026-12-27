@@ -15532,7 +15532,8 @@ Provide specific, actionable recommendations.`,
           frequency: task.frequency,
           lastRun: task.lastRun,
           nextRun: task.nextRun,
-          status: task.status
+          status: task.status,
+          lastOutcome: task.lastOutcome,
         }))
       });
     } catch (error: any) {
@@ -15553,7 +15554,11 @@ Provide specific, actionable recommendations.`,
       const { schedulerRegistry } = await import('./services/scheduler-registry');
       
       // Execute the task manually
-      await schedulerRegistry.executeTask(taskName);
+      const result = await schedulerRegistry.executeTask(taskName);
+      if (result) {
+        const status = result.ok ? 200 : result.outcome === 'held' || result.outcome === 'busy' ? 409 : 503;
+        return res.status(status).json(result);
+      }
       
       res.json({ 
         ok: true, 
