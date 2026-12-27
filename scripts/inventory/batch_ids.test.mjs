@@ -33,7 +33,8 @@ subjects.forEach((s, i) => {
 ok('every fixture id reads whole in the checker (the list itself is sound)', FIX.ids.every((s) => extractBatchId(s) === s), JSON.stringify(FIX.ids.filter((s) => extractBatchId(s) !== s)));
 ok('no fixture non-id reads as a whole id in the checker', FIX.not_ids.every((s) => extractBatchId(s) !== s));
 
-// 1b. The unquoted form (ANY) and the whole-id test (is_batch_id), used by status_pass.py, dup_sweep.py and unify.py.
+// 1b. The unquoted form (ANY) and the whole-id test (is_batch_id). No script imports them since B-INVENTORY-SCRIPT-ROOT-REDIRECT
+// deleted their three users; the corpus arm (1d) keeps both readings pinned to the checker's.
 const t = py(['--read-text'], JSON.stringify(subjects));
 ok('the unquoted reader runs', t.status === 0, t.stderr);
 const pyText = t.status === 0 ? JSON.parse(t.stdout) : [];
@@ -62,14 +63,6 @@ tokens.forEach((s, i) => {
   if (pyCorpus[i]?.[1] !== (extractBatchId(s) === s) || pyFirst !== js) disagree.push(`${s} py=${pyFirst}/${pyCorpus[i]?.[1]} js=${js}`);
 });
 ok(`the Python copy agrees with BATCH_ID_PATTERNS on all ${tokens.length} corpus tokens`, disagree.length === 0, disagree.slice(0, 10).join('; '));
-
-// 1c. Every inventory script reads ids through batch_ids.py and holds no grammar of its own.
-for (const f of ['unify.py', 'inventory.py', 'issues_deep.py', 'status_pass.py', 'dup_sweep.py']) {
-  const src = readFileSync(join(HERE, f), 'utf8');
-  ok(`${f} imports from batch_ids`, /^from batch_ids import /m.test(src));
-  ok(`${f} carries no batch-id grammar literal of its own`, !/\(\?:B\||\(B\|F\||B-\[A-Z0-9\]\[A-Z0-9-\]|P19-B\[0-9\]/.test(src));
-}
-ok('unify.py no longer carries its own batch EQUIV table', !/^EQUIV\s*=/m.test(readFileSync(join(HERE, 'unify.py'), 'utf8')));
 
 // 2. The aliases: same map as the checker, from the same file.
 const a = py(['--aliases']);
