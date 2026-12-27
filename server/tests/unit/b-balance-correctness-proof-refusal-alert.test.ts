@@ -104,12 +104,21 @@ describe('P8 — the consecutive-refusal page', () => {
     }
   });
 
-  it('modes keep separate streaks and keys', async () => {
-    const h = harness(2);
-    await h.m.onRefusal('paper', 'p'); await h.m.onRefusal('live', 'l');
+  it('live mode is not counted (Gate C C-2): a definitional refusal never pages and never clears', async () => {
+    const h = harness(1);
+    for (let i = 0; i < 5; i++) await h.m.onRefusal('live', `l${i}`);
+    await h.m.onSuccess('live');
     expect(h.added).toHaveLength(0);
-    await h.m.onRefusal('live', 'l2');
-    expect(h.added.map((a) => a.dedupe_key)).toEqual([moneyHeldAlertKey('live')]);
+    expect(h.resolves).toHaveLength(0);
+    expect(h.m.peek('live').count).toBe(0);
+    await h.m.onRefusal('paper', 'p'); // positive control: the same harness pages paper at once
+    expect(h.added.map((a) => a.dedupe_key)).toEqual([moneyHeldAlertKey('paper')]);
+  });
+
+  it('the page tells the reader to resolve, never acknowledge (Gate C C-1, ALERT_HANDLING_PROTOCOL)', async () => {
+    const h = harness(1);
+    await h.m.onRefusal('paper', 'r');
+    expect(h.added[0].body).toMatch(/Do NOT acknowledge it/);
   });
 
   it('concurrent refusals at the threshold write one page', async () => {
@@ -136,6 +145,19 @@ describe('P8 — the consecutive-refusal page', () => {
   it('the resolving actor is a canonical machine actor (resolveAlert refuses any other)', () => {
     const row = ALERT_ACTORS.find((a) => a.value === MONEY_HELD_ALERT_ACTOR);
     expect(row?.tag).toBe('machine');
+  });
+});
+
+describe('P8 — the production singleton (Gate C C-3)', () => {
+  it('two concurrent first calls share ONE monitor, so neither increment is lost', async () => {
+    vi.resetModules();
+    vi.doMock('../../services/module-constants-service.js', () => ({ getCachedNumberRequired: () => 99, GLOBAL_KEY: 'g' }));
+    vi.doMock('../../services/system-alerts.js', () => ({ addAlert: vi.fn(async () => ({ id: 'x' })), resolveAlertsByDedupeKey: vi.fn(async () => []) }));
+    const { moneyHeldRefusalMonitor } = await import('../../services/money-held-refusal-alert');
+    await Promise.all([moneyHeldRefusalMonitor.onRefusal('paper', 'a'), moneyHeldRefusalMonitor.onRefusal('paper', 'b')]);
+    expect(moneyHeldRefusalMonitor.peek('paper').count).toBe(2);
+    vi.doUnmock('../../services/module-constants-service.js');
+    vi.doUnmock('../../services/system-alerts.js');
   });
 });
 

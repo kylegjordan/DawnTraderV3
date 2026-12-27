@@ -11,7 +11,12 @@
  * - Threshold: `module_constants` `money_held` / `refusal_alert_streak` (global row), read from the warmed cache. There is
  *   NO coded default (Kyle 2026-05-01). If the row cannot be read the page fires on the FIRST refusal and says so: an
  *   unreadable threshold makes the page louder, never silent. The value is sized from the batch's §D.8 read.
- * - One alert per mode, `money-held-unavailable-<mode>`; `addAlert`'s dedupe makes a repeat a no-op.
+ * - PAPER ONLY (Langston Gate C C-2, owner's decision 2026-12-27): `computeMoneyHeld` refuses EVERY live call by
+ *   construction until live money held is defined (Phase 21), so a live streak would page at once and could never
+ *   clear itself — a hand resolve would free the key and the next streak would re-mint it. Live refusals are passed in
+ *   (the producer wiring stays mode-agnostic and tested) and ignored here. Re-open when live money held is defined; the
+ *   rider is on `#618`.
+ * - One alert, `money-held-unavailable-paper`; `addAlert`'s dedupe makes a repeat a no-op.
  * - Clear: the first success after a page (or after process start, when an alert raised before a restart may still be
  *   open) resolves every open row under the key as the machine actor `money-held-monitor`, transport `engine`.
  * - Never changes the money-held result: an alert write or resolve that throws is logged and retried on the next event.
@@ -61,6 +66,7 @@ export function createMoneyHeldRefusalMonitor(deps: MoneyHeldAlertDeps): MoneyHe
 
   return {
     async onRefusal(mode, reason) {
+      if (mode !== 'paper') return; // C-2: live is a definitional refusal with no clear edge (see header)
       const s = state[mode];
       s.count += 1;
       if (s.startedAt === null) { s.startedAt = deps.now(); s.firstReason = reason; }
@@ -92,7 +98,9 @@ export function createMoneyHeldRefusalMonitor(deps: MoneyHeldAlertDeps): MoneyHe
           title: `Money held keeps refusing in ${mode} mode — new opens are not being sized`,
           body: `Money held has refused ${s.count} time(s) in a row in ${mode} mode since ${startedIso}; the page fires at ${thresholdText}. `
             + `While it refuses, both sizers skip the open and the position cap reads unavailable. First reason: ${s.firstReason}. `
-            + `Latest reason: ${reason}. Owner CC-C (B-BALANCE-CORRECTNESS-PROOF OBJ-6). This row resolves itself on the next successful money-held read.`,
+            + `Latest reason: ${reason}. Owner CC-C (B-BALANCE-CORRECTNESS-PROOF OBJ-6). This row resolves itself on the next successful money-held read. `
+            + `Do NOT acknowledge it: an ack takes it out of every session's alert read while money held is still refusing. `
+            + `Resolve it by hand only with the cause fixed (ALERT_HANDLING_PROTOCOL, dedupe-keyed robot rows).`,
           metadata: {
             mode, consecutiveRefusals: s.count, streakStartedAt: startedIso, threshold: threshold ?? 'unreadable',
             thresholdProblem, firstReason: s.firstReason, latestReason: reason, suggested_owner: 'CC-C',
@@ -108,6 +116,7 @@ export function createMoneyHeldRefusalMonitor(deps: MoneyHeldAlertDeps): MoneyHe
     },
 
     async onSuccess(mode) {
+      if (mode !== 'paper') return;
       const s = state[mode];
       const streak = s.count;
       s.count = 0; s.startedAt = null; s.firstReason = null; s.paged = false;
@@ -133,19 +142,27 @@ export function createMoneyHeldRefusalMonitor(deps: MoneyHeldAlertDeps): MoneyHe
 /** The production monitor: the warmed `module_constants` cache and the staging alert queue, loaded on first use. */
 export const moneyHeldRefusalMonitor: MoneyHeldRefusalMonitor = (() => {
   let inner: MoneyHeldRefusalMonitor | null = null;
-  const get = async (): Promise<MoneyHeldRefusalMonitor> => {
-    if (inner) return inner;
-    const [{ getCachedNumberRequired, GLOBAL_KEY }, alerts] = await Promise.all([
-      import('./module-constants-service.js'),
-      import('./system-alerts.js'),
-    ]);
-    inner = createMoneyHeldRefusalMonitor({
-      readThreshold: () => getCachedNumberRequired(MONEY_HELD_THRESHOLD_MODULE, MONEY_HELD_THRESHOLD_CONSTANT, GLOBAL_KEY),
-      addAlert: (opts) => alerts.addAlert(opts),
-      resolveByKey: (key, by, evidence, transport) => alerts.resolveAlertsByDedupeKey(key, by, evidence, transport),
-      now: () => Date.now(),
-    });
-    return inner;
+  // Gate C C-3: memoize the PROMISE, so two concurrent first calls share one monitor (an orphaned second monitor would
+  // lose its increment, undercounting exactly in the first refusal burst). A failed load clears it for a retry.
+  let initPromise: Promise<MoneyHeldRefusalMonitor> | null = null;
+  const get = (): Promise<MoneyHeldRefusalMonitor> => {
+    if (!initPromise) {
+      initPromise = (async () => {
+        const [{ getCachedNumberRequired, GLOBAL_KEY }, alerts] = await Promise.all([
+          import('./module-constants-service.js'),
+          import('./system-alerts.js'),
+        ]);
+        inner = createMoneyHeldRefusalMonitor({
+          readThreshold: () => getCachedNumberRequired(MONEY_HELD_THRESHOLD_MODULE, MONEY_HELD_THRESHOLD_CONSTANT, GLOBAL_KEY),
+          addAlert: (opts) => alerts.addAlert(opts),
+          resolveByKey: (key, by, evidence, transport) => alerts.resolveAlertsByDedupeKey(key, by, evidence, transport),
+          now: () => Date.now(),
+        });
+        return inner;
+      })();
+      initPromise.catch(() => { initPromise = null; });
+    }
+    return initPromise;
   };
   const safe = async (fn: (m: MoneyHeldRefusalMonitor) => Promise<void>, what: string): Promise<void> => {
     try { await fn(await get()); } catch (e) {
