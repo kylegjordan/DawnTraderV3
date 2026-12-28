@@ -2539,6 +2539,8 @@ B.5 W2.0b built a detect-replay harness (`scripts/b5-w20b-entry-replay.ts`) to s
 
 ➕ **2026-12-28 (CC-A, row 1e, `B-TRADE-RECORD-RETENTION` close-out):** stated at the close-out, NOT closed by it (scope §0.3). Still open under its own head and home.
 
+➕ **2026-12-28 (CC-A), live carrier:** the home above was never confirmed. Until Kyle slots it, this entry is carried in `1-system-manual/pm/PM_TASK_LIST.md` T6 item 78 (owner Kyle as decider, carried by PM); a new batch needs Kyle's agreed list (2026-10-19). Failure condition: a database is rebuilt from the migrations before it is slotted.
+
 ### #627 OPEN 2026-07-31 (CC-C places the general form at NEW Claude's hand-off — *"the general form is yours to place"* — with instances from **two** sessions; **PROPOSED AMENDMENT to CLAUDE.md rule 29, NOT applied: rule 29 is Langston-ruled and binds all four parties, so it is filed rather than edited unilaterally**) — ★★ AN INCOMPLETE CONTROL CAN **CLEAR A REAL DEFECT**, AND IT LOOKS EXACTLY LIKE RIGOUR WHILE DOING IT
 **PROPOSED LINE, for rule 29(b)'s rationale:**
 > **A CONTROL MUST REPLAY THE FULL CHAIN, OR ITS NEGATIVE IS UNINFORMATIVE.** 29(b) already requires an instrument be shown able to return a known-positive **before its silence counts**. This extends the same test from the instrument's **REACH** to its **COMPLETENESS**: a control that omits a step the real path performs can produce a **FALSE NEGATIVE against a TRUE hypothesis** — and unlike a wrong number, **it presents as caution.**
