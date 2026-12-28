@@ -8,6 +8,7 @@ change-class: architecture
 - **Posture:** offline until a release carries it. It stays out of the #707 release and clear of increment D's window. Nothing deploys before Jan 6 21:17Z (KD-273).
 - **Ref read:** `origin/migration/aws-supabase` at `88dec28ba`, Dec 28 about 16:10Z.
 - **Board card:** `PVTI_lAHODmulEM4BfQP4zhV3p_0` (Scope).
+- **r1 (this text) folds Langston's Step-1 review `1587140913673785404`** (CHANGES-NEEDED, three items, then PROCEED to Step 2): (1) OBJ-1's failure posture is per reader, not "refuse" for all nine; (2) OBJ-1's census PROOF carves out artifact checks by name; (3) every OBJ-1 reader has a §4 row. Also OBJ-2's population is anchored to the record's role, and OBJ-3 names the shutdown step its flush joins. r0 was `e4d923647`.
 
 ## 1. What this batch is for
 
@@ -29,8 +30,21 @@ Each objective carries a PROOF line written now, before any data: the instrument
 
 **OBJ-1 — One process identity, read once, bound to the running code.**
 - **What:** a single module exports `buildSha`, `bootId`, `pid` and `processStartedAt`:
-  - `buildSha` comes from the build-time define `__DAWNTRADER_BUILD_SHA__` (`scripts/build-server.mjs:14`), validated as 40 lowercase hex. `'unknown'` or a malformed value refuses: the writer will not start and raises a self-clearing alert, the pattern `cost-environment-writer.ts` already uses (System Manual, the cost-capture writer note at `SYSTEM_MANUAL.md:933`).
+  - `buildSha` comes from the build-time define `__DAWNTRADER_BUILD_SHA__` (`scripts/build-server.mjs:14`), validated as 40 lowercase hex. **The module never refuses at import.** An absent define (under `tsx` and vitest it is undefined), `'unknown'` (the build's default by design, `build-server.mjs:5,10`: *"A source-only build can serve normally, with the exact-build recorder disabled"*) or a malformed value makes `buildSha` **null**. A module that refused at import would take down the server and every test that transitively imports a reader, and would kill the liveness route `dt-deploy` asserts against.
+  - **The posture is per reader, and each keeps the one it was built with** (the table below, from each site's own words at the ref). Writers of constraint-bearing evidence columns (NOT NULL or a 40-hex CHECK) call `requireBuildSha(<writer>)`, which refuses that writer and raises its self-clearing alert, the pattern `cost-environment-writer.ts:31` already uses. Liveness, diagnostics and the reconnect host read the nullable value and report null, honestly.
   - `bootId` is one id per process.
+
+  | reader (at `88dec28ba`) | what it does today on a missing or bad build | column it feeds | posture after |
+  |---|---|---|---|
+  | `server/routes/calibration.ts:26-31` | null fallback (define absent or malformed) | none (response field) | honest null |
+  | `server/exchanges/kraken/obj5-reconnect-host.ts:15-20` | bare `return` (no identity) | none (reconnect host record) | honest null |
+  | `server/routes/health.ts:42-49` | null: *"absent file → null, honest"* | none (liveness `buildSha`) | honest null; never refuses |
+  | `server/services/level-basis-funnel-writer.ts:27-29` | null | `level-basis-funnel.jsonl` `lifetime.buildSha` (file) | honest null |
+  | `server/services/market-data/kraken-price-source-diagnostics.ts:72-75` | null | none (diagnostics) | honest null |
+  | `server/services/passive-archive/crypto-recorder-boot-record.ts:96,118` | null: *"never invented"* (via `cost-environment-writer.readBuildSha`) | `crypto_recorder_boots.build_sha`, nullable (`2026-12-23-b-recorder-boot-set.sql:37`) | honest null |
+  | `server/services/passive-archive/xstock-bar-availability.ts:86-97` | throws at import in production; `'non-production'` otherwise | `writer_build_sha` NOT NULL `<> ''` (observation) and 40-hex CHECK (handoff) (`2026-10-15-b-…-observation.sql:13,28`, `2026-10-15-c-…-handoff.sql:10`) | refuse; the `'non-production'` placeholder is a Step-2 disposition, and this file changes only after #707 serves |
+  | `server/services/data-archive/exact-archive-evidence.ts:71` | throws on call | `producing_build_sha` 40-hex CHECK (`…-observation.sql:79`) | refuse at the call |
+  | `server/services/cost-environment-writer.ts:217-226` | the writer refuses to start and raises an alert | `cost_environment_snapshots.build_sha` NOT NULL 40-hex (`2026-12-03-b-cost-env-capture.sql:64,87`) | refuse at writer start |
 - **Census today:** there is no shared helper. Nine readers each read the build sha their own way:
   - two from the define (`calibration.ts:28-34`, `obj5-reconnect-host.ts:15-20`);
   - seven from the file `dist/BUILD_SHA`: `health.ts:46-49` per request, `level-basis-funnel-writer.ts:27-29`, `kraken-price-source-diagnostics.ts:72-75`, `xstock-bar-availability.ts:86-88`, `cost-environment-writer.ts:217-226`, `exact-archive-evidence.ts:71`, `crypto-recorder-boot-record.ts:118`.
@@ -40,11 +54,13 @@ Each objective carries a PROOF line written now, before any data: the instrument
   - **Hypothesis, reach not yet tested:** whether any real interval exists in which the old process answers the liveness route after the new build is on disk. `pm2 restart` returns after the restart, which may close it. Step 2 measures the interval from the deploy log before this is called a defect.
 - **PROOF:**
   - A unit test runs the module with a define that differs from a planted `dist/BUILD_SHA`. PASS: it reports the define. FAIL: it reports the file.
-  - A census at the Step-4 ref shows zero direct `dist/BUILD_SHA` reads in `server/` outside the module. `scripts/dt-deploy.sh`'s artifact check stays, because it checks the artifact, not the process.
-  - A malformed-define test. PASS: it refuses and raises the alert. FAIL: it starts.
+  - A census at the Step-4 ref shows zero direct `dist/BUILD_SHA` reads in `server/` outside the module, **except the artifact checks, named:** `scripts/dt-deploy.sh`, `server/scripts/b-cron-missed-catchup-harness.ts:49`, `server/scripts/b-xstock-bar-availability-capacity-gate.ts:435` and `server/scripts/b-xstock-bar-availability-verdict-runner.ts:457,620`. They interrogate the built artifact, not the running process, so they stay (the last two are #707-owned code this batch does not touch).
+  - A malformed-define test per posture. PASS: an honest-null reader reports null and keeps serving; a refusing writer refuses and raises its alert. FAIL: a honest-null reader refuses, or a refusing writer starts.
+  - An import test with the define absent (the `tsx` and vitest case). PASS: the module and every honest-null reader import cleanly. FAIL: an import throws.
 
 **OBJ-2 — Every measured record names its build and its process.**
-- **Population:** defined at Step 2 by census, not here: every table or file that an open `DEPLOY_WINDOWS` row, a calibration study, or the row-100 learning record reads as a measurement.
+- **Population, anchored to the record's role (Langston `1587140913673785404`):** every record from which a measurement can be derived — the trade, VTS, signal-archive and archive-evidence lanes, and any other table or file of that kind the census finds. An open `DEPLOY_WINDOWS` row, a calibration study or the row-100 learning record reading a table is **evidence that it qualifies, never the boundary**: the migration is the expensive part to repeat, and a table no window reads today may be read by one in March.
+- **The Step-2 census states:** its as-of time and ref, the corpora searched, the `DEPLOY_WINDOWS` fold it used (last-wins, amends included) and a positive control. Its load-bearing leg is an absence (a measurement record with no build column), so the control must show the search finding a table that does carry one.
 - **Known now, with a stamp already:** `crypto_recorder_boots`, `cost_environment_snapshots`, the xStock bar-availability tables (`writer_build_sha`), `data_archive_exact_evidence` (`producing_build_sha`), `calibration_epoch_boundaries` (`deploy_sha`), and `level-basis-funnel.jsonl` (`lifetime.buildSha`).
 - **Known now, with no build column:** the trade, VTS and signal-archive tables. A search of `server`, `shared`, `drizzle` and `scripts` for every build-sha spelling found none.
 - **The change:** each record in the population gains `writer_build_sha` and `writer_boot_id`, written from OBJ-1's module and NOT NULL on new rows. Old rows stay NULL and read as **unstamped**. No backfill guesses a build.
@@ -62,13 +78,14 @@ Each objective carries a PROOF line written now, before any data: the instrument
 - **The change:**
   - Each file gains per-build segments `{buildSha, bootId, segmentStartedAt, savedAt, counts}`. A boot under a new boot id freezes the old segment and opens a new one.
   - The cumulative view the endpoints return today is kept, so no current reader changes meaning. Segments are added beside it.
-  - A flush runs at graceful shutdown.
+  - A flush runs at graceful shutdown. **It joins the synchronous step `synchronousStopsAndTrailingStates`** (`server/index.ts:1787-1798` at `88dec28ba`, beside `persistTrailingStates()` at `:1793`), which runs after `rtbRefreshService.stop()`, the aggregator flush, `centralClock.stop()`, `priceCache.shutdown()` and `systemHealth.stop()`. It takes no row in `SHUTDOWN_STEP_BUDGET_MS` (that table is in #707's file, which this batch does not touch). The flush is synchronous, like its neighbour.
+  - **What the flush does not save, stated:** (a) a count recorded after the flush and before `process.exit`, by a cycle already in flight when the clock stopped; whether any such cycle can be in flight there is measured at Step 2; (b) the last 60 s on any exit that is not graceful (a crash, an OOM kill, a failed earlier shutdown step, whose catch path skips this step), as today.
   - The format change carries the existing counts into a labelled `pre-stamp` segment. **It must not take the discard path**, because rows 99b and 99c read these funnels.
 - **Kyle's original intent is kept (see §4):** *"a restart should PAUSE+RESUME the suppression window, not reset it."*
 - **PROOF:**
   - Reload test from an old-format file. PASS: the counts arrive in `pre-stamp` and the totals are unchanged. FAIL: discarded or altered.
   - Two-boot test. PASS: segment A frozen, segment B open, cumulative = A + B. FAIL: pooled without segments, or reset.
-  - Shutdown test. PASS: counts written in the last 60 s survive a `SIGTERM`. FAIL: lost.
+  - Shutdown test. PASS: counts recorded before the shutdown step runs survive a graceful `SIGTERM`. FAIL: lost. **The PASS is narrower than "the last 60 s survive":** it excludes (a) and (b) above, and the report says so.
   - The incompatible-payload test (Langston's KD-283 condition): the expected output is written in the test **before** it runs.
 
 **OBJ-4 — Counters an open window reads that are held only in memory are saved per build, or declared single-process.**
@@ -112,11 +129,17 @@ Each objective carries a PROOF line written now, before any data: the instrument
 | liveness `buildSha` (`health.ts`) | 1 | `354ace0ca` 2026-08-05 *"B-DEPLOY-LOCK Step-3: dt-deploy + build-identity liveness + OBJ-8 deletion (#649, #140)"*. The comment says *"the RUNNING build's identity"* | prove the serving process is the deployed code | **(2):** the source moves to the process-bound define; the reach is to be tested at Step 2 (OBJ-1) |
 | `provenanceDrops` | 1 | `789a67043` 2026-12-23 *"B-PAPER-LANE-PROVENANCE Step 3: paper decision provenance, join key and drop counters (P1-P6)"* | count paper provenance drops since boot | **(2)**, after row 106 serves |
 | `ohlc-bars.ts` `_refusals` | 1 | `0919b7be8` 2026-12-23 *"B-ORCH-BAR-TIME Step 3: one crypto bar converter, at the fetch, for all eight readers"* | count bar-time contract refusals | **(2)**, after row 99c serves |
+| `server/routes/calibration.ts` build read | 1 (source changes; response field) | `4ead9919a` 2026-12-27 *"P19-B-FEEVIABILITY #686: place the serving learned-weights code on the shared branch (release-plan r3)"* (the first `BUILD_SHA` commit on this path at the ref, `git log -S`) | report the serving build with the learned weights, null when unknown | **(1)**, moves onto OBJ-1, honest null kept |
+| `obj5-reconnect-host.ts` identity | 1 (source changes) | `cdb410191` 2026-11-29 *"B-PRICE-FEED-COVERAGE: prepare unattended OBJ-5 retention and placement"* | a process-bound host identity for the reconnect record; no identity on a bad define | **(1)**, moves onto OBJ-1, bare return kept as honest null |
+| `kraken-price-source-diagnostics.ts` build read | 1 (source changes; diagnostics) | `2dbc2b568` 2026-11-26 *"B-KRAKEN-PRIMARY-KEY-RESOLUTION integrate reviewed pricing diagnostics"* | tag diagnostics with the build, null when absent | **(1)**, moves onto OBJ-1, honest null kept |
+| `xstock-bar-availability.ts` `XSTOCK_BAR_WRITER_BUILD_SHA` | 1 (source changes; DB-visible: NOT NULL and 40-hex CHECK columns) | `4be3426e9` 2026-10-15 *"B-XSTOCK-BAR-AVAILABILITY Step-9: instrument graded observation"* | the graded observation's writer names its build; production refuses without one | **(2)**: moves onto OBJ-1 with the refusing posture, only after #707 serves; the `'non-production'` placeholder is dispositioned at Step 2 |
+| `exact-archive-evidence.ts` `readExactArchiveBuildSha` | 1 (source changes; DB-visible: 40-hex CHECK) | `6dadbb614` 2026-10-15 *"B-XSTOCK-BAR-AVAILABILITY Step-9: close observation proof gaps"* | exact archive evidence names the producing build or refuses | **(1)**, moves onto OBJ-1, refuse at the call kept |
+| `crypto-recorder-boot-record.ts` build read | 1 (source changes; DB-visible: nullable `build_sha`) | `82398cdfd` 2026-12-23 *"B-RECORDER-BOOT-SET Step 3: every crypto recorder boot writes its coin list (row 118, #1072)"* | each recorder boot records its build, null and never invented | **(1)**, moves onto OBJ-1, honest null kept |
 | `level-basis-funnel-writer.ts` | 2 (the model) | `1e83a320b` 2026-11-07 *"B-PRICE-SIDE-BY-JOB 8c Step-3 …"*. Body: *"P7: /var/log/dawntrader/level-basis-funnel.jsonl, one snapshot per 15 min with the lifetime anchor"* | the existing per-snapshot lifetime anchor (pid, start, build): the closest model for OBJ-3/4 | (1); it moves onto OBJ-1's module |
-| `cost-environment-writer.ts` build read | 2 | B-COST-ENV-CAPTURE (System Manual `:933`) | refuse on a bad build identity | (1); moves onto OBJ-1 |
+| `cost-environment-writer.ts` build read | 1 (source changes; DB-visible: NOT NULL 40-hex) | B-COST-ENV-CAPTURE (System Manual `:933`; `2026-12-03-b-cost-env-capture.sql:20` *"the writer refuses to start rather than write a guessed one"*) | refuse on a bad build identity | **(1)**, moves onto OBJ-1, refuse at writer start kept |
 | `__DAWNTRADER_BUILD_SHA__` define | 2 | `cdb410191` 2026-11-29 *"B-PRICE-FEED-COVERAGE: prepare unattended OBJ-5 retention and placement"* | a process-bound build identity | (1); becomes the one source |
 
-**Ledger check (§9.5(b-ii)):** no `RUNNING_ISSUES` entry, decision row or deletion-log row records a deliberate choice to pool checkpoints across builds or to omit a shutdown flush. `history.mjs` listed four `RUNNING_ISSUES` entries citing `active-funnel-tracker.ts` (#682, #921, #1178, #1283) and one citing `guard-eval-tracker.ts` (#373). None of them is about restart or build semantics. I opened all five titles; I will re-read each in full at Step 2.
+**Ledger check (§9.5(b-ii)):** no `RUNNING_ISSUES` entry, decision row or deletion-log row records a deliberate choice to pool checkpoints across builds or to omit a shutdown flush. `history.mjs` listed four `RUNNING_ISSUES` entries citing `active-funnel-tracker.ts` (#682, #921, #1178, #1283) and one citing `guard-eval-tracker.ts` (#373). By title, none of them is about restart or build semantics. I have seen only the titles (in `history.mjs` output); each is re-read in full at Step 2.
 
 ## 5. Architectural read (Step 1.a)
 
