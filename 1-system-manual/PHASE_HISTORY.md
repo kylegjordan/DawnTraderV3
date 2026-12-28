@@ -1689,3 +1689,11 @@ Coltrane independently verified the census of 34 agreed records for paper and li
 ### 2026-12-27 — B-INVENTORY-SCRIPT-ROOT-REDIRECT (CC-A, sprint plan row 1c; `#1119`) — Step 10
 
 **The old inventory scripts that could overwrite another session's work are gone.** Eight scripts from the September inventory still pointed into NEW Claude's copy of the project, and one of them had already overwritten NEW Claude's working plan once. Rather than re-point them, Langston ruled that all twelve of the old inventory scripts should be deleted, since the documents they wrote are now frozen. They are archived unchanged, the one useful piece (the batch-name reader and its test) stays, and the Kyle-decisions record moved to the PM folder. The rule for pruning old issues now sits at the top of the issues list. Nothing in the app changed and nothing was deployed. One item stays open: the database map still names the deleted scripts until its next weekly refresh, and an alert will check it. Record: `BATCH_CATALOG.md` entry; completion report to follow.
+
+### 2026-12-28 — B-PLAN-WINDOW-EXPIRY (CC-A, sprint plan row 1d; `#1120`) — Step 10
+
+**The weekly census now flags observation windows that have ended but still sit in the plan's "running now" table.** It also lists batches that say they are in observation but have no line in that table. The first live census found eight: three lines past their end and five batches with no line, now being worked by their owners. Nothing in the app changed and nothing was deployed. One gap stays, carried by row 1za: a status that mentions observation without leading with it is not seen. Record: `BATCH_CATALOG.md` entry; completion report to follow.
+
+### 2026-12-28 — B-BATCH-ID-ALIAS-GRAMMAR (CC-A, sprint plan row 1b; `#1116`) — Step 9 fix, Step 10 re-landed
+
+**The weekly plan census now counts an issue Kyle parked by number as parked.** The first census under the new naming rules showed none parked, though seven parked lines name an issue by number. Langston caught it. The fix checks the parked list straight after the plan itself, so three issues now read as parked and none moved in or out of the placed total. It was reviewed, tested green on all four checks and needs no server release. The completion report is next.

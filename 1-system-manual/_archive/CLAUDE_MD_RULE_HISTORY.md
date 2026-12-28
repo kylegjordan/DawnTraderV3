@@ -753,6 +753,18 @@ Role, communication style, the plain-language mandate, the two-paragraph default
 
 **WHY:** the listed forms were a second copy of the grammar and had already diverged from it: the checker could not read `F-G-<n>`, `R-<NAME>`, `reorg-B<n>` or `P<n>-B-<NAME>`, and the rules file said nothing about them, so batches named that way ran full workflows ungraded (`#1116`, `#341`). The batch made the checker's pattern list the one grammar, gave second names one file, and pinned every other copy it changed. A list in this file would be one more copy to drift, so the line names where to read the forms, never what they are. The 2+ sentence records P-4's ruling (option b): the one-letter `B-` form stays unreadable, so a name like `B-R-FROM-COST` is never graded and nothing says so. Reviewed by Langston at Step 4 (Part A `1586736647515668613`, Part B `1586740164439576759`); history entry added at Step 10 after PM's governance check (`1586770623655579770`).
 
+### P5-45 amendment 2 — `B-BATCH-ID-ALIAS-GRAMMAR` Step 11 (OBJ-6, owed and found undone), 2026-12-28: the "matches it anywhere" warning is corrected
+
+**BEFORE** (CLAUDE.md §3.0, verbatim, standing since #350):
+
+> ⛔ **Never put a closed or not-yet-existent batch-id ANYWHERE in the subject of a commit that only references it** — the checker matches it anywhere and floods alerts (#350); use a plain subject and cite it in the body.
+
+**AFTER:**
+
+> ⛔ **Never LEAD a subject with a closed or not-yet-existent batch-id you only reference** — grading reads the leading id (B-GOV-4), so it grades as a fresh batch and floods alerts (#350); cite it in the body.
+
+**WHY:** the warning's mechanism stopped being true at B-GOV-4 (`48a535294`, 2026-06-26): the poller grades only a LEADING id (`extractLeadingBatchId`, `poller.mjs:68`, with its comment "a mid-subject reference is contextual"), and the census reads leading ids too (`census.mjs:402`, `:535`). The any-position `extractBatchId` has one caller, `recentBatchIds` (`checker.mjs:587`), which feeds the backtest display only. Row 1b's scope OBJ-6 named this correction ("the warning [is] corrected in the same commit to say what the checker actually does"); Step 3 landed the pointer and left the warning. The hotfix skill's matching sentence (`workflow-hotfix/SKILL.md:94`) is corrected in the same commit. The practical advice is unchanged in direction (keep a referenced id out of the lead); only the false mechanism is removed. The file shrinks 11 bytes.
+
 <!-- P5-MOVED id=P5-47 -->
 ### P5-47 — moved from CLAUDE.md, under "5. Critical Rules (Non-Negotiable Invariants)"
 
