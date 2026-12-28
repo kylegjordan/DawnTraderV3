@@ -7,7 +7,7 @@
 
 # ▶▶ CURRENT POSITION — READ THIS FIRST, BEFORE ANYTHING ELSE
 
-> ⛔⛔ **USAGE STOP ON since 2026-12-28 23:53Z (PM, KD-106/KD-272; allowance resets 2026-12-31T23:00Z). START NOTHING until PM relays Kyle's RESUME. Do not re-arm the wake watcher, send nothing to Langston.** Stopped clean: no batch mid-step, tree = origin. Row 1e CLOSED (6d75a4dc7, folds cab545855). Owned items falling inside the stop: `365e6ef5` (B-DB-SIZE-RELIEF 12-30 06:00Z size baseline) and `a79e3097` (T2 pre-drop census, 12-31 01:15Z) are LIVE reads that cannot be retaken after the 12-31 02:15Z November drop; the drop's own receipt still stores what it removed, so on resume read receipt-only and state the baseline and T2 legs as MISSED (not passed). `7d01ae6b` (row 1c, Jan 3) may also fall before resume: never ack. KD-285 ACK sent in the stop line.
+> ⛔⛔ **USAGE STOP ON since 2026-12-28 23:53Z (PM, KD-106/KD-272; allowance resets 2026-12-31T23:00Z). START NOTHING until PM relays Kyle's RESUME. Do not re-arm the wake watcher, send nothing to Langston.** Stopped clean: no batch mid-step, tree = origin. Owned items falling inside the stop: `365e6ef5` (B-DB-SIZE-RELIEF 12-30 06:00Z size baseline) and `a79e3097` (T2 pre-drop census, 12-31 01:15Z) are LIVE reads that cannot be retaken after the 12-31 02:15Z November drop; the drop's own receipt still stores what it removed, so on resume read receipt-only and state the baseline and T2 legs as MISSED (not passed). `7d01ae6b` (row 1c, Jan 3) may also fall before resume: never ack. KD-285 ACK sent in the stop line.
 
 > **A HEARTBEAT OR TIMER WAKE MEANS *RESUME*, NOT *REPORT*.** Read this block, then carry on from it.
 > **If BLOCKED-ON says Kyle, say NOTHING and do not work the item.** Otherwise continue to the next step and report only at the step boundary, in the `CONDUCT.md` §6 format.
@@ -101,8 +101,6 @@ When something looks like an error or a thing to fix, **go and understand what i
 ---
 
 ## 📌 OPEN THREADS
-**KYLE'S CALIBRATION ANSWER (2026-08-20, delivered):** Drift Dashboard + factor/ablation tables are OBSERVATION lenses over VTS-only trade files, not a calibration mechanism.
-**Rule 21 removal remains GATED** behind alert `9c3037f0`; it did NOT ride B-CONDUCT-FILE.
 
 - **B-REGIME-INPUTS-LIVE (alert `8aa095a2`)** — shipped 07-20, Steps 4-11 never recorded; its #546 residual is P-7 item 1 of row 1a (goes to PM).
 - **#582** — finalScore telemetry-reader retirement (`B-FINALSCORE-TELEMETRY-RETIRE`, Phase-B prereq). Owner CC-A. Langston Step-4 condition, homed.
@@ -113,4 +111,3 @@ When something looks like an error or a thing to fix, **go and understand what i
 
 ---
 
-## ✅ B-CONDUCT-FILE — CLOSED 2026-08-20 (`0acb762d8`). Repo is authoritative. ⛔ **§7(a) alert `441abe49` still OPEN — do NOT close it on a direct-invocation test; state the OBSERVED session-start count from the sink and name #700 as the coverage caveat.**
