@@ -267,6 +267,7 @@ export const ALERT_ACTORS = [
   { value: 'helsinki-disk-gauge',          tag: 'machine', why: 'comms-infra/helsinki/helsinki-disk-gauge (hourly root timer on Helsinki): resolves its own helsinki-disk-warn / helsinki-disk-critical rows once bavail is back above the level plus 1 GiB, and its own helsinki-disk-gauge-heartbeat row on each daily re-arm, citing the sample id - a machine, so it never claims a session name (B-HELSINKI-DISK-RETENTION KD-191, Langston Step-4 BLOCKER)' },
   { value: 'xstock-intake-writer',         tag: 'machine', why: 'server/services/passive-archive/ohlc-batch-writer.ts: resolves its own xstock-bar-availability-buffer-fail-stop row once xStock intake has reopened and stayed open for the settle window, with the episode record as evidence, transport engine - a machine, so it never claims a session name (B-XSTOCK-INTAKE-SELF-RECOVERY KD-183, Langston Step-2 C-7)' },
   { value: 'money-held-monitor',           tag: 'machine', why: 'server/services/money-held-refusal-alert.ts (in the app, called by getMoneyHeld): raises its own money-held-unavailable-<mode> row when money held refuses the module_constants money_held/refusal_alert_streak times in a row, and resolves it on the next successful money-held read (B-BALANCE-CORRECTNESS-PROOF OBJ-6, #618); transport `engine`' },
+  { value: 'alert-store-compactor',        tag: 'machine', why: 'scripts/system-alerts.ts `compact` (runCompactionWithAlarms), run daily as a child of the staging liveness watchdog: resolves its own alert-store-oversize and alert-store-compaction-stale rows when a later compaction comes back healthy, citing the run id; transport `cli`. Its own identity because resolveAlert refuses staging-liveness-watchdog outside the receipt path (B-XSTOCK-SCAN-STALLS design B r2 §4-§5)' },
   // human
   { value: 'kyle',     tag: 'human', why: 'the decider; the alerts-page default' },
   { value: 'langston', tag: 'human', why: 'the reviewer, acting through the CLI over SSH from Helsinki' },
@@ -1167,6 +1168,124 @@ export async function compactAlertStore(
   }
 }
 
+// ─── Design B r2 §5: the two compaction alarms ──────────────────────────────
+// The live file is sized by seven days of alerts, not a constant. After every successful compaction the live file is
+// checked against the sizing assumption (about 2× the first compaction's 1,202 rows / 2,013,813 B); and a compaction
+// that has not succeeded for 48 h raises its own alarm. Both are written by the CLI process that ran the compaction,
+// never from inside a store write, and each clears itself on the next run that comes back healthy.
+export const ALERT_STORE_OVERSIZE_KEY = 'alert-store-oversize';
+export const ALERT_STORE_COMPACTION_STALE_KEY = 'alert-store-compaction-stale';
+export const ALERT_STORE_MAX_ROWS = 2_500;
+export const ALERT_STORE_MAX_BYTES = 4_000_000;
+export const COMPACTION_STALE_MS = 48 * 3_600_000;
+
+export interface CompactionState {
+  firstAttemptAt: string | null; // the stale clock's start when no compaction has ever succeeded
+  lastAttemptAt: string | null;
+  lastSuccessAt: string | null;
+}
+
+function compactionStatePath(): string {
+  return `${ALERTS_FILE.replace(/\.jsonl$/, '')}.compaction-state.json`;
+}
+
+/** The compaction record. A missing file is the never-run state; an unreadable one throws (never read as "fresh"). */
+export function readCompactionState(): CompactionState {
+  const p = compactionStatePath();
+  if (!fs.existsSync(p)) return { firstAttemptAt: null, lastAttemptAt: null, lastSuccessAt: null };
+  const raw = JSON.parse(fs.readFileSync(p, 'utf8')) as Partial<CompactionState>;
+  return {
+    firstAttemptAt: raw.firstAttemptAt ?? null,
+    lastAttemptAt: raw.lastAttemptAt ?? null,
+    lastSuccessAt: raw.lastSuccessAt ?? null,
+  };
+}
+
+async function writeCompactionState(s: CompactionState): Promise<void> {
+  const p = compactionStatePath();
+  const tmp = `${p}.tmp.${process.pid}.${Date.now()}`;
+  await writeDurably(tmp, JSON.stringify(s));
+  fs.renameSync(tmp, p);
+}
+
+export type CompactionRunOutcome =
+  | { kind: 'compacted'; runId: string; result: CompactionResult; oversize: boolean; staleRaised: boolean }
+  | { kind: 'in-flight'; runId: string; holder: string; staleRaised: boolean };
+
+/**
+ * One compaction run as the CLI performs it (`system-alerts compact`): stamp the attempt, raise the stale alarm if the
+ * last success is older than 48 h (checked BEFORE compacting, so a run that hangs and is killed still leaves the alarm),
+ * compact, then on success record it, clear the stale alarm and judge the live size. `by` resolves the alarms this run
+ * clears; the run id is the evidence reference. A compaction error propagates after the attempt and the stale check
+ * are recorded; the caller reports it.
+ */
+export async function runCompactionWithAlarms(
+  by: string, opts: { nowMs?: number; ageMs?: number; pinnedIds?: ReadonlySet<string> } = {},
+): Promise<CompactionRunOutcome> {
+  const actor = assertAlertActor(by);
+  const nowMs = opts.nowMs ?? Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const runId = crypto.randomUUID();
+  const prior = readCompactionState();
+  const state: CompactionState = { ...prior, firstAttemptAt: prior.firstAttemptAt ?? nowIso, lastAttemptAt: nowIso };
+  await writeCompactionState(state);
+
+  const clockStart = state.lastSuccessAt ?? state.firstAttemptAt!;
+  const sinceMs = nowMs - Date.parse(clockStart);
+  let staleRaised = false;
+  if (sinceMs > COMPACTION_STALE_MS) {
+    const hours = Math.floor(sinceMs / 3_600_000);
+    await addAlert({
+      triggers_at: new Date(nowMs),
+      category: 'health_check',
+      severity: 'warning',
+      title: `Alert store compaction has not succeeded for ${hours} h`,
+      body: `No alert-store compaction has succeeded since ${clockStart} (${state.lastSuccessAt ? 'last success' : 'first attempt, never succeeded'}). ` +
+        `While it stays stale the live alert file grows past its seven-day sizing, and every alert write pays for the ` +
+        `extra rows. Run \`npm run system-alerts -- compact --by <actor>\` on staging and read its result. Owner CC-C. ` +
+        `Clears on the next successful compaction.`,
+      metadata: { owner: 'cc-c', last_success_at: state.lastSuccessAt, first_attempt_at: state.firstAttemptAt, run_id: runId, source: 'system-alerts-compact' },
+      dedupe_key: ALERT_STORE_COMPACTION_STALE_KEY,
+    });
+    staleRaised = true;
+  }
+
+  let result: CompactionResult;
+  try {
+    result = await compactAlertStore(opts);
+  } catch (err) {
+    if (err instanceof CompactionInFlight) return { kind: 'in-flight', runId, holder: err.message, staleRaised };
+    throw err;
+  }
+
+  await writeCompactionState({ ...state, lastSuccessAt: new Date(Date.now()).toISOString() });
+  const evidence = `compaction run ${runId}: live ${result.liveRows} rows / ${result.liveBytes} B`;
+  await resolveAlertsByDedupeKey(ALERT_STORE_COMPACTION_STALE_KEY, actor, evidence, 'cli');
+
+  const oversize = result.liveRows > ALERT_STORE_MAX_ROWS || result.liveBytes > ALERT_STORE_MAX_BYTES;
+  if (oversize) {
+    await addAlert({
+      triggers_at: new Date(Date.now()),
+      category: 'health_check',
+      severity: 'warning',
+      title: `Live alert file over its sizing after compaction: ${result.liveRows} rows / ${result.liveBytes} B`,
+      body: `After compaction the live alert file holds ${result.liveRows} rows and ${result.liveBytes} bytes, above the ` +
+        `sizing assumption of ${ALERT_STORE_MAX_ROWS} rows or ${ALERT_STORE_MAX_BYTES} bytes (about twice a normal week). ` +
+        `Seven days of alerts no longer fit the size every alert write was measured at, so writes slow toward the ` +
+        `freeze this store had before compaction. Find what minted the extra rows. Owner CC-C. Clears on the next ` +
+        `compaction that comes back under.`,
+      metadata: {
+        owner: 'cc-c', live_rows: result.liveRows, live_bytes: result.liveBytes,
+        max_rows: ALERT_STORE_MAX_ROWS, max_bytes: ALERT_STORE_MAX_BYTES, run_id: runId, source: 'system-alerts-compact',
+      },
+      dedupe_key: ALERT_STORE_OVERSIZE_KEY,
+    });
+  } else {
+    await resolveAlertsByDedupeKey(ALERT_STORE_OVERSIZE_KEY, actor, evidence, 'cli');
+  }
+  return { kind: 'compacted', runId, result, oversize, staleRaised };
+}
+
 // ─── B-ALERT-PROTOCOL (#340): no-silent-drop stale-alert re-surface ─────────
 //
 // The closure guarantee: a diagnosed-but-unresolved alert must never rot. This
@@ -1296,10 +1415,13 @@ export interface ListAlertsOptions {
   // A filter, not a creation — accepts any category that can appear in stored
   // rows, INCLUDING grandfathered ones, so historical data is filterable.
   category?: AlertCategory | string;
+  /** Design B r2 §1: read live + archive through the shared two-file reader. Throws AlertArchiveUnreadable when the
+   * archive cannot be read: a whole-history reader must not silently show the live file alone. */
+  includeArchive?: boolean;
 }
 
 export function listAlerts(opts: ListAlertsOptions = {}): readonly AlertView[] {
-  let all = readAllAlerts();
+  let all = opts.includeArchive ? readAlertsWithArchive() : readAllAlerts();
   if (opts.state) all = all.filter((a) => a.state === opts.state);
   if (opts.category) all = all.filter((a) => a.category === opts.category);
   return all;
