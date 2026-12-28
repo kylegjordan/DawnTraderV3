@@ -124,7 +124,8 @@ export function assertPrewarmRowsWithinCap(rows: readonly LegacyBucketRow[], max
   }
 }
 
-async function aggregateLegacySymbol(
+// Exported for the #707 window-floor test (real PostgreSQL); not a new caller.
+export async function aggregateLegacySymbol(
   pool: pg.Pool,
   symbol: string,
   lookbackDays: number,
