@@ -1095,5 +1095,63 @@ else:
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
+print(NL + "=== K. THE STOP TERMS (KD-278): retry, pause, restore, read by hand")
+I5, I6 = "c" * 32, "d" * 32
+
+
+def acts(res):
+    return [r["action"] for r in res["runs"]]
+
+
+res = gr.grade([INV, INV2, I3], {INV: [stop()], INV2: [stop(inv=INV2)], I3: [stop(inv=I3)]})
+check("K1 POSITIVE CONTROL: three clean runs carry no action and no stop",
+      acts(res) == [None, None, None] and res["stop_terms"]["first_stop"] is None
+      and res["stop_terms"]["tell_kyle"] == [] and res["stop_terms"]["read_by_hand"] == [], res["stop_terms"])
+res = gr.grade([INV], {INV: [kill_stop(INV)]})
+check("K2 one memory stop is RETRY, not a restore, and Kyle is told (term 1)",
+      acts(res) == ["RETRY"] and res["stop_terms"]["first_stop"] is None and res["stop_terms"]["tell_kyle"] == [INV]
+      and res["stop_terms"]["memory_stops"] == 1, res)
+res = gr.grade([INV, INV2], {INV: [kill_stop(INV)], INV2: [kill_stop(INV2)]})
+check("K3 two memory stops in a row: the second is PAUSE and is the first stop (term 2)",
+      acts(res) == ["RETRY", "PAUSE"] and res["stop_terms"]["first_stop"]["invocation"] == INV2
+      and res["stop_terms"]["first_stop"]["action"] == "PAUSE" and res["stop_terms"]["memory_stops"] == 2, res)
+res = gr.grade([INV, INV2, I3], {INV: [kill_stop(INV)], INV2: [skip_stop(INV2)], I3: [kill_stop(I3)]})
+check("K4 a lock skip between two memory stops does not break the chain (one predecessor rule)",
+      acts(res) == ["RETRY", None, "PAUSE"] and res["runs"][1]["outcome"] == "LOCK-SKIPPED", res)
+res = gr.grade([INV, INV2, I3], {INV: [kill_stop(INV)], INV2: [stop(inv=INV2)], I3: [kill_stop(I3)]})
+check("K5 a run that finished between two memory stops breaks the chain: both RETRY",
+      acts(res) == ["RETRY", None, "RETRY"] and res["stop_terms"]["first_stop"] is None
+      and res["stop_terms"]["tell_kyle"] == [INV, I3], res)
+res = gr.grade([INV], {INV: [kill_stop(INV, "timeout")]})
+check("K6 one stop at the 4-hour limit is PAUSE at once (term 2)",
+      acts(res) == ["PAUSE"] and res["stop_terms"]["first_stop"]["action"] == "PAUSE", res)
+check("K7 the real-error results are exactly these four",
+      set(gr.REAL_ERROR_RESULTS) == {"success", "exit-code", "signal", "core-dump"}, gr.REAL_ERROR_RESULTS)
+for _res in ("signal", "core-dump"):
+    res = gr.grade([INV], {INV: [kill_stop(INV, _res)]})
+    check("K8 a %s death is a real error: RESTORE (term 3)" % _res,
+          acts(res) == ["RESTORE"] and res["stop_terms"]["first_stop"]["action"] == "RESTORE", res)
+res = gr.grade([INV], {INV: [stop(es="1", result="exit-code", rc=receipt(code=1))]})
+check("K9 an exit 1 on a fault (not the catch-up page) is a real error: RESTORE",
+      res["runs"][0]["outcome"] == L and acts(res) == ["RESTORE"], res)
+for _res in (None, "watchdog"):
+    res = gr.grade([INV], {INV: [stop(result=_res, ec="killed", es="9", rc=None)]})
+    check("K10 systemd result %r is not a result: READ-BY-HAND, never a stop" % (_res,),
+          res["runs"][0]["outcome"] == L and acts(res) == ["READ-BY-HAND"]
+          and res["stop_terms"]["first_stop"] is None and res["stop_terms"]["read_by_hand"] == [INV], res)
+res = gr.grade([INV, INV2], {INV2: [stop(inv=INV2)]})
+check("K11 a run with no record is READ-BY-HAND and listed, never a stop (term 3)",
+      acts(res) == ["READ-BY-HAND", None] and res["stop_terms"]["read_by_hand"] == [INV]
+      and res["stop_terms"]["first_stop"] is None, res)
+res = gr.grade([INV], {INV: [stop(rc=receipt(four=gr.LEG3_BYTES))]})
+check("K12 a run over the memory line that finished is KEEP, not a stop (KD-274 term 2)",
+      res["runs"][0]["outcome"] == B and acts(res) == ["KEEP"] and res["stop_terms"]["first_stop"] is None, res)
+res = gr.grade([INV, INV2, I3, I5], {INV: [kill_stop(INV, "timeout")], INV2: [skip_stop(INV2)],
+                                     I3: [stop(inv=I3)], I5: [kill_stop(I5, "signal")]})
+check("K13 runs after the first stop are counted (lock skips excluded); the first stop stays the first",
+      res["stop_terms"]["first_stop"]["invocation"] == INV and res["stop_terms"]["ran_past_stop"] == 2, res)
+check("K14 every grade says the damage check is not graded here and is read by hand",
+      res["stop_terms"]["damage"].startswith("NOT GRADED") and "by hand" in res["stop_terms"]["damage"], res)
+
 print(NL + "PASS %d FAIL %d SKIP %d" % (PASS, FAIL, SKIP))
 sys.exit(1 if FAIL else 0)
