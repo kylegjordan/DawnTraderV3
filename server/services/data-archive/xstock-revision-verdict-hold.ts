@@ -54,6 +54,8 @@ export const HOLD_CAP_PARTITIONS = 3;
 export const HOLD_ALERT_KEY_PREFIX = 'xstock-bar-availability-sweep-hold:';
 export const HOLD_CAP_ALERT_KEY_PREFIX = 'xstock-bar-availability-sweep-hold-cap:';
 export const WINDOW_UNREADABLE_ALERT_KEY = 'xstock-bar-availability-sweep-hold-window-unreadable';
+/** Langston Gate A C-1: the alert archive, not the graded window, is what could not be read. Its own key and page. */
+export const ARCHIVE_UNREADABLE_HOLD_ALERT_KEY = 'xstock-bar-availability-sweep-hold-archive-unreadable';
 
 /** The ONE read of the governed window start, shared by the verdict runner and the sweep hold. */
 export const GRADED_WINDOW_START_SQL =

@@ -642,13 +642,21 @@ export function readAlertsWithArchive(): readonly AlertView[] {
 export const ARCHIVE_UNREADABLE_KEY = 'alert-archive-unreadable';
 const ARCHIVE_UNREADABLE_DEBOUNCE_MS = 10 * 60_000;
 let archiveUnreadableNotedAt = -Infinity;
+// Langston Gate A C-3: the page is scheduled, not awaited (it may need the store lock the caller holds). A process that
+// exits right after a refusal would drop it, so every exit path that can follow an archive lookup awaits this first.
+let pendingArchivePage: Promise<void> = Promise.resolve();
+
+/** Await the archive-unreadable page this process has scheduled, if any. Call before process.exit after a refusal. */
+export function flushArchiveUnreadablePage(): Promise<void> {
+  return pendingArchivePage;
+}
 
 function noteArchiveUnreadable(reason: string): void {
   console.warn(`[ALERT_ARCHIVE][UNREADABLE] reason=${reason}`);
   const now = Date.now();
   if (now - archiveUnreadableNotedAt < ARCHIVE_UNREADABLE_DEBOUNCE_MS) return;
   archiveUnreadableNotedAt = now;
-  setImmediate(() => {
+  pendingArchivePage = new Promise<void>((done) => setImmediate(() => {
     addAlert({
       triggers_at: new Date(now),
       category: 'breakage',
@@ -659,8 +667,8 @@ function noteArchiveUnreadable(reason: string): void {
         `the b75 retention sweep refuse their runs, so retention stops. Owner CC-C. Resolve once a lookup succeeds.`,
       metadata: { owner: 'cc-c', reason, source: 'system-alert-archive' },
       dedupe_key: ARCHIVE_UNREADABLE_KEY,
-    }).catch((err) => console.error(`[ALERT_ARCHIVE][UNREADABLE] page write failed: ${String(err)}`));
-  });
+    }).catch((err) => console.error(`[ALERT_ARCHIVE][UNREADABLE] page write failed: ${String(err)}`)).finally(done);
+  }));
 }
 
 /** Test hook: let the next unreadable lookup raise the page again. */

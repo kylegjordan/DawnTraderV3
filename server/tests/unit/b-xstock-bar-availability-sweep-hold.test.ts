@@ -15,6 +15,7 @@ import {
   planRevisionHold,
   verdictKey,
   WINDOW_UNREADABLE_ALERT_KEY,
+  ARCHIVE_UNREADABLE_HOLD_ALERT_KEY,
   XSTOCK_REVISION_PARENT,
   type HoldablePartition,
   type VerdictKeyState,
@@ -160,7 +161,7 @@ describe('R7b settle step — settleRevisionHold', () => {
     expect(f.raised).toHaveLength(1);
     expect(f.raised[0]).toMatchObject({ severity: 'warning', key: holdAlertKey(START) });
     expect(f.raised[0].metadata.batch).toBe('B-XSTOCK-BAR-AVAILABILITY');
-    expect(f.resolved).toEqual([WINDOW_UNREADABLE_ALERT_KEY]);
+    expect(f.resolved).toEqual([WINDOW_UNREADABLE_ALERT_KEY, ARCHIVE_UNREADABLE_HOLD_ALERT_KEY]);
   });
 
   it('cap reached: a CRITICAL on the cap key naming the released partitions', async () => {
@@ -190,14 +191,14 @@ describe('R7b settle step — settleRevisionHold', () => {
     const plan = await settleRevisionHold(XSTOCK_REVISION_PARENT, [day('2026-11-23')], f.deps);
     expect(plan.kind).toBe('no-hold');
     expect(f.raised).toEqual([]);
-    expect(f.resolved).toEqual([WINDOW_UNREADABLE_ALERT_KEY, holdAlertKey(START), holdCapAlertKey(START)]);
+    expect(f.resolved).toEqual([WINDOW_UNREADABLE_ALERT_KEY, ARCHIVE_UNREADABLE_HOLD_ALERT_KEY, holdAlertKey(START), holdCapAlertKey(START)]);
   });
 
   it('nothing in window and no verdict: the hold key clears, the cap key STAYS (a cap release is a permanent loss)', async () => {
     const f = fakeDeps();
     const plan = await settleRevisionHold(XSTOCK_REVISION_PARENT, [day('2026-11-01')], f.deps);
     expect(plan).toMatchObject({ kind: 'no-hold', verdictPresent: false });
-    expect(f.resolved).toEqual([WINDOW_UNREADABLE_ALERT_KEY, holdAlertKey(START)]);
+    expect(f.resolved).toEqual([WINDOW_UNREADABLE_ALERT_KEY, ARCHIVE_UNREADABLE_HOLD_ALERT_KEY, holdAlertKey(START)]);
     expect(f.resolved).not.toContain(holdCapAlertKey(START));
   });
 
@@ -224,14 +225,21 @@ describe('R7b settle step — settleRevisionHold', () => {
     expect(f.otherWindows).toEqual([]);
   });
 
-  it('archive indeterminate (design B r2 §2): refuses through window-unreadable — every eligible partition held, critical raised', async () => {
+  it('archive indeterminate (design B r2 §2): every eligible partition held, critical raised on its OWN key (Langston Gate A C-1)', async () => {
     const f = fakeDeps({ verdictState: () => 'indeterminate' });
     const plan = await settleRevisionHold(XSTOCK_REVISION_PARENT, [day('2026-10-01'), day('2026-11-23')], f.deps);
     expect(plan.kind).toBe('window-unreadable');
     expect(plan.kind === 'window-unreadable' && plan.reason).toContain('state indeterminate: alert archive unreadable');
     expect(heldChildren(plan).size).toBe(2);
-    expect(f.raised).toEqual([expect.objectContaining({ severity: 'critical', key: WINDOW_UNREADABLE_ALERT_KEY })]);
+    expect(f.raised).toEqual([expect.objectContaining({ severity: 'critical', key: ARCHIVE_UNREADABLE_HOLD_ALERT_KEY })]);
+    // The page names the archive, not the graded window, and never reuses the window-unreadable key.
+    expect(f.raised[0].title).toMatch(/alert archive unreadable/);
+    expect(f.raised[0].title).not.toMatch(/graded window unreadable/);
+    expect(f.raised.some((r) => r.key === WINDOW_UNREADABLE_ALERT_KEY)).toBe(false);
     expect(f.resolved).toEqual([]);
+  });
+  it('the two refusal keys are distinct, so one open fault cannot suppress the other', () => {
+    expect(ARCHIVE_UNREADABLE_HOLD_ALERT_KEY).not.toBe(WINDOW_UNREADABLE_ALERT_KEY);
   });
 
   it('its twin: the same partitions with the verdict resolved release the hold (the indeterminate arm is what holds them)', async () => {
@@ -256,14 +264,14 @@ describe('R7d: a night with NO eligible revision partition still settles the hol
     expect(plan).toMatchObject({ kind: 'no-hold', verdictPresent: false });
     expect(f.readWindowStart).toHaveBeenCalledTimes(1);
     expect(f.raised).toEqual([]);
-    expect(f.resolved).toEqual([WINDOW_UNREADABLE_ALERT_KEY, holdAlertKey(START)]);
+    expect(f.resolved).toEqual([WINDOW_UNREADABLE_ALERT_KEY, ARCHIVE_UNREADABLE_HOLD_ALERT_KEY, holdAlertKey(START)]);
   });
 
   it('readable window, verdict present, nothing eligible: both the hold and cap keys clear', async () => {
     const f = fakeDeps({ verdictState: () => 'resolved' });
     const plan = await settleRevisionHold(XSTOCK_REVISION_PARENT, [], f.deps);
     expect(plan).toMatchObject({ kind: 'no-hold', verdictPresent: true });
-    expect(f.resolved).toEqual([WINDOW_UNREADABLE_ALERT_KEY, holdAlertKey(START), holdCapAlertKey(START)]);
+    expect(f.resolved).toEqual([WINDOW_UNREADABLE_ALERT_KEY, ARCHIVE_UNREADABLE_HOLD_ALERT_KEY, holdAlertKey(START), holdCapAlertKey(START)]);
   });
 
   it('window unreadable with nothing eligible: nothing held, NO critical raised, and the unreadable key is NOT resolved', async () => {

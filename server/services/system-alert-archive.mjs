@@ -164,7 +164,7 @@ export function lookupArchive(alertsFile, query, log = console.warn) {
     const read = readIndex(index);
     if (read.state === 'present' && sameIdentity(read.idx.archive, identity)) {
       __archiveCounters__.indexHits++;
-      const span = read.idx[mapName][value];
+      const span = Object.hasOwn(read.idx[mapName], value) ? read.idx[mapName][value] : undefined;
       return span ? { kind: 'found', row: rowAt(fd, span, field, value) } : { kind: 'absent' };
     }
     let baseSpan;
@@ -173,7 +173,7 @@ export function lookupArchive(alertsFile, query, log = console.warn) {
         BigInt(read.idx.archive.size) < BigInt(identity.size)) {
       __archiveCounters__.tailScans++;
       log(`[ALERT_ARCHIVE][INDEX_STALE] case=tail indexed_end=${read.idx.end} archive_size=${identity.size}`);
-      baseSpan = read.idx[mapName][value];
+      baseSpan = Object.hasOwn(read.idx[mapName], value) ? read.idx[mapName][value] : undefined;
       from = Number(read.idx.end);
     } else {
       __archiveCounters__.fullScans++;
@@ -181,6 +181,12 @@ export function lookupArchive(alertsFile, query, log = console.warn) {
         : read.idx.archive.ino !== identity.ino || read.idx.archive.dev !== identity.dev ? 'archive-replaced'
         : BigInt(read.idx.archive.size) > BigInt(identity.size) ? 'archive-shrank' : 'archive-rewritten';
       log(`[ALERT_ARCHIVE][INDEX_STALE] case=full reason=${why} archive_size=${identity.size}`);
+      // Langston Gate A C-2: same file, fewer bytes than the index recorded ⇒ the append-only archive provably lost
+      // rows. A scan would answer 'absent' for a lost key and lift its one_shot suppression, so refuse instead. The
+      // next compaction rebuilds the index from the archive as it stands, which clears this (one night, not forever).
+      if (why === 'archive-shrank') {
+        return { kind: 'indeterminate', reason: `archive shrank below its index (indexed ${read.idx.archive.size} B, now ${identity.size} B)` };
+      }
     }
     const tail = scanArchiveBytes(readFrom(fd, from, Number(identity.size)), from);
     const span = tail[mapName].get(value) ?? baseSpan;

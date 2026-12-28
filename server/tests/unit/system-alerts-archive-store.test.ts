@@ -79,6 +79,19 @@ describe('getAlertDedupeState joins the archive', () => {
     warn.mockRestore();
   });
 
+  it('flushArchiveUnreadablePage resolves only after the page is written (Langston Gate A C-3: no sleep needed before exit)', async () => {
+    const { getAlertDedupeState, readAllAlerts, flushArchiveUnreadablePage, ARCHIVE_UNREADABLE_KEY } = await load();
+    await flushArchiveUnreadablePage(); // nothing scheduled yet: resolves at once
+    fs.writeFileSync(ARCHIVE, '{not json}\n');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(getAlertDedupeState('k1')).toBe('indeterminate');
+    // Synchronously after the refusal the page is only scheduled — this is the window a hard exit used to drop.
+    expect(readAllAlerts().filter((a) => a.dedupe_key === ARCHIVE_UNREADABLE_KEY)).toHaveLength(0);
+    await flushArchiveUnreadablePage();
+    expect(readAllAlerts().filter((a) => a.dedupe_key === ARCHIVE_UNREADABLE_KEY)).toHaveLength(1);
+    warn.mockRestore();
+  });
+
   it('an index left without its archive is indeterminate, not absent (a missing archive must not read as "never")', async () => {
     const { getAlertDedupeState } = await load();
     fs.writeFileSync(INDEX, '{}');

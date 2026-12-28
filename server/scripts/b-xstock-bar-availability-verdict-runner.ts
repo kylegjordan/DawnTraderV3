@@ -76,8 +76,9 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   addAlert,
+  flushArchiveUnreadablePage,
   getAlertDedupeState,
-  readAllAlerts,
+  readAlertsWithArchive,
   resolveAlertsByDedupeKey,
   resolveAlertsByDedupePrefix,
   type AddAlertOptions,
@@ -410,6 +411,8 @@ export interface RunnerDeps {
   writeEvidence: (name: string, content: string) => Promise<string>;
   dedupeState: (key: string) => AlertDedupeState;
   addAlert: (opts: AddAlertOptions) => Promise<SystemAlert>;
+  /** Every alert row, archived then live, last row per id (Langston Gate A, answer 1): the read-back must see an
+   * archived verdict too. Throws when the archive is unreadable; the read-back then fails and is paged. */
   readAllAlerts: () => readonly AlertView[];
   resolveByKey: (key: string, evidence: string) => Promise<string[]>;
   log: (line: string) => void;
@@ -498,8 +501,15 @@ export async function runVerdictRunner(deps: RunnerDeps): Promise<RunnerResult> 
   const ctx: VerdictContext = { windowStart, finalGateAt: decision.finalGateAt, gradedRef, reviewedRefs, evidenceFile, runAt,
     hotCoverage: coverage, reflogUnrecognised };
   const written = await deps.addAlert(buildVerdictAlert(outcome, ctx));
-  if (!verdictReadBack(deps.readAllAlerts(), key, written, outcome.state)) {
-    const reason = `verdict alert read-back failed on ${key} (written id ${written.id})`;
+  let readBackOk = false;
+  let readBackWhy = '';
+  try {
+    readBackOk = verdictReadBack(deps.readAllAlerts(), key, written, outcome.state);
+  } catch (err) {
+    readBackWhy = `: the alert store could not be read (${err instanceof Error ? err.message : String(err)})`;
+  }
+  if (!readBackOk) {
+    const reason = `verdict alert read-back failed on ${key} (written id ${written.id})${readBackWhy}`;
     // Fold-in f: raise before the throw so the failure is on the alert queue, not only in a log. If a
     // row is already open on this key (an earlier no-verdict night) the store returns that row and
     // writes nothing — the key is still open, which is what has to be true. It stays open for the
@@ -631,18 +641,20 @@ async function main(): Promise<void> {
     },
     dedupeState: getAlertDedupeState,
     addAlert,
-    readAllAlerts,
+    readAllAlerts: readAlertsWithArchive,
     resolveByKey: (key, evidence) => resolveAlertsByDedupeKey(key, VERDICT_RUNNER_ACTOR, evidence, 'timer-script'),
     log: (line) => console.log(line),
   });
   process.exitCode = result === 'ran-no-verdict' || result === 'refused-archive-unreadable' ? 1 : 0;
   console.log(`${LOG} DONE result=${result} failed=${result === 'ran-no-verdict' ? 1 : 0}`);
+  await flushArchiveUnreadablePage();
 }
 
 const invokedPath = process.argv[1] ? pathToFileURL(process.argv[1]).href : '';
 if (import.meta.url === invokedPath) {
-  main().catch((error) => {
+  main().catch(async (error) => {
     console.error(`${LOG} fatal:`, error);
     process.exitCode = 1;
+    await flushArchiveUnreadablePage();
   });
 }

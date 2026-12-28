@@ -57,6 +57,7 @@ import {
   resolveAlertsByDedupeKey,
   resolveReceivedWatchdogAlert,
   findArchivedAlert,
+  flushArchiveUnreadablePage,
   runCompactionWithAlarms,
   AlertArchiveUnreadable,
   assertCategoryCreatable,
@@ -297,7 +298,7 @@ async function cmdList(args: string[]): Promise<void> {
     if (err instanceof AlertArchiveUnreadable) {
       console.error(`could not determine the full history: the resolved-alert archive is unreadable (${err.reason}). ` +
         'Run without --include-archive for the live file only.');
-      process.exit(2);
+      await exitAfterPages(2);
     }
     throw err;
   }
@@ -318,21 +319,27 @@ async function cmdList(args: string[]): Promise<void> {
  * resolved and at least 7 days old, so the write is a no-op by meaning and exits 0; an unreadable archive exits 2 and
  * says so; only a genuine miss says "not found" and exits 1.
  */
-function reportNotLive(id: string, verb: 'ack' | 'resolve'): never {
+/** Exit, after any archive-unreadable page this process scheduled has been written (Langston Gate A C-3). */
+async function exitAfterPages(code: number): Promise<never> {
+  await flushArchiveUnreadablePage();
+  process.exit(code);
+}
+
+async function reportNotLive(id: string, verb: 'ack' | 'resolve'): Promise<never> {
   const archived = findArchivedAlert(id);
   if (archived.kind === 'found') {
     const r = archived.row;
     console.log(`Alert ${id} is archived (resolved ${r.resolved_at ?? 'at an unrecorded time'}` +
       `${r.resolved_by_claimed ? ` by ${r.resolved_by_claimed}` : ''}): nothing to ${verb}. ${r.title}`);
-    process.exit(0);
+    return exitAfterPages(0);
   }
   if (archived.kind === 'indeterminate') {
     console.error(`Could not determine whether alert ${id} exists: it is not in the live file and the resolved-alert ` +
       `archive is unreadable (${archived.reason}).`);
-    process.exit(2);
+    return exitAfterPages(2);
   }
   console.error(`Alert ${id} not found (live file and archive)`);
-  process.exit(1);
+  return exitAfterPages(1);
 }
 
 async function cmdAck(args: string[]): Promise<void> {
@@ -355,7 +362,7 @@ async function cmdAck(args: string[]): Promise<void> {
     }
     throw err;
   }
-  if (!updated) reportNotLive(id, 'ack');
+  if (!updated) await reportNotLive(id, 'ack');
   console.log(JSON.stringify(updated, null, 2));
 }
 
@@ -378,7 +385,7 @@ async function cmdResolve(args: string[]): Promise<void> {
     console.error(String(err instanceof Error ? err.message : err));
     process.exit(1);
   }
-  if (!updated) reportNotLive(id, 'resolve');
+  if (!updated) await reportNotLive(id, 'resolve');
   console.log(JSON.stringify(updated, null, 2));
 }
 
@@ -474,7 +481,7 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((err) => {
+main().catch(async (err) => {
   console.error('Fatal:', err);
-  process.exit(1);
+  await exitAfterPages(1);
 });

@@ -124,14 +124,32 @@ describe('case 2 — stale index', () => {
     expect(lookupArchive(alerts, { key: 'k1' }, log)).toEqual({ kind: 'absent' });
     expect(__archiveCounters__.fullScans).toBe(2);
   });
-  it('archive shrank on the same inode: full scan, never the index', () => {
+  it('archive shrank on the same inode: indeterminate for every key (Langston Gate A C-2), never a measured absence', () => {
     fs.writeFileSync(archive, lines(row('a1', 'k1'), row('a2', 'k2')));
     writeIndex();
     fs.truncateSync(archive, Buffer.byteLength(lines(row('a1', 'k1'))));
     resetCounters();
-    expect(lookupArchive(alerts, { key: 'k2' }, log)).toEqual({ kind: 'absent' });
-    expect(__archiveCounters__.fullScans).toBe(1);
+    // k2's row is gone from the bytes; a scan would say 'absent' and lift its one_shot suppression.
+    expect(lookupArchive(alerts, { key: 'k2' }, log)).toMatchObject({ kind: 'indeterminate', reason: expect.stringMatching(/shrank below its index/) });
+    // k1 is still in the bytes, but the archive has provably lost rows, so no answer from it is trusted.
+    expect(lookupArchive(alerts, { key: 'k1' }, log)).toMatchObject({ kind: 'indeterminate' });
     expect(logs[0]).toMatch(/case=full reason=archive-shrank/);
+  });
+  it('archive grown on the same inode stays a tail scan (the shrink refusal does not catch growth)', () => {
+    fs.writeFileSync(archive, lines(row('a1', 'k1')));
+    writeIndex();
+    fs.appendFileSync(archive, lines(row('a2', 'k2')));
+    resetCounters();
+    expect(lookupArchive(alerts, { key: 'k2' }, log)).toMatchObject({ kind: 'found', row: { id: 'a2' } });
+    expect(__archiveCounters__.tailScans).toBe(1);
+  });
+  it('a key named like an Object.prototype member is a measured absence, not a prototype read', () => {
+    fs.writeFileSync(archive, lines(row('a1', 'k1')));
+    writeIndex();
+    for (const key of ['__proto__', 'constructor', 'toString']) {
+      expect(lookupArchive(alerts, { key }, log)).toEqual({ kind: 'absent' });
+      expect(lookupArchive(alerts, { id: key }, log)).toEqual({ kind: 'absent' });
+    }
   });
   it('archive present, index missing or unparsable: full scan', () => {
     fs.writeFileSync(archive, lines(row('a1', 'k1')));

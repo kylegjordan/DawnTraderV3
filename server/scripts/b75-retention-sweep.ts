@@ -64,6 +64,7 @@ import {
 } from '../services/data-archive/sweep-slicing.js';
 import {
   addAlert,
+  flushArchiveUnreadablePage,
   getAlertDedupeState,
   resolveAlertsByDedupeKey,
   resolveAlertsByDedupePrefix,
@@ -81,6 +82,7 @@ import {
   planRevisionHold,
   registeredWindowEnd,
   verdictKey,
+  ARCHIVE_UNREADABLE_HOLD_ALERT_KEY,
   WINDOW_UNREADABLE_ALERT_KEY,
   XSTOCK_REVISION_PARENT,
   type RevisionHoldInput,
@@ -1718,6 +1720,7 @@ export async function settleRevisionHold(
 
   const read = await deps.readWindowStart();
   let window: RevisionHoldInput['window'];
+  let archiveUnreadable = false;
   if (read.ok) {
     let verdictState: VerdictKeyState | 'indeterminate';
     try {
@@ -1735,6 +1738,7 @@ export async function settleRevisionHold(
       // window-unreadable arm, which holds every eligible partition of this table and raises the critical row.
       // Retention of this table stops until the archive reads again; other tables are unaffected.
       window = { ok: false, reason: `verdict key ${verdictKey(read.start)} state indeterminate: alert archive unreadable` };
+      archiveUnreadable = true;
     } else {
       window = { ok: true, start: read.start, verdictState };
     }
@@ -1750,6 +1754,27 @@ export async function settleRevisionHold(
     return plan;
   }
   if (plan.kind === 'window-unreadable') {
+    if (archiveUnreadable) {
+      // Langston Gate A C-1: the graded window WAS read; the alert archive was not. Same hold, its own page, so the
+      // operator opens the archive, not the window row, and a window fault cannot suppress this one (or vice versa).
+      deps.log(
+        `[B75 sweep] ${parent}: HOLD ALL ${plan.held.length} eligible partition(s) — alert archive unreadable (${plan.reason})`,
+      );
+      await deps.raiseAlert(
+        'B75 sweep is holding every xStock revision partition: alert archive unreadable',
+        `The sweep read the graded window start, but could not tell whether that window's verdict was recorded, because ` +
+          `the resolved-alert archive could not be read (${plan.reason}). Releasing on a guess could drop data the ` +
+          `verdict needs, so it held all ${plan.held.length} age-eligible xstock_bar_revision_event partition(s) ` +
+          `(${plan.held.map((p) => p.partitionLabel).join(', ')}). The hold has no cap while the archive is unreadable: ` +
+          'the database disk grows by about 0.7 GiB per held day. Fix the archive (see the alert-archive-unreadable page); ' +
+          'the next sweep that reads it clears this row.',
+        'critical',
+        { batch: HOLD_BATCH, parent, held: plan.held.map((p) => p.partitionLabel), reason: plan.reason },
+        ARCHIVE_UNREADABLE_HOLD_ALERT_KEY,
+        HOLD_ALERT_CATEGORY,
+      );
+      return plan;
+    }
     deps.log(
       `[B75 sweep] ${parent}: HOLD ALL ${plan.held.length} eligible partition(s) — graded window unreadable (${plan.reason})`,
     );
@@ -1768,8 +1793,9 @@ export async function settleRevisionHold(
     return plan;
   }
 
-  // The window read worked, so the unreadable condition (if it was ever raised) is over.
+  // The window read worked and the verdict state was determined, so neither unreadable condition holds any more.
   await deps.resolveAlerts([WINDOW_UNREADABLE_ALERT_KEY], `${parent} graded window readable again`);
+  await deps.resolveAlerts([ARCHIVE_UNREADABLE_HOLD_ALERT_KEY], `${parent} verdict state determined: alert archive readable again`);
   if (plan.kind === 'not-applicable') return plan;
 
   const windowStart = plan.windowStart;
@@ -2269,7 +2295,10 @@ export interface RetentionSweepCliDependencies {
 }
 
 async function runRetentionSweepCliBody(): Promise<void> {
-  if (await runSweep(parseRetentionSweepArgs(process.argv.slice(2)))) process.exit(1);
+  const failed = await runSweep(parseRetentionSweepArgs(process.argv.slice(2)));
+  // Langston Gate A C-3: a refusal on an unreadable archive schedules its page; write it before a hard exit drops it.
+  await flushArchiveUnreadablePage();
+  if (failed) process.exit(1);
 }
 
 export async function runRetentionSweepCli(

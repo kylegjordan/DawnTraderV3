@@ -370,6 +370,25 @@ describe('runVerdictRunner (end to end with injected edges)', () => {
     expect(h.store[1].title).toMatch(/NOT read back/);
     expect(h.resolved).toEqual([]);
   });
+  it('read-back sees an ARCHIVED verdict row (Langston Gate A answer 1): archived-only copy of the written row passes', async () => {
+    // The production read is readAlertsWithArchive (archived then live); pin the wiring, then prove the runner
+    // passes on whatever that read returns when the written row is NOT in the live store.
+    const src = readFileSync('server/scripts/b-xstock-bar-availability-verdict-runner.ts', 'utf8');
+    expect(src).toMatch(/readAllAlerts: readAlertsWithArchive,/);
+    const archivedView: SystemAlert[] = [];
+    const h = harness();
+    const add = h.deps.addAlert;
+    h.deps.addAlert = async (o) => { const r = await add(o); archivedView.push(r); h.store.length = 0; return r; };
+    h.deps.readAllAlerts = () => archivedView;
+    expect(await runVerdictRunner(h.deps)).toBe('ran-and-wrote');
+    expect(h.store).toEqual([]);
+  });
+  it('an unreadable alert store at read-back pages the failure with the cause, then throws', async () => {
+    const h = harness({ readAllAlerts: () => { throw new Error('alert archive unreadable (fake)'); } });
+    await expect(runVerdictRunner(h.deps)).rejects.toThrow(/read-back failed.*could not be read.*alert archive unreadable/);
+    expect(h.store.map((a) => a.dedupe_key)).toEqual([verdictKey(START), runnerFailureKey(START)]);
+    expect(h.store[1].title).toMatch(/NOT read back/);
+  });
   it('a failed read-back still throws when the failure-key raise itself fails', async () => {
     let n = 0;
     const h = harness({ readAllAlerts: () => [] });
