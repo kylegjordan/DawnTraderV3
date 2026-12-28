@@ -2,7 +2,7 @@
 
 **Kyle's rule:** everything needed to get paper to the point where the mechanics are sound and working as intended, the thresholds / gates / regimes / strategies / scores are tuned, the prices are right, paper tells the truth, we capture the data we mean to learn from, and paper trades profitably and consistently — plus the live-mode fixes, mixed into the same push. **Everything else goes after live.** No phase names: one list, prioritised next.
 
-**In the sprint (snapshot 2026-09-28): 198** — the live order is the rows of `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, the one working order · **After live: 248** (+6 moved to the sprint, +5 struck through; the counting rule is under that heading) · **Running now (observation windows):** the plan's §5 · **Parked by Kyle: 7** · awaiting owner confirmation: see the draft's UNCONFIRMED section.
+**In the sprint (snapshot 2026-09-28): 198** — the live order is the rows of `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, the one working order · **After live: 248** (+6 moved to the sprint, +5 struck through; the counting rule is under that heading) · **Running now (observation windows):** the plan's §5 · **Parked by Kyle: 5** · awaiting owner confirmation: see the draft's UNCONFIRMED section.
 
 > ⚠️ **Category is not schedule (Langston S1):** the counts below say WHY an item was in the sprint; WHEN it runs is the sprint plan's §4 (`1-system-manual/SPRINT_TO_LIVE_PLAN.md`), the one working order. Plan from §4, not from these counts.
 
@@ -310,12 +310,12 @@ The sprint order is `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, and the observ
 - row 16a B-WRITE-TIMEOUT-ORDERING (CC-C) — the database's own timeout should cut a slow price-bar write before the app gives up; measured as a short burst at restart, not a calibration blocker (Kyle 2026-11-04, calibration-first rule: after live)
 - row 59g1b B-VTS-TELEMETRY-UNPARSEABLE-DAYS (`#1213`, CC-C) — four days of VTS telemetry files unreadable and skipped without an alert; a diagnostics record, not a calibration input (Kyle 2026-11-04: after live)
 
-## Parked by Kyle — 7 (unchanged)
+## Parked by Kyle — 5 (recounted 2026-12-28: `#392` unparked by KD-122)
 
 - B-ALERT-DEDUPE-REASON-DRIFT — parked by Kyle, deliberately undated
 - B-GOV-INTEGRITY-2 — parked by Kyle, deliberately undated · carries `#481` (the general governed-read helper and lint; the dangerous shape is already blocked by a hook) · `#480` · `#485` (CC-B's leg) — added 2026-09-30 when their dated homes were placed here · **re-homed when Kyle unparks it, or on the first leg that blocks sprint work** (Langston 2026-09-30; the owner cell stays empty while parked)
 - ~~B-RULES-1E-LANGSTON-SLIM — parked by Kyle, deliberately undated~~ — UNPARKED 2026-10-20: folded into `B-LANGSTON-CLAUDEMD-RESIDUAL`, which Kyle slotted in `SPRINT_TO_LIVE_PLAN.md` right after `B-LANGSTON-RELIEF` (`#974`)
-- #392 — parked by Kyle, deliberately undated
+- ~~#392 — parked by Kyle, deliberately undated~~ — UNPARKED 2026-11-26 (KD-122): `B-XSTOCK-HOLIDAY-CALENDAR`, `SPRINT_TO_LIVE_PLAN.md` row 166b1
 - #668 — the governance-standardisation arc — a DIFFERENT thing from B-SIZING-DEC-RESTORE, which only cites it
 - #693 — parked by Kyle, deliberately undated
 - #741 — parked by Kyle, deliberately undated
