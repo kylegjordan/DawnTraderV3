@@ -22,7 +22,7 @@
 
 1. Row 19 `B-SYMBOL-CLASS-IDENTITY` follow-up 2 — one ticker shared by a coin and an xStock is two instruments. **CLOSED 12-07** (Step 11 `19f8e92cb`, on Langston's confirm).
 2. Dated returns protected: `B-DB-SIZE-RELIEF` Step 10 observation (reads Dec 30/31, Jan 4) plus item #1281 (narrow two storage readers to the shared scope): offline only after release-done, deploy after Jan 6 21:17Z in a PM slot (PM 1586597197066146043); Opening Range custody (Infra acquires by Dec 9 00:00Z, OLD holds, expiry Dec 11).
-2a. Offline while the deploy hold lasts, in the rows' own order: 1b `B-BATCH-ID-ALIAS-GRAMMAR` (CLOSED 2026-12-28 at `6ce005dc3`, Langston 1587098096712810569), then 1c `B-INVENTORY-SCRIPT-ROOT-REDIRECT` (CLOSED 12-27; OBJ-6 open on `#1119`, alert `7d01ae6b`), 1d `B-PLAN-WINDOW-EXPIRY` (CLOSED 12-28, Langston `1587069014432153621`), 1e (OLD 1586690130117394536, corrected 1586690186383855640). #1281 is built at `8788b5675` and with Langston.
+2a. Offline while the deploy hold lasts, in the rows' own order: 1b `B-BATCH-ID-ALIAS-GRAMMAR` (CLOSED 2026-12-28 at `6ce005dc3`, Langston 1587098096712810569), then 1c `B-INVENTORY-SCRIPT-ROOT-REDIRECT` (CLOSED 12-27; OBJ-6 open on `#1119`, alert `7d01ae6b`), 1d `B-PLAN-WINDOW-EXPIRY` (CLOSED 12-28, Langston `1587069014432153621`), 1e `B-TRADE-RECORD-RETENTION` (CLOSED 12-28, Langston `1587176979189469277`). #1281 is built at `8788b5675` and with Langston.
 3. Row 152 `B-NETEV-REFUSAL-INSTRUMENT` — record why Net Expectancy refuses a signal, with proof the inputs can be replayed, so fitting never runs on guesses. EARLY. **CLOSED 12-07** (Step 11 `5a34782e7`, on Langston's approval). OLD's next item is item 5, `B-VTS-REPLAY-GAPS`, while item 4 waits on ANALYST's row 119.
 4. Row 119a `B-TICKER-OUTAGE-HOLD` — hold xStock ticker ticks through outages. Waits on ANALYST's row 119 fix.
 5. `B-VTS-REPLAY-GAPS` — nightly VTS replay stops mislabelling open trades. After 119a.
@@ -43,7 +43,7 @@
 |---|---|---|---|
 | **`B-UNIVERSE-REFRESH-ACTS`** (row 18) | ✅ CLOSED 2026-12-03 | none — Langston confirmed `1577915743301927043` | report `B_UNIVERSE_REFRESH_ACTS_COMPLETION_REPORT.md` |
 | **`B-SYMBOL-CLASS-IDENTITY`** (row 19) | ✅ CLOSED 2026-12-07 | none — Langston confirmed `1579342217196077077` | report `B_SYMBOL_CLASS_IDENTITY_COMPLETION_REPORT.md` |
-| **`B-TRADE-RECORD-RETENTION`** close-out (row 1e, `#1122`) | Step 11, completion report with Langston (Steps 1-10 done 2026-12-28) | Langston's Step 11 confirm; Kyle's 365-day ruling (OBJ-6, via PM) stays a named open item | catalog entry; report `B_TRADE_RECORD_RETENTION_COMPLETION_REPORT.md` to follow |
+| **`B-TRADE-RECORD-RETENTION`** close-out (row 1e, `#1122`) | ✅ CLOSED 2026-12-28 (Langston `1587176979189469277`) | Kyle's 365-day ruling (OBJ-6) stays open, carried by PM in `PM_TASK_LIST.md` T6 item 77 | catalog entry; report `B_TRADE_RECORD_RETENTION_COMPLETION_REPORT.md` |
 | **`#441`** (ANALYST's xStock Session Freshness) | Step 2 approved at `ecc395cbe5` | Authorized activation anchor and both reviewed date amendments | Step 3 follows ANALYST's build order |
 | **`B-DB-SIZE-RELIEF`** (stage 00, order 5c) | Observation after Step 10 | Nov 29 06:00 UTC baseline (`6f8a0705`) | Progress Report §3 and §3a |
 | ✅ **`B-GOV-REPORTING`** (sprint plan §0) | **CLOSED 2026-09-29** — Step 4 APPROVED (r8), Step 11 CONFIRMED (20:31Z), both conditions met at r12 | — | Report: `Claude Comms and Packages/Batch Completion/B_GOV_REPORTING_COMPLETION_REPORT.md` |
