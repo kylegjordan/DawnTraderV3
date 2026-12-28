@@ -37,13 +37,25 @@ A **compaction** moves every row resolved more than **7 days** ago into `system-
 - **Why 7 days, as a code constant and not a database setting:** the alert store must work when the database does not (it carries the database alerts); every reader of resolved history found reads ≤ 24 h (`due-alerts.py` Langston acks, `alert_lane_daily_read.py`); 7 days leaves margin. Analysis scripts that grade older windows (`scripts/kd266/*`, `w20c/extract.ts`) read live plus archive; Step 3 adds a shared reader for them.
 - **Why not "keep one resolved row per key live" (the simpler variant):** measured, it keeps 2,012 rows / 3.67 MB live today and grows with every new key for ever (`no-trigger-*` keys carry trade ids), so the per-write cost would still grow with history — the thing option B exists to stop.
 
-**Predicted cost per write after B1-B3** (arithmetic from the measured parts, NOT a measurement): join + write + rename of ~2.0 MB ≈ 10 ms, against 210-250 ms today. A 247-write burst (F1's first) ≈ 2.5 s instead of 78 s. **Option A then removes most of those writes.** The P-2 test and a staging timing read after release are what establish it.
+**Measured write duration — an off-engine replay on staging (2026-12-28 10:34:44Z, `nice 19`/`ionice -c3`, a copy of the live file in a temp folder, deleted after; Node, the same three operations as `readAllAlerts` → stringify-all → temp-write-and-rename; N = 15 each):**
+
+| store shape | rows | bytes | per write, median | p90 | max |
+|---|---|---|---|---|---|
+| **today** (whole file every write) | 6,722 | 12,773,072 | **252.4 ms** (read+parse 110.5 · stringify 79.4 · write+rename 64.0) | 289.2 | 295.1 |
+| **B** (resolved > 7 d archived; cached lines, one changed row stringified) | 1,201 | 2,013,181 | **14.9 ms** (join 3.4 · write+rename 10.0) | 22.8 | 25.7 |
+| B1 identity check (`statSync`, bigint) | — | — | 0.034 ms per call | | |
+
+**Limits of this read:** a separate quiet Node process, not the engine's heap, so in-process garbage collection can add to both rows; one moment, one file size; B's read cost is the stat only because a burst re-parses once (the first write of a burst pays one ~110 ms parse of a 2 MB file, measured here only for the 12.8 MB one). It is the sizing input Langston asked for (1587054051529588859), not a staging verification. At 15 ms, F1's 247-write burst is about 3.7 s instead of about 62 s of pure write time; **option A then removes most of those writes.** The P-2 test and a staging timing read after release are what establish it.
 
 ## 3. The test (P-2) — and why it can fail
 - **Deterministic gate:** a store with a seeded file of realistic size (drawn from a staging copy's row shapes, ≥ 6,000 rows) runs N = 250 mixed writes. Assert: the file is parsed **once**; `JSON.stringify` runs on **changed rows only**; bytes written per write equal the live size; results equal the old store's on the same inputs (an equivalence test against the current implementation kept in the test as the oracle).
 - **Mutation proof:** with the cache disabled (identity check forced to miss) the parse count is N and the test fails; with one write site reverted to in-place assignment the frozen row throws and the test fails.
 - **Timer clock (replay (b)):** the same run under a 100 ms interval timer records the longest gap; reported, not gated (CI timing is noisy).
 - **Archive:** one_shot suppression and `getAlertDedupeState` give identical answers before and after compaction for every key in a fixture; a crash injected at each of the three points leaves no row lost.
+
+## 3a. Your condition 2 (call path, traced from 124b's L-1 sites) — first read, the full trace comes with the Step-4 dispatch
+- 124b's capture sites (its pre-audit §11): `market-scanner.ts` (`:779-792`, `:824`, `:862-892`, `:889`, `:1011`, `:1052`), `global-filter.ts`, `pattern-filter.ts`, `imf-evaluator.ts`, and the accepted writer in `executeSimulatedTrade` (`active-execution-engine.ts:7794-`, site `:7918`). **None of the four filter/scanner files imports the alert store** (repo grep at the ref, plus the xStock `scanner.ts` and `eval-cycle.ts`: zero hits). The one alert write in `processSignal` (`:9655`) sits on the unsized-signal REFUSAL branch, which returns before `executeSimulatedTrade` (`:9687`).
+- **So they meet through the event loop, not through a call.** That is this batch's own thesis: an alert-write burst blocks the one thread, and the scan cycle times out. ⇒ **the freeze repair changes scan-cycle timing and therefore scan-timeout counts, a population effect on 124b's outcomes, not a code collision.** That is why your placement holds: the freeze half ships and settles before 124b's window opens or after it closes, and its deploy is a population boundary (pre-audit P-8).
 
 ## 4. What this does not do
 It does not batch anything (option A), does not change any alert's content, routing or dedupe rule, and does not touch the scan path (124b's code first, KD-266). Population boundary: this batch's deploy (pre-audit P-8).
