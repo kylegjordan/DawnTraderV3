@@ -17,6 +17,7 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
 
+- **2026-12-28T01:30Z:** xStock prices back 01:15Z; feed-stall 4491fea7 resolved 01:26:53Z, Langston re-derived and closed his backup ee649eda. 70 unpriced-close rows with ANALYST (42 base from 01:45Z, 28 twins on the amended test after 02:15Z). 3b9738e8 is CC-C: ANALYST declares #686 open.
 - **2026-12-28T00:33Z:** Guard clean. 1j2 code cleared by Langston except the held database-map part. Token Watch 8 behind. New governance nag on #686 (3b9738e8), with the alert lane for routing to CC-C.
 - **2026-12-27T23:31Z:** Guard clean. Row 1d live on the checker, waits for the weekly census. 1j2 Part A cleared, Part B with Langston.
 - **2026-12-27T22:31Z:** Guard clean. Langston's queue fix installed and confirmed. Row 1d approved, Step 5. 1j2 at Step 4.
