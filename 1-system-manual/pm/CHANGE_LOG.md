@@ -1675,3 +1675,6 @@
 | 2026-12-28T10:12Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | KD-279 to KD-282 (Kyle 2026-12-28) | 1-system-manual/pm/archive/plan/2026-12.md (ca1ddb7d9) |
 | 2026-12-28T10:12Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | KD-279 to KD-282 (Kyle 2026-12-28) | 1-system-manual/pm/archive/plan/2026-12.md (ca1ddb7d9) |
 | 2026-12-28T10:12Z | plan | NEW: 2a-2d in one release, new item 5h (#707 bar window fix), row 107 paused at Step 9; ANALYST: freeze repair starts now | KD-279, KD-280, KD-281; 1587049916663070771 | - |
+| 2026-12-28T10:54Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | KD-284 (Kyle 2026-12-28) | 1-system-manual/pm/archive/plan/2026-12.md (867b2f056) |
+| 2026-12-28T10:54Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | KD-284 (Kyle 2026-12-28) | 1-system-manual/pm/archive/plan/2026-12.md (867b2f056) |
+| 2026-12-28T10:55Z | batch-open | B-MEASUREMENT-BUILD-STAMP (CC-B, after the #707 bar fix); B-DEPLOY-WINDOW-DEPENDENCIES (CC-INFRA, after the Token Watch memory repair) | KD-284; relay 1587060999721320449 | - |
