@@ -229,6 +229,9 @@ Files (read at the ref): `scripts/crew-tooling/ci-command-fence.mjs` (140 lines)
   post-move workflow after this commit), rebuilds the post-move workflow from it, and runs six mutants on that text:
   drop a command, duplicate one, move one under `if: false`, drop the anchor, rename a job, and an unlisted add.
   Each must exit non-zero; the anchor must occur exactly once (`:71`) and each mutant must change the text (`:84`).
+  **CORRECTED in §10 (R2 FINDING-3):** the mutants at this ref were *drop a line, duplicate it, move it under
+  `if: false`, drop the tally suffix, swap the harness paths, delete pipefail*; no rename-a-job and no unlisted-add
+  mutant existed, and the cites were wrong. Both missing mutants are added in §10.
 - **Tally check:** copies the runner's output through unchanged; green only when the last non-blank stdout line is
   `N of N killed (W workers)` with N = `declared` in the manifest and W = `$MUTANT_WORKERS` (refused when unset or
   ≤ 1), or `N passed, 0 failed` with N > 0. Missing tally = exit 1, never zero; refusals exit 2.
@@ -579,3 +582,19 @@ commits (`74de9e9b5`, `fb653cf86`). The review branch holds **82** (AST count of
 **Regenerated list:** from parent `c352db067` (blob `1ef2e7c23e…`), 8 moves, 7 adds, 150 records (149 commands, 1 `@needs`). Fence `OK 149 commands and 1 needs:`. Manifest `ci` pointers below the new line shifted +1 (376, 382, 433, 451, 476; each re-read on its harness line). `surface-baseline.json`: `test-ci-command-fence.mjs` `dt_sql` 12 -> 16, the job name in the new mutant strings; validator clean.
 
 **Findings 1 and 5 — items on this batch, worked before Step 5 closes, not folded here:** (1) `suite` mode pins only `N > 0`, so the 6 psql-gated `check()` calls in `dt_sql_tests.py` could leave the count unseen; (5) a harness declared twice in the manifest gets exit 2 from the tally check.
+
+## 10. Gate R2 ruled — CHANGES-NEEDED, two blockers fixed (Langston `1587129655318544517`)
+
+**BLOCKER-1 — a twinned edit passed everything. Fixed.** Nothing compared the committed list against a regeneration from its own parent, so the same edit in `ci.yml` and in the list (`|| true` on the TypeScript gate, or the gate deleted from both) passed the fence and its proof. The generator now exports `render(sha, blob, text)`, the whole list file with its header, and the fence proof's new first check byte-compares the committed list against `render(<parent in the header>, <its blob>, <its ci.yml>)`. **Control, run on the laptop:** Langston's twinned `|| true` edit in both files: the fence still says OK (it cannot see it, by design), and the proof goes red on the comparison (85 passed, 2 failed). Restored: 87 passed. The header claim at `ci-command-fence.mjs:8-9` is reworded to say where the twinned case is caught.
+
+**BLOCKER-2 — pipefail's position was unfenced. Fixed.** Records now carry their step index (not part of the key), and `pipefailFindings` requires `set -o pipefail` to be the FIRST command of every run block that pipes through the tally check; a block that breaks it exits 1, named `FENCE PIPEFAIL`. Two new mutants, each exit 1: pipefail moved to the end of its block, and pipefail moved into its own sibling step. **Control:** with the position check switched off, both mutants pass (exit 0; 85 passed, 2 failed). The tally proof gains the shell case: a runner that prints a good tally and then exits 1, piped into the check; under `bash -e` alone the pipe exits 0 (the control), under `bash -e -o pipefail` it is non-zero. Tally proof 40 passed (was 38).
+
+**FINDING-3 — the §2 mutant list was wrong. Corrected there**, and the two mutants it named but did not have are added: a job renamed, and an unlisted command added to a mutation job, each exit 1. Fence proof 87 passed (76 after the R1 folds in §9).
+
+**FINDING-4 — the fence's reach is now stated in its header:** commands, their job and `if:`s, job `needs:`, and the pipefail position; NOT `continue-on-error`, `timeout-minutes`, `env:`, `runs-on`, `services`, `with:`, nor a `run:` inside a reusable workflow or composite action (none exist today). An attribute fence goes to PM as a proposal for Kyle's list; it is not part of this batch.
+
+**(d) nits — done.** The real-manifest tally cases are keyed on harness PATH, not numeric id. `ci-tally-check.py`'s docstring now says `suite` mode pins nothing but N > 0, so a green suite tally is not a count (this is also R1 finding 1's statement).
+
+**The twice-declared harness** (`mutate_dt_archive_run.py`, ids 13 and 62; R1 finding 5): Langston's §13 disposition is an item on `#1261` (B-MUTATION-ANCHOR-CHECK), no new batch; recorded there.
+
+List unchanged by these fixes (150 records, 149 commands + 1 `@needs`; regenerated, byte-identical). Fence OK. `surface-baseline.json`: `test-ci-command-fence.mjs` `dt_sql` 16 -> 18 (the job name in the two new pipefail mutants); validator clean. Mutation anchor check: 0 findings.

@@ -291,7 +291,7 @@
     {
       "path": "scripts/crew-tooling/test-ci-command-fence.mjs",
       "markers": {
-        "dt_sql": 16
+        "dt_sql": 18
       }
     },
     {

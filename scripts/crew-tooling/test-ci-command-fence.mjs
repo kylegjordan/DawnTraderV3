@@ -8,8 +8,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_LIST, DEFAULT_WORKFLOW, FenceError, compare, extract, extractNeeds, key } from "./ci-command-fence.mjs";
-import { MOVES, TALLY_CHECK, checkMove, generate } from "./ci-command-fence-gen.mjs";
+import { DEFAULT_LIST, DEFAULT_WORKFLOW, FenceError, compare, extract, extractNeeds, key, pipefailFindings } from "./ci-command-fence.mjs";
+import { MOVES, TALLY_CHECK, checkMove, generate, render } from "./ci-command-fence-gen.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FENCE = join(HERE, "ci-command-fence.mjs");
@@ -32,6 +32,18 @@ try {
   console.log(`  parent workflow from ${parentRef}`);
   const parent = execFileSync("git", ["show", `${parentRef}:${DEFAULT_WORKFLOW}`], { encoding: "utf8", maxBuffer: 1 << 24 }).replace(/\r\n/g, "\n");
   const recs = extract(parent);
+
+  // 0. R2 BLOCKER-1 (Langston 1587129655318544517): the COMMITTED list must be byte-identical to a regeneration from
+  // the parent its header names. Without this, an edit made the same way in ci.yml and in the list passed everything.
+  if (listHead) {
+    const blob = execFileSync("git", ["rev-parse", `${parentRef}:${DEFAULT_WORKFLOW}`], { encoding: "utf8" }).trim();
+    const committed = readFileSync(DEFAULT_LIST, "utf8").replace(/\r\n/g, "\n");
+    const fresh = render(parentRef, blob, parent).text;
+    check("the committed list is byte-identical to a regeneration from its named parent", committed === fresh,
+      "regenerate with: node scripts/crew-tooling/ci-command-fence-gen.mjs --parent " + parentRef);
+    const twinned = committed.replace("typecheck\t\t\tnode scripts/check-tsc-baseline.mjs\n", "");
+    check("CONTROL: a gate deleted from the list copy is caught by that comparison", twinned !== committed && twinned !== fresh);
+  }
   check("the reader finds commands in every job of the real workflow",
     ["typecheck", "test", "build", "docker"].every((j) => recs.some((r) => r.job === j)), [...new Set(recs.map((r) => r.job))]);
   for (const [cmd] of MOVES)
@@ -97,6 +109,9 @@ try {
   check("extractNeeds sorts a list form", JSON.stringify(extractNeeds("jobs:\n  a:\n    needs: [test, build]\n"))
     === JSON.stringify(["@needs\ta\tbuild,test"]));
   check("the generated list carries the parent's needs: record", generate(parent).includes("@needs\tdocker\tbuild"));
+  // R2 BLOCKER-2: pipefail is the FIRST command of every run block that pipes through the tally check
+  check("the real post-move workflow has no pipefail finding", pipefailFindings(extract(post)).length === 0,
+    JSON.stringify(pipefailFindings(extract(post))));
   const pipefailDt = "        run: |\n          set -o pipefail\n          python3 comms-infra/staging/tests/dt_sql_tests.py";
   check("the mutants' anchor sits once in the post-move workflow", post.split(target).length === 2);
   const mutants = {
@@ -109,6 +124,13 @@ try {
       .replace(target, `          ${dtMut} | ${TALLY_CHECK} mutants token-watch/tests/mutate_birthcap.py\n`)
       .replace(bcLine, `          ${bcMut} | ${TALLY_CHECK} mutants comms-infra/staging/tests/dt_sql_mutations.py\n`),
     "set -o pipefail deleted from one job": post.replace(pipefailDt, pipefailDt.replace("          set -o pipefail\n", "")),
+    "set -o pipefail moved to the end of its block": post.replace(pipefailDt, pipefailDt.replace("          set -o pipefail\n", ""))
+      .replace(target, target + "          set -o pipefail\n"),
+    "set -o pipefail moved into its own sibling step": post.replace(pipefailDt, pipefailDt.replace("          set -o pipefail\n", ""))
+      .replace("      - name: Mutation tests (dt-sql)\n        run: |\n",
+        "      - name: pipefail\n        run: |\n          set -o pipefail\n\n      - name: Mutation tests (dt-sql)\n        run: |\n"),
+    "a job renamed": post.replace("  birthcap-mutations:\n", "  birthcap-mut:\n"),
+    "an unlisted command added to a mutation job": post.replace(target, target + "          echo unlisted\n"),
     "a tally pipe added to a bare P10 line": post.replace(p10Line, `          ${p10Mut} | ${TALLY_CHECK} mutants token-watch/tests/mutate_p10_measure.py\n`),
     "the P10 mutation line dropped": post.replace(p10Line, ""),
     "needs: test added to a mutation job (serialises it after Test Suite)": post.replace(dtHead, dtHead + "    needs: test\n"),

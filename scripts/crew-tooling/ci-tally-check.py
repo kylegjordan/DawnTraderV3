@@ -12,6 +12,8 @@ green only when the runner's LAST non-blank line is the exact tally this check e
 
   <plain suite> | python3 scripts/crew-tooling/ci-tally-check.py suite
       expects  "N passed, 0 failed" with N > 0
+      N is NOT pinned: `suite` mode anchors nothing but N > 0, so a suite that loses tests (a gated
+      section skipped, a case deleted) stays green here. A green suite tally is not a count.
 
 Exit 0 = the tally matched. Exit 1 = the tally is missing, short, or not the last line.
 Exit 2 = refused before judging: bad usage, $MUTANT_WORKERS unset or <= 1, or the harness

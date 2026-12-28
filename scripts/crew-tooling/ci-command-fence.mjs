@@ -5,13 +5,25 @@
 // and the step's `if:`. That multiset is compared against a committed frozen list. A command that is dropped,
 // duplicated, moved to another job, or placed under a different `if:` (say `if: false`) changes the multiset, and
 // the fence exits 1 naming each difference. The frozen list is never hand-edited: `ci-command-fence-gen.mjs`
-// writes it mechanically from the PARENT ref's workflow plus the batch's declared moves, so a mistake made the same
-// way in ci.yml and in the list cannot pass.
+// writes it mechanically from the PARENT ref's workflow plus the batch's declared moves, and the fence's proof
+// (`test-ci-command-fence.mjs`) byte-compares the COMMITTED list against a fresh regeneration from the parent its
+// header names. So a mistake made the same way in ci.yml and in the list is red there, not here (R2 BLOCKER-1,
+// Langston 1587129655318544517: before that comparison existed, a twinned edit passed both).
 //
 // Plain Node, builtins only. It reads the workflow as text: jobs are the two-space keys under `jobs:`, steps start
 // at `      - `, a step's keys sit at eight spaces, and a `run: |` block is every following line indented deeper than
 // its key. Blank lines and shell comment lines inside a block are not commands and are skipped. Anything the
 // reader cannot place exits 2, never a silent pass.
+//
+// Pipefail POSITION is fenced too (R2 BLOCKER-2): the multiset sees that `set -o pipefail` is in a job, never where.
+// So every run block that pipes a runner through the tally check must open with `set -o pipefail` as its FIRST
+// command; otherwise GitHub's default `bash -e` takes the pipe's exit from the tally check alone, and a runner that
+// prints a good tally and then exits non-zero is green. A block that breaks this exits 1, named.
+//
+// WHAT THE FENCE DOES NOT SEE (R2 FINDING-4): job and step attributes other than `if:` and `needs:` --
+// `continue-on-error`, `timeout-minutes`, `env:`, `runs-on`, `services`, `with:` -- and any `run:` inside a reusable
+// workflow or composite action (there are none today). Its reach is commands, their job and `if:`s, job `needs:`,
+// and the pipefail position. An attribute fence is a proposal for Kyle's list, not part of this batch.
 //
 // Job ordering is fenced too (R1 finding 2, Langston 1587126960520171671): a `needs:` makes one job wait for another,
 // which would serialise the split jobs with every command still in place. So each job's `needs:` is a record of its
@@ -91,7 +103,7 @@ export function extract(text) {
     }
   }
   const recs = [];
-  for (const s of out) for (const r of s.runs) recs.push({ job: s.job, jobIf: s.jobIf, stepIf: s.if, cmd: r.cmd, line: r.line });
+  out.forEach((s, step) => { for (const r of s.runs) recs.push({ job: s.job, jobIf: s.jobIf, stepIf: s.if, cmd: r.cmd, line: r.line, step }); });
   if (!recs.length) throw new FenceError("no run commands found: refusing an empty fence");
   return recs;
 }
@@ -99,6 +111,21 @@ export function extract(text) {
 export const key = (r) => [r.job, r.jobIf, r.stepIf, r.cmd].join(SEP);
 
 export const NEEDS = "@needs";
+export const TALLY_PIPE = "| python3 scripts/crew-tooling/ci-tally-check.py";
+export const PIPEFAIL = "set -o pipefail";
+
+/** Run blocks that pipe through the tally check but do not open with `set -o pipefail`: [{job, line, first}]. */
+export function pipefailFindings(recs) {
+  const steps = new Map();
+  for (const r of recs) (steps.get(r.step) || steps.set(r.step, []).get(r.step)).push(r);
+  const out = [];
+  for (const runs of steps.values()) {
+    if (!runs.some((r) => r.cmd.includes(TALLY_PIPE))) continue;
+    const first = [...runs].sort((a, b) => a.line - b.line)[0];
+    if (first.cmd !== PIPEFAIL) out.push({ job: first.job, line: first.line, first: first.cmd });
+  }
+  return out;
+}
 
 /** `@needs` keys, one per job that declares `needs:`, the job names sorted and comma-joined. */
 export function extractNeeds(text) {
@@ -161,6 +188,9 @@ function main(argv) {
   const recs = extract(text), needs = extractNeeds(text);
   if (emit) { for (const r of recs) console.log(key(r)); for (const n of needs) console.log(n); return 0; }
   const diffs = compare(readList(readFileSync(list, "utf8")), [...recs.map(key), ...needs]);
+  const pf = pipefailFindings(recs);
+  for (const f of pf) console.log(`FENCE PIPEFAIL job=${f.job} line ${f.line}: a run block piping through the tally check opens with ${JSON.stringify(f.first)}, not ${JSON.stringify(PIPEFAIL)}`);
+  if (pf.length && !diffs.length) { console.log(`CI COMMAND FENCE RED ${pf.length} pipefail finding(s)`); return 1; }
   if (!diffs.length) { console.log(`CI COMMAND FENCE OK ${recs.length} commands and ${needs.length} needs: match ${list}`); return 0; }
   for (const d of diffs) {
     if (d.key.startsWith(NEEDS + SEP)) {
@@ -171,7 +201,7 @@ function main(argv) {
     const [job, jobIf, stepIf, cmd] = d.key.split(SEP);
     console.log(`FENCE ${d.got < d.want ? "MISSING" : "EXTRA"} want ${d.want} got ${d.got} :: job=${job} job-if=${JSON.stringify(jobIf)} step-if=${JSON.stringify(stepIf)} :: ${cmd}`);
   }
-  console.log(`CI COMMAND FENCE RED ${diffs.length} difference(s) against ${list}`);
+  console.log(`CI COMMAND FENCE RED ${diffs.length} difference(s) against ${list}${pf.length ? ` and ${pf.length} pipefail finding(s)` : ""}`);
   return 1;
 }
 

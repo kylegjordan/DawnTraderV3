@@ -4,11 +4,15 @@
 Run: python3 scripts/crew-tooling/test-ci-tally-check.py     (exit 0 = every case passed)
 
 Most cases use a temporary manifest, so they do not move when a harness gains mutants. Two
-cases read the real manifest by id (24 and 27, the two runners this batch moves) to prove the
-check finds them there.
+cases read the real manifest by harness PATH (the two mutation runners this batch moves through
+the tally check) to prove the check finds them there; a path, not a numeric id, so a renumber
+cannot silently retarget them (R2 nit, Langston 1587129655318544517). One case runs the pipe
+under bash with and without pipefail, to show what the fence's pipefail-first rule buys.
 """
 import json
 import os
+import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -97,17 +101,31 @@ rc, out, err = run(M, body, workers=None)
 check("a refusal still copies the input through", out, body)
 check("a refusal names itself on stderr", err.startswith("TALLY REFUSED"), True)
 
-print("== the real manifest (ids 24 and 27, the two runners this batch moves)")
+print("== the real manifest (the two mutation runners this batch moves, by harness path)")
 with open(REAL, encoding="utf-8") as f:
-    rows = {h.get("id"): h for h in json.load(f)["harnesses"]}
-for hid in (24, 27):
-    h = rows.get(hid)
-    if h is None:
-        check("id %d present in the real manifest" % hid, False, True)
+    harnesses = json.load(f)["harnesses"]
+for path in ("comms-infra/staging/tests/dt_sql_mutations.py", "token-watch/tests/mutate_birthcap.py"):
+    rows = [h for h in harnesses if h.get("harness") == path]
+    if len(rows) != 1:
+        check("%s declared exactly once in the real manifest" % path, len(rows), 1)
         continue
-    n = h["declared"]
-    check("id %d accepts %d of %d" % (hid, n, n), run(["mutants", h["harness"]], "%d of %d killed (8 workers)\n" % (n, n))[0], 0)
-    check("id %d rejects %d of %d" % (hid, n - 1, n), run(["mutants", h["harness"]], "%d of %d killed (8 workers)\n" % (n - 1, n))[0], 1)
+    n = rows[0]["declared"]
+    check("%s accepts %d of %d" % (path, n, n), run(["mutants", path], "%d of %d killed (8 workers)\n" % (n, n))[0], 0)
+    check("%s rejects %d of %d" % (path, n - 1, n), run(["mutants", path], "%d of %d killed (8 workers)\n" % (n - 1, n))[0], 1)
+
+print("== the shell: why the fence requires set -o pipefail first (R2 BLOCKER-2)")
+bash = shutil.which("bash")
+if bash is None:
+    check("bash is on PATH (CI runs every job's run block under bash)", False, True)
+else:
+    # a runner that prints a GOOD tally and then exits non-zero: only pipefail carries its exit through the pipe
+    runner = "%s -c %s" % (shlex.quote(sys.executable.replace(os.sep, "/")),
+                           shlex.quote("import sys; print('3 passed, 0 failed'); sys.exit(1)"))
+    pipe = "%s | %s %s suite" % (runner, shlex.quote(sys.executable.replace(os.sep, "/")), shlex.quote(CHECK.replace(os.sep, "/")))
+    def sh(*flags):
+        return subprocess.run([bash, *flags, "-c", pipe], stdout=subprocess.PIPE, stderr=subprocess.PIPE).returncode
+    check("CONTROL: bash -e alone takes the tally check's exit 0 (the runner's exit 1 is lost)", sh("-e"), 0)
+    check("bash -e -o pipefail carries the runner's non-zero exit", sh("-e", "-o", "pipefail") != 0, True)
 
 print("\n%d passed, %d failed" % (PASS, FAIL))
 sys.exit(1 if FAIL else 0)
