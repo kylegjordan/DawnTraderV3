@@ -358,6 +358,13 @@ ok('PM Claude alert actor cannot confirm a governance exception', !EXCEPTION_CON
   // MUTATION, run in the test so it cannot rot: a re-added form list, or a named example id, is caught.
   ok('ALIAS-N mutation: a re-added placeholder form is caught', formsNamed(nl + ' letter-named `B-<NAME>`').length === 1);
   ok('ALIAS-N mutation: a re-added example id is caught', formsNamed(nl + ' sub-batches `P19-B6.5a`').length === 1);
+  // The mechanism half (Langston Step 4 C-1): grading reads the LEADING id since B-GOV-4; the old any-position claim must not return.
+  const statesLeading = (line) => /grading reads (only )?the leading id/i.test(line) && !/anywhere/i.test(line);
+  ok('ALIAS-N the naming line states the LEADING-id mechanism, not any-position', statesLeading(nl));
+  ok('ALIAS-N mutation: the restored any-position claim is caught', !statesLeading(nl + ' the checker matches it anywhere'));
+  const hotfix = readFileSync(join(here, '..', '..', '.claude', 'skills', 'workflow-hotfix', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+  const hotfixLines = hotfix.split('\n').filter((l) => l.includes('The commit subject leads with the batch-id'));
+  ok('ALIAS-N the hotfix skill carries exactly one commit-subject line, and it states the LEADING-id mechanism', hotfixLines.length === 1 && statesLeading(hotfixLines[0]), `${hotfixLines.length}`);
   // (b) every BATCH_ID_PATTERNS line carries its example forms in a same-line comment (read from the source text).
   const uncommented = (src) => {
     const lines = src.replace(/\r\n/g, '\n').split('\n');
