@@ -1,4 +1,4 @@
-# B-WS-STATUS-PAYLOAD-COMPLETE — SCOPE (Step 1, r1)
+# B-WS-STATUS-PAYLOAD-COMPLETE — SCOPE (Step 1, r2 — APPROVED by Langston `1587241487765209161`; C-2..C-6 carried to Step 2)
 
 change-class: non_architecture
 
@@ -6,7 +6,7 @@ change-class: non_architecture
 - **Authority:** MASTER_PLAN §2 item 5h names 2a0i as the next eligible after the bar fix, and item 5i places build-stamp ahead of it. PM check 22:31Z Dec 28: "B-WS-STATUS-PAYLOAD-COMPLETE (2a0i), after any quick paperwork on the build stamp."
 - **Terms:** offline, the same as rows 2a0j and 5i. Code, review and CI only. No staging read, no database read, no deploy. The batch parks before Step 6.
 - **Refs:** every `path:line` below is at `ad9e047cf` (origin/migration/aws-supabase).
-- **Kyle's off-limits rule (2026-10-19):** checked; this batch is allowed. The running/stopped state it fixes is read by `mode-banner.tsx:10-12`, which renders in the top bar of every page (`top-bar.tsx`), and by `paper-trading-controls.tsx:23-34` on the paper trading page. It is not a main-Dashboard-only display. The main Dashboard's own listener (`dashboard.tsx:58-66`, which patches the portfolio cache) is out of scope and stays untouched.
+- **Kyle's off-limits rule (2026-10-19):** checked; this batch is allowed. The running/stopped state it fixes is read by `mode-banner.tsx:10-12`, which renders on the paper and live trading pages (`mode-trading.tsx:99`), on `goals-engine.tsx:14` and on the main Dashboard (`dashboard.tsx:94`), and by `paper-trading-controls.tsx:33-34` on the paper trading page. The verdict rests on the trading pages and the paper controls; the main Dashboard is only one of the render sites. *(Corrected r2, Langston C-1: r1 said the banner renders in the top bar of every page. No top bar renders it; `top-bar.tsx` only invalidates two queries and calls `setMode`.)* The main Dashboard's own listener (`dashboard.tsx:58-66`, which patches the portfolio cache) is out of scope and stays untouched.
 
 ## 0. The problem, in one paragraph
 The dashboard keeps one cached copy of the trading status, and every `trading_state_changed` message **replaces** that copy whole (`client/src/hooks/use-trading.tsx:89`, `setQueryData(['/api/trading/status'], payload)`).
@@ -60,7 +60,7 @@ Per-mode readers: `isEngineActiveForMode` at `use-trading.tsx:312-313` and `filt
 | OBJ-2 | **The client MERGES each message into the cached status instead of replacing it**, so a message without engine fields (S2's `assetClassGate`) cannot remove them. Both halves, deliberately: OBJ-1 makes every message right, and OBJ-2 stops the next partial sender from reopening the hole. | A client test: a cache holding `{isEngineActiveLive:true, isEngineActivePaper:true}`, then a paper-only message, then an `assetClassGate` message ⇒ both flags still true. A mutation check: revert to the replace and the test fails. |
 | OBJ-3 | **S5, the dead resume notice:** route it through the complete-payload path, or delete it. Decided at Step 2 from its history, the restart order and S4's coverage, never left as a silent no-op. | Either a test that the resume reaches the contextBridge with both flags, or a `DELETED_COMPONENTS_LOG.md` entry with its blast-radius check. |
 | OBJ-4 | **#214:** the health broadcast's engine block reads the authoritative per-mode engine state, not `global.tradingEngines`; the `#297` reader list is updated. | A unit test: paper engine running ⇒ `paper.engine.isRunning:true`. `#297` amended. |
-| OBJ-5 | **Step 7 (after a release carries it):** on staging in Claude-in-Chrome, the top-bar banner and the paper controls stay RUNNING across a paper start, an asset-class gate change and the 5-second poll, with no STOPPED flicker. The live flag cannot be exercised running on staging (live is stopped); that leg is proved by the OBJ-2 test and stated as UNEXERCISED live. | UI navigation evidence, plus the browser console `[SYNC]` lines showing both flags. |
+| OBJ-5 | **Step 7 (after a release carries it; OPEN AT CLOSE, with a placed home written at Step 2, Langston process note ii):** on staging in Claude-in-Chrome, the top-bar banner and the paper controls stay RUNNING across a paper start, an asset-class gate change and the 5-second poll, with no STOPPED flicker. The live flag cannot be exercised running on staging (live is stopped); that leg is proved by the OBJ-2 test and stated as UNEXERCISED live. | UI navigation evidence, plus the browser console `[SYNC]` lines showing both flags. |
 
 ## 4. Out of scope
 - The main Dashboard's portfolio patch (Kyle 2026-10-19).
