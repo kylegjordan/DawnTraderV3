@@ -63,6 +63,12 @@ Population: every `governance-checker.service` start in the retained journal, De
   planted failure line. NOT RE-READ.
 - **What it means for C-2:** the scope lets a tick wait up to 90 s for the lock inside `TimeoutStartSec=120`, leaving 30 s. The
   worst run seen took 22.0 s, so the margin is 8 s (27%). Plan item P3.
+- **CORRECTED AT STEP 4 (12-28; Langston `1586897834022801409`).** PREVIOUSLY STATED: whole-unit max 22.0 s, margin 8 s
+  inside 120 s. NOW: over the later window 12-05 08:58Z to 12-27 23:48Z (1,087 invocations, start to end line, 0
+  incomplete) the whole unit's max is 32.5 s (12-27 18:48:53Z, the tick in which the clone's own automatic gc ran;
+  next highest 22.0 s, which reproduces this table's max as a positive control), p50 12.3 s, p99 17.7 s. REASON: the
+  table above was never re-run on the newer window. Against 120 s the margin would be about -2.5 s; Step 4 C-2 already
+  raised the unit's `TimeoutStartSec` to 300 in the batch's drop-in, which leaves 177.5 s after a full 90 s wait.
 
 ### A2. The killed cleanups, counted
 - "Found left-over process (git) in control group while starting unit": **54 lines = 18 starts × 3 processes** — Dec 4 00:28:02,

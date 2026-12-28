@@ -89,7 +89,10 @@ exec "${POLLER[@]}"
 ```
 - The lock is inherited by the poller through `exec`, so it is released only when the poller exits.
 - 90 s wait inside `TimeoutStartSec=300`, set in the drop-in (Step 4 C-2; see A.7). The base unit's 120 s left 30 s
-  after a full wait, and the poller alone has run 29.0 s (your read: max of 1,083 spans, 12-05 to 12-27).
+  after a full wait, and the poller alone has run 29.0 s (your read: max of 1,083 spans, 12-05 to 12-27). Whole unit,
+  re-derived 12-28 over the same window (1,087 invocations, 12-05 08:58Z to 12-27 23:48Z, start to end line, 0 incomplete):
+  max 32.5 s (12-27 18:48:53Z, the tick in which the clone's own automatic gc ran), next 22.0 s, p50 12.3 s, p99 17.7 s.
+  So 90 s + 32.5 s = 122.5 s overran the base 120 s; inside 300 s it leaves 177.5 s.
 - The assertion is your r5 fence: `GIT_CONFIG_COUNT` replaces the list wholesale and a `-c` (`GIT_CONFIG_PARAMETERS`)
   outranks it, so the values in effect are read back.
 - The `GOV_*` overrides exist for the harness only; the units set none.
@@ -232,8 +235,9 @@ the store is live; two more conditions opened since. Every open checker row is u
   (corrected at C-5, Langston: an earlier wording said the heartbeat reads `lastTick` alone, which is false).
 - **A.6 no longer freezes a count** (read it at install).
 - **Held, per your ruling:** Part C's `CHECKER_LOCK_WAIT_S = '300'` premise is corrected below from "worst 22.0 s" to
-  the measured 29.0 s (poller alone, max of 1,083 spans, A.1); Langston, Step 4: 29 s plus a 9-10 s cleanup is about
-  39 s, still 7-8x inside 300 s, so P5's conclusion stands. P5 itself stays held under `#1277`.
+  the whole-unit 32.5 s (A.1, re-derived 12-28). PREVIOUSLY STATED (c66b36bc5): 29.0 s. NOW: 32.5 s. REASON: 29.0 s is
+  the poller alone, written into a whole-tick slot (Langston caught it). 32.5 s plus a 9-10 s cleanup is about 43 s,
+  still about 7x inside 300 s, so P5's conclusion stands. P5 itself stays held under `#1277`.
 
 ---
 
@@ -313,7 +317,7 @@ job. `comms-infra/staging/dt-db-map-runner.mjs`, the one fetch:
 +      '/usr/bin/git', '-C', REPO, 'fetch', '--no-tags', 'origin', 'migration/aws-supabase'],
 +      { env: { ...process.env, ...GIT_UPKEEP_ENV } });
 ```
-with `CHECKER_LOCK = '/var/lock/governance-checker.lock'`, `CHECKER_LOCK_WAIT_S = '300'` (a whole tick, worst 29.0 s,
+with `CHECKER_LOCK = '/var/lock/governance-checker.lock'`, `CHECKER_LOCK_WAIT_S = '300'` (a whole tick, worst 32.5 s,
 plus a cleanup, 9-10 s; this read 22.0 s until Step 4), and `GIT_UPKEEP_ENV` the tick's two keys. Your r5 `flock -w`, not `-n`. The job runs
 ~35-40 s on Sundays ~06:34Z; `/var/lock` is a symlink to `/run/lock`, already in the unit's `ReadWritePaths`. Unlike
 the tick it does not read the values back (the environment is set on that one child, not inherited). Test:
