@@ -1,8 +1,8 @@
 # B-XSTOCK-BAR-AVAILABILITY — KD-286 standing recount check — DESIGN r4 (CC-B; Langston r3 review folded)
 
-r3 is `b917327ab`. **r4 folds Langston's r3 review (`1587140913673785404`, CHANGES NEEDED, three items plus three non-blocking, inside #707, no new slot).** The harness is on the scratch branch `migration/cc-b-707-floor` at **`f5dc8727e`** (tests 42/42, tsc baseline 301/301). The r3 text follows, amended in place.
+r3 is `b917327ab`. **r4 folds Langston's r3 review (`1587140647234576497`, CHANGES NEEDED, three items plus three non-blocking, inside #707, no new slot).** The harness is on the scratch branch `migration/cc-b-707-floor` at **`f5dc8727e`** (tests 42/42, tsc baseline 301/301). The r3 text follows, amended in place.
 
-## What changed from r3 (Langston 1587140913673785404)
+## What changed from r3 (Langston 1587140647234576497)
 
 | # | r3 | r4 | where |
 |---|---|---|---|

@@ -8,7 +8,7 @@ change-class: architecture
 - **Posture:** offline until a release carries it. It stays out of the #707 release and clear of increment D's window. Nothing deploys before Jan 6 21:17Z (KD-273).
 - **Ref read:** `origin/migration/aws-supabase` at `88dec28ba`, Dec 28 about 16:10Z.
 - **Board card:** `PVTI_lAHODmulEM4BfQP4zhV3p_0` (Scope).
-- **r1 (this text) folds Langston's Step-1 review `1587140913673785404`** (CHANGES-NEEDED, three items, then PROCEED to Step 2): (1) OBJ-1's failure posture is per reader, not "refuse" for all nine; (2) OBJ-1's census PROOF carves out artifact checks by name; (3) every OBJ-1 reader has a §4 row. Also OBJ-2's population is anchored to the record's role, and OBJ-3 names the shutdown step its flush joins. r0 was `e4d923647`.
+- **r1 (this text) folds Langston's Step-1 review `1587141201176297536`** (CHANGES-NEEDED, three items, then PROCEED to Step 2): (1) OBJ-1's failure posture is per reader, not "refuse" for all nine; (2) OBJ-1's census PROOF carves out artifact checks by name; (3) every OBJ-1 reader has a §4 row. Also OBJ-2's population is anchored to the record's role, and OBJ-3 names the shutdown step its flush joins. r0 was `e4d923647`.
 
 ## 1. What this batch is for
 
@@ -59,7 +59,7 @@ Each objective carries a PROOF line written now, before any data: the instrument
   - An import test with the define absent (the `tsx` and vitest case). PASS: the module and every honest-null reader import cleanly. FAIL: an import throws.
 
 **OBJ-2 — Every measured record names its build and its process.**
-- **Population, anchored to the record's role (Langston `1587140913673785404`):** every record from which a measurement can be derived — the trade, VTS, signal-archive and archive-evidence lanes, and any other table or file of that kind the census finds. An open `DEPLOY_WINDOWS` row, a calibration study or the row-100 learning record reading a table is **evidence that it qualifies, never the boundary**: the migration is the expensive part to repeat, and a table no window reads today may be read by one in March.
+- **Population, anchored to the record's role (Langston `1587141201176297536`):** every record from which a measurement can be derived — the trade, VTS, signal-archive and archive-evidence lanes, and any other table or file of that kind the census finds. An open `DEPLOY_WINDOWS` row, a calibration study or the row-100 learning record reading a table is **evidence that it qualifies, never the boundary**: the migration is the expensive part to repeat, and a table no window reads today may be read by one in March.
 - **The Step-2 census states:** its as-of time and ref, the corpora searched, the `DEPLOY_WINDOWS` fold it used (last-wins, amends included) and a positive control. Its load-bearing leg is an absence (a measurement record with no build column), so the control must show the search finding a table that does carry one.
 - **Known now, with a stamp already:** `crypto_recorder_boots`, `cost_environment_snapshots`, the xStock bar-availability tables (`writer_build_sha`), `data_archive_exact_evidence` (`producing_build_sha`), `calibration_epoch_boundaries` (`deploy_sha`), and `level-basis-funnel.jsonl` (`lifetime.buildSha`).
 - **Known now, with no build column:** the trade, VTS and signal-archive tables. A search of `server`, `shared`, `drizzle` and `scripts` for every build-sha spelling found none.
