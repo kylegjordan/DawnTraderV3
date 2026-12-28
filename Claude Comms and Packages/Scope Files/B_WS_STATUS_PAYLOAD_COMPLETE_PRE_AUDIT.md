@@ -151,6 +151,9 @@ Census and code search read the working tree, recorded at `git rev-parse HEAD` =
 7. *A library's own behaviour:* `EventEmitter.on` registering without any emitter (F-6); react-query `setQueryData` replacing rather than merging (F-2, confirmed by its updater-function form in P-3).
 8. *Files outside the TypeScript programs (`scripts/`):* N/A, no `scripts/` file sends or reads this event (`git grep trading_state_changed -- scripts` empty; positive control: the same grep finds the event in `server/`).
 
+## 8b. FRESH READER
+**NOT RE-READ:** F-3 (the 33.B drop mechanism), F-5 (the dead registry) and F-6 (the listener that never fired, an absence claim) went to no fresh reader before this dispatch. The weekly usage allowance is near PM's stop line (PM, 22:31Z Dec 28), so Langston's review is the first independent read. Each carries its line and its control above so it can be checked at the ref.
+
 ## 9. PLAIN-LANGUAGE SUMMARY
 The audit confirms the defect and finds one more way it shows. The dashboard throws away its saved status whenever a message arrives, and some messages only describe one engine, so the other engine briefly reads as stopped. The full status message that should repair it can be silently skipped, and the timer that resends it then believes it was sent. Separately, three different parts of the system answer "is the engine running" in three different ways. The health panel on the monitoring page has said "not running" since June, because the list it reads lost its only writer.
 
