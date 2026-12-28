@@ -497,7 +497,7 @@
    "declared": 96,
    "introduced": "18cb46eb2",
    "batch": "B-DB-READ-TOOL",
-   "ci": 251,
+   "ci": 435,
    "base": "comms-infra/staging"
   },
   {
@@ -556,7 +556,7 @@
    "declared": 175,
    "introduced": "9fc98626e",
    "batch": "B-TOKEN-WATCH-BIRTH-CAP",
-   "ci": 236,
+   "ci": 453,
    "base": "token-watch"
   },
   {

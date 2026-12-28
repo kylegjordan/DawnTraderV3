@@ -241,8 +241,6 @@ jobs:
           # bucket it read once the forward copy is durable and the cursor is past it; + mutants over every guard
           python3 token-watch/tests/test_p10_refile_trim.py
           python3 token-watch/tests/mutate_p10_refile_trim.py
-          python3 token-watch/tests/test_birthcap.py
-          python3 token-watch/tests/mutate_birthcap.py
           # #1269 (Langston 1577537657658015776): the ops/ boundary and the collector's provider + local-command fences
           # were in no CI job, and both sat red from 2026-11-15/16 unseen
           python3 token-watch/tests/test_ops_boundary.py
@@ -252,12 +250,8 @@ jobs:
           # expiry - the suite + its mutants were in no CI job
           python3 token-watch/tests/test_cold_offbox.py
           python3 token-watch/tests/mutate_cold_offbox.py
-          # B-DB-READ-TOOL (KD-96) + B-DB-READONLY-ROLE (KD-100): dt-sql, its login step dt-sql-login, the psql wrapper,
-          # + mutants over all three (the one-attempt listener check runs where psql exists)
-          python3 comms-infra/staging/tests/dt_sql_tests.py
-          python3 comms-infra/staging/tests/dt_sql_login_tests.py
-          python3 comms-infra/staging/tests/dt_sql_role_setup_tests.py
-          python3 comms-infra/staging/tests/dt_sql_mutations.py
+          # B-DB-READ-TOOL / B-DB-READONLY-ROLE suites + mutants moved to job dt-sql-mutations (B-CI-SPLIT-SLOW-TESTS P-1);
+          # the birth cap suite + mutants to job birthcap-mutations
           python3 comms-infra/staging/tests/pfc_obj5_operator_tests.py
           python3 token-watch/tests/test_p11_cold_census.py
           python3 token-watch/tests/test_p8_census.py
@@ -286,13 +280,24 @@ jobs:
       # dt-deploy, so this step DETECTS a failing checker commit after the
       # push; it does not gate that deploy. The pre-push local run is the gate.
       # LABELLED DEPARTURE (Q33, scope §10i): §10c approved "the CI job"; this
-      # is a STEP inside Test Suite instead, so the four-job count stays true.
+      # is a STEP inside Test Suite instead, so the four-job count stays true. (B-CI-SPLIT-SLOW-TESTS P-4, A9(a):
+      # that reason is retired - CI has six jobs since the cut-over; the step stays here because it needs nothing
+      # a job of its own would add.)
       # `if: !cancelled()` runs it even when vitest fails, so a vitest failure
       # cannot hide a checker failure. Plain node, node builtins only: needs
       # neither npm ci nor Postgres. Each step has its own `if`, so a failing
       # poller step does not hide the heartbeat step either. The heartbeat
       # tests use temp files only; one of them runs `bash -lc` against a
       # directory that does not exist, to show a failed resolve keeps its id.
+      - name: CI command fence and tally check (B-CI-SPLIT-SLOW-TESTS P-2/P-3)
+        # Every test command in this workflow, with its job and if:, must match the frozen list the generator
+        # derived from the parent ref; a dropped, duplicated or mis-placed command is red. Runs after a red vitest.
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/crew-tooling/test-ci-command-fence.mjs
+          python3 scripts/crew-tooling/test-ci-tally-check.py
+          node scripts/crew-tooling/ci-command-fence.mjs
+
       - name: Governance checker tests (poller)
         if: ${{ !cancelled() }}
         run: node scripts/governance-checker/poller.test.mjs
@@ -400,6 +405,52 @@ jobs:
         run: |
           git fetch --unshallow --quiet || true
           node scripts/pm/test-slot-check.mjs
+
+  # B-CI-SPLIT-SLOW-TESTS P-1 (pre-audit A2/A5/A6): the two slowest suites, out of Test Suite into their own jobs
+  # so they run at the same time as it. Neither needs a database, Node or npm ci (A5), so each job is checkout +
+  # python3 only, with no `needs:` and no `if:` (A6). Every command is fenced by ci-command-fence.mjs against the
+  # list its generator derived from the parent ref (P-2), and every runner pipes through the tally check (P-3):
+  # the job is green only when the runner's last line is the exact tally, with N read from
+  # mutation-anchor-manifest.json and W from $MUTANT_WORKERS, never written here.
+  dt-sql-mutations:
+    name: Mutation tests (dt-sql)
+    runs-on: ubuntu-latest
+    # P-5: probe 8-worker wall 471 s, default-worker 803 s; 2x the fallback ceiling. Re-read at Step 7.
+    timeout-minutes: 20
+    env:
+      # P-7 (Langston 1585194058626760756): 8 only after P-7a, the port handshake, is green (P-7b).
+      MUTANT_WORKERS: 4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: dt-sql suites and mutants
+        # B-DB-READ-TOOL (KD-96) + B-DB-READONLY-ROLE (KD-100): dt-sql, its login step dt-sql-login, the psql wrapper,
+        # + mutants over all three (the one-attempt listener check runs where psql exists)
+        run: |
+          set -o pipefail
+          python3 comms-infra/staging/tests/dt_sql_tests.py | python3 scripts/crew-tooling/ci-tally-check.py suite
+          python3 comms-infra/staging/tests/dt_sql_login_tests.py | python3 scripts/crew-tooling/ci-tally-check.py suite
+          python3 comms-infra/staging/tests/dt_sql_role_setup_tests.py | python3 scripts/crew-tooling/ci-tally-check.py suite
+          python3 comms-infra/staging/tests/dt_sql_mutations.py | python3 scripts/crew-tooling/ci-tally-check.py mutants comms-infra/staging/tests/dt_sql_mutations.py
+
+  birthcap-mutations:
+    name: Mutation tests (birth cap)
+    runs-on: ubuntu-latest
+    # P-5: probe 184 s at 8 workers, 332 s at the default; 2x headroom. Re-read at Step 7.
+    timeout-minutes: 10
+    env:
+      # P-7 (Langston 1585194058626760756): 8, unconditional - no shared resource; 175/175 at 8 in the probe.
+      MUTANT_WORKERS: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Birth cap suite and mutants
+        run: |
+          set -o pipefail
+          python3 token-watch/tests/test_birthcap.py | python3 scripts/crew-tooling/ci-tally-check.py suite
+          python3 token-watch/tests/mutate_birthcap.py | python3 scripts/crew-tooling/ci-tally-check.py mutants token-watch/tests/mutate_birthcap.py
 
   build:
     name: Build

@@ -43,6 +43,11 @@ export const MOVES = [
 export const ADDS = [
   ["dt-sql-mutations", "", "", "set -o pipefail"],
   ["birthcap-mutations", "", "", "set -o pipefail"],
+  // The fence's own step in Test Suite (P-2), with the proofs of the fence and of the tally check (P-3), so a change to
+  // either tool is graded by CI, and the fence reads the workflow the run itself is executing.
+  ["test", "", "${{ !cancelled() }}", "node scripts/crew-tooling/test-ci-command-fence.mjs"],
+  ["test", "", "${{ !cancelled() }}", "python3 scripts/crew-tooling/test-ci-tally-check.py"],
+  ["test", "", "${{ !cancelled() }}", "node scripts/crew-tooling/ci-command-fence.mjs"],
 ];
 
 const TALLY = /^(suite|mutants [^\s]+)$/;

@@ -82,6 +82,8 @@
     { "path": "server/tests/integration/b-xstock-snapshot-upsert-collision-db.test.ts", "type": "test_fixture", "reason": "#707 snapshot writer collision test; one pg Client on the isolated localhost test database, every case rolled back" },
     { "path": "vitest.config.ts", "type": "test_fixture", "reason": "sets an isolated localhost test URL for test processes" },
     { "path": "scripts/crew-tooling/ci-command-fence-gen.mjs", "type": "documentation_marker", "reason": "B-CI-SPLIT-SLOW-TESTS P-2: names the dt-sql-mutations job as fence data, in the four MOVES rows (:31-34) and the pipefail ADDS row (:44); the dt_sql test-file paths it also names are underscored and not counted by the marker; runs nothing and opens no login" },
+    { "path": "scripts/crew-tooling/chores/ci-wait.sh", "type": "documentation_marker", "reason": "B-CI-SPLIT-SLOW-TESTS P-4: its REQ list names the Mutation tests (dt-sql) CI job so the gate grades six jobs; reads CI through gh only and opens no login" },
+    { "path": "scripts/crew-tooling/chores/ci-wait-self-test.sh", "type": "test_fixture", "reason": "B-CI-SPLIT-SLOW-TESTS P-4: its fake gh prints the Mutation tests (dt-sql) job row; opens no login" },
     { "path": "scripts/crew-tooling/test-ci-command-fence.mjs", "type": "test_fixture", "reason": "B-CI-SPLIT-SLOW-TESTS P-2: synthetic workflows name the dt-sql-mutations job and its step (:56, :75-76), and the seven malformed-move refusal rows (:98-104) name it as fixture data; opens no login" }
   ]
 }

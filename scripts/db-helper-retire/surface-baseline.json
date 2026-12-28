@@ -5,7 +5,8 @@
     {
       "path": ".github/workflows/ci.yml",
       "markers": {
-        "database_url": 6
+        "database_url": 6,
+        "dt_sql": 3
       }
     },
     {
@@ -267,6 +268,18 @@
       "path": "scripts/b5-amr-correctness-audit.ts",
       "markers": {
         "dt_sql": 2
+      }
+    },
+    {
+      "path": "scripts/crew-tooling/chores/ci-wait-self-test.sh",
+      "markers": {
+        "dt_sql": 1
+      }
+    },
+    {
+      "path": "scripts/crew-tooling/chores/ci-wait.sh",
+      "markers": {
+        "dt_sql": 1
       }
     },
     {

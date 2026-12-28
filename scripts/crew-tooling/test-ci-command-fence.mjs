@@ -4,11 +4,11 @@
 // plain text edits (an implementation independent of the generator's record moves), so a generator mistake and a
 // workflow mistake cannot agree by construction.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_WORKFLOW, FenceError, compare, extract, key } from "./ci-command-fence.mjs";
+import { DEFAULT_LIST, DEFAULT_WORKFLOW, FenceError, compare, extract, key } from "./ci-command-fence.mjs";
 import { MOVES, TALLY_CHECK, checkMove, generate } from "./ci-command-fence-gen.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -24,7 +24,13 @@ const fence = (wf, list) => spawnSync(process.execPath, [FENCE, "--workflow", wf
 const listText = (keys) => ["# test list", ...keys, ""].join("\n");
 
 try {
-  const parent = execFileSync("git", ["show", `HEAD:${DEFAULT_WORKFLOW}`], { encoding: "utf8", maxBuffer: 1 << 24 }).replace(/\r\n/g, "\n");
+  // The parent is the workflow the committed list was generated FROM (its header names the commit), not HEAD: once
+  // the cut-over lands, HEAD's workflow is the post-move one and the moves are no longer in it. Before any list is
+  // committed, the parent is HEAD. Test Suite checks out with fetch-depth 0, so the named commit is present.
+  const listHead = existsSync(DEFAULT_LIST) ? readFileSync(DEFAULT_LIST, "utf8").match(/^# parent ([0-9a-f]{40}) /m) : null;
+  const parentRef = listHead ? listHead[1] : "HEAD";
+  console.log(`  parent workflow from ${parentRef}`);
+  const parent = execFileSync("git", ["show", `${parentRef}:${DEFAULT_WORKFLOW}`], { encoding: "utf8", maxBuffer: 1 << 24 }).replace(/\r\n/g, "\n");
   const recs = extract(parent);
   check("the reader finds commands in every job of the real workflow",
     ["typecheck", "test", "build", "docker"].every((j) => recs.some((r) => r.job === j)), [...new Set(recs.map((r) => r.job))]);
@@ -35,8 +41,8 @@ try {
   const parentWf = put("parent.yml", parent);
   const idList = put("identity.list", listText(generate(parent, [], [])));
   check("CONTROL: the parent passes its own identity list (exit 0)", fence(parentWf, idList).status === 0);
-  const gen = spawnSync(process.execPath, [GEN, "--parent", "HEAD", "--identity", "--out", join(work, "gen.list")], { encoding: "utf8" });
-  check("the generator CLI writes the identity list from HEAD (exit 0)", gen.status === 0, gen.stdout + gen.stderr);
+  const gen = spawnSync(process.execPath, [GEN, "--parent", parentRef, "--identity", "--out", join(work, "gen.list")], { encoding: "utf8" });
+  check(`the generator CLI writes the identity list from ${parentRef === "HEAD" ? "HEAD" : "the list's parent"} (exit 0)`, gen.status === 0, gen.stdout + gen.stderr);
   check("and the parent passes the CLI-written list (exit 0)", fence(parentWf, join(work, "gen.list")).status === 0);
 
   // 2. the post-move workflow, built by text edits: the six lines leave the storage step, two jobs are appended
@@ -53,6 +59,13 @@ try {
   ].join("\n");
   // the new jobs' run blocks, written here by hand: `set -o pipefail` first, then each runner piped through its tally
   const pick = (j) => ["set -o pipefail", ...MOVES.filter((m) => m[1] === j).map((m) => `${m[0]} | ${TALLY_CHECK} ${m[2]}`)];
+  // the fence's own step in Test Suite (the generator's three "test" ADDS), inserted by text before a step the parent has
+  const fenceStep = ["      - name: CI command fence and tally check", "        if: ${{ !cancelled() }}", "        run: |",
+    "          node scripts/crew-tooling/test-ci-command-fence.mjs", "          python3 scripts/crew-tooling/test-ci-tally-check.py",
+    "          node scripts/crew-tooling/ci-command-fence.mjs", "", ""].join("\n");
+  const fenceAnchor = "      - name: Governance checker tests (poller)\n";
+  check("the text edit finds the fence step's anchor once", moved.split(fenceAnchor).length === 2);
+  moved = moved.replace(fenceAnchor, fenceStep + fenceAnchor);
   const post = moved.replace(/\n*$/, "\n\n") + job("dt-sql-mutations", "Mutation tests (dt-sql)", pick("dt-sql-mutations"))
     + "\n" + job("birthcap-mutations", "Mutation tests (birth cap)", pick("birthcap-mutations"));
   const list = put("post.list", listText(generate(parent)));
