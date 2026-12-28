@@ -438,7 +438,7 @@ export interface RecountRow { symbol: string; timestamp: number; storedVolume: n
  * oldest bucket can be a tail cut (Langston 1587103154460430581 item 1): a beforePrewarm cut at a symbol's oldest prewarm
  * bucket is the prewarm's, not the write-back's. The first write-back after a prewarm at P rewrites from bucketOf(P) - 23
  * buckets, so buckets at or after that boundary are EXPOSED. `hoursSincePrewarm` is recorded.
- * PREWARM EDGE, PER SYMBOL (Langston 1587140913673785404 BLOCK-2): the scan edge is per (symbol, interval) and is decided
+ * PREWARM EDGE, PER SYMBOL (Langston 1587140647234576497 BLOCK-2): the scan edge is per (symbol, interval) and is decided
  * from each symbol's own prewarm rows (`prewarmEdgeMs`); a symbol whose oldest prewarm bucket sits on its 14-day scan edge
  * holds the prewarm's own tail cut there, and that one bar is EXCLUDED from every graded tally and reported apart. At 15m
  * the 240 cap never bound on Dec 28 (the oldest bucket is the data start or the scan edge); at 60m 414 of 471 sat at the 60

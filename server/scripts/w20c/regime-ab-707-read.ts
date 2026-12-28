@@ -19,7 +19,7 @@
  *   --prewarm-captured-from/--prewarm-captured-to  REQUIRED with a recount: the captured_at window the prewarm's rows carry,
  *     measured by hand before the run (the captured_at cluster around the prewarm log line). One extra call per chunk reads
  *     each symbol's oldest bucket written inside it (the per-symbol scan edge, excluded from grading when it sits on the
- *     14-day edge) and the (symbol, minute) write-back clusters after it (`prewarmSql`, Langston 1587140913673785404).
+ *     14-day edge) and the (symbol, minute) write-back clusters after it (`prewarmSql`, Langston 1587140647234576497).
  *     15m only; 60m is deferred.
  *
  *   --control-from/--control-to  the positive-control window (15m boundaries, inside the history window): buckets the
