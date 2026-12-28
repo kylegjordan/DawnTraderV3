@@ -182,6 +182,18 @@ RUN_HOUR = FULL[_start:_end]
 READ = re.compile(r'\b(?:previous|_p)\.get\(\s*"([^"]+)"')
 MEMBER = re.compile(r'\bin\s+prev\b(?!\.)')
 INDEX_READ = re.compile(r'\bprev\[[^\]]+\](?!\s*=[^=])')
+# ⛔ EVERY `prev.get(` IN run_hour IS ONE OF TWO KNOWN SHAPES (Langston 1586972152677007524, non-blocking finding,
+#    2026-12-28): READ sees only reads bound through `previous` or `_p`, so `e = prev.get(mint) or {}; e.get("alive")`
+#    or `(prev.get(mint) or {}).get("alive")` would pass it. The entry goes only into classify_death (whose reads READ
+#    sees, as `previous`) or into `_p` (whose reads READ sees); any other use of prev.get( is a new reader and fails.
+PREV_GET = re.compile(r'\bprev\.get\(')
+PREV_GET_OK = (re.compile(r'\bclassify_death\(\s*state\s*,\s*prev\.get\(\s*mint\s*\)\s*\)'),
+               re.compile(r'\b_p\s*=\s*prev\.get\(\s*mint\s*\)\s*or\s*\{\}'))
+
+
+def prev_get_extra(body):
+    """How many prev.get( in body are NOT one of the two known shapes (0 = clean)."""
+    return len(PREV_GET.findall(body)) - sum(len(p.findall(body)) for p in PREV_GET_OK)
 
 
 def fence(src, body):
@@ -202,6 +214,15 @@ pb, pm, pi = fence(SRC + plant, RUN_HOUR + plant)
 check("L4 MUTANT: a planted read of another field is caught", pb == ["alive"], pb)
 check("L4 MUTANT: a planted membership test is caught", bool(pm), pm)
 check("L4 MUTANT: a planted index read is caught", bool(pi), pi)
+check("L4 POSITIVE CONTROL: run_hour holds exactly the two known prev.get( shapes, once each",
+      [len(p.findall(RUN_HOUR)) for p in PREV_GET_OK] == [1, 1], [len(p.findall(RUN_HOUR)) for p in PREV_GET_OK])
+check("L4 every prev.get( in run_hour is one of the two known shapes", prev_get_extra(RUN_HOUR) == 0,
+      prev_get_extra(RUN_HOUR))
+for _lab, _pl in (("bound to another name", '    e = prev.get(mint) or {}' + NL + '    q = e.get("alive")'),
+                  ("read inline", '    q = (prev.get(mint) or {}).get("alive")'),
+                  ("bound bare", '    seen = prev.get(mint)' + NL + '    q = seen.get("alive")')):
+    check("L4 MUTANT: a planted entry read %s is caught (Langston's three shapes)" % _lab,
+          prev_get_extra(RUN_HOUR + NL + _pl + NL) == 1, prev_get_extra(RUN_HOUR + NL + _pl + NL))
 
 print(NL + "=== L5. THE OFFLINE TOOL")
 ORIG = {"A": dict(NOTHING), "B": {"alive": False, "pairs": 1}, "C": {"alive": True, "pairs": 1, "pool_sol": 1.5,
