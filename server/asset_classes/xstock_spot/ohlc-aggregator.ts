@@ -198,6 +198,14 @@ export async function aggregateXstockOHLC(
   const bucketExpr = intervalMinutes === 15
     ? "to_timestamp(floor(extract(epoch from interval_begin) / 900) * 900)"
     : "to_timestamp(floor(extract(epoch from interval_begin) / 3600) * 3600)";
+  // B-XSTOCK-BAR-AVAILABILITY #707 (2026-12-28): the window's lower bound is
+  // floored to the same UTC bucket boundary as bucketExpr. A bare
+  // `NOW() - lookback` starts mid-bucket, so the oldest bucket held only its
+  // last minutes; the cache's write-back then stored that partial bar over the
+  // complete one (live wins in mergeBars), and with xStock minutes arriving
+  // ~15 min late it did so on almost every pass. Flooring makes every bucket
+  // the window touches complete; the window grows by less than one bucket.
+  const bucketSecondsSql = intervalMinutes === 15 ? '900' : '3600';
 
   // R2#4: single SQL with IN-literal-list (per the workaround documented in
   // scanner.ts:337-339 — drizzle sql template doesn't auto-bind JS arrays to
@@ -245,7 +253,10 @@ export async function aggregateXstockOHLC(
         symbol, interval_begin, open, high, low, close, volume
       FROM xstock_spot_ohlc_1m
       WHERE symbol IN (${sql.raw(symbolListSql)})
-        AND interval_begin > NOW() - (${lookbackHours}::int * INTERVAL '1 hour')
+        AND interval_begin >= to_timestamp(
+          floor(extract(epoch from NOW() - (${lookbackHours}::int * INTERVAL '1 hour')) / ${sql.raw(bucketSecondsSql)})
+          * ${sql.raw(bucketSecondsSql)}
+        )
       ORDER BY symbol, interval_begin, captured_at DESC, id DESC
     ),
     bucketed AS (

@@ -139,7 +139,12 @@ export async function aggregateLegacySymbol(
         symbol, interval_begin, open, high, low, close, volume
       FROM xstock_spot_ohlc_1m
       WHERE symbol = $1
-        AND interval_begin > NOW() - ($2::int * INTERVAL '1 day')
+        -- #707 (2026-12-28): floored to the bucket boundary, so a symbol with
+        -- fewer than maxBars buckets never stores a partial oldest bar.
+        AND interval_begin >= to_timestamp(
+          floor(extract(epoch from NOW() - ($2::int * INTERVAL '1 day')) / ${bucketSeconds})
+          * ${bucketSeconds}
+        )
       ORDER BY symbol, interval_begin, captured_at DESC, id DESC
     ),
     bucketed AS (
