@@ -1184,7 +1184,7 @@ export function judgePool(rows: PoolRow[], sinceMs: number, first: boolean, hist
   return hits.length ? hits.join('; ') : null;
 }
 
-function sshPoolCheck(target = STAGING) {
+export function sshPoolCheck(target = STAGING) {
   const history = new Map<string, number[]>();
   return async (sinceMs: number, first: boolean): Promise<string | null> => {
     try {
