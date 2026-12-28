@@ -409,3 +409,17 @@ describe('P-8b — only the server writes, merges or quarantines (Langston gate 
     expect(imports.slice(0, 2)).toEqual(['./db-tls-boot-gate.js', './server-process-marker.js']);
   });
 });
+
+describe('guard-eval normaliser — a folded bucket with a junk key is discarded, not seeded as a zero strategy (gate B nit)', () => {
+  it('keeps <strategy>::<registered class> with an object body; discards every other shape', async () => {
+    const g = await import('../../strategies/guard-eval-tracker');
+    const n = g._normaliseGuardEvalBucketForTest;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(n('momentum::crypto_spot', { evals: 3, rrMin: null })).toMatchObject({ evals: 3, rrMin: Infinity });
+    expect(n('momentum::xstock_spot', {})).toMatchObject({ evals: 0 });
+    for (const [k, raw] of [['momentum', { evals: 1 }], ['momentum::bogus_class', { evals: 1 }], ['::crypto_spot', { evals: 1 }],
+      ['momentum::constructor', { evals: 1 }], ['momentum::crypto_spot', 5], ['momentum::crypto_spot', null]] as [string, unknown][]) {
+      expect(n(k, raw), `${k} ${JSON.stringify(raw)}`).toBeNull();
+    }
+  });
+});

@@ -16,7 +16,7 @@ import path from 'path';
 import { BootSegmentStore } from '../core/observability/boot-segment-store.js';
 import { registerShutdownFlush } from '../core/observability/shutdown-flush-registry.js';
 import type { GuardDropReason } from './strategy-helpers.js'; // the guard owns the reason taxonomy (type-only, no runtime coupling)
-import type { AssetClass } from '@shared/asset-classes'; // reorg-B2.2 OBJ-B: per-class composite key (type-only)
+import { isValidAssetClass, type AssetClass } from '@shared/asset-classes'; // reorg-B2.2 OBJ-B: per-class composite key; the validator guards a folded key (B-MEASUREMENT-BUILD-STAMP, Langston gate B nit)
 
 export interface GuardEvalRecord {
   evals: number;        // total guard evaluations (the denominator for rrSuppressionRate)
@@ -128,7 +128,16 @@ const _SEGMENT_DIR = path.join(process.cwd(), 'logs', 'guard-eval-segments');
 // QUARANTINED (moved aside, logged loudly, kept on disk) rather than overwritten. Bump on any future key change.
 const _KEY_SCHEMA = 'strategy::assetClass/v1';
 
-function _normalise(_k: string, raw: unknown): GuardEvalRecord {
+// A folded bucket whose key is not `<strategy>::<registered asset class>`, or whose body is not an object, is DISCARDED
+// and logged (B-MEASUREMENT-BUILD-STAMP, Langston Step 4 gate B nit): kept, it would seed an all-zero bucket that
+// getGuardEvalStatsByClass renders as a strategy with rrSuppressionRate 0 — the FLAG-3 phantom this tracker forbids.
+// The active funnel's normaliser already discards an unknown key (active-funnel-tracker.ts _isKnownKey).
+function _normalise(k: string, raw: unknown): GuardEvalRecord | null {
+  const i = k.lastIndexOf('::');
+  if (i <= 0 || !isValidAssetClass(k.slice(i + 2)) || !raw || typeof raw !== 'object') {
+    console.error(`[guard-eval-tracker] checkpoint bucket "${k}" is not <strategy>::<registered asset class> with a record body — DISCARDING that bucket.`);
+    return null;
+  }
   const r: GuardEvalRecord = { ..._blank(), ...((raw && typeof raw === 'object' ? raw : {}) as Partial<GuardEvalRecord>) };
   // Infinity does NOT survive JSON (serializes to null) — restore the min/max sentinels.
   r.rrMin = Number.isFinite(r.rrMin) ? r.rrMin : Infinity;
@@ -262,6 +271,9 @@ export function getGuardEvalStatsPerClass(): Record<string, Record<string, Deriv
 }
 
 /** Test-only: wipe all counters, the segment folder and the legacy checkpoint. NOT called on any production path. */
+/** Test-only: the folded-bucket normaliser (a junk key is discarded). NOT called on any production path. */
+export const _normaliseGuardEvalBucketForTest = _normalise;
+
 export function resetGuardEvalStats(): void {
   _store.resetForTest();
 }
