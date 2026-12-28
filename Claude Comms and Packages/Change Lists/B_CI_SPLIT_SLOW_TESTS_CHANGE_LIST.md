@@ -567,3 +567,15 @@ commits (`74de9e9b5`, `fb653cf86`). The review branch holds **82** (AST count of
 **Local evidence (laptop):** fence `CI COMMAND FENCE OK 148 commands`; fence proof `61 passed, 0 failed`; tally proof
 `38 passed, 0 failed`; `ci-wait-self-test.sh` 13 PASS; `mutation-anchor-check --ci` 58 harnesses, 0 findings;
 `validate.mjs` clean; `chains.py --self-test` and `codex-tokens.py --self-test` PASS.
+
+## 9. Gate R1 ruled — three findings folded (Langston `1587126960520171671`: PROCEED, five findings, none blocking)
+
+**Finding 2, `needs:` outside the fence key — folded.** Each job's `needs:` is now a record of its own in the fence's multiset: `@needs <TAB> job <TAB> sorted,comma,list` (`extractNeeds` in `ci-command-fence.mjs`). The generator carries the parent's records through unchanged (the parent has one, `docker` on `build`), and the new jobs declare none, so adding, dropping or changing any `needs:` is red. Only the inline forms are read; the block-list form exits 2. Proofs (`test-ci-command-fence.mjs`, 76 passed, was 61): four new mutants, each exit 1 — `needs: test` on dt-sql-mutations (the reverted-concurrency case Langston measured), `needs:` on Test Suite, docker's `needs:` widened, and dropped; two refusals, each exit 2 — a block-list `needs:` and an `@needs` line with four fields. **Control:** with the fence made blind to `@needs` on both sides, all four mutants pass (exit 0) and the block-list refusal fails, so the proofs discriminate.
+
+**Finding 3, `ci-wait-self-test.sh` had no CI carrier — folded.** It is a fourth command in the fence step in Test Suite (`if: ${{ !cancelled() }}`), and a fourth `test` entry in the generator's ADDS, so dropping it is red. It runs against a fake `gh`, needs no network and no token, and prints 13 PASS locally with `CI GREEN 7/7`.
+
+**Finding 4, the timeout comments — folded.** They now carry the ratios: dt-sql 20 min = 2.55x the 471 s 8-worker probe and 1.49x the 803 s default-worker probe; birth cap 10 min = 3.26x 184 s and 1.81x 332 s.
+
+**Regenerated list:** from parent `c352db067` (blob `1ef2e7c23e…`), 8 moves, 7 adds, 150 records (149 commands, 1 `@needs`). Fence `OK 149 commands and 1 needs:`. Manifest `ci` pointers below the new line shifted +1 (376, 382, 433, 451, 476; each re-read on its harness line). `surface-baseline.json`: `test-ci-command-fence.mjs` `dt_sql` 12 -> 16, the job name in the new mutant strings; validator clean.
+
+**Findings 1 and 5 — items on this batch, worked before Step 5 closes, not folded here:** (1) `suite` mode pins only `N > 0`, so the 6 psql-gated `check()` calls in `dt_sql_tests.py` could leave the count unseen; (5) a harness declared twice in the manifest gets exit 2 from the tally check.

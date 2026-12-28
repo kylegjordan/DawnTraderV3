@@ -8,7 +8,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_LIST, DEFAULT_WORKFLOW, FenceError, compare, extract, key } from "./ci-command-fence.mjs";
+import { DEFAULT_LIST, DEFAULT_WORKFLOW, FenceError, compare, extract, extractNeeds, key } from "./ci-command-fence.mjs";
 import { MOVES, TALLY_CHECK, checkMove, generate } from "./ci-command-fence-gen.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -60,10 +60,10 @@ try {
   // the new jobs' run blocks, written here by hand: `set -o pipefail` first, then each runner piped through its tally
   // (a `none` move, P-10, is the bare parent command)
   const pick = (j) => ["set -o pipefail", ...MOVES.filter((m) => m[1] === j).map((m) => m[2] === "none" ? m[0] : `${m[0]} | ${TALLY_CHECK} ${m[2]}`)];
-  // the fence's own step in Test Suite (the generator's three "test" ADDS), inserted by text before a step the parent has
+  // the fence's own step in Test Suite (the generator's four "test" ADDS), inserted by text before a step the parent has
   const fenceStep = ["      - name: CI command fence and tally check", "        if: ${{ !cancelled() }}", "        run: |",
     "          node scripts/crew-tooling/test-ci-command-fence.mjs", "          python3 scripts/crew-tooling/test-ci-tally-check.py",
-    "          node scripts/crew-tooling/ci-command-fence.mjs", "", ""].join("\n");
+    "          node scripts/crew-tooling/ci-command-fence.mjs", "          bash scripts/crew-tooling/chores/ci-wait-self-test.sh", "", ""].join("\n");
   const fenceAnchor = "      - name: Governance checker tests (poller)\n";
   check("the text edit finds the fence step's anchor once", moved.split(fenceAnchor).length === 2);
   moved = moved.replace(fenceAnchor, fenceStep + fenceAnchor);
@@ -87,6 +87,16 @@ try {
   check("the P10 mutation line sits once, bare, in the post-move workflow", post.split(p10Line).length === 2);
   check("a none move keeps the parent command unchanged in the list",
     generate(parent).includes(`p10-mutations\t\t\t${p10Mut}`) && !generate(parent).some((k) => k.includes(`${p10Mut} |`)));
+  // R1 finding 2 (Langston 1587126960520171671): job ordering. The parent's one needs: (docker on build) is carried.
+  const dtHead = "  dt-sql-mutations:\n    name: Mutation tests (dt-sql)\n";
+  const dockerNeeds = "    needs: build\n";
+  check("the post-move workflow has the dt-sql job header once", post.split(dtHead).length === 2);
+  check("the parent's docker needs: build sits once", post.split(dockerNeeds).length === 2);
+  check("extractNeeds reads the parent's one needs: as a record",
+    JSON.stringify(extractNeeds(parent)) === JSON.stringify(["@needs\tdocker\tbuild"]), JSON.stringify(extractNeeds(parent)));
+  check("extractNeeds sorts a list form", JSON.stringify(extractNeeds("jobs:\n  a:\n    needs: [test, build]\n"))
+    === JSON.stringify(["@needs\ta\tbuild,test"]));
+  check("the generated list carries the parent's needs: record", generate(parent).includes("@needs\tdocker\tbuild"));
   const pipefailDt = "        run: |\n          set -o pipefail\n          python3 comms-infra/staging/tests/dt_sql_tests.py";
   check("the mutants' anchor sits once in the post-move workflow", post.split(target).length === 2);
   const mutants = {
@@ -101,6 +111,10 @@ try {
     "set -o pipefail deleted from one job": post.replace(pipefailDt, pipefailDt.replace("          set -o pipefail\n", "")),
     "a tally pipe added to a bare P10 line": post.replace(p10Line, `          ${p10Mut} | ${TALLY_CHECK} mutants token-watch/tests/mutate_p10_measure.py\n`),
     "the P10 mutation line dropped": post.replace(p10Line, ""),
+    "needs: test added to a mutation job (serialises it after Test Suite)": post.replace(dtHead, dtHead + "    needs: test\n"),
+    "needs: added to Test Suite": post.replace("  test:\n", "  test:\n    needs: [dt-sql-mutations]\n"),
+    "docker's needs: widened": post.replace(dockerNeeds, "    needs: [build, test]\n"),
+    "docker's needs: dropped": post.replace(dockerNeeds, ""),
     "the P10 mutation line left in Test Suite as well": post.replace("          python3 token-watch/tests/test_collector.py\n",
       `          ${p10Mut}\n          python3 token-watch/tests/test_collector.py\n`),
   };
@@ -140,6 +154,10 @@ try {
   check("the fence refuses a workflow with no jobs (exit 2)", fence(put("nojobs.yml", "name: x\non: push\n"), list).status === 2);
   check("the fence refuses an empty list (exit 2)", fence(parentWf, put("empty.list", "# nothing\n")).status === 2);
   check("the fence refuses a list line that is not four fields (exit 2)", fence(parentWf, put("bad.list", "a\tb\n")).status === 2);
+  check("the fence refuses a block-list needs: (exit 2)",
+    fence(put("blockneeds.yml", post.replace(dtHead, dtHead + "    needs:\n      - test\n")), list).status === 2);
+  check("the fence refuses an @needs list line that is not three fields (exit 2)",
+    fence(parentWf, put("badneeds.list", "a\tb\tc\td\n@needs\tdocker\tbuild\textra\n")).status === 2);
   check("key() keeps all four fields", key({ job: "j", jobIf: "", stepIf: "s", cmd: "c" }) === "j\t\ts\tc");
 } finally {
   rmSync(work, { recursive: true, force: true });

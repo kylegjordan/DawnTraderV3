@@ -13,6 +13,11 @@
 // its key. Blank lines and shell comment lines inside a block are not commands and are skipped. Anything the
 // reader cannot place exits 2, never a silent pass.
 //
+// Job ordering is fenced too (R1 finding 2, Langston 1587126960520171671): a `needs:` makes one job wait for another,
+// which would serialise the split jobs with every command still in place. So each job's `needs:` is a record of its
+// own, `@needs <TAB> job <TAB> sorted,comma,list`, in the same multiset: adding, dropping or changing one is red. Only
+// the inline forms are read (`needs: a`, `needs: [a, b]`); the block-list form exits 2.
+//
 // Usage: node scripts/crew-tooling/ci-command-fence.mjs [--workflow <path>] [--list <path>] [--emit]
 //   --emit prints the workflow's records in list form (for the generator and for review), exit 0.
 // Exit: 0 match · 1 mismatch (each difference printed) · 2 unreadable workflow, list or arguments.
@@ -93,10 +98,40 @@ export function extract(text) {
 
 export const key = (r) => [r.job, r.jobIf, r.stepIf, r.cmd].join(SEP);
 
+export const NEEDS = "@needs";
+
+/** `@needs` keys, one per job that declares `needs:`, the job names sorted and comma-joined. */
+export function extractNeeds(text) {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const jobsAt = lines.findIndex((l) => /^jobs:\s*$/.test(l));
+  if (jobsAt < 0) throw new FenceError("no top-level `jobs:` key");
+  const out = [];
+  let job = null, m;
+  for (let i = jobsAt + 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (!l.trim() || l.trimStart().startsWith("#")) continue;
+    const ind = indentOf(l);
+    if (ind === 0) break;
+    if (ind === 2 && (m = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(l))) { job = m[1]; continue; }
+    if (ind !== 4 || !(m = /^ {4}needs:\s*(.*?)\s*$/.exec(l))) continue;
+    let v = m[1].replace(/\s+#.*$/, "");
+    if (!v) throw new FenceError(`line ${i + 1}: job ${job} declares needs: as a block list, which the fence does not read`);
+    if (/^\[.*\]$/.test(v)) v = v.slice(1, -1);
+    const names = v.split(",").map(unquote).filter(Boolean);
+    if (!names.length || names.some((n) => !/^[A-Za-z0-9_-]+$/.test(n)))
+      throw new FenceError(`line ${i + 1}: job ${job} has an unreadable needs: value ${JSON.stringify(m[1])}`);
+    out.push([NEEDS, job, [...names].sort().join(",")].join(SEP));
+  }
+  return out;
+}
+
 /** Parse a frozen list: comment lines start with `#`; every other line is one record key. */
 export function readList(text) {
   const keys = text.replace(/\r\n/g, "\n").split("\n").filter((l) => l && !l.startsWith("#"));
-  for (const k of keys) if (k.split(SEP).length !== 4) throw new FenceError(`list line is not four tab-separated fields: ${JSON.stringify(k)}`);
+  for (const k of keys) {
+    const n = k.startsWith(NEEDS + SEP) ? 3 : 4;
+    if (k.split(SEP).length !== n) throw new FenceError(`list line is not ${n === 3 ? "three" : "four"} tab-separated fields: ${JSON.stringify(k)}`);
+  }
   if (!keys.length) throw new FenceError("the frozen list holds no records: refusing an empty fence");
   return keys;
 }
@@ -122,11 +157,17 @@ function main(argv) {
     else throw new FenceError(`unknown argument ${argv[i]}`);
     if (workflow === undefined || list === undefined) throw new FenceError("missing value");
   }
-  const recs = extract(readFileSync(workflow, "utf8"));
-  if (emit) { for (const r of recs) console.log(key(r)); return 0; }
-  const diffs = compare(readList(readFileSync(list, "utf8")), recs.map(key));
-  if (!diffs.length) { console.log(`CI COMMAND FENCE OK ${recs.length} commands match ${list}`); return 0; }
+  const text = readFileSync(workflow, "utf8");
+  const recs = extract(text), needs = extractNeeds(text);
+  if (emit) { for (const r of recs) console.log(key(r)); for (const n of needs) console.log(n); return 0; }
+  const diffs = compare(readList(readFileSync(list, "utf8")), [...recs.map(key), ...needs]);
+  if (!diffs.length) { console.log(`CI COMMAND FENCE OK ${recs.length} commands and ${needs.length} needs: match ${list}`); return 0; }
   for (const d of diffs) {
+    if (d.key.startsWith(NEEDS + SEP)) {
+      const [, job, value] = d.key.split(SEP);
+      console.log(`FENCE ${d.got < d.want ? "MISSING" : "EXTRA"} want ${d.want} got ${d.got} :: job=${job} needs: ${value}`);
+      continue;
+    }
     const [job, jobIf, stepIf, cmd] = d.key.split(SEP);
     console.log(`FENCE ${d.got < d.want ? "MISSING" : "EXTRA"} want ${d.want} got ${d.got} :: job=${job} job-if=${JSON.stringify(jobIf)} step-if=${JSON.stringify(stepIf)} :: ${cmd}`);
   }

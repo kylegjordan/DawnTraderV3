@@ -294,6 +294,7 @@ jobs:
           node scripts/crew-tooling/test-ci-command-fence.mjs
           python3 scripts/crew-tooling/test-ci-tally-check.py
           node scripts/crew-tooling/ci-command-fence.mjs
+          bash scripts/crew-tooling/chores/ci-wait-self-test.sh
 
       - name: Governance checker tests (poller)
         if: ${{ !cancelled() }}
@@ -412,7 +413,7 @@ jobs:
   dt-sql-mutations:
     name: Mutation tests (dt-sql)
     runs-on: ubuntu-latest
-    # P-5: probe 8-worker wall 471 s, default-worker 803 s; 2x the fallback ceiling. Re-read at Step 7.
+    # P-5: probe 8-worker wall 471 s, default-worker 803 s; 20 min is 2.55x the first, 1.49x the second. Re-read at Step 7.
     timeout-minutes: 20
     env:
       # P-7b (Langston 1585194058626760756): 8, after P-7a (the port handshake, 4e69a6624) ran green in Test Suite.
@@ -434,7 +435,7 @@ jobs:
   birthcap-mutations:
     name: Mutation tests (birth cap)
     runs-on: ubuntu-latest
-    # P-5: probe 184 s at 8 workers, 332 s at the default; 2x headroom. Re-read at Step 7.
+    # P-5: probe 184 s at 8 workers, 332 s at the default; 10 min is 3.26x the first, 1.81x the second. Re-read at Step 7.
     timeout-minutes: 10
     env:
       # P-7 (Langston 1585194058626760756): 8, unconditional - no shared resource; 175/175 at 8 in the probe.
