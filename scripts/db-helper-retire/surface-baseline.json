@@ -164,7 +164,7 @@
       "path": "comms-infra/staging/tests/dt_sql_tests.py",
       "markers": {
         "direct_psql": 39,
-        "dt_sql": 50,
+        "dt_sql": 51,
         "installed_psql_path": 5,
         "pgpassword": 6
       }

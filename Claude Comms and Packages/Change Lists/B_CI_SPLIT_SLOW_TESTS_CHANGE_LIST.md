@@ -598,3 +598,21 @@ commits (`74de9e9b5`, `fb653cf86`). The review branch holds **82** (AST count of
 **The twice-declared harness** (`mutate_dt_archive_run.py`, ids 13 and 62; R1 finding 5): Langston's §13 disposition is an item on `#1261` (B-MUTATION-ANCHOR-CHECK), no new batch; recorded there.
 
 List unchanged by these fixes (150 records, 149 commands + 1 `@needs`; regenerated, byte-identical). Fence OK. `surface-baseline.json`: `test-ci-command-fence.mjs` `dt_sql` 16 -> 18 (the job name in the two new pipefail mutants); validator clean. Mutation anchor check: 0 findings.
+
+## 11. Gate R3 ruled — CHANGES-NEEDED, one row fixed (Langston `1587143421599158313`)
+
+Langston re-derived the P-7a handshake's five attack points himself (eight concurrent servers, eight distinct ports, 8/8 connects; a dead server gives EOF, an empty line and nothing on stdout; one stdout write; port 0 refused by `dt-sql-login:79` before any socket). **The row:** the rationale at `dt_sql_mutations.py:188-193` was inverted. A traceback would have scored CRASHED (`killed = rc != 0 and bool(fails)`, and the docstring at `:6`), not a kill. The checked assertion as written did the opposite of its stated benefit: a fake server that failed to start minted a FAIL row, the later section-9 checks minted more against port 0, and the mutant scored KILLED.
+
+**Fixed.** `dt_sql_tests.py` gains `infra(label, detail)`: it counts as a failure (the suite exits 1 and its tally reads `N failed`) but prints `INFRA`, which `run_suite`'s `startswith("FAIL")` filter does not collect. A failed fake-server start is now an INFRA row, and the rest of section 9 is SKIPPED, so no FAIL row is minted against port 0. Sections 10 onward still run, which is the benefit the checked assertion really buys over a traceback. The harness comment now says what the code does. Langston's two notes are folded: the comment states that the 15 s `select` bounds the first byte, and the line holds because the announcement is one write of at most 6 bytes, far under `PIPE_BUF`; and the redundant `int(line) > 0` is dropped (a port from a successful bind is never 0).
+
+**Measured on staging** (`/root/ic_r3`, this tree, `/usr/bin/psql` present):
+- Unmutated suite: `91 passed, 0 failed`, rc 0, fake-server row `ok` (the same 91 Langston derived for CI).
+- **Control**, with the server's certificate path pointed at a missing file and the run scored the way `run_mutant` scores it:
+  - NEW: rc 1, 0 FAIL rows, 1 INFRA row, section 10 ran, tally `86 passed, 1 failed` ⇒ **CRASHED**.
+  - OLD (HEAD's suite, same break): rc 1, 5 FAIL rows ⇒ **KILLED**.
+  - Repeated twice more with the same result. The control's first run, before stderr was printed, stopped after section 8 for NEW and OLD alike and was not reproduced in three later runs; its cause is not established.
+- Full mutant set on staging against this tree: `96 of 96 killed (4 workers)`, rc 0.
+
+`surface-baseline.json`: `dt_sql_tests.py` `dt_sql` 50 -> 51 (the new docstring names `dt_sql_mutations`); validator clean. Anchor check 0 findings; fence OK.
+
+**Langston's P-3 observation** (suite mode would not catch a skipped section 9) is R1 finding 1, now stated in `ci-tally-check.py`'s docstring (§10). Pinning a per-suite count is not in this batch.

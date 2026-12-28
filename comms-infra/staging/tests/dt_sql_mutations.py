@@ -188,9 +188,11 @@ def run_suite(root):
 # Mutants run CONCURRENTLY, each in its OWN copy of comms-infra/staging. The suite makes its own state dir, so the
 # copies share files with nothing. Section 9's TCP port was the one shared resource until B-CI-SPLIT-SLOW-TESTS P-7a:
 # fakepg_server.py now binds port 0 itself and announces the port it got, so two copies can never hold the same one,
-# and a server that fails to start is a FAIL row on stdout rather than a traceback on stderr (which run_suite does not
-# collect, so it would have read as a kill). A shared resource added here needs the same treatment. Run one at a time the mutants took ~7 min of CI's 22-min Test Suite, which every push
-# landing inside it cancelled. MUTANT_WORKERS overrides the pool size (1 = the old serial behaviour).
+# and a server that fails to start is an INFRA row (not FAIL) with the rest of section 9 skipped, so the suite exits 1
+# with no FAIL line and the mutant scores CRASHED: a problem, never a kill (B-CI-SPLIT-SLOW-TESTS R3, Langston
+# 1587143421599158313; a traceback there would have scored CRASHED too, but would have aborted the suite's own run at
+# section 9). A shared resource added here needs the same treatment. Run one at a time the mutants took ~7 min of CI's
+# 22-min Test Suite, which every push landing inside it cancelled. MUTANT_WORKERS overrides the pool size (1 = the old serial behaviour).
 WORKERS = max(1, int(os.environ.get("MUTANT_WORKERS") or (os.cpu_count() or 2)))
 scratch = tempfile.mkdtemp(prefix="dt-sql-mut-")
 

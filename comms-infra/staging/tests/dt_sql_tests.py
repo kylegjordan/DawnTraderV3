@@ -45,6 +45,16 @@ def check(label, cond, detail=""):
         print("  FAIL %s :: %s" % (label, detail))
 
 
+def infra(label, detail=""):
+    """A broken test FIXTURE, not a broken dt-sql. It counts as a failure (the suite exits 1 and its tally reads
+    "N failed"), but prints INFRA, not FAIL, so dt_sql_mutations.run_suite does not collect it: a mutant run that it
+    breaks has a non-zero exit and no FAIL line, which scores CRASHED (a problem), never KILLED (B-CI-SPLIT-SLOW-TESTS
+    R3, Langston 1587143421599158313). The checks that need the fixture must be skipped, or they mint FAIL rows."""
+    global FAIL
+    FAIL += 1
+    print("  INFRA %s :: %s" % (label, detail))
+
+
 if os.name != "posix":
     print("dt_sql_tests: POSIX only (flock, process groups); skipped on %s" % os.name)
     sys.exit(0)
@@ -536,51 +546,62 @@ else:
           mk.returncode == 0 and mk2.returncode == 0, (mk.stderr[-200:], mk2.stderr[-200:]))
     count = os.path.join(work, "count.txt")
     # B-CI-SPLIT-SLOW-TESTS P-7a: the server binds port 0 and announces the port it got, so concurrent mutant copies
-    # cannot race for one port, and no blind sleep is needed. A dead or silent server is a FAIL row on stdout (the only
-    # channel the mutation harness collects), never a traceback that would read there as a kill.
+    # cannot race for one port, and no blind sleep is needed. A dead or silent server is an INFRA row on stdout and the
+    # rest of this section is SKIPPED (R3): the suite still fails, and sections 10 onward still run, but no FAIL row is
+    # minted, so a mutant run it breaks scores CRASHED in dt_sql_mutations.py, never KILLED. (A traceback here would
+    # have aborted the suite at this section; in the mutation harness it would also have scored CRASHED.)
+    # The 15 s select bounds the FIRST BYTE, not the line: readline() would block on a partial line. It cannot get one,
+    # because the announcement is a single print(port, flush=True) of at most 6 bytes, one write far under PIPE_BUF,
+    # which a pipe delivers whole.
     srv = subprocess.Popen([sys.executable, FAKEPG, "0", os.path.join(work, "srv-c.pem"),
                             os.path.join(work, "srv-k.pem"), count], stdout=subprocess.PIPE, text=True)
     line = srv.stdout.readline().strip() if select.select([srv.stdout], [], [], 15)[0] else ""
-    check("the fake server is listening and announced its port (bound 0, one stdout line within 15 s)",
-          line.isdigit() and int(line) > 0, (line, srv.poll()))
-    port = int(line) if line.isdigit() else 0
-
-    def attempt(ca, name):
-        reset("ok")
-        write_reader_env(host="localhost", port=port)
-        open(count, "w").close()
-        login = build_login(psql="/usr/bin/psql", ca=ca, name=name)
-        r = run(build(login=login), "-c", "select 1")
-        return r, open(count).read().split(), locked()
-
-    try:
-        r, seen, lk = attempt(os.path.join(work, "srv-c.pem"), "dt-sql-login-real")
-        check("dt-sql with a wrong password and the RIGHT CA: exactly ONE connection, over TLS, and it locks "
-              "'credential' (verify-full passed: the server got as far as judging the password)",
-              seen == ["ssl"] and r.returncode == 4 and lk and lk["arm"] == "credential", (seen, r.returncode, lk, r.stderr[-300:]))
-        r, seen, lk = attempt(os.path.join(work, "other-c.pem"), "dt-sql-login-wrongca")
-        check("CONTROL: the WRONG CA — the server never receives a startup message (no password sent), and dt-sql locks "
-              "'ambiguous' (it cannot classify an unverified server)",
-              seen == [] and r.returncode == 4 and lk and lk["arm"] == "ambiguous", (seen, r.returncode, lk, r.stderr[-300:]))
-        open(count, "w").close()
-        subprocess.run(["/usr/bin/psql", "postgresql://postgres@127.0.0.1:%d/postgres" % port, "-c", "select 1"],
-                       env={"PATH": "/usr/bin:/bin", "PGPASSWORD": "wrong"}, capture_output=True, timeout=60)
-        n_raw = len(open(count).read().split())
-        check("CONTROL: raw psql on the same server, default sslmode: TWO connections (the counter sees the retry)",
-              n_raw == 2, n_raw)
-        shutil.rmtree(state)
-        os.makedirs(state)
-        open(count, "w").close()
-        live_wrapper = os.path.join(wdir, "psql-live")
-        with open(live_wrapper, "w") as fh:                   # the committed wrapper, LOCKED path moved to the test state
-            fh.write(wsrc.replace("/var/lib/dt-sql/", state + "/"))
-        os.chmod(live_wrapper, 0o755)
-        subprocess.run([live_wrapper, "postgresql://postgres@127.0.0.1:%d/postgres" % port, "-c", "select 1"],
-                       env={"PATH": "/usr/bin:/bin", "PGPASSWORD": "wrong"}, capture_output=True, timeout=60)
-        n_wrap = len(open(count).read().split())
-        check("the psql wrapper on the same URL: ONE connection", n_wrap == 1, n_wrap)
-    finally:
+    up = line.isdigit()     # a port from getsockname() after a successful bind is never 0, so digits are enough
+    label = "the fake server is listening and announced its port (bound 0, one stdout line within 15 s)"
+    if up:
+        check(label, True)
+    else:
+        infra(label + "; the rest of section 9 is skipped", (line, srv.poll()))
         srv.kill()
+    port = int(line) if up else 0
+
+    if up:
+        def attempt(ca, name):
+            reset("ok")
+            write_reader_env(host="localhost", port=port)
+            open(count, "w").close()
+            login = build_login(psql="/usr/bin/psql", ca=ca, name=name)
+            r = run(build(login=login), "-c", "select 1")
+            return r, open(count).read().split(), locked()
+
+        try:
+            r, seen, lk = attempt(os.path.join(work, "srv-c.pem"), "dt-sql-login-real")
+            check("dt-sql with a wrong password and the RIGHT CA: exactly ONE connection, over TLS, and it locks "
+                  "'credential' (verify-full passed: the server got as far as judging the password)",
+                  seen == ["ssl"] and r.returncode == 4 and lk and lk["arm"] == "credential", (seen, r.returncode, lk, r.stderr[-300:]))
+            r, seen, lk = attempt(os.path.join(work, "other-c.pem"), "dt-sql-login-wrongca")
+            check("CONTROL: the WRONG CA — the server never receives a startup message (no password sent), and dt-sql locks "
+                  "'ambiguous' (it cannot classify an unverified server)",
+                  seen == [] and r.returncode == 4 and lk and lk["arm"] == "ambiguous", (seen, r.returncode, lk, r.stderr[-300:]))
+            open(count, "w").close()
+            subprocess.run(["/usr/bin/psql", "postgresql://postgres@127.0.0.1:%d/postgres" % port, "-c", "select 1"],
+                           env={"PATH": "/usr/bin:/bin", "PGPASSWORD": "wrong"}, capture_output=True, timeout=60)
+            n_raw = len(open(count).read().split())
+            check("CONTROL: raw psql on the same server, default sslmode: TWO connections (the counter sees the retry)",
+                  n_raw == 2, n_raw)
+            shutil.rmtree(state)
+            os.makedirs(state)
+            open(count, "w").close()
+            live_wrapper = os.path.join(wdir, "psql-live")
+            with open(live_wrapper, "w") as fh:                   # the committed wrapper, LOCKED path moved to the test state
+                fh.write(wsrc.replace("/var/lib/dt-sql/", state + "/"))
+            os.chmod(live_wrapper, 0o755)
+            subprocess.run([live_wrapper, "postgresql://postgres@127.0.0.1:%d/postgres" % port, "-c", "select 1"],
+                           env={"PATH": "/usr/bin:/bin", "PGPASSWORD": "wrong"}, capture_output=True, timeout=60)
+            n_wrap = len(open(count).read().split())
+            check("the psql wrapper on the same URL: ONE connection", n_wrap == 1, n_wrap)
+        finally:
+            srv.kill()
 
 print("== 10. --tagged: the a5- connection tag (B-EXIT-DECISION-RUNG-STAMP, row 113, KD-256)")
 import re as _re
