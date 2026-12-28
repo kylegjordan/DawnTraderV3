@@ -6,11 +6,12 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   ADDED_TABLES, BOOT_RECORD_TABLES, BUILD_STAMP_MIGRATION, CARRIED_TABLES, STAMPED_TABLES,
+  NOT_STAMPED_TABLES, P9_READ_TABLES, buildP9ReadSql,
 } from '../../core/build-stamp-population';
 
 const dir = 'drizzle/migrations/';
-const fwd = readFileSync(dir + BUILD_STAMP_MIGRATION, 'utf8');
-const rb = readFileSync(dir + BUILD_STAMP_MIGRATION.replace(/\.sql$/, '-rollback.sql'), 'utf8');
+const fwd = readFileSync(dir + BUILD_STAMP_MIGRATION, 'utf8').replace(/\r\n/g, '\n'); // a Windows checkout is CRLF
+const rb = readFileSync(dir + BUILD_STAMP_MIGRATION.replace(/\.sql$/, '-rollback.sql'), 'utf8').replace(/\r\n/g, '\n');
 const code = (s: string) => s.replace(/--.*$/gm, '');
 const arrayIn = (name: string) => [...(code(fwd).match(new RegExp(`${name} text\\[\\] := ARRAY\\[([\\s\\S]*?)\\];`))?.[1] ?? '')
   .matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]);
@@ -47,5 +48,27 @@ describe('build-stamp population: one list', () => {
     const all = [...ADDED_TABLES, ...CARRIED_TABLES, ...BOOT_RECORD_TABLES];
     expect(new Set(all).size).toBe(all.length);
     expect(STAMPED_TABLES).toEqual([...ADDED_TABLES, ...CARRIED_TABLES]);
+  });
+});
+
+describe('P-9 read: its population is the stamped list minus NOT_STAMPED_TABLES, and it refuses any other column set', () => {
+  const cols = () => Object.fromEntries(P9_READ_TABLES.map((t) => [t, 'created_at'])) as Record<string, string>;
+  it('every NOT_STAMPED table is a stamped table, and is the only thing the read leaves out', () => {
+    for (const t of Object.keys(NOT_STAMPED_TABLES)) expect(STAMPED_TABLES).toContain(t);
+    expect(P9_READ_TABLES).toEqual(STAMPED_TABLES.filter((t) => !(t in NOT_STAMPED_TABLES)));
+    expect(P9_READ_TABLES).not.toContain('xstock_spot_ohlc_1m');
+  });
+  it('builds one counted SELECT per table, schema-qualified, from the given instant', () => {
+    const sql = buildP9ReadSql('2027-01-08T00:00:00Z', cols());
+    expect(sql.split('UNION ALL')).toHaveLength(P9_READ_TABLES.length);
+    expect(sql).toContain("SELECT 'closed_trades' AS table_name, count(*) AS written, count(*) FILTER (WHERE writer_boot_id IS NULL) AS unstamped FROM public.closed_trades WHERE created_at >= '2027-01-08T00:00:00.000Z'::timestamptz");
+    expect(sql).not.toContain('xstock_spot_ohlc_1m');
+  });
+  it('refuses a missing table, a table outside the population, a non-identifier and a bad instant', () => {
+    const missing = cols(); delete missing.closed_trades;
+    expect(() => buildP9ReadSql('2027-01-08T00:00:00Z', missing)).toThrow(/missing \[closed_trades\]/);
+    expect(() => buildP9ReadSql('2027-01-08T00:00:00Z', { ...cols(), xstock_spot_ohlc_1m: 'bucket' })).toThrow(/not in the population \[xstock_spot_ohlc_1m\]/);
+    expect(() => buildP9ReadSql('2027-01-08T00:00:00Z', { ...cols(), closed_trades: 'created_at; drop' })).toThrow(/not a plain identifier/);
+    expect(() => buildP9ReadSql('soon', cols())).toThrow(/not a timestamp/);
   });
 });

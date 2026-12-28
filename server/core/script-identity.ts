@@ -9,7 +9,9 @@
  * directions: one started before a deploy and reading after the build read the new sha while running old
  * code; one started between `git reset --hard` and the end of the build ran new source and read the old sha.
  *
- * So the identity is `git rev-parse HEAD` in the working directory, read ONCE, WHEN THIS MODULE LOADS.
+ * So the identity is `git rev-parse HEAD` in the CHECKOUT THIS MODULE BELONGS TO (resolved from its own file,
+ * never `process.cwd()`, so a script started from another folder still names its own code — Langston Step 4
+ * gate A minor (a)), read ONCE, WHEN THIS MODULE LOADS.
  * Every importer is a script under `server/scripts/` that imports it statically (directly or through
  * `exact-archive-evidence.ts`), so module load IS script start. The app server never imports it.
  *
@@ -26,6 +28,8 @@
  * POSTURE: loading never throws. A failure is held and thrown, naming the script, by `scriptIdentity()`.
  */
 import { execFileSync } from 'node:child_process';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { bootId, processStartedAt } from './process-identity.js';
 
 const BUILD_SHA_SHAPE = /^[0-9a-f]{40}$/;
@@ -36,8 +40,11 @@ export type CheckoutCapture =
   | { readonly ok: true; readonly buildSha: string; readonly dirty: boolean }
   | { readonly ok: false; readonly reason: string };
 
+/** The checkout this file lives in: `server/core/` is two levels below its root. */
+export const CHECKOUT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
 const defaultRunner: GitRunner = (args) =>
-  execFileSync('git', [...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15_000 });
+  execFileSync('git', [...args], { cwd: CHECKOUT_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15_000 });
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message.split('\n')[0] : String(err);

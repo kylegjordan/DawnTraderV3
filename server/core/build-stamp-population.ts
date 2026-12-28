@@ -73,4 +73,45 @@ export const BOOT_RECORD_TABLES = [
 /** Every table whose rows must name their writer's boot through `writer_boot_id` (the P-9 read's population). */
 export const STAMPED_TABLES: readonly string[] = [...ADDED_TABLES, ...CARRIED_TABLES];
 
+/**
+ * Tables that carry the column but whose writer does NOT stamp it in this batch, each with its reason. ONE list: the
+ * writers test (`b-measurement-build-stamp-writers.test.ts`) fences each entry as unstamped, and the P-9 read below
+ * excludes exactly these, so a table can only leave the read by being named here (Langston Step 4 gate A, the fold).
+ */
+export const NOT_STAMPED_TABLES: Readonly<Record<string, string>> = {
+  xstock_spot_ohlc_1m:
+    "its only writer is #707's database function; redefining it is outside #707's release (KD-284, pre-audit §0 item 6). " +
+    "Each row is traceable through its winning revision's event row, which carries the bar writer's boot id (A-2.8).",
+};
+
+/** The P-9 read's population: every stamped table except the ones named in NOT_STAMPED_TABLES. */
+export const P9_READ_TABLES: readonly string[] = STAMPED_TABLES.filter((t) => !(t in NOT_STAMPED_TABLES));
+
+const SQL_IDENT = /^[a-z_][a-z0-9_]*$/;
+
+/**
+ * P-9 (pre-audit A-2.1, R-4, R-6): the Step-7 read — per population table, rows written since the release and how many
+ * of them carry no stamp. `writeTimeColumn` names each table's write-time column; R-6 confirms each is set by the writer
+ * before the read runs. Refuses unless its keys are EXACTLY P9_READ_TABLES, so a table added to the population without a
+ * column, or a column given for a table outside it, stops the read instead of narrowing it. `written` is each row's own
+ * positive control: a table with no rows since the release cannot show a missed writer, and the read says so.
+ */
+export function buildP9ReadSql(sinceIso: string, writeTimeColumn: Readonly<Record<string, string>>): string {
+  if (!Number.isFinite(Date.parse(sinceIso))) throw new Error(`P-9 read: since is not a timestamp: ${JSON.stringify(sinceIso)}`);
+  const given = Object.keys(writeTimeColumn).sort();
+  const want = [...P9_READ_TABLES].sort();
+  const missing = want.filter((t) => !given.includes(t));
+  const extra = given.filter((t) => !want.includes(t));
+  if (missing.length || extra.length) {
+    throw new Error(`P-9 read: write-time columns must cover exactly P9_READ_TABLES; missing [${missing.join(', ')}], not in the population [${extra.join(', ')}]`);
+  }
+  const since = new Date(sinceIso).toISOString();
+  return P9_READ_TABLES.map((t) => {
+    const c = writeTimeColumn[t];
+    if (!SQL_IDENT.test(t) || !SQL_IDENT.test(c)) throw new Error(`P-9 read: not a plain identifier: ${t}.${c}`);
+    return `SELECT '${t}' AS table_name, count(*) AS written, count(*) FILTER (WHERE writer_boot_id IS NULL) AS unstamped ` +
+      `FROM public.${t} WHERE ${c} >= '${since}'::timestamptz`;
+  }).join('\nUNION ALL\n') + ';';
+}
+
 export const BUILD_STAMP_MIGRATION = '2026-12-28-b-measurement-build-stamp.sql';

@@ -64,10 +64,11 @@ COMMIT;
 --   ... boot_id present, build_sha NULL                   -> the process ran with no build identity
 --   ... boot_id present, build_sha set                    -> the build that wrote the record (check dirty for scripts)
 BEGIN;
-CREATE OR REPLACE FUNCTION writer_boot(p_boot_id uuid) RETURNS process_boots
+-- Schema-qualified so a reader role with a different search_path resolves the same table (Langston gate A minor (b)).
+CREATE OR REPLACE FUNCTION public.writer_boot(p_boot_id uuid) RETURNS public.process_boots
   LANGUAGE sql STABLE PARALLEL SAFE
-  AS $fn$ SELECT * FROM process_boots WHERE boot_id = p_boot_id $fn$;
-COMMENT ON FUNCTION writer_boot(uuid) IS
+  AS $fn$ SELECT * FROM public.process_boots WHERE boot_id = p_boot_id $fn$;
+COMMENT ON FUNCTION public.writer_boot(uuid) IS
   'B-MEASUREMENT-BUILD-STAMP (KD-284) P-7: the process_boots row a record''s writer_boot_id names, e.g. (writer_boot(writer_boot_id)).build_sha. Test boot_id IS NULL for "no boot row", never build_sha: build_sha is also NULL for a boot that carried no build.';
 COMMIT;
 

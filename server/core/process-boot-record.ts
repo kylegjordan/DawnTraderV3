@@ -185,7 +185,9 @@ export async function recordProcessBoot(row: ProcessBootRow, opts: { retry: bool
           `so a study joining on it sees these records as unresolved, not as another build's. ` +
           (opts.retry
             ? 'The server retries every minute and resolves this alert itself when the row lands.'
-            : 'A script does not retry. This alert carries the row (metadata); resolve it by hand with evidence once the gap is recorded.'),
+            : 'A script does not retry. This alert carries the row (metadata); resolve it by hand with evidence once the gap is recorded.') +
+          ' The key is per boot by design (each boot is its own missing row), so a process that keeps restarting while the database '+
+          'refuses the write raises one of these per restart.',
         dedupe_key: failureAlertKey(row),
         metadata: {
           batch: 'B-MEASUREMENT-BUILD-STAMP', decision: 'KD-284', boot_id: row.bootId, kind: row.kind,

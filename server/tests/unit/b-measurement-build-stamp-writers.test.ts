@@ -10,7 +10,7 @@
  *   - SOURCE FENCE: for the writers whose insert runs inside a timer or a database round trip these tests do not drive
  *     (the ticker and bar batch writers, three raw-SQL writers, the cold rotator), the statement text at the insert
  *     site must name the column. A text fence proves the code says it, not that the statement runs.
- * Not covered here: `xstock_spot_ohlc_1m`, deliberately unstamped in this batch (pre-audit §0 item 6); a later plain
+ * Not stamped: the tables in NOT_STAMPED_TABLES (`build-stamp-population.ts`), fenced as unstamped below; a later plain
  * UPDATE by another boot, which the stamp does not record (pre-audit A-2.8 residual).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -50,6 +50,7 @@ import {
   registerArchiveTable, enqueueArchiveRow, _resetForTests as resetArchiveWriter, WRITER_BOOT_ID_COLUMN,
 } from '../../services/data-archive/archive-batch-writer.js';
 import { recordExactArchiveEvidence } from '../../services/data-archive/exact-archive-evidence.js';
+import { NOT_STAMPED_TABLES, P9_READ_TABLES, CARRIED_TABLES } from '../../core/build-stamp-population.js';
 
 const SRC = (p: string) => readFileSync(resolve(__dirname, '../..', p), 'utf8').replace(/\r\n/g, '\n');
 
@@ -168,8 +169,44 @@ describe('SOURCE FENCE — the insert statement names the stamp (text only; see 
     expect(SRC(file)).toMatch(pattern);
   });
 
-  it('xStock spot bars are NOT stamped by the batch writer (their writer is #707\'s database function)', () => {
-    expect(SRC('services/passive-archive/ohlc-batch-writer.ts')).toMatch(
-      /assetClass === 'xstock_spot'\n\s+\? \{ \.\.\.row, arrivedAt: new Date\(\) \}/);
+  // One fence per NOT_STAMPED_TABLES entry; the coverage test below refuses an entry with no fence here.
+  const NOT_STAMPED_FENCES: Record<string, [string, RegExp]> = {
+    xstock_spot_ohlc_1m: ['services/passive-archive/ohlc-batch-writer.ts',
+      /assetClass === 'xstock_spot'\n\s+\? \{ \.\.\.row, arrivedAt: new Date\(\) \}/],
+  };
+  it.each(Object.keys(NOT_STAMPED_TABLES))('%s is NOT stamped by this batch (NOT_STAMPED_TABLES)', (t) => {
+    const fence = NOT_STAMPED_FENCES[t];
+    expect(fence, `no unstamped fence for ${t}`).toBeDefined();
+    expect(SRC(fence[0])).toMatch(fence[1]);
+  });
+});
+
+describe('COVERAGE — every table the P-9 read counts has a writer proof here, and nothing else does', () => {
+  // How each table's writer is proved in this file (DEFINITIONS, BEHAVIOUR, SOURCE FENCE), or why it needs no proof.
+  // Keys must equal P9_READ_TABLES: a table added to the population without a proof, or one moved into
+  // NOT_STAMPED_TABLES while still listed here, fails this test (Langston Step 4 gate A, the fold).
+  const ARCHIVE = 'BEHAVIOUR: archive batch writer central stamp (WRITER_STAMPED_ARCHIVE_TABLES = ADDED_TABLES)';
+  const TICKER = 'DEFINITIONS: shared tickerSnapColumns + SOURCE FENCE: ticker buffer entry';
+  const BAR = 'DEFINITIONS: shared ohlcColumns + SOURCE FENCE: bar buffer entry and EXCLUDED arm';
+  const CARRIED = 'carried: column already NOT NULL from #707 (migration post-condition)';
+  const WRITER_PROOF: Record<string, string> = {
+    closed_trades: 'DEFINITIONS + BEHAVIOUR: createClosedTrade',
+    active_open_positions: 'DEFINITIONS', active_trade_logs: 'DEFINITIONS', execution_attempt_audit: 'DEFINITIONS',
+    regime_factor_alternates: 'DEFINITIONS', decision_quality_audit: 'DEFINITIONS', amr_decision_ledger: 'DEFINITIONS',
+    filter_diagnostics: 'DEFINITIONS', cost_environment_snapshots: 'DEFINITIONS',
+    exit_strategy_alternates: 'SOURCE FENCE', trade_excursion_record: 'SOURCE FENCE', vts_open_trades: 'SOURCE FENCE',
+    rtb_shadow_pairings: 'SOURCE FENCE',
+    exit_decision_archive: ARCHIVE, signal_eval_archive: ARCHIVE, signal_eval_provenance: ARCHIVE,
+    switch_on_shadow_evidence: ARCHIVE, pair_scan_archive: ARCHIVE, macro_feed_archive: ARCHIVE,
+    data_archive_exact_evidence: 'BEHAVIOUR: archive-evidence writer',
+    crypto_spot_ticker_snap: TICKER, crypto_perp_ticker_snap: TICKER, xstock_spot_ticker_snap: TICKER, xstock_perp_ticker_snap: TICKER,
+    crypto_spot_ohlc_1m: BAR, crypto_perp_ohlc_1m: BAR, xstock_perp_ohlc_1m: BAR,
+    ...Object.fromEntries(CARRIED_TABLES.map((t) => [t, CARRIED])),
+  };
+  it('the proof list and the P-9 read population are the same set', () => {
+    expect(Object.keys(WRITER_PROOF).sort()).toEqual([...P9_READ_TABLES].sort());
+  });
+  it('no NOT_STAMPED table is in the P-9 read', () => {
+    for (const t of Object.keys(NOT_STAMPED_TABLES)) expect(P9_READ_TABLES).not.toContain(t);
   });
 });

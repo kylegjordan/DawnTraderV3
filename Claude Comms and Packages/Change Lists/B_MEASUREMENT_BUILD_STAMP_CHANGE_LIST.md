@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS process_boots (
   CONSTRAINT process_boots_pid_positive CHECK (pid > 0)
 );
 ```
-Then one transaction PER TABLE, each `SET LOCAL lock_timeout = '5s'; ALTER TABLE <t> ADD COLUMN IF NOT EXISTS writer_boot_id uuid;` (nullable, no default — a metadata-only change, no rewrite), over the 28 `ADDED_TABLES` in `server/core/build-stamp-population.ts`, plus post-condition checks that every added table AND every child partition carries the column and the three `CARRIED_TABLES` already carry `writer_boot_id uuid`. The population list is ONE TS constant that the migration's order, the integration test (`b-measurement-build-stamp-db.test.ts`) and the unit test (`build-stamp-population.test.ts`) all check against. Rollback drops the function, then the columns, then the table.
+Then one transaction PER TABLE, each `SET LOCAL lock_timeout = '5s'; ALTER TABLE <t> ADD COLUMN IF NOT EXISTS writer_boot_id uuid;` (nullable, no default — a metadata-only change, no rewrite), over the 28 `ADDED_TABLES` in `server/core/build-stamp-population.ts`, plus a post-condition (`:311-315`) that every added PARENT table carries the column and the three `CARRIED_TABLES` already carry `writer_boot_id uuid`. **Corrected after Gate A (Langston `1587215481193111756`):** the child-partition check is not in the migration; it is `b-measurement-build-stamp-db.test.ts:42-50`, with a positive control (at least one child exists). The population list is ONE TS constant that the migration's order, the integration test (`b-measurement-build-stamp-db.test.ts`) and the unit test (`build-stamp-population.test.ts`) all check against. Rollback drops the function, then the columns, then the table.
 **Attack:** the per-table `lock_timeout 5s` means a busy table makes THAT statement fail and the migration stop part-way, leaving earlier tables altered. It is re-runnable (`IF NOT EXISTS`), so the recovery is "run it again", but the failure is not atomic across tables by design (A-2.3: one global transaction would hold 28 table locks behind the busiest one).
 
 ### A.5 P-6a — `server/core/process-boot-record.ts`: the boot row writer
@@ -174,3 +174,13 @@ Called synchronously immediately before `process.exit(0)` (`:1826`) and before `
    **Proposed fix (P-8b, small):** only the server process persists or merges segments — `server/index.ts` marks the process as the server before the trackers load (or the store checks an explicit server flag set at boot), and a non-server process folds read-only and never writes or merges. That removes both effects. **Not yet established:** which staging cron scripts import a strategy (the crontab is not in the repo); I have not read it, so I do not claim one does today.
 4. **The P-12 route test** is at the tracker level (`6d66b97fd`): the getters the routes call, with `readFileSync/readdirSync/statSync/existsSync` spied — mutation-proved (a getter calling `fs.existsSync` fails it).
 5. **What P-8 does not do:** counts from a SIGKILL (no shutdown flush) lose up to 60 s, as before.
+
+---
+
+## GATE A — RULED PROCEED (Langston `1587215481193111756`), FOLDS
+All seven §A.8 rulings stand; §A.4 agreed. Folded before Gate B:
+1. **The fold (P-9 had no constant).** `build-stamp-population.ts` now holds `NOT_STAMPED_TABLES` (table → reason; `xstock_spot_ohlc_1m` only), `P9_READ_TABLES` (stamped minus not-stamped) and `buildP9ReadSql(since, writeTimeColumn)`, which refuses unless its column map covers exactly `P9_READ_TABLES`. The writers test fences each `NOT_STAMPED_TABLES` entry as unstamped and a COVERAGE test requires a writer proof for exactly `P9_READ_TABLES` (mutation-checked: dropping one table's proof fails it). The P-9 write-time columns are supplied at Step 7, after R-6 confirms each.
+2. **Minor (a):** `script-identity.ts` runs `git` with `cwd: CHECKOUT_ROOT`, resolved from its own file (`import.meta.url`), never `process.cwd()`. Only `tsx` scripts import it (the server never does).
+3. **Minor (b):** `public.writer_boot(uuid) RETURNS public.process_boots … FROM public.process_boots`; the comment and the rollback's `DROP` are qualified too.
+4. **Minor (c):** the boot-record-failed alert body says the key is per boot, so a restart loop raises one per restart.
+Also: `build-stamp-population.test.ts` normalises CRLF when it reads the migration (a Windows checkout failed it locally; CI was never affected).
