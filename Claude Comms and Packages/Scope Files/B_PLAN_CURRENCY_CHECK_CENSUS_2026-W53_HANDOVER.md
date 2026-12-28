@@ -28,8 +28,8 @@ Alert `f883ead4-9684-47c3-97dc-ef84f9f3724a`, graded `605a73a42f67fa19e8c09a5e71
 | `B-ACCUMULATION-GATE` | observation, no §5 line (§4 row 125) | NEW Claude (CC-B) | CC-B adds the §5 line. |
 | `B-XSTOCK-BAR-AVAILABILITY` | observation, no §5 line (§0a) | ANALYST Claude (CC-C) | CC-C adds the §5 line. |
 | `B-MEASURE-GATE` | observation, no §5 line (§0a) | CC-A | **Fixed.** A quantity-window line was added at `b56599171`, and the batch now lists as undated. |
-| `B-TOKEN-ECONOMY` | observation, no §5 line (§0a, "clear the plates (PM Claude)") | PM Claude | PM adds the §5 line, or restates the status. |
-| `B-WORKFLOW-TRIM` | observation, no §5 line (§0a, "clear the plates (PM Claude)") | PM Claude | PM adds the §5 line. Its window already has an open `DEPLOY_WINDOWS` row. |
+| `B-TOKEN-ECONOMY` | observation, no §5 line (§0a, "clear the plates (PM Claude)") | PM Claude | ✅ DONE — PM added the §5 line (PM 1587071216882286656). |
+| `B-WORKFLOW-TRIM` | observation, no §5 line (§0a, "clear the plates (PM Claude)") | PM Claude | ✅ DONE — PM added the §5 line (PM 1587071216882286656). |
 
 ## Other worklist items
 
