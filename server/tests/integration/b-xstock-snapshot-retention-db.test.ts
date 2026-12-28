@@ -87,16 +87,19 @@ describe.skipIf(!DB)('B-XSTOCK-SNAPSHOT-RETENTION real PostgreSQL proof/delete g
     await client.query(`SET search_path TO ${schema}, public`);
     await client.query('TRUNCATE xstock_spot_ohlc_15m_snapshot, data_archive_manifest');
     await client.query('DROP TABLE IF EXISTS b75_snapshot_proven_keys');
-    await client.query('DROP TABLE IF EXISTS data_archive_exact_evidence');
-    await client.query('CREATE TABLE data_archive_exact_evidence (id integer PRIMARY KEY)');
+    // Schema-qualified: unqualified, the first DROP resolved through search_path to PUBLIC.data_archive_exact_evidence
+    // (the private schema holds none yet) and deleted the migrated table from the shared CI database for every later
+    // test file (found by b-measurement-build-stamp-db.test.ts, CI run 52360053333).
+    await client.query(`DROP TABLE IF EXISTS ${schema}.data_archive_exact_evidence`);
+    await client.query(`CREATE TABLE ${schema}.data_archive_exact_evidence (id integer PRIMARY KEY)`);
     await client.query(`
       CREATE TRIGGER trg_guard_data_archive_exact_evidence_mutation
-      BEFORE UPDATE OR DELETE ON data_archive_exact_evidence
+      BEFORE UPDATE OR DELETE ON ${schema}.data_archive_exact_evidence
       FOR EACH ROW EXECUTE FUNCTION public.guard_xstock_bar_projection_evidence_mutation()
     `);
     await client.query(`
       CREATE TRIGGER trg_guard_data_archive_exact_evidence_truncate
-      BEFORE TRUNCATE ON data_archive_exact_evidence
+      BEFORE TRUNCATE ON ${schema}.data_archive_exact_evidence
       FOR EACH STATEMENT EXECUTE FUNCTION public.guard_xstock_bar_projection_evidence_mutation()
     `);
     await client.query(`
@@ -318,7 +321,7 @@ describe.skipIf(!DB)('B-XSTOCK-SNAPSHOT-RETENTION real PostgreSQL proof/delete g
   });
 
   it('preserves seeded disk-file cursor evidence through the forward migration and rollback', async () => {
-    await client.query('DROP TABLE data_archive_exact_evidence CASCADE');
+    await client.query(`DROP TABLE ${schema}.data_archive_exact_evidence CASCADE`);
     await client.query(`DROP TABLE IF EXISTS ${schema}.module_constants CASCADE`);
     await client.query(`
       CREATE TABLE ${schema}.module_constants (
@@ -329,7 +332,7 @@ describe.skipIf(!DB)('B-XSTOCK-SNAPSHOT-RETENTION real PostgreSQL proof/delete g
       )
     `);
     await client.query(`
-      CREATE TABLE data_archive_exact_evidence (
+      CREATE TABLE ${schema}.data_archive_exact_evidence (
         source_table text NOT NULL,
         partition_label text NOT NULL,
         cursor_contract text NOT NULL,
