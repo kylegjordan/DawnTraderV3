@@ -1932,3 +1932,24 @@ The first seven mutants (M1-M7) were not re-run after this change. NOT RE-READ: 
 - L3, foreign run lines given generation 2: **survives, and is inert.** The grader types a foreign callback on `boot` before it reads generation (fixture `:109-112`), so a foreign run's generation decides nothing.
 
 NOT RE-READ: no fresh reader on this fold.
+
+##### Dec 28 live hour — the item (6) first look (placement (2)), ungraded
+
+**Study Framework §4 run `124b-LIVE-20261228`.** The bounded read-only look that placement (2) allows: one regular-session hour's xStock `[B79.0a][SCAN_CYCLE_DONE]` `duration_ms` p50/p95/p99/max and its `[B79.0a][SCAN_TIMEOUT]` count, matched by boot and tick, with a draining timed-out cycle counted once. Window `[2026-12-28 16:00:00Z, 17:00:00Z)`, by each line's own timestamp. START posted to PM at 16:00Z (`1587138116035285053`); PM held restarts for the hour.
+
+| Item | Value |
+|---|---|
+| Identity, both ends (16:00:11Z and 17:01:12Z) | boot `6b9e843f-fb4a-42fe-a099-9a1599bd20f1`, head = build `cb572666b8526b8cb81b48d6fb9374c825a29246`, pid 153873, restart count 731 at both ends ⇒ one process, no restart |
+| Command | `ssh root@188.245.193.8 'nice -n 19 python3 - 2026-12-28T16:00:00 2026-12-28T17:00:00 --dump' < scripts/analysis/row124b-live-hour-read.py` |
+| Files read | `error.log`, `out.log`, `out__2026-12-28_17-01-18.log` (3 earlier archives skipped, last written before 16:00Z) |
+| Positive control | 120 cycles found, 120 expected at a 30 s cadence (ticks 110430 → 114000, no gap ≠ 30) |
+| Cycles | done 120 · timeout 0 · drained-after-timeout 0 · `SKIP reason=scan_in_progress` 69 |
+| `duration_ms` (nearest rank) | p50 **1,155** · p95 **1,626** · p99 **1,870** · max **1,881** · min 678 |
+| `db_roundtrip_ms` | p50 545 · p95 917 · max 1,159 |
+| Pairs | `attempted` = 75 on every cycle; `pairs_scanned` p50 75 |
+| `SCAN_TIMEOUT` | **0** in the hour |
+| Raw lines (189: 120 DONE + 69 SKIP) | `2026-12-28_row124b-live-hour-scan-lines-1600-1700Z.txt.gz` beside this pack · text sha256 `53714258d28a9229117052a9d51a30b7b11d38c8483db3d2311f22bfb2161d6e` (= the run's RECEIPT line) · gz sha256 `dc9d0080589b08cd19b427090dd3fa4d55e570238891fe1b627169a16b4beb4a` |
+
+**First attempt failed and is not the result.** The 17:01:00Z run raised a gzip `EOFError`: the log rotated at 17:01:18Z and an archive was being compressed while it was read. The script refuses rather than reading part of a file; the second run at about 17:02Z is the result above.
+
+**What this does not establish.** One hour on one day, in a holiday week. It is a first look and grades nothing. It is not O-15's C (the p99 over five complete US weekdays, computed at Step 2 from the committed 11-30 → 12-04 extract, linear-interpolated); this hour's p99 (nearest rank) is not comparable to that method without recomputing. Whether 75 attempted pairs is this build's normal regular-session count is not read here. Zero timeouts in one hour says nothing about the base rate (Langston: 1 of 31 days had one in a 15:00–16:00Z hour). The 69 `SKIP` lines are each the tick immediately after a cycle's start (tick N+1, all 69), and they split the cycles exactly by duration: every cycle of 1,039 ms or more has one, and none of 1,035 ms or less does. They record a cycle still running one tick later, not an overrun of the 30-tick cadence; no cycle came near 25,000 ms. Not re-read by a second reader.
