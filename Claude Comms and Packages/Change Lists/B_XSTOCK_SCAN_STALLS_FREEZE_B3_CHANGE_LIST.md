@@ -16,7 +16,7 @@ Processes that write by RUNNING THE CLI (so they go through the TS module and it
 
 ## 2. Catch-site census — what each production call of an alert write does when the write throws
 
-Why it matters to this batch: after B1-B3 a write can still be REFUSED (the lock gives up after `WAIT_MS` 5 s, `system-alert-file-lock.mjs:11`, throw at `:212`). The timing file records every refused acquisition with its `wait_ms` and role (piece 3fbb7e71f), so a refusal is COUNTED whatever the caller does; this census says whether the caller ALSO says so, or loses the alert silently.
+Why it matters to this batch: after B1-B3 a write can still be REFUSED (the lock gives up after `WAIT_MS` 5 s, `system-alert-file-lock.mjs:11`, throw at `:212`). The timing file records every refused acquisition with its `wait_ms` and role (piece 3fbb7e71f), so a refusal is COUNTED whatever the caller does; this census says whether the caller ALSO says so, or loses the alert silently. **Narrowed at Gate D (Langston 1587212647894487204, condition 1): the timing file explains REFUSED ACQUISITIONS, not failed writes.** A throw before the lock is entered writes no timing line at all (F-1 below is one: 6½ months with no line of any kind), and a throw inside the lock records `held` with `wrote=false`, which reads the same as a deduped no-op.
 
 Population: production call sites of `addAlert`, `fireDue`, `ackAlert`, `resolveAlert`, `resolveReceivedWatchdogAlert`, `markResurfaced`, `processResurface`, `resolveAlertsByDedupeKey`/`Prefix`, `mergeAlertMetadata`, `compactAlertStore`, `runCompactionWithAlarms` and their injected aliases, in tracked `.ts`/`.mjs` under `server/` and `scripts/`, tests excluded, at 3ffbd086a. A wrapper that catches its own errors counts once, at its inner write. **186 sites: PRINTED 120 · PROPAGATED to a printing caller 60 · SWALLOWED 4 · PRINTED-NO-MESSAGE 2 · UNHANDLED 0 found.**
 
@@ -43,11 +43,31 @@ Imports the shipped write path. 1,692 sequential calls in Dec 24's shape (531 ad
 
 Self-check on a 400-row sample (laptop, `--fixture`, NOT evidence): 1,692 calls, 0 threw; 1,692 timing lines, 1,276 wrote, 416 held without writing (404 deduped adds + 12 other calls that changed nothing; which kind each was is not split out — a fireDue with nothing due also holds without writing), 0 refused; compaction moved 398 old resolved rows, locked 5.9 ms.
 
-**The evidence run is on staging, against a copy taken at run time, from a checkout of the graded ref — after the B3 deploy window opens (not before Jan 6 21:17Z), CC-C runs it:**
+**The evidence run is on staging, against a copy taken at run time, from a checkout of the graded ref — Jan 6 from 21:30Z (Gate D judgement call 3, accepted), CC-C runs it.** The checkout fetches first, because the deployed clone may not hold the graded sha (deploy drift), and the script refuses unless `HEAD` equals the sha passed to it, printing it on every result line (Gate D condition 3):
 ```
+T=$(mktemp -d); git clone -q --shared /home/deploy/dawntrader "$T/r"; git -C "$T/r" fetch -q origin migration/aws-supabase
+git -C "$T/r" checkout -q <graded sha>
+cmp -s /home/deploy/dawntrader/package-lock.json "$T/r/package-lock.json" && ln -s /home/deploy/dawntrader/node_modules "$T/r/node_modules" || (cd "$T/r" && npm ci)
 D=$(mktemp -d); cp /var/log/dawntrader/system-alerts.jsonl "$D/"
-SYSTEM_ALERTS_FILE="$D/system-alerts.jsonl" nice -n 19 ionice -c3 npx tsx scripts/alert-store-replay.ts; rm -rf "$D"
+cd "$T/r" && SYSTEM_ALERTS_FILE="$D/system-alerts.jsonl" nice -n 19 ionice -c3 npx tsx scripts/alert-store-replay.ts --graded <graded sha>; cd /; rm -rf "$D" "$T"
 ```
+Refusals checked on the laptop: no `--graded` → rc 2; a wrong sha → rc 2 naming both; the right sha on a below-floor copy → rc 2 at the floor.
+
+**The order follows the deploy (Gate D condition 4).** The watchdog's first compaction runs within one 5-minute timer period of the deploy (§3d), so the engine writes against the full live-size file for at most ~5 minutes and against the compacted file after that. The hold gates (p99 < 50, max < 250) are B's post-compaction shape — design B r1 §2 measured B at 2.0 MB as 14.9 / 22.8 / 25.7 ms median / p90 / max — so they grade the writes **after** the compaction. As first written, the replay timed all 1,692 writes **before** its one compaction, against the live-size file, where the gates fail by construction. It now runs: (0) a 50-call baseline of the same mix on the live-size file, **ungated**; (1) the one compaction of the live-size file, gated locked < 1,000 ms; (2) the 1,692-call mix on the compacted file, gated. **This changes the replay Langston ruled on; it is for him to accept.**
+Self-check, laptop, 400-row sample, `--fixture` (NOT evidence): phase 0 hold p50 2.4 / p99 8.9 ms; compaction moved 398, locked 2.1 ms; phase 2 hold p50 1.8 / p99 5.9 / max 15 ms, 0 threw, 0 refused, rc 0.
+
+**PREDICTED at live size, written before the run (Gate D condition 4(i)).** Inputs are design B r1 §2's staging measurements of the same disk and file (N = 15): today's write+rename of 12.8 MB 64.0 ms and parse 110.5 ms; B's join 3.4 ms at 2.0 MB, scaled by bytes to ~22 ms at 12.8 MB.
+| phase | predicted | why |
+|---|---|---|
+| 0, baseline, 12.8 MB, ungated | hold p50 ≈ 85 ms; max ≈ 200-300 ms (the first write of the process pays the one ~110 ms parse) | join ~22 + write+rename ~64; deduped adds hold without writing and sit low |
+| 1, compaction locked | ≈ 50-250 ms | the lock holds only re-read, byte-compare and two renames (§4 change); 187.7-222.7 ms pre-change |
+| 2, mix, ~2.0-2.2 MB | hold p50 ≈ 15 ms, p99 ≈ 30 ms, max ≈ 60-120 ms | B's 14.9 / 22.8 / 25.7 ms; the file grows ~0.2 MB by 531 small rows; max covers the first post-compaction parse and garbage collection over 1,692 calls |
+Langston's linear estimate (p99 ≈ 170 ms at 43× my fixture's size) is a pre-compaction figure: it is phase 0's, and my 85 ms p50 / 200-300 ms max sits beside it.
+
+**WHAT A FAIL MEANS, decided now (Gate D condition 4(ii)).**
+- **Phase 2 p99 ≥ 50 ms, phase 2 max ≥ 250 ms, compaction locked ≥ 1,000 ms, or any call threw: a B3 BLOCKER.** The Jan 7 deploy does not go. I post the full distribution and the timing lines, and the batch returns to Step 9 with Langston. A near miss is a fail; there is no "close enough".
+- **Phase 0 is ungated:** a high figure there is the backlog compaction exists to remove, and it lasts at most ~5 minutes after the deploy. **But a phase-0 hold p50 above 170 ms (twice the prediction) blocks until it is explained at the code,** because it would mean B1/B2 do not remove the read and stringify costs as designed, even if compaction hides it. Explained and harmless needs Langston's ruling.
+- **One run.** It is rerun only if the run itself was invalid (a floor or sha refusal, or a crash before the verdict), never because a number was bad.
 Limit, printed on every result: a quiet separate process with sequential calls bounds the write, not the engine's hold (§7(iii)).
 
 ## 3b. Pre-deploy items 2 and 4 (design §10) — tests, each shown failing under a mutation
@@ -86,5 +106,5 @@ Limit, printed on every result: a quiet separate process with sequential calls b
 ## 4. Findings
 
 ### F-1 — the AMR transition alert has never been able to fire
-`amr-weather-report.ts:474-480` calls `addAlert({ title, body, severity, dedupe_key, metadata } as never)` — no `triggers_at` and no `category`. `addAlert` reads `opts.triggers_at.toISOString()` (`system-alerts.ts:775`), which throws on `undefined`, and the `.catch(() => {})` at `:480` swallows it. The `as never` cast is what hid the missing fields from the type check. History: introduced in `0e62ad97f` (2026-06-11, "B-5 chunks 3+3b+5b (LOCAL): amr-weather-report aggregator …"), cast present from that commit. Population check: 0 rows with `amr_transition_` in the live alerts file (6,701 keyed rows). Not live today: the branch runs only when the AMR flag is `active`, and both classes are `shadow` (`#600`). So it costs nothing now and would page nothing the day the AMR is switched on.
+`amr-weather-report.ts:474-480` calls `addAlert({ title, body, severity, dedupe_key, metadata } as never)` — no `triggers_at` and no `category`. `addAlert` reads `opts.triggers_at.toISOString()` (`system-alerts.ts:784`; corrected from `:775`, which is inside the `AddAlertOptions` doc comment — Langston Gate D condition 2), which throws on `undefined`, and the `.catch(() => {})` at `:480` swallows it. The `as never` cast is what hid the missing fields from the type check. History: introduced in `0e62ad97f` (2026-06-11, "B-5 chunks 3+3b+5b (LOCAL): amr-weather-report aggregator …"), cast present from that commit. Population check: 0 rows with `amr_transition_` in the live alerts file (6,701 keyed rows). Not live today: the branch runs only when the AMR flag is `active`, and both classes are `shadow` (`#600`). So it costs nothing now and would page nothing the day the AMR is switched on.
 DISPOSITION: added to `#600`'s before-the-flip fence — same file, same fence; recorded on `#600` at `130259a35`. `#600`'s placed home is plan row 124a, `B-AMR-INPUT-INTEGRITY-ARC`, **owner CC-C** (`SPRINT_TO_LIVE_PLAN.md:485`; corrected by NEW Claude, 1587146064903802883 — I had written CC-B), and it must land before any AMR flip.

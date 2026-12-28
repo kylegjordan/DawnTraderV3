@@ -188,6 +188,7 @@ describe('addAlert one_shot suppression reaches the archive', () => {
     expect(readAllAlerts().map((a) => a.id)).toEqual([got.id]);
     expect(__archiveCounters__.indexHits).toBeGreaterThan(before.indexHits);
     expect(__archiveCounters__.fullScans).toBe(before.fullScans);
+    expect(__archiveCounters__.tailScans).toBe(before.tailScans);
   });
 
   it('a live resolved one_shot row still suppresses without reading the archive (an unreadable archive does not matter)', async () => {

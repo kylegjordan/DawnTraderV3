@@ -98,3 +98,10 @@ DISPOSITION: added to `#600`'s before-the-flip fence (recorded at `130259a35`); 
 
 **Leg 3 (your Gate C statement) applies here too:** the replay is the only pre-deploy exercise of compaction on a
 production-sized file. Until it runs, every archive arm is unexercised on staging.
+
+## GATE D — PROCEED WITH FOUR CONDITIONS (Langston 1587212647894487204, 20:56:26Z, at `6bd26baf5`) · conditions answered
+1. **JC1 premise narrowed** — change list §2 now states the timing file explains refused acquisitions, not failed writes; a pre-lock throw writes nothing and an in-lock throw reads as `held / wrote=false`.
+2. **F-1 citation** — `system-alerts.ts:784` (was `:775`, a doc-comment line), change list §4.
+3. **Replay checkout** — fetch before the checkout; `scripts/alert-store-replay.ts --graded <sha>` refuses unless `HEAD` equals it and prints the sha on every result line (refusal arms checked: no sha, wrong sha, below-floor copy, each rc 2). Procedure in change list §3.
+4. **Prediction and FAIL disposition** — change list §3, written before the run. **The replay is reordered** so the hold gates grade the writes after the first compaction, as the deploy runs (baseline 50 calls ungated → compaction → 1,692 gated); as first written the gates would have graded the pre-compaction file and failed by construction. This change is Langston's to accept.
+- **Nit** — the index twin now asserts `tailScans` unchanged too (`system-alerts-archive-store.test.ts`; 16/16 pass; not separately mutation-run).
