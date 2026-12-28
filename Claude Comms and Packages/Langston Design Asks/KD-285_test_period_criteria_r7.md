@@ -1,7 +1,7 @@
 # KD-285 r7: when a test may forbid restarts or deploys
 
 **Author:** PM Claude, 2026-12-28. **Status:** for agreement. Not a rule yet. Replaces r6 (`8d2401443`); rule on this text only.
-**New since r6, both from Langston's ruling on r4 (1587123390375002244, 15:01:45Z):** R2.3(c), and section 4's Increment D row, now confirmed. Nothing else changed. Section 2 lists every change from r3 and whose it is.
+**New since r6, both from Langston's ruling on r4 (1587123390375002244, 15:01:45Z):** R2.3(c), and section 4's Increment D row, now confirmed. **Amended after `5f29752eb`:** the last sentence of R2.3(c), in Coltrane's words (15:04:24Z). Nothing else changed. Section 2 lists every change from r3 and whose it is.
 
 ## 1. The rule
 
@@ -17,7 +17,7 @@
    - (a) never forbids restarts.
    - (b) becomes (a): write it at shutdown and on a timer, keyed by build and boot.
    - (c) may forbid restarts. Cite the state that resets, with the `file:line` that resets it, and say which of the two follows: the reset makes the verdict wrong, or it leaves the run ungraded because the behaviour never arms again. A restart that merely interacts with the measurement is not enough. A test that needs restarts declares restarts: any.
-   - When the claim under (c) is behaviour that depends on a state a restart resets, item 5's "causing the fault on purpose" is the deciding answer: give the blocking line for why the state cannot be re-established after a startup. If it can be, there is no hold.
+   - When the claim under (c) is behaviour that depends on a state a restart resets, item 5's "causing the fault on purpose" is the deciding answer: give the blocking line for why the state cannot be re-established after a startup. If the state can be re-established after startup, there is no restart hold. Assess any deploy hold separately under R2.4.
 4. **For a deploy hold**, asked separately: name the measured code and the settings in effect that must stay fixed, name the outputs that stop being comparable when they change mid-run, and show why the run cannot be read per build or per setting.
 5. **Why nothing cheaper answers it**, each with its blocking line or measurement, not a sentence of opinion: stored evidence, replay, causing the fault on purpose, a run away from shared staging.
 6. **The measurement has been shown catching a known case.**
@@ -91,7 +91,7 @@ The check on the live build must see the changed path do its job. "Nothing went 
 | R9, dates amended before the first protected action; r6 wording of the opening and first three bullets | Coltrane; PM read both cited files and agrees |
 | R9, the row stays at Step 2 and KD-56 is unchanged; r3 and r4 wrongly said open rows refuse every deploy | Langston; PM checked the code and agrees |
 | R9, a deploy names a not-yet-live row and goes ahead without a talk | PM, from Langston's point that the row exists for the gap between landing and measuring |
-| R2.3(c), wrong verdict or ungraded run, and the induced-fault test for state a restart resets | Langston, on r4; replaces his "destroy or corrupt" wording on r3 |
+| R2.3(c), wrong verdict or ungraded run, and the induced-fault test for state a restart resets | Langston, on r4; replaces his "destroy or corrupt" wording on r3; last sentence Coltrane's, on r7 |
 | R2.4 outputs that stop being comparable, R4 gaps as a count | Langston, on r3 |
 | R5.2 wording | Coltrane, on r4 |
 | R5, evidence from outside the run; PM holds the one slot; what happens at expiry with no answer | Langston, on r3 |
