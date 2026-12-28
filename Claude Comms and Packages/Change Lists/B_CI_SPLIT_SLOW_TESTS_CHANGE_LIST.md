@@ -518,3 +518,52 @@ and this one pass is its largest single step. Not built until you rule.
 ## 7. CI at the ready ref
 
 Run `52295858818` on `77485c581` was cancelled with no jobs (a newer push replaced it in the queue). The run that grades this ref is the first completed six-job run whose head contains `77485c581`; it is the CI of the commit that adds this file, recorded in the dispatch.
+
+## 8. Gate R5 ruled — P-10 built (Langston `1587110884411449385`: PROCEED, move it, three corrections)
+
+**Why it moves (his reasoning, not mine):** P-8's pass line is 874 s against a 1,457 s baseline taken before the P10
+landing, so leaving the P10 pass in Test Suite puts a term in the after-arm that the baseline never held (about
+480 + 471 ≈ 951 s, over the line). Moving it is the only way to keep the pre-registration. **Not claimed:** that it
+is Test Suite's "largest single step" — nine other `mutate_*` runners stay in that step and only this one is measured;
+if the after-arm still misses 874 s, they are the next look.
+
+**The count, corrected (his correction 3).** §5 above gave 97 and 107 mutants. Those were counted on off-branch P10
+commits (`74de9e9b5`, `fb653cf86`). The review branch holds **82** (AST count of `MUTANTS` at `1319920b4`, where the
++6m00s was measured, and at `42e918262`; manifest id 57 `declared` 82). At run `52304922136` the 82-mutant pass took
+**6m02s** (suite `PASS 207` at 13:43:08Z, `82 mutants, 0 not killed` at 13:49:10Z, log flush times). No re-stamp of
+`declared` is needed: the move does not change the harness.
+
+**What was built:**
+- `ci.yml`: the two P10 commands (and their two comment lines) leave Test Suite's "Token-watch storage tests" step,
+  replaced by a one-line pointer. A new job `p10-mutations`, "Mutation tests (Token Watch P10)", runs
+  `set -o pipefail`, `test_p10_measure.py`, `mutate_p10_measure.py`. It runs bare: no tally pipe and no
+  `MUTANT_WORKERS` (correction 1: the runner is serial and reads no worker count; neither runner's last line is a
+  shape the tally check reads). `timeout-minutes: 15`: 6m02s measured at 82 mutants; the 111-mutant KD-278 harness is
+  about 8 min by proportion, which is an estimate, not a measurement. Re-read at Step 7.
+- The job comment states what fences it (correction 2): its own exit, plus the declared-count check in Test Suite
+  (`mutation-anchor-check.mjs`), a required sibling. It is not self-fencing.
+- The suite moves with the mutants (his second question): the suite is the mutants' grader (`mutate_p10_measure.py`
+  runs it per mutant), so one log holds both.
+- Fence generator: a third move shape, the declared word `none`. The moved record keeps the parent command
+  unchanged. Two moves and one add (`set -o pipefail` for the new job). The list was regenerated from the same parent,
+  `c352db067`: 8 moves, 6 adds, 148 records. `none` is a word, not an empty field, so a dropped tally still refuses.
+- Fence proof: the post-move workflow gains the third job by text edit. New checks: the P10 line sits once, bare;
+  a `none` move keeps the parent string. Three new mutants: a tally pipe added to a bare P10 line; the P10 line
+  dropped; the P10 line left in Test Suite as well. Two new refusals: `none x` and an empty tally.
+- `ci-wait.sh`: `REQ` has seven names; the exit-5 text names both older shapes. The self-test adds `six:5`, and the
+  summary check is `CI GREEN 7/7`.
+- Manifest: id 57's `ci` set to the new job's line (475), ids 24 and 27 re-anchored (432, 450). Folded in: the `ci`
+  pointers on ids 3, 6, 28, 29 and 31-35 were already stale (each pointed at a line that does not run its harness).
+  No code reads the field. All twelve now point at the line that runs the harness, checked by script.
+- P-4 consumers, six → seven: CLAUDE.md (§0.a row 5, rule 19's note, §7's CI line; that line now names the count
+  and points at `REQ` instead of restating the names, so the file shrinks to 77,972 B against its 78,000 B cap),
+  AGENTS.md, the step-5 skill, `guard-ci-cited.mjs`, System Manual §14.2 (plus why the P10 job is not tallied) and its
+  facts-table line, the SIM CI row, LEVER_INVENTORY step 5.
+- PM's tools (PM asked for the draft, 1587112453697835121): a third set in `clsdef.py`'s `CI_JOB_SETS`, and a
+  seven-job case (count, skipped job, mismatched count) beside the six-job case in `chains.py` and `codex-tokens.py`.
+  The third set names the dt-sql job again, so `clsdef.py`'s `dt_sql` marker is re-registered 2 → 3 in the same
+  commit.
+
+**Local evidence (laptop):** fence `CI COMMAND FENCE OK 148 commands`; fence proof `61 passed, 0 failed`; tally proof
+`38 passed, 0 failed`; `ci-wait-self-test.sh` 13 PASS; `mutation-anchor-check --ci` 58 harnesses, 0 findings;
+`validate.mjs` clean; `chains.py --self-test` and `codex-tokens.py --self-test` PASS.
