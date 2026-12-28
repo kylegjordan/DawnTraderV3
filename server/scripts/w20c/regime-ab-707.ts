@@ -345,10 +345,15 @@ SELECT symbol, (floor(extract(epoch from interval_begin) / 900) * 900 * 1000)::b
  * stored volume, high and low (to compareToWhole's 1e-9 relative tolerance), and `head_j`, the same for the FIRST j minutes
  * (ANALYST design review point 1: a bar written mid-bucket and never rewritten). `source_bar_count` NEVER grades content (the legacy
  * write-back writes a literal 0); it is read for PROVENANCE only (Langston 1587116241678766272, r3 ruling item 2): the prewarm writes the real
- * count and updates it, the write-back keeps it out of its conflict update, so `source_bar_count > 0` means the prewarm wrote the
- * bucket and nothing has re-counted it since. A certified row is checked against its own aggregate revision (item 3(c)):
- * `cert_content_ok` is true only when the revision row exists and its open, high, low, close, volume and aggregate_hash equal the
- * snapshot row's — the direct witness of whether a legacy write replaced a certified row's content (null on an uncertified row).
+ * count (`scripts/b-new-34b-prewarm-snapshot.ts:161` counts it, `:204` passes writesSourceBarCount) and its conflict update sets it
+ * (`server/services/xstock-snapshot-upsert.ts:57-58`); the write-back passes false, so its conflict update leaves it alone; the
+ * session restart prewarm takes this path (`server/services/session-lifecycle-controller.ts:152-153`, `:382`). So
+ * `source_bar_count > 0` means the prewarm wrote the bucket and nothing has re-counted it since. A certified row is checked against
+ * its own aggregate revision (item 3(c)), in three states (Langston 1587148477740351671 fold 1): `cert_revision_found` is false when
+ * no revision row matches the row's aggregate_revision_id, bucket and 15-minute interval (a dangling link, a different fault from an
+ * overwrite); when found, `cert_content_ok` is true only when its open, high, low, close, volume and aggregate_hash equal the
+ * snapshot row's (null-safe), the direct witness of whether a legacy write replaced a certified row's content. Both are null on an
+ * uncertified row. The revision join carries the graded range as constants so the planner prunes the daily partitions (fold 2).
  * `gradeToIso` must leave the arrival lag behind it (the caller passes a boundary at least 20 minutes after the last graded
  * bucket closed); the forming bucket is never graded. Classified by `classifyRecount`.
  */
@@ -377,9 +382,11 @@ SELECT s.symbol, (extract(epoch from s.bucket_ts) * 1000)::bigint AS timestamp,
        s.volume AS stored_volume, s.high AS stored_high, s.low AS stored_low, (s.aggregate_revision_id IS NOT NULL) AS certified,
        s.open AS stored_open, s.close AS stored_close, (extract(epoch from s.captured_at) * 1000)::bigint AS captured_ms,
        s.source_bar_count,
-       CASE WHEN s.aggregate_revision_id IS NULL THEN NULL
-            ELSE coalesce(a.open = s.open AND a.high = s.high AND a.low = s.low AND a.close = s.close AND a.volume = s.volume
-                          AND a.aggregate_hash = s.aggregate_hash, false) END AS cert_content_ok,
+       CASE WHEN s.aggregate_revision_id IS NULL THEN NULL ELSE (a.aggregate_revision_id IS NOT NULL) END AS cert_revision_found,
+       CASE WHEN s.aggregate_revision_id IS NULL OR a.aggregate_revision_id IS NULL THEN NULL
+            ELSE (a.open IS NOT DISTINCT FROM s.open AND a.high IS NOT DISTINCT FROM s.high AND a.low IS NOT DISTINCT FROM s.low
+                  AND a.close IS NOT DISTINCT FROM s.close AND a.volume IS NOT DISTINCT FROM s.volume
+                  AND a.aggregate_hash IS NOT DISTINCT FROM s.aggregate_hash) END AS cert_content_ok,
        w.tail_volume AS whole_volume, w.tail_high AS whole_high, w.tail_low AS whole_low, w.minutes,
        w.tail_open AS whole_open, w.tail_close AS whole_close,
        (SELECT max(t.j) FROM tails t
@@ -398,6 +405,7 @@ SELECT s.symbol, (extract(epoch from s.bucket_ts) * 1000)::bigint AS timestamp,
   LEFT JOIN tails w ON w.symbol = s.symbol AND w.bucket_ts = s.bucket_ts AND w.j = w.minutes
   LEFT JOIN xstock_bar_aggregate_revision a
     ON a.aggregate_revision_id = s.aggregate_revision_id AND a.bucket_ts = s.bucket_ts AND a.interval_minutes = 15
+   AND a.bucket_ts >= ${isoLiteral(fromIso)} AND a.bucket_ts < ${isoLiteral(gradeToIso)}
  WHERE s.symbol IN (${plainList(symbols)})
    AND s.bucket_ts >= ${isoLiteral(fromIso)} AND s.bucket_ts < ${isoLiteral(gradeToIso)}
  ORDER BY s.symbol, s.bucket_ts;`);
@@ -425,7 +433,7 @@ export function classifyRecount(r: { minutes: number | null; tailJ: number | nul
 
 export interface RecountRow { symbol: string; timestamp: number; storedVolume: number; storedHigh: number; storedLow: number; certified: boolean; wholeVolume: number | null; wholeHigh: number | null; wholeLow: number | null; minutes: number | null; tailJ: number | null; headJ: number | null;
   storedOpen?: number; storedClose?: number; wholeOpen?: number | null; wholeClose?: number | null; capturedMs?: number | null;
-  sourceBarCount?: number | null; certContentOk?: boolean | null }
+  sourceBarCount?: number | null; certRevisionFound?: boolean | null; certContentOk?: boolean | null }
 /**
  * The control record: counts per class (bars, symbols, certified), a deterministic sample (every k-th in symbol, time order,
  * at most `sampleSize`) of each fault-or-unknown class (cut, head, unexplained) with stored and recounted values, and the
@@ -524,9 +532,11 @@ export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, k
     property_of: 'the serving build (the legacy write-back at the serving sha has no certified-row guard)',
     certifiedBars: certifiedRows.length,
     verdict: certifiedRows.length === 0 ? ('VACUOUS: no certified bar in range' as const) : ('CHECKED' as const),
-    contentMatchesRevision: certifiedRows.filter((r) => r.certContentOk === true).length,
-    contentDiffersFromRevision: certifiedRows.filter((r) => r.certContentOk === false).length,
-    notChecked: certifiedRows.filter((r) => r.certContentOk == null).length,
+    // three states (fold 1): a certified row whose revision row is missing is a dangling link, never an overwrite
+    revisionMissing: certifiedRows.filter((r) => r.certRevisionFound === false).length,
+    contentMatchesRevision: certifiedRows.filter((r) => r.certRevisionFound !== false && r.certContentOk === true).length,
+    contentDiffersFromRevision: certifiedRows.filter((r) => r.certRevisionFound !== false && r.certContentOk === false).length,
+    missing: certifiedRows.filter((r) => r.certRevisionFound === false).slice(0, sampleSize).map((r) => ({ symbol: r.symbol, iso: new Date(r.timestamp).toISOString() })),
     differing: certifiedRows.filter((r) => r.certContentOk === false).slice(0, sampleSize).map((r) => ({ symbol: r.symbol, iso: new Date(r.timestamp).toISOString() })),
   };
   // Prewarm provenance (item 2): source_bar_count > 0 = written by the prewarm and not re-counted since. 15m only.
@@ -536,7 +546,6 @@ export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, k
   const oldest = [...oldestBySymbol.values()];
   const prewarmWritten = {
     interval: '15m (60m not read)', bars: pw.length, symbols: oldestBySymbol.size,
-    readable: rows.some((r) => r.sourceBarCount !== undefined),
     oldestBucketIso: oldest.length ? new Date(Math.min(...oldest)).toISOString() : null,
     newestOfSymbolOldestIso: oldest.length ? new Date(Math.max(...oldest)).toISOString() : null,
     byOutcome: Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, pw.filter((r) => classifyRecount(r) === o).length])),

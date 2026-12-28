@@ -78,15 +78,16 @@ export const SYMBOLS_HEADER = ['symbol'] as const;
 export const STORED_HEADER = ['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume', 'captured_ms', 'aggregate_revision_id'] as const;
 export const WHOLE_HEADER = ['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume', 'minutes'] as const;
 export const MINUTES_HEADER = ['symbol', 'id', 'ib_ms', 'captured_ms', 'visible_ms', 'open', 'high', 'low', 'close', 'volume'] as const;
-export const RECOUNT_HEADER = ['symbol', 'timestamp', 'stored_volume', 'stored_high', 'stored_low', 'certified', 'stored_open', 'stored_close', 'captured_ms', 'source_bar_count', 'cert_content_ok', 'whole_volume', 'whole_high', 'whole_low', 'minutes', 'whole_open', 'whole_close', 'tail_j', 'head_j'] as const;
+export const RECOUNT_HEADER = ['symbol', 'timestamp', 'stored_volume', 'stored_high', 'stored_low', 'certified', 'stored_open', 'stored_close', 'captured_ms', 'source_bar_count', 'cert_revision_found', 'cert_content_ok', 'whole_volume', 'whole_high', 'whole_low', 'minutes', 'whole_open', 'whole_close', 'tail_j', 'head_j'] as const;
 /** Parses recount.csv rows into the engine's shape; an empty cell is null, never zero. */
 export function toRecountRows(rows: Array<Record<string, string>>): RecountRow[] {
   const n = (v: string) => (v === '' ? null : Number(v));
+  const tri = (v: string) => (v === 't' || v === 'true' ? true : v === 'f' || v === 'false' ? false : null);
   return rows.map((r) => ({
     symbol: r.symbol, timestamp: Number(r.timestamp), storedVolume: Number(r.stored_volume), storedHigh: Number(r.stored_high), storedLow: Number(r.stored_low),
     certified: r.certified === 't' || r.certified === 'true', wholeVolume: n(r.whole_volume), wholeHigh: n(r.whole_high), wholeLow: n(r.whole_low), minutes: n(r.minutes), tailJ: n(r.tail_j), headJ: n(r.head_j),
     storedOpen: Number(r.stored_open), storedClose: Number(r.stored_close), capturedMs: n(r.captured_ms), wholeOpen: n(r.whole_open), wholeClose: n(r.whole_close),
-    sourceBarCount: n(r.source_bar_count), certContentOk: r.cert_content_ok === 't' || r.cert_content_ok === 'true' ? true : r.cert_content_ok === 'f' || r.cert_content_ok === 'false' ? false : null,
+    sourceBarCount: n(r.source_bar_count), certRevisionFound: tri(r.cert_revision_found), certContentOk: tri(r.cert_content_ok),
   }));
 }
 export const PREWARM_HEADER = ['symbol', 'prewarm_oldest_ms', 'prewarm_first_captured_ms', 'prewarm_rows', 'writeback_clusters', 'last_captured_ms'] as const;

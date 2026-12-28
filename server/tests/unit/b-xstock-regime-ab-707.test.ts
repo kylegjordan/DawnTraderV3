@@ -261,7 +261,13 @@ describe("KD-286's recount — match, cut, head, unexplained, no-source (design 
   it('reports the certified count first (vacuous at zero) and checks certified rows against their revision', () => {
     expect(summarizeRecount([row('A', 0, 15, 15)]).certified).toMatchObject({ certifiedBars: 0, verdict: expect.stringMatching(/^VACUOUS/) });
     const c = summarizeRecount([{ ...row('A', 0, 15, 15), certified: true, certContentOk: true }, { ...row('A', 1, 15, 15), certified: true, certContentOk: false }]).certified;
-    expect(c).toMatchObject({ certifiedBars: 2, verdict: 'CHECKED', contentMatchesRevision: 1, contentDiffersFromRevision: 1 });
+    expect(c).toMatchObject({ certifiedBars: 2, verdict: 'CHECKED', contentMatchesRevision: 1, contentDiffersFromRevision: 1, revisionMissing: 0 });
+  });
+  it('reports a certified row with no revision row as missing, never as an overwrite (Langston fold 1)', () => {
+    const c = summarizeRecount([{ ...row('A', 0, 15, 15), certified: true, certRevisionFound: false, certContentOk: null },
+      { ...row('A', 1, 15, 15), certified: true, certRevisionFound: true, certContentOk: false }]).certified;
+    expect(c).toMatchObject({ certifiedBars: 2, revisionMissing: 1, contentDiffersFromRevision: 1, contentMatchesRevision: 0 });
+    expect(c.missing).toEqual([{ symbol: 'A', iso: new Date(T0).toISOString() }]);
   });
   it('reads source_bar_count as provenance only: the prewarm-written bars and each symbol\'s edge bucket', () => {
     const s = summarizeRecount([{ ...row('A', 2, 15, 8), sourceBarCount: 7 }, { ...row('A', 3, 15, 15), sourceBarCount: 15 }, { ...row('A', 4, 15, 15), sourceBarCount: 0 }]);
@@ -315,7 +321,9 @@ describe("KD-286's recount — match, cut, head, unexplained, no-source (design 
     expect(sql).toMatch(/AS head_j/);
     // source_bar_count is read for provenance only (Langston r3 ruling item 2): selected once, never inside a match predicate
     expect(sql.match(/source_bar_count/g)).toHaveLength(1);
-    for (const pred of sql.match(/SELECT max\(t\.h?j\)[\s\S]*?AS (tail|head)_j/g) ?? []) expect(pred).not.toMatch(/source_bar_count|cert_content_ok/);
+    const preds = sql.match(/SELECT max\(t\.h?j\)[\s\S]*?AS (tail|head)_j/g);
+    expect(preds).toHaveLength(2); // both predicates found, so the check below cannot pass vacuously
+    for (const pred of preds as string[]) expect(pred).not.toMatch(/source_bar_count|cert_content_ok|cert_revision_found/);
     expect(sql.match(/SELECT max\(t\.h?j\)/g)).toHaveLength(2);
     expect(sql).toMatch(/abs\(t\.tail_open - s\.open\)/);
     expect(sql).toMatch(/abs\(t\.head_open - s\.open\)/);
@@ -354,7 +362,8 @@ describe('the read driver (offline parts)', async () => {
     const sql = [storedSql(['A'], '2026-12-28T00:00:00Z', '2026-12-28T01:00:00Z'), wholeSql(['A'], '2026-12-28T00:00:00Z', '2026-12-28T01:00:00Z'),
       minutesSql(['A'], '2026-12-28T00:00:00Z', '2026-12-28T01:00:00Z'), recountSql(['A'], '2026-12-28T00:00:00Z', '2026-12-28T01:00:00Z'),
       symbolsSql('2026-12-28T01:00:00Z'), SETTINGS_SNAPSHOT_SQL].join('\n');
-    const read = new Set([...sql.matchAll(/(?<!epoch )\b(?:FROM|JOIN)\s+([a-z0-9_]+)/gi)].map((m) => m[1]).filter((x) => !['deduped', 'tails', 'buckets', 'ranked', 'latest'].includes(x)));
+    // `extract(epoch FROM x)` and `IS NOT DISTINCT FROM x` are operators, not table reads (fold 1 uses the second)
+    const read = new Set([...sql.matchAll(/(?<!epoch |DISTINCT )\b(?:FROM|JOIN)\s+([a-z0-9_]+)/gi)].map((m) => m[1]).filter((x) => !['deduped', 'tails', 'buckets', 'ranked', 'latest'].includes(x)));
     for (const tbl of read) expect(READ_TABLES).toContain(tbl);
     expect(READ_SITE_RX.test('sql:with:xstock_spot_ohlc_1m')).toBe(true);
     expect(READ_SITE_RX.test('sql:with:xstock_spot_ticker_snap')).toBe(false);
