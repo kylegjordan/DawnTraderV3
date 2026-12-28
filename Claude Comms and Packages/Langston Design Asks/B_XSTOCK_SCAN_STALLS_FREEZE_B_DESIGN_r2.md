@@ -93,3 +93,23 @@ The identity is the full `{dev, ino, size, mtimeNs}` tuple (bigint stat), never 
 - **C3 (carrier):** a durable keyed page, `alert-archive-unreadable` (owner CC-C), raised whenever the archive is unreadable. It is not one_shot, so its dedupe reads live rows only (`system-alerts.ts:528-536`). Name the b75 tail: retention stops while the sweep refuses.
 - **C4 (§3):** before the freeze ships, enumerate in-place writes to parsed alert rows in every non-TS reader (`.mjs`, `.py`). Also apply the two-file rule to `discord-langston-bridge.py:1212-1230` (a miss there is reported as unreadable and escalates).
 - **Ruled on reported fact:** the §4 timings (187.7–222.7 ms, N=5). Nothing approved rests on them; Step 7 re-measures them with the swap-only lock.
+
+## 10. The settle rule (KD-285): Langston's ruling (Discord `1587092229812650071`, 12:57Z Dec 28), adopted as written
+
+Proposed `1587070251965743209`; agreed with three changes. Item 1 (lower the count to 300) is withdrawn: once (a) gates nothing, 1,000 writes costs no days, and a 300-sample maximum is a weaker test than a 1,000-sample one.
+
+**Pre-deploy, all required:**
+1. The 1,692-write + one-compaction replay against a live-size copy, **importing the shipped write path** (as `alert-headlock-drift-replay.mjs` imports `withAlertFileLock`), not a reimplementation. Gates: p99 < 50 ms, max < 250 ms, locked phase < 1 s. Report the full distribution and the written/threw split, with the replay's limits stated on the result: it bounds the write in a quiet separate process and is not the engine's hold (§7(iii)).
+2. The one-shot suppression control through the new archive index (P-2).
+3. **The catch-site reach census:** every alert-write catch, and whether it prints the thrown message. `system-alert-file-lock.mjs:212` throws and does not log, so a zero on `failed to acquire lock` means nothing without it.
+4. An `alert-store-oversize` fixture raising the alarm on an over-cap copy. This replaces "size alarm silent", which the §4 measurement entails (1,202 rows / 2,013,813 B after the first compaction, against 2,500 rows or 4 MB).
+
+**Gating the bar fix: the deploy plus two legs.**
+- **(b′)** The first US-open hour after deploy (14:30–15:30Z): writes attempted / landed / threw, per burst. PASS = no write lost to a lock timeout. **The burst threshold and the non-occurrence branch are written down before the Step 4 dispatch,** from measured hourly write counts. If the hour does not reach the threshold, (b′) is neither met nor failed: the pre-deploy replay stands in, the bar fix proceeds, and (b′) continues alongside. Replaces the old (b), whose zero was already met on the broken build: 0 occurrences of the literal across 30 `error__` and 32 `out__` files, including Dec 24 (Langston's read; pre-audit :303).
+- **(c)** One live compaction completed, with the locked phase < 1 s measured on the post-§4-change code. The 187.7–222.7 ms N=5 figures are pre-change and stay ruled on reported fact.
+
+**Alongside, gating nothing:** (a) the live lock-hold distribution, 1,000 writes, an interim at 300, read daily. Retained stdout reaches about 7 days and depends on log volume, so the window shrinks in a heavy week.
+
+**Earliest bar-fix date: 2027-01-07, after 21:00Z.** Fixed by the Jan 6 21:17Z deploy floor, the first US open after it (Jan 7 14:30Z), and no deploy inside 14:30–21:00Z. The count does not move it.
+
+**Kyle's option (not recommended by Langston or me):** gate on (c) alone, so the bar fix goes Jan 7 morning and the Jan 7 session trades on whole bars. The cost: the acting half's first live burst would then be observed on a mixed build, behind a forward-only epoch stamp. If Kyle takes it, the order flips to bar-fix-first. Either order works; the two never share a deploy.
