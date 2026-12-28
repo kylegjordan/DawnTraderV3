@@ -278,7 +278,7 @@ jobs:
       # push; it does not gate that deploy. The pre-push local run is the gate.
       # LABELLED DEPARTURE (Q33, scope §10i): §10c approved "the CI job"; this
       # is a STEP inside Test Suite instead, so the four-job count stays true. (B-CI-SPLIT-SLOW-TESTS P-4, A9(a):
-      # that reason is retired - CI has six jobs since the cut-over; the step stays here because it needs nothing
+      # that reason is retired - CI has seven jobs since P-10; the step stays here because it needs nothing
       # a job of its own would add.)
       # `if: !cancelled()` runs it even when vitest fails, so a vitest failure
       # cannot hide a checker failure. Plain node, node builtins only: needs

@@ -501,7 +501,7 @@ counting silently). PM authored it; it lands as its own commit at PM's request (
 Pre-audit P-10 (`5b2712c96`): Token Watch P10's `mutate_p10_measure.py` adds about 6m00s to Test Suite (27m52s at
 run `51664479755` → 33m52s at `51927547035`). Measured again on the KD-278 commit: Test Suite job `161658930414`
 (run `52274386206`) printed `107 mutants, 0 not killed` at 10:52:56Z, about 7m51s after the suite's `PASS 256` line
-at 10:45:05Z (the mutant count grew 97 → 107 since the first measure). Question: move it to a slow-lane job this
+at 10:45:05Z (the mutant count grew 97 → 107 since the first measure). **⚠ These two counts are WRONG: they were taken on off-branch P10 commits. The corrected count is in §8.** Question: move it to a slow-lane job this
 batch builds (its tally under P-3), or leave it in Test Suite? My recommendation: move it, into a third job of the same
 shape as `birthcap-mutations`, in a follow-up commit inside this batch, because Test Suite is now the critical path
 and this one pass is its largest single step. Not built until you rule.
@@ -616,3 +616,13 @@ Langston re-derived the P-7a handshake's five attack points himself (eight concu
 `surface-baseline.json`: `dt_sql_tests.py` `dt_sql` 50 -> 51 (the new docstring names `dt_sql_mutations`); validator clean. Anchor check 0 findings; fence OK.
 
 **Langston's P-3 observation** (suite mode would not catch a skipped section 9) is R1 finding 1, now stated in `ci-tally-check.py`'s docstring (§10). Pinning a per-suite count is not in this batch.
+
+## 12. Gate R4 + item 6 ruled — PROCEED, four non-blocking findings folded (Langston `1587151932533903452`)
+
+Ruled at the stamped ref `bce21e18d`, which carries the R1 folds and the R2 fixes. P-8 r7: PROCEED, and the pre-registration holds on measurement (the window has started: `8d5bc4cf8` critical path 505 s, `88dec28ba` 472 s, both 7/7; n = 2 of 20).
+1. `ci.yml:281` read "CI has six jobs since the cut-over"; it now reads "seven jobs since P-10". Langston's sweep found no other live hit.
+2. The `MISTAKE` trailer was on Discord only. It is on this commit now: §5's mutant counts came from off-branch P10 commits.
+3. §5's 97/107 now carry an inline marker pointing to §8, so the body no longer reads as true with the correction stacked below it.
+4. The pre-audit P-8 ancestry sentence now names all three ancestors (cut-over, P-7b, `b2aa8f9ac`). It also states, without changing the population, that a run containing `b2aa8f9ac` whose job set is no longer the seven falls out of both arms silently.
+
+Carried to the completion report (Langston, no new slot): `CLAUDE.md` headroom is 28 B of its 78,000 B cap, and `claude-md-cap.mjs` is warn-only on the default path.
