@@ -27,7 +27,8 @@ import { _seedModuleCacheForTests, clearModuleConstantsCache } from '../../servi
 import { parseCsv } from './dt-sql-client';
 import { prepareEngine, realReplayDeps, resolveXstockDbsSettings } from './real-deps';
 import { computeAtr } from '../../core/calculations/true-range-atr';
-import { PREDICTION, PREDICTION_SEEN, predictionGradable, armA, armAPrime, armB, atrWindowBounds, confusion, gradePrediction, momentsOf, positiveControl, type Bar, type Row1m } from './regime-ab-707';
+import { PREDICTION, PREDICTION_SEEN, predictionGradable, aggregate, armA, armAPrime, armB, atrWindowBounds, confusion, cutWrittenBack, gradePrediction, minutesAt, momentsOf, positiveControl, type Bar, type Row1m } from './regime-ab-707';
+import { getStrategiesForRegime, isStrategyEnabledForAssetClass } from '../../config/canonical-regime-strategy-map';
 
 const DIR = process.env.REGIME_AB_DIR;
 
@@ -72,6 +73,11 @@ describe.skipIf(!DIR)('#707 regime A/B — the read', () => {
 
   it('runs both arms through the engine for every symbol and moment', async () => {
     const dir = DIR as string;
+    // The read's own verdict travels with the result (Langston 1587100430804984039 item 5): an incomplete read, a read whose
+    // build moved, or a failed serving guard is refused here; an ungraded read is stamped as such in the output.
+    const runRec = JSON.parse(fs.readFileSync(path.join(dir, 'run.json'), 'utf8')) as Record<string, any>;
+    if (runRec.status !== 'COMPLETE') throw new Error(`run.json status is ${runRec.status}: the engine step does not grade this read`);
+    const runStatus = { status: runRec.status, graded: runRec.graded === true, servingGuard: runRec.servingGuard ?? null, span: runRec.span ?? null, phaseMinutes: runRec.moments?.phaseMinutes ?? null };
     w20cSetPhase('regime-ab-prep');
     const bgBefore = w20cBackgroundTouches().length;
     const snap = JSON.parse(fs.readFileSync(path.join(dir, 'snapshot.json'), 'utf8')) as Array<Record<string, any>>;
@@ -103,8 +109,25 @@ describe.skipIf(!DIR)('#707 regime A/B — the read', () => {
       // Regime reads the bars, not this; the same definition is used for both arms.
       const volume24h = bars.filter((b) => b.timestamp > dayAgo).reduce((s, b) => s + b.volume, 0);
       const ctx = deps.computeContext(symbol, bars as any, last.close, volume24h, dbs);
+      // Every enabled detector the regime maps, as eval-cycle runs them (`eval-cycle.ts:555-628`), one call per strategy
+      // (lanes are not modelled: detect does not read the lane). A fired signal keeps its native stop, which is what the
+      // archive records as resolved_stop_price (`eval-cycle.ts:719`, `signal-eval-archiver.ts:625`).
+      const ind = deps.detectIndicators(ctx.indicators, dbs);
+      const fired: Record<string, { entry: number; stop: number; target: number }> = {};
+      const evaluated: string[] = [];
+      const detectErrors: Record<string, string> = {};
+      for (const def of getStrategiesForRegime('xstock_spot', ctx.regime as any)) {
+        if (!isStrategyEnabledForAssetClass(def.strategyKey, 'xstock_spot')) continue;
+        evaluated.push(def.strategyKey);
+        const pi = deps.patternInput(bars as any, symbol, def.patternType ?? null);
+        deps.resetReason();
+        try {
+          const sig = deps.detect(def.strategyKey, ind, bars as any, pi, symbol) as { entryPrice: number; stopPrice: number; targetPrice: number } | null;
+          if (sig) fired[def.strategyKey] = { entry: sig.entryPrice, stop: sig.stopPrice, target: sig.targetPrice };
+        } catch (e) { detectErrors[def.strategyKey] = e instanceof Error ? e.message : String(e); }
+      }
       return {
-        ok: true as const, regime: ctx.regime, dbs: dbs.score, dbsSlope: dbs.slope,
+        ok: true as const, regime: ctx.regime, dbs: dbs.score, dbsSlope: dbs.slope, evaluated, fired, detectErrors,
         atr14: computeAtr(bars, 14), atrDbs: computeAtr(bars, dbsSettings.atrPeriod), atr14Window: atrWindowBounds(bars, 14), n: bars.length,
       };
     };
@@ -126,7 +149,9 @@ describe.skipIf(!DIR)('#707 regime A/B — the read', () => {
           if (!ra.ok) refused.push({ symbol, t: iso, arm: 'A', reason: ra.reason });
           if (!rb.ok) refused.push({ symbol, t: iso, arm: 'B', reason: rb.reason });
           if (!rap.ok) refused.push({ symbol, t: iso, arm: "A'", reason: rap.reason });
-          rows.push({ symbol, t: iso, A: ra, Aprime: rap, B: rb, countsA: a.counts, countsAprime: ap.counts, countsB: b.counts, aprimeBoundary: new Date(ap.boundaryMs).toISOString() });
+          const wb = cutWrittenBack(t, stored.get(symbol) ?? [], minutes.get(symbol) ?? []);
+          rows.push({ symbol, t: iso, A: ra, Aprime: rap, B: rb, countsA: a.counts, countsAprime: ap.counts, countsB: b.counts, aprimeBoundary: new Date(ap.boundaryMs).toISOString(),
+            cutBucket: wb.cutBucketMs === null ? null : new Date(wb.cutBucketMs).toISOString(), newerNonEmpty: wb.newerNonEmpty, cutWrittenBack: wb.writtenBack });
         });
         if (w20cRowTouchCount(id) > 0) touched++;
       }
@@ -152,6 +177,32 @@ describe.skipIf(!DIR)('#707 regime A/B — the read', () => {
     const control = !spec.controlVoid && spec.controlFromIso && spec.controlToIso
       ? positiveControl(stored, whole, Date.parse(spec.controlFromIso), Date.parse(spec.controlToIso))
       : null;
+    // The second recount (Langston 1587100430804984039 item 4): every arm's recent buckets come from the TypeScript path
+    // (`minutesAt` + `aggregate`), not from the SQL recount, so it is checked against the SQL recount on the same window.
+    // Every visible version is admitted (no time cut), so the two must agree bucket for bucket.
+    let tsControl: ReturnType<typeof positiveControl> | null = null;
+    if (spec.controlFromIso && spec.controlToIso) {
+      const cf = Date.parse(spec.controlFromIso);
+      const ct = Date.parse(spec.controlToIso);
+      const ts = new Map<string, Bar[]>();
+      for (const [symbol, list] of minutes) ts.set(symbol, aggregate(minutesAt(list, Number.MAX_SAFE_INTEGER, (ib) => ib >= cf && ib < ct, { nullVisible: 0, lateOrRevised: 0 })));
+      tsControl = positiveControl(ts, whole, cf, ct);
+    }
+    // Detector decisions per pair of arms (ANALYST amendment 3, 9e3f139e4): a decision is (symbol, moment, strategy) fired.
+    // `both` is the graded set; cut-only and whole-only are population change, reported, never graded.
+    const decisions = (x: string, y: string) => {
+      const per: Record<string, { both: number; cutOnly: number; wholeOnly: number }> = {};
+      for (const r of rows) {
+        const fx = (r as any)[x].ok ? (r as any)[x].fired : null;
+        const fy = (r as any)[y].ok ? (r as any)[y].fired : null;
+        if (!fx || !fy) continue;
+        for (const s of new Set([...Object.keys(fx), ...Object.keys(fy)])) {
+          const c = per[s] ?? (per[s] = { both: 0, cutOnly: 0, wholeOnly: 0 });
+          if (s in fx && s in fy) c.both++; else if (s in fx) c.cutOnly++; else c.wholeOnly++;
+        }
+      }
+      return per;
+    };
     const out = {
       population: { symbols: symbols.length, moments: moments.length, pairs: rows.length, bothArms: both.length, refused: refused.length, rowsTouchingTheDatabase: touched },
       positiveControl: spec.controlVoid
@@ -161,13 +212,27 @@ describe.skipIf(!DIR)('#707 regime A/B — the read', () => {
         : { window: [spec.controlFromIso, spec.controlToIso], ...control,
             short: control.short.map((d) => ({ ...d, timestamp: new Date(d.timestamp).toISOString() })),
             missingWhole: control.missingWhole.map((d) => ({ ...d, timestamp: new Date(d.timestamp).toISOString() })) },
-      resultStanding: control?.verdict === 'PASS' ? 'instrument passed its control' : 'NOT about the cut until a control PASSES: the instrument is unproven',
+      tsRecountControl: tsControl === null ? { verdict: 'NOT RUN', why: 'moments.json names no control window' }
+        : { ...tsControl, short: tsControl.short.map((d) => ({ ...d, timestamp: new Date(d.timestamp).toISOString() })),
+            missingWhole: tsControl.missingWhole.map((d) => ({ ...d, timestamp: new Date(d.timestamp).toISOString() })) },
+      runStatus,
+      resultStanding: `${runStatus.graded ? '' : 'UNGRADED READ (no serving guard): '}${control?.verdict === 'PASS' && tsControl?.verdict === 'PASS' ? 'instrument passed both controls' : 'NOT about the cut until both controls PASS: the instrument is unproven'}`,
       prediction: {
         rule: PREDICTION,
         excludedSeen: PREDICTION_SEEN,
-        headline_AprimeByB: { of: gApB.length, ...gradePrediction(confusion(gApB)) },
-        AByB: { of: gAB.length, ...gradePrediction(confusion(gAB)) },
+        headline_AByB: { of: gAB.length, ...gradePrediction(confusion(gAB)) },
+        AprimeByB: { of: gApB.length, ...gradePrediction(confusion(gApB)) },
       },
+      // Per symbol (Langston 1587104424470962197 item 3): at how many moments the cut bar was the 24th present element
+      // (written back, so the store keeps the cut) or the 25th (dropped from the write-back; the store keeps its prior value).
+      cutWrittenBack: {
+        moments: rows.length, withCut: rows.filter((r) => r.cutBucket !== null).length, writtenBack: rows.filter((r) => r.cutWrittenBack === true).length,
+        bySymbol: Object.fromEntries([...new Set(rows.map((r) => r.symbol))].sort().map((s) => {
+          const rs = rows.filter((r) => r.symbol === s && r.cutBucket !== null);
+          return [s, { withCut: rs.length, as24thWrittenBack: rs.filter((r) => r.cutWrittenBack).length, as25thNotWritten: rs.filter((r) => !r.cutWrittenBack).length }];
+        })),
+      },
+      detectorDecisions: { AvsB: decisions('A', 'B'), AprimeVsB: decisions('Aprime', 'B') },
       matrices: { AprimeByB: confusion(pApB), AByB: confusion(pAB), AByAprime: confusion(pAAp) },
       agreement: { agree, of: both.length, share: both.length ? agree / both.length : null },
       transitions: Object.fromEntries([...transitions.entries()].sort((x, y) => y[1] - x[1])),
@@ -176,6 +241,17 @@ describe.skipIf(!DIR)('#707 regime A/B — the read', () => {
       rows,
     };
     fs.writeFileSync(path.join(dir, 'regime-ab.json'), JSON.stringify(out, null, 1));
+    // resolved_stop_price per arm per decision (ANALYST amendment 3): one line per (symbol, moment, strategy) fired in any arm.
+    const stopLines = ['symbol,t,strategy,A_entry,A_stop,A_target,Aprime_entry,Aprime_stop,Aprime_target,B_entry,B_stop,B_target'];
+    for (const r of rows) {
+      const f = (arm: string) => ((r as any)[arm].ok ? (r as any)[arm].fired : {}) as Record<string, { entry: number; stop: number; target: number }>;
+      const fa = f('A'); const fp = f('Aprime'); const fb = f('B');
+      for (const s of [...new Set([...Object.keys(fa), ...Object.keys(fp), ...Object.keys(fb)])].sort()) {
+        const cell = (d: { entry: number; stop: number; target: number } | undefined) => (d ? [d.entry, d.stop, d.target] : ['', '', '']);
+        stopLines.push([r.symbol, r.t, s, ...cell(fa[s]), ...cell(fp[s]), ...cell(fb[s])].join(','));
+      }
+    }
+    fs.writeFileSync(path.join(dir, 'stops.csv'), stopLines.join('\n') + '\n');
 
     // The ATR export (ANALYST 84f100bee; Langston 1587064131356196885 ask 2): per symbol, at the window ending atrEndIso, ATR-14
     // on today's stored bars and on the whole recount, k = whole / stored, the window's first and last bar, and the gap

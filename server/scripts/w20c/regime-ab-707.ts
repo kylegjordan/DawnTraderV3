@@ -10,12 +10,17 @@
  *     cut) and visible by `t`. Live wins on a shared bucket, as `mergeBars` does.
  *   ARM B — whole bars: buckets before `floor(t - 6 h)` from the whole 1m recount, buckets from there on rebuilt from 1m
  *     rows visible by `t`, with no cut.
- *   ARM A' — what the engine actually read (Langston 1587072025560748063): the newest RECENT_RECOUNT_BUCKETS (24) bucket
- *     starts ending at bucketOf(t), the forming bucket included, rebuilt from 1m rows visible by `t` with no cut, and every
- *     older bucket as stored. A bucket is served whole while it sits inside the live overlay (`xstock-ohlc-cache.ts`
- *     NARROW_OVERLAY_HOURS_15M = 6, WRITE_BACK_RECENT_BUCKETS_15M = 24) and keeps its last write once it leaves it, so
- *     arm A applies the stored value to buckets the engine read whole. A' vs B answers whether the live classifier was
- *     misled; A vs B sizes the fix; A vs A' is store error that never reached a decision.
+ *   ARM A' — the fixed live window over today's store: every bucket from floor(t - 6 h) on rebuilt from 1m rows visible by
+ *     `t` with no cut (as the fixed aggregator builds it), every older bucket as stored. That is what the engine reads
+ *     between the fix's deploy and the rebuild that heals the store.
+ * WHICH ARM IS THE ENGINE'S INPUT (Step-9 fold of Langston 1587100430804984039, item 2; read at `4a93a525b`): the 15m path
+ * hands the engine `merged` — the snapshot read merged with the live aggregate, live winning on a shared bucket
+ * (`xstock-ohlc-cache.ts:353-362`, `mergeBars` `:751-761`). That is arm A, the cut bucket included. The write-back
+ * (`:370`, `writeBackSnapshot` `:801`) only decides what the NEXT read finds: it keeps the newest 24 buckets that are
+ * PRESENT in `merged`, so the cut bucket at floor(t - 6 h) is written back only when fewer than 24 non-empty buckets sit
+ * after it (`cutWrittenBack`, reported per moment). So: A x B answers whether the live classifier was misled (the headline)
+ * and sizes the fix; A' x B is the store's own error with the live window whole (what the rebuild removes); A x A' is the
+ * live cut alone.
  * All three arms then run the engine's own DBS and context code (`regime-ab-707.w20c.ts`).
  *
  * POSITIVE CONTROL (`positiveControl`): on a window of buckets that were still inside the overlay when the read ran, the
@@ -23,7 +28,7 @@
  * construction in this harness, so comparing them could not fail; stored against recount can, because the stored rows
  * were written by the real aggregator. A FAIL means the recount (dedupe, bucket alignment, weighting) is wrong, and the
  * regime result is then about the instrument, not the cut.
- * NAMED PREDICTION (`PREDICTION`, written before the run): see its comment. Graded on A' x B (the headline) and on A x B.
+ * NAMED PREDICTION (`PREDICTION`, written before the run): see its comment. Graded on A x B (the headline) and on A' x B.
  *
  * LIMITS, stated with the result:
  *   - a 1m row's captured_at and arrived_at are its LATEST write and arrival, so a minute rewritten after `t` is left out
@@ -38,8 +43,10 @@ import { assertNoBackslash, isoLiteral } from './extract-sql';
 export const BUCKET_MS = 900_000;
 export const LIVE_WINDOW_MS = 6 * 3_600_000;
 export const MAX_BARS = 240;
-/** Arm A': the bucket count the live overlay serves whole (`xstock-ohlc-cache.ts` WRITE_BACK_RECENT_BUCKETS_15M). */
-export const RECENT_RECOUNT_BUCKETS = 24;
+/** The write-back depth: the newest buckets PRESENT in the served series (`xstock-ohlc-cache.ts:132` WRITE_BACK_RECENT_BUCKETS_15M). */
+export const WRITE_BACK_BUCKETS = 24;
+/** The arrival lag allowed before a bucket is graded against its recount (minutes still arriving after a bucket closes). */
+export const ARRIVAL_LAG_MS = 20 * 60_000;
 
 export interface Bar { timestamp: number; open: number; high: number; low: number; close: number; volume: number }
 
@@ -132,15 +139,42 @@ export function armB(t: number, whole: readonly Bar[], rows: readonly Row1m[], m
 }
 
 /**
- * ARM A': the newest `recentBuckets` bucket starts ending at bucketOf(t) (the forming bucket included) rebuilt from 1m rows
- * visible by `t`, whole; every older bucket as stored.
+ * ARM A': the fixed live window over today's store — every bucket from floor(t - 6 h) on rebuilt from 1m rows visible by
+ * `t`, whole; every older bucket as stored. Same recent part as arm B; only the older part differs (stored, not recounted).
  */
-export function armAPrime(t: number, stored: readonly Bar[], rows: readonly Row1m[], recentBuckets = RECENT_RECOUNT_BUCKETS, maxBars = MAX_BARS): { bars: Bar[]; counts: MinuteCounts; boundaryMs: number } {
-  if (!Number.isInteger(recentBuckets) || recentBuckets < 1) throw new Error('armAPrime: recentBuckets must be a positive whole number');
-  const boundaryMs = bucketOf(t) - (recentBuckets - 1) * BUCKET_MS;
+export function armAPrime(t: number, stored: readonly Bar[], rows: readonly Row1m[], maxBars = MAX_BARS): { bars: Bar[]; counts: MinuteCounts; boundaryMs: number } {
+  const boundaryMs = bucketOf(t - LIVE_WINDOW_MS);
   const counts: MinuteCounts = { nullVisible: 0, lateOrRevised: 0 };
   const recent = aggregate(minutesAt(rows, t, (ib) => ib >= boundaryMs, counts));
   return { bars: mergeNewestWins(stored.filter((b) => b.timestamp < boundaryMs), recent, maxBars), counts, boundaryMs };
+}
+
+/**
+ * Whether the pre-fix write-back at `t` persisted the cut bucket (Langston 1587100430804984039, item 2). The cut bucket is the
+ * live bucket starting before t - 6 h; the write-back keeps the newest WRITE_BACK_BUCKETS buckets present in the served
+ * series, so it is written back exactly when fewer than that many non-empty buckets sit after it — any empty bucket in the
+ * window, a forming bucket with no visible minute included, is enough. `cutBucketMs` is null when t - 6 h sits on a
+ * boundary (no cut) or the cut bucket has no live minute.
+ */
+export function cutWrittenBack(t: number, stored: readonly Bar[], rows: readonly Row1m[]): { cutBucketMs: number | null; newerNonEmpty: number; writtenBack: boolean } {
+  const cutoff = t - LIVE_WINDOW_MS;
+  const a = armA(t, stored, rows, Number.MAX_SAFE_INTEGER).bars;
+  const cutTs = bucketOf(cutoff);
+  const live = aggregate(minutesAt(rows, t, (ib) => ib > cutoff, { nullVisible: 0, lateOrRevised: 0 }));
+  const hasCut = cutoff % BUCKET_MS !== 0 && live.some((b) => b.timestamp === cutTs);
+  const newerNonEmpty = a.filter((b) => b.timestamp > cutTs).length;
+  return { cutBucketMs: hasCut ? cutTs : null, newerNonEmpty, writtenBack: hasCut && newerNonEmpty < WRITE_BACK_BUCKETS };
+}
+
+/**
+ * The control window's validity at time `nowMs` (Langston 1587100430804984039, item 3): it must start where the store still
+ * holds buckets whole (`controlStillWhole`) and end where every minute has had the arrival lag to land. Returns null when
+ * valid, else the reason.
+ */
+export function controlWindowProblem(controlFromMs: number, controlToMs: number, nowMs: number): string | null {
+  if (!controlStillWhole(controlFromMs, nowMs)) return `starts before ${new Date(bucketOf(nowMs) - 22 * BUCKET_MS).toISOString()}: the store no longer holds it whole`;
+  if (controlToMs > bucketOf(nowMs - ARRIVAL_LAG_MS)) return `ends after ${new Date(bucketOf(nowMs - ARRIVAL_LAG_MS)).toISOString()}: its newest minutes may still be arriving`;
+  return null;
 }
 
 /** The bars an ATR of `period` reads (`computeAtr`: the last period + 1), as first and last bucket start. */
@@ -213,7 +247,10 @@ export function confusion(pairs: ReadonlyArray<{ x: string; y: string }>): Recor
  * HIGH_VOLATILITY_UNSTABLE while CUT = TREND_FRIENDLY_STABLE (P), with the reverse cells (WHOLE = TREND_FRIENDLY_STABLE
  * while CUT = one of those two, R) near-empty. Grading, fixed now: P + R < 10 is UNDERPOWERED; R * 4 <= P is CONFIRMED;
  * R * 2 >= P is REFUTED (symmetric or reversed: the starvation hypothesis is wrong); anything between is UNDECIDED.
- * The headline is A' (cut side) against B (whole side); A against B is reported beside it.
+ * The headline is A (cut side, the engine's input) against B (whole side); A' against B is reported beside it.
+ * PREVIOUSLY the headline was A' x B; NOW A x B; REASON: Langston 1587100430804984039 item 2 — A is what the engine was
+ * served (`xstock-ohlc-cache.ts:353-362`), and A' under its old 24-clock-bucket boundary held no cut at all. Changed
+ * before any graded data (the only moments seen are PREDICTION_SEEN, never graded).
  */
 export const PREDICTION = {
   calm: 'TREND_FRIENDLY_STABLE',
@@ -313,7 +350,7 @@ SELECT symbol, (floor(extract(epoch from interval_begin) / 900) * 900 * 1000)::b
 export function recountSql(symbols: readonly string[], fromIso: string, gradeToIso: string): string {
   for (const iso of [fromIso, gradeToIso]) if (Date.parse(iso) % BUCKET_MS !== 0) throw new Error(`recountSql: ${iso} is not on a 15m boundary`);
   return assertNoBackslash(`WITH deduped AS (
-  SELECT DISTINCT ON (symbol, interval_begin) symbol, interval_begin, high, low, volume
+  SELECT DISTINCT ON (symbol, interval_begin) symbol, interval_begin, open, high, low, close, volume
     FROM xstock_spot_ohlc_1m
    WHERE symbol IN (${plainList(symbols)})
      AND interval_begin >= ${isoLiteral(fromIso)} AND interval_begin < ${isoLiteral(gradeToIso)}
@@ -321,7 +358,9 @@ export function recountSql(symbols: readonly string[], fromIso: string, gradeToI
 ), tails AS (
   SELECT symbol, to_timestamp(floor(extract(epoch from interval_begin) / 900) * 900) AS bucket_ts,
          row_number() OVER w AS j, sum(volume) OVER w AS tail_volume, max(high) OVER w AS tail_high, min(low) OVER w AS tail_low,
+         open AS tail_open, first_value(close) OVER w AS tail_close,
          row_number() OVER h AS hj, sum(volume) OVER h AS head_volume, max(high) OVER h AS head_high, min(low) OVER h AS head_low,
+         first_value(open) OVER h AS head_open,
          count(*) OVER (PARTITION BY symbol, floor(extract(epoch from interval_begin) / 900)) AS minutes
     FROM deduped
   WINDOW w AS (PARTITION BY symbol, floor(extract(epoch from interval_begin) / 900) ORDER BY interval_begin DESC
@@ -331,17 +370,21 @@ export function recountSql(symbols: readonly string[], fromIso: string, gradeToI
 )
 SELECT s.symbol, (extract(epoch from s.bucket_ts) * 1000)::bigint AS timestamp,
        s.volume AS stored_volume, s.high AS stored_high, s.low AS stored_low, (s.aggregate_revision_id IS NOT NULL) AS certified,
+       s.open AS stored_open, s.close AS stored_close, (extract(epoch from s.captured_at) * 1000)::bigint AS captured_ms,
        w.tail_volume AS whole_volume, w.tail_high AS whole_high, w.tail_low AS whole_low, w.minutes,
+       w.tail_open AS whole_open, w.tail_close AS whole_close,
        (SELECT max(t.j) FROM tails t
          WHERE t.symbol = s.symbol AND t.bucket_ts = s.bucket_ts
            AND abs(t.tail_volume - s.volume) <= 1e-9 * greatest(1, abs(t.tail_volume), abs(s.volume))
            AND abs(t.tail_high - s.high) <= 1e-9 * greatest(1, abs(t.tail_high), abs(s.high))
-           AND abs(t.tail_low - s.low) <= 1e-9 * greatest(1, abs(t.tail_low), abs(s.low))) AS tail_j,
+           AND abs(t.tail_low - s.low) <= 1e-9 * greatest(1, abs(t.tail_low), abs(s.low))
+           AND abs(t.tail_open - s.open) <= 1e-9 * greatest(1, abs(t.tail_open), abs(s.open))) AS tail_j,
        (SELECT max(t.hj) FROM tails t
          WHERE t.symbol = s.symbol AND t.bucket_ts = s.bucket_ts
            AND abs(t.head_volume - s.volume) <= 1e-9 * greatest(1, abs(t.head_volume), abs(s.volume))
            AND abs(t.head_high - s.high) <= 1e-9 * greatest(1, abs(t.head_high), abs(s.high))
-           AND abs(t.head_low - s.low) <= 1e-9 * greatest(1, abs(t.head_low), abs(s.low))) AS head_j
+           AND abs(t.head_low - s.low) <= 1e-9 * greatest(1, abs(t.head_low), abs(s.low))
+           AND abs(t.head_open - s.open) <= 1e-9 * greatest(1, abs(t.head_open), abs(s.open))) AS head_j
   FROM xstock_spot_ohlc_15m_snapshot s
   LEFT JOIN tails w ON w.symbol = s.symbol AND w.bucket_ts = s.bucket_ts AND w.j = w.minutes
  WHERE s.symbol IN (${plainList(symbols)})
@@ -355,9 +398,11 @@ export const RECOUNT_OUTCOMES: readonly RecountOutcome[] = ['match', 'cut', 'hea
  * KD-286's classes (design r2, ANALYST review): match: the whole bucket reproduces the stored bar. cut: only the bucket's LAST
  * j < minutes minutes do (the #707 thinning signature). head: only its FIRST j < minutes do (written mid-bucket, never
  * rewritten; also a fault). unexplained: nothing reproduces it (late minutes, vendor revision, anything else; NOT presumed
- * innocent, sampled like cut). no-source: the 1m record holds no minute for the bucket. LIMIT: a cut or head whose lost
- * minutes had zero volume and stayed inside the kept range reproduces the stored bar exactly and classes as match; it
- * changed nothing the engine reads, so it is harmless, but it is not counted.
+ * innocent, sampled like cut). no-source: the 1m record holds no minute for the bucket. OPEN IS COMPARED (Langston
+ * 1587103154460430581 item 2): a tail cut always moves the open to a later minute's, so a cut whose lost minutes had zero
+ * volume and stayed inside the kept range still classes cut unless the price did not move. LIMIT: a cut that loses only
+ * flat, zero-volume minutes reproduces every field and classes match. CLOSE IS NOT COMPARED; it is the control: a tail cut
+ * keeps the last minute, so a bar classed cut whose close differs from the whole close was misclassified (`closeMismatch`).
  */
 export function classifyRecount(r: { minutes: number | null; tailJ: number | null; headJ?: number | null }): RecountOutcome {
   if (r.minutes === null || r.minutes === 0) return 'no-source';
@@ -367,26 +412,33 @@ export function classifyRecount(r: { minutes: number | null; tailJ: number | nul
   return 'unexplained';
 }
 
-export interface RecountRow { symbol: string; timestamp: number; storedVolume: number; storedHigh: number; storedLow: number; certified: boolean; wholeVolume: number | null; wholeHigh: number | null; wholeLow: number | null; minutes: number | null; tailJ: number | null; headJ: number | null }
+export interface RecountRow { symbol: string; timestamp: number; storedVolume: number; storedHigh: number; storedLow: number; certified: boolean; wholeVolume: number | null; wholeHigh: number | null; wholeLow: number | null; minutes: number | null; tailJ: number | null; headJ: number | null;
+  storedOpen?: number; storedClose?: number; wholeOpen?: number | null; wholeClose?: number | null; capturedMs?: number | null }
 /**
  * The control record: counts per class (bars, symbols, certified), a deterministic sample (every k-th in symbol, time order,
  * at most `sampleSize`) of each fault-or-unknown class (cut, head, unexplained) with stored and recounted values, and the
  * KNOWN-GOOD ARM (ANALYST design review point 3): bars starting at or after `knownGoodFromMs` were still inside the overlay
  * when the stored bars were read, so the store holds them whole; they must class match (no cut, no head, match share at
  * least 0.95) or the run reports the CHECK as broken, not the store. Known-good bars are summarised apart, never pooled.
- * EXPOSURE SINCE THE LAST PREWARM (ANALYST 3(c) read, ABT, 12:40Z): the SHUTDOWN/RESTART prewarm rebuilds 14 days whole
- * (`session-lifecycle-controller.ts` RESTART, lookbackDays 14), so the cut re-accumulates only through the session after it.
- * The first write-back after a prewarm at P rewrites from bucketOf(P) - 23 buckets, so buckets at or after that boundary are
- * EXPOSED; older graded buckets were last written whole by the prewarm. The graded set is also split there, so the clean
- * pre-prewarm history never dilutes the cut rate.
+ * EXPOSURE SINCE THE LAST PREWARM: the SHUTDOWN/RESTART prewarm writes the newest 240 15m buckets (60 at 60m) found in a
+ * 14-day scan (`b-new-34b-prewarm-snapshot.ts:11-12`, `:99`, `:140-141`, `:168`); 14 days is the scan, not the rebuilt span,
+ * so the rebuilt boundary is a bucket COUNT. Its scan edge is the same unfloored arithmetic as #707, so the prewarm's own
+ * oldest bucket can be a tail cut (Langston 1587103154460430581 item 1): a beforePrewarm cut at a symbol's oldest prewarm
+ * bucket is the prewarm's, not the write-back's. The first write-back after a prewarm at P rewrites from bucketOf(P) - 23
+ * buckets, so buckets at or after that boundary are EXPOSED. `hoursSincePrewarm` is recorded; write-back PASSES since the
+ * prewarm are not visible to a database read and are not counted.
+ * KNOWN-GOOD LIVENESS (Langston, non-blocking): the arm counts only if a write-back pass wrote inside it — at least one
+ * known-good bar captured at or after its start — else NOT LIVE (a quiet store reads match without testing anything).
  */
-export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, knownGoodFromMs: number | null = null, lastPrewarmMs: number | null = null) {
+export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, knownGoodFromMs: number | null = null, lastPrewarmMs: number | null = null, readMs: number | null = null) {
   const tally = (rs: readonly RecountRow[]) => {
     const byOutcome = Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, { bars: 0, symbols: 0, certified: 0 }])) as Record<RecountOutcome, { bars: number; symbols: number; certified: number }>;
     const syms = Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, new Set<string>()])) as Record<RecountOutcome, Set<string>>;
     const of: Record<string, RecountRow[]> = { cut: [], head: [], unexplained: [] };
+    const closeMismatch = Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, 0])) as Record<RecountOutcome, number>;
     for (const r of rs) {
       const o = classifyRecount(r);
+      if (r.storedClose != null && r.wholeClose != null && Math.abs(r.storedClose - r.wholeClose) > 1e-9 * Math.max(1, Math.abs(r.storedClose), Math.abs(r.wholeClose))) closeMismatch[o]++;
       byOutcome[o].bars++;
       if (r.certified) byOutcome[o].certified++;
       syms[o].add(r.symbol);
@@ -400,7 +452,7 @@ export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, k
         .map((r) => ({ ...r, iso: new Date(r.timestamp).toISOString(), lostMinutes: kept(r) === null ? null : (r.minutes ?? 0) - (kept(r) as number) }));
     };
     return {
-      bars: rs.length, symbols: new Set(rs.map((r) => r.symbol)).size, byOutcome,
+      bars: rs.length, symbols: new Set(rs.map((r) => r.symbol)).size, byOutcome, closeMismatch,
       samples: { cut: sample(of.cut, (r) => r.tailJ), head: sample(of.head, (r) => r.headJ), unexplained: sample(of.unexplained, () => null) },
     };
   };
@@ -408,17 +460,32 @@ export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, k
   const good = knownGoodFromMs === null ? [] : rows.filter((r) => r.timestamp >= knownGoodFromMs);
   const g = tally(good);
   const share = g.bars === 0 ? null : g.byOutcome.match.bars / g.bars;
+  const writtenInside = knownGoodFromMs === null ? 0 : good.filter((r) => r.capturedMs != null && r.capturedMs >= knownGoodFromMs).length;
   const knownGood = knownGoodFromMs === null
     ? { verdict: 'NOT RUN' as const }
-    : { fromIso: new Date(knownGoodFromMs).toISOString(), ...g, matchShare: share,
-        verdict: g.bars === 0 ? ('EMPTY' as const) : g.byOutcome.cut.bars === 0 && g.byOutcome.head.bars === 0 && (share as number) >= 0.95 ? ('PASS' as const) : ('CHECK BROKEN' as const) };
-  const boundary = lastPrewarmMs === null ? null : bucketOf(lastPrewarmMs) - (RECENT_RECOUNT_BUCKETS - 1) * BUCKET_MS;
+    : { fromIso: new Date(knownGoodFromMs).toISOString(), ...g, matchShare: share, writtenInside,
+        verdict: g.bars === 0 ? ('EMPTY' as const) : writtenInside === 0 ? ('NOT LIVE' as const)
+          : g.byOutcome.cut.bars === 0 && g.byOutcome.head.bars === 0 && (share as number) >= 0.95 ? ('PASS' as const) : ('CHECK BROKEN' as const) };
+  const boundary = lastPrewarmMs === null ? null : bucketOf(lastPrewarmMs) - (WRITE_BACK_BUCKETS - 1) * BUCKET_MS;
   const byExposure = boundary === null
     ? { verdict: 'NOT SPLIT: no last-prewarm time given' as const }
     : { lastPrewarmIso: new Date(lastPrewarmMs as number).toISOString(), exposedFromIso: new Date(boundary).toISOString(),
+        hoursSincePrewarm: readMs === null ? null : (readMs - (lastPrewarmMs as number)) / 3_600_000,
         sincePrewarm: tally(graded.filter((r) => r.timestamp >= boundary)), beforePrewarm: tally(graded.filter((r) => r.timestamp < boundary)) };
-  return { ...tally(graded), knownGood, byExposure };
+  // Arrival-lag check (Langston 1587100430804984039): each class counted by the bar's age at the read (from the bucket's end).
+  // A rise of head or unexplained concentrated in the youngest band says the 20-minute lag is too short.
+  const byAge = readMs === null
+    ? { verdict: 'NOT RUN: no read time given' as const }
+    : { readIso: new Date(readMs).toISOString(), bands: AGE_BANDS_H.map(([lo, hi]) => {
+        const rs = rows.filter((r) => { const h = (readMs - (r.timestamp + BUCKET_MS)) / 3_600_000; return h >= lo && h < hi; });
+        const counts = Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, 0])) as Record<RecountOutcome, number>;
+        for (const r of rs) counts[classifyRecount(r)]++;
+        return { hours: `${lo}-${hi === Infinity ? 'more' : hi}`, bars: rs.length, ...counts };
+      }) };
+  return { ...tally(graded), knownGood, byExposure, byAge };
 }
+/** Age bands, in hours since the bucket closed, for the recount's arrival-lag check. */
+export const AGE_BANDS_H: ReadonlyArray<readonly [number, number]> = [[0, 1], [1, 2], [2, 6], [6, 24], [24, 72], [72, Infinity]];
 
 /** The stored 15m snapshot bars per symbol in [fromIso, toIso), with the columns that say whether a row is certified. */
 export function storedSql(symbols: readonly string[], fromIso: string, toIso: string): string {

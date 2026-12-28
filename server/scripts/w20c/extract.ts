@@ -1157,7 +1157,7 @@ export const OWN_QUERY_SITE_RX = new RegExp(HORIZON_TABLES.map((t) => {
  * Limit, stated: the extract's reads run as `dt_reader` outside the app pool, so a burst naming "our" query can only be
  * app work on the same tables; the growth rule is the one that sees our load.
  */
-export function judgePool(rows: PoolRow[], sinceMs: number, first: boolean, history: Map<string, number[]>): string | null {
+export function judgePool(rows: PoolRow[], sinceMs: number, first: boolean, history: Map<string, number[]>, ownSite: RegExp = OWN_QUERY_SITE_RX): string | null {
   const at = (t: string | null) => (t === null ? NaN : Date.parse(t));
   if (first) {
     const active = rows.filter((r) => r.state !== 'resolved');
@@ -1174,7 +1174,7 @@ export function judgePool(rows: PoolRow[], sinceMs: number, first: boolean, hist
     if (r.waitsOver5s === null && r.maxWaitMs === null) { hits.push(`${r.key} at ${r.last} carries no readable wait size`); continue; }
     if ((r.waitsOver5s ?? 0) > 0 || (r.maxWaitMs ?? 0) > 5000) { hits.push(`${r.key}: a wait over 5 s (longest ${r.maxWaitMs} ms, ${r.waitsOver5s} over 5 s)`); continue; }
     if (!(at(r.started) >= sinceMs)) continue;
-    if (r.maxWaitSite !== null && OWN_QUERY_SITE_RX.test(r.maxWaitSite)) { hits.push(`${r.key}: a burst begun during the run names ${r.maxWaitSite}`); continue; }
+    if (r.maxWaitSite !== null && ownSite.test(r.maxWaitSite)) { hits.push(`${r.key}: a burst begun during the run names ${r.maxWaitSite}`); continue; }
     const h = history.get(r.id) ?? [];
     if (r.waitsOver1s !== null) h.push(r.waitsOver1s);
     history.set(r.id, h);
@@ -1184,13 +1184,14 @@ export function judgePool(rows: PoolRow[], sinceMs: number, first: boolean, hist
   return hits.length ? hits.join('; ') : null;
 }
 
-export function sshPoolCheck(target = STAGING) {
+/** `ownSite` names the CALLER's tables: a second read harness passes its own (#707 regime A/B reads the 1m table too). */
+export function sshPoolCheck(target = STAGING, ownSite: RegExp = OWN_QUERY_SITE_RX) {
   const history = new Map<string, number[]>();
   return async (sinceMs: number, first: boolean): Promise<string | null> => {
     try {
       const out = execFileSync('ssh', ['-o', 'BatchMode=yes', target, 'python3', '-', new Date(sinceMs).toISOString()], { input: POOL_CHECK_PY, encoding: 'utf8' });
       const read = readPoolRows(out);
-      return typeof read === 'string' ? read : judgePool(read.rows, sinceMs, first, history);
+      return typeof read === 'string' ? read : judgePool(read.rows, sinceMs, first, history, ownSite);
     } catch (e) {
       return `the pool check could not run: ${(e as Error).message.split('\n')[0]}`;
     }

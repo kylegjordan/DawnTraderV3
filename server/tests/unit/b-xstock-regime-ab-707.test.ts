@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   BUCKET_MS, LIVE_WINDOW_MS, aggregate, armA, armAPrime, armB, atrWindowBounds, bucketOf, confusion, gradePrediction, mergeNewestWins, minutesAt,
-  minutesSql, positiveControl, classifyRecount, controlStillWhole, predictionGradable, recountSql, storedSql, summarizeRecount, wholeSql, type Bar, type RecountRow, type Row1m,
+  minutesSql, positiveControl, classifyRecount, controlStillWhole, controlWindowProblem, cutWrittenBack, predictionGradable, recountSql, storedSql, summarizeRecount, wholeSql, type Bar, type RecountRow, type Row1m,
 } from '../../scripts/w20c/regime-ab-707';
 
 const MIN = 60_000;
@@ -119,25 +119,43 @@ describe('helpers', () => {
   });
 });
 
-describe("arm A' — the newest 24 buckets whole, older as stored (Langston 1587072025560748063)", () => {
-  it('reads the recount for the 24 bucket starts ending at bucketOf(t), the stored value before them, and differs from arm A at the cut bucket', () => {
+describe("arm A' — the fixed live window over today's store (Langston 1587100430804984039 item 2)", () => {
+  it('reads every bucket from floor(t - 6 h) on whole from the minutes and older buckets as stored; differs from arm A at the cut bucket only', () => {
     const t = T0 + 7 * MIN;
     const r = rows(T0 - 30 * 3_600_000, t);
     const halved = aggregate(r).map((b) => ({ ...b, volume: b.volume / 2 })); // a marker: every stored bar reads half its volume
     const ap = armAPrime(t, halved, r);
-    expect(ap.boundaryMs).toBe(T0 - 23 * BUCKET_MS);
+    const cut = T0 - 6 * 3_600_000;
+    expect(ap.boundaryMs).toBe(cut);
     for (const b of ap.bars) {
       if (b.timestamp >= ap.boundaryMs) expect(b.volume).toBe(b.timestamp === T0 ? 6 : 15); // forming bucket: minutes 00..05 (minute 06 is visible only at T0 + 8 min)
       else expect(b.volume).toBe(7.5);
     }
-    // Arm A cuts the bucket at bucketOf(t - 6 h) = T0 - 6 h (minutes 08..14 of it are live), where A' reads it as stored.
+    // Arm A (the engine's input) cuts the bucket at floor(t - 6 h) (minutes 08..14 of it are live); A' reads it whole.
     const a = armA(t, halved, r);
-    const cut = T0 - 6 * 3_600_000;
     expect(a.bars.find((b) => b.timestamp === cut)?.volume).toBe(7);
-    expect(ap.bars.find((b) => b.timestamp === cut)?.volume).toBe(7.5);
+    expect(ap.bars.find((b) => b.timestamp === cut)?.volume).toBe(15);
+    // Every other bucket: A and A' read the same (the live part is the same minutes; the older part is the same store).
+    const diff = a.bars.filter((b) => ap.bars.find((x) => x.timestamp === b.timestamp)?.volume !== b.volume).map((b) => b.timestamp);
+    expect(diff).toEqual([cut]);
   });
-  it('refuses a bucket count that is not a positive whole number', () => {
-    expect(() => armAPrime(T0, [], [], 0)).toThrow(/positive whole number/);
+});
+
+describe('the write-back reach — on the bars-present axis, not the clock (Langston 1587100430804984039 item 2)', () => {
+  it('a dense window does not write the cut bucket back; one empty newer bucket makes it the 24th and it is written back', () => {
+    const t = T0 + 7 * MIN;
+    const dense = rows(T0 - 7 * 3_600_000, t);
+    const stored = aggregate(dense);
+    // Dense: 23 whole buckets plus the forming one after the cut bucket — 24 newer, so the cut bucket is the 25th.
+    expect(cutWrittenBack(t, stored, dense)).toEqual({ cutBucketMs: T0 - 6 * 3_600_000, newerNonEmpty: 24, writtenBack: false });
+    // Remove every minute of one bucket inside the window (and its stored bar): 23 newer, so the cut bucket is written back.
+    const hole = T0 - 3 * 3_600_000;
+    const gappy = dense.filter((m) => bucketOf(m.ibMs) !== hole);
+    expect(cutWrittenBack(t, stored.filter((b) => b.timestamp !== hole), gappy)).toMatchObject({ newerNonEmpty: 23, writtenBack: true });
+  });
+  it('a moment on a 15m boundary has no cut bucket', () => {
+    const r = rows(T0 - 7 * 3_600_000, T0);
+    expect(cutWrittenBack(T0, aggregate(r), r)).toMatchObject({ cutBucketMs: null, writtenBack: false });
   });
 });
 
@@ -194,6 +212,7 @@ describe("KD-286's recount — match, cut, head, unexplained, no-source (design 
   });
   const row = (symbol: string, i: number, minutes: number | null, tailJ: number | null, headJ: number | null = null, certified = false): RecountRow => ({
     symbol, timestamp: T0 + i * BUCKET_MS, storedVolume: 7, storedHigh: 1, storedLow: 0, certified, wholeVolume: 15, wholeHigh: 1, wholeLow: 0, minutes, tailJ, headJ,
+    storedClose: 5, wholeClose: 5, capturedMs: T0 + (i + 1) * BUCKET_MS,
   });
   it('summarises counts per outcome with symbols and the certified share, and samples cut, head and unexplained bars', () => {
     const rows = [row('A', 0, 15, 15, 15, true), row('A', 1, 15, 8), row('B', 0, 15, 3), row('B', 1, 15, null), row('C', 0, null, null), row('C', 1, 15, null, 4)];
@@ -218,6 +237,13 @@ describe("KD-286's recount — match, cut, head, unexplained, no-source (design 
     const bad = summarizeRecount([row('A', 5, 15, 15), row('B', 5, 15, 8)], 50, T0 + 5 * BUCKET_MS);
     expect(bad.knownGood).toMatchObject({ verdict: 'CHECK BROKEN' });
     expect(summarizeRecount([row('A', 0, 15, 15)], 50, T0 + 5 * BUCKET_MS).knownGood).toMatchObject({ verdict: 'EMPTY' });
+    // Liveness: a known-good arm nothing wrote inside is NOT LIVE, however cleanly it matches.
+    const stale = summarizeRecount([{ ...row('A', 5, 15, 15), capturedMs: T0 }], 50, T0 + 5 * BUCKET_MS);
+    expect(stale.knownGood).toMatchObject({ verdict: 'NOT LIVE', writtenInside: 0 });
+  });
+  it('carries close as the control: a bar classed cut whose close differs from the whole close is counted', () => {
+    const s = summarizeRecount([row('A', 0, 15, 8), { ...row('A', 1, 15, 8), storedClose: 4 }, { ...row('B', 1, 15, 15), storedClose: 4 }]);
+    expect(s.closeMismatch).toMatchObject({ cut: 1, match: 1 });
   });
   it('splits the graded bars at the first write-back after the last prewarm (bucketOf(P) - 23 buckets)', () => {
     const P = T0 + 30 * BUCKET_MS + 5 * MIN;
@@ -229,6 +255,14 @@ describe("KD-286's recount — match, cut, head, unexplained, no-source (design 
     expect(e.beforePrewarm.byOutcome.cut.bars).toBe(1);
     expect(summarizeRecount([row('A', 0, 15, 15)]).byExposure).toMatchObject({ verdict: expect.stringMatching(/NOT SPLIT/) });
   });
+  it('counts each class by the bar\'s age at the read, so a too-short arrival lag shows in the youngest band', () => {
+    const readMs = T0 + 10 * BUCKET_MS; // bar i closes at T0 + (i + 1) buckets
+    const s = summarizeRecount([row('A', 9, 15, 15), row('A', 8, 15, 8), row('B', 0, 15, 15)], 50, null, null, readMs);
+    const bands = (s.byAge as any).bands as Array<Record<string, any>>;
+    expect(bands[0]).toMatchObject({ hours: '0-1', bars: 2, match: 1, cut: 1 });
+    expect(bands[2]).toMatchObject({ hours: '2-6', bars: 1, match: 1 });
+    expect(summarizeRecount([row('A', 0, 15, 15)]).byAge).toMatchObject({ verdict: expect.stringMatching(/NOT RUN/) });
+  });
   it('reads the 1m record newest-version-first, compares on the tail, never reads source_bar_count, and refuses an off-boundary window', () => {
     const sql = recountSql(['AAPLx/USD'], '2026-12-28T00:00:00Z', '2026-12-28T15:00:00Z');
     expect(sql).toMatch(/captured_at DESC, id DESC/);
@@ -237,6 +271,9 @@ describe("KD-286's recount — match, cut, head, unexplained, no-source (design 
     expect(sql).toMatch(/ORDER BY interval_begin ASC/);
     expect(sql).toMatch(/AS head_j/);
     expect(sql).not.toMatch(/source_bar_count/);
+    expect(sql).toMatch(/abs\(t\.tail_open - s\.open\)/);
+    expect(sql).toMatch(/abs\(t\.head_open - s\.open\)/);
+    expect(sql).not.toMatch(/tail_close - s\.close/); // close is the control, never a match criterion
     expect(() => recountSql(['A'], '2026-12-28T00:01:00Z', '2026-12-28T15:00:00Z')).toThrow(/15m boundary/);
   });
 });
@@ -247,6 +284,12 @@ describe('control timing and the seen moments', () => {
     expect(controlStillWhole(Date.parse('2026-12-29T00:00:00Z'), read)).toBe(true);
     expect(controlStillWhole(Date.parse('2026-12-29T00:00:00Z'), Date.parse('2026-12-29T05:45:00Z'))).toBe(false);
   });
+  it('a control window must start where the store is whole and end after the arrival lag, measured at the read', () => {
+    const now = Date.parse('2026-12-28T15:35:00Z');
+    expect(controlWindowProblem(Date.parse('2026-12-28T11:30:00Z'), Date.parse('2026-12-28T15:00:00Z'), now)).toBeNull();
+    expect(controlWindowProblem(Date.parse('2026-12-28T09:45:00Z'), Date.parse('2026-12-28T15:00:00Z'), now)).toMatch(/no longer holds it whole/);
+    expect(controlWindowProblem(Date.parse('2026-12-28T11:30:00Z'), Date.parse('2026-12-28T15:30:00Z'), now)).toMatch(/may still be arriving/);
+  });
   it('the Dec 22 smoke moments are never graded against the prediction; others are', () => {
     expect(predictionGradable(Date.parse('2026-12-22T22:52:00Z'))).toBe(false);
     expect(predictionGradable(Date.parse('2026-12-22T23:52:00Z'))).toBe(false);
@@ -255,20 +298,54 @@ describe('control timing and the seen moments', () => {
 });
 
 describe('the read driver (offline parts)', async () => {
-  const { oneResult, windows, symbolsSql, parseServing, toRecountRows, latestRecountEnd } = await import('../../scripts/w20c/regime-ab-707-read');
+  const { oneResult, windows, symbolsSql, parseServingRead, servingProblems, spanCheck, SERVING_COMMAND, toRecountRows, latestRecountEnd, READ_TABLES, READ_SITE_RX } = await import('../../scripts/w20c/regime-ab-707-read');
+  const { SETTINGS_SNAPSHOT_SQL } = await import('../../scripts/w20c/extract');
+  it('names every table its SQL reads, so the pool rule sees a burst on this read\'s own tables', () => {
+    const sql = [storedSql(['A'], '2026-12-28T00:00:00Z', '2026-12-28T01:00:00Z'), wholeSql(['A'], '2026-12-28T00:00:00Z', '2026-12-28T01:00:00Z'),
+      minutesSql(['A'], '2026-12-28T00:00:00Z', '2026-12-28T01:00:00Z'), recountSql(['A'], '2026-12-28T00:00:00Z', '2026-12-28T01:00:00Z'),
+      symbolsSql('2026-12-28T01:00:00Z'), SETTINGS_SNAPSHOT_SQL].join('\n');
+    const read = new Set([...sql.matchAll(/(?<!epoch )\b(?:FROM|JOIN)\s+([a-z0-9_]+)/gi)].map((m) => m[1]).filter((x) => !['deduped', 'tails', 'buckets', 'ranked', 'latest'].includes(x)));
+    for (const tbl of read) expect(READ_TABLES).toContain(tbl);
+    expect(READ_SITE_RX.test('sql:with:xstock_spot_ohlc_1m')).toBe(true);
+    expect(READ_SITE_RX.test('sql:with:xstock_spot_ticker_snap')).toBe(false);
+  });
   it('parses recount rows with an empty cell as null, never zero, and leaves 20 minutes of arrival lag', () => {
-    const [r] = toRecountRows([{ symbol: 'A', timestamp: '1', stored_volume: '7', stored_high: '1', stored_low: '0', certified: 'f', whole_volume: '', whole_high: '', whole_low: '', minutes: '', tail_j: '', head_j: '' }]);
-    expect(r).toMatchObject({ certified: false, wholeVolume: null, minutes: null, tailJ: null, headJ: null });
+    const [r] = toRecountRows([{ symbol: 'A', timestamp: '1', stored_volume: '7', stored_high: '1', stored_low: '0', certified: 'f', stored_open: '2', stored_close: '3', captured_ms: '', whole_volume: '', whole_high: '', whole_low: '', minutes: '', whole_open: '', whole_close: '', tail_j: '', head_j: '' }]);
+    expect(r).toMatchObject({ certified: false, wholeVolume: null, minutes: null, tailJ: null, headJ: null, storedOpen: 2, storedClose: 3, wholeOpen: null, capturedMs: null });
     expect(latestRecountEnd(Date.parse('2026-12-28T15:34:00Z'))).toBe(Date.parse('2026-12-28T15:00:00Z'));
     expect(latestRecountEnd(Date.parse('2026-12-28T15:35:00Z'))).toBe(Date.parse('2026-12-28T15:15:00Z'));
   });
-  it('reads the RUNNING build (BUILD_SHA, pm2 pid, its start time) only in the expected shape', () => {
-    const sha = 'cb572666b0000000000000000000000000000000';
-    expect(parseServing(`${sha}\n153873\nSun Dec 27 09:12:30 2026\n`)).toEqual({ sha, pid: '153873', startedAt: new Date(Date.parse('Sun Dec 27 09:12:30 2026')).toISOString() });
-    expect(() => parseServing('cb572666b\n153873\nSun Dec 27 09:12:30 2026\n')).toThrow(/unexpected output/);
-    expect(() => parseServing(`${sha}\n153873\n`)).toThrow(/unexpected output/);
-    expect(() => parseServing(`${sha}\n0\nSun Dec 27 09:12:30 2026\n`)).toThrow(/unexpected output/);
-    expect(() => parseServing(`${sha}\n153873\nnot a time\n`)).toThrow(/unexpected output/);
+  const sha = 'cb572666b0000000000000000000000000000000';
+  const other = 'bf656884c0000000000000000000000000000000';
+  const read = (opts: { boundarySha?: string; upSince?: number; restarts?: number; extraReflog?: string[] } = {}) => [
+    `BUILD_SHA ${sha}`, `HEAD ${sha}`, ...(opts.extraReflog ?? []),
+    `REFLOG ${opts.boundarySha ?? sha} HEAD@{2026-12-27T09:12:14+00:00} reset: moving to ${opts.boundarySha ?? sha}`,
+    `REFLOG ${other} HEAD@{2026-12-07T08:39:17+00:00} reset: moving to ${other}`,
+    `PM2APP 153873 ${opts.restarts ?? 731} ${opts.upSince ?? Date.parse('2026-12-27T10:11:00Z')} online`,
+  ].join('\n');
+  it('pins the running build from the reflog boundary and the pm2 start time, and refuses any other shape', () => {
+    const s = parseServingRead(read());
+    expect(s.boundary).toMatchObject({ sha, atIso: '2026-12-27T09:12:14.000Z' });
+    expect(s.apps).toEqual([{ pid: 153873, restarts: 731, upSinceIso: '2026-12-27T10:11:00.000Z', status: 'online' }]);
+    expect(servingProblems(s, sha)).toEqual([]);
+    // A process that started BEFORE the reset is not pinned to it, even though every stamp names the sha.
+    expect(servingProblems(parseServingRead(read({ upSince: Date.parse('2026-12-27T09:00:00Z') })), sha)).toEqual([expect.stringMatching(/not after the reset/)]);
+    expect(servingProblems(parseServingRead(read({ boundarySha: other })), sha)).toEqual([expect.stringMatching(/reflog boundary is/)]);
+    expect(() => parseServingRead(`BUILD_SHA cb572666b\nHEAD ${sha}\n`)).toThrow(/no BUILD_SHA and HEAD/);
+    expect(() => parseServingRead(`BUILD_SHA ${sha}\nHEAD ${sha}\nREFLOG ${sha} HEAD@{2026-12-27T09:12:14+00:00} x\n`)).toThrow(/no dawntrader process/);
+    expect(() => parseServingRead(`${read()}\nsomething else`)).toThrow(/unexpected line/);
+    // The command reads four pm2 fields on the server; the process environment never leaves it.
+    expect(SERVING_COMMAND).toMatch(/p\.pm2_env\.restart_time,p\.pm2_env\.pm_uptime/);
+    expect(SERVING_COMMAND).not.toMatch(/pm2 (env|show|describe|prettylist)/);
+  });
+  it('fails the span on a reset stamped inside it, and records (never fails) a same-build restart', () => {
+    const start = parseServingRead(read());
+    const startMs = Date.parse('2026-12-28T15:33:00Z');
+    const endMs = Date.parse('2026-12-28T15:50:00Z');
+    expect(spanCheck(start, parseServingRead(read({ restarts: 732, upSince: Date.parse('2026-12-28T15:40:00Z') })), startMs, endMs))
+      .toMatchObject({ verdict: 'PASS', restartsAtStart: [731], restartsAtEnd: [732] });
+    const moved = parseServingRead(read({ extraReflog: [`REFLOG ${other} HEAD@{2026-12-28T15:41:00+00:00} reset: moving to ${other}`] }));
+    expect(spanCheck(start, moved, startMs, endMs)).toMatchObject({ verdict: 'FAIL', resetsInSpan: [expect.stringMatching(/15:41/)] });
   });
   it('takes the result block only after the statement timeout reads back as set', () => {
     const ok = 'statement_timeout\n2min\nsymbol\nAAPLx/USD\n';

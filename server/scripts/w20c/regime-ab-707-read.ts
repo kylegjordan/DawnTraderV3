@@ -41,9 +41,9 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
 import { DtSqlClient, DT_SQL_BUSY_DEFAULTS, csvBlocks, parseCsv } from './dt-sql-client';
-import { SETTINGS_SNAPSHOT_SQL, sshPoolCheck, sshTransport, toSnapshotRows } from './extract';
+import { POOL_CHECK_PY, SETTINGS_SNAPSHOT_SQL, readPoolRows, sshPoolCheck, sshTransport, toSnapshotRows } from './extract';
 import { assertNoBackslash, isoLiteral, pgDurationMs, statementTimeoutSeconds, timeoutStatement } from './extract-sql';
-import { BUCKET_MS, LIVE_WINDOW_MS, bucketOf, controlStillWhole, minutesSql, recountSql, storedSql, summarizeRecount, wholeSql, type RecountRow } from './regime-ab-707';
+import { BUCKET_MS, LIVE_WINDOW_MS, bucketOf, controlWindowProblem, minutesSql, recountSql, storedSql, summarizeRecount, wholeSql, type RecountRow } from './regime-ab-707';
 
 function arg(name: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -72,13 +72,14 @@ export const SYMBOLS_HEADER = ['symbol'] as const;
 export const STORED_HEADER = ['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume', 'captured_ms', 'aggregate_revision_id'] as const;
 export const WHOLE_HEADER = ['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume', 'minutes'] as const;
 export const MINUTES_HEADER = ['symbol', 'id', 'ib_ms', 'captured_ms', 'visible_ms', 'open', 'high', 'low', 'close', 'volume'] as const;
-export const RECOUNT_HEADER = ['symbol', 'timestamp', 'stored_volume', 'stored_high', 'stored_low', 'certified', 'whole_volume', 'whole_high', 'whole_low', 'minutes', 'tail_j', 'head_j'] as const;
+export const RECOUNT_HEADER = ['symbol', 'timestamp', 'stored_volume', 'stored_high', 'stored_low', 'certified', 'stored_open', 'stored_close', 'captured_ms', 'whole_volume', 'whole_high', 'whole_low', 'minutes', 'whole_open', 'whole_close', 'tail_j', 'head_j'] as const;
 /** Parses recount.csv rows into the engine's shape; an empty cell is null, never zero. */
 export function toRecountRows(rows: Array<Record<string, string>>): RecountRow[] {
   const n = (v: string) => (v === '' ? null : Number(v));
   return rows.map((r) => ({
     symbol: r.symbol, timestamp: Number(r.timestamp), storedVolume: Number(r.stored_volume), storedHigh: Number(r.stored_high), storedLow: Number(r.stored_low),
     certified: r.certified === 't' || r.certified === 'true', wholeVolume: n(r.whole_volume), wholeHigh: n(r.whole_high), wholeLow: n(r.whole_low), minutes: n(r.minutes), tailJ: n(r.tail_j), headJ: n(r.head_j),
+    storedOpen: Number(r.stored_open), storedClose: Number(r.stored_close), capturedMs: n(r.captured_ms), wholeOpen: n(r.whole_open), wholeClose: n(r.whole_close),
   }));
 }
 /** The latest recount end a run starting at nowMs may grade: 20 minutes of arrival lag, floored to a bucket boundary. */
@@ -92,20 +93,91 @@ export function symbolsSql(toIso: string): string {
 }
 
 /**
- * Reads the RUNNING build on staging: `dist/BUILD_SHA` (written by dt-deploy, `scripts/dt-deploy.sh`), the pm2 pid and that
- * process's start time. Throws when any line is not the expected shape: a failed read refuses, never passes.
+ * The running build, pinned the way Langston accepts (1587096177990697044): the deploy clone's reflog boundary line (the
+ * newest `reset: moving to`, which dt-deploy writes) plus each pm2 process's restart count and start time. A process that
+ * started AFTER that reset runs that reset's sha. `dist/BUILD_SHA` and the clone HEAD are recorded too, but they are claims
+ * about what dt-deploy did, not about the process, so neither alone pins it. Throws on any unexpected shape: a failed read
+ * refuses, never passes. Only the four pm2 fields are taken; the process environment is never read off the server.
  */
-export function parseServing(out: string): { sha: string; pid: string; startedAt: string } {
-  const lines = out.trim().split(/\r?\n/).map((l) => l.trim());
-  if (lines.length !== 3 || !/^[0-9a-f]{40}$/.test(lines[0]) || !/^[1-9][0-9]*$/.test(lines[1]) || !Number.isFinite(Date.parse(lines[2])))
-    throw new Error(`serving read: unexpected output ${JSON.stringify(out.slice(0, 200))}`);
-  return { sha: lines[0], pid: lines[1], startedAt: new Date(Date.parse(lines[2])).toISOString() };
+export interface ReflogEntry { sha: string; atIso: string; subject: string; line: string }
+export interface Pm2App { pid: number; restarts: number; upSinceIso: string; status: string }
+export interface ServingRead { buildSha: string; head: string; reflog: ReflogEntry[]; boundary: ReflogEntry | null; apps: Pm2App[] }
+export function parseServingRead(out: string): ServingRead {
+  const lines = out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const bad = (why: string) => new Error(`serving read: ${why} in ${JSON.stringify(out.slice(0, 300))}`);
+  const b = /^BUILD_SHA ([0-9a-f]{40})$/.exec(lines[0] ?? '');
+  const h = /^HEAD ([0-9a-f]{40})$/.exec(lines[1] ?? '');
+  if (!b || !h) throw bad('no BUILD_SHA and HEAD lines first');
+  const reflog: ReflogEntry[] = [];
+  const apps: Pm2App[] = [];
+  for (const l of lines.slice(2)) {
+    const r = /^REFLOG ([0-9a-f]{40}) HEAD@\{([^}]+)\} (.*)$/.exec(l);
+    if (r) {
+      if (!Number.isFinite(Date.parse(r[2]))) throw bad(`reflog time ${r[2]}`);
+      reflog.push({ sha: r[1], atIso: new Date(Date.parse(r[2])).toISOString(), subject: r[3], line: l });
+      continue;
+    }
+    const a = /^PM2APP ([0-9]+) ([0-9]+) ([0-9]+) ([a-z_-]+)$/.exec(l);
+    if (a) { apps.push({ pid: Number(a[1]), restarts: Number(a[2]), upSinceIso: new Date(Number(a[3])).toISOString(), status: a[4] }); continue; }
+    throw bad(`unexpected line ${JSON.stringify(l)}`);
+  }
+  if (reflog.length === 0) throw bad('no reflog lines');
+  if (apps.length === 0) throw bad('no dawntrader process in pm2');
+  return { buildSha: b[1], head: h[1], reflog, boundary: reflog.find((e) => e.subject.startsWith('reset: moving to')) ?? null, apps };
+}
+/** Why the read does NOT pin `expect` as the running build (empty = pinned). */
+export function servingProblems(s: ServingRead, expect: string): string[] {
+  const out: string[] = [];
+  if (s.boundary === null) out.push('no reset line in the reflog read');
+  else {
+    if (s.boundary.sha !== expect) out.push(`reflog boundary is ${s.boundary.sha}`);
+    for (const a of s.apps) if (Date.parse(a.upSinceIso) <= Date.parse(s.boundary.atIso)) out.push(`pid ${a.pid} started ${a.upSinceIso}, not after the reset at ${s.boundary.atIso}`);
+  }
+  if (s.buildSha !== expect) out.push(`dist/BUILD_SHA is ${s.buildSha}`);
+  if (s.head !== expect) out.push(`clone HEAD is ${s.head}`);
+  for (const a of s.apps) if (a.status !== 'online') out.push(`pid ${a.pid} is ${a.status}`);
+  return out;
+}
+/**
+ * The interval check: two endpoint reads sample the ends, the reflog covers the middle (Langston 1587096177990697044 item 1).
+ * Fails on any `reset: moving to` line stamped inside [startMs, endMs] or a changed boundary line. A restart on the same
+ * build is recorded, not failed: the read grades stored and recounted bars, which a restart of the same code does not move.
+ */
+export function spanCheck(start: ServingRead, end: ServingRead, startMs: number, endMs: number): { verdict: 'PASS' | 'FAIL'; resetsInSpan: string[]; boundaryAtStart: string | null; boundaryAtEnd: string | null; restartsAtStart: number[]; restartsAtEnd: number[] } {
+  const resetsInSpan = end.reflog.filter((e) => e.subject.startsWith('reset: moving to') && Date.parse(e.atIso) >= startMs && Date.parse(e.atIso) <= endMs).map((e) => e.line);
+  const boundaryAtStart = start.boundary?.line ?? null;
+  const boundaryAtEnd = end.boundary?.line ?? null;
+  return {
+    verdict: resetsInSpan.length === 0 && boundaryAtStart === boundaryAtEnd ? 'PASS' : 'FAIL', resetsInSpan, boundaryAtStart, boundaryAtEnd,
+    restartsAtStart: start.apps.map((a) => a.restarts), restartsAtEnd: end.apps.map((a) => a.restarts),
+  };
+}
+/**
+ * The tables this read touches (every SQL builder it calls, test-checked), so the pool rule's "a burst names our query"
+ * leg sees this read's own tables, not row 107's (whose list has no 1m table).
+ */
+export const READ_TABLES = ['xstock_spot_ohlc_15m_snapshot', 'xstock_spot_ohlc_1m', 'module_constants'] as const;
+export const READ_SITE_RX = new RegExp(READ_TABLES.join('|'));
+/**
+ * The pool rows at a moment, recorded at the start and the end (Langston 1587104424470962197 item 1): 204 of 209 recent
+ * wait rows name the ticker-snapshot family, so a row minted inside the run is not evidence of a condition that was already
+ * there, and without both ends the run's own load cannot be separated from the box's. Never acked, never hand-resolved.
+ */
+function readPoolState(sinceMs: number): unknown {
+  try {
+    const out = execFileSync('ssh', ['-o', 'BatchMode=yes', STAGING_DEPLOY, 'python3', '-', new Date(sinceMs).toISOString()], { input: POOL_CHECK_PY, encoding: 'utf8' });
+    const read = readPoolRows(out);
+    return { at: iso(Date.now()), ...(typeof read === 'string' ? { unreadable: read } : read) };
+  } catch (e) { return { at: iso(Date.now()), unreadable: (e as Error).message.split('\n')[0] }; }
 }
 const STAGING_DEPLOY = 'deploy@188.245.193.8';
-function readServing(): { sha: string; pid: string; at: string } {
-  const out = execFileSync('ssh', ['-o', 'BatchMode=yes', STAGING_DEPLOY,
-    'cat /home/deploy/dawntrader/dist/BUILD_SHA && P=$(pm2 pid dawntrader) && echo "$P" && LC_ALL=C ps -o lstart= -p "$P"'], { encoding: 'utf8' });
-  return { ...parseServing(out), at: iso(Date.now()) };
+const PM2_FIELDS = 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>{const a=JSON.parse(s.slice(s.indexOf("[")));'
+  + 'for(const p of a)if(p.name==="dawntrader")console.log("PM2APP",p.pid,p.pm2_env.restart_time,p.pm2_env.pm_uptime,p.pm2_env.status)})';
+export const SERVING_COMMAND = 'D=/home/deploy/dawntrader && B=$(cat $D/dist/BUILD_SHA) && H=$(git -C $D rev-parse HEAD) && echo "BUILD_SHA $B" && echo "HEAD $H"'
+  + ` && git -C $D reflog --date=iso-strict --format='REFLOG %H %gd %gs' -n 400 HEAD && pm2 jlist | node -e '${PM2_FIELDS}'`;
+function readServing(): ServingRead & { at: string } {
+  const out = execFileSync('ssh', ['-o', 'BatchMode=yes', STAGING_DEPLOY, SERVING_COMMAND], { encoding: 'utf8' });
+  return { ...parseServingRead(out), at: iso(Date.now()) };
 }
 
 /** The read's windows: history for the stored/whole series, and the raw 1m span the live part of either arm can reach. */
@@ -139,8 +211,13 @@ async function main(): Promise<void> {
     if (!(ct > cf) || cf % BUCKET_MS !== 0 || ct % BUCKET_MS !== 0) throw new Error('the control window must be non-empty and on 15m boundaries');
     if (cf < Date.parse(w.histFrom) || ct > Date.parse(w.histTo)) throw new Error('the control window must sit inside the history window');
   }
-  if (control[0] !== null && !controlStillWhole(Date.parse(control[0] as string), Date.now()))
-    throw new Error(`the control window starts before ${iso(bucketOf(Date.now()) - 22 * BUCKET_MS)}: the store no longer holds it whole`);
+  if (control[0] !== null) {
+    const problem = controlWindowProblem(Date.parse(control[0] as string), Date.parse(control[1] as string), Date.now());
+    if (problem !== null) throw new Error(`the control window ${problem}`);
+    // The TypeScript recount is checked on the control window from the raw minutes, so the minutes read must cover it.
+    if (Date.parse(control[0] as string) < Date.parse(w.minFrom) || Date.parse(control[1] as string) > Date.parse(w.minTo))
+      throw new Error(`the control window must sit inside the minutes span ${w.minFrom} to ${w.minTo}`);
+  }
   const recount = [opt('recount-from'), opt('recount-to')];
   if ((recount[0] === null) !== (recount[1] === null)) throw new Error('--recount-from and --recount-to go together');
   if (recount[0] !== null) {
@@ -156,9 +233,12 @@ async function main(): Promise<void> {
   const ungraded = process.argv.includes('--ungraded');
   if ((expectServing === null) === !ungraded) throw new Error('pass exactly one of --expect-serving <sha> (a graded run) or --ungraded');
   const client = new DtSqlClient(sshTransport(), { maxQueryCalls: int('max-calls'), ...DT_SQL_BUSY_DEFAULTS });
-  const pool = sshPoolCheck();
+  const pool = sshPoolCheck(undefined, READ_SITE_RX);
   const startMs = Date.now();
-  const run: Record<string, any> = { status: 'INCOMPLETE', startedAt: iso(startMs), windows: w, moments: { from: iso(fromMs), to: iso(toMs), step }, calls: [] };
+  // The moments' phase against the 15m grid sets the measured cut size: aligned moments lose one minute from one bucket, a
+  // :07 phase loses seven (Langston 1587100430804984039). Recorded, so the report names it.
+  const phaseMinutes = ((fromMs % BUCKET_MS) + BUCKET_MS) % BUCKET_MS / 60_000;
+  const run: Record<string, any> = { status: 'INCOMPLETE', graded: !ungraded, startedAt: iso(startMs), windows: w, moments: { from: iso(fromMs), to: iso(toMs), step, phaseMinutes }, calls: [] };
   const save = () => fs.writeFileSync(path.join(out, 'run.json'), JSON.stringify({ ...run, dtSqlLog: client.log }, null, 1));
   const sec = statementTimeoutSeconds(1);
   let first = true;
@@ -176,7 +256,13 @@ async function main(): Promise<void> {
 
   try {
     run.servingAtStart = readServing();
+    run.poolAtStart = readPoolState(startMs - 3_600_000);
     save();
+    // A graded run is refused HERE, before any database call, when the start read does not pin the expected build.
+    if (expectServing !== null) {
+      const problems = servingProblems(run.servingAtStart, expectServing);
+      if (problems.length) { run.status = 'NOT A BEFORE-FIX RUN'; run.servingGuard = { expected: expectServing, verdict: 'FAIL at start', problems }; save(); throw new Error(`not a before-fix run: ${problems.join('; ')}`); }
+    }
     const symbols = parseCsv(await call('symbols', symbolsSql(iso(toMs)), SYMBOLS_HEADER)).map((r) => r.symbol as string);
     if (symbols.length === 0) throw new Error('no xStock symbol has a stored bar in the 24 h before --moments-to');
     run.symbols = symbols;
@@ -186,8 +272,10 @@ async function main(): Promise<void> {
     for (let i = 0; i < symbols.length; i += chunk) {
       const s = symbols.slice(i, i + chunk);
       const tag = `${i / chunk + 1}/${Math.ceil(symbols.length / chunk)}`;
-      if (control[0] !== null && !run.controlVoid && !controlStillWhole(Date.parse(control[0] as string), Date.now()))
-        run.controlVoid = `stored ${tag} read at ${iso(Date.now())}, after the control window left the whole part of the store`;
+      if (control[0] !== null && !run.controlVoid) {
+        const problem = controlWindowProblem(Date.parse(control[0] as string), Date.parse(control[1] as string), Date.now());
+        if (problem !== null) run.controlVoid = `stored ${tag} read at ${iso(Date.now())}: the control window ${problem}`;
+      }
       parts.stored.push(await call(`stored ${tag}`, storedSql(s, w.histFrom, w.histTo), STORED_HEADER));
       if (run.storedFirstMs === undefined) run.storedFirstMs = Date.now();
       parts.whole.push(await call(`whole ${tag}`, wholeSql(s, w.histFrom, w.histTo), WHOLE_HEADER));
@@ -203,15 +291,17 @@ async function main(): Promise<void> {
       run.recount = { from: recount[0], to: recount[1], lagMinutes: 20 };
       // Known-good arm: the store still held these whole when the FIRST stored chunk was read (conservative for later chunks).
       const knownGoodFrom = bucketOf(run.storedFirstMs) - 22 * BUCKET_MS;
-      fs.writeFileSync(path.join(out, 'recount-summary.json'), JSON.stringify({ ...run.recount, ...summarizeRecount(rows, 50, knownGoodFrom, Date.parse(lastPrewarm as string)) }, null, 1));
+      fs.writeFileSync(path.join(out, 'recount-summary.json'), JSON.stringify({ ...run.recount, ...summarizeRecount(rows, 50, knownGoodFrom, Date.parse(lastPrewarm as string), run.storedFirstMs) }, null, 1));
     }
     fs.writeFileSync(path.join(out, 'moments.json'), JSON.stringify({ fromIso: iso(fromMs), toIso: iso(toMs), stepMinutes: step, atrEndIso: atrEnd, controlFromIso: control[0], controlToIso: control[1], controlVoid: run.controlVoid ?? null }));
     run.servingAtEnd = readServing();
-    run.graded = !ungraded;
+    run.poolAtEnd = readPoolState(startMs);
+    run.span = spanCheck(run.servingAtStart, run.servingAtEnd, startMs, Date.now());
+    if (run.span.verdict !== 'PASS') { run.status = 'BUILD MOVED DURING THE READ'; save(); throw new Error(`build moved during the read: ${run.span.resetsInSpan.join(' | ') || 'boundary line changed'}`); }
     if (expectServing !== null) {
-      const ok = run.servingAtStart.sha === expectServing && run.servingAtEnd.sha === expectServing;
-      run.servingGuard = { expected: expectServing, verdict: ok ? 'PASS' : 'FAIL — not a before-fix run' };
-      if (!ok) { run.status = 'NOT A BEFORE-FIX RUN'; save(); throw new Error(`serving build moved: start ${run.servingAtStart.sha}, end ${run.servingAtEnd.sha}, expected ${expectServing}`); }
+      const problems = servingProblems(run.servingAtEnd, expectServing);
+      run.servingGuard = { expected: expectServing, verdict: problems.length ? 'FAIL at end' : 'PASS', problems };
+      if (problems.length) { run.status = 'NOT A BEFORE-FIX RUN'; save(); throw new Error(`not a before-fix run at the end: ${problems.join('; ')}`); }
     }
     run.status = 'COMPLETE';
     run.finishedAt = iso(Date.now());
