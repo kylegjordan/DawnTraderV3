@@ -34,8 +34,8 @@ Median of 60 random-pick runs, after costs, open trades marked at the last close
 - **Dropping.** Crypto drop rules lose more; with zero costs the 20% rule at a 5% target still loses 63.7%, against 87.7% with costs. After a fall of 20% from entry, 23.1% (crypto, n 4,602) and 9.2% (xStock, n 413) reached +7% in the next 30 days, and their next 30 days were no better than the rest of the list.
 - **Market direction decides.** 120-day starts, 5% target, never drop: crypto +7.9% when the list rose (list +17.7%), -25.3% when it fell (list -22.8%); xStock +8.0% (list +6.3%) and -6.1% (list -19.2%).
 - xStock 120-day starts (22, overlapping), never drop: 64% to 73% made money, median +2.5% to +4.7%. This does not carry to the full span, where stuck trades build up.
-- Fall and rise picks: no variant made money over the full span on xStocks. Slippage of 0.30% on the mixed list changes no conclusion.
-- **Verdict against the plan's bar: not met.** No tested setting had a positive median over the full span in either class.
+- Fall and rise picks, one path each, not medians: 1 of 40 xStock settings (+2.2%) and 1 of 40 crypto settings (+5.4%) ended above zero. Both lost over 33% in the second half, so this is read as chance. Slippage of 0.30% on the mixed list changes no conclusion.
+- **Verdict against the plan's bar: not met.** No random-pick setting had a positive median over the full span in either class, after costs.
 
 ## Differences from the plan
 - Kraken volume floors of $20,000 (crypto) and $2,000 (xStock) a day; a 7-day wait before rebuying a dropped name.
