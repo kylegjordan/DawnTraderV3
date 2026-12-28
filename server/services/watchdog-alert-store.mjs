@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { open, readFile, readdir, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { withAlertFileLock } from './system-alert-file-lock.mjs';
+import { lookupArchive } from './system-alert-archive.mjs';
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/;
 const WATCHDOG_SOURCE = 'staging-liveness-watchdog';
@@ -220,6 +221,27 @@ async function readLedger(ledger) {
   return { raw, byId };
 }
 
+/**
+ * Design B r2 C1: the store's reader joins the shared two-file rule. A row absent from the live file is looked up in
+ * the resolved-alert archive (indexed, O(1) on a current index). Every archived row is resolved and was never a
+ * live span, so it is read-only here: nothing is written back to the archive, and `writeLedgerRow` keeps using live
+ * spans only. It is consulted only where a live miss would otherwise decide something (a pinned match, an info key),
+ * never for a new attempt's own id, so posting a new alert never depends on the archive.
+ * `onUnreadable`: 'throw' where a wrong guess drops or mis-closes a queue head (the pinned match); 'pass' where the
+ * cost of a guess is one duplicate info row, which is better than a refused alert. 'pass' only logs: this store
+ * does not raise the alert-archive-unreadable page itself (the TypeScript readers do, via noteArchiveUnreadable).
+ */
+function archivedRow(ledger, query, onUnreadable) {
+  const found = lookupArchive(ledger, query);
+  if (found.kind === 'indeterminate') {
+    const what = `watchdog ${query.id ? `row ${query.id}` : `key ${query.key}`}: the resolved-alert archive is unreadable (${found.reason})`;
+    if (onUnreadable === 'throw') throw new Error(`Could not determine ${what}`);
+    console.warn(`[WATCHDOG_STORE][ARCHIVE_UNREADABLE] treating ${what} as absent`);
+    return undefined;
+  }
+  return found.kind === 'found' ? found.row : undefined;
+}
+
 async function writeLedgerRow(ledger, raw, row, previous) {
   const bytes = Buffer.from(JSON.stringify(row));
   if (previous) {
@@ -248,13 +270,17 @@ export function commitWatchdogAttempt(ledger, key, id, emitPath, validateCategor
     if (head?.row.id !== id) return exact?.dedupe_key === key ? exact : null;
 
     const info = head.row.severity === 'info';
-    let row = head.matchedId ? byId.get(head.matchedId)?.row : exact;
+    // The matched row is pinned against compaction (listWatchdogPinnedIds); the archive read is the second fence.
+    let row = head.matchedId ? byId.get(head.matchedId)?.row ?? archivedRow(ledger, { id: head.matchedId }, 'throw') : exact;
     if (head.matchedId && (!row || row.dedupe_key !== key)) {
-      throw new Error(`Durable watchdog match is absent from the ledger: ${head.matchedId}`);
+      throw new Error(`Durable watchdog match is absent from the ledger and the archive: ${head.matchedId}`);
     }
     if (!row) {
       row = [...byId.values()].find(({ row }) => row.dedupe_key === key &&
         (info || (row.state !== 'resolved' && isWatchdogReceiptAlert(row))))?.row;
+      // An info key is closed by ANY row with the key, so an archived one counts. A non-info key needs an unresolved
+      // receipt row, and every archived row is resolved, so the archive cannot supply one and is not read.
+      if (!row && info) row = archivedRow(ledger, { key }, 'pass');
     }
     if (row) {
       if (row.dedupe_key !== key) throw new Error(`Watchdog attempt ID belongs to another key: ${id}`);
@@ -286,7 +312,8 @@ export function recoverWatchdogAttempt(ledger, key, id, makeResolved) {
     const head = state.queue[0];
     if (head?.row.id !== id || !head.recovery || !head.matchedId) return null;
     const { raw, byId } = await readLedger(ledger);
-    const matched = byId.get(head.matchedId);
+    const live = byId.get(head.matchedId);
+    const matched = live ?? (() => { const row = archivedRow(ledger, { id: head.matchedId }, 'throw'); return row && { row }; })();
     if (!matched || matched.row.dedupe_key !== key) return null;
     let row = matched.row;
     if (row.state === 'resolved') {
