@@ -1684,3 +1684,7 @@
 | 2026-12-28T11:33Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | OLD 1d closed, 1b at Step 5; freeze-repair settle rule proposed | 1-system-manual/pm/archive/plan/2026-12.md (9557e815f) |
 | 2026-12-28T12:20Z | decision | Tests that forbid restarts for over 72 hours are decided by the group and must be rare; Langston and Coltrane write the criteria; Coltrane on for this task | KD-285 amendment | - |
 | 2026-12-28T12:20Z | decision | SEC contact address given; own money only confirmed | KD-287, KD-288 | - |
+| 2026-12-28T12:58Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | settle rule ruled 1587092229812650071; row 107 return term corrected to 300 decisions | 1-system-manual/pm/archive/plan/2026-12.md (21d00b8a3) |
+| 2026-12-28T12:58Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | settle rule ruled 1587092229812650071; row 107 return term corrected to 300 decisions | 1-system-manual/pm/archive/plan/2026-12.md (21d00b8a3) |
+| 2026-12-28T12:58Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Interrupted and open batches | settle rule ruled 1587092229812650071; row 107 return term corrected to 300 decisions | 1-system-manual/pm/archive/plan/2026-12.md (21d00b8a3) |
+| 2026-12-28T12:58Z | plan | Settle rule for the freeze repair ruled; earliest xStock bar fix Jan 7 after 21:00Z; row 107 returns at 300 gradable decisions | Langston 1587092229812650071 | - |
