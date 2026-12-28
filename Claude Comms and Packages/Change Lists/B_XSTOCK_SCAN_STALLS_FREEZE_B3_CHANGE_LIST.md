@@ -1,0 +1,57 @@
+# B-XSTOCK-SCAN-STALLS — freeze repair, design B r2, B3: change list (DRAFT, Step 3; becomes the Step-4 dispatch)
+
+Owner CC-C. Design: `Claude Comms and Packages/Langston Design Asks/B_XSTOCK_SCAN_STALLS_FREEZE_B_DESIGN_r2.md` (ruled at 82d924a85, §9 carries; §10 settle rule; §11 Langston 13:28Z discharge). Pieces 1-11 are commits 64305b47f … 3ffbd086a. This file collects what the Step-4 dispatch carries that is not in a commit message: the C4 census, the catch-site census, the replay, and the findings.
+
+## 1. C4 census — in-place writes to parsed alert rows outside TypeScript (design §9 C4)
+
+Population: every tracked `.mjs`, `.py`, `.sh`, `.js` file, and `comms-infra/staging/dt-install-drift`, that names the alerts file (`system-alerts.jsonl`, `SYSTEM_ALERTS_FILE`, `KD262_ALERTS_FILE`), tests excluded; each checked for a write call (`open(..., 'w'|'a'|'r+')`, `writeFile`, `appendFile`, `rename`, `os.replace`, shell redirection, `sed -i`, `tee`) and, where one exists, for WHICH file it writes. Command: `git grep -l -E "system-alerts(\.jsonl)?['\"]|system-alerts\.jsonl|SYSTEM_ALERTS_FILE|KD262_ALERTS_FILE" -- '*.mjs' '*.py' '*.sh' '*.js' comms-infra/staging/dt-install-drift`, at 3ffbd086a, 40 files.
+
+**Result: exactly ONE non-TypeScript writer of the alerts file — `server/services/watchdog-alert-store.mjs`.** It re-parses the file on every call, under the same lock, and writes through temp + rename (`writeLedgerRow` / `writeDurably`). Its reads join the two-file rule in piece 6 (e5998b878).
+
+Every other file with a write call writes something else (re-read per file): `kd262-alert-hold/relay.py` (DECISIONS log, TRIP file, port file) · `discord-langston-bridge.py` (its own state file) · `dt-install-drift` (classes file) · `dt-db-map-runner.mjs` (map output) · `dt-deploy-drift.sh` (runtime file list) · `inject-due-alerts.mjs`, `guard-measurement-shape.mjs`, `alert-followup.mjs` (their own logs) · `governance-checker/census.mjs` (weekly census JSON) · `p987_capture.py` (`/home/deploy/p987-<label>.json`) · `mutate_dt_archive_trigger.py` (`.alert-state.json` on the laptop). Test harnesses (`kd262-alert-hold/selftest.py`, `tests/alert_tests.py`, `tests/drift_tests.py`, `heartbeat-differential.mjs`, the two `measure-gate` tests) write only inside a `mkdtemp` directory. The rest have no write call.
+
+Processes that write by RUNNING THE CLI (so they go through the TS module and its lock): `dt-db-map-runner.mjs:37-38`, `token-watch/ops/alert_mint.py:50`, `staging-liveness-watchdog.mjs:186,442`, `mutate_dt_archive_trigger.py` (remote `resolve-key`).
+
+**Limit:** a search by file-name string. A writer that builds the path from parts, an untracked or box-installed copy, and anything outside this repo are not covered. `scripts/governance-checker/heartbeat-check.mjs:187,207` defines local `addAlert`/`resolveAlert` functions; what they write to is NOT traced.
+
+## 2. Catch-site census — what each production call of an alert write does when the write throws
+
+Why it matters to this batch: after B1-B3 a write can still be REFUSED (the lock gives up after `WAIT_MS` 5 s, `system-alert-file-lock.mjs:11`, throw at `:212`). The timing file records every refused acquisition with its `wait_ms` and role (piece 3fbb7e71f), so a refusal is COUNTED whatever the caller does; this census says whether the caller ALSO says so, or loses the alert silently.
+
+Population: production call sites of `addAlert`, `fireDue`, `ackAlert`, `resolveAlert`, `resolveReceivedWatchdogAlert`, `markResurfaced`, `processResurface`, `resolveAlertsByDedupeKey`/`Prefix`, `mergeAlertMetadata`, `compactAlertStore`, `runCompactionWithAlarms` and their injected aliases, in tracked `.ts`/`.mjs` under `server/` and `scripts/`, tests excluded, at 3ffbd086a. A wrapper that catches its own errors counts once, at its inner write. **186 sites: PRINTED 120 · PROPAGATED to a printing caller 60 · SWALLOWED 4 · PRINTED-NO-MESSAGE 2 · UNHANDLED 0 found.**
+
+The six that do not print the error, each re-read by me at the ref:
+| site | what happens | re-read |
+|---|---|---|
+| `server/index.ts:411`, `:420` (classify-unknown-quote / classify-fallthrough critical alerts) | `catch { /* hook must never break the resolver */ }` at `:432` — lost silently | yes |
+| `server/services/active-execution-engine.ts:1532` (price-skip threshold missing) | `catch { /* the escalation below still pages */ }` at `:1539` — the per-position escalation still runs | yes |
+| `server/services/amr-weather-report.ts:474` (AMR transition) | `.catch(() => {})` at `:480` — see finding F-1: this call can never succeed | yes |
+| `server/asset_classes/xstock_spot/book-state-ring-monitor.ts:82` | bare `catch {}` at `:92` re-reads the store; warns `SNAPSHOT_WARNING_RETRY` without the error only when the row is absent | yes |
+| `server/routes.ts:6359` (UI ack) | returns HTTP 500 with the message; the request log cuts the line to 79 chars (`index.ts:255-259`) | helper; not re-read |
+
+Conditionally lost: `vts-rail-reporting.ts:362,373` (`reportStuck`) prints via `[VTS_RAIL][SWEEP_ERROR]` when called from `:342`, but from `:351` its own failure is swallowed (`catch { /* logged above */ }` — what was logged above is the sweep error, not this one; re-read). `xstock-bar-availability.ts:526` swallows a rejection that arrives after its deadline (helper; not re-read).
+
+**Judgement call for Step 4:** these six predate the batch and the timing file now counts every refusal they would hide. I propose NOT changing them in B3 (no behaviour change rides a lock repair), and naming them here so a refused acquisition with no matching error line is explained rather than chased. Langston to rule.
+
+REVIEWER: object handed (a helper agent read every call site and classified it) · "for each site, what does the caller do with a thrown write?" · 186 classified, 6 non-printing · re-derived y (the five non-printing source sites and `vts-rail-reporting.ts:351` above; the 120 PRINTED and 60 PROPAGATED rows are the helper's and are NOT re-read).
+
+## 3. The replay (design §10 item 1, §11 items 3-4) — `scripts/alert-store-replay.ts`
+
+Imports the shipped write path. 1,692 sequential calls in Dec 24's shape (531 add, 354 ack, 353 resolve, 50 fireDue, 404 deduped add), then one compaction. Gates: hold p99 < 50 ms, hold max < 250 ms (from the module's own timing lines), compaction locked < 1,000 ms; held-but-wrote-nothing reported separately; every refusal printed with its `wait_ms`.
+
+**The floor refuses:** a copy below 12,773,859 B or 6,723 rows exits 2 before anything is timed (checked: a 400-row copy, `REFUSED … below the floor`, rc 2). The live file is refused by path and by real path (a symlink is the live file too). `--fixture` runs below the floor and stamps every line `FIXTURE (not evidence)`.
+
+Self-check on a 400-row sample (laptop, `--fixture`, NOT evidence): 1,692 calls, 0 threw; 1,692 timing lines, 1,276 wrote, 416 held without writing (404 deduped adds + 12 other calls that changed nothing; which kind each was is not split out — a fireDue with nothing due also holds without writing), 0 refused; compaction moved 398 old resolved rows, locked 5.9 ms.
+
+**The evidence run is on staging, against a copy taken at run time, from a checkout of the graded ref — after the B3 deploy window opens (not before Jan 6 21:17Z), CC-C runs it:**
+```
+D=$(mktemp -d); cp /var/log/dawntrader/system-alerts.jsonl "$D/"
+SYSTEM_ALERTS_FILE="$D/system-alerts.jsonl" nice -n 19 ionice -c3 npx tsx scripts/alert-store-replay.ts; rm -rf "$D"
+```
+Limit, printed on every result: a quiet separate process with sequential calls bounds the write, not the engine's hold (§7(iii)).
+
+## 4. Findings
+
+### F-1 — the AMR transition alert has never been able to fire
+`amr-weather-report.ts:474-480` calls `addAlert({ title, body, severity, dedupe_key, metadata } as never)` — no `triggers_at` and no `category`. `addAlert` reads `opts.triggers_at.toISOString()` (`system-alerts.ts:775`), which throws on `undefined`, and the `.catch(() => {})` at `:480` swallows it. The `as never` cast is what hid the missing fields from the type check. History: introduced in `0e62ad97f` (2026-06-11, "B-5 chunks 3+3b+5b (LOCAL): amr-weather-report aggregator …"), cast present from that commit. Population check: 0 rows with `amr_transition_` in the live alerts file (6,701 keyed rows). Not live today: the branch runs only when the AMR flag is `active`, and both classes are `shadow` (`#600`). So it costs nothing now and would page nothing the day the AMR is switched on.
+DISPOSITION: added to `#600`'s before-the-flip fence (`B-AMR-DOCTRINE-COMMENT-CORRECT`, owner CC-B, rides the next `amr-weather-report.ts` touch and must land before any AMR flip) — same file, same fence; told CC-B and PM once.
