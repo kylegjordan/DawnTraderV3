@@ -50,6 +50,11 @@ SYSTEM_ALERTS_FILE="$D/system-alerts.jsonl" nice -n 19 ionice -c3 npx tsx script
 ```
 Limit, printed on every result: a quiet separate process with sequential calls bounds the write, not the engine's hold (§7(iii)).
 
+## 3b. Pre-deploy items 2 and 4 (design §10) — tests, each shown failing under a mutation
+
+- **Item 2, P-2 through the new index** (`system-alerts-archive-store.test.ts`): the earlier P-2 cases write the archive by hand with no index, so they reach it by a full scan. Two new cases run a real `compactAlertStore` (moves the row, builds the index), then `addAlert(..., one_shot: true)`: the archived row suppresses re-creation from an INDEX HIT with no full or tail scan; its twin (a key the index does not hold) is a measured absence and writes a new row. Mutation: index never consulted (`if (false)` at the valid-index branch of `lookupArchive`) ⇒ both fail. 14/14 pass unmutated.
+- **Item 4, the oversize alarm** (`system-alerts-compaction-alarms.test.ts`): the existing case raises it on rows (2,501). New case: 5 live rows over 4,000,000 B ⇒ raised on BYTES alone (`liveRows` < 2,500). Mutation: byte arm deleted from `system-alerts.ts` (`oversize = liveRows > MAX_ROWS`) ⇒ it fails. 12/12 pass unmutated.
+
 ## 4. Findings
 
 ### F-1 — the AMR transition alert has never been able to fire

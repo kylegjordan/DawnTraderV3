@@ -126,6 +126,38 @@ describe('addAlert one_shot suppression reaches the archive', () => {
     vi.restoreAllMocks();
   });
 
+  // Design B r2 §10 pre-deploy item 2 (P-2 through the NEW INDEX): the cases above write the archive by hand with no
+  // index, so they reach it by a full scan. Here a real compaction moves the row and builds the index, and the
+  // suppression must be answered from that index — an index hit, no scan.
+  it('through the index a compaction built: an archived one_shot row suppresses from an index hit, no scan', async () => {
+    const { addAlert, readAllAlerts, compactAlertStore } = await load();
+    const { __archiveCounters__ } = await import('../../services/system-alert-archive.mjs');
+    fs.writeFileSync(TMP, JSON.stringify(resolvedRow('arch-1', 'once-k')) + '\n');
+    const c = await compactAlertStore({ pinnedIds: new Set() });
+    expect(c.moved).toBe(1);
+    expect(fs.existsSync(INDEX)).toBe(true);
+    const before = { ...__archiveCounters__ };
+    const got = await addAlert({ ...base, dedupe_key: 'once-k', one_shot: true });
+    expect(got.id).toBe('arch-1');
+    expect(readAllAlerts()).toHaveLength(0);
+    expect(__archiveCounters__.indexHits).toBeGreaterThan(before.indexHits);
+    expect(__archiveCounters__.fullScans).toBe(before.fullScans);
+    expect(__archiveCounters__.tailScans).toBe(before.tailScans);
+  });
+
+  it('its twin on the same index: a key the index does not hold is a measured absence and writes a new row', async () => {
+    const { addAlert, readAllAlerts, compactAlertStore } = await load();
+    const { __archiveCounters__ } = await import('../../services/system-alert-archive.mjs');
+    fs.writeFileSync(TMP, JSON.stringify(resolvedRow('arch-1', 'other-k')) + '\n');
+    await compactAlertStore({ pinnedIds: new Set() });
+    const before = { ...__archiveCounters__ };
+    const got = await addAlert({ ...base, dedupe_key: 'once-k', one_shot: true });
+    expect(got.id).not.toBe('arch-1');
+    expect(readAllAlerts().map((a) => a.id)).toEqual([got.id]);
+    expect(__archiveCounters__.indexHits).toBeGreaterThan(before.indexHits);
+    expect(__archiveCounters__.fullScans).toBe(before.fullScans);
+  });
+
   it('a live resolved one_shot row still suppresses without reading the archive (an unreadable archive does not matter)', async () => {
     const { addAlert, resolveAlert, readAllAlerts } = await load();
     const first = await addAlert({ ...base, dedupe_key: 'once-k', one_shot: true });

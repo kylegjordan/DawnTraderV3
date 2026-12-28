@@ -85,6 +85,21 @@ describe('runCompactionWithAlarms', () => {
     expect(after.resolution_evidence).toContain(second.runId);
   });
 
+  // Design B r2 §10 pre-deploy item 4: the BYTE arm on its own. Few rows, each with a large body, so the row arm
+  // stays far under 2,500 and only `liveBytes > ALERT_STORE_MAX_BYTES` can raise it.
+  it('raises the oversize alarm on bytes alone: 5 live rows over 4,000,000 B', async () => {
+    const { runCompactionWithAlarms, ALERT_STORE_MAX_BYTES, ALERT_STORE_MAX_ROWS } = await load();
+    const big = 'x'.repeat(Math.ceil(ALERT_STORE_MAX_BYTES / 5) + 1_000);
+    writeLive(Array.from({ length: 5 }, (_, i) => ({ ...row(`b-${i}`, `kb-${i}`, 'active', null), body: big })));
+    const out = await runCompactionWithAlarms('alert-store-compactor', { nowMs: NOW, pinnedIds: new Set() });
+    expect(out.kind === 'compacted' && out.oversize).toBe(true);
+    if (out.kind !== 'compacted') return;
+    expect(out.result.liveRows).toBeLessThan(ALERT_STORE_MAX_ROWS);
+    expect(out.result.liveBytes).toBeGreaterThan(ALERT_STORE_MAX_BYTES);
+    const [alarm] = byKey('alert-store-oversize');
+    expect(alarm.metadata).toMatchObject({ owner: 'cc-c', live_rows: 5, max_bytes: ALERT_STORE_MAX_BYTES });
+  });
+
   it('raises the stale alarm before compacting when the last success is over 48 h old, and a failed run leaves it', async () => {
     const { runCompactionWithAlarms, AlertArchiveUnreadable } = await load();
     const lastSuccessAt = iso(NOW - 3 * DAY);
