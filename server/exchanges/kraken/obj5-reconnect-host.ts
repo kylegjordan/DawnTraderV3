@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { constants, readFileSync } from 'node:fs';
 import { link, lstat, open, rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { buildSha as processBuildSha } from '../../core/process-identity.js';
 import { Obj5ReconnectRecorder, sameObj5Boot, type Obj5Boot, type Obj5Grant } from './obj5-reconnect-recorder.js';
 
-declare const __DAWNTRADER_BUILD_SHA__: string;
 
 const State = '/var/lib/dt-pfc-obj5';
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -12,12 +12,14 @@ const REF = /^[a-f0-9]{40}$/;
 const GrantBytes = 2_048;
 
 function startupIdentity(): Obj5Boot | undefined {
-  if (typeof __DAWNTRADER_BUILD_SHA__ === 'undefined' || !REF.test(__DAWNTRADER_BUILD_SHA__)) return;
+  // B-MEASUREMENT-BUILD-STAMP P-4: the build define through its one reader (`process-identity.ts`).
+  const build = processBuildSha;
+  if (build === null || !REF.test(build)) return;
   const hostBoot = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
   const stat = readFileSync('/proc/self/stat', 'utf8');
   const startTicks = stat.slice(stat.lastIndexOf(') ') + 2).trim().split(/\s+/)[19];
   if (!UUID.test(hostBoot) || !/^\d+$/.test(startTicks)) return;
-  return { build: __DAWNTRADER_BUILD_SHA__, hostBoot, pid: process.pid, startTicks };
+  return { build, hostBoot, pid: process.pid, startTicks };
 }
 
 function parseGrant(raw: string): Obj5Grant {

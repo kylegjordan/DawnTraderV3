@@ -6,6 +6,7 @@
  */
 
 import { Router } from 'express';
+import { buildSha as processBuildSha } from '../core/process-identity.js';
 import { healthMonitor } from '../services/health-monitor.js';
 import { systemHealth } from '../services/system-health.js';
 import { loadFullCalibration } from '../utils/calibration.js';
@@ -39,14 +40,12 @@ healthRouter.get('/liveness', async (_req, res) => {
       // post-condition can assert "the process serving this response is the
       // code I just deployed" — a stale process serves a bare 200 perfectly
       // well, which is exactly the false-green the assertion exists to kill.
-      // dt-deploy writes dist/BUILD_SHA at build; absent file → null, honest.
-      // Path is CWD-relative, NOT import.meta.url-relative: esbuild flattens
-      // this file into dist/index.js, which would silently repoint a
-      // URL-relative read one directory too high. pm2 pins cwd to the app root.
-      buildSha: await import('node:fs/promises')
-        .then((fs) => fs.readFile('dist/BUILD_SHA', 'utf8'))
-        .then((s) => s.trim())
-        .catch(() => null),
+      // B-MEASUREMENT-BUILD-STAMP P-4 (A-1.2): the sha baked into the bundle
+      // this process RUNS (the build define), null when it carries none. It
+      // read dist/BUILD_SHA per request until then, and a stale process reads
+      // the same freshly built file, so the check could not fail on the case
+      // it names.
+      buildSha: processBuildSha,
       ts: new Date().toISOString(),
     });
   } catch (error: any) {

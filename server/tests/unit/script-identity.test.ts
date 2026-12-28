@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { captureCheckout, identityFrom, ScriptIdentityUnavailableError, type GitRunner } from '../../core/script-identity';
+import { exactArchiveBuildShaFrom } from '../../services/data-archive/exact-archive-evidence';
 
 const SHA = 'cb572666b'.padEnd(40, '1');
 const ids = { bootId: '00000000-0000-4000-8000-000000000000', processStartedAt: '2026-12-28T00:00:00.000Z', pid: 42 };
@@ -55,5 +56,25 @@ describe('script-identity: identityFrom', () => {
       .toThrow(ScriptIdentityUnavailableError);
     expect(() => identityFrom({ ok: false, reason: 'HEAD is not a sha' }, 'b75-retention-sweep', ids))
       .toThrow(/b75-retention-sweep.*HEAD is not a sha/);
+  });
+});
+
+describe('exact-archive producing build (P-4, Langston r2 minor 1)', () => {
+  it('a clean checkout gives its HEAD', () => {
+    expect(exactArchiveBuildShaFrom(() => identityFrom({ ok: true, buildSha: SHA, dirty: false }, 'b75', ids))).toBe(SHA);
+  });
+  it('a dirty checkout is refused, because HEAD would not name the code that ran', () => {
+    expect(() => exactArchiveBuildShaFrom(() => identityFrom({ ok: true, buildSha: SHA, dirty: true }, 'b75', ids)))
+      .toThrow(/dirty/);
+  });
+  it('an unreadable HEAD is refused with the reason, never a guessed sha', () => {
+    expect(() => exactArchiveBuildShaFrom(() => identityFrom({ ok: false, reason: 'git rev-parse HEAD failed' }, 'b75', ids)))
+      .toThrow(/unavailable: .*git rev-parse HEAD failed/);
+  });
+  it('no longer reads the build file (structural)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const code = readFileSync('server/services/data-archive/exact-archive-evidence.ts', 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    expect(code).not.toMatch(/BUILD_SHA['"]/);
   });
 });

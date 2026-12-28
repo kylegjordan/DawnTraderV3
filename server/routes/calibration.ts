@@ -12,6 +12,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import * as fs from 'fs';
+import { buildSha as processBuildSha, pid as processPid, processStartedAt } from '../core/process-identity.js';
 import { calibrationReportService } from '../services/calibration_report_service';
 import { loadFullCalibration } from '../utils/calibration';
 import { computeStrategyWeights } from '../utils/strategyWeights';
@@ -23,14 +24,11 @@ import {
 
 const router = Router();
 
-declare const __DAWNTRADER_BUILD_SHA__: string;
-
+// B-MEASUREMENT-BUILD-STAMP P-4: one source for the serving process's identity (`process-identity.ts`).
 const servingProcess = {
-  buildSha: typeof __DAWNTRADER_BUILD_SHA__ !== 'undefined' && /^[0-9a-f]{40}$/.test(__DAWNTRADER_BUILD_SHA__)
-    ? __DAWNTRADER_BUILD_SHA__
-    : null,
-  pid: process.pid,
-  startedAt: new Date(performance.timeOrigin).toISOString(),
+  buildSha: processBuildSha,
+  pid: processPid,
+  startedAt: processStartedAt,
 };
 
 // Directive 12.1.3: JWT_SECRET must come from environment — no fallback

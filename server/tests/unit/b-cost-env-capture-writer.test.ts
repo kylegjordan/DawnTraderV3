@@ -13,14 +13,13 @@
  *     on fee AND slippage; non-finite values give FEE_NOT_FINITE / SLIPPAGE_NOT_FINITE;
  *   - one class failing never blocks the other class's row;
  *   - every NULL value carries its reason (the table's pairing CHECKs, asserted over every scenario);
- *   - readBuildSha: only a 40-hex value passes;
+ *   - resolveWriterBuild: only a 40-hex value passes, from the process's build define (B-MEASUREMENT-BUILD-STAMP P-4);
  *   - the writer never names the cache-WRITING read or the default-cost read (structural, by source text);
  *   - the wiring: ALERT_ACTORS carries the machine actor; B75 registers the table archive-not-delete; index.ts starts it;
  *     the migration is in the MANIFEST and the rollback is not.
  */
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import type { SystemContext } from '@shared/schema';
 import type { AssetClassFrictionModel } from '../../asset_classes/types.js';
@@ -28,7 +27,7 @@ import type { XstockFrictionSampleRead, XstockFrictionSampleStatus } from '../..
 import {
   buildSnapshotRows,
   nearestRank,
-  readBuildSha,
+  resolveWriterBuild,
   resolveMode,
   COST_ENV_ACTOR,
   type CostEnvDeps,
@@ -217,24 +216,25 @@ describe('fees and slippage', () => {
   });
 });
 
-describe('readBuildSha — only a full 40-hex commit passes', () => {
-  const tmp = (content: string) => {
-    const f = path.join(os.tmpdir(), `cost-env-sha-${process.pid}-${Math.random().toString(36).slice(2)}`);
-    fs.writeFileSync(f, content);
-    return f;
-  };
-  it('accepts a 40-hex value with a trailing newline', () => {
-    expect(readBuildSha(tmp(`${SHA}\n`)).sha).toBe(SHA);
+describe('resolveWriterBuild — only a full 40-hex commit passes (B-MEASUREMENT-BUILD-STAMP P-4)', () => {
+  it('accepts a 40-hex value', () => {
+    expect(resolveWriterBuild(SHA).sha).toBe(SHA);
   });
-  it.each(['', 'abc123', 'A'.repeat(40), `${SHA}0`, 'g'.repeat(40)])('refuses %j', (v) => {
-    const r = readBuildSha(tmp(v));
+  it.each(['abc123', 'A'.repeat(40), `${SHA}0`, 'g'.repeat(40), `${SHA}\n`])('refuses %j', (v) => {
+    const r = resolveWriterBuild(v);
     expect(r.sha).toBeNull();
     expect(r.detail).toMatch(/^malformed/);
   });
-  it('refuses a missing file', () => {
-    const r = readBuildSha(path.join(os.tmpdir(), `no-such-${process.pid}-${Date.now()}`));
+  it('refuses when the process carries no build (vitest runs unbundled, so the default is the real refusal)', () => {
+    const r = resolveWriterBuild();
     expect(r.sha).toBeNull();
-    expect(r.detail).toMatch(/^unreadable/);
+    expect(r.detail).toMatch(/missing or malformed/);
+  });
+  it('no longer reads the build file (structural)', () => {
+    const code = fs.readFileSync(path.resolve('server/services/cost-environment-writer.ts'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    expect(code).not.toMatch(/BUILD_SHA['"]/);
+    expect(code).not.toMatch(/readFileSync/);
   });
 });
 

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { buildSha as processBuildSha } from '../../core/process-identity.js';
 import {
   getLevelBasisFunnel,
   type FunnelOutcome,
@@ -67,11 +67,6 @@ function indexMappingClaims(mappings: AutoMappingEntry[]) {
     }
   }
   return claims;
-}
-
-function readBuildSha() {
-  try { return readFileSync('dist/BUILD_SHA', 'utf8').trim() || null; }
-  catch { return null; }
 }
 
 export class KrakenPriceSourceDiagnostics {
@@ -338,7 +333,8 @@ export class KrakenPriceSourceDiagnostics {
 }
 
 const lifetime = {
-  buildSha: readBuildSha(),
+  // B-MEASUREMENT-BUILD-STAMP P-4: the running bundle's build (null when it carries none), not the file on disk.
+  buildSha: processBuildSha,
   pid: process.pid,
   processStartedAtMs: Math.round(Date.now() - process.uptime() * 1000),
 };

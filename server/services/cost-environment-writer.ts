@@ -28,11 +28,12 @@
  * That is structural: `buildSnapshotRows` sees only `CostEnvDeps`, which
  * has no such member, and `loadDefaultDeps` names each function it binds.
  *
- * BUILD IDENTITY: the writer refuses to start without a 40-hex `dist/BUILD_SHA` (dt-deploy writes it at build), and
- * raises the `cost-env-capture-build-sha` alert; a good start resolves that alert itself.
+ * BUILD IDENTITY: the writer refuses to start unless this PROCESS carries a valid build identity (the bundle's build
+ * define, `server/core/process-identity.ts` — B-MEASUREMENT-BUILD-STAMP P-4; it read `dist/BUILD_SHA` until then, which
+ * names the last build on disk, not the running code), and raises the `cost-env-capture-build-sha` alert; a good start
+ * resolves that alert itself.
  */
-import path from 'node:path';
-import { readFileSync } from 'node:fs';
+import { buildSha as processBuildSha } from '../core/process-identity.js';
 import type { SystemContext } from '@shared/schema';
 import type { AssetClass } from '@shared/asset-classes';
 import type { AssetClassFrictionModel } from '../asset_classes/types.js';
@@ -213,16 +214,13 @@ export async function buildSnapshotRows(deps: CostEnvDeps, capturedAt: Date, bui
 
 export const BUILD_SHA_RE = /^[0-9a-f]{40}$/;
 
-/** The build identity, read where dt-deploy writes it (CWD-relative, as `server/routes/health.ts` reads it). */
-export function readBuildSha(file: string = path.resolve('dist/BUILD_SHA')): { sha: string | null; file: string; detail: string } {
-  let raw: string;
-  try {
-    raw = readFileSync(file, 'utf8').trim();
-  } catch (err) {
-    return { sha: null, file, detail: `unreadable: ${(err as Error).message}` };
-  }
-  if (!BUILD_SHA_RE.test(raw)) return { sha: null, file, detail: `malformed: ${JSON.stringify(raw.slice(0, 64))}` };
-  return { sha: raw, file, detail: 'ok' };
+/** The running process's build identity (one source: `process-identity.ts`), or a refusal with its reason. The
+ *  parameter exists for tests; production passes nothing. */
+export function resolveWriterBuild(sha: string | null = processBuildSha): { sha: string | null; source: string; detail: string } {
+  const source = 'the build define in the running bundle';
+  if (sha === null) return { sha: null, source, detail: 'missing or malformed' };
+  if (!BUILD_SHA_RE.test(sha)) return { sha: null, source, detail: `malformed: ${JSON.stringify(sha.slice(0, 64))}` };
+  return { sha, source, detail: 'ok' };
 }
 
 async function loadDefaultDeps(): Promise<CostEnvDeps> {
@@ -276,16 +274,16 @@ async function writeOnce(deps: CostEnvDeps, buildSha: string): Promise<void> {
 export async function startCostEnvironmentWriter(): Promise<'started' | 'already-running' | 'refused'> {
   if (_timer !== null) return 'already-running';
   const { addAlert, resolveAlertsByDedupeKey } = await import('./system-alerts.js');
-  const build = readBuildSha();
+  const build = resolveWriterBuild();
   if (build.sha === null) {
-    console.error(`[COST_ENV_CAPTURE] refusing to start: build identity at ${build.file} is ${build.detail}`);
+    console.error(`[COST_ENV_CAPTURE] refusing to start: the build identity (${build.source}) is ${build.detail}`);
     await addAlert({
       triggers_at: new Date(),
       category: 'health_check',
       severity: 'warning',
       title: 'Cost-environment snapshots are not being written: the build identity is missing or malformed',
-      body: `The cost-environment writer refused to start because the build identity file at ${build.file} is ${build.detail}. Every snapshot row must name the full 40-character commit that wrote it, and the writer will not guess one, so no cost-environment rows are being recorded until a deploy writes that file correctly (dt-deploy writes it at build). Do NOT acknowledge this alert: it resolves itself on the next start that finds a valid build identity, and an acknowledged row would block the next one (B-COST-ENV-CAPTURE KD-142).`,
-      metadata: { source: COST_ENV_ACTOR, file: build.file, detail: build.detail },
+      body: `The cost-environment writer refused to start because this process's build identity (${build.source}) is ${build.detail}. Every snapshot row must name the full 40-character commit that wrote it, and the writer will not guess one, so no cost-environment rows are being recorded until a build bakes a valid identity in (the build script takes it from git at build time). Do NOT acknowledge this alert: it resolves itself on the next start that finds a valid build identity, and an acknowledged row would block the next one (B-COST-ENV-CAPTURE KD-142).`,
+      metadata: { source: COST_ENV_ACTOR, identitySource: build.source, detail: build.detail },
       dedupe_key: COST_ENV_BUILD_SHA_DEDUPE_KEY,
     });
     return 'refused';
@@ -293,7 +291,7 @@ export async function startCostEnvironmentWriter(): Promise<'started' | 'already
   const deps = await loadDefaultDeps();
   _timer = setInterval(() => { void writeOnce(deps, build.sha as string); }, COST_ENV_INTERVAL_MS);
   _timer.unref?.();
-  console.log(`[COST_ENV_CAPTURE] started: one row per asset class every ${COST_ENV_INTERVAL_MS / 60_000} min, build ${build.sha} (read from ${build.file})`);
+  console.log(`[COST_ENV_CAPTURE] started: one row per asset class every ${COST_ENV_INTERVAL_MS / 60_000} min, build ${build.sha} (from ${build.source})`);
   const resolved = await resolveAlertsByDedupeKey(COST_ENV_BUILD_SHA_DEDUPE_KEY, COST_ENV_ACTOR, build.sha, 'engine');
   if (resolved.length > 0) console.log(`[COST_ENV_CAPTURE] resolved ${resolved.join(', ')}`);
   return 'started';

@@ -11,7 +11,7 @@
  * under one table and the manifest's tie trigger would then refuse every stamp
  * (Langston Step-1 condition 1). CC-C's lane passes exactly what it passed before.
  */
-import { readFileSync } from 'node:fs';
+import { scriptIdentity, type ScriptIdentity } from '../../core/script-identity.js';
 import { ArchiveReadbackMismatchError } from './archive-completeness.js';
 import {
   XSTOCK_SNAPSHOT_CURSOR_CONTRACT,
@@ -67,12 +67,25 @@ export function assertExactArchiveEquality(input: Pick<
   }
 }
 
-export function readExactArchiveBuildSha(): string {
-  const value = readFileSync('dist/BUILD_SHA', 'utf8').trim().toLowerCase();
-  if (!/^[0-9a-f]{40}$/.test(value)) {
-    throw new Error('[B75 sweep] exact archive producing build identity is unavailable');
+/** B-MEASUREMENT-BUILD-STAMP P-3/P-4 (A-1.3): the producing build of a cron script is the checkout's HEAD, captured
+ *  when `script-identity.ts` loaded (script start), not `dist/BUILD_SHA`, which names the last build and moves under a
+ *  script that runs across a deploy. A dirty checkout is REFUSED: HEAD would not name the code that ran, and this sha
+ *  is first-write-wins evidence. Exported for tests; callers use `readExactArchiveBuildSha()`. */
+export function exactArchiveBuildShaFrom(identity: () => ScriptIdentity): string {
+  let id: ScriptIdentity;
+  try {
+    id = identity();
+  } catch (err) {
+    throw new Error(`[B75 sweep] exact archive producing build identity is unavailable: ${(err as Error).message}`);
   }
-  return value;
+  if (id.dirty) {
+    throw new Error(`[B75 sweep] exact archive producing build identity refused: the checkout at ${id.buildSha} is dirty, so HEAD does not name the code that ran`);
+  }
+  return id.buildSha;
+}
+
+export function readExactArchiveBuildSha(): string {
+  return exactArchiveBuildShaFrom(() => scriptIdentity('exact-archive-evidence'));
 }
 
 /** Insert once, then compare every field. A retry may confirm the same fact;

@@ -20,10 +20,12 @@
  * And a write that DOES land after the ceiling resolves the timeout alert itself, chained after the raise so it can
  * never run before the row it resolves exists (Langston Step-4 F2); a 'failed' alert has no such closer by design.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
+import { bootId as processBootId, buildSha as processBuildSha } from '../../core/process-identity.js';
 
-/** This process's boot identity. One boot record per value (unique in the table). */
-export const CRYPTO_RECORDER_BOOT_ID = randomUUID();
+/** This process's boot identity. One boot record per value (unique in the table). Since B-MEASUREMENT-BUILD-STAMP P-2
+ *  it IS the process's one boot id (`process-identity.ts`), so `crypto_recorder_boots.boot_id` joins `process_boots`. */
+export const CRYPTO_RECORDER_BOOT_ID = processBootId;
 /** When this process started — same formula as the refresh's running_set_age_hours, so the reconstruction can match a
  *  boot row to the process start a refresh run implies. */
 export const CRYPTO_RECORDER_PROCESS_STARTED_AT = new Date(Date.now() - process.uptime() * 1000);
@@ -93,7 +95,7 @@ export interface BootRecordDeps {
   addAlert: (a: AlertArgs) => Promise<unknown>;
   /** Resolve every non-terminal alert on the key; returns the ids resolved. */
   resolveAlert: (dedupeKey: string, evidence: string) => Promise<string[]>;
-  /** null when dist/BUILD_SHA is absent or malformed — never invented. */
+  /** null when the running bundle carries no valid build identity — never invented. */
   buildSha: () => Promise<string | null>;
   log: (line: string) => void;
   error: (line: string) => void;
@@ -115,10 +117,8 @@ const defaultDeps: BootRecordDeps = {
     const alerts = await import('../system-alerts.js');
     return alerts.resolveAlertsByDedupeKey(dedupeKey, BOOT_RECORD_ACTOR, evidence, 'engine');
   },
-  buildSha: async () => {
-    const { readBuildSha } = await import('../cost-environment-writer.js');
-    return readBuildSha().sha;
-  },
+  // B-MEASUREMENT-BUILD-STAMP P-4: the running process's build (one source), not the build file on disk.
+  buildSha: async () => processBuildSha,
   log: (line) => console.log(line),
   error: (line) => console.error(line),
   ceilingMs: BOOT_RECORD_WRITE_CEILING_MS,

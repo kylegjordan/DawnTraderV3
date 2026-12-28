@@ -12,7 +12,7 @@
  * ⛔ The rows are written whole, every lane and stage, NEVER summed (`getLevelBasisFunnel` returns rows by design).
  */
 import { promises as fs } from 'node:fs';
-import { readFileSync } from 'node:fs';
+import { buildSha as processBuildSha } from '../core/process-identity.js';
 import { getLevelBasisFunnel } from '../core/calculations/level-basis.js';
 
 export const LEVEL_BASIS_FUNNEL_FILE = '/var/log/dawntrader/level-basis-funnel.jsonl';
@@ -23,10 +23,6 @@ const numOrNull = (v: string | undefined): number | null => {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 };
-
-function readBuildSha(): string | null {
-  try { return readFileSync('dist/BUILD_SHA', 'utf8').trim() || null; } catch { return null; }
-}
 
 /** One snapshot line. Pure apart from the clock and the process facts it is handed, so a test can build one. */
 export function buildFunnelSnapshotLine(nowMs: number, proc: {
@@ -58,7 +54,7 @@ async function writeOnce(): Promise<void> {
     pid: process.pid,
     pmUptimeMs: numOrNull(process.env.pm_uptime),
     pmRestartCount: numOrNull(process.env.restart_time),
-    buildSha: readBuildSha(),
+    buildSha: processBuildSha, // B-MEASUREMENT-BUILD-STAMP P-4: the running bundle's build, not the file on disk
   });
   try {
     await fs.appendFile(LEVEL_BASIS_FUNNEL_FILE, line, 'utf8');
