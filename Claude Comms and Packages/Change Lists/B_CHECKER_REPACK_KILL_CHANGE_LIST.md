@@ -101,7 +101,10 @@ exec "${POLLER[@]}"
   (`checker_gc.py:67`). A `system.slice` "killed by the OOM killer" notice at 06:42:02Z is not a kill: the kernel log
   holds kill lines (that day 02:04:54Z to 06:04:46Z, all in `token-watch-followup`'s own memory group) and has none
   from 06:40Z to 06:43Z; all four such notices since 11-01 (12-18, 12-23, 12-26, 12-27) sit within two minutes after a
-  systemd reload or re-exec, none with a kernel kill line. No work; the headroom premise is unchanged.
+  systemd reload or re-exec, none with a kernel kill line. The check anyone can re-run without root:
+  `/sys/fs/cgroup/system.slice/memory.events.local` reads `oom_kill 0` while the slice's hierarchical `memory.events`
+  reads `oom_kill 940` (staging up since 03-30, no reboot; Langston, Step 4), so nothing in `system.slice` itself
+  was ever killed. No work; the headroom premise is unchanged.
 - The assertion is your r5 fence: `GIT_CONFIG_COUNT` replaces the list wholesale and a `-c` (`GIT_CONFIG_PARAMETERS`)
   outranks it, so the values in effect are read back.
 - The `GOV_*` overrides exist for the harness only; the units set none.
