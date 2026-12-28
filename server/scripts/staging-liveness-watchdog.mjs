@@ -17,6 +17,10 @@
  *             STARTED and FINISHED since its last scheduled 05:00Z (B-DISK-FILE-TIERING amendment 1, H-2):
  *             it watches the archive crons and nothing watched it.
  *
+ * Also, at most once a day, it runs the alert-store compaction as a child process (B-XSTOCK-SCAN-STALLS design B
+ * r2 §4): `system-alerts compact`, killed at 120 s, never between 02:00-03:15Z or 14:30-21:00Z, and only when the
+ * run's checks left room under the unit's 180 s limit. The compaction raises its own oversize and stale alarms.
+ *
  * An occurrence is stored before either the CLI or the plain-Node fallback
  * commits its UUID to the shared ledger. A passing check saves a recovery
  * against the observed occurrence independently of ledger contention. The
@@ -396,7 +400,59 @@ async function observeCheck(check, open) {
   return { dedupeKey, errKey, observed, observedError };
 }
 
+// ─── Design B r2 §4: the daily alert-store compaction ─────────────────────────────────────────────────────────
+const COMPACT_LAUNCH_FILE = process.env.WATCHDOG_COMPACT_LAUNCH_FILE || `${STATE_FILE}.compact-launch.json`;
+export const COMPACT_KILL_MS = 120_000;
+export const COMPACT_MIN_GAP_MS = 24 * 3_600_000;
+/** 45 s of checks + 120 s of compaction = 165 s, under dawntrader-watchdog.service's TimeoutStartSec=180. */
+export const COMPACT_MAX_START_ELAPSED_MS = 45_000;
+/** UTC minute-of-day windows with no compaction: 02:00-03:15 (the archive crons) and 14:30-21:00 (design B r2 §4). */
+export const COMPACT_QUIET_UTC_MINUTES = [[120, 195], [870, 1260]];
+
+export function compactionDecision({ nowMs, lastLaunchMs, elapsedMs }) {
+  const d = new Date(nowMs);
+  const minute = d.getUTCHours() * 60 + d.getUTCMinutes();
+  if (COMPACT_QUIET_UTC_MINUTES.some(([from, to]) => minute >= from && minute < to)) return { run: false, reason: 'quiet window' };
+  if (lastLaunchMs !== null && nowMs - lastLaunchMs < COMPACT_MIN_GAP_MS) return { run: false, reason: 'ran within 24 h' };
+  if (elapsedMs > COMPACT_MAX_START_ELAPSED_MS) return { run: false, reason: `checks took ${Math.round(elapsedMs / 1000)} s` };
+  return { run: true, reason: 'due' };
+}
+
+function readLastCompactLaunchMs() {
+  try {
+    const at = Date.parse(JSON.parse(fs.readFileSync(COMPACT_LAUNCH_FILE, 'utf8')).launchedAt);
+    return Number.isFinite(at) ? at : null;
+  } catch (error) {
+    if (error.code !== 'ENOENT') log(`compact: launch record unreadable (${error.message?.slice(0, 120)}), treating as never run`);
+    return null;
+  }
+}
+
+/** Never throws: a compaction failure must not fail the watchdog run. A missed or failed day is the CLI's stale alarm. */
+async function maybeCompact(runStartMs) {
+  try {
+    const nowMs = Date.now();
+    const decision = compactionDecision({ nowMs, lastLaunchMs: readLastCompactLaunchMs(), elapsedMs: nowMs - runStartMs });
+    if (!decision.run) return;
+    // Stamp the launch BEFORE starting, so a child that dies early still counts as today's attempt.
+    await writeDurably(COMPACT_LAUNCH_FILE, JSON.stringify({ launchedAt: new Date(nowMs).toISOString(), run: RUN_ID }));
+    // node + tsx directly, not `npm run`: the 120 s SIGTERM must reach the process doing the work (tsx relays it to
+    // its child); killing npm would leave the compaction running behind it.
+    const { stdout } = await pExecFile(process.execPath, [
+      path.join(APP_DIR, 'node_modules/tsx/dist/cli.mjs'), 'scripts/system-alerts.ts', 'compact', '--by', 'alert-store-compactor',
+    ], { cwd: APP_DIR, timeout: COMPACT_KILL_MS, killSignal: 'SIGTERM', env: { ...process.env, SYSTEM_ALERTS_FILE: path.resolve(ALERTS_FILE) } });
+    const out = cliJson(stdout);
+    const r = out?.result;
+    log(`compact: ${out?.kind ?? 'unparsed'} run=${out?.runId ?? '?'}` +
+      (r ? ` moved=${r.moved} live=${r.liveRows} rows/${r.liveBytes} B locked=${r.lockedMs} ms oversize=${out.oversize}` : ''));
+  } catch (error) {
+    if (error?.code === 3) { log('compact: another compaction holds the lock; skipped'); return; }
+    log(`compact: FAILED${error?.killed ? ` (killed at ${COMPACT_KILL_MS / 1000} s)` : ''}: ${String(error?.stderr || error?.message || error).slice(0, 300)}`);
+  }
+}
+
 async function main() {
+  const runStartMs = Date.now();
   const before = readStateBytes();
   const state = loadState(before);
   state.streaks = state.streaks || {};
@@ -465,6 +521,7 @@ async function main() {
     await saveState(state, before);
   } finally {
     await retryPending();
+    await maybeCompact(runStartMs);
   }
 }
 
