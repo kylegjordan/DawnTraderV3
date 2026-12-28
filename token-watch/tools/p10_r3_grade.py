@@ -54,19 +54,24 @@ THE STOP TERMS (KD-278, Kyle 2026-12-28 ~09:49Z, relayed by PM; they replace KD-
   PAUSE        the SECOND memory stop in a row, or ANY stop at the 4-hour limit (result "timeout"): Infra pauses the
                job and PM takes it to Kyle (term 2). "In a row" uses the one predecessor rule (real_predecessor): a
                lock skip between two memory stops does not break the chain; any other run does.
-  RESTORE      a real error (term 3): a LIVENESS-FAILED run whose systemd result is "success", "exit-code",
-               "signal" or "core-dump" -- it crashed, or exited non-zero on a fault that is not the catch-up page.
-               PM is told before any restore (KD-274 standing order).
-  READ-BY-HAND a NO-RECEIPT run, or a LIVENESS-FAILED run whose systemd result is missing or not one named here: a
-               missing or broken run record is not a result, so Infra reads that run by hand (term 3). Never a
-               restore by itself.
+  RESTORE      a real error (term 3): a LIVENESS-FAILED run that EXITED on a fault (systemd result "success" or
+               "exit-code", main process "exited" -- a non-zero exit that is not the catch-up page alone), or that
+               CRASHED (main process "killed"/"dumped" by SEGV, ABRT or BUS). PM is told before any restore (KD-274
+               standing order).
+  READ-BY-HAND a NO-RECEIPT run; a LIVENESS-FAILED run whose systemd result or signal is missing or not one named
+               here; a run killed by KILL or TERM from outside (an outside kill, or a host-level memory kill, is no
+               evidence the new version is faulty: Langston BLOCKER-2 1587101769207513200); and a memory stop whose
+               real predecessor is NO-RECEIPT (the chain cannot be READ across a broken record, so it is neither a
+               retry nor a pause: Langston BLOCKER-1). A missing or broken run record is not a result, so Infra reads
+               that run by hand (term 3). Never a restore by itself.
   TO-KYLE      a CURSOR-LOST run (C-2; unchanged).
   KEEP         a BOUND-BREACHED run: "not fixed", the new version stays (KD-274 term 2; unchanged).
   (none)       PASS and the two lock skips.
   ⚠️ NOT GRADED HERE: term 3's other trigger, the new version DAMAGING THE STUDY'S FILES. Nothing in the stop-post
      record or the journal can show it, so `stop_terms.damage` says so on every grade and Infra checks it by hand.
   `stop_terms.first_stop` is the first run whose action is PAUSE or RESTORE, in journal order: under the terms the
-  job should not have run past it, so a population that continues past one is named (`ran_past_stop`).
+  job should not have run past it, so a population that continues past one is named (`ran_past_stop`: the runs after
+  it other than lock skips -- a NO-RECEIPT run counts, because the job did run; it is NOT the COUNTED set).
 
 THE LEGS, per run, cap 512 MiB (`MemoryMax=512M`): (1) SERVICE_RESULT is in the allowlist LEG1_RESULTS ("success",
 "exit-code"); "oom-kill", "timeout", "signal", "core-dump" or a missing result fails it; (2) the main process and the
@@ -134,11 +139,17 @@ KILL_RESULTS = ("oom-kill", "timeout", "signal", "core-dump")
 MAX_SKIPS_AFTER_KILL = 2
 LOCK_SKIPS = ("LOCK-SKIPPED", "LOCK-BUSY")
 # THE STOP TERMS (KD-278). MEMORY_STOP leads to RETRY, a second in a row to PAUSE; TIME_STOP to PAUSE at once. A
-# LIVENESS-FAILED run with a REAL_ERROR result leads to RESTORE; any other result (missing, or one systemd adds later)
-# is read by hand, because a broken record is not a result (term 3).
+# LIVENESS-FAILED run that exited on a fault (EXITED_ERROR_RESULTS, main "exited") or crashed (CRASH_SIGNALS) leads to
+# RESTORE; an outside kill (OUTSIDE_SIGNALS) and anything missing or unnamed are read by hand (term 3).
+# What systemd writes, MEASURED on Helsinki, systemd 255.4, transient units, 2026-12-28: EXIT_STATUS carries the signal
+# NAME, never its number. SIGKILL -> result "signal", killed/KILL. SIGTERM -> result "success", killed/TERM (a clean
+# signal for systemd, so the result alone would read it as a fault exit). SIGSEGV, SIGABRT -> "core-dump", dumped/SEGV,
+# dumped/ABRT. The runtime limit -> "timeout", killed/TERM, or killed/KILL when the process ignores TERM.
 MEMORY_STOP = "oom-kill"
 TIME_STOP = "timeout"
-REAL_ERROR_RESULTS = ("success", "exit-code", "signal", "core-dump")
+EXITED_ERROR_RESULTS = ("success", "exit-code")
+CRASH_SIGNALS = ("SEGV", "ABRT", "BUS")
+OUTSIDE_SIGNALS = ("KILL", "TERM")
 STOPPING_ACTIONS = ("PAUSE", "RESTORE")
 COUNTED = ("PASS", "BOUND-BREACHED", "LIVENESS-FAILED", "CURSOR-LOST")
 # The pages an exit 1 may carry and still pass leg 2. `buckets_behind` is the catch-up page; the two backlog arms
@@ -291,7 +302,7 @@ def grade_run(inv, recs):
     rc = sp.get("receipt") if isinstance(sp.get("receipt"), dict) else None
     g.update(service_result=sp.get("service_result"), dead_jsonl_lines=sp.get("dead_jsonl_lines"),
              dead_jsonl_bytes=sp.get("dead_jsonl_bytes"), memory_peak_bytes=sp.get("memory_peak_bytes"),
-             stoppost_faults=sp.get("faults"))
+             stoppost_faults=sp.get("faults"), main_exit_code=sp.get("exit_code"), main_exit_status=sp.get("exit_status"))
     # Leg 1 is an ALLOWLIST (Langston, A4b CHANGES): the unit carries no SuccessExitStatus=, so "success" and
     # "exit-code" are the only results a healthy run can produce. A missing result, "oom-kill", "timeout", "signal",
     # "core-dump" or anything else fails it and is named; "not oom-kill" credited every other value and an absent one.
@@ -600,18 +611,31 @@ def run_action(grades, i):
         if prev.get("outcome") == "LIVENESS-FAILED" and prev.get("service_result") == MEMORY_STOP:
             return "PAUSE", ("second memory stop in a row (after %s): Infra pauses the job, PM takes it to Kyle "
                              "(KD-278 term 2)" % prev["invocation"])
+        if prev.get("outcome") == "NO-RECEIPT":
+            return "READ-BY-HAND", ("a memory stop straight after a run with no usable record (%s): the chain cannot "
+                                    "be read across a broken record, so it is neither a retry nor a pause; Infra reads "
+                                    "it by hand (KD-278 terms 2-3)" % prev["invocation"])
         return "RETRY", "stopped for memory: the new version stays and tries again; PM tells Kyle (KD-278 term 1)"
-    if res in REAL_ERROR_RESULTS:
-        return "RESTORE", ("a real error (systemd result %r): the old version comes back, PM told first "
-                           "(KD-278 term 3)" % (res,))
-    return "READ-BY-HAND", ("systemd result %r is missing or not one the terms name: not a result, Infra reads this "
-                            "run by hand (KD-278 term 3)" % (res,))
+    how, sig = g.get("main_exit_code"), g.get("main_exit_status")
+    if how == "exited" and res in EXITED_ERROR_RESULTS:
+        return "RESTORE", ("a real error (systemd result %r, exited %s): the old version comes back, PM told first "
+                           "(KD-278 term 3)" % (res, sig))
+    if how in ("killed", "dumped") and sig in CRASH_SIGNALS:
+        return "RESTORE", ("crashed on SIG%s: a real error, the old version comes back, PM told first "
+                           "(KD-278 term 3)" % (sig,))
+    if how == "killed" and sig in OUTSIDE_SIGNALS:
+        return "READ-BY-HAND", ("killed by SIG%s from outside (an outside kill, or a host-level memory kill): no evidence "
+                                "the new version is faulty, Infra reads this run by hand (KD-278 term 3)" % (sig,))
+    return "READ-BY-HAND", ("systemd result %r, main %s/%s, is missing or not one the terms name: not a result, Infra "
+                            "reads this run by hand (KD-278 term 3)" % (res, how, sig))
 
 
 def stop_terms(grades):
     """The grade-level summary of the stop terms (KD-278)."""
-    first = next((g for g in grades if g.get("action") in STOPPING_ACTIONS), None)
-    after = 0 if first is None else sum(1 for g in grades[grades.index(first) + 1:] if g["outcome"] not in LOCK_SKIPS)
+    at = next((i for i, g in enumerate(grades) if g.get("action") in STOPPING_ACTIONS), None)
+    first = None if at is None else grades[at]
+    # Runs after the first stop other than lock skips (a NO-RECEIPT run counts: the job did run). Not the COUNTED set.
+    after = 0 if at is None else sum(1 for g in grades[at + 1:] if g["outcome"] not in LOCK_SKIPS)
     return {"first_stop": None if first is None else {"invocation": first["invocation"], "action": first["action"],
                                                       "why": first["action_why"]},
             "ran_past_stop": after,

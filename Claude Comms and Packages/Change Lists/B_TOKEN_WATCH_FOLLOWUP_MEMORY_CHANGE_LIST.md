@@ -2099,8 +2099,8 @@ version", and a memory kill was LIVENESS-FAILED, so the report would have read a
   `exit-code`, `signal` or `core-dump` is **RESTORE** (a real error, term 3; PM told first). A NO-RECEIPT run, or a
   LIVENESS-FAILED run with no systemd result or one the terms do not name, is **READ-BY-HAND** (term 3: a missing or
   broken record is not a result). CURSOR-LOST stays TO-KYLE and BOUND-BREACHED stays KEEP.
-- `stop_terms`: `first_stop` (the first PAUSE or RESTORE in journal order), `ran_past_stop` (counted runs after it,
-  lock skips excluded), `memory_stops`, `tell_kyle`, `read_by_hand`, and `damage`.
+- `stop_terms`: `first_stop` (the first PAUSE or RESTORE in journal order), `ran_past_stop` (the runs after it other
+  than lock skips; a NO-RECEIPT run counts, so this is not the COUNTED set), `memory_stops`, `tell_kyle`, `read_by_hand`, and `damage`.
 - ⚠️ **Not graded, stated on every grade:** term 3's other trigger, the new version damaging the study's files. The
   stop-post record and the journal cannot show it; Infra checks it by hand.
 
@@ -2115,3 +2115,50 @@ findings. `test_p10_last_seen_trim.py` 43/43.
 **Rides with** the local F-1/F-2/C-5 commit (`29cf17293`, Langston's two text items on `74de9e9b5`), so Langston rules
 one pushed sha covering F-1, F-2, C-5 and the stop terms. Nothing installs from this; PM sets the install time after
 the ruling, between two runs, clear of 14:30–15:30Z on 12-28.
+
+## Step 9 — P10 memory fix: Langston's two blockers on `fb653cf86` (Infra Claude, 2026-12-28 ~13:5xZ)
+
+**Ruling.** Langston `1587101769207513200`: CHANGES NEEDED, one item. F-1, F-2, C-5, the manifest bump and the shape of
+`run_action`/`stop_terms` approved as written; the memory-stop prohibition of KD-278 leaked through two arms.
+
+**BLOCKER-1 (he measured it: `oom-kill → NO-RECEIPT → oom-kill` graded `[RETRY, READ-BY-HAND, RETRY]` with
+`memory_stops=2`, no pause).** A lock skip carries an invariant (consumed no bucket, cursor untouched); NO-RECEIPT
+carries none, and may itself have been a memory stop whose record broke. Now: a memory stop whose `real_predecessor`
+is NO-RECEIPT is **READ-BY-HAND** (the chain cannot be READ across a broken record). The next memory stop after that
+one pauses (K16). K5 (a run that finished between two memory stops breaks the chain) is unchanged.
+
+**BLOCKER-2 (`signal` → RESTORE was wrong for SIGKILL).** Measured first, on Helsinki, systemd 255.4-1ubuntu8.18,
+transient units, what systemd writes to the stop-post environment:
+
+| stop | `SERVICE_RESULT` | `EXIT_CODE` | `EXIT_STATUS` |
+|---|---|---|---|
+| `kill -s KILL` (main) | `signal` | `killed` | `KILL` |
+| `kill -s TERM` (main) | `success` | `killed` | `TERM` |
+| `kill -s SEGV` | `core-dump` | `dumped` | `SEGV` |
+| `kill -s ABRT` | `core-dump` | `dumped` | `ABRT` |
+| `RuntimeMaxSec` stop | `timeout` | `killed` | `TERM` |
+| the same, TERM ignored | `timeout` | `killed` | `KILL` |
+
+Two consequences beyond the ruling: (1) systemd writes the signal NAME, never the number, so every fixture's `es="9"`
+was a shape systemd never produces; (2) an outside SIGTERM arrives as result **`success`**, which the old
+`REAL_ERROR_RESULTS` read as a fault exit, so it would have RESTORED. Now (`run_action`, after the time and memory
+arms): main `exited` with result `success`/`exit-code` → RESTORE (a fault exit, K9); `killed`/`dumped` by
+SEGV/ABRT/BUS → RESTORE (a crash); `killed` by KILL/TERM → READ-BY-HAND (an outside kill, or a host-level memory
+kill, is no evidence the new version is faulty); anything else, including a numeric signal → READ-BY-HAND.
+`REAL_ERROR_RESULTS` is replaced by `EXITED_ERROR_RESULTS`, `CRASH_SIGNALS`, `OUTSIDE_SIGNALS`; `grade_run` now keeps
+the stop-post's `exit_code`/`exit_status` as `main_exit_code`/`main_exit_status`.
+
+**Nits.** `ran_past_stop` worded as "runs other than lock skips" (docstring, here, and K17 pins that a NO-RECEIPT run
+after the stop counts). `stop_terms` finds the first stop by position (`enumerate`), not `grades.index`.
+
+**Fixtures.** `kill_stop` carries what systemd writes per result (table above); A2, A3, the kill-lookback fixture and
+K10 use `KILL`/`TERM`.
+
+**Tests and mutants.** K6 both timeout shapes; K7 the three sets; K8 SEGV/ABRT/BUS restore; K8b the measured SIGKILL
+and SIGTERM shapes read by hand; K8c a numeric signal read by hand; K15 BLOCKER-1 with the middle run as two records
+and as no record; K16; K17. Laptop: PASS 241 FAIL 0 SKIP 24. Mutants: one retired (`signal` is not a real error),
+five added (an exit-code fault is read by hand; a crash is read by hand; the fault-exit arm ignores how the process
+ended, i.e. an outside SIGTERM restores; an outside kill restores; a memory stop after a broken record retries).
+The mutant `an unnamed systemd result restores` was re-pointed at the reworded line (its old text no longer matched,
+so it ran NOT-APPLIED on the first laptop pass; the harness counts that as not killed, which is how it was caught).
+**111 mutants**; manifest entry 57 `declared` 107 → 111. Laptop result and `mutation-anchor-check --ci` in the commit.
