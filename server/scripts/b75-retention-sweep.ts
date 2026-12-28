@@ -272,7 +272,7 @@ const PLAIN_RETENTION_TABLES: PlainRetentionTableSpec[] = [
   // closed_trades: first-ever retention policy — archived-then-removed at the
   // Kyle-set 365, never bare-deleted. A row with NULL closed_at is a position still
   // OPEN: its record is written at open and closed in place (a never-filled maker
-  // pending is closed as 'never_filled' WITH closed_at set). Such rows sit outside
+  // pending is closed with reason never-filled AND closed_at set). Such rows sit outside
   // every range predicate (NULL < cutoff is not true), so an open trade never ages.
   // Nothing logs the exclusion. (Corrected 2026-12-28, B-TRADE-RECORD-RETENTION.)
   { table: 'closed_trades', timestampColumn: 'closed_at', retentionConstantName: 'closed_trades.hot_retention_days', archive: true, extraPredicate: 'closed_at IS NOT NULL', explorationTally: true },
