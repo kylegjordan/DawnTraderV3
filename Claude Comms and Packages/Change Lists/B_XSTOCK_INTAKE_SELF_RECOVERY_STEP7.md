@@ -545,3 +545,23 @@ Population: Nov 24, 25, 26 (closed), 27, 30, Dec 1, 2, 3, 4, 7, 8, 21, 22, 23, 2
 5. Record: the pre-clear log (`preclear_<DAY>.log`: count before, each resolve, count after, times) goes into §8/§9's run record beside the take gate line.
 
 **Open, still for Langston (asked 1587158440331972720):** whether the take gate (a′) stands beside this. Both are NO-GO arms; neither can turn a no-lock day into a lock.
+
+### 7.5 Langston's ruling on the 14:47Z drop (1587163047019937905, 17:39Z, on my 1587125734193897636) · written 2026-12-28 ~17:43Z, BEFORE Jan 4
+
+**(b) APPROVED, with a correction to §7's record: the instrument was NOT absent.** `cf5767b5` is the `ohlc-writer-permanent-xstock_spot` page, minted 14:47:54.407Z, 1.4 s after the freeze ended. Its body says the rows "were discarded rather than retried" and that the admission "remains as an orphan until repaired". "Nothing was lost" was asserted with that page already raised. **So post.sh's permanent-drop lines buy a SECOND reader, not a missing signal.**
+
+**The new check, pre-declared here and not to be rewritten after Jan 4 (post.sh at this commit, installed on staging):**
+- **Population:** `xstock_bar_projection_flush_admission` rows admitted in [LOCK, RELEASE + 60 s) with no `xstock_bar_projection_flush_completion` row (join on `flush_id`).
+- **Why 60 s:** the 25 s server statement bound plus the 30 s client bound (`server/db.ts`, `POOL_STATEMENT_TIMEOUT_MS` / `POOL_QUERY_TIMEOUT_MS`) is the longest a statement in flight at release can outlive it; rounded up to a whole 5 s flush tick.
+- **When:** read at RELEASE + 10 min or later. An orphan with no PERMANENT line is still RETAINED (retries have no attempt cap; `XSTOCK_STUCK_FLUSH_ALERT_AT` 12 pages), so re-read at RELEASE + 60 min before calling it a drop.
+- **Magnitude comes from this read only**, as orphan flushes and their frames. Never from an alert row count: the in-process latch and unresolved-key suppression let one row cover many flushes.
+- **Pre-declared outcome:** a held snapshot dropped permanently FAILS D4 ("nothing retained is dropped"), separately from any VOID.
+- **Control, Dec 28 window [14:44:58, 14:49:29 + 60 s), read 17:41Z:** 13 admitted, 12 completed, 1 orphan = `85bcf0fa` (admitted 14:44:59.6, 166 frames), and the alert block returns `cf5767b5`. Both known positives found. Family reach (Langston): 7 `ohlc-writer-permanent` rows, Sep 11 to Dec 28, all resolved.
+
+**(a) APPROVED as a fold (disposition 1) into KD-183, with four conditions, owed in the design before any code:**
+1. A client timeout is not equivalent to a server cancel (57014). After `query_timeout` no cancel is sent, so the earlier statement may still be running when a retry re-enters the same flush ID; R5d's idempotency covers a retry after a commit, not one concurrent with a live earlier execution. Destroying the socket does not end the backend synchronously. **Either prove the earlier statement is already dead (on Dec 28 it was: the 25 s server bound expired before the 30 s timer) or carry an explicit guard, and say which, with the line.**
+2. Fence the inverted ORDER, not the message text. `b-archive-network-retry.test.ts:8` asserts 4 `Query read timeout` cases stay permanent; name which move and which must stay (crypto lane, admission arm), or the control passes vacuously.
+3. Name the successor alarm: once this is no longer permanent, `ohlc-writer-permanent-xstock_spot` stops paging for it. The retained `PROJECTION TIMEOUT` line plus `XSTOCK_STUCK_FLUSH_ALERT_AT` 12 must be stated in the same change.
+4. Disposition 1 into KD-183, no new batch.
+
+**Placement note:** this is the change Kyle moved to the after-live list on Nov 4 (`B-WRITE-TIMEOUT-ORDERING`, `PRE_LIVE_SPRINT.md:310`). The CC-C and Langston answer is the fold above; because it moves work Kyle placed after live, PM takes it to Kyle (PM 1587127183888097435). No code before his word, and none before Jan 6 21:17Z in any case. Jan 4 and Jan 5 therefore run the current code, and the check above grades them.

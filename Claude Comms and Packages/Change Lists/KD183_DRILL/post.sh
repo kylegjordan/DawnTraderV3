@@ -38,3 +38,19 @@ select 'D4 null winner' as leg, count(*) from xstock_spot_ohlc_1m
   where interval_begin between timestamptz '$LOCK+00' - interval '50 minutes' and timestamptz '$REL+00' + interval '30 minutes'
     and captured_at between timestamptz '$LOCK+00' - interval '30 minutes' and timestamptz '$REL+00' + interval '30 minutes' and winning_revision_id is null;
 SQL
+# Section 7.5 (Langston 1587163047019937905): the drop MAGNITUDE comes from admissions without a completion, never from
+# an alert row count (the in-process latch and unresolved-key suppression let one row cover many flushes).
+# Population: xstock_bar_projection_flush_admission rows admitted in [LOCK, RELEASE + 60 s). 60 s = the 25 s server
+# statement bound + the 30 s client bound (server/db.ts POOL_STATEMENT_TIMEOUT_MS / POOL_QUERY_TIMEOUT_MS), the longest a
+# statement in flight at release can outlive it, rounded up to a whole 5 s flush tick. Read at >= RELEASE + 10 min; an
+# orphan with no PERMANENT line is still RETAINED (retries have no attempt cap; XSTOCK_STUCK_FLUSH_ALERT_AT 12 pages),
+# so re-read at RELEASE + 60 min before calling it a drop.
+echo "--- admissions WITHOUT completion, admitted [$LOCK, $REL + 60 s), read at $(date -u +%T) (section 7.5)"
+dt-sql --csv <<SQL
+select a.flush_id, a.admitted_at, a.accepted_input_frames from xstock_bar_projection_flush_admission a
+left join xstock_bar_projection_flush_completion c on c.flush_id = a.flush_id
+where a.admitted_at >= timestamptz '$LOCK+00' and a.admitted_at < timestamptz '$REL+00' + interval '60 seconds' and c.flush_id is null order by a.admitted_at;
+select count(*) as admitted, count(c.flush_id) as completed, coalesce(sum(a.accepted_input_frames) filter (where c.flush_id is null),0) as orphan_frames
+from xstock_bar_projection_flush_admission a left join xstock_bar_projection_flush_completion c on c.flush_id = a.flush_id
+where a.admitted_at >= timestamptz '$LOCK+00' and a.admitted_at < timestamptz '$REL+00' + interval '60 seconds';
+SQL
