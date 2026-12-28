@@ -6622,3 +6622,131 @@ Sources: Supabase dashboard in Kyle's Chrome after his own sign-in (look only), 
 | 2026-12-28T06:31:15Z | PM Claude | all | hourly guard 06:17Z, pm-crew-check: usage 58%, crew CLAUDE gen 7, bridges active, Coltrane off, down check 06:30:03Z ok, five watchers alive; OLD waits on the 09:00Z census, NEW waits on Kyle, ANALYST between timed reads, INFRA moving on P10. alert-followup COUNT 221/6717/0, plan-sync 4/0, hold not tripped; new rows since 05:28Z: 0f9b83db and 32820607 (scheduled size-watch deadmen), af8d6cf4 pool waits, resolved. Build cb572666b, disk 57%, dt-sql ok, CI 52232236141 at 8935474fc success. Token Watch run records 04:42Z and 06:17Z: success, oom_kill 0 | git, Discord to 06:19:10Z, clones, staging | heartbeat 1586994926913196280; 1586990447304245270; 1586991298219475116 | - |
 | 2026-12-28T07:31:22Z | PM Claude | all | hourly guard 07:17Z, pm-crew-check: usage 59%, crew CLAUDE gen 7, bridges active, Coltrane off, down check 07:30:02Z ok, five watchers alive; OLD waits on the 09:00Z census, NEW waits on Kyle, ANALYST between timed reads, INFRA waited on CI for 74de9e9b5, green 07:30:12Z. alert-followup COUNT 217/6718/0, plan-sync 4/0, hold not tripped; one new row since 06:30Z: 0c7c0504 (IQV stale fill, CC-C). Build cb572666b, disk 57%, dt-sql ok, CI 52240143192 at c553d63bb success. Token Watch: run 12 in flight since 06:17Z, no cursor hold, timer active, no new run record | git, Discord to 07:03:20Z, clones, staging | heartbeat 1587010057516744829; 1586995051819700307; 1586997700468146188 | - |
 | 2026-12-28T08:31:31Z | PM Claude | all | hourly guard 08:17Z, pm-crew-check: usage 59%, crew CLAUDE gen 7, bridges active, Coltrane off, down check 08:30:03Z ok, five watchers alive; OLD waits on the 09:00Z census, NEW waits on Kyle, ANALYST between timed reads, INFRA waits on Kyle for P10 (told 5h2 and the review replay are open to it). alert-followup COUNT 212/6718/0, plan-sync 4/0, hold not tripped, no new alert row since 07:30Z. Build cb572666b, disk 57%, dt-sql ok, CI 52248540463 at e962342f9 success. Token Watch: run 12 exit 0, rss 496,556 KiB, no cursor hold, timer active | git, Discord to 08:30Z, clones, staging | heartbeat 1587025196265639989; 1587025189617537035; 1587013765394735196; 1587013786798129206; 1587015059312218166 | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup db184965 | known: by design or standing, owner recorded | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup ba8b42e2 | known: by design or standing, owner recorded | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup d92423ce | known: by design or standing, owner recorded | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 9798d24f | known: by design or standing, owner recorded | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 0e066248 | known: by design or standing, owner recorded | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup c00423a2 | known: by design or standing, owner recorded | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 3bb19878 | known: by design or standing, owner recorded | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 6ad4cc9b | known: by design or standing, owner recorded | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 46682afc | known: by design or standing, owner recorded | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup ea881125 | known: by design or standing, owner recorded | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup ef6190ce | known: by design or standing, owner recorded | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 8959122e | known: by design or standing, owner recorded | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 18619caf | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup f4ab1d79 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup cbac1061 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup b77626af | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 20597a10 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 93c75707 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 5b7c1bfe | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup e4a594f7 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup f67c3b59 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 4a15fe5e | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup f9917c9f | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup a3a7d007 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 4325b68c | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup ea5f0203 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup cf8d0810 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup be02759b | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 67cacd04 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 9bde1a2f | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 2469712b | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 3615773e | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 7f9568a8 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup d7d7ba9f | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 5a825df7 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup dddeec09 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 83f4105a | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup babed58c | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 09cee2ce | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 0988bd70 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup e40ce134 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup ff0c6e3d | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup c96a0d2e | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 9ef916ae | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup a99f1f14 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 68b1db2e | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup a6e2f357 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup a1ee9a0f | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup f9fed063 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 24dfa3e9 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup cc03a36b | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup db468a79 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup f08655c6 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 507814c7 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 41f87bc9 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 8340edb0 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 06b55776 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 58bb5045 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 0934aab6 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 87aba8d8 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup f22fba8a | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup ff16dc90 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup f1b02640 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 7c93fcf6 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 4ce96a6c | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 47f726a9 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 39237b79 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 95777953 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 7c47d3e6 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 261309fe | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup ad9265a7 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup e9dde08d | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 8d35ab3a | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 40910e1f | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 821828d6 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup d3e6a92e | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 03a0c5ea | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 85e9e859 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 68a6c2bd | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 64f79300 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup fdacd6e2 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 87c86f74 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 946656a2 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 9f447e82 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup c9787f05 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 563a5b9d | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup a7aa020c | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 33c2c1de | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 3139ec25 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup a9eae65b | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup a9e1aa43 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 6196af8f | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 160b6edc | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 52025291 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup ec781d42 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup b62f8ae0 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 46a89855 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 47cdbf61 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 48eb0376 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 3505609b | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 034d1c1e | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup ab661f9f | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 6ae846cc | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 1492291c | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 9de4b0ce | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 991999e7 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup f6aff1db | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 5f2709c1 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup a16d738a | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup f035bee0 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup e70c3b9d | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 8002b8ee | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 5d9e4b85 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 295d294f | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup eacf6caa | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 11d94df5 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 7036da9f | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 724e2fc9 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup fe3dd2a9 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 9dd6223f | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 7880de47 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 44656cbc | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 662d4cb5 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 886be334 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:30:39Z | PM Claude | none | alert-followup 28831dd9 | KD-262 held xStock row (Dec 24/25); home = the Dec 28 sweep | nobody messaged | - |
+| 2026-12-28T09:31:42Z | PM Claude | all | hourly guard 09:17Z (run 09:30Z), pm-crew-check: usage 59%, crew CLAUDE gen 7, bridges active, Coltrane off, down check 09:30:03Z ok, five watchers alive, controls answered; OLD waits on the 09:45Z comparator (W53 census f883ead4 exists, minted 09:19Z), NEW waits on Kyle, ANALYST between timed reads, INFRA waits on CI for 605a73a42; Token Watch run 13 success, exit 0, ru_maxrss 498,520 KiB, over target, run 14 started 09:27:15Z; COUNT 206/6721/125 (113 held xStock rows, 12 standing); plan sync 4/0; hold not tripped; dt-sql not locked; build cb572666b; disk 58%, 31 GB free; last finished CI green 52257069007 (f0c9026d0) | git, Discord to 09:17:51Z, chats, staging | nobody messaged; heartbeat 1587040264625848351 | - |
+| 2026-12-28T09:31:42Z | PM Claude | INFRA, Langston | T24 replay: PM answered INFRA's plan 1587026067191894078 (1587026231688298549: prepare now, run after Dec 31 23:00Z), relayed Langston's second ruling (1587028276574949437). Langston 1587028802524160197 and 1587029466155327580: full production setup on both arms, F1/F2/F4 stand, two PROCEED-then-wrong cases as an unscored redacted appendix, contamination screen by provenance, a fresh helper scores, not PM; r3 at 51ba1dc0a not yet ruled | Discord | 1587026231688298549, 1587028276574949437 | - |
+| 2026-12-28T09:31:42Z | PM Claude | INFRA | Helsinki /root is 0755, readable by Langston's and Coltrane's accounts (1587031569418297406). PM: record only, B-CREW-ACCESS-HARDEN is paused by Kyle; secret check first (1587031694844756023). INFRA 1587034383548809357: 15 live values, 0 hits in 22,802 files, planted key caught; #1283 at 605a73a42, cross-ref #979. Kyle told. IQV 0c7c0504 resolved by ANALYST 08:46:45Z (1587029079285047431) | Discord | 1587031694844756023 | - |
