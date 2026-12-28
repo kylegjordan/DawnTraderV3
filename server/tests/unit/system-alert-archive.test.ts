@@ -135,6 +135,15 @@ describe('case 2 — stale index', () => {
     expect(lookupArchive(alerts, { key: 'k1' }, log)).toMatchObject({ kind: 'indeterminate' });
     expect(logs[0]).toMatch(/case=full reason=archive-shrank/);
   });
+  it('readArchiveRows refuses a shrunk archive too, and still reads a grown one whole (Langston fold observation)', () => {
+    fs.writeFileSync(archive, lines(row('a1', 'k1'), row('a2', 'k2')));
+    writeIndex();
+    fs.appendFileSync(archive, lines(row('a3', 'k3')));
+    expect(readArchiveRows(alerts).map((r) => (r as { id: string }).id)).toEqual(['a1', 'a2', 'a3']);
+    fs.truncateSync(archive, Buffer.byteLength(lines(row('a1', 'k1'))));
+    // The survivors would read as the complete history; the reader refuses instead.
+    expect(() => readArchiveRows(alerts)).toThrow(/shrank below its index/);
+  });
   it('archive grown on the same inode stays a tail scan (the shrink refusal does not catch growth)', () => {
     fs.writeFileSync(archive, lines(row('a1', 'k1')));
     writeIndex();

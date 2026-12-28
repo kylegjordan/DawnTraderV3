@@ -92,6 +92,25 @@ describe('getAlertDedupeState joins the archive', () => {
     warn.mockRestore();
   });
 
+  it('the B75 sweep fatal exit writes a page noted earlier in the run before it exits (Langston Gate A fold nit)', async () => {
+    const { getAlertDedupeState, readAllAlerts, ARCHIVE_UNREADABLE_KEY } = await load();
+    const { runRetentionSweepProcess } = await import('../../scripts/b75-retention-sweep.js');
+    fs.writeFileSync(ARCHIVE, '{not json}\n');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let pagesAtExit = -1;
+    await runRetentionSweepProcess({
+      runCli: async () => {
+        expect(getAlertDedupeState('k1')).toBe('indeterminate'); // notes the archive, schedules the page
+        throw new Error('crash later in the sweep');
+      },
+      raiseAlert: (async () => undefined) as never,
+      exit: () => { pagesAtExit = readAllAlerts().filter((a) => a.dedupe_key === ARCHIVE_UNREADABLE_KEY).length; },
+    });
+    expect(pagesAtExit).toBe(1);
+    vi.restoreAllMocks();
+  });
+
   it('an index left without its archive is indeterminate, not absent (a missing archive must not read as "never")', async () => {
     const { getAlertDedupeState } = await load();
     fs.writeFileSync(INDEX, '{}');

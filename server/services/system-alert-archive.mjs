@@ -204,18 +204,41 @@ export function lookupArchive(alertsFile, query, log = console.warn) {
  */
 export function readArchiveRows(alertsFile) {
   const { archive, index } = archivePathsFor(alertsFile);
-  let buf;
+  let fd;
   try {
-    buf = fs.readFileSync(archive);
+    fd = fs.openSync(archive, 'r');
   } catch (err) {
     if (err.code !== 'ENOENT') throw new AlertArchiveUnreadable(`read archive: ${errorReason(err)}`, { cause: err });
     if (fs.existsSync(index)) throw new AlertArchiveUnreadable('index exists but the archive does not');
     return [];
   }
-  const { end } = scanArchiveBytes(buf, 0); // validates every complete line
-  const rows = [];
-  for (const line of buf.toString('utf8', 0, end).split('\n')) if (line.length > 0) rows.push(JSON.parse(line));
-  return rows;
+  try {
+    const identity = identityOf(fs.fstatSync(fd, { bigint: true }));
+    // Langston Gate A fold review (observation): the whole-history reader applies the lookup's C-2 rule too. Same
+    // file, fewer bytes than the index recorded ⇒ rows were lost, and returning the survivors would read as the
+    // complete history. Identity and bytes come from one descriptor, as in lookupArchive.
+    let read;
+    try {
+      read = readIndex(index);
+    } catch (err) {
+      throw new AlertArchiveUnreadable(`read index: ${errorReason(err)}`, { cause: err });
+    }
+    if (read.state === 'present' && read.idx.archive.dev === identity.dev && read.idx.archive.ino === identity.ino &&
+        BigInt(read.idx.archive.size) > BigInt(identity.size)) {
+      throw new AlertArchiveUnreadable(
+        `archive shrank below its index (indexed ${read.idx.archive.size} B, now ${identity.size} B)`);
+    }
+    const buf = readFrom(fd, 0, Number(identity.size));
+    const { end } = scanArchiveBytes(buf, 0); // validates every complete line
+    const rows = [];
+    for (const line of buf.toString('utf8', 0, end).split('\n')) if (line.length > 0) rows.push(JSON.parse(line));
+    return rows;
+  } catch (err) {
+    if (err instanceof AlertArchiveUnreadable) throw err;
+    throw new AlertArchiveUnreadable(`read archive: ${errorReason(err)}`, { cause: err });
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 /**

@@ -2460,6 +2460,9 @@ export async function runRetentionSweepProcess(
       { fatal: true },
       FATAL_ALERT_KEY,
     );
+    // Langston Gate A fold review (nit): an archive-unreadable page noted earlier in the sweep is written before exit,
+    // as on the success path and in the verdict runner's fatal handler.
+    await flushArchiveUnreadablePage();
     deps.exit(1);
   }
 }
