@@ -63,7 +63,9 @@ def outcome(inv=INV, code=0, pages=(), behind=0, too_old=0, stage_errors=(), bad
 
 def receipt(inv=INV, how="exited", code=0, four=200_000_000, rss=200_000, samples=100, gap=0.6, oc="default",
             errors=0, span="default"):
-    return {"tag": "TW-MEASURE", "invocation": inv, "child": {"how": how, "code": code},
+    # The child record carries one field measured_run.py:280 does not write today, so every grader test reads it
+    # the way a later parent may write it (C-1, Langston 1586995503281733725: the grader reads it by field).
+    return {"tag": "TW-MEASURE", "invocation": inv, "child": {"how": how, "code": code, "later_field": None},
             "child_outcome": outcome(inv, code) if oc == "default" else oc,
             "four_term_max_bytes": four, "ru_maxrss_kib": rss, "samples": samples, "longest_gap_s": gap,
             "sample_errors": errors, "started_at": 1000.0,
@@ -236,6 +238,10 @@ I3 = "a" * 32
 I4 = "b" * 32
 g = gr.grade_run(INV, [skip_stop(INV)])
 check("AL1 a clean lock skip grades LOCK-SKIPPED on its own (provisional)", g["outcome"] == "LOCK-SKIPPED", g)
+check("AL1b a lock skip's record says its exit agreed (leg 2 true), not that it failed (Langston F3)",
+      g["legs"][2] is True, g["legs"])
+check("AL1c the fixture child record carries a field the parent does not write yet, so C-1 is exercised by every"
+      " grader test (Langston 1586995503281733725)", "later_field" in receipt()["child"], receipt()["child"])
 for _lab, _over in (("a page", {"pages": ["buckets_behind:3"]}), ("a stage error", {"stage_errors": ["tier"]}),
                     ("a bad tombstone line", {"bad_lines": 1}), ("an abandoned check", {"abandoned": 1}),
                     ("skipped false", {"skipped_override": False})):
@@ -252,9 +258,22 @@ check("AL3 a child that did not itself exit 75 is not a lock skip",
       gr.grade_run(INV, [_s])["outcome"] == "LIVENESS-FAILED")
 _s = skip_stop(INV)
 _s["receipt"] = None
-check("AL3b no parent receipt: not a lock skip (LIVENESS-FAILED)",
-      gr.grade_run(INV, [_s])["outcome"] == "LIVENESS-FAILED")
+g = gr.grade_run(INV, [_s])
+check("AL3b exit 75 with no parent receipt is NO-RECEIPT, read by hand -- never a restore (restore term line 3)",
+      g["outcome"] == "NO-RECEIPT" and "no parent receipt" in g["why"][0] and g["legs"][2] is None, g)
+for _lab, _brk in (("a receipt for another run", lambda s: s["receipt"].__setitem__("invocation", INV2)),
+                   ("no child exit", lambda s: s["receipt"].pop("child")),
+                   ("no child outcome", lambda s: s["receipt"].pop("child_outcome")),
+                   ("an outcome for another run",
+                    lambda s: s["receipt"]["child_outcome"].__setitem__("invocation", INV2))):
+    _s = skip_stop(INV)
+    _brk(_s)
+    check("AL3c exit 75 with %s is NO-RECEIPT" % _lab, gr.grade_run(INV, [_s])["outcome"] == "NO-RECEIPT")
+check("AL3d POSITIVE CONTROL: a whole record that says the run did more than skip stays LIVENESS-FAILED (counted)",
+      gr.grade_run(INV, [skip_stop(INV, pages=["buckets_behind:3"])])["outcome"] == "LIVENESS-FAILED")
 
+check("AL4a every way systemd reports a death holding the lock is a kill (core-dump included, Langston F2)",
+      set(gr.KILL_RESULTS) == {"oom-kill", "timeout", "signal", "core-dump"}, gr.KILL_RESULTS)
 for _res in gr.KILL_RESULTS:
     res = gr.grade([INV, INV2], {INV: [kill_stop(INV, _res)], INV2: [skip_stop(INV2)]})
     check("AL4 %s then a skip: the kill is LIVENESS-FAILED and the skip LOCK-SKIPPED" % _res,
@@ -279,6 +298,10 @@ res = gr.grade([INV, INV2, I3, I4], {INV: [stop()], INV2: [skip_stop(INV2)], I3:
 check("AL9b a routine skip behind another job is LOCK-BUSY, not a restore; runs of skips are measured, not summed",
       [r["outcome"] for r in res["runs"]] == [P, "LOCK-BUSY", P, "LOCK-BUSY"] and res["lock_busy"] == 2
       and res["lock_skip_longest_run"] == 1, res)
+res = gr.grade([INV, INV2, I3], {INV: [kill_stop(INV, "core-dump")], INV2: [skip_stop(INV2)], I3: [skip_stop(I3)]})
+check("AL4b a core dump then two skips: both LOCK-SKIPPED, and no why-line says no run was killed",
+      [r["outcome"] for r in res["runs"]] == [L, "LOCK-SKIPPED", "LOCK-SKIPPED"]
+      and not any("no killed run" in w for r in res["runs"] for w in r["why"]), res)
 check("AL10 neither skip outcome is counted, so neither can reach the verdict",
       "LOCK-SKIPPED" not in gr.COUNTED and "LOCK-BUSY" not in gr.COUNTED
       and gr.verdict(runs(P, "LOCK-SKIPPED", "LOCK-BUSY", P, P))[0] == "FIXED")
@@ -372,7 +395,8 @@ check("A44c C-4 at a 2 h cadence: a run 1 behind that read 2 buckets is steady, 
       and "buckets_behind 1" in res["close_open_item"] and res["prediction"]["complete"] is True, res)
 res = gr.grade(_I[:2], {_I[0]: [_mrun(0, 0)], _I[1]: [_mrun(1, 0)]}, starts=_starts(0, 1))
 check("A44d C-4 (ii): run 1 is never steady, even caught up; run 2 is", res["runs"][0]["steady"] is False
-      and "no predecessor" in res["runs"][0]["steady_why"] and res["runs"][1]["steady"] is True, res)
+      and "run 1 of the population has no predecessor" in res["runs"][0]["steady_why"]
+      and res["runs"][1]["steady"] is True, res)
 _kill = {_I[0]: [_mrun(0, **_cu)], _I[1]: [stop(inv=_I[1], result="oom-kill", ec="killed", es="9", rc=None)],
          _I[2]: [_mrun(2, 0)]}
 res = gr.grade(_I[:3], _kill, starts=_starts(0, 1, 2))
@@ -380,6 +404,18 @@ check("A44e C-4 (i): the cadence comes from the previous OBSERVED start, a kille
       res["runs"][2]["cadence_hours"] == 1 and res["runs"][2]["steady"] is True, res["runs"][2])
 res = gr.grade(_I[:2], {_I[0]: [_mrun(0, **_cu)], _I[1]: [_mrun(1, **_cu)]}, starts=_starts(0, 2))
 check("A44f a run that read 48 buckets over a 2 h cadence is not steady", res["runs"][1]["steady"] is False, res["runs"][1])
+_sk = {_I[0]: [_mrun(0, 0)], _I[1]: [skip_stop(_I[1])], _I[2]: [_mrun(2, 0, behind=1)]}
+res = gr.grade(_I[:3], _sk, starts=_starts(0, 1, 2))
+check("A44g the one predecessor rule: a lock skip is passed over, so a run reading 2 buckets 2 h after the last run"
+      " that read is steady (cadence 2, not 1)", res["runs"][1]["outcome"] == "LOCK-BUSY"
+      and res["runs"][2]["cadence_hours"] == 2 and res["runs"][2]["steady"] is True, res["runs"][2])
+res = gr.grade(_I[:2], {_I[0]: [skip_stop(_I[0])], _I[1]: [_mrun(1, 0)]}, starts=_starts(0, 1))
+check("A44h only a lock skip before it: no predecessor that read, so not steady", res["runs"][1]["steady"] is False
+      and "no predecessor that read" in res["runs"][1]["steady_why"], res["runs"][1])
+_pk = {_I[0]: [_mrun(0, **_cu)], _I[1]: [skip_stop(_I[1])], _I[2]: [_mrun(2, **_cu)], _I[3]: [_mrun(3, 0)]}
+res = gr.grade(_I[:4], _pk, expected_catchup=2, starts=_starts(0, 1, 2, 3))
+check("A44i C-2/C-5: a lock skip is not counted toward the observed N (it read nothing)",
+      res["prediction"] == {"expected": 2, "observed": 2, "complete": True, "match": True}, res.get("prediction"))
 res = gr.grade(_I[:2], {_I[0]: [_mrun(0, 0)], _I[1]: [_mrun(1, 0, too_old=3)]}, starts=_starts(0, 1))
 check("A44g a run that skipped buckets as too old is not steady", res["runs"][1]["steady"] is False, res["runs"][1])
 res = gr.grade(_I[:2], {_I[0]: [_mrun(0, 0)], _I[1]: [_mrun(1, 0, behind=1)]},

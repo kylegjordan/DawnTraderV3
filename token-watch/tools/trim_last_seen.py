@@ -14,9 +14,13 @@ own atomic `save_state`. Without --apply it reads and prints, and writes nothing
 
 ⛔ THE BEFORE-COPY HAS A REMOVAL POINT (Langston 1586975615100133417 F3; CLAUDE.md rule 18 (b)): it is ~93 MB in
 STATE_DIR and nothing sweeps it. It is the trim's only rollback, so it stays until the first follow-up run started
-from the trimmed file has been graded by tools/p10_r3_grade.py as anything but LIVENESS-FAILED or CURSOR-LOST; then
-it is removed by hand (`rm <state>/last_seen.json.before-p10-trim`), and the P10 record notes the run, the grade and
-the removal. A second --apply refuses while it exists, so it cannot be forgotten silently.
+from the trimmed file grades PASS in tools/p10_r3_grade.py -- a positive set, because PASS entails a receipt, a kept
+cursor and real sampling (Langston 1586994630564778196 F1: a lock skip never loaded the file, NO-RECEIPT is a hand
+read, and BOUND-BREACHED is the case the copy exists for). Then it is removed by hand
+(`rm <state>/last_seen.json.before-p10-trim`), and the P10 record notes the run, the grade and the removal. Nothing
+here carries that: a second --apply would refuse while the copy exists, but the step is never run twice, and the one
+standing carrier, ops/store_watch.py's per-directory split, pages only over the cap and that page is held under
+KD-217. The P10 record is what keeps it from being forgotten.
 
 Run as tokenwatch:  python3 tools/trim_last_seen.py [--apply]
 Prints one JSON receipt (counts, both sha256s, the before-copy path).  Exit: 0 done (or dry run) · 2 refused.
