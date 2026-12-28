@@ -19,14 +19,45 @@ change-class: architecture
 2. **What each record carries (OBJ-2).**
    PREVIOUSLY STATED (scope r1): each record gains `writer_build_sha` and `writer_boot_id`.
    NOW (proposed; Langston rules): each record gains one column, `writer_boot_id uuid`. A new table, `process_boots`, holds one row per process: boot id, build sha, pid, process start and kind.
-   REASON: the build is a property of the process, not of the row. Storing it on every row costs about 41 more bytes per row, about 9.4 GB more at the catalog's row counts (A-2.3), and it makes a second copy of a value that could disagree with the first.
+   REASON: the build is a property of the process, not of the row. Storing it on every row costs about 41 more bytes per row written, about 41 MB more per million rows written (A-2.3), and it makes a second copy of a value that could disagree with the first.
 3. **Out-of-process scripts need their own identity (OBJ-1).**
    PREVIOUSLY STATED (scope r1): the module's `buildSha` comes from the build-time define, and the exact-archive reader "moves onto OBJ-1, refuse at the call kept."
-   NOW: the define exists only inside the built server bundle. Every writer of exact-archive evidence runs as a `tsx` script from cron (A-1.3), where the define is undefined. So the module gets a second, explicit entry for scripts (P-3), and the exact-archive reader moves to that entry, not to the define.
-   REASON: moved as scoped, the exact-archive writer would refuse on every run.
+   NOW: the define exists only inside the built server bundle (`build-server.mjs:12-13` bundles `server/index.ts` only). Every writer of exact-archive evidence runs as a `tsx` script from cron (A-1.3), where the define is undefined and the code that runs is the checkout itself. So the module gets a script entry that reads `git rev-parse HEAD` in the app folder once, at script start (Langston, Step 2 item 9).
+   REASON: moved as scoped, the exact-archive writer would refuse on every run; and for interpreted code the checkout, not `dist/BUILD_SHA`, is what runs.
 4. **No number moved.** The scope's census counts (nine build readers, seven boot-id minting styles) were re-read at `2ad3a8289` and stand. One correction to the count of boot ids is in A-1.4.
 
 ---
+
+## 0a. SYSTEM IMPACT MAP AND THE SOURCES, PER COMPONENT
+
+Read at `770c1ab18` (`git show origin/migration/aws-supabase:1-system-manual/SYSTEM_IMPACT_MAP.md`). One row per component this batch changes. A row whose map entry is silent is a governance gap, and P-10 writes it at Step 10.
+
+| component | map entry | upstream | downstream | shared state | background | blast radius |
+|---|---|---|---|---|---|---|
+| the build-identity module and the define (`calibration.ts:26-31`, `obj5-reconnect-host.ts:15-20`) | **none — gap** | the build script's define | every reader P-4 moves | none (a compile-time constant) | none | every reader at once if the define is wrong; P-1 refuses an absent or malformed value at boot |
+| the liveness route and `dt-deploy`'s check | `dt-deploy` entry (`:4133-4136`): the route is *"the assertion surface"*, blast LOW | `dist/BUILD_SHA` today; the define after P-4 | `dt-deploy` `:554-573`; nothing else reads the field (A-1.2) | the deploy lock (outside the repo) | none | LOW; the check becomes able to fail on a stale process (A-1.2), so a deploy that passes today can refuse |
+| level-basis funnel writer | S27 (`:182`), the level-basis funnel | the funnel map, the build file per write | its snapshot rows | the funnel map (S27) | 5-minute timer (`:77`) | telemetry only |
+| Kraken price-source diagnostics | named at `:182,:186` as a diagnostic | the build file at load (`:340-344`) | the diagnostics route | the module-level `lifetime` | none | diagnostic only |
+| xStock bar availability | `:563` and the B-XSTOCK-BAR-AVAILABILITY section (`:4348`) | the shared OHLC writer | the revision events, the capacity verdict runner | the boot id it mints (A-1.4) | none of its own | **#707's capture**: P-2 changes only how its boot id is minted, not its identity rule; it stays out of #707's release (KD-284) |
+| cost-environment writer | `:526-539`; `dist/BUILD_SHA` is a named upstream (`:536`) | the Cost Cache read-only, the build at start | `cost_environment_snapshots` | none it owns | 5-minute timer (`:294`) | telemetry only; the read moves to P-1 |
+| exact-archive evidence | `:2744-2745`; `producing_build_sha` is first-write-wins | the build file, per call, in a cron script | the manifest trigger (`:2747`) and the rehydrate choice | `data_archive_exact_evidence` | the cron scripts (A-1.3) | the archive lane's proof; a wrong sha is logged, not refused, so the error is silent today — P-3 fixes the read, not the rule |
+| crypto recorder boot record | **none — gap** | the build, once at boot (`:118-121`) | its boot row | its boot row | runs once at boot | telemetry only |
+| active-funnel tracker | S22 (`:176`): checkpoint every 60 s, atomic, telemetry-only | the active path's record calls | the Filter Diagnostics funnel route | `_stats`, `_startedAt`, the checkpoint file | 60-second timer (`:371`) | telemetry only; the map says *"a missed or double count can never affect an order"*, which §6 re-checks by search |
+| guard-eval tracker | `:98`, `:297-298`: the durable singleton, checkpoint `logs/guard-eval-checkpoint.json` | the strategies' guard calls | `GET /api/diagnostics/guard-eval-stats`; #373's window | its counter map, the checkpoint file | 60-second timer (`:169`) | telemetry only; #373 needs the cumulative view unchanged (§7) |
+| the shutdown handler (`server/index.ts:1725-1828`) | `:2013`: *"synchronously flushes trailing-state persistence file"* — **out of date**: the handler also stops the clock and awaits the ring flush (A-3.2) | PM2's signal | the trailing-state file, the ring store, after P-8a the checkpoints | the files it writes | the signal handler | a slow or failed write at shutdown; P-8a writes synchronously and logs a failure |
+| the record writers P-6 changes (`storage.ts`, `vts-trade-persistence.ts`, `rtb-shadow-store.ts`, `archive-batch-writer.ts`, the ledger and capture writers) | `vts-trade-persistence` `:100,:138`; `rtb_shadow_pairings` `:100-115`; archive batch writer `:2422` (5 s flush, bounded queue, drop-oldest) | the trading path, the VTS, the scanners | the population tables | `process_boots` (new) | the archive writer's 5-second flush (`:506`); the rest are called by others | the trade lane: a write never refuses on identity (A-2.6); the archive writer's drop-oldest queue is not changed |
+| `process_boots` (new table) | **none — gap** | P-1 at boot, P-3 at script start | the per-row reference | one row per process | none | additive; nothing reads it until R-4 |
+| two processes during a deploy | `:559`: *"A deploy overlaps TWO processes … with no shared lock"* | — | A-2.4, A-3.4 | — | — | unsettled (R-2); the plan holds either way |
+
+**Gaps the map has (P-10 writes them at Step 10):** no entry for the build identity, the crypto recorder boot record or `process_boots`; the shutdown line at `:2013` describes only the trailing-state step.
+
+**The six sources, named:**
+1. **Code:** read at the ref, cited throughout.
+2. **Logs and the database:** not read at this step; R-1 to R-5 (§9) are the reads, on PM's sequence.
+3. **System Impact Map:** the table above.
+4. **System Manual:** read for the build identity and the counters; it is silent on both, which is the same gap, and P-10 adds a line.
+5. **The batch reports and the ledger:** `RUNNING_ISSUES` — the entries in §7 and the history table in §10. **`BATCH_CATALOG`** — searched at the ref for `build sha`, `boot id` and `checkpoint`: `:389` (reorg-B2.2, the tracker persistence this batch extends) and `:929` (`B-DEPLOY-DRIFT-LINE`: every deploy check compared the deployment against itself) bear on this batch; `:33`, `:35`, `:1873`, `:1883` do not, by their text. **Completion reports** — searched at the ref for `BUILD_SHA`, `DAWNTRADER_BUILD_SHA` and `boot_id`: `B_DEPLOY_DRIFT_LINE_COMPLETION_REPORT.md` `:16` (the same family as A-1.2: a check that compares the deployment with itself), `B_COST_ENV_CAPTURE_PROGRESS_REPORT.md` `:55-67` (it reads `build_sha` per row to tie rows to a deploy — the use this batch makes reliable), `B_CANONICAL_BRIDGE_CHURN_COMPLETION_REPORT.md` `:19-21,:148`, `B_BALANCE_TRUTH_COMPLETION_REPORT.md` `:50` and `B_DB_SIZE_RELIEF_PROGRESS_REPORT.md` `:115` (each reads `dist/BUILD_SHA` as the serving build — an artifact read, which A-1.2 shows can disagree with the running process). The other hits are evidence files of the mechanics audit and do not concern the build field.
+6. **`bridge/canonical/`:** not consulted; every component postdates the 2026-01/02 governance change (§7).
 
 ## 1. OBJ-1 — one process identity
 
@@ -60,11 +91,11 @@ The liveness route reads `dist/BUILD_SHA` on every request (`health.ts:46-49`). 
 
 **Two more cases have the same shape:**
 - **A deploy that aborts after the build** (migrate or pre-restart fails, and `set -euo pipefail` at `:61` exits the tool). Neither that exit, `fail()` (`:131`) nor the EXIT trap (`:265`, which removes the lock) restores the checkout. The old process keeps running while `dist/BUILD_SHA` and `HEAD` both name the new sha. Until the next deploy, every per-call file reader labels old code with the new build. The next deploy also reads `DEPLOYED_SHA` from `git rev-parse HEAD` (`:511`), not from the process.
-- **The normal window between build end and restart.** Per-call readers mislabel during the migrate step. The deploy log stamps `build end`, `db:migrate end (Nms)` and `pm2 restart`, so this window can be measured (R-1).
+- **The normal window between build end and restart.** Per-call readers mislabel during the migrate step. Its length is not recorded anywhere durable: the `say` lines (`:134`) go only to the invoking session's screen, and the record's `check_failure_window_s` starts at `:541`, just before `pm2 restart`, so it times restart-to-liveness, not build-to-restart.
 
-**Reach, not yet measured:** how many aborted-after-build deploys exist in the record, and how long the normal window is (R-1). OBJ-1's change fixes the liveness half with no edit to the deploy tool: once liveness reads the define, a stale process reports its own sha and the check can fail.
+**Reach cannot be measured from what the tool keeps (Langston, Step 2 item 1, re-read at the ref).** The deploy record is written with `cat > "$RECORD"` (`:582`) — one deploy, overwritten — and only after every assertion passes (`:578`). `fail()` (`:131`) writes to the screen only; unlike the window refusal (`:294`) it sends no `logger` line. So a deploy that aborts after the build leaves no durable trace, and there is no record to count. The only append-only trail is the in-window notice (`:505`), which covers in-window deploys only. OBJ-1's change fixes the liveness half with no edit to the deploy tool: once liveness reads the define, a stale process reports its own sha and the check can fail.
 
-**Disposition of the deploy-tool half (`DEPLOYED_SHA` from `HEAD` after an abort):** a scheduled review at R-1 (disposition 4). If R-1 finds any aborted-after-build deploy, it goes to PM as a proposal for Kyle's list, naming the deploy tool's owner. This batch does not edit `dt-deploy.sh`.
+**Disposition of the deploy-tool half:** the finding is the code reading above, which needs no read to stand. The missing carrier (a record that appends, and `fail()` sent to syslog) is outside this batch: proposed to PM for Kyle's list as a rider on `#1004` (deploy provenance), owner CC-A — proposed, not placed (Langston, Step 2 §13). `DEPLOYED_SHA` from `HEAD` (`:511`) is not a defect: its only consumer is the lockfile diff (`:513-514`), which stays correct after an abort. This batch does not edit `dt-deploy.sh`.
 
 ### A-1.3 Out-of-process writers
 
@@ -79,8 +110,8 @@ Every writer of `data_archive_exact_evidence` runs out of the app process, as a 
 
 - The cron lines are header comments in those files. Whether they are installed as written is R-3.
 - Under `tsx` the define is undefined, so these scripts cannot use it.
-- The cold rotator copying the warm row's sha is correct: the evidence names the build that produced the data, not the build that moved it. It stays as is (disposition 1).
-- A script that starts before a deploy and calls the reader after the build reads the new file while running old code. The plan reads the identity **once, at script start** (P-3). That still mislabels a script started between the reset and the end of the build; this is stated as a residual (§8).
+- The cold rotator copying the warm row's sha is correct: the evidence names the build that produced the data, not the build that moved it. **But it copies through an explicit 19-column list (`b75-cold-rotator.ts:303-314`) and proves warm equals cold through a second hand-kept list (`:329-343`).** `data_archive_exact_evidence` is in the population (A-2.2), so P-6 adds the boot reference to both lists, the proof comparing it with `IS NOT DISTINCT FROM` (pre-release rows are NULL). Missing either, the cold copy would be NULL while the warm row carries it, and the proof would silently stop covering the field (Langston, Step 2 item 2; the B-B75-EXPORT-COMPLETENESS ruling: a cold copy inherits the warm proof by code).
+- Today a script that starts before a deploy and calls the reader after the build reads the new file while running old code; and a script that starts between the reset (`:512`) and the end of the build (`:522`) runs new source and reads the old file. P-3 reads `git rev-parse HEAD` once at script start, which names the checkout the script loaded, so both cases go away. What remains: a script whose later dynamic import loads a file changed by a deploy mid-run (§8).
 
 ### A-1.4 Process identity today
 
@@ -126,7 +157,7 @@ The population is every record from which a measurement can be derived (scope OB
 
 ### A-2.3 Why one boot reference and not two text columns
 
-- Across the population's catalogued rows (about 228 M, a lower bound), two text-plus-uuid columns cost about 57 bytes per row, **about 13.0 GB**. One uuid costs 16 bytes per row, **about 3.6 GB**. The catalog's known total is 113.6 GB.
+- **Per million rows written:** two text-plus-uuid columns cost about 57 MB (41 B for a 40-character text under a 1-byte header, plus 16 B); one uuid costs about 16 MB, plus up to 7 B per row of alignment padding depending on where the column lands. The rows already stored pay neither: a nullable column with no default is a catalog-only change (A-2.7), and pre-release rows stay NULL (§8). So the catalog's 228 M rows (a lower bound) do not carry the cost; only rows written after the release do. The comparison of interest is the added gigabytes per month against B-DISK-HEADROOM's measured floor growth of 1.72–2.26 GiB a month (its completion report §2.2, one 24-day interval). That needs the population's write rate, which no document holds; R-6 reads it. The population is mostly windowed partitioned tables, so the added bytes there level off at window times rate, and the hot-to-warm copy carries the column too.
 - A boot reference needs no database round trip before the first write: the process mints its uuid locally, writes its `process_boots` row at start with retry, and can stamp rows before that row lands.
 - A 4-byte integer reference would be smaller still, but it needs the boots row's id before any write, which makes every writer depend on a database insert at boot. I recommend the uuid.
 - Readers join `process_boots` to get the build. P-7 adds a view so a study query does not hand-write the join.
@@ -155,7 +186,7 @@ So the only out-of-process writers that need an identity are the exact-evidence 
 
 - Adding a nullable column with no default is a catalog-only change in PostgreSQL 17 (no table rewrite). It still takes a brief exclusive lock on the parent and every partition, which waits behind live writers.
 - The migration sets `lock_timeout` and refuses loudly on timeout, rather than queueing live writes behind it (P-5).
-- **UNAUDITED — the B75 exact-archive lane checksums whole rows.** A new column changes the row shape of partitions not yet archived. Whether the exporter's column list and checksum are by name or by position is not read yet. P-5a reads it before the migration is written, and its result folds into this document before Step 3.
+- **The B75 exporter is by name and whole-row (read by Langston at the ref, Step 2 item 3; re-read by me at `770c1ab18`).** Both paths take every column by name: `to_jsonb(src)::text AS __json` (`partition-exporter.ts:298,310`) and `SELECT *` written with `JSON.stringify(row)` (`:321,330,354,373`). No column list exists. So the archived JSON gains the key with no exporter edit. No stored checksum is invalidated: verification is a readback of the stored object (`b75-retention-sweep.ts:824,1072`), and re-proving a proven copy is refused (`:36-38`). Only partitions exported after the migration change bytes, each pre-release row gaining `"writer_boot_id":null`. The exposure in that lane is the cold rotator's two lists (A-1.3), not the checksum.
 
 ---
 
@@ -203,12 +234,14 @@ On those paths up to 60 s of counts is lost, as today.
 
 If the old and new processes overlap (A-2.4, R-2), one shared checkpoint file is unsafe: the new process reloads it at boot, then the old process's final flush overwrites it, then the new process's next 60 s write overwrites that with a view that never saw the old process's last counts.
 
-**The plan uses one file per boot** (P-8): each process writes only its own segment file. The cumulative view is the current in-memory segment plus the frozen segment files, re-read on request. A late flush from an old process lands in its own file and is picked up by the next read. This is safe whether or not the processes overlap.
+**The plan uses one file per boot** (P-8): each process writes only its own segment file. Frozen segments do not change once their process has exited, so they are folded once — at module load, normalised (A-3.5) — into an in-memory base, and the cumulative view is that base plus the live segment. The four route readers (`routes.ts:7827,8798,13425`, `routes/vts.ts:1517`) stay memory-only; no request reads disk. A late flush from an old process (during an overlap) is picked up by the checkpoint timer, which re-folds when the segment folder's newest modification time moves — at most once a minute, never on a request. This is safe whether or not the processes overlap.
 
-### A-3.5 Old format and the discard path
+### A-3.5 Old format and the discard path — two guards and a normaliser, not one
 
-- Both reloads discard the file on a schema mismatch (active funnel `:329`, "DISCARDING; fresh window").
-- Rows 99b and 99c read these funnels. The new reader must move an old-format file into a `pre-stamp` segment, never discard it (P-8, and the reload test written before it runs).
+- **The schema discard is a correctness guard, not a format nicety.** Both reloads discard the whole file on a key-schema mismatch (`active-funnel-tracker.ts:328-331`; `guard-eval-tracker.ts:116-123`), because old buckets have the wrong cardinality and would corrupt the #372 aggregate. It stays.
+- **The active funnel has a second guard and a normaliser:** a per-bucket orphan-key discard (`:336-339`), a merge over a fresh blank so an older same-schema file is filled out (`:340-343`), and `migrateLegacyPassthroughKey` (`:347`), which moves a legacy key between `preSqeRejects` and `gridPassthroughs`. A raw sum over segment files would skip all three.
+- **So P-8 separates two cases.** An old-format file with the **same** key schema is folded, through the same three steps, at fold time, per segment. A file with a **different** key schema is quarantined — renamed aside, logged loudly, kept on disk, and never added to the sum. Rows 99b and 99c read these funnels, which is why nothing is deleted. This is bug-taxonomy outcome (2) on the discard (a decision on how to handle it), not a defect (Langston, Step 2 item 4).
+- **`_startedAt` is what per-boot segments threaten (item 5).** Today it is restored from the checkpoint and is the original window start (`guard-eval-tracker.ts:112-113,172-175`, in #373's own words); the funnel's UI stamps "since HH:MM" from it so a post-deploy zero is not misread (`active-funnel-tracker.ts:374-376`). Under one file per boot it must be the earliest `segmentStartedAt` across the folded set (including a legacy file's `startedAt`), carried forward by every fold. If it became this boot's start, every restart would read as a fresh window — the failure #373 exists to detect.
 
 ---
 
@@ -268,7 +301,7 @@ The scope's §4 holds the tier-1 provenance for every component this batch chang
 
 ## 8. Residuals, stated before the work
 
-- A script that starts between a deploy's reset and the end of its build reads the new identity while running old code (A-1.3).
+- A script whose later dynamic import loads a file a deploy changed mid-run runs mixed code under the identity it read at start (A-1.3). (The previous line here had the direction reversed: today a script started between the reset and the end of the build runs new source and reads the old file; P-3's read of `HEAD` removes that case.)
 - Counts on a non-graceful exit are lost, as today (A-3.3).
 - Rows written before the release stay NULL and read as unstamped. No backfill guesses a build.
 - A database function that writes a population table (the bar flush) is stamped through the caller's parameter only if P-6 passes it. If it cannot, that table is named in the completion report as unstamped.
@@ -277,7 +310,8 @@ The scope's §4 holds the tier-1 provenance for every component this batch chang
 
 ## 9. Staging reads (numbered; each runs when PM's sequence allows, with the pool state recorded at start and end)
 
-- **R-1** The deploy log: the interval from `build end` to the end of `pm2 restart`, per deploy over the record; and every deploy that logged `build end` but no `pm2 restart` (an abort after the build). Population: every `dt-deploy` run in the log. Positive control: a known completed deploy (`cb572666b`, Dec 27 09:12Z) shows all three lines.
+- **R-1** *(withdrawn as a count — no carrier, A-1.2.)* What can still be read: the staging deploy record and the in-window notices, to confirm the record holds one deploy and has no build-end stamp. The positive control the earlier draft named (`cb572666b` showing three log lines) was never measured; the `say` lines are not kept on the server.
+- **R-6** The population's write rate: rows inserted per day per population table over the last 7 days, by each table's write-time column, plus whether that column is reliable (set by the writer, not by a later update). Population: the generated population list (P-5). Positive control: a table whose daily count is known from another read (`cost_environment_snapshots`, 2 rows per 5 minutes). It gives the GB-per-month figure (A-2.3) and answers P-9's discriminator check in the same read.
 - **R-2** The PM2 log around three restarts: the old pid's last line (`Graceful shutdown complete` or the failed-step line) against the new pid's first boot line. An overlap is any new-pid line before the old pid's last line.
 - **R-3** The installed root and `deploy` crontabs, compared line by line with the four scripts' header comments (A-1.3).
 - **R-4** After the release: for each population table, rows written after the release with `writer_boot_id IS NULL`, and the count with it set. PASS: zero NULLs. Positive control: a row written before the release reads NULL.
@@ -308,6 +342,19 @@ The scope's §4 holds the tier-1 provenance for every component this batch chang
   - "string-keyed access (obj[name], route strings, config keys, JSON)"
   - "shell, Python and systemd files are read for entry-point lines only, never as importers"
   - "import() with a computed path, and require() of a computed path (no edge in the reach graph)"
+- Second run, for the other files the plan changes (PM step check `1587157333824381040`), `node scripts/crew-tooling/census.mjs --path <file>`, each header `at 770c1ab18 (working tree)`:
+  - `CENSUS calibration`: **NOT REACHED** from any start file. Followed by `git grep`: `routes.ts:21227` loads it with `await import('./routes/calibration.js')` inside a route registration, which the reach graph did not follow. Not relevant beyond P-1: the file is touched only for the define.
+  - `CENSUS obj5-reconnect-host`: reached; one entry point `[setInterval] obj5-reconnect-host.ts:117` (its poll). Not relevant: the define is read in `startupIdentity()`, not on the poll.
+  - `CENSUS level-basis-funnel-writer`: reached; one entry point `[setInterval] :77` calling `writeOnce`, which reads the build per write. Followed into A-1.1.
+  - `CENSUS kraken-price-source-diagnostics`: reached through `server/index.ts:8` → `routes.ts:1`; no entry points. Followed into A-1.1 (reads at load).
+  - `CENSUS xstock-bar-availability`: reached through `server/index.ts:1823` (dynamic import); no entry points. Followed into A-1.4 (its boot id).
+  - `CENSUS cost-environment-writer`: reached; one entry point `[setInterval] :294`, passing `build.sha` read once at start. Followed into A-1.1.
+  - `CENSUS exact-archive-evidence`: **NOT REACHED** from any start file. Correct: its callers are the cron `tsx` scripts (A-1.3), which are outside the TypeScript programs.
+  - `CENSUS crypto-recorder-boot-record`: reached through `server/index.ts:1274` → `passive-archive-bootstrap.ts:32`; no entry points. Followed into A-1.1 (reads once at boot).
+  - `CENSUS archive-batch-writer`: reached; one entry point `[setInterval] :506` (the 5-second flush). Followed into A-2.6 and P-6 (#1078).
+  - `CENSUS storage`, `CENSUS vts-trade-persistence`, `CENSUS rtb-shadow-store`: reached; no entry points (called by the engine, the VTS and the shadow lane). Followed into A-2.2 and A-2.6.
+  - `server/index.ts` — **not run as a `--path` census:** it is the start file itself, so the reach leg is empty by construction. Its entry points for this batch are the shutdown handler (`:1725`) and the two exits (`:1813`, `:1828`), read directly (A-3.2).
+  - The other insert sites P-6 changes (the decision-ledger and market-capture writers) — **not run at this step:** P-6 names each insert site at Step 3 and runs `census.mjs --table <name>` per population table there, confirming each from its write site.
 - **Not stated by the tool, written here:** the census does not read `scripts/` as part of the TypeScript programs. The out-of-process writers in A-1.3 and A-2.5 were found by `git grep` at the ref, not by the census.
 
 **History** — `node scripts/crew-tooling/history.mjs <path> --ref origin/migration/aws-supabase`, at `2ad3a8289`:
@@ -326,6 +373,10 @@ The scope's §4 holds the tier-1 provenance for every component this batch chang
 | `server/routes/calibration.ts` | 7 / 2 | 10 — by title they concern learned weights, not the build field |
 | `server/exchanges/kraken/obj5-reconnect-host.ts` | 2 / 1 | 0 |
 | `server/services/data-archive/archive-batch-writer.ts` | 9 / 5 | 3 (#1034, #1037, #1078) — #1078 (the writer drains its buffer before it has a slot) bears on P-6's stamping point and is read before Step 3 |
+| `server/services/passive-archive/xstock-bar-availability.ts` (at `770c1ab18`) | 22 / 3 | 2: #707 (the bar-availability batch, in flight — P-2 changes how this file mints its boot id, so the change waits for #707's release and stays out of it, KD-284) and #1037 (the signal-evaluation archive writer dropped rows; not this file's boot id) |
+| `server/storage.ts` (at `770c1ab18`) | 216 / 40 | 40, and 17 in `DELETED_COMPONENTS_LOG`. By title, the ones on trade-record writers: #505 (historical `closed_trades` rows), #508 (the promotion race), #1174 (the hard reset deletes open positions). None concerns a new column. B-CLOSE-WRITER-COSTS' rule that every writer states cost, class and mode is kept; the boot reference is not given a default either (A-2.6) |
+| `server/services/vts-trade-persistence.ts` (at `770c1ab18`) | 14 / 11 | 7: #599, #406 (`closed_trades` has no VTS writer), #388 (shadow rehydration must never default), #390, #623, #1075, #1265. #388 bears on P-6: rehydration reads these rows, and a new nullable column is not read by it |
+| `server/services/rtb-shadow-store.ts` (at `770c1ab18`) | 5 / 2 | 4: #591, #574, #555, #1124. By title none concerns how a row is written |
 
 **The eight blind-spot lines:**
 1. **Two value lists agreeing:** applies. The population list in the migration's post-condition and the list the P-9 read uses must be one list. P-5 generates both from one constant; P-12 tests that they match.
@@ -339,9 +390,15 @@ The scope's §4 holds the tier-1 provenance for every component this batch chang
 
 **Fresh reader** — `REVIEWER r1: claim-only · four claims (checkpoint writers reached only by their timers; a synchronous call before each exit has no yield; every exact-evidence writer is a tsx script; one app process writes at a time) · hits: (a) the orchestrator, execution-engine intervals and HTTP routes keep recording after the clock stops; (b) SYSTEM_IMPACT_MAP.md:559 says a deploy overlaps two processes; (c) the cold rotator copies the warm row's sha; (d) a cron script running across a deploy can read the new file · re-derived y, each at 2ad3a8289 (A-3.2, A-2.4, A-1.3) · what I changed: the flush moved to before each exit; one segment file per boot; read-once at script start; R-2 added.`
 
+`LANGSTON Step 2 r1 (`1587158962841854137`): CHANGES-NEEDED, nine items — 1 (R-1 has no carrier), 2 (cold rotator lists), 4 (two guards and a normaliser), 5 (`_startedAt`), 7 (flush never throws) folded; 3 (P-5a) folded with his citations re-read at `770c1ab18`; 6 (no disk read per request), 8 (bytes per million rows written; GB/month is R-6), 9 (script identity from `HEAD`; residual direction corrected) folded; P-10 names `:559`; P-6 carries the per-table writer list before Step 4.`
+
 `REVIEWER r2: object (this document, code at 36ed31a34, which differs from 2ad3a8289 by one unrelated analysis script) · seven claims checked against the code · hits: (a) the liveness compare is at dt-deploy.sh:566, not :563, and the false pass needs a zero-exit restart with an old process still on the port; (b) the Kraken diagnostics reader reads at load, not at first use; (c) three server/scripts artifact reads and three scripts/ reads of dist/BUILD_SHA were not named; (d) the backfill script named in A-2.5 no longer exists, and the scripts named only update or delete; (e) two more process.exit sites and swallowed write errors bear on the flush · re-derived y (dt-deploy.sh:563-566, index.ts:986-989, db-migrate.ts:240-256 read at the ref) · what I changed: A-1.1 table and its artifact-check note, A-1.2, A-2.5 rewritten, A-3.3, P-8a, §4 locations, §6.`
 
 ---
+
+**Deletion-time state-write census (P-4, P-8):**
+- **P-4 removes the per-file build readers** (`readBuildSha` in `level-basis-funnel-writer.ts:27`, `kraken-price-source-diagnostics.ts:72` and `cost-environment-writer.ts:217`; `readExactArchiveBuildSha` at `exact-archive-evidence.ts:70`). They write no state. Their only callers are the sites in A-1.1, plus `crypto-recorder-boot-record.ts:119`, which imports the cost-environment reader and moves with it (`git grep` for both names at the ref, tests excluded). The fields they fill keep their names and meaning.
+- **P-8 replaces the single checkpoint file with one segment file per boot.** The state written is `logs/active-funnel-checkpoint.json` (`active-funnel-tracker.ts:315`) and `logs/guard-eval-checkpoint.json` (`guard-eval-tracker.ts:114`). Readers at the ref (`git grep` over the whole tree): only the two trackers' own reload; the other hits are the System Impact Map (`:176`, `:298`), `BATCH_CATALOG` `:389` and `RUNNING_ISSUES` #373/#374, which describe the file. A reader outside git (a staging script or a hand check) would not show; R-5 lists `logs/` on staging before the release. The old file is moved into a `pre-stamp` segment on the first boot of the new code, never discarded (A-3.5), so no count is lost.
 
 ## 11. THE PLAN
 
@@ -349,16 +406,16 @@ Each item points at the finding it comes from.
 
 - **P-1 (A-1.1, A-1.2) — the identity module.** `server/core/process-identity.ts`, exporting `buildSha` (from the define, validated as 40 lowercase hex, else null), `bootId` (one `randomUUID()` per process), `pid`, `processStartedAt`, and `requireBuildSha(writer)`. It never throws at import.
 - **P-2 (A-1.4) — one boot id.** `CRYPTO_RECORDER_BOOT_ID` becomes the module's `bootId`, so `crypto_recorder_boots.boot_id` joins `process_boots`. `XSTOCK_BAR_WRITER_BOOT_ID` does the same **after #707 serves**. The book-ring boot and the alert file lock keep their own identities.
-- **P-3 (A-1.3) — the script entry.** `scriptIdentity(name)`: the build is read **once at script start** from `dist/BUILD_SHA` (the artifact the cron runs beside); it writes a `process_boots` row of kind `script:<name>`. `readExactArchiveBuildSha` moves onto it and keeps refusing on a bad value. The cold rotator's copy stays.
+- **P-3 (A-1.3) — the script entry.** `scriptIdentity(name)`: reads `git rev-parse HEAD` in the app folder **once at script start** (a subprocess; cheap for a nightly job) and refuses on a malformed value; `dt-deploy` refuses a dirty tree, so `HEAD` names the code on disk. It writes a `process_boots` row of kind `script:<name>`. `readExactArchiveBuildSha` moves onto it and keeps refusing on a bad value. The cold rotator keeps copying the warm row's values, now including the boot reference (P-6).
 - **P-4 (A-1.1) — readers move.** Each of the nine readers moves onto P-1 or P-3, keeping its own posture (the scope's §2 table). The liveness route and the level-basis writer stop reading the file on every call. The artifact checks named in the scope stay.
 - **P-5 (A-2.1, A-2.3, A-2.7) — the migration.** Additive: `process_boots` (boot id primary key; build sha nullable with a 40-hex check; pid; process start; kind; recorded at) and `writer_boot_id uuid` (nullable, no default) on every population table. `lock_timeout` set, refusing on timeout. Post-conditions RAISE unless every listed table has the column. The rollback sibling is tracked in git (`git add -f`) and listed in the MANIFEST.
-- **P-5a (A-2.7, UNAUDITED until read)** — read the B75 exporter's column handling and checksum before P-5 is written; fold the result here.
-- **P-6 (A-2.2, A-2.6) — writers stamp.** Every insert into a population table states `writer_boot_id`. On the trade, VTS and archive lanes a missing identity writes NULL and raises a self-clearing alert; it never refuses. The archive batch writer stamps at row build, not at flush (#1078 read first). The bar flush function gains a parameter if it can, else that table is named as unstamped.
+- **P-5a (A-2.7) — DONE at Step 2:** the exporter is by name and whole-row; no exporter edit, no stored checksum invalidated (A-2.7). P-5 to P-7 no longer wait on it.
+- **P-6 (A-1.3, A-2.2, A-2.6) — writers stamp.** Every insert into a population table states `writer_boot_id`. On the trade, VTS and archive lanes a missing identity writes NULL and raises a self-clearing alert; it never refuses. The archive batch writer stamps at row build, not at flush (#1078 read first). The bar flush function gains a parameter if it can, else that table is named as unstamped. The cold rotator's copy list and its warm-equals-cold proof both gain the column (`b75-cold-rotator.ts:303-314,329-343`). **The per-table writer list — every insert site per population table, from `census.mjs --table` confirmed at the write site — is added to this document before the Step-4 dispatch** (Langston's condition).
 - **P-7 (A-2.3)** — a view joining each population table's `writer_boot_id` to `process_boots`, for study queries.
-- **P-8 (A-3.1, A-3.4, A-3.5) — counters per boot.** One segment file per boot (`{buildSha, bootId, segmentStartedAt, savedAt, counts}`). The cumulative view is the in-memory segment plus the frozen files, re-read on request. `_startedAt` is kept, so the pause-and-resume window and #373's reads are unchanged. An old-format file moves into a `pre-stamp` segment and is never discarded. Frozen files of one build are merged once their `savedAt` is older than `kill_timeout` plus a margin, so the folder stays bounded.
-- **P-8a (A-3.2, A-3.3) — the flush.** One synchronous `flushCounterCheckpoints()` immediately before `process.exit(0)` and before `process.exit(1)` in the catch. Neither tracker is imported by `index.ts` today (the active funnel loads through the dynamic import of `rtb-refresh-service` at `:1770`, guard-eval through `routes.ts`), and a dynamic import at shutdown would add an `await`. So each tracker registers its synchronous flush, at its own load, in a small registry module that `index.ts` imports statically; the shutdown calls the registry. Load order does not change, and a tracker that never loaded has nothing to flush. A failed write is logged loudly, not swallowed. It does not touch `SHUTDOWN_STEP_BUDGET_MS` (#707's table).
-- **P-9 (A-2.1, R-4)** — the Step-7 NULL read per table, with the positive control.
-- **P-10 (§4, §5)** — the System Manual class table, plus the two counters saved per boot (after rows 106 and 99c serve). The System Impact Map gets `process_boots` and the identity module as components, and S22's row is updated.
+- **P-8 (A-3.1, A-3.4, A-3.5) — counters per boot.** One segment file per boot (`{keySchema, buildSha, bootId, segmentStartedAt, savedAt, counts}`). Frozen segments are folded once at load into an in-memory base, normalised per segment (orphan-key discard, blank merge, legacy-key move); the cumulative view is base plus live segment, memory-only on every request, re-folded by the timer when the folder changes. A same-schema old file folds; a different-schema file is quarantined, kept, and never summed. `_startedAt` is the earliest `segmentStartedAt` across the folded set, carried forward by every fold. Frozen files of one build are merged once their `savedAt` is older than `kill_timeout` plus a margin, so the folder stays bounded.
+- **P-8a (A-3.2, A-3.3) — the flush.** One synchronous `flushCounterCheckpoints()` immediately before `process.exit(0)` and before `process.exit(1)` in the catch. Neither tracker is imported by `index.ts` today (the active funnel loads through the dynamic import of `rtb-refresh-service` at `:1770`, guard-eval through `routes.ts`), and a dynamic import at shutdown would add an `await`. So each tracker registers its synchronous flush, at its own load, in a small registry module that `index.ts` imports statically; the shutdown calls the registry. Load order does not change, and a tracker that never loaded has nothing to flush. **The call never throws:** each flush is caught, logged with its error, and never rethrown, so a failed write cannot stop `process.exit(0)` and leave the process hanging to SIGKILL. It does not touch `SHUTDOWN_STEP_BUDGET_MS` (#707's table).
+- **P-9 (A-2.1, R-4, R-6)** — the Step-7 NULL read per table, with the positive control. Each table's write-time column is confirmed reliable first (R-6), since it is the read's own discriminator.
+- **P-10 (§4, §5, §0a)** — the three System Impact Map gaps and the corrected shutdown line (§0a); `SYSTEM_IMPACT_MAP.md:559` corrected to whatever R-2 finds (either that line or the reading of PM2's fork behaviour is wrong); the System Manual class table, plus the two counters saved per boot (after rows 106 and 99c serve). The System Impact Map gets `process_boots` and the identity module as components, and S22's row is updated.
 - **P-11 (§6)** — the decision-path grep for the new names at the Step-4 ref.
 - **P-12 (A-1.1, A-2.1, A-3.5) — tests, each written before it runs:**
   - the define-versus-file test;
@@ -367,11 +424,15 @@ Each item points at the finding it comes from.
   - a per-writer stamp test;
   - the population-list agreement test;
   - the old-format reload test;
-  - a two-boot segment test;
+  - a two-boot segment test that also asserts `_startedAt` is the first boot's start;
+  - a fold test: a same-schema old file folds through the orphan-key, blank-merge and legacy-key steps; a different-schema file is quarantined and not summed;
+  - a route test showing no disk read on a request;
+  - a shutdown test where the flush throws and the process still exits;
+  - a cold-rotator test that the boot reference is copied and that the proof fails when it differs;
   - a late-flush test (an old boot's file updated after the new boot reads);
   - a shutdown test that records a count after the ring flush starts and finds it saved.
 
-**Order:** P-1 to P-4 and P-8 can be built now, offline. P-5 to P-7 wait for P-5a. The two OBJ-4 counters wait for rows 106 and 99c to serve, and P-2's xStock half waits for #707 to serve.
+**Order:** P-1 to P-8 can be built offline, P-5a being done. The two OBJ-4 counters wait for rows 106 and 99c to serve, and P-2's xStock half waits for #707 to serve.
 
 **Window row:** filed in this commit in `DEPLOY_WINDOWS.jsonl` (`B-MEASUREMENT-BUILD-STAMP`): open until this batch's own release, then the first post-release rows (R-4) and one planned restart (R-5). Restarts are welcome during it.
 
@@ -381,4 +442,4 @@ Each item points at the finding it comes from.
 
 The audit found that the check the deploy tool uses to confirm the new code is running cannot fail when the old code is still running. Both read the same file on disk. Reading the build from the running program, which this batch was already going to do, fixes that with no change to the deploy tool.
 
-It also found two places the scope was wrong. The final save of the counters has to happen at the very last moment before the program exits, because work keeps arriving until then. And the archive jobs that run from the nightly schedule need their own way to name their build. The plan stores the build once per program run instead of on every row, which saves roughly 9 GB and leaves one place where the build is recorded.
+It also found two places the scope was wrong. The final save of the counters has to happen at the very last moment before the program exits, because work keeps arriving until then. And the archive jobs that run from the nightly schedule need their own way to name their build. The plan stores the build once per program run and gives each saved row only a short reference to it, so new rows grow by a few bytes instead of about forty, and there is one place where the build is recorded. Langston's review added that the monthly archive copy has to carry the new reference too, and that the counters' "since" time must keep its original start across restarts.
