@@ -1,11 +1,14 @@
 -- B-XSTOCK-BAR-AVAILABILITY (#707) — how much clock time the ATR-14 window covers at each xStock open
 -- Asked by Langston 1587072945212104767 (span of the stored buckets, strong_bull_trend + vwap_pullback only).
 -- Run read-only on staging: ssh root@188.245.193.8 "dt-sql --csv" < this file. First run 2026-12-28 ~12:05Z.
+-- Re-run with the literal window 2026-12-28 22:36Z: 263 opens (202 strong_bull_trend, 61 vwap_pullback), all matched, all 14-bar;
+--   the first run (now()-based) read 262 and Langston's re-derivation 263. Spans may still move: see Limit.
 --
 -- Object: the 15 bars computeAtr(bars, 14) reads = the forming bar + the 14 stored 15m buckets ending at the
 --   decision's recorded settled_bucket_ts (signal_eval_provenance). Span = forming bar end - oldest of the 14.
 --   Contiguous 15 bars = 3 h 45. (A control at 10:39Z Dec 28 showed ind_atr equals this window's ATR-14.)
--- Population: closed_trades, asset_class xstock_spot, mode paper, opened in the last 21 days, strategy
+-- Population: closed_trades, asset_class xstock_spot, mode paper, opened in (2026-12-07 12:05Z, 2026-12-28 12:05Z], the 21 days
+--   before the first run, written as literals so a re-run reads the same window (was now() - 21 days; PM/Langston), strategy
 --   strong_bull_trend or vwap_pullback; each open matched to its own decision row by symbol + strategy,
 --   captured_at in [queuedAt - 10 min, queuedAt + 5 s], latest wins.
 -- Limit: the bucket SET is read from the store as it is now. The store is rewritten (captured_at is the last
@@ -13,7 +16,7 @@
 --   the decision saw, except where ind_atr was re-checked.
 with o as (
   select t.symbol, t.strategy_name::text strat, (t.metadata->>'queuedAt')::timestamptz q
-  from closed_trades t where t.asset_class='xstock_spot' and t.mode='paper' and t.opened_at > now()-interval '21 days'
+  from closed_trades t where t.asset_class='xstock_spot' and t.mode='paper' and t.opened_at > timestamptz '2026-12-07 12:05:00+00' and t.opened_at <= timestamptz '2026-12-28 12:05:00+00'
     and t.strategy_name::text in ('strong_bull_trend','vwap_pullback')),
 p as (
   select o.*, pv.settled_bucket_ts sb, to_timestamp(pv.forming_bar_ts/1000.0) fb
