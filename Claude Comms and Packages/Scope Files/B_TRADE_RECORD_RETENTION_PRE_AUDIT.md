@@ -75,7 +75,7 @@ The chain, at the ref:
 - `vts_open_trades`: 306,142 closed, 275 open, oldest closed 2026-05-11 00:06:25Z, 151,060 past 90 days, **0 past 365 days**. `closed_trades`: 2,840 closed, oldest 2026-07-15.
 - `data_archive_manifest`: **0 rows for `vts_open_trades` and `closed_trades`**. Positive control: the same `group by source_table, tier` returns other tables (`signal_eval_archive` 221 warm, `exit_decision_archive` 6 warm + 1 cold); 8,026 rows in total.
 - Nightly sweep log `/var/log/dawntrader/b75-retention.log` (122 plain-archive lines; last write 2026-12-28 02:26): `[B75 sweep][plain-archive] vts_open_trades: no age-eligible rows — nothing to archive` then `deleted 0 rows older than 2025-12-28T00:00:00.000Z (retentionDays=365, day-floored archive lane)`; same pair for `closed_trades`.
-- These are the Step-7 point reads; re-run identically after Step 3 (no deploy, so they must be unchanged).
+- These are the Step-7 point reads; re-run identically after Step 3. No deploy, so the settings, the oldest closed row, the past-365 zero and the manifest absence must be unchanged; the row counts are live gauges and move with trading (Langston, Step 8, 1587139210224078921).
 
 ### 2.5 Ledger and reports (§9.5(b-ii))
 - `#599` RESOLVED 2026-08-06 by `B-TRADE-TIER-REGISTER` (RI:103) — the mechanism this close-out documents.
