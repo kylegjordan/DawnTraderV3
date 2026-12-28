@@ -413,7 +413,10 @@ export type AlertView = Readonly<Omit<SystemAlert, 'metadata'>> & { readonly met
 // `outcome` is 'held' for an acquisition that entered and 'refused' for one that never did (the lock module throws
 // and logs nothing itself), so a write lost to a lock timeout is a counted line, not a silence (Langston
 // 1587093172847124522, KD-285 (b')). `role` names the writing program (the script basename, or DT_ALERT_WRITER_ROLE
-// when set) so a reader can separate the engine's holds from the CLI's and the dispatcher's.
+// when set) so a reader can separate the engine's holds ("index.js") from the scripts'. It separates PROCESSES, not
+// writers: the dispatcher timer and the CLI both run scripts/system-alerts.ts and share one role string (Langston
+// 1587100024188440597 item 2). The population is acquisitions through withLock here, not every acquisition on the
+// file: the watchdog store takes the same lock and records nothing. The read: scripts/alert-timing-read.py.
 export const ALERT_TIMING_FILE = `${ALERTS_FILE.replace(/\.jsonl$/, '')}.timing.jsonl`;
 const ALERT_WRITER_ROLE = process.env.DT_ALERT_WRITER_ROLE || path.basename(process.argv[1] ?? '') || 'unknown';
 
