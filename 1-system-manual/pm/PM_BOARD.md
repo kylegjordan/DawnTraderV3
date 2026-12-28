@@ -17,6 +17,7 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
 - **2026-12-28T17:31Z:** Usage 75%. Shared branch green at 5594c1dfc. Jan 7 order written into MASTER_PLAN. NEW's build-stamp audit completed after PM's step check. Langston has ruled three times today on the KD-183 drill (1587155609399066625, 1587157520483483811, 1587160247078748324): the Jan 4 hold runs only if it can grade, ANALYST answers next. Restart criteria r11 still waits for Langston. With Kyle, unanswered since 14:15Z: pause OLD and INFRA.
+- 2026-12-28T18:17Z: KD-285 restart criteria AGREED (r13); rule text and the re-grade of 20 rows next. Row 16a retry stays after live, row re-worded. P10 repair landed `f21e9bc4b`, install waits for a head with all jobs green (`7e7b9abab` running). 5h2 R2 PROCEED, R3 open. Freeze repair Step 4 with Langston, Gate A of 4.
 - 2026-12-28T16:32Z: shared branch CI red from OLD's 1e comment (1db42f056), OLD told; T24 replay cleared for after the Dec 31 reset; KD-285 r12 waits on Langston's r11 answer.
 - 2026-12-28T16:22Z: Kyle's xStock value-rebound study answered (T30); KD-285 r10 out; holiday hold off and clean; usage 73%, Kyle's answer on pausing OLD and INFRA still open.
 

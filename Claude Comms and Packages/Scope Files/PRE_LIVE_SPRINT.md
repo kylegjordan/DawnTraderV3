@@ -307,7 +307,7 @@ The sprint order is `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, and the observ
 - 20.3.1 — Unit/integration test-tier separation (RUNNING_ISSUES #226 (Infra Claude) — unit / integration test-tier separation
 - 20.4.5 Observability hardening (NEW 2026-06-12 — §19.6.6 long-tail) (—) — observability hardening
 - 20.5 Architecture Cleanup — - Decompose monolithic pages (enhance (—) — decompose large pages and route files
-- row 16a B-WRITE-TIMEOUT-ORDERING (CC-C) — the database's own timeout should cut a slow price-bar write before the app gives up; measured as a short burst at restart, not a calibration blocker (Kyle 2026-11-04, calibration-first rule: after live)
+- row 16a B-WRITE-TIMEOUT-ORDERING (CC-C) — the price-bar and ticker writers should retry a timed-out database write a bounded number of times instead of throwing the rows away; the first half (the database's own timeout ends a slow write before the app gives up) shipped 2026-11-07 in B-DB-POOL-GUARD, the write problem itself is not solved; measured as short bursts at a restart or a freeze, not a calibration blocker (Kyle 2026-11-04, calibration-first rule: after live; re-worded by PM 2026-12-28, placement unchanged)
 - row 59g1b B-VTS-TELEMETRY-UNPARSEABLE-DAYS (`#1213`, CC-C) — four days of VTS telemetry files unreadable and skipped without an alert; a diagnostics record, not a calibration input (Kyle 2026-11-04: after live)
 
 ## Parked by Kyle — 5 (recounted 2026-12-28: `#392` unparked by KD-122)
