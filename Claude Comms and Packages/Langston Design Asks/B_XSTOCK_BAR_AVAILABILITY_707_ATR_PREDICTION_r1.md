@@ -8,7 +8,7 @@
 
 All xStock strategies take their ATR from one array: the stored 15m bars (`eval-cycle.ts:461` hands `ohlc` to the MCE; `:542` builds the strategies' candles from the same `ohlc`). Measured today (1587058302796308625): `ind_atr` equals ATR-14 on the stored bars, 5 of 5. The fix makes the oldest bars whole, so for each name **k = ATR-14 on whole bars ÷ ATR-14 on stored bars ≥ 1** (the inverse of the thinned-over-whole ratio PM and Langston quote).
 - **Source of k:** NEW's Dec 29 read, ATR-14 window ending 21:00Z Dec 28 (all 14 bars US session, first and last bar time printed), per name. **The population is the names that actually opened an xStock paper or VTS position** (Langston 1587064131356196885: entries decide, not names with a bar), each with its stop distance % and round-trip fee %. Reported as median, p90 and max, and **per name for the tail** (a stop is a per-name test, not a mean).
-- **Not a source of k:** PM's 10:25Z pre-open read (148 of 161 within 5 %, 10 of 71 thin names under 95 %, worst 0.781 ⇒ k ≤ 1.28). Used below only as a bracket until NEW's read lands. **Withdrawn (2026-12-28 r1 amendment, before any data):** the ~0.62 figure (attributed in PM 1587051445180432465) is ATR-56, the DBS normaliser, and is never a stop input; it was a bracket in the first draft and is removed.
+- **Not a source of k:** PM's 10:25Z pre-open read (148 of 161 within 5 %, 10 of 71 thin names under 95 %, worst 0.781 ⇒ k ≤ 1.28). Used below only as a bracket until NEW's read lands. **Withdrawn (2026-12-28 r1 amendment, before any data):** the ~0.62 figure (first posted by Langston 1587051232017645651 at 10:15:01Z as a one-day SIMULATION of the cutoff, Dec 23 14:30–21:00Z, and relayed by PM 1587051445180432465 49 s later) is ATR-56, the DBS normaliser, and is never a stop input; it was a bracket in the first draft and is removed.
 
 ## 1. Every setting that multiplies ATR, its direction, and its size in k
 
@@ -46,7 +46,7 @@ All xStock strategies take their ATR from one array: the stored 15m bars (`eval-
 | pivot_shift | 32 | $44.00 | $48.52 | 0.449 % | 0.692 % | 1.218 % | $0.20 | $0.57 |
 | others (4) | 29 | — | $48.48 | — | — | 2.426 % | — | $1.04 |
 
-The max notional $48.78 implies a balance of about $1,006 (48.78 ÷ 0.0485). That figure is an inference from the sizing formula, not a balance read.
+The max notional $48.78 implies a balance of about $1,006 (48.78 ÷ 0.0485). That figure is an inference from the sizing formula, not a balance read; the ratios below do not depend on it, and the paper anchor is read before any dollar figure goes to Kyle.
 
 **At the fix:** the largest dollar risk sits on strong_bull_trend, whose stop scales exactly with k. Worst case per trade = $2.36 × k_max (the largest name's k among entries, not the median):
 - bracket, PM pre-open worst (k = 1.28): **$3.02**, 0.30 % of about $1,006;
@@ -60,5 +60,7 @@ The max notional $48.78 implies a balance of about $1,006 (48.78 ÷ 0.0485). Tha
 2. morning_star, vwap_bounce, sma_trend_ride and mean_reversion stop % distributions do not move beyond their own week-to-week spread.
 3. vwap_pullback's share of opens does not fall (row 11 predicts more of its signals clear the reach ceiling).
 4. No xStock trade's dollar risk at the stop exceeds $2.36 × k_max × 1.05.
-5. The round-trip fee's share of the stop on strong_bull_trend xStock entries falls by about 1/k_median against the 21 days before the epoch (same strategy, same fee schedule).
+5. The round-trip fee's share of the stop on strong_bull_trend xStock entries falls by 1/k **per name**, against the 21 days before the epoch. **[r1 amendment 2, Langston 1587087623317364747, before any data]** Two changes, both computable from what §0 already requires:
+   - **(a) Split by fee arm, not "same fee schedule".** The round trip is about 0.20 % on taker entries and 0.077–0.079 % on maker entries (`entry_fee_rate` −0.0002). That 2.6× gap is far larger than the predicted move, so a change in the maker/taker mix between the two windows could explain either outcome. The test runs **separately for each arm**, split on `entry_fee_rate`.
+   - **(b) Grade the tail per name, not by k_median.** PM's pre-open read puts k_median near 1.00 (148 of 161 within 5 %), so a fleet-median test predicts about no change and cannot fail. The deciding set is the tail names in NEW's read (those with k ≥ 1.05). Each is tested against its own k, with k_median kept only as a fleet description. A tail name with fewer than 3 entries in either window is reported, not graded.
 Any of these failing is a finding against this note, written back here with the data.
