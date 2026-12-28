@@ -10,7 +10,7 @@
  *   moments.json   { "fromIso": ..., "toIso": ..., "stepMinutes": 15, "controlFromIso"?: ..., "controlToIso"?: ... }
  * and writes `regime-ab.json` beside them: per symbol and moment, each arm's (A, A', B) regime, DBS, ATR-14 and
  * ATR-(DBS period), the ATR-14 window's first and last bar, and the minute counts; the three label-by-label matrices; the
- * named prediction graded on A' x B (headline) and A x B; and the positive control. A control that does not PASS marks
+ * named prediction graded on A x B (headline) and A' x B; and the positive control. A control that does not PASS marks
  * the whole result as about the instrument. Method: `regime-ab-707.ts` header.
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
