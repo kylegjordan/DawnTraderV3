@@ -309,3 +309,25 @@ describe('P-8 through the funnel tracker — its own normaliser runs on every se
     t.resetActiveFunnelStats();
   });
 });
+
+describe('P-8 — the getters the routes call read memory only (P-12 route test, at the tracker level)', () => {
+  it('the funnel and guard-eval getters touch no file once the trackers have loaded', async () => {
+    const f = await import('../../core/observability/active-funnel-tracker');
+    const g = await import('../../strategies/guard-eval-tracker');
+    f.resetActiveFunnelStats();
+    f.recordActiveSignalsGenerated('paper', 'crypto_spot', 1);
+    const spies = [vi.spyOn(fs, 'readFileSync'), vi.spyOn(fs, 'readdirSync'), vi.spyOn(fs, 'statSync'), vi.spyOn(fs, 'existsSync')];
+    for (let i = 0; i < 3; i++) {
+      f.getActiveFunnelStats('paper', 'crypto_spot');
+      f.getActiveFunnelStats('live', 'xstock_spot');
+      f.getActiveFunnelStartedAt();
+      g.getGuardEvalStats();
+      g.getGuardEvalStatsByClass('crypto_spot');
+      g.getGuardEvalStatsPerClass();
+      g.getGuardEvalStartedAt();
+    }
+    for (const sp of spies) expect(sp).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    f.resetActiveFunnelStats();
+  });
+});
