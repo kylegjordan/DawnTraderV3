@@ -42,5 +42,5 @@ for id in $IDS; do
   ( cd /home/deploy/dawntrader && su deploy -c "npm run -s system-alerts -- resolve $id --by cc-c --evidence '$EV'" ) >> "$L" 2>&1 || echo "FAILED $id" >> "$L"
 done
 LEFT=$(list | grep -c .); NOW=$(date -u +%s); ST=$(standing | tr '\n' ' '); echo "PRECLEAR end $(date -u +%T) open_after=$LEFT" >> "$L"
-echo "STANDING at $(date -u +%T): $ST(recorded, never resolved: condition A)" >> "$L"
-if [ "$LEFT" = 0 ] && [ "$NOW" -lt "$END" ]; then echo "$(date -u +%FT%TZ) open_after=0 $ST" > "$OK"; echo "OK written" >> "$L"; else echo "NOT OK: no lock will be taken" >> "$L"; fi
+echo "STANDING snapshot at $(date -u +%T), before the hold (the hold-end read is standing.sh, run by launch_hold.sh): $ST(recorded, never resolved: condition A)" >> "$L"
+if [ "$LEFT" = 0 ] && [ "$NOW" -lt "$END" ]; then echo "$(date -u +%FT%TZ) open_after=0 snapshot: $ST" > "$OK"; echo "OK written" >> "$L"; else echo "NOT OK: no lock will be taken" >> "$L"; fi

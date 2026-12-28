@@ -6,6 +6,8 @@
 # Unreadable, below 2745, or past 14:45:08Z at exec => NO lock is taken.
 # Section 7.4: no lock unless /root/kd183/preclear_DAY.ok exists at the take gate (preclear.sh left 0 xStock rail rows open by 14:10Z).
 # The 7.4 check runs AFTER the (a') verdict lines, so (a') is always logged (Langston 1587186696448118835 item 1).
+# After hold.sql returns, standing.sh reads the standing record at HOLD END into preclear_DAY.ok and hold.out (section 7.7,
+# Langston 1587206971352682527 item 2); preclear.sh's figure is the before-14:10Z snapshot.
 DAY="${1:-$(date -u +%F)}"; O=/root/kd183/hold.out
 G=$(date -u -d "$DAY 14:44:51" +%s); T=$(date -u -d "$DAY 14:44:58" +%s); X=$(date -u -d "$DAY 14:45:08" +%s); N=$(date -u +%s)
 [ "$G" -le "$N" ] && { echo "LAUNCH REFUSED: 14:44:51Z already passed on $DAY" > $O; exit 1; }
@@ -21,3 +23,4 @@ N=$(date -u +%s); [ "$T" -gt "$N" ] && sleep $((T-N))
 [ "$(date -u +%s)" -gt "$X" ] && { echo "NO-GO: past 14:45:08Z after the take gate, no lock taken" >> $O; exit 3; }
 echo "EXEC at $(date -u +%T.%N)" >> $O
 dt-sql < /root/kd183/hold.sql >> $O 2>&1; echo "EXIT $? at $(date -u +%T.%N)" >> $O
+echo "(7.4 END) $(date -u +%T) $(/root/kd183/standing.sh "${DAY}T14:44:50Z" 2>&1)" | tee -a "/root/kd183/preclear_$DAY.ok" >> $O

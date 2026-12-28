@@ -2,6 +2,7 @@
 # REHEARSAL COPY of launch_hold.sh (Langston 1587186696448118835 item 1): same take gate (a') read and the same decision
 # lines, run once on a live window before Jan 4. The 7.4 pre-clear check is dropped and the hold.sql exec is an echo:
 # no lock, no hold, no edit to the real launcher. Output: rehearse_DAY.out. Every other line is the launcher's.
+# The hold-end standing read (section 7.7) runs here too, writing to rehearse_DAY.out only (never to a preclear .ok).
 # KD-183: launch the 270 s hold off the staging box clock (section 5.12 condition 2). Never a keystroke.
 # Sleeps to 14:44:51Z on DAY ($1, default today), runs the take gate (a') (section 7.2, Langston 1587155609399066625),
 # then sleeps to 14:44:58Z and runs hold.sql once; output to hold.out.
@@ -22,3 +23,4 @@ N=$(date -u +%s); [ "$T" -gt "$N" ] && sleep $((T-N))
 [ "$(date -u +%s)" -gt "$X" ] && { echo "NO-GO: past 14:45:08Z after the take gate, no lock taken" >> $O; exit 3; }
 echo "EXEC at $(date -u +%T.%N)" >> $O
 echo "REHEARSAL: would run dt-sql < /root/kd183/hold.sql here; no lock taken" >> $O; echo "EXIT 0 at $(date -u +%T.%N)" >> $O
+echo "(7.4 END) $(date -u +%T) $(/root/kd183/standing.sh "${DAY}T14:44:50Z" 2>&1)" >> $O
