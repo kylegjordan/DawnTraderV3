@@ -1,0 +1,135 @@
+# B-DEPLOY-WINDOW-DEPENDENCIES — CHANGE LIST (Step 4, Langston's code review)
+
+change-class: non_architecture · row 5h3 · KD-284 · owner Infra Claude (CC-INFRA) · issue `#1249`
+
+**Graded ref:** `8780bbcc45982ac62f7e726cf710d0f91fbc342b` on `origin/migration/aws-supabase` (one commit, parent at the review head of the moment). Diff to review: `git show 8780bbcc4 -- scripts/`.
+**Inputs:** scope `B_DEPLOY_WINDOW_DEPENDENCIES_SCOPE.md`; pre-audit `B_DEPLOY_WINDOW_DEPENDENCIES_PRE_AUDIT.md` (Step-2 PROCEED `1587228194493435935`, conditions C-10..C-19 in its §8; §9 AUDIT AIDS RUN and §10 in plain words added in this commit, per PM's step check `1587235132903919819`); PM's agreed rule text `1587234937747284080`.
+
+## 1. Files at the graded ref
+
+| file | blob | what changed |
+|---|---|---|
+| `scripts/obs-windows.py` | `1ff0a477acff` | +386/−17 against `033d7f6da`: the declared-window grammar (`restarts`, `code`, `contains`, spans), `check --repo/--to/--from…/--r8`, per-window `MATCHED`/`UNRESOLVED`/`DECISION` lines, exit 9 for a held declared window, PM's two rule sentences, 40-entry `MUTATIONS` (`:481`) |
+| `scripts/dt-deploy.sh` | `8ef29885b27f` | three starting points read before the window block, parser call with them, the window lines printed on every path, exit 9 / 2→1 / C-15 text, `--r8`/`--r8-ref` (validated, never echoed), R8 into alert + notice + record, decisions into notice + record, `CLEAR` lines, `DEPLOYED_SHA="$FROM_HEAD"` (C-18), `LIVENESS_URL` moved into the constants block |
+| `scripts/test-obs-windows.py` | `1a4bf54a7d85` | 144 cases; mutation driver over the 40 |
+| `scripts/test-dt-deploy-windows.py` | `9c8fc0372aca` | declared block (118 cases total), fake pm2 writes a liveness file, `LIVENESS_URL` → `file://` fixture |
+| `scripts/crew-tooling/mutation-anchor-manifest.json` | `baee4d0110e6` | entry 44: `container_line` 173 → 481, `declared` 15 → 40 |
+| the pre-audit | — | §9, §10 (documentation; no plan change) |
+
+## 2. The decision core — `obs-windows.py` (NEW; BEFORE = every open window must be named or exit 5)
+
+```python
+        for b in decl:
+            w, why = windows[b], []
+            if w["restarts"][0] == "one_process" and in_force(w["restarts"][1], now):
+                why.append("restart")
+            kind, sp, extra = w["code"]
+            if kind == "one_build" and in_force(sp, now) and to != extra:
+                why.append("build")
+            if kind == "fixed":
+                ... # per name: path: = fnmatchcase over the tree at --to / the changed set;
+                ...  # table:/setting: = word match in migration+schema text; UNKNOWN changed set matches every name
+                    if not resolves:
+                        out.write("UNRESOLVED %s %s\n" % (b, nm))
+                        needs_name.add(b)
+                if hit and in_force(sp, now):
+                    why.append("dependency")
+            if w["contains"] is not None:
+                a = g.is_ancestor(w["contains"])
+                if a is False:
+                    why.append("rollback")
+                elif a is None:                       # C-19: git cannot find it -> a third answer
+                    out.write("UNRESOLVED %s contains:%s\n" % (b, w["contains"]))
+                    needs_name.add(b)
+            if why:
+                refused[b] = why
+    for b in sorted(windows):                         # decision order: stale > refused/r8 > undeclared > named > unnamed > clear
+        ...
+    held = [b for b in sorted(refused) if not r8]
+    if held: ... return 9                             # naming does not pass a held declared window
+    unnamed = [... open, not named, (undeclared or needs_name)]
+    if unnamed: ... return 5
+```
+
+Order matters and is fenced: a refused window is `refused:*` (or `r8`) even when named; `contains` → `rollback` is not span-gated (the evidence lives in that sha whether or not a span has started).
+
+## 3. `dt-deploy.sh` exit mapping (MODIFIED; BEFORE had `0)`, `4)`, `5)`, `7)`, `*)`)
+
+```bash
+case "$WIN_RC" in
+  0) ;;
+  4) win_refuse 4 "...register is unusable..." ;;
+  5) win_refuse 5 "this deploy would land inside an open observation window that must be named (named above). Legacy windows: before protection starts, name every open window and go. Name them: --in-window <batch,...>." ;;
+  9) [ "$FROM_LIVE" != unknown ] || echo "dt-deploy: the running build's identity could not be read from the liveness route, which needs the database: a database outage is the likely cause. ... R8 by way of PM." >&2
+     win_refuse 9 "a declared observation window's protection is in force and holds this deploy (named above). Declared windows: once protection has started, follow the declared hold; only R8 passes. R8: --r8 '<reason>' --r8-ref <PM's Discord message id>, by way of PM." ;;
+  2) win_refuse 1 "$OBS_WINDOWS refused the call itself (exit 2, its reason above): the installed parser and this dt-deploy are out of step. Install both from the same reviewed sha (#1004). Nothing was touched." ;;
+  7) win_refuse 5 "--in-window names something that is not an open window, or names one twice ..." ;;
+  *) win_refuse 4 "$OBS_WINDOWS exited $WIN_RC - treated as an unusable register." ;;
+esac
+```
+
+## 4. Each Step-2 condition → code → fence
+
+| cond | code | fence |
+|---|---|---|
+| C-10 | `UNNAMED_TEXT`/`HELD_TEXT` (`obs-windows.py`), `5)`/`9)` text (`dt-deploy.sh`) carry PM's two sentences | OBJ-8 constant check (`test-obs-windows.py:422`) and the verbatim exit-5/exit-9 cases (`:409-410`); verbatim cases in the sandbox |
+| C-11 | an unresolvable name → `UNRESOLVED` + `needs_name` → `unnamed`, exit 5; no `refused` arm | "unresolved needs naming" mutant; parser cases |
+| C-12 | `--from` exempt from the repeat refusal (`:479-480`) | "C-12 three --from" case (`:380`); "from repeat exemption" mutant; sandbox C-12 via a `livebuild` commit only the live build sees |
+| C-13 | missing `--repo/--to/--from` with a declared window open → exit 2; `dt-deploy` `2)` → exit 1 | "C-13 … exit 2, never 4" (`:398`); "declared needs flags" mutant; sandbox swaps in the pre-batch parser blob `8170cc9f` → exit 1 "out of step"; deploy mutant "C-13 maps to 4" |
+| C-14 | `census` returns before any git work | "C-14 bare census over a declared register" (`:404`); "no git work without a declared window" mutant |
+| C-15 | route untouched, reason in the comment at `dt-deploy.sh:317-318`; the unknown-live line in `9)` | sandbox C-15 case; deploy mutant "C-15 line off" |
+| C-16 | `UNRESOLVED` everywhere; `UNMATCHED` gone (0 lines in the parser) | parser cases read `UNRESOLVED` |
+| C-17 | **install time (P-9 step 2), not code** — run today's register with `B-ENTRY-GATE-INC-D` hand-amended to v2, decisions written first | owed at P-9 |
+| C-18 | `FROM_HEAD` read before the window block; `DEPLOYED_SHA="$FROM_HEAD"` | sandbox lockfile line `package-lock.json differs (BASE -> sha)`; deploy mutant "C-18 from side is the target" |
+| C-19 | `is_ancestor` returns `None` when git cannot find the sha → `UNRESOLVED contains:` | "C-19 contains a sha git cannot find" (`:387`); "contains unresolved needs naming" mutant |
+| note (exit 9) | own exit, own text | "held exits 9" mutant; deploy mutant "declared hold maps to 5" |
+
+## 5. Results
+
+| suite | where | result |
+|---|---|---|
+| `test-obs-windows.py` | laptop worktree at the staged content (full history) | **144 cases, 0 failures** |
+| `test-obs-windows.py --mutate` | same | **mutations 40, survived 0**, exit 0 |
+| `test-dt-deploy-windows.py` | staging `/root/ic_dwd` (git sandbox), staged copies, `dt-deploy.sh` sha256 `587992d85b3a…` | **118 passed, 0 failed** |
+| deploy mutants (`mut.py`, below) | same | **13 mutants, 0 not killed** |
+| `mutation-anchor-check.mjs --ci` | worktree | **0 findings** |
+
+⚠️ The parser suite's `v1-equiv` case needs a pinned historical blob and refuses in a shallow sandbox (121 cases, 1 failure there — "a pinned blob is not in this clone … not a skip"). It is run on a full clone; CI runs it through the deploy test only (A-10, moved to 5h2 P-11).
+
+**Parser mutations (40, `test-obs-windows.py:481`):** header check · unknown type · missing field · unknown field · duplicate open · owner check · end-xor-event · close with no open · close reason · amend field · sha shape · unnamed open window · name not an open window · stale on review_by · iso shape · restart arm · build arm · dependency arm · unknown matches every name · rollback arm · contains unresolved needs naming · unresolved needs naming · held exits 9 · r8 passes · declared needs flags · one-way span · half-declared window · fixed empty depends · depends duplicate · name kind · interval order · daily shape · daily same minute · interval cap · daily wrap · interval end exclusive · daily end exclusive · from repeat exemption · r8 id shape · no git work without a declared window.
+
+**Deploy mutants (13; the harness has no in-repo container, so the driver is recorded here).** Each is a one-string replacement in a copy of `dt-deploy.sh`, run with `test-dt-deploy-windows.py --dt-deploy <copy>`; killed = the harness exits non-zero (judged by exit code).
+
+| # | mutant | replaced → with |
+|---|---|---|
+| 1 | live from not passed | `--from "$FROM_LIVE" --from "$FROM_RECORD"` → `--from "$FROM_RECORD"` |
+| 2 | record from unread | `sed -n 's/^sha=//p'` → `s/^shaX=//p` |
+| 3 | declared hold maps to 5 | `win_refuse 9 "a declared` → `win_refuse 5 …` |
+| 4 | C-13 maps to 4 | `2) win_refuse 1 ` → `2) win_refuse 4 ` |
+| 5 | C-15 line off | `[ "$FROM_LIVE" != unknown ] \|\| echo` → `true \|\| echo` |
+| 6 | C-18 from side is the target | `DEPLOYED_SHA="$FROM_HEAD"` → `DEPLOYED_SHA="$SHA"` |
+| 7 | r8 not passed to parser | `[ -z "$R8_REF" ] \|\| WIN_ARGS+=(--r8 "$R8_REF")` → `true` |
+| 8 | r8 with no hold accepted | `if [ -n "$R8_SET" ] && ! printf` → `if false && ! printf` |
+| 9 | r8 ref any text | `^[0-9]{17,20}$` → `^.*$` |
+| 10 | alert does not name PM | drop `PM Claude: ` |
+| 11 | notice drops r8 | `"$DECISIONS" "$R8_NOTICE"` → `"$DECISIONS" ""` |
+| 12 | record drops decisions | drop the `decisions=` record line |
+| 13 | no CLEAR line | `dt-deploy: CLEAR` → `CLEARX` |
+
+## 6. Found at Step 3 — for this review (PM's instruction: a caller or reader not in A-1 goes to you first)
+
+**Deploy-record readers that A-1/A-9 did not list** (pre-audit §9, hand search at `e3dd60b2c`): `dt-deploy-notice.py`, `dt-deploy-drift.sh`, `dt-pfc-obj5`, `daily_deploy_check.sh`, `server/db-pool-alerts.ts`, plus path-only/comment/fixture uses. All read by key (`grep '^sha='`, `lastField`, split on first `=`), so appended `key=value` lines do not disturb them. **One bound:** `dt-pfc-obj5` refuses a record over **8,192 B** (`bounded_file(..., 8192)`). Live record 1,020 B on 2026-12-28 (`in_window` 567 B at 21 windows); the new lines add ≈1.6 KB at 21 windows (≈2.6 KB total). It would bind near ~90 open windows. Stated as a limit; not built against. **Your call whether that wants a fence now.**
+
+**Notice readers:** A-9 named the watcher and `dt-install-drift`; `dt-deploy-notice-gate` (passes the file through unparsed) and `drift_tests.py` are new names with the same tolerance. New fields are space-free (`r8_reason` percent-encoded).
+
+## 7. Stated limits (no change planned)
+
+- **The Discord START post does not show the decision or R8.** `start_text()` (`dt-deploy-notice.py:160-168`) lists each window as `batch (state, owner)`; it ignores unknown keys, so `decisions=`/`r8_*` are carried in the notice line but not rendered. The per-window **alert** carries the decision and, for R8, the reason, PM's message id and "PM Claude: this is an R8 deploy."; the record carries all of it. PM's condition (every crossed window, cleared ones included, gets the notice and a record line with its decision) is met by the notice line + record; the post's wording is a watcher change outside this scope.
+- No reader decodes the percent-encoded `r8_reason` today; the alert body and record carry it verbatim.
+- Matching is text, not semantics: `table:`/`setting:` match words in migration and schema text at the target; an app-side or `.env` change with no commit is invisible (pre-audit A-5, scope residual).
+
+## 8. Not in this change (owed, in plan order)
+
+- **P-9 install** after your PROCEED, same day, not under a deploy lock: `dt-obs-windows` then `dt-deploy`, both from the reviewed sha, `sha256sum` against the blobs (`#1004`); step 2 runs today's register with the installed copy (must equal the repo copy) **and C-17's hand-amended fixture, decisions written first**.
+- **P-10 the form** (header comment, `workflow-02` item 5, `workflow-06`), posted to each owner by name — after P-9 only.
+- **P-11 Step-10 documents** (C-3, C-9); PM edits the Test Period Standard (R3 b1, R9 cites, R10 b1/b2) after Step 10 lands.
