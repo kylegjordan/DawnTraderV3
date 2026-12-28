@@ -645,7 +645,7 @@ Carried to the completion report (Langston, no new slot): `CLAUDE.md` headroom i
 
 | head | run | failing vitest test(s) |
 |---|---|---|
-| `762e00b42` | `52357983292` | `b-measurement-build-stamp-db` and `enum-parity` (two tests) |
+| `762e00b42` | `52357983292` | `b-measurement-build-stamp-db` (the advisory `enum-parity` step also printed red here; see below) |
 | `6d75a4dc7` | `52360053333` | `b-measurement-build-stamp-db` |
 | `a76a96076` | `52361262919` | `b-measurement-build-stamp-db` |
 | `b387bf6f0` | `52363324704` | `b-measurement-build-stamp-db` |
@@ -653,7 +653,8 @@ Carried to the completion report (Langston, no new slot): `CLAUDE.md` headroom i
 | `b16058a27` | `52371907602` | `b-cron-missed-catchup` (same test) |
 | `19fa7fadb` | `52373072833` | `b-cron-missed-catchup` (same test) |
 
-MISTAKE: my 19:05Z note to Langston called the reds at `762e00b42`..`a76a96076` one test; `762e00b42` failed two (`enum-parity` too).
+- **`enum-parity` is not a required test** (Langston `1587213592472850553`): it is the advisory step at `ci.yml:173-178`, `continue-on-error: true`, with its own spec and config, so its red never reaches the required result. It prints the same standing drift line ("enum-parity: missing types []; code-only values [\"tuning_status.reverted\"]; database-only values [...]") on other runs of the day too (`52360053333`, `52363324704`), so it is standing schema drift, not this batch's. NOT RE-READ: whether it is exactly the drift B-WORKFLOW-IMPROVE parked with Kyle (`BATCH_CATALOG.md:1697`). My 19:05Z "one test" for the required suite was right; §15's first draft of this row called it two.
 
 - **`7ddbc0765` (P-8 fold):** its own run was cancelled, superseded by `ff359d8f6`. The first containing head to go green is `8bc2f7142`, run `52368846875` (7/7). The prune-rule commit `b16058a27` is contained in `afe279311`, 7/7 green.
-- **Citations corrected:** Langston's R2 clause sits at `ci-command-fence.mjs:11-14` (§13 said `:8-11`, now fixed). The completion report cites `ci.yml:283-285`, not `:284` alone, so the retired four-job premise at `:283` is not orphaned.
+- **`8461c77fc` (this section):** its own run `52379726656` was cancelled. First green containing head: `268515b22`, run `52379872427`, 7/7.
+- **Citations corrected:** Langston's R2 clause sits at `ci-command-fence.mjs:11-14` (§13 said `:8-11`, now fixed). The completion report cites `ci.yml:283-285` for the *governance checker* comment it means (R4 point 1): `:283` "…is a STEP inside Test Suite instead, so the four-job count stays true", `:284` "that reason is retired - CI has seven jobs since P-10". The fence step itself is `:292-300`; the clause that runs it after a red vitest is `if: ${{ !cancelled() }}` at `:295`.
