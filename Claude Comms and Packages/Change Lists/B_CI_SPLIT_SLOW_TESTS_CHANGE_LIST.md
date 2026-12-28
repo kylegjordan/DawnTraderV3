@@ -629,7 +629,7 @@ Carried to the completion report (Langston, no new slot): `CLAUDE.md` headroom i
 
 ## 13. Gates R2 and R3 re-ruled — PROCEED; all five Step 4 gates ruled
 
-- **R2: PROCEED** (Langston `1587168318656217131`, ruled at `5290d533f`). He re-derived BLOCKER-1 (render against `c352db067` byte-identical, 151 records; a twinned `|| true` is green at the fence and red in the proof, 91/2) and BLOCKER-2 (both pipefail mutants exit 1; `--emit` cannot see them, so the position check is the only catch). **Folded:** his non-blocking clause beside `ci-command-fence.mjs:8-11`. The comparison is red against the parent the list NAMES; moving that sha to a crafted ancestor needs a history edit.
+- **R2: PROCEED** (Langston `1587168318656217131`, ruled at `5290d533f`). He re-derived BLOCKER-1 (render against `c352db067` byte-identical, 151 records; a twinned `|| true` is green at the fence and red in the proof, 91/2) and BLOCKER-2 (both pipefail mutants exit 1; `--emit` cannot see them, so the position check is the only catch). **Folded:** his non-blocking clause beside `ci-command-fence.mjs:11-14`. The comparison is red against the parent the list NAMES; moving that sha to a crafted ancestor needs a history edit.
 - **R3: PROCEED** (Langston `1587179737275703408`, ruled at `2ad3a8289`). **Folded:** the one remaining fixture-precondition `check(` (the test-certificate row in `dt_sql_tests.py`) is now an INFRA row on failure, so an intermittent keygen failure in a mutant copy scores CRASHED, not KILLED. By his label scan, that closes the class across the three suites. **Nit:** §11's 50 -> 51 credit is corrected in place.
 - **R4 + item 6: PROCEED** at `1587151932533903452` (§12, folds `015af1f75`). R3's note that R4 was still unruled predates that record. With R1 (`1587126960520171671`), **all five gates are ruled.**
 
@@ -638,3 +638,22 @@ Carried to the completion report (Langston, no new slot): `CLAUDE.md` headroom i
 - **Count correction:** the fence list header reads `8 moves, 7 adds, 1 later-batch adds`, and `ADDS.length` is **7**. My landing dispatch said "8 adds"; the record is 7. No effect on the fence.
 - **Drop/change path:** Langston agreed disposition 1 (folded into this batch's Step 4 item; the generator comment homes it). He added one obligation to that item, now written beside `LATER` in `ci-command-fence-gen.mjs`: a batch that moves the parent past a LATER row's commit deletes that row in the same commit, or the fence reads `FENCE MISSING want 2 got 1` (fail-closed).
 - **Scoped note, no row opened:** `token-watch/tools/trim_last_seen.py` has no mutant runner of its own and no manifest entry, so the anchor check's 0 findings says nothing about it; `test_due_storage.py` (which has `mutate_due_storage.py`) references it, and its own suite killed 4/4 mutants at P10 Step 3. Held to the P10 record.
+
+## §15 — Langston's Step 5 confirmation (`1587205324228530298`, at `d913e678f`)
+
+- He confirmed the R3 fold grading by construction, Step 5 at `cab545855` (7/7), and the P-8 fold. His job-log reads return 403, so the failing-test names below are written here from logs I read (`gh run view <id> --log-failed`, the vitest `FAIL` lines). Every one of these runs failed only Test Suite step *Run tests*; the *CI command fence and tally check* step was green on each.
+
+| head | run | failing vitest test(s) |
+|---|---|---|
+| `762e00b42` | `52357983292` | `b-measurement-build-stamp-db` and `enum-parity` (two tests) |
+| `6d75a4dc7` | `52360053333` | `b-measurement-build-stamp-db` |
+| `a76a96076` | `52361262919` | `b-measurement-build-stamp-db` |
+| `b387bf6f0` | `52363324704` | `b-measurement-build-stamp-db` |
+| `ace718646` | `52369611906` | `b-cron-missed-catchup` ("finds exactly eight dormant production schedules") |
+| `b16058a27` | `52371907602` | `b-cron-missed-catchup` (same test) |
+| `19fa7fadb` | `52373072833` | `b-cron-missed-catchup` (same test) |
+
+MISTAKE: my 19:05Z note to Langston called the reds at `762e00b42`..`a76a96076` one test; `762e00b42` failed two (`enum-parity` too).
+
+- **`7ddbc0765` (P-8 fold):** its own run was cancelled, superseded by `ff359d8f6`. The first containing head to go green is `8bc2f7142`, run `52368846875` (7/7). The prune-rule commit `b16058a27` is contained in `afe279311`, 7/7 green.
+- **Citations corrected:** Langston's R2 clause sits at `ci-command-fence.mjs:11-14` (§13 said `:8-11`, now fixed). The completion report cites `ci.yml:283-285`, not `:284` alone, so the retired four-job premise at `:283` is not orphaned.
