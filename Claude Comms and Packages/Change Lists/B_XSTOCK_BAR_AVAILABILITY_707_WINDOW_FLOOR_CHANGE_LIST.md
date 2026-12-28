@@ -135,6 +135,19 @@ Any Step 7 BEFORE window driven by xStock signal volume starts from the step-3 e
 - **60m: 60 of 60.** Cap 60 (`xstock-snapshot-policy.ts:47`, `xstock-ohlc-cache.ts:110`); the RTB refresh fetches 60m bars and computes volatility and ADX from them (`core/rtb/ready_to_buy_service.ts:831`, re-read). NOT RE-READ: volatility reads all 60 and ADX needs at least 57, three bars of margin.
 - **So the heal depth equals the read depth at both intervals:** check A must grade all 240 at 15m and all 60 at 60m, one epoch row per interval, and no epoch may precede a complete rebuild of both. Any hole left in the 240 moves volatility, and on the lead above, VWAP and DBS.
 
+## PM 14:05Z and Langston's r3 ruling — folded at `675c57c23` and `cdc42eacd`
+
+**Start rule (PM `1587109037290299525`, `675c57c23`).** The read starts unless there is LIVE pool contention: a db-pool-wait row holds the start only if its `last_at` falls inside the last 5-minute flush (`POOL_LIVE_WITHIN_MS`); an open but quiet row does not. Acquire and unreachable rows hold while open, and an undateable `last_at` holds (fails closed). Row 107's rule is unchanged (`liveStart` null). Pool state is recorded at start and at end. Still live at 16:15Z ⇒ the read slips to Dec 29.
+
+**Langston PROCEED on KD-286 design r3 (`1587116241678766272`), three items REQUIRED in the report (`cdc42eacd`):**
+1. **First write-back beside the prewarm.** `--first-writeback` takes the first `[SNAPSHOT_WRITEBACK]` line after the prewarm, read from the app log; the exposure split is VOID unless it lands within one bucket of the prewarm. Dec 28: prewarm `01:05:05Z` (`[PREWARM_RESTART] OK upserts=138339`), first write-back `01:05:07Z` (`rows=1800`), both in `out__2026-12-28_00-00-42.log.gz` — a 2-second gap, matching Langston's own read.
+2. **`source_bar_count` as provenance.** The prewarm writes the real count and updates it; the write-back writes 0 and keeps the column out of its conflict update. So `source_bar_count > 0` means the prewarm wrote the bucket and nothing has re-counted it. `prewarmWritten` reports the bars, symbols, oldest bucket and the classes of each symbol's oldest (edge) bucket, 15m only. It never enters a match predicate (a test holds that). His KD-286 condition (never grade content on it) is unchanged.
+3. **Certified split is a property of the serving build (`cb572666b`)**, whose legacy write-back has no certified-row guard. The certified count is reported first and is `VACUOUS` at zero, never "0 certified faults". Each certified row is joined to its `xstock_bar_aggregate_revision` row and its open, high, low, close, volume and aggregate_hash compared (`cert_content_ok`), the direct witness of an overwrite. Table present with all nine columns read (`dt-sql`, 14:40Z).
+
+**Nit carried:** the head test cannot use open to discriminate (the first j minutes always reproduce the whole bar's open), so the head class is credited with volume, high and low only.
+
+**Provenance of a harness verdict:** the harness lives on `migration/cc-b-707-floor`, which `dt-review` serves off-branch; a verdict on it is provenanced to the mirror, not the graded ref.
+
 ## Not established
 
 - The US-session size of the effect: the Dec 29 03:20-08:00Z read, ATR-14 and ATR-56 separately, with hours since the last rebuild. The early-week read is after 15:30Z today.
