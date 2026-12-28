@@ -1031,7 +1031,7 @@
     }
    ],
    "declared": 8,
-   "introduced": "this commit",
+   "introduced": "47a08fa8a",
    "batch": "R-OPENING-RANGE-DEJABREW-EDGE",
    "ci": null,
    "target": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p6b_pricing_20261214/p6b_price.py"
@@ -1068,7 +1068,7 @@
     }
    ],
    "declared": 111,
-   "introduced": "this commit",
+   "introduced": "542c9b9de",
    "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
    "ci": 476,
    "base": "token-watch"
