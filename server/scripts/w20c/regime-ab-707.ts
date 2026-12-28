@@ -343,7 +343,12 @@ SELECT symbol, (floor(extract(epoch from interval_begin) / 900) * 900 * 1000)::b
  * KD-286's recount, before the fix (Langston 1587076697902026874): per stored 15m bar starting in [fromIso, gradeToIso), the
  * whole recount from the deduped 1m record and `tail_j`, the largest j for which the bucket's LAST j minutes reproduce the
  * stored volume, high and low (to compareToWhole's 1e-9 relative tolerance), and `head_j`, the same for the FIRST j minutes
- * (ANALYST design review point 1: a bar written mid-bucket and never rewritten). Never reads `source_bar_count` (the legacy overlay writes a literal 0 there).
+ * (ANALYST design review point 1: a bar written mid-bucket and never rewritten). `source_bar_count` NEVER grades content (the legacy
+ * write-back writes a literal 0); it is read for PROVENANCE only (Langston 1587116241678766272, r3 ruling item 2): the prewarm writes the real
+ * count and updates it, the write-back keeps it out of its conflict update, so `source_bar_count > 0` means the prewarm wrote the
+ * bucket and nothing has re-counted it since. A certified row is checked against its own aggregate revision (item 3(c)):
+ * `cert_content_ok` is true only when the revision row exists and its open, high, low, close, volume and aggregate_hash equal the
+ * snapshot row's — the direct witness of whether a legacy write replaced a certified row's content (null on an uncertified row).
  * `gradeToIso` must leave the arrival lag behind it (the caller passes a boundary at least 20 minutes after the last graded
  * bucket closed); the forming bucket is never graded. Classified by `classifyRecount`.
  */
@@ -371,6 +376,10 @@ export function recountSql(symbols: readonly string[], fromIso: string, gradeToI
 SELECT s.symbol, (extract(epoch from s.bucket_ts) * 1000)::bigint AS timestamp,
        s.volume AS stored_volume, s.high AS stored_high, s.low AS stored_low, (s.aggregate_revision_id IS NOT NULL) AS certified,
        s.open AS stored_open, s.close AS stored_close, (extract(epoch from s.captured_at) * 1000)::bigint AS captured_ms,
+       s.source_bar_count,
+       CASE WHEN s.aggregate_revision_id IS NULL THEN NULL
+            ELSE coalesce(a.open = s.open AND a.high = s.high AND a.low = s.low AND a.close = s.close AND a.volume = s.volume
+                          AND a.aggregate_hash = s.aggregate_hash, false) END AS cert_content_ok,
        w.tail_volume AS whole_volume, w.tail_high AS whole_high, w.tail_low AS whole_low, w.minutes,
        w.tail_open AS whole_open, w.tail_close AS whole_close,
        (SELECT max(t.j) FROM tails t
@@ -387,6 +396,8 @@ SELECT s.symbol, (extract(epoch from s.bucket_ts) * 1000)::bigint AS timestamp,
            AND abs(t.head_open - s.open) <= 1e-9 * greatest(1, abs(t.head_open), abs(s.open))) AS head_j
   FROM xstock_spot_ohlc_15m_snapshot s
   LEFT JOIN tails w ON w.symbol = s.symbol AND w.bucket_ts = s.bucket_ts AND w.j = w.minutes
+  LEFT JOIN xstock_bar_aggregate_revision a
+    ON a.aggregate_revision_id = s.aggregate_revision_id AND a.bucket_ts = s.bucket_ts AND a.interval_minutes = 15
  WHERE s.symbol IN (${plainList(symbols)})
    AND s.bucket_ts >= ${isoLiteral(fromIso)} AND s.bucket_ts < ${isoLiteral(gradeToIso)}
  ORDER BY s.symbol, s.bucket_ts;`);
@@ -413,7 +424,8 @@ export function classifyRecount(r: { minutes: number | null; tailJ: number | nul
 }
 
 export interface RecountRow { symbol: string; timestamp: number; storedVolume: number; storedHigh: number; storedLow: number; certified: boolean; wholeVolume: number | null; wholeHigh: number | null; wholeLow: number | null; minutes: number | null; tailJ: number | null; headJ: number | null;
-  storedOpen?: number; storedClose?: number; wholeOpen?: number | null; wholeClose?: number | null; capturedMs?: number | null }
+  storedOpen?: number; storedClose?: number; wholeOpen?: number | null; wholeClose?: number | null; capturedMs?: number | null;
+  sourceBarCount?: number | null; certContentOk?: boolean | null }
 /**
  * The control record: counts per class (bars, symbols, certified), a deterministic sample (every k-th in symbol, time order,
  * at most `sampleSize`) of each fault-or-unknown class (cut, head, unexplained) with stored and recounted values, and the
@@ -430,7 +442,7 @@ export interface RecountRow { symbol: string; timestamp: number; storedVolume: n
  * KNOWN-GOOD LIVENESS (Langston, non-blocking): the arm counts only if a write-back pass wrote inside it — at least one
  * known-good bar captured at or after its start — else NOT LIVE (a quiet store reads match without testing anything).
  */
-export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, knownGoodFromMs: number | null = null, lastPrewarmMs: number | null = null, readMs: number | null = null) {
+export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, knownGoodFromMs: number | null = null, lastPrewarmMs: number | null = null, readMs: number | null = null, firstWriteBackMs: number | null = null) {
   const tally = (rs: readonly RecountRow[]) => {
     const byOutcome = Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, { bars: 0, symbols: 0, certified: 0 }])) as Record<RecountOutcome, { bars: number; symbols: number; certified: number }>;
     const syms = Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, new Set<string>()])) as Record<RecountOutcome, Set<string>>;
@@ -467,9 +479,15 @@ export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, k
         verdict: g.bars === 0 ? ('EMPTY' as const) : writtenInside === 0 ? ('NOT LIVE' as const)
           : g.byOutcome.cut.bars === 0 && g.byOutcome.head.bars === 0 && (share as number) >= 0.95 ? ('PASS' as const) : ('CHECK BROKEN' as const) };
   const boundary = lastPrewarmMs === null ? null : bucketOf(lastPrewarmMs) - (WRITE_BACK_BUCKETS - 1) * BUCKET_MS;
+  // The split uses bucketOf(P) - 23 where the FIRST write-back after the prewarm decides; that substitution holds only when the
+  // write-back follows within one bucket (Langston r3 ruling item 1: measured 2 s on Dec 28). Otherwise the split is VOID.
+  const writeBackGapMs = lastPrewarmMs === null || firstWriteBackMs === null ? null : firstWriteBackMs - lastPrewarmMs;
   const byExposure = boundary === null
     ? { verdict: 'NOT SPLIT: no last-prewarm time given' as const }
-    : { lastPrewarmIso: new Date(lastPrewarmMs as number).toISOString(), exposedFromIso: new Date(boundary).toISOString(),
+    : writeBackGapMs === null || writeBackGapMs < 0 || writeBackGapMs > BUCKET_MS
+    ? { verdict: 'VOID: no write-back within one bucket after the prewarm' as const, lastPrewarmIso: new Date(lastPrewarmMs as number).toISOString(),
+        firstWriteBackIso: firstWriteBackMs === null ? null : new Date(firstWriteBackMs).toISOString() }
+    : { firstWriteBackIso: new Date(firstWriteBackMs as number).toISOString(), writeBackGapSeconds: (writeBackGapMs as number) / 1000, lastPrewarmIso: new Date(lastPrewarmMs as number).toISOString(), exposedFromIso: new Date(boundary).toISOString(),
         hoursSincePrewarm: readMs === null ? null : (readMs - (lastPrewarmMs as number)) / 3_600_000,
         sincePrewarm: tally(graded.filter((r) => r.timestamp >= boundary)), beforePrewarm: tally(graded.filter((r) => r.timestamp < boundary)) };
   // Arrival-lag check (Langston 1587100430804984039): each class counted by the bar's age at the read (from the bucket's end).
@@ -482,7 +500,33 @@ export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, k
         for (const r of rs) counts[classifyRecount(r)]++;
         return { hours: `${lo}-${hi === Infinity ? 'more' : hi}`, bars: rs.length, ...counts };
       }) };
-  return { ...tally(graded), knownGood, byExposure, byAge };
+  // Certified split (Langston r3 ruling item 3): a property of the SERVING build, whose legacy write-back has no certified-row
+  // guard. The certified count comes FIRST; zero makes the split vacuous, never "0 certified faults".
+  const certifiedRows = rows.filter((r) => r.certified);
+  const certified = {
+    property_of: 'the serving build (the legacy write-back at the serving sha has no certified-row guard)',
+    certifiedBars: certifiedRows.length,
+    verdict: certifiedRows.length === 0 ? ('VACUOUS: no certified bar in range' as const) : ('CHECKED' as const),
+    contentMatchesRevision: certifiedRows.filter((r) => r.certContentOk === true).length,
+    contentDiffersFromRevision: certifiedRows.filter((r) => r.certContentOk === false).length,
+    notChecked: certifiedRows.filter((r) => r.certContentOk == null).length,
+    differing: certifiedRows.filter((r) => r.certContentOk === false).slice(0, sampleSize).map((r) => ({ symbol: r.symbol, iso: new Date(r.timestamp).toISOString() })),
+  };
+  // Prewarm provenance (item 2): source_bar_count > 0 = written by the prewarm and not re-counted since. 15m only.
+  const pw = rows.filter((r) => (r.sourceBarCount ?? 0) > 0);
+  const oldestBySymbol = new Map<string, number>();
+  for (const r of pw) oldestBySymbol.set(r.symbol, Math.min(oldestBySymbol.get(r.symbol) ?? Infinity, r.timestamp));
+  const oldest = [...oldestBySymbol.values()];
+  const prewarmWritten = {
+    interval: '15m (60m not read)', bars: pw.length, symbols: oldestBySymbol.size,
+    readable: rows.some((r) => r.sourceBarCount !== undefined),
+    oldestBucketIso: oldest.length ? new Date(Math.min(...oldest)).toISOString() : null,
+    newestOfSymbolOldestIso: oldest.length ? new Date(Math.max(...oldest)).toISOString() : null,
+    byOutcome: Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, pw.filter((r) => classifyRecount(r) === o).length])),
+    // the edge bucket per symbol: the oldest prewarm-written bucket, which is a tail cut on a sparse name
+    edgeBucket: Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, pw.filter((r) => r.timestamp === oldestBySymbol.get(r.symbol) && classifyRecount(r) === o).length])),
+  };
+  return { ...tally(graded), knownGood, byExposure, byAge, certified, prewarmWritten };
 }
 /** Age bands, in hours since the bucket closed, for the recount's arrival-lag check. */
 export const AGE_BANDS_H: ReadonlyArray<readonly [number, number]> = [[0, 1], [1, 2], [2, 6], [6, 24], [24, 72], [72, Infinity]];

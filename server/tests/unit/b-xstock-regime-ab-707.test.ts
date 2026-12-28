@@ -247,13 +247,26 @@ describe("KD-286's recount — match, cut, head, unexplained, no-source (design 
   });
   it('splits the graded bars at the first write-back after the last prewarm (bucketOf(P) - 23 buckets)', () => {
     const P = T0 + 30 * BUCKET_MS + 5 * MIN;
-    const s = summarizeRecount([row('A', 6, 15, 8), row('A', 7, 15, 8), row('B', 7, 15, 15), row('B', 2, 15, 15)], 50, null, P);
+    const s = summarizeRecount([row('A', 6, 15, 8), row('A', 7, 15, 8), row('B', 7, 15, 15), row('B', 2, 15, 15)], 50, null, P, null, P + 2000);
     expect(s.byExposure).toMatchObject({ exposedFromIso: new Date(T0 + 7 * BUCKET_MS).toISOString() });
     const e = s.byExposure as any;
     expect(e.sincePrewarm.byOutcome.cut.bars).toBe(1);
     expect(e.sincePrewarm.bars).toBe(2);
     expect(e.beforePrewarm.byOutcome.cut.bars).toBe(1);
     expect(summarizeRecount([row('A', 0, 15, 15)]).byExposure).toMatchObject({ verdict: expect.stringMatching(/NOT SPLIT/) });
+    // no write-back within one bucket after the prewarm: the split is VOID (Langston r3 ruling item 1)
+    expect(summarizeRecount([row('A', 0, 15, 15)], 50, null, P, null, P + BUCKET_MS + 1).byExposure).toMatchObject({ verdict: expect.stringMatching(/^VOID/) });
+    expect(summarizeRecount([row('A', 0, 15, 15)], 50, null, P, null, null).byExposure).toMatchObject({ verdict: expect.stringMatching(/^VOID/) });
+  });
+  it('reports the certified count first (vacuous at zero) and checks certified rows against their revision', () => {
+    expect(summarizeRecount([row('A', 0, 15, 15)]).certified).toMatchObject({ certifiedBars: 0, verdict: expect.stringMatching(/^VACUOUS/) });
+    const c = summarizeRecount([{ ...row('A', 0, 15, 15), certified: true, certContentOk: true }, { ...row('A', 1, 15, 15), certified: true, certContentOk: false }]).certified;
+    expect(c).toMatchObject({ certifiedBars: 2, verdict: 'CHECKED', contentMatchesRevision: 1, contentDiffersFromRevision: 1 });
+  });
+  it('reads source_bar_count as provenance only: the prewarm-written bars and each symbol\'s edge bucket', () => {
+    const s = summarizeRecount([{ ...row('A', 2, 15, 8), sourceBarCount: 7 }, { ...row('A', 3, 15, 15), sourceBarCount: 15 }, { ...row('A', 4, 15, 15), sourceBarCount: 0 }]);
+    expect(s.prewarmWritten).toMatchObject({ bars: 2, symbols: 1, oldestBucketIso: new Date(T0 + 2 * BUCKET_MS).toISOString() });
+    expect(s.prewarmWritten.edgeBucket.cut).toBe(1);
   });
   it('counts each class by the bar\'s age at the read, so a too-short arrival lag shows in the youngest band', () => {
     const readMs = T0 + 10 * BUCKET_MS; // bar i closes at T0 + (i + 1) buckets
@@ -263,14 +276,17 @@ describe("KD-286's recount — match, cut, head, unexplained, no-source (design 
     expect(bands[2]).toMatchObject({ hours: '2-6', bars: 1, match: 1 });
     expect(summarizeRecount([row('A', 0, 15, 15)]).byAge).toMatchObject({ verdict: expect.stringMatching(/NOT RUN/) });
   });
-  it('reads the 1m record newest-version-first, compares on the tail, never reads source_bar_count, and refuses an off-boundary window', () => {
+  it('reads the 1m record newest-version-first, compares on the tail, reads source_bar_count only as provenance, and refuses an off-boundary window', () => {
     const sql = recountSql(['AAPLx/USD'], '2026-12-28T00:00:00Z', '2026-12-28T15:00:00Z');
     expect(sql).toMatch(/captured_at DESC, id DESC/);
     expect(sql).toMatch(/ORDER BY interval_begin DESC/);
     expect(sql).toMatch(/1e-9 \* greatest/);
     expect(sql).toMatch(/ORDER BY interval_begin ASC/);
     expect(sql).toMatch(/AS head_j/);
-    expect(sql).not.toMatch(/source_bar_count/);
+    // source_bar_count is read for provenance only (Langston r3 ruling item 2): selected once, never inside a match predicate
+    expect(sql.match(/source_bar_count/g)).toHaveLength(1);
+    for (const pred of sql.match(/SELECT max\(t\.h?j\)[\s\S]*?AS (tail|head)_j/g) ?? []) expect(pred).not.toMatch(/source_bar_count|cert_content_ok/);
+    expect(sql.match(/SELECT max\(t\.h?j\)/g)).toHaveLength(2);
     expect(sql).toMatch(/abs\(t\.tail_open - s\.open\)/);
     expect(sql).toMatch(/abs\(t\.head_open - s\.open\)/);
     expect(sql).not.toMatch(/tail_close - s\.close/); // close is the control, never a match criterion

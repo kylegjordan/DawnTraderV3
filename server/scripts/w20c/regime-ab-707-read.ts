@@ -6,7 +6,7 @@
  *   npx tsx server/scripts/w20c/regime-ab-707-read.ts --out <dir> --moments-from <iso> --moments-to <iso> --step-minutes 15 \
  *     --history-days <n> --chunk <symbols per call> --max-calls <n> [--atr-end <iso>] \
  *     [--control-from <iso> --control-to <iso>] (--expect-serving <40-char sha> | --ungraded) \
- *     [--recount-from <iso> --recount-to <iso> --last-prewarm <iso>]
+ *     [--recount-from <iso> --recount-to <iso> --last-prewarm <iso> --first-writeback <iso>]
  *
  *   --recount-from/--recount-to  KD-286's before-fix control (PM 1587076909437554743): every stored 15m bar starting in the
  *     window, recounted from the 1m record and classed match / cut / head / unexplained / no-source (`recountSql`,
@@ -72,7 +72,7 @@ export const SYMBOLS_HEADER = ['symbol'] as const;
 export const STORED_HEADER = ['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume', 'captured_ms', 'aggregate_revision_id'] as const;
 export const WHOLE_HEADER = ['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume', 'minutes'] as const;
 export const MINUTES_HEADER = ['symbol', 'id', 'ib_ms', 'captured_ms', 'visible_ms', 'open', 'high', 'low', 'close', 'volume'] as const;
-export const RECOUNT_HEADER = ['symbol', 'timestamp', 'stored_volume', 'stored_high', 'stored_low', 'certified', 'stored_open', 'stored_close', 'captured_ms', 'whole_volume', 'whole_high', 'whole_low', 'minutes', 'whole_open', 'whole_close', 'tail_j', 'head_j'] as const;
+export const RECOUNT_HEADER = ['symbol', 'timestamp', 'stored_volume', 'stored_high', 'stored_low', 'certified', 'stored_open', 'stored_close', 'captured_ms', 'source_bar_count', 'cert_content_ok', 'whole_volume', 'whole_high', 'whole_low', 'minutes', 'whole_open', 'whole_close', 'tail_j', 'head_j'] as const;
 /** Parses recount.csv rows into the engine's shape; an empty cell is null, never zero. */
 export function toRecountRows(rows: Array<Record<string, string>>): RecountRow[] {
   const n = (v: string) => (v === '' ? null : Number(v));
@@ -80,6 +80,7 @@ export function toRecountRows(rows: Array<Record<string, string>>): RecountRow[]
     symbol: r.symbol, timestamp: Number(r.timestamp), storedVolume: Number(r.stored_volume), storedHigh: Number(r.stored_high), storedLow: Number(r.stored_low),
     certified: r.certified === 't' || r.certified === 'true', wholeVolume: n(r.whole_volume), wholeHigh: n(r.whole_high), wholeLow: n(r.whole_low), minutes: n(r.minutes), tailJ: n(r.tail_j), headJ: n(r.head_j),
     storedOpen: Number(r.stored_open), storedClose: Number(r.stored_close), capturedMs: n(r.captured_ms), wholeOpen: n(r.whole_open), wholeClose: n(r.whole_close),
+    sourceBarCount: n(r.source_bar_count), certContentOk: r.cert_content_ok === 't' || r.cert_content_ok === 'true' ? true : r.cert_content_ok === 'f' || r.cert_content_ok === 'false' ? false : null,
   }));
 }
 /** The latest recount end a run starting at nowMs may grade: 20 minutes of arrival lag, floored to a bucket boundary. */
@@ -156,7 +157,7 @@ export function spanCheck(start: ServingRead, end: ServingRead, startMs: number,
  * The tables this read touches (every SQL builder it calls, test-checked), so the pool rule's "a burst names our query"
  * leg sees this read's own tables, not row 107's (whose list has no 1m table).
  */
-export const READ_TABLES = ['xstock_spot_ohlc_15m_snapshot', 'xstock_spot_ohlc_1m', 'module_constants'] as const;
+export const READ_TABLES = ['xstock_spot_ohlc_15m_snapshot', 'xstock_spot_ohlc_1m', 'module_constants', 'xstock_bar_aggregate_revision'] as const;
 export const READ_SITE_RX = new RegExp(READ_TABLES.join('|'));
 export const POOL_LIVE_WITHIN_MS = 5 * 60_000;
 /**
@@ -229,6 +230,11 @@ async function main(): Promise<void> {
   const lastPrewarm = opt('last-prewarm');
   if ((recount[0] === null) !== (lastPrewarm === null)) throw new Error('--last-prewarm goes with --recount-from/--recount-to, and is required there');
   if (lastPrewarm !== null && !(Date.parse(lastPrewarm) < Date.now())) throw new Error('--last-prewarm must be a time before now');
+  // The first [SNAPSHOT_WRITEBACK] line after the prewarm, read from the app log by hand (Langston r3 ruling item 1); the
+  // exposure split is VOID when it is more than one bucket after the prewarm.
+  const firstWriteBack = opt('first-writeback');
+  if ((lastPrewarm === null) !== (firstWriteBack === null)) throw new Error('--first-writeback goes with --last-prewarm, and is required there');
+  if (firstWriteBack !== null && !Number.isFinite(Date.parse(firstWriteBack))) throw new Error('--first-writeback must be a time');
   const expectServing = opt('expect-serving');
   if (expectServing !== null && !/^[0-9a-f]{40}$/.test(expectServing)) throw new Error('--expect-serving takes a full 40-character sha');
   const ungraded = process.argv.includes('--ungraded');
@@ -294,7 +300,7 @@ async function main(): Promise<void> {
       run.recount = { from: recount[0], to: recount[1], lagMinutes: 20 };
       // Known-good arm: the store still held these whole when the FIRST stored chunk was read (conservative for later chunks).
       const knownGoodFrom = bucketOf(run.storedFirstMs) - 22 * BUCKET_MS;
-      fs.writeFileSync(path.join(out, 'recount-summary.json'), JSON.stringify({ ...run.recount, ...summarizeRecount(rows, 50, knownGoodFrom, Date.parse(lastPrewarm as string), run.storedFirstMs) }, null, 1));
+      fs.writeFileSync(path.join(out, 'recount-summary.json'), JSON.stringify({ ...run.recount, ...summarizeRecount(rows, 50, knownGoodFrom, Date.parse(lastPrewarm as string), run.storedFirstMs, Date.parse(firstWriteBack as string)) }, null, 1));
     }
     fs.writeFileSync(path.join(out, 'moments.json'), JSON.stringify({ fromIso: iso(fromMs), toIso: iso(toMs), stepMinutes: step, atrEndIso: atrEnd, controlFromIso: control[0], controlToIso: control[1], controlVoid: run.controlVoid ?? null }));
     run.servingAtEnd = readServing();
