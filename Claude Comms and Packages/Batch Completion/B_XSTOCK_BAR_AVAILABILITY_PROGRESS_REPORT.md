@@ -192,3 +192,6 @@ CHANGE-CLASS: architecture
 | T2 | `ALERT_HANDLING_PROTOCOL.md` | N/A | Alert lifecycle rules did not change; this batch only follows existing event-wait handling. |
 | T2 | `DELIVERY_BOARD_PROTOCOL.md` | N/A | Board columns, fields and ownership rules did not change. |
 | T2 | `CLAUDE_CODE_FEATURE_WATCH.md` | N/A | The daily model/feature check did not run in this governance turn. |
+
+### Dec 28 drill hole: a drill drop, NOT a vendor availability gap (2026-12-28, CC-C; Langston `1587165828489683025`)
+During the KD-183 drill hold (Dec 28 14:44:58-14:49:29Z) xStock flush `85bcf0fa` (admitted 14:44:59.6, 166 frames, 66 bar writes of the 14:29 minute) was classed PERMANENT on `Query read timeout` and dropped (alert `cf5767b5`; `B_XSTOCK_INTAKE_SELF_RECOVERY_STEP7.md` §7, §7.5). Between 50 and 66 of the 104 stored 14:29 bars may miss up to their last 5 s, or be absent; which symbols cannot be recovered. **Any availability or completeness read that grades Dec 28 14:29Z must exclude that minute as a drill drop, not count it as vendor lateness.** The same applies to any later drill date: `KD183_DRILL/post.sh` lists the orphan admissions (admission with no completion) for each run, and that list is the exclusion set. R2/R2'' verdicts here are unaffected unless their window includes a drill minute.
