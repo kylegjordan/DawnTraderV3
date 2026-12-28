@@ -86,9 +86,10 @@ CORE="follow_up.py summary.py budget.py promote.py obs_fold.py providers.py birt
 # B-TOKEN-WATCH-FOLLOWUP-MEMORY added four of these six tools (its docstrings tell the operator to run them from
 # /opt/token-watch/tools)
 # (Langston, P11 Step 4 C-1: a documented tool the installer never placed cannot be run as documented)
+# P10 memory leg (2026-12-28): trim_last_seen.py is the one-time offline trim, run between follow-up runs.
 TOOLS="tools/backfill_consumed_from.py tools/due_census.py tools/census_cold_versions.py tools/drain_closed_journals.py
 tools/backlog_census.py tools/move_followup_cursor.py tools/derive_obs_window.py
-tools/p10_r3_grade.py tools/export_birthcap_review.py"
+tools/p10_r3_grade.py tools/export_birthcap_review.py tools/trim_last_seen.py"
 UNIT_FILES="token-watch-cold-offbox.service token-watch-cold-offbox.timer token-watch-store-watch.service
 token-watch-store-watch.timer token-watch-failed@.service token-watch-tier.service token-watch-receiver.service
 token-watch-followup.service token-watch-summary.service token-watch-feed-watch.service token-watch-feed-watch.timer
