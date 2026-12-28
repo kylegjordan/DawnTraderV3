@@ -782,14 +782,26 @@ class XstockOHLCCache {
     // Build the VALUES list of (symbol, bucket_ts, open, high, low, close,
     // volume) tuples. source_bar_count is unknown at this point (would
     // require re-running DISTINCT ON or threading the count from the
-    // aggregator) — write 0 as a forensic sentinel meaning "live overlay,
-    // not freshly counted". The pre-warm script writes the real count.
+    // aggregator), so a NEW row gets a literal 0: "written by the live
+    // overlay, never counted". The pre-warm script and the certified
+    // write-back (writeBackAvailabilitySnapshot) write the real count and
+    // update it on conflict.
     //
-    // Verified no consumer (server/) reads source_bar_count for filtering
-    // or decisioning — it's forensic-only. Per Langston Step 4 Q2 ACK.
-    // The ON CONFLICT DO UPDATE intentionally OMITS source_bar_count so
-    // pre-warm's real count is PRESERVED when a later live-overlay write-
-    // back collides on the same (symbol, bucket_ts).
+    // The ON CONFLICT DO UPDATE below OMITS source_bar_count, so an overlay
+    // write over a row the pre-warm counted keeps the pre-warm's count while
+    // replacing the prices. From then on the count describes the pre-warm's
+    // write, not the row's current content: read it as provenance, never as
+    // a description of the bar.
+    //
+    // It IS read for a decision (#707 fold, Langston 1587169779775443079;
+    // the "no consumer reads it" line this replaces, citing his Step 4 Q2
+    // ACK, was stale): readAvailabilitySnapshotBars' certified-row check
+    // (`exactShape`) compares it with the source revision list and with the
+    // persisted aggregate's count. A row this path INSERTS never passes that
+    // check (its certificate columns are null, and 0 never equals the length
+    // of a non-empty revision list), and when this path overwrites a
+    // certified row's prices the same check's persisted-price comparisons
+    // fail on any change. So the 0 changes no decision.
     //
     // TODO B-NEW-35: parameterize this multi-row INSERT (currently sql.raw'd
     // for VALUES — same hygiene debt as snapshot read; Langston Step 4

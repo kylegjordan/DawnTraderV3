@@ -1,0 +1,2611 @@
+{
+ "status": "COMPLETE",
+ "graded": false,
+ "startedAt": "2026-12-28T15:33:22.273Z",
+ "windows": {
+  "histFrom": "2026-12-22T14:00:00Z",
+  "histTo": "2026-12-28T15:15:00Z",
+  "minFrom": "2026-12-28T07:45:00Z",
+  "minTo": "2026-12-28T15:00:00Z"
+ },
+ "moments": {
+  "from": "2026-12-28T14:00:00Z",
+  "to": "2026-12-28T15:00:00Z",
+  "step": 15,
+  "phaseMinutes": 0
+ },
+ "calls": [
+  {
+   "label": "symbols",
+   "wallMs": 2432,
+   "rows": 470,
+   "sha256": "81b6ead12a2c609db3ff676cd67a0b8b9407530bea0b4f65f0b7993b79ea14c2"
+  },
+  {
+   "label": "settings snapshot",
+   "wallMs": 1357,
+   "rows": 1092,
+   "sha256": "4a95fe137dacdcf0f6d26fd4655adb3e1d62bbf16c16009e2564121373efa3cd"
+  },
+  {
+   "label": "stored 1/8",
+   "wallMs": 1483,
+   "rows": 8145,
+   "sha256": "d178b5817c393a4c7d89d76ac5717d74ce2a4bf950cc429335b003ea5badf7c1"
+  },
+  {
+   "label": "whole 1/8",
+   "wallMs": 5580,
+   "rows": 8145,
+   "sha256": "539626759a8393ac094edabd25a5dcc01e816498282719a0ceecae22b6f48efc"
+  },
+  {
+   "label": "minutes 1/8",
+   "wallMs": 1532,
+   "rows": 4305,
+   "sha256": "5b2d6c7e9e1c09a64fc8a64fefbff3fca2419b8f36309bccc0f276bb4aac97c0"
+  },
+  {
+   "label": "recount 1/8",
+   "wallMs": 5170,
+   "rows": 1386,
+   "sha256": "09a50d19962daa6c407e283a3128200c72f69be8f1b4ef4d3565217dd245976e"
+  },
+  {
+   "label": "stored 2/8",
+   "wallMs": 1456,
+   "rows": 7011,
+   "sha256": "397e59bb6bc0e5add1e3c59d5d7ae4667228ceebd444752b84c56e023e6477c4"
+  },
+  {
+   "label": "whole 2/8",
+   "wallMs": 5703,
+   "rows": 7011,
+   "sha256": "cedb44b84f5a91d1afb03c17e316557d818372ea5d1f34a353ffaf9579862e7e"
+  },
+  {
+   "label": "minutes 2/8",
+   "wallMs": 1457,
+   "rows": 2907,
+   "sha256": "1c6a362818604d00138e50cd173b17268e8d5b7369811df1c91494f61e67e29e"
+  },
+  {
+   "label": "recount 2/8",
+   "wallMs": 3046,
+   "rows": 1099,
+   "sha256": "33c915b233967f45125913331d92772ae5719b9afe0bf7f3f9fad22fd4674ba8"
+  },
+  {
+   "label": "stored 3/8",
+   "wallMs": 1545,
+   "rows": 5590,
+   "sha256": "2677a4c81894071943228194510f447d3065a71c65d9a879261573f9a96093a1"
+  },
+  {
+   "label": "whole 3/8",
+   "wallMs": 5246,
+   "rows": 5590,
+   "sha256": "4e2e5a34b3283b7bb865002b27f574fb62124d35c624f94504a80d0e3d64740f"
+  },
+  {
+   "label": "minutes 3/8",
+   "wallMs": 1210,
+   "rows": 1769,
+   "sha256": "b3dbbdda2a395242424c77a4686da45160f147cc1564717d2aebd4f1eaae0ab7"
+  },
+  {
+   "label": "recount 3/8",
+   "wallMs": 1856,
+   "rows": 629,
+   "sha256": "c497bd22487e501f3804eb8cfb8a4e6e46473d0db11a39bb244295272d60ffa3"
+  },
+  {
+   "label": "stored 4/8",
+   "wallMs": 1589,
+   "rows": 7365,
+   "sha256": "db68a2039022ab55d9d62ec9a6c7154b78c9d2eae28f1fec16afe70a2ffb9b0a"
+  },
+  {
+   "label": "whole 4/8",
+   "wallMs": 5351,
+   "rows": 7365,
+   "sha256": "b419e6d0b784e846ca4cba97198d05144197c0d0a598bc13a2a608644f7be079"
+  },
+  {
+   "label": "minutes 4/8",
+   "wallMs": 1554,
+   "rows": 3937,
+   "sha256": "4dd6e4dacf8d360f2695216cbb69207478ea21f961c7f4f029f1bbe1fad4fbe7"
+  },
+  {
+   "label": "recount 4/8",
+   "wallMs": 4308,
+   "rows": 1229,
+   "sha256": "3f935f052c1eff529affa76e7a0b33ccd7f0f2674c114d05161cae3e95ff777c"
+  },
+  {
+   "label": "stored 5/8",
+   "wallMs": 1644,
+   "rows": 8159,
+   "sha256": "5ac5b80b910a98128c92977906cb1e520a161c9434123f39e4dedbc200d68444"
+  },
+  {
+   "label": "whole 5/8",
+   "wallMs": 6125,
+   "rows": 8159,
+   "sha256": "71888a44e78403ca8efdd1c31d1dc74d70976802e2a3e99cc361229ee1f18f20"
+  },
+  {
+   "label": "minutes 5/8",
+   "wallMs": 1593,
+   "rows": 4232,
+   "sha256": "98b73addd2404bc665134e6c8de707909f2c8d9665fb3f3889cee31c04fdc0ad"
+  },
+  {
+   "label": "recount 5/8",
+   "wallMs": 4856,
+   "rows": 1317,
+   "sha256": "ebb462cb1f97f55f781f9a26c1ad70e8b5347f1fe45efea0bed212e53ff18a54"
+  },
+  {
+   "label": "stored 6/8",
+   "wallMs": 1685,
+   "rows": 7244,
+   "sha256": "9206aff4a08053192b978bcb5e098d63a47a7180ebd5c2066b6d0758e8c32a12"
+  },
+  {
+   "label": "whole 6/8",
+   "wallMs": 7581,
+   "rows": 7244,
+   "sha256": "67b4603d998a45470635d12100bc40316a30f1232af9c9606e9703579aac5e50"
+  },
+  {
+   "label": "minutes 6/8",
+   "wallMs": 1498,
+   "rows": 3103,
+   "sha256": "9451d150288dd492f7e5f8502d11804840a53a79fd115332be778a4db53dacf6"
+  },
+  {
+   "label": "recount 6/8",
+   "wallMs": 3453,
+   "rows": 1129,
+   "sha256": "0ae1a64bb4cf71d7a4af9c7e0a43b2b8ca54b95aff54048029ecfc9d8cf9aa27"
+  },
+  {
+   "label": "stored 7/8",
+   "wallMs": 1778,
+   "rows": 7868,
+   "sha256": "ccc99f77125422b2887eb81ad7766387267de9ece6f434a6fa33e5c380468958"
+  },
+  {
+   "label": "whole 7/8",
+   "wallMs": 5064,
+   "rows": 7868,
+   "sha256": "faa6922548ef65ad9dd0136925caf520e43a3ca69f4fe2bb669bf3b125c289d8"
+  },
+  {
+   "label": "minutes 7/8",
+   "wallMs": 1429,
+   "rows": 4801,
+   "sha256": "6e335550e2e22c968be71c6b7e9e2747fdf52cec1f499cb4984bfc8a74ac0b33"
+  },
+  {
+   "label": "recount 7/8",
+   "wallMs": 4999,
+   "rows": 1248,
+   "sha256": "8c3eced7f795c5e5771f6427c184190e366a6b4351a8607b9157e6a23dbcbefb"
+  },
+  {
+   "label": "stored 8/8",
+   "wallMs": 1424,
+   "rows": 5070,
+   "sha256": "af517054217150794a4abd343acf5329e8ccb0b00894063cc880a5dc6bb33085"
+  },
+  {
+   "label": "whole 8/8",
+   "wallMs": 3882,
+   "rows": 5070,
+   "sha256": "dd53a144b6fc41b72ed68cf77d735140c4aa63b35a808d91a640a7eb5acd4583"
+  },
+  {
+   "label": "minutes 8/8",
+   "wallMs": 1451,
+   "rows": 2316,
+   "sha256": "cd664fb0efbc27bd89cfbf8d8fdf0cc9aa8a0f9e24adc80495d1ce07bb779e37"
+  },
+  {
+   "label": "recount 8/8",
+   "wallMs": 2638,
+   "rows": 956,
+   "sha256": "96aa30039aa9026c7a8058927abc38925993019dc198306749dc0b188381293e"
+  }
+ ],
+ "servingAtStart": {
+  "buildSha": "cb572666b8526b8cb81b48d6fb9374c825a29246",
+  "head": "cb572666b8526b8cb81b48d6fb9374c825a29246",
+  "reflog": [
+   {
+    "sha": "cb572666b8526b8cb81b48d6fb9374c825a29246",
+    "atIso": "2026-12-27T09:12:14.000Z",
+    "subject": "reset: moving to cb572666b8526b8cb81b48d6fb9374c825a29246",
+    "line": "REFLOG cb572666b8526b8cb81b48d6fb9374c825a29246 HEAD@{2026-12-27T09:12:14+00:00} reset: moving to cb572666b8526b8cb81b48d6fb9374c825a29246"
+   },
+   {
+    "sha": "bf656884c9523498dafe1428f7a2ea5bf43d88ba",
+    "atIso": "2026-12-07T08:39:17.000Z",
+    "subject": "reset: moving to bf656884c9523498dafe1428f7a2ea5bf43d88ba",
+    "line": "REFLOG bf656884c9523498dafe1428f7a2ea5bf43d88ba HEAD@{2026-12-07T08:39:17+00:00} reset: moving to bf656884c9523498dafe1428f7a2ea5bf43d88ba"
+   },
+   {
+    "sha": "63dd2aba7a650a80b374bf67dd1190874e842c04",
+    "atIso": "2026-12-07T05:46:34.000Z",
+    "subject": "reset: moving to 63dd2aba7a650a80b374bf67dd1190874e842c04",
+    "line": "REFLOG 63dd2aba7a650a80b374bf67dd1190874e842c04 HEAD@{2026-12-07T05:46:34+00:00} reset: moving to 63dd2aba7a650a80b374bf67dd1190874e842c04"
+   },
+   {
+    "sha": "864127d7c896435dedc9c39d2f502f2481b81605",
+    "atIso": "2026-12-05T03:20:21.000Z",
+    "subject": "reset: moving to 864127d7c896435dedc9c39d2f502f2481b81605",
+    "line": "REFLOG 864127d7c896435dedc9c39d2f502f2481b81605 HEAD@{2026-12-05T03:20:21+00:00} reset: moving to 864127d7c896435dedc9c39d2f502f2481b81605"
+   },
+   {
+    "sha": "27e33d6c9c9f1c5ed567911b62b1c840979c6f07",
+    "atIso": "2026-12-05T03:19:02.000Z",
+    "subject": "reset: moving to 27e33d6c9c9f1c5ed567911b62b1c840979c6f07",
+    "line": "REFLOG 27e33d6c9c9f1c5ed567911b62b1c840979c6f07 HEAD@{2026-12-05T03:19:02+00:00} reset: moving to 27e33d6c9c9f1c5ed567911b62b1c840979c6f07"
+   },
+   {
+    "sha": "789108a17f8193be1bfe11a124bc4845ee74e28e",
+    "atIso": "2026-12-04T06:25:35.000Z",
+    "subject": "reset: moving to 789108a17f8193be1bfe11a124bc4845ee74e28e",
+    "line": "REFLOG 789108a17f8193be1bfe11a124bc4845ee74e28e HEAD@{2026-12-04T06:25:35+00:00} reset: moving to 789108a17f8193be1bfe11a124bc4845ee74e28e"
+   },
+   {
+    "sha": "b80e5d7e79f2029fd065a41e98cea70ae30565ce",
+    "atIso": "2026-12-04T05:18:09.000Z",
+    "subject": "reset: moving to b80e5d7e79f2029fd065a41e98cea70ae30565ce",
+    "line": "REFLOG b80e5d7e79f2029fd065a41e98cea70ae30565ce HEAD@{2026-12-04T05:18:09+00:00} reset: moving to b80e5d7e79f2029fd065a41e98cea70ae30565ce"
+   },
+   {
+    "sha": "354129d1794e6825a1addfe3c0f2dbde88a49b5e",
+    "atIso": "2026-12-04T02:48:12.000Z",
+    "subject": "reset: moving to 354129d1794e6825a1addfe3c0f2dbde88a49b5e",
+    "line": "REFLOG 354129d1794e6825a1addfe3c0f2dbde88a49b5e HEAD@{2026-12-04T02:48:12+00:00} reset: moving to 354129d1794e6825a1addfe3c0f2dbde88a49b5e"
+   },
+   {
+    "sha": "282dbcdeb1cf7902d2c8f9460760694a0c32acfd",
+    "atIso": "2026-12-04T00:27:55.000Z",
+    "subject": "reset: moving to 282dbcdeb1cf7902d2c8f9460760694a0c32acfd",
+    "line": "REFLOG 282dbcdeb1cf7902d2c8f9460760694a0c32acfd HEAD@{2026-12-04T00:27:55+00:00} reset: moving to 282dbcdeb1cf7902d2c8f9460760694a0c32acfd"
+   },
+   {
+    "sha": "a885776ab70e071a0a35eaae00fe4f5d01f1190e",
+    "atIso": "2026-12-03T07:39:01.000Z",
+    "subject": "reset: moving to a885776ab70e071a0a35eaae00fe4f5d01f1190e",
+    "line": "REFLOG a885776ab70e071a0a35eaae00fe4f5d01f1190e HEAD@{2026-12-03T07:39:01+00:00} reset: moving to a885776ab70e071a0a35eaae00fe4f5d01f1190e"
+   },
+   {
+    "sha": "0c090c5cf1e37e98d81fab43c0875f77bebdc6d7",
+    "atIso": "2026-12-02T22:15:57.000Z",
+    "subject": "reset: moving to 0c090c5cf1e37e98d81fab43c0875f77bebdc6d7",
+    "line": "REFLOG 0c090c5cf1e37e98d81fab43c0875f77bebdc6d7 HEAD@{2026-12-02T22:15:57+00:00} reset: moving to 0c090c5cf1e37e98d81fab43c0875f77bebdc6d7"
+   },
+   {
+    "sha": "dffd30c0e0eb353124ae86500eae5c25c61075d6",
+    "atIso": "2026-12-02T11:44:43.000Z",
+    "subject": "reset: moving to dffd30c0e0eb353124ae86500eae5c25c61075d6",
+    "line": "REFLOG dffd30c0e0eb353124ae86500eae5c25c61075d6 HEAD@{2026-12-02T11:44:43+00:00} reset: moving to dffd30c0e0eb353124ae86500eae5c25c61075d6"
+   },
+   {
+    "sha": "5ecd7ee24fb7a741e8e015e0e6a262a464e7d016",
+    "atIso": "2026-12-02T09:00:20.000Z",
+    "subject": "reset: moving to 5ecd7ee24fb7a741e8e015e0e6a262a464e7d016",
+    "line": "REFLOG 5ecd7ee24fb7a741e8e015e0e6a262a464e7d016 HEAD@{2026-12-02T09:00:20+00:00} reset: moving to 5ecd7ee24fb7a741e8e015e0e6a262a464e7d016"
+   },
+   {
+    "sha": "8f97c294ed705fab920245762183632eec7bad71",
+    "atIso": "2026-11-28T02:35:07.000Z",
+    "subject": "reset: moving to 8f97c294ed705fab920245762183632eec7bad71",
+    "line": "REFLOG 8f97c294ed705fab920245762183632eec7bad71 HEAD@{2026-11-28T02:35:07+00:00} reset: moving to 8f97c294ed705fab920245762183632eec7bad71"
+   },
+   {
+    "sha": "5ecd7ee24fb7a741e8e015e0e6a262a464e7d016",
+    "atIso": "2026-11-26T02:31:50.000Z",
+    "subject": "reset: moving to 5ecd7ee24fb7a741e8e015e0e6a262a464e7d016",
+    "line": "REFLOG 5ecd7ee24fb7a741e8e015e0e6a262a464e7d016 HEAD@{2026-11-26T02:31:50+00:00} reset: moving to 5ecd7ee24fb7a741e8e015e0e6a262a464e7d016"
+   },
+   {
+    "sha": "e3a96a8126f0280a9568bb1823b9210783f0afe0",
+    "atIso": "2026-11-24T01:57:46.000Z",
+    "subject": "checkout: moving from 88c8840c22a34eb02dc09280f2e4404cd704af91 to e3a96a8126f0280a9568bb1823b9210783f0afe0",
+    "line": "REFLOG e3a96a8126f0280a9568bb1823b9210783f0afe0 HEAD@{2026-11-24T01:57:46+00:00} checkout: moving from 88c8840c22a34eb02dc09280f2e4404cd704af91 to e3a96a8126f0280a9568bb1823b9210783f0afe0"
+   },
+   {
+    "sha": "88c8840c22a34eb02dc09280f2e4404cd704af91",
+    "atIso": "2026-11-24T01:57:44.000Z",
+    "subject": "checkout: moving from migration/aws-supabase to 88c8840c22a34eb02dc09280f2e4404cd704af91",
+    "line": "REFLOG 88c8840c22a34eb02dc09280f2e4404cd704af91 HEAD@{2026-11-24T01:57:44+00:00} checkout: moving from migration/aws-supabase to 88c8840c22a34eb02dc09280f2e4404cd704af91"
+   },
+   {
+    "sha": "e3a96a8126f0280a9568bb1823b9210783f0afe0",
+    "atIso": "2026-11-24T00:02:41.000Z",
+    "subject": "reset: moving to e3a96a8126f0280a9568bb1823b9210783f0afe0",
+    "line": "REFLOG e3a96a8126f0280a9568bb1823b9210783f0afe0 HEAD@{2026-11-24T00:02:41+00:00} reset: moving to e3a96a8126f0280a9568bb1823b9210783f0afe0"
+   },
+   {
+    "sha": "c21c1502a215b428e2cba2a5214696cb9a1a5c74",
+    "atIso": "2026-11-21T05:08:19.000Z",
+    "subject": "reset: moving to c21c1502a215b428e2cba2a5214696cb9a1a5c74",
+    "line": "REFLOG c21c1502a215b428e2cba2a5214696cb9a1a5c74 HEAD@{2026-11-21T05:08:19+00:00} reset: moving to c21c1502a215b428e2cba2a5214696cb9a1a5c74"
+   },
+   {
+    "sha": "2a501de33c23ff95e18d421272d60093e4773f14",
+    "atIso": "2026-11-21T00:07:40.000Z",
+    "subject": "reset: moving to 2a501de33c23ff95e18d421272d60093e4773f14",
+    "line": "REFLOG 2a501de33c23ff95e18d421272d60093e4773f14 HEAD@{2026-11-21T00:07:40+00:00} reset: moving to 2a501de33c23ff95e18d421272d60093e4773f14"
+   },
+   {
+    "sha": "6a9b6802fefda20843408f055697286514f44070",
+    "atIso": "2026-11-20T23:25:28.000Z",
+    "subject": "reset: moving to 6a9b6802fefda20843408f055697286514f44070",
+    "line": "REFLOG 6a9b6802fefda20843408f055697286514f44070 HEAD@{2026-11-20T23:25:28+00:00} reset: moving to 6a9b6802fefda20843408f055697286514f44070"
+   },
+   {
+    "sha": "4456f515d07a1e7b1310a767bd7e1d645f565411",
+    "atIso": "2026-11-20T21:40:30.000Z",
+    "subject": "reset: moving to 4456f515d07a1e7b1310a767bd7e1d645f565411",
+    "line": "REFLOG 4456f515d07a1e7b1310a767bd7e1d645f565411 HEAD@{2026-11-20T21:40:30+00:00} reset: moving to 4456f515d07a1e7b1310a767bd7e1d645f565411"
+   },
+   {
+    "sha": "85e7ce63893f614e318ab75ba5c0f295fc9a27e0",
+    "atIso": "2026-11-20T07:58:51.000Z",
+    "subject": "reset: moving to 85e7ce63893f614e318ab75ba5c0f295fc9a27e0",
+    "line": "REFLOG 85e7ce63893f614e318ab75ba5c0f295fc9a27e0 HEAD@{2026-11-20T07:58:51+00:00} reset: moving to 85e7ce63893f614e318ab75ba5c0f295fc9a27e0"
+   },
+   {
+    "sha": "ecbdf882eec9ecf1e85904139b11b364eda230fa",
+    "atIso": "2026-11-20T00:03:21.000Z",
+    "subject": "reset: moving to ecbdf882eec9ecf1e85904139b11b364eda230fa",
+    "line": "REFLOG ecbdf882eec9ecf1e85904139b11b364eda230fa HEAD@{2026-11-20T00:03:21+00:00} reset: moving to ecbdf882eec9ecf1e85904139b11b364eda230fa"
+   },
+   {
+    "sha": "8fac86e5e33e34415a1ab21f309d3ffaf7275ac7",
+    "atIso": "2026-11-16T06:07:56.000Z",
+    "subject": "reset: moving to 8fac86e5e33e34415a1ab21f309d3ffaf7275ac7",
+    "line": "REFLOG 8fac86e5e33e34415a1ab21f309d3ffaf7275ac7 HEAD@{2026-11-16T06:07:56+00:00} reset: moving to 8fac86e5e33e34415a1ab21f309d3ffaf7275ac7"
+   },
+   {
+    "sha": "8fac86e5e33e34415a1ab21f309d3ffaf7275ac7",
+    "atIso": "2026-11-16T03:38:34.000Z",
+    "subject": "reset: moving to 8fac86e5e33e34415a1ab21f309d3ffaf7275ac7",
+    "line": "REFLOG 8fac86e5e33e34415a1ab21f309d3ffaf7275ac7 HEAD@{2026-11-16T03:38:34+00:00} reset: moving to 8fac86e5e33e34415a1ab21f309d3ffaf7275ac7"
+   },
+   {
+    "sha": "84eeb168ef8656fc9dc5d0e757c0a1afc8776b48",
+    "atIso": "2026-11-15T11:05:03.000Z",
+    "subject": "reset: moving to 84eeb168ef8656fc9dc5d0e757c0a1afc8776b48",
+    "line": "REFLOG 84eeb168ef8656fc9dc5d0e757c0a1afc8776b48 HEAD@{2026-11-15T11:05:03+00:00} reset: moving to 84eeb168ef8656fc9dc5d0e757c0a1afc8776b48"
+   },
+   {
+    "sha": "3e2504129d2d03983354e9a75a355cf31ef4e77d",
+    "atIso": "2026-11-15T04:22:21.000Z",
+    "subject": "reset: moving to 3e2504129d2d03983354e9a75a355cf31ef4e77d",
+    "line": "REFLOG 3e2504129d2d03983354e9a75a355cf31ef4e77d HEAD@{2026-11-15T04:22:21+00:00} reset: moving to 3e2504129d2d03983354e9a75a355cf31ef4e77d"
+   },
+   {
+    "sha": "f8fc531535541d8e5f47a54d9a45371bb07b7c51",
+    "atIso": "2026-11-15T03:09:27.000Z",
+    "subject": "reset: moving to f8fc531535541d8e5f47a54d9a45371bb07b7c51",
+    "line": "REFLOG f8fc531535541d8e5f47a54d9a45371bb07b7c51 HEAD@{2026-11-15T03:09:27+00:00} reset: moving to f8fc531535541d8e5f47a54d9a45371bb07b7c51"
+   },
+   {
+    "sha": "7c5b45c67cd943b577db7475eb00e006508a989c",
+    "atIso": "2026-11-14T21:15:00.000Z",
+    "subject": "reset: moving to 7c5b45c67cd943b577db7475eb00e006508a989c",
+    "line": "REFLOG 7c5b45c67cd943b577db7475eb00e006508a989c HEAD@{2026-11-14T21:15:00+00:00} reset: moving to 7c5b45c67cd943b577db7475eb00e006508a989c"
+   },
+   {
+    "sha": "cc1a1c2df5180617dda4f55681d3d9410610fde5",
+    "atIso": "2026-11-14T09:00:30.000Z",
+    "subject": "reset: moving to cc1a1c2df5180617dda4f55681d3d9410610fde5",
+    "line": "REFLOG cc1a1c2df5180617dda4f55681d3d9410610fde5 HEAD@{2026-11-14T09:00:30+00:00} reset: moving to cc1a1c2df5180617dda4f55681d3d9410610fde5"
+   },
+   {
+    "sha": "65132e2eb5f86a3098bb0997a7bbbb91a47ae0dc",
+    "atIso": "2026-11-14T07:06:14.000Z",
+    "subject": "reset: moving to 65132e2eb5f86a3098bb0997a7bbbb91a47ae0dc",
+    "line": "REFLOG 65132e2eb5f86a3098bb0997a7bbbb91a47ae0dc HEAD@{2026-11-14T07:06:14+00:00} reset: moving to 65132e2eb5f86a3098bb0997a7bbbb91a47ae0dc"
+   },
+   {
+    "sha": "415b3051f92f8fa315bacaf930b48c0a3b71ca0f",
+    "atIso": "2026-11-14T06:18:12.000Z",
+    "subject": "reset: moving to 415b3051f92f8fa315bacaf930b48c0a3b71ca0f",
+    "line": "REFLOG 415b3051f92f8fa315bacaf930b48c0a3b71ca0f HEAD@{2026-11-14T06:18:12+00:00} reset: moving to 415b3051f92f8fa315bacaf930b48c0a3b71ca0f"
+   },
+   {
+    "sha": "9591ba8c22d2c0fb9adfd822d85462709e211ef9",
+    "atIso": "2026-11-14T01:40:33.000Z",
+    "subject": "reset: moving to 9591ba8c22d2c0fb9adfd822d85462709e211ef9",
+    "line": "REFLOG 9591ba8c22d2c0fb9adfd822d85462709e211ef9 HEAD@{2026-11-14T01:40:33+00:00} reset: moving to 9591ba8c22d2c0fb9adfd822d85462709e211ef9"
+   },
+   {
+    "sha": "77f6fd5984aeb42a2c3a319dba32b116ca49b28b",
+    "atIso": "2026-11-13T21:03:28.000Z",
+    "subject": "reset: moving to 77f6fd5984aeb42a2c3a319dba32b116ca49b28b",
+    "line": "REFLOG 77f6fd5984aeb42a2c3a319dba32b116ca49b28b HEAD@{2026-11-13T21:03:28+00:00} reset: moving to 77f6fd5984aeb42a2c3a319dba32b116ca49b28b"
+   },
+   {
+    "sha": "cd2b794dec63bea0771e32b733263b7ae516e6b8",
+    "atIso": "2026-11-12T12:15:09.000Z",
+    "subject": "reset: moving to cd2b794dec63bea0771e32b733263b7ae516e6b8",
+    "line": "REFLOG cd2b794dec63bea0771e32b733263b7ae516e6b8 HEAD@{2026-11-12T12:15:09+00:00} reset: moving to cd2b794dec63bea0771e32b733263b7ae516e6b8"
+   },
+   {
+    "sha": "8550ea83e138d2410665df5aa635b932726712a0",
+    "atIso": "2026-11-12T10:57:37.000Z",
+    "subject": "reset: moving to 8550ea83e138d2410665df5aa635b932726712a0",
+    "line": "REFLOG 8550ea83e138d2410665df5aa635b932726712a0 HEAD@{2026-11-12T10:57:37+00:00} reset: moving to 8550ea83e138d2410665df5aa635b932726712a0"
+   },
+   {
+    "sha": "4e66ea904edf690e144035c959cbd335241f7651",
+    "atIso": "2026-11-12T07:21:51.000Z",
+    "subject": "reset: moving to 4e66ea904edf690e144035c959cbd335241f7651",
+    "line": "REFLOG 4e66ea904edf690e144035c959cbd335241f7651 HEAD@{2026-11-12T07:21:51+00:00} reset: moving to 4e66ea904edf690e144035c959cbd335241f7651"
+   },
+   {
+    "sha": "fbbe0b5e4af86be3a87fa0d6c2362f3e7bc899e4",
+    "atIso": "2026-11-11T19:26:05.000Z",
+    "subject": "reset: moving to fbbe0b5e4af86be3a87fa0d6c2362f3e7bc899e4",
+    "line": "REFLOG fbbe0b5e4af86be3a87fa0d6c2362f3e7bc899e4 HEAD@{2026-11-11T19:26:05+00:00} reset: moving to fbbe0b5e4af86be3a87fa0d6c2362f3e7bc899e4"
+   },
+   {
+    "sha": "e7ef8413efb59bbeb757aca18a0770c5ffb960ae",
+    "atIso": "2026-11-11T19:19:21.000Z",
+    "subject": "reset: moving to e7ef8413efb59bbeb757aca18a0770c5ffb960ae",
+    "line": "REFLOG e7ef8413efb59bbeb757aca18a0770c5ffb960ae HEAD@{2026-11-11T19:19:21+00:00} reset: moving to e7ef8413efb59bbeb757aca18a0770c5ffb960ae"
+   },
+   {
+    "sha": "5b83e648b26a23a62611f58c2d1fc5b0b053f0c5",
+    "atIso": "2026-11-11T18:34:42.000Z",
+    "subject": "reset: moving to 5b83e648b26a23a62611f58c2d1fc5b0b053f0c5",
+    "line": "REFLOG 5b83e648b26a23a62611f58c2d1fc5b0b053f0c5 HEAD@{2026-11-11T18:34:42+00:00} reset: moving to 5b83e648b26a23a62611f58c2d1fc5b0b053f0c5"
+   },
+   {
+    "sha": "5b628af9fbd3527ab874bed20fb958e5e2bc838f",
+    "atIso": "2026-11-11T17:29:31.000Z",
+    "subject": "reset: moving to 5b628af9fbd3527ab874bed20fb958e5e2bc838f",
+    "line": "REFLOG 5b628af9fbd3527ab874bed20fb958e5e2bc838f HEAD@{2026-11-11T17:29:31+00:00} reset: moving to 5b628af9fbd3527ab874bed20fb958e5e2bc838f"
+   },
+   {
+    "sha": "72e7f35f6a2cf25720a7ad5f8681249dfc9be396",
+    "atIso": "2026-11-11T11:00:48.000Z",
+    "subject": "reset: moving to 72e7f35f6a2cf25720a7ad5f8681249dfc9be396",
+    "line": "REFLOG 72e7f35f6a2cf25720a7ad5f8681249dfc9be396 HEAD@{2026-11-11T11:00:48+00:00} reset: moving to 72e7f35f6a2cf25720a7ad5f8681249dfc9be396"
+   },
+   {
+    "sha": "76f88f48e76b4314fc065e1e9686f51792df2c11",
+    "atIso": "2026-11-11T08:56:22.000Z",
+    "subject": "reset: moving to 76f88f48e76b4314fc065e1e9686f51792df2c11",
+    "line": "REFLOG 76f88f48e76b4314fc065e1e9686f51792df2c11 HEAD@{2026-11-11T08:56:22+00:00} reset: moving to 76f88f48e76b4314fc065e1e9686f51792df2c11"
+   },
+   {
+    "sha": "957b13fde2fdb9b9c12791699b8fabeaa3a9afed",
+    "atIso": "2026-11-10T07:47:37.000Z",
+    "subject": "reset: moving to 957b13fde2fdb9b9c12791699b8fabeaa3a9afed",
+    "line": "REFLOG 957b13fde2fdb9b9c12791699b8fabeaa3a9afed HEAD@{2026-11-10T07:47:37+00:00} reset: moving to 957b13fde2fdb9b9c12791699b8fabeaa3a9afed"
+   },
+   {
+    "sha": "5c3b14496150db99bed422331152f0f80aa59b6d",
+    "atIso": "2026-11-08T01:31:17.000Z",
+    "subject": "reset: moving to 5c3b14496150db99bed422331152f0f80aa59b6d",
+    "line": "REFLOG 5c3b14496150db99bed422331152f0f80aa59b6d HEAD@{2026-11-08T01:31:17+00:00} reset: moving to 5c3b14496150db99bed422331152f0f80aa59b6d"
+   },
+   {
+    "sha": "4f9fe259f88c0c6afa309b3c2262e2c669e2edec",
+    "atIso": "2026-11-07T20:08:58.000Z",
+    "subject": "reset: moving to 4f9fe259f88c0c6afa309b3c2262e2c669e2edec",
+    "line": "REFLOG 4f9fe259f88c0c6afa309b3c2262e2c669e2edec HEAD@{2026-11-07T20:08:58+00:00} reset: moving to 4f9fe259f88c0c6afa309b3c2262e2c669e2edec"
+   },
+   {
+    "sha": "1d4be9cf7c27ab337dd68e660a56a89b737d27f0",
+    "atIso": "2026-11-07T19:06:03.000Z",
+    "subject": "reset: moving to 1d4be9cf7c27ab337dd68e660a56a89b737d27f0",
+    "line": "REFLOG 1d4be9cf7c27ab337dd68e660a56a89b737d27f0 HEAD@{2026-11-07T19:06:03+00:00} reset: moving to 1d4be9cf7c27ab337dd68e660a56a89b737d27f0"
+   },
+   {
+    "sha": "942c65424a1ee7bc785bb57917ea62c0186fe9bc",
+    "atIso": "2026-11-07T17:51:07.000Z",
+    "subject": "reset: moving to 942c65424a1ee7bc785bb57917ea62c0186fe9bc",
+    "line": "REFLOG 942c65424a1ee7bc785bb57917ea62c0186fe9bc HEAD@{2026-11-07T17:51:07+00:00} reset: moving to 942c65424a1ee7bc785bb57917ea62c0186fe9bc"
+   },
+   {
+    "sha": "d01da3d86b93ac149c2a4f2938ff38c57ab75035",
+    "atIso": "2026-11-07T16:23:17.000Z",
+    "subject": "reset: moving to d01da3d86b93ac149c2a4f2938ff38c57ab75035",
+    "line": "REFLOG d01da3d86b93ac149c2a4f2938ff38c57ab75035 HEAD@{2026-11-07T16:23:17+00:00} reset: moving to d01da3d86b93ac149c2a4f2938ff38c57ab75035"
+   },
+   {
+    "sha": "6c39f14cb275ade22ff2cc220b3a4214007b83ec",
+    "atIso": "2026-11-07T15:14:45.000Z",
+    "subject": "reset: moving to 6c39f14cb275ade22ff2cc220b3a4214007b83ec",
+    "line": "REFLOG 6c39f14cb275ade22ff2cc220b3a4214007b83ec HEAD@{2026-11-07T15:14:45+00:00} reset: moving to 6c39f14cb275ade22ff2cc220b3a4214007b83ec"
+   },
+   {
+    "sha": "c0fe598a0061a910e366a5d0bf2863553b2ad2fa",
+    "atIso": "2026-11-07T13:35:22.000Z",
+    "subject": "reset: moving to c0fe598a0061a910e366a5d0bf2863553b2ad2fa",
+    "line": "REFLOG c0fe598a0061a910e366a5d0bf2863553b2ad2fa HEAD@{2026-11-07T13:35:22+00:00} reset: moving to c0fe598a0061a910e366a5d0bf2863553b2ad2fa"
+   },
+   {
+    "sha": "e0e68dfdbd497033c8c6b22222949b13c9c3c4b1",
+    "atIso": "2026-11-07T13:20:32.000Z",
+    "subject": "reset: moving to e0e68dfdbd497033c8c6b22222949b13c9c3c4b1",
+    "line": "REFLOG e0e68dfdbd497033c8c6b22222949b13c9c3c4b1 HEAD@{2026-11-07T13:20:32+00:00} reset: moving to e0e68dfdbd497033c8c6b22222949b13c9c3c4b1"
+   },
+   {
+    "sha": "0f4835b5a4fe3af461113b52f626017b01dbafa9",
+    "atIso": "2026-11-05T14:39:36.000Z",
+    "subject": "reset: moving to 0f4835b5a4fe3af461113b52f626017b01dbafa9",
+    "line": "REFLOG 0f4835b5a4fe3af461113b52f626017b01dbafa9 HEAD@{2026-11-05T14:39:36+00:00} reset: moving to 0f4835b5a4fe3af461113b52f626017b01dbafa9"
+   },
+   {
+    "sha": "0abfd710241aefde87725f02d99515747ec3efa9",
+    "atIso": "2026-11-05T09:17:24.000Z",
+    "subject": "reset: moving to 0abfd710241aefde87725f02d99515747ec3efa9",
+    "line": "REFLOG 0abfd710241aefde87725f02d99515747ec3efa9 HEAD@{2026-11-05T09:17:24+00:00} reset: moving to 0abfd710241aefde87725f02d99515747ec3efa9"
+   },
+   {
+    "sha": "c0214c9736ee86d7523fd33319ad4c935a929b80",
+    "atIso": "2026-11-05T08:08:06.000Z",
+    "subject": "reset: moving to c0214c9736ee86d7523fd33319ad4c935a929b80",
+    "line": "REFLOG c0214c9736ee86d7523fd33319ad4c935a929b80 HEAD@{2026-11-05T08:08:06+00:00} reset: moving to c0214c9736ee86d7523fd33319ad4c935a929b80"
+   },
+   {
+    "sha": "8636040255b9ffb0a83edf6bf189d97e6e227763",
+    "atIso": "2026-11-05T05:35:58.000Z",
+    "subject": "reset: moving to 8636040255b9ffb0a83edf6bf189d97e6e227763",
+    "line": "REFLOG 8636040255b9ffb0a83edf6bf189d97e6e227763 HEAD@{2026-11-05T05:35:58+00:00} reset: moving to 8636040255b9ffb0a83edf6bf189d97e6e227763"
+   },
+   {
+    "sha": "10df95fb0e227ec12b0d33f7aa8b09dba193906b",
+    "atIso": "2026-11-05T04:35:05.000Z",
+    "subject": "reset: moving to 10df95fb0e227ec12b0d33f7aa8b09dba193906b",
+    "line": "REFLOG 10df95fb0e227ec12b0d33f7aa8b09dba193906b HEAD@{2026-11-05T04:35:05+00:00} reset: moving to 10df95fb0e227ec12b0d33f7aa8b09dba193906b"
+   },
+   {
+    "sha": "93cead7f20ad0b696329d11f5a68e3a8496a6a4f",
+    "atIso": "2026-11-04T23:13:33.000Z",
+    "subject": "reset: moving to 93cead7f20ad0b696329d11f5a68e3a8496a6a4f",
+    "line": "REFLOG 93cead7f20ad0b696329d11f5a68e3a8496a6a4f HEAD@{2026-11-04T23:13:33+00:00} reset: moving to 93cead7f20ad0b696329d11f5a68e3a8496a6a4f"
+   },
+   {
+    "sha": "8ff2a691ee72822e2025c7444ac124dc30d90288",
+    "atIso": "2026-11-04T21:19:50.000Z",
+    "subject": "reset: moving to 8ff2a691ee72822e2025c7444ac124dc30d90288",
+    "line": "REFLOG 8ff2a691ee72822e2025c7444ac124dc30d90288 HEAD@{2026-11-04T21:19:50+00:00} reset: moving to 8ff2a691ee72822e2025c7444ac124dc30d90288"
+   },
+   {
+    "sha": "e985810766f74980aa2e22971985403bd205184e",
+    "atIso": "2026-11-04T20:46:43.000Z",
+    "subject": "reset: moving to e985810766f74980aa2e22971985403bd205184e",
+    "line": "REFLOG e985810766f74980aa2e22971985403bd205184e HEAD@{2026-11-04T20:46:43+00:00} reset: moving to e985810766f74980aa2e22971985403bd205184e"
+   },
+   {
+    "sha": "20dbf37ccb80a02a1b0904c42e28be037b72aa5b",
+    "atIso": "2026-11-04T19:35:38.000Z",
+    "subject": "reset: moving to 20dbf37ccb80a02a1b0904c42e28be037b72aa5b",
+    "line": "REFLOG 20dbf37ccb80a02a1b0904c42e28be037b72aa5b HEAD@{2026-11-04T19:35:38+00:00} reset: moving to 20dbf37ccb80a02a1b0904c42e28be037b72aa5b"
+   },
+   {
+    "sha": "b8685a45316a352e5c2287f28a077bc5dcaef471",
+    "atIso": "2026-11-04T15:46:41.000Z",
+    "subject": "reset: moving to b8685a45316a352e5c2287f28a077bc5dcaef471",
+    "line": "REFLOG b8685a45316a352e5c2287f28a077bc5dcaef471 HEAD@{2026-11-04T15:46:41+00:00} reset: moving to b8685a45316a352e5c2287f28a077bc5dcaef471"
+   },
+   {
+    "sha": "e1becf80122864d59bb675a19a376b9591b3b1c1",
+    "atIso": "2026-11-04T12:13:01.000Z",
+    "subject": "reset: moving to e1becf80122864d59bb675a19a376b9591b3b1c1",
+    "line": "REFLOG e1becf80122864d59bb675a19a376b9591b3b1c1 HEAD@{2026-11-04T12:13:01+00:00} reset: moving to e1becf80122864d59bb675a19a376b9591b3b1c1"
+   },
+   {
+    "sha": "d307debe58da0a13bd535f6a5eb2edb13bc9368a",
+    "atIso": "2026-11-04T12:12:55.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG d307debe58da0a13bd535f6a5eb2edb13bc9368a HEAD@{2026-11-04T12:12:55+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "d307debe58da0a13bd535f6a5eb2edb13bc9368a",
+    "atIso": "2026-10-20T23:12:53.000Z",
+    "subject": "reset: moving to d307debe58da0a13bd535f6a5eb2edb13bc9368a",
+    "line": "REFLOG d307debe58da0a13bd535f6a5eb2edb13bc9368a HEAD@{2026-10-20T23:12:53+00:00} reset: moving to d307debe58da0a13bd535f6a5eb2edb13bc9368a"
+   },
+   {
+    "sha": "725a7f3f53bbc1758dfbf73090d2e6681147c015",
+    "atIso": "2026-10-20T21:50:10.000Z",
+    "subject": "reset: moving to 725a7f3f53bbc1758dfbf73090d2e6681147c015",
+    "line": "REFLOG 725a7f3f53bbc1758dfbf73090d2e6681147c015 HEAD@{2026-10-20T21:50:10+00:00} reset: moving to 725a7f3f53bbc1758dfbf73090d2e6681147c015"
+   },
+   {
+    "sha": "7501f4f55f95c2c386be0784ec39f01dbf4c8ac7",
+    "atIso": "2026-10-18T05:33:29.000Z",
+    "subject": "reset: moving to 7501f4f55f95c2c386be0784ec39f01dbf4c8ac7",
+    "line": "REFLOG 7501f4f55f95c2c386be0784ec39f01dbf4c8ac7 HEAD@{2026-10-18T05:33:29+00:00} reset: moving to 7501f4f55f95c2c386be0784ec39f01dbf4c8ac7"
+   },
+   {
+    "sha": "f941eaecd6bca739e36f3d506c8765c6a3a106d4",
+    "atIso": "2026-10-18T05:23:51.000Z",
+    "subject": "reset: moving to f941eaecd6bca739e36f3d506c8765c6a3a106d4",
+    "line": "REFLOG f941eaecd6bca739e36f3d506c8765c6a3a106d4 HEAD@{2026-10-18T05:23:51+00:00} reset: moving to f941eaecd6bca739e36f3d506c8765c6a3a106d4"
+   },
+   {
+    "sha": "ee0a3b0e4dcfb1403a4f98c9d72c9b743f1825ea",
+    "atIso": "2026-10-18T04:38:17.000Z",
+    "subject": "reset: moving to ee0a3b0e4dcfb1403a4f98c9d72c9b743f1825ea",
+    "line": "REFLOG ee0a3b0e4dcfb1403a4f98c9d72c9b743f1825ea HEAD@{2026-10-18T04:38:17+00:00} reset: moving to ee0a3b0e4dcfb1403a4f98c9d72c9b743f1825ea"
+   },
+   {
+    "sha": "f0abf8494e4a9d10c66ea6bd3ee306e25680b280",
+    "atIso": "2026-10-17T16:47:10.000Z",
+    "subject": "reset: moving to f0abf8494e4a9d10c66ea6bd3ee306e25680b280",
+    "line": "REFLOG f0abf8494e4a9d10c66ea6bd3ee306e25680b280 HEAD@{2026-10-17T16:47:10+00:00} reset: moving to f0abf8494e4a9d10c66ea6bd3ee306e25680b280"
+   },
+   {
+    "sha": "0dabe1a78ca9a15adf1d60a27188db95e15b412a",
+    "atIso": "2026-10-17T14:12:17.000Z",
+    "subject": "reset: moving to 0dabe1a78ca9a15adf1d60a27188db95e15b412a",
+    "line": "REFLOG 0dabe1a78ca9a15adf1d60a27188db95e15b412a HEAD@{2026-10-17T14:12:17+00:00} reset: moving to 0dabe1a78ca9a15adf1d60a27188db95e15b412a"
+   },
+   {
+    "sha": "07bf5d37b24229be53f42b2a6c94d08c0ec49f66",
+    "atIso": "2026-10-17T13:32:01.000Z",
+    "subject": "reset: moving to 07bf5d37b24229be53f42b2a6c94d08c0ec49f66",
+    "line": "REFLOG 07bf5d37b24229be53f42b2a6c94d08c0ec49f66 HEAD@{2026-10-17T13:32:01+00:00} reset: moving to 07bf5d37b24229be53f42b2a6c94d08c0ec49f66"
+   },
+   {
+    "sha": "162ae0537d7e23d82d89a867754a1924c0a1658d",
+    "atIso": "2026-10-17T13:03:18.000Z",
+    "subject": "reset: moving to 162ae0537d7e23d82d89a867754a1924c0a1658d",
+    "line": "REFLOG 162ae0537d7e23d82d89a867754a1924c0a1658d HEAD@{2026-10-17T13:03:18+00:00} reset: moving to 162ae0537d7e23d82d89a867754a1924c0a1658d"
+   },
+   {
+    "sha": "fef7f0cc7021014cf4d093ac43f140e6b39a447a",
+    "atIso": "2026-10-17T11:44:28.000Z",
+    "subject": "reset: moving to fef7f0cc7021014cf4d093ac43f140e6b39a447a",
+    "line": "REFLOG fef7f0cc7021014cf4d093ac43f140e6b39a447a HEAD@{2026-10-17T11:44:28+00:00} reset: moving to fef7f0cc7021014cf4d093ac43f140e6b39a447a"
+   },
+   {
+    "sha": "93dce9cb9871feadce51a419edee264c23c2ff6a",
+    "atIso": "2026-10-17T07:55:46.000Z",
+    "subject": "reset: moving to 93dce9cb9871feadce51a419edee264c23c2ff6a",
+    "line": "REFLOG 93dce9cb9871feadce51a419edee264c23c2ff6a HEAD@{2026-10-17T07:55:46+00:00} reset: moving to 93dce9cb9871feadce51a419edee264c23c2ff6a"
+   },
+   {
+    "sha": "7600476c5e144ea8367825249cb7286a7c448bf1",
+    "atIso": "2026-10-17T05:28:59.000Z",
+    "subject": "reset: moving to 7600476c5e144ea8367825249cb7286a7c448bf1",
+    "line": "REFLOG 7600476c5e144ea8367825249cb7286a7c448bf1 HEAD@{2026-10-17T05:28:59+00:00} reset: moving to 7600476c5e144ea8367825249cb7286a7c448bf1"
+   },
+   {
+    "sha": "e399a449f2bde5e58d2460f929077075a92b20fe",
+    "atIso": "2026-10-17T03:29:54.000Z",
+    "subject": "reset: moving to e399a449f2bde5e58d2460f929077075a92b20fe",
+    "line": "REFLOG e399a449f2bde5e58d2460f929077075a92b20fe HEAD@{2026-10-17T03:29:54+00:00} reset: moving to e399a449f2bde5e58d2460f929077075a92b20fe"
+   },
+   {
+    "sha": "5cab7b820f18606d002f4cf12cd36af131ba32bb",
+    "atIso": "2026-10-16T15:10:30.000Z",
+    "subject": "reset: moving to 5cab7b820f18606d002f4cf12cd36af131ba32bb",
+    "line": "REFLOG 5cab7b820f18606d002f4cf12cd36af131ba32bb HEAD@{2026-10-16T15:10:30+00:00} reset: moving to 5cab7b820f18606d002f4cf12cd36af131ba32bb"
+   },
+   {
+    "sha": "b678ef0f695447d5666f448568cb1e4f711f0ca7",
+    "atIso": "2026-10-16T09:44:55.000Z",
+    "subject": "reset: moving to b678ef0f695447d5666f448568cb1e4f711f0ca7",
+    "line": "REFLOG b678ef0f695447d5666f448568cb1e4f711f0ca7 HEAD@{2026-10-16T09:44:55+00:00} reset: moving to b678ef0f695447d5666f448568cb1e4f711f0ca7"
+   },
+   {
+    "sha": "30af855f2e4bdb4cc33ca22b69bf14321df6543e",
+    "atIso": "2026-10-15T17:24:54.000Z",
+    "subject": "reset: moving to 30af855f2e4bdb4cc33ca22b69bf14321df6543e",
+    "line": "REFLOG 30af855f2e4bdb4cc33ca22b69bf14321df6543e HEAD@{2026-10-15T17:24:54+00:00} reset: moving to 30af855f2e4bdb4cc33ca22b69bf14321df6543e"
+   },
+   {
+    "sha": "097306d1a91d5bb0dfc9cc9d376ec84887861aeb",
+    "atIso": "2026-10-15T16:28:54.000Z",
+    "subject": "reset: moving to 097306d1a91d5bb0dfc9cc9d376ec84887861aeb",
+    "line": "REFLOG 097306d1a91d5bb0dfc9cc9d376ec84887861aeb HEAD@{2026-10-15T16:28:54+00:00} reset: moving to 097306d1a91d5bb0dfc9cc9d376ec84887861aeb"
+   },
+   {
+    "sha": "3a2cd4ee542bc96ee3fa40d39b3e05c0e0671f01",
+    "atIso": "2026-10-15T13:04:55.000Z",
+    "subject": "reset: moving to 3a2cd4ee542bc96ee3fa40d39b3e05c0e0671f01",
+    "line": "REFLOG 3a2cd4ee542bc96ee3fa40d39b3e05c0e0671f01 HEAD@{2026-10-15T13:04:55+00:00} reset: moving to 3a2cd4ee542bc96ee3fa40d39b3e05c0e0671f01"
+   },
+   {
+    "sha": "28c58fb8dc537242f7c1b320dd7e4d1f13af1b8a",
+    "atIso": "2026-10-15T11:31:42.000Z",
+    "subject": "reset: moving to 28c58fb8dc537242f7c1b320dd7e4d1f13af1b8a",
+    "line": "REFLOG 28c58fb8dc537242f7c1b320dd7e4d1f13af1b8a HEAD@{2026-10-15T11:31:42+00:00} reset: moving to 28c58fb8dc537242f7c1b320dd7e4d1f13af1b8a"
+   },
+   {
+    "sha": "fe37ca6e266069b939d7a1cf34c0d6e11e613a8a",
+    "atIso": "2026-10-15T07:47:24.000Z",
+    "subject": "reset: moving to fe37ca6e266069b939d7a1cf34c0d6e11e613a8a",
+    "line": "REFLOG fe37ca6e266069b939d7a1cf34c0d6e11e613a8a HEAD@{2026-10-15T07:47:24+00:00} reset: moving to fe37ca6e266069b939d7a1cf34c0d6e11e613a8a"
+   },
+   {
+    "sha": "fe37ca6e266069b939d7a1cf34c0d6e11e613a8a",
+    "atIso": "2026-10-15T07:45:59.000Z",
+    "subject": "reset: moving to fe37ca6e266069b939d7a1cf34c0d6e11e613a8a",
+    "line": "REFLOG fe37ca6e266069b939d7a1cf34c0d6e11e613a8a HEAD@{2026-10-15T07:45:59+00:00} reset: moving to fe37ca6e266069b939d7a1cf34c0d6e11e613a8a"
+   },
+   {
+    "sha": "6dadbb6143a8eb58d07bd05cbcf29baf28e09f57",
+    "atIso": "2026-10-15T05:31:47.000Z",
+    "subject": "reset: moving to 6dadbb6143a8eb58d07bd05cbcf29baf28e09f57",
+    "line": "REFLOG 6dadbb6143a8eb58d07bd05cbcf29baf28e09f57 HEAD@{2026-10-15T05:31:47+00:00} reset: moving to 6dadbb6143a8eb58d07bd05cbcf29baf28e09f57"
+   },
+   {
+    "sha": "183deb6ef1bd41ee7a05e4ab326e02c8fc480291",
+    "atIso": "2026-10-15T03:33:55.000Z",
+    "subject": "reset: moving to 183deb6ef1bd41ee7a05e4ab326e02c8fc480291",
+    "line": "REFLOG 183deb6ef1bd41ee7a05e4ab326e02c8fc480291 HEAD@{2026-10-15T03:33:55+00:00} reset: moving to 183deb6ef1bd41ee7a05e4ab326e02c8fc480291"
+   },
+   {
+    "sha": "94bf16d1022b8cb24c027df9aa721fb1d0333f18",
+    "atIso": "2026-10-13T09:24:17.000Z",
+    "subject": "reset: moving to 94bf16d1022b8cb24c027df9aa721fb1d0333f18",
+    "line": "REFLOG 94bf16d1022b8cb24c027df9aa721fb1d0333f18 HEAD@{2026-10-13T09:24:17+00:00} reset: moving to 94bf16d1022b8cb24c027df9aa721fb1d0333f18"
+   },
+   {
+    "sha": "efb78babbd6608cda8bbd5ca4dddfaec18656b59",
+    "atIso": "2026-10-13T09:24:12.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG efb78babbd6608cda8bbd5ca4dddfaec18656b59 HEAD@{2026-10-13T09:24:12+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "efb78babbd6608cda8bbd5ca4dddfaec18656b59",
+    "atIso": "2026-10-13T03:23:15.000Z",
+    "subject": "reset: moving to efb78babbd6608cda8bbd5ca4dddfaec18656b59",
+    "line": "REFLOG efb78babbd6608cda8bbd5ca4dddfaec18656b59 HEAD@{2026-10-13T03:23:15+00:00} reset: moving to efb78babbd6608cda8bbd5ca4dddfaec18656b59"
+   },
+   {
+    "sha": "e8f575d3c180bef3fb218d8e424d8f7d9048d725",
+    "atIso": "2026-10-12T08:57:46.000Z",
+    "subject": "reset: moving to e8f575d3c180bef3fb218d8e424d8f7d9048d725",
+    "line": "REFLOG e8f575d3c180bef3fb218d8e424d8f7d9048d725 HEAD@{2026-10-12T08:57:46+00:00} reset: moving to e8f575d3c180bef3fb218d8e424d8f7d9048d725"
+   },
+   {
+    "sha": "78f62ed016a3453947280a35d6a6af028f0303df",
+    "atIso": "2026-10-12T00:41:48.000Z",
+    "subject": "reset: moving to 78f62ed016a3453947280a35d6a6af028f0303df",
+    "line": "REFLOG 78f62ed016a3453947280a35d6a6af028f0303df HEAD@{2026-10-12T00:41:48+00:00} reset: moving to 78f62ed016a3453947280a35d6a6af028f0303df"
+   },
+   {
+    "sha": "620b1b6b5ea13656bb6e6d935e246cdc07a7473f",
+    "atIso": "2026-10-12T00:41:42.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG 620b1b6b5ea13656bb6e6d935e246cdc07a7473f HEAD@{2026-10-12T00:41:42+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "620b1b6b5ea13656bb6e6d935e246cdc07a7473f",
+    "atIso": "2026-10-11T11:18:24.000Z",
+    "subject": "reset: moving to 620b1b6b5ea13656bb6e6d935e246cdc07a7473f",
+    "line": "REFLOG 620b1b6b5ea13656bb6e6d935e246cdc07a7473f HEAD@{2026-10-11T11:18:24+00:00} reset: moving to 620b1b6b5ea13656bb6e6d935e246cdc07a7473f"
+   },
+   {
+    "sha": "a52f16a5263fd146cfe8f5cbad961d67b9cf28b7",
+    "atIso": "2026-10-11T01:30:17.000Z",
+    "subject": "reset: moving to a52f16a5263fd146cfe8f5cbad961d67b9cf28b7",
+    "line": "REFLOG a52f16a5263fd146cfe8f5cbad961d67b9cf28b7 HEAD@{2026-10-11T01:30:17+00:00} reset: moving to a52f16a5263fd146cfe8f5cbad961d67b9cf28b7"
+   },
+   {
+    "sha": "e5e017ef4b72c3ea4543075a5a8ef1a60504b8bd",
+    "atIso": "2026-10-11T00:52:17.000Z",
+    "subject": "reset: moving to e5e017ef4b72c3ea4543075a5a8ef1a60504b8bd",
+    "line": "REFLOG e5e017ef4b72c3ea4543075a5a8ef1a60504b8bd HEAD@{2026-10-11T00:52:17+00:00} reset: moving to e5e017ef4b72c3ea4543075a5a8ef1a60504b8bd"
+   },
+   {
+    "sha": "71c8a2210e5434310df1771f1869e9cd42aade17",
+    "atIso": "2026-10-10T23:17:31.000Z",
+    "subject": "reset: moving to 71c8a2210e5434310df1771f1869e9cd42aade17",
+    "line": "REFLOG 71c8a2210e5434310df1771f1869e9cd42aade17 HEAD@{2026-10-10T23:17:31+00:00} reset: moving to 71c8a2210e5434310df1771f1869e9cd42aade17"
+   },
+   {
+    "sha": "5da17e02c25d78dec0bbc4690e9c45e58b400b7c",
+    "atIso": "2026-10-10T21:58:02.000Z",
+    "subject": "reset: moving to 5da17e02c25d78dec0bbc4690e9c45e58b400b7c",
+    "line": "REFLOG 5da17e02c25d78dec0bbc4690e9c45e58b400b7c HEAD@{2026-10-10T21:58:02+00:00} reset: moving to 5da17e02c25d78dec0bbc4690e9c45e58b400b7c"
+   },
+   {
+    "sha": "fe830d69cfcbcbebe9d6a96e9691d3afedb4d5b3",
+    "atIso": "2026-10-10T21:57:54.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG fe830d69cfcbcbebe9d6a96e9691d3afedb4d5b3 HEAD@{2026-10-10T21:57:54+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "fe830d69cfcbcbebe9d6a96e9691d3afedb4d5b3",
+    "atIso": "2026-10-10T21:20:44.000Z",
+    "subject": "reset: moving to fe830d69cfcbcbebe9d6a96e9691d3afedb4d5b3",
+    "line": "REFLOG fe830d69cfcbcbebe9d6a96e9691d3afedb4d5b3 HEAD@{2026-10-10T21:20:44+00:00} reset: moving to fe830d69cfcbcbebe9d6a96e9691d3afedb4d5b3"
+   },
+   {
+    "sha": "e1b37c2d5210efee0d95416eb2f63dbdc54d24c0",
+    "atIso": "2026-10-10T17:04:57.000Z",
+    "subject": "reset: moving to e1b37c2d5210efee0d95416eb2f63dbdc54d24c0",
+    "line": "REFLOG e1b37c2d5210efee0d95416eb2f63dbdc54d24c0 HEAD@{2026-10-10T17:04:57+00:00} reset: moving to e1b37c2d5210efee0d95416eb2f63dbdc54d24c0"
+   },
+   {
+    "sha": "ad01f5339b558ee968a7686d719e98b66e5fd01d",
+    "atIso": "2026-10-10T17:04:50.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG ad01f5339b558ee968a7686d719e98b66e5fd01d HEAD@{2026-10-10T17:04:50+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "ad01f5339b558ee968a7686d719e98b66e5fd01d",
+    "atIso": "2026-10-10T11:59:05.000Z",
+    "subject": "reset: moving to ad01f5339b558ee968a7686d719e98b66e5fd01d",
+    "line": "REFLOG ad01f5339b558ee968a7686d719e98b66e5fd01d HEAD@{2026-10-10T11:59:05+00:00} reset: moving to ad01f5339b558ee968a7686d719e98b66e5fd01d"
+   },
+   {
+    "sha": "0c8ef5da2582e03effd21070fb09b9ad5715ed77",
+    "atIso": "2026-10-10T11:59:03.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG 0c8ef5da2582e03effd21070fb09b9ad5715ed77 HEAD@{2026-10-10T11:59:03+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "0c8ef5da2582e03effd21070fb09b9ad5715ed77",
+    "atIso": "2026-10-07T15:55:36.000Z",
+    "subject": "reset: moving to 0c8ef5da2582e03effd21070fb09b9ad5715ed77",
+    "line": "REFLOG 0c8ef5da2582e03effd21070fb09b9ad5715ed77 HEAD@{2026-10-07T15:55:36+00:00} reset: moving to 0c8ef5da2582e03effd21070fb09b9ad5715ed77"
+   },
+   {
+    "sha": "3576d39810fa7428501b68ce341ee46533c24935",
+    "atIso": "2026-10-07T15:55:30.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG 3576d39810fa7428501b68ce341ee46533c24935 HEAD@{2026-10-07T15:55:30+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "3576d39810fa7428501b68ce341ee46533c24935",
+    "atIso": "2026-10-06T15:44:39.000Z",
+    "subject": "reset: moving to 3576d39810fa7428501b68ce341ee46533c24935",
+    "line": "REFLOG 3576d39810fa7428501b68ce341ee46533c24935 HEAD@{2026-10-06T15:44:39+00:00} reset: moving to 3576d39810fa7428501b68ce341ee46533c24935"
+   },
+   {
+    "sha": "ea456ad40936b1fbde463e43e473d3ff11432ba0",
+    "atIso": "2026-10-06T15:44:32.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG ea456ad40936b1fbde463e43e473d3ff11432ba0 HEAD@{2026-10-06T15:44:32+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "ea456ad40936b1fbde463e43e473d3ff11432ba0",
+    "atIso": "2026-10-02T20:37:34.000Z",
+    "subject": "reset: moving to ea456ad40936b1fbde463e43e473d3ff11432ba0",
+    "line": "REFLOG ea456ad40936b1fbde463e43e473d3ff11432ba0 HEAD@{2026-10-02T20:37:34+00:00} reset: moving to ea456ad40936b1fbde463e43e473d3ff11432ba0"
+   },
+   {
+    "sha": "bc199185eaab3bf429787736ec67625bf69f27c6",
+    "atIso": "2026-10-02T20:37:24.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG bc199185eaab3bf429787736ec67625bf69f27c6 HEAD@{2026-10-02T20:37:24+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "bc199185eaab3bf429787736ec67625bf69f27c6",
+    "atIso": "2026-09-22T14:38:33.000Z",
+    "subject": "reset: moving to bc199185eaab3bf429787736ec67625bf69f27c6",
+    "line": "REFLOG bc199185eaab3bf429787736ec67625bf69f27c6 HEAD@{2026-09-22T14:38:33+00:00} reset: moving to bc199185eaab3bf429787736ec67625bf69f27c6"
+   },
+   {
+    "sha": "40f22a1bb0ac1f3073d926decd453c3ec10b8a2a",
+    "atIso": "2026-09-20T21:19:16.000Z",
+    "subject": "reset: moving to 40f22a1bb0ac1f3073d926decd453c3ec10b8a2a",
+    "line": "REFLOG 40f22a1bb0ac1f3073d926decd453c3ec10b8a2a HEAD@{2026-09-20T21:19:16+00:00} reset: moving to 40f22a1bb0ac1f3073d926decd453c3ec10b8a2a"
+   },
+   {
+    "sha": "084e6605ff9fc32bcd13843b610d22b3cec6f146",
+    "atIso": "2026-09-19T00:53:53.000Z",
+    "subject": "reset: moving to 084e6605ff9fc32bcd13843b610d22b3cec6f146",
+    "line": "REFLOG 084e6605ff9fc32bcd13843b610d22b3cec6f146 HEAD@{2026-09-19T00:53:53+00:00} reset: moving to 084e6605ff9fc32bcd13843b610d22b3cec6f146"
+   },
+   {
+    "sha": "323ae277641368acb057e8ffa7643894aa1c2799",
+    "atIso": "2026-09-19T00:02:18.000Z",
+    "subject": "reset: moving to 323ae277641368acb057e8ffa7643894aa1c2799",
+    "line": "REFLOG 323ae277641368acb057e8ffa7643894aa1c2799 HEAD@{2026-09-19T00:02:18+00:00} reset: moving to 323ae277641368acb057e8ffa7643894aa1c2799"
+   },
+   {
+    "sha": "91647c9b99e2c0c1c548bab6127134301fd5f6a0",
+    "atIso": "2026-09-15T12:14:51.000Z",
+    "subject": "reset: moving to 91647c9b99e2c0c1c548bab6127134301fd5f6a0",
+    "line": "REFLOG 91647c9b99e2c0c1c548bab6127134301fd5f6a0 HEAD@{2026-09-15T12:14:51+00:00} reset: moving to 91647c9b99e2c0c1c548bab6127134301fd5f6a0"
+   },
+   {
+    "sha": "7e3d64c842becab7d1ad7395919ceae02477e80d",
+    "atIso": "2026-09-15T11:59:10.000Z",
+    "subject": "reset: moving to 7e3d64c842becab7d1ad7395919ceae02477e80d",
+    "line": "REFLOG 7e3d64c842becab7d1ad7395919ceae02477e80d HEAD@{2026-09-15T11:59:10+00:00} reset: moving to 7e3d64c842becab7d1ad7395919ceae02477e80d"
+   },
+   {
+    "sha": "66ff8d70299fde2ff2a9e4cd050b460739d78f4d",
+    "atIso": "2026-09-14T21:33:07.000Z",
+    "subject": "reset: moving to 66ff8d70299fde2ff2a9e4cd050b460739d78f4d",
+    "line": "REFLOG 66ff8d70299fde2ff2a9e4cd050b460739d78f4d HEAD@{2026-09-14T21:33:07+00:00} reset: moving to 66ff8d70299fde2ff2a9e4cd050b460739d78f4d"
+   },
+   {
+    "sha": "a57aa209f6ee48db5fdeb4ec94cf69d559a63052",
+    "atIso": "2026-09-14T10:14:30.000Z",
+    "subject": "reset: moving to a57aa209f6ee48db5fdeb4ec94cf69d559a63052",
+    "line": "REFLOG a57aa209f6ee48db5fdeb4ec94cf69d559a63052 HEAD@{2026-09-14T10:14:30+00:00} reset: moving to a57aa209f6ee48db5fdeb4ec94cf69d559a63052"
+   },
+   {
+    "sha": "2fbdef295525041ea6378d6f7f6be1fb3ca6201b",
+    "atIso": "2026-09-14T09:51:09.000Z",
+    "subject": "reset: moving to 2fbdef295525041ea6378d6f7f6be1fb3ca6201b",
+    "line": "REFLOG 2fbdef295525041ea6378d6f7f6be1fb3ca6201b HEAD@{2026-09-14T09:51:09+00:00} reset: moving to 2fbdef295525041ea6378d6f7f6be1fb3ca6201b"
+   },
+   {
+    "sha": "2bf7018ee5745148ad4b2c9718bf66c90db7cad9",
+    "atIso": "2026-09-14T09:25:29.000Z",
+    "subject": "reset: moving to 2bf7018ee5745148ad4b2c9718bf66c90db7cad9",
+    "line": "REFLOG 2bf7018ee5745148ad4b2c9718bf66c90db7cad9 HEAD@{2026-09-14T09:25:29+00:00} reset: moving to 2bf7018ee5745148ad4b2c9718bf66c90db7cad9"
+   },
+   {
+    "sha": "7d4cdf5a8985facb06189216c2375f0e79f5bf64",
+    "atIso": "2026-09-14T08:34:22.000Z",
+    "subject": "reset: moving to 7d4cdf5a8985facb06189216c2375f0e79f5bf64",
+    "line": "REFLOG 7d4cdf5a8985facb06189216c2375f0e79f5bf64 HEAD@{2026-09-14T08:34:22+00:00} reset: moving to 7d4cdf5a8985facb06189216c2375f0e79f5bf64"
+   },
+   {
+    "sha": "fc980f372e9511cd26b29acf939b45b5fcd60e7f",
+    "atIso": "2026-09-14T03:16:56.000Z",
+    "subject": "reset: moving to fc980f372e9511cd26b29acf939b45b5fcd60e7f",
+    "line": "REFLOG fc980f372e9511cd26b29acf939b45b5fcd60e7f HEAD@{2026-09-14T03:16:56+00:00} reset: moving to fc980f372e9511cd26b29acf939b45b5fcd60e7f"
+   },
+   {
+    "sha": "f7d84d993c7d5d038ba22023fc5192655d3ceaa6",
+    "atIso": "2026-09-14T01:14:17.000Z",
+    "subject": "reset: moving to f7d84d993c7d5d038ba22023fc5192655d3ceaa6",
+    "line": "REFLOG f7d84d993c7d5d038ba22023fc5192655d3ceaa6 HEAD@{2026-09-14T01:14:17+00:00} reset: moving to f7d84d993c7d5d038ba22023fc5192655d3ceaa6"
+   },
+   {
+    "sha": "0ea7ead5bd0c2227a3c1f84bdc17994715ae1173",
+    "atIso": "2026-09-13T15:18:02.000Z",
+    "subject": "reset: moving to 0ea7ead5bd0c2227a3c1f84bdc17994715ae1173",
+    "line": "REFLOG 0ea7ead5bd0c2227a3c1f84bdc17994715ae1173 HEAD@{2026-09-13T15:18:02+00:00} reset: moving to 0ea7ead5bd0c2227a3c1f84bdc17994715ae1173"
+   },
+   {
+    "sha": "cf535acb2deb474ef28b81faa7e040c900152c0d",
+    "atIso": "2026-09-13T07:08:40.000Z",
+    "subject": "reset: moving to cf535acb2deb474ef28b81faa7e040c900152c0d",
+    "line": "REFLOG cf535acb2deb474ef28b81faa7e040c900152c0d HEAD@{2026-09-13T07:08:40+00:00} reset: moving to cf535acb2deb474ef28b81faa7e040c900152c0d"
+   },
+   {
+    "sha": "022fd27ada7fc149ec910adeb5d9ea92a971a29f",
+    "atIso": "2026-09-13T05:33:05.000Z",
+    "subject": "reset: moving to 022fd27ada7fc149ec910adeb5d9ea92a971a29f",
+    "line": "REFLOG 022fd27ada7fc149ec910adeb5d9ea92a971a29f HEAD@{2026-09-13T05:33:05+00:00} reset: moving to 022fd27ada7fc149ec910adeb5d9ea92a971a29f"
+   },
+   {
+    "sha": "2ce34ce338e77efd5abc9fe6dbd11bbbb73cc741",
+    "atIso": "2026-09-12T23:30:25.000Z",
+    "subject": "reset: moving to 2ce34ce338e77efd5abc9fe6dbd11bbbb73cc741",
+    "line": "REFLOG 2ce34ce338e77efd5abc9fe6dbd11bbbb73cc741 HEAD@{2026-09-12T23:30:25+00:00} reset: moving to 2ce34ce338e77efd5abc9fe6dbd11bbbb73cc741"
+   },
+   {
+    "sha": "2dbc512ee4f6b62745de60bc1c6a652849304cf9",
+    "atIso": "2026-09-12T13:32:02.000Z",
+    "subject": "reset: moving to 2dbc512ee4f6b62745de60bc1c6a652849304cf9",
+    "line": "REFLOG 2dbc512ee4f6b62745de60bc1c6a652849304cf9 HEAD@{2026-09-12T13:32:02+00:00} reset: moving to 2dbc512ee4f6b62745de60bc1c6a652849304cf9"
+   },
+   {
+    "sha": "b597f1bf210a954e1031e75eb939e5f75483237e",
+    "atIso": "2026-09-11T20:09:25.000Z",
+    "subject": "reset: moving to b597f1bf210a954e1031e75eb939e5f75483237e",
+    "line": "REFLOG b597f1bf210a954e1031e75eb939e5f75483237e HEAD@{2026-09-11T20:09:25+00:00} reset: moving to b597f1bf210a954e1031e75eb939e5f75483237e"
+   },
+   {
+    "sha": "a5273ad6d387ef5a7cc453ca788c970818ba8c87",
+    "atIso": "2026-09-11T16:24:25.000Z",
+    "subject": "reset: moving to a5273ad6d387ef5a7cc453ca788c970818ba8c87",
+    "line": "REFLOG a5273ad6d387ef5a7cc453ca788c970818ba8c87 HEAD@{2026-09-11T16:24:25+00:00} reset: moving to a5273ad6d387ef5a7cc453ca788c970818ba8c87"
+   },
+   {
+    "sha": "29cce1076de1130793bafc2eb5ef8fc4701ff118",
+    "atIso": "2026-09-11T11:19:14.000Z",
+    "subject": "reset: moving to 29cce1076de1130793bafc2eb5ef8fc4701ff118",
+    "line": "REFLOG 29cce1076de1130793bafc2eb5ef8fc4701ff118 HEAD@{2026-09-11T11:19:14+00:00} reset: moving to 29cce1076de1130793bafc2eb5ef8fc4701ff118"
+   },
+   {
+    "sha": "c52c577fd841e4a129257360c8e0852c2d59e781",
+    "atIso": "2026-09-09T08:46:28.000Z",
+    "subject": "reset: moving to c52c577fd841e4a129257360c8e0852c2d59e781",
+    "line": "REFLOG c52c577fd841e4a129257360c8e0852c2d59e781 HEAD@{2026-09-09T08:46:28+00:00} reset: moving to c52c577fd841e4a129257360c8e0852c2d59e781"
+   },
+   {
+    "sha": "977e61d7d7b57c78fc971410604a8160ab765f95",
+    "atIso": "2026-09-08T19:49:19.000Z",
+    "subject": "reset: moving to 977e61d7d7b57c78fc971410604a8160ab765f95",
+    "line": "REFLOG 977e61d7d7b57c78fc971410604a8160ab765f95 HEAD@{2026-09-08T19:49:19+00:00} reset: moving to 977e61d7d7b57c78fc971410604a8160ab765f95"
+   },
+   {
+    "sha": "17a1024776e55eb5b708ff5406d4de7307b8e8ad",
+    "atIso": "2026-09-07T07:49:58.000Z",
+    "subject": "reset: moving to 17a1024776e55eb5b708ff5406d4de7307b8e8ad",
+    "line": "REFLOG 17a1024776e55eb5b708ff5406d4de7307b8e8ad HEAD@{2026-09-07T07:49:58+00:00} reset: moving to 17a1024776e55eb5b708ff5406d4de7307b8e8ad"
+   },
+   {
+    "sha": "c42387e5c4843a0bbfd748858001d8974f744769",
+    "atIso": "2026-09-06T11:09:50.000Z",
+    "subject": "reset: moving to c42387e5c4843a0bbfd748858001d8974f744769",
+    "line": "REFLOG c42387e5c4843a0bbfd748858001d8974f744769 HEAD@{2026-09-06T11:09:50+00:00} reset: moving to c42387e5c4843a0bbfd748858001d8974f744769"
+   },
+   {
+    "sha": "5838d64b2d15d4ddbaef1615214ac6ab14608b03",
+    "atIso": "2026-09-06T10:38:50.000Z",
+    "subject": "reset: moving to 5838d64b2d15d4ddbaef1615214ac6ab14608b03",
+    "line": "REFLOG 5838d64b2d15d4ddbaef1615214ac6ab14608b03 HEAD@{2026-09-06T10:38:50+00:00} reset: moving to 5838d64b2d15d4ddbaef1615214ac6ab14608b03"
+   },
+   {
+    "sha": "96ffa82fee94a8818f08ab61c09b63d5cfb4496d",
+    "atIso": "2026-09-06T10:20:16.000Z",
+    "subject": "reset: moving to 96ffa82fee94a8818f08ab61c09b63d5cfb4496d",
+    "line": "REFLOG 96ffa82fee94a8818f08ab61c09b63d5cfb4496d HEAD@{2026-09-06T10:20:16+00:00} reset: moving to 96ffa82fee94a8818f08ab61c09b63d5cfb4496d"
+   },
+   {
+    "sha": "2fc13111d0cc31f0115adb408c76278d9c80e342",
+    "atIso": "2026-09-06T09:30:08.000Z",
+    "subject": "reset: moving to 2fc13111d0cc31f0115adb408c76278d9c80e342",
+    "line": "REFLOG 2fc13111d0cc31f0115adb408c76278d9c80e342 HEAD@{2026-09-06T09:30:08+00:00} reset: moving to 2fc13111d0cc31f0115adb408c76278d9c80e342"
+   },
+   {
+    "sha": "4dc231e5714f34405b958975d92c3983e04bfcfc",
+    "atIso": "2026-09-05T08:11:58.000Z",
+    "subject": "reset: moving to 4dc231e5714f34405b958975d92c3983e04bfcfc",
+    "line": "REFLOG 4dc231e5714f34405b958975d92c3983e04bfcfc HEAD@{2026-09-05T08:11:58+00:00} reset: moving to 4dc231e5714f34405b958975d92c3983e04bfcfc"
+   },
+   {
+    "sha": "a4bcbe3c1bf45efb0c92942e9ab83a03a35c9556",
+    "atIso": "2026-09-04T19:39:40.000Z",
+    "subject": "reset: moving to a4bcbe3c1bf45efb0c92942e9ab83a03a35c9556",
+    "line": "REFLOG a4bcbe3c1bf45efb0c92942e9ab83a03a35c9556 HEAD@{2026-09-04T19:39:40+00:00} reset: moving to a4bcbe3c1bf45efb0c92942e9ab83a03a35c9556"
+   },
+   {
+    "sha": "f8870022fc6abd35e5759131d8aa2b64c8fdba6a",
+    "atIso": "2026-09-04T19:26:44.000Z",
+    "subject": "reset: moving to f8870022fc6abd35e5759131d8aa2b64c8fdba6a",
+    "line": "REFLOG f8870022fc6abd35e5759131d8aa2b64c8fdba6a HEAD@{2026-09-04T19:26:44+00:00} reset: moving to f8870022fc6abd35e5759131d8aa2b64c8fdba6a"
+   },
+   {
+    "sha": "1a71c553ba2cf941c39331206071aa1d36e2fbbb",
+    "atIso": "2026-09-03T19:28:25.000Z",
+    "subject": "reset: moving to 1a71c553ba2cf941c39331206071aa1d36e2fbbb",
+    "line": "REFLOG 1a71c553ba2cf941c39331206071aa1d36e2fbbb HEAD@{2026-09-03T19:28:25+00:00} reset: moving to 1a71c553ba2cf941c39331206071aa1d36e2fbbb"
+   },
+   {
+    "sha": "9420b64a952500ca2722ce51ae747f8d5eeefc22",
+    "atIso": "2026-09-03T18:17:46.000Z",
+    "subject": "reset: moving to 9420b64a952500ca2722ce51ae747f8d5eeefc22",
+    "line": "REFLOG 9420b64a952500ca2722ce51ae747f8d5eeefc22 HEAD@{2026-09-03T18:17:46+00:00} reset: moving to 9420b64a952500ca2722ce51ae747f8d5eeefc22"
+   },
+   {
+    "sha": "fa563982c8e8db08b40f509b97326ec34ac76b57",
+    "atIso": "2026-09-02T21:05:27.000Z",
+    "subject": "reset: moving to fa563982c8e8db08b40f509b97326ec34ac76b57",
+    "line": "REFLOG fa563982c8e8db08b40f509b97326ec34ac76b57 HEAD@{2026-09-02T21:05:27+00:00} reset: moving to fa563982c8e8db08b40f509b97326ec34ac76b57"
+   },
+   {
+    "sha": "093d1878fa8ec232a52eea7865c2fc3f4b366c9a",
+    "atIso": "2026-09-02T13:08:42.000Z",
+    "subject": "reset: moving to 093d1878fa8ec232a52eea7865c2fc3f4b366c9a",
+    "line": "REFLOG 093d1878fa8ec232a52eea7865c2fc3f4b366c9a HEAD@{2026-09-02T13:08:42+00:00} reset: moving to 093d1878fa8ec232a52eea7865c2fc3f4b366c9a"
+   }
+  ],
+  "boundary": {
+   "sha": "cb572666b8526b8cb81b48d6fb9374c825a29246",
+   "atIso": "2026-12-27T09:12:14.000Z",
+   "subject": "reset: moving to cb572666b8526b8cb81b48d6fb9374c825a29246",
+   "line": "REFLOG cb572666b8526b8cb81b48d6fb9374c825a29246 HEAD@{2026-12-27T09:12:14+00:00} reset: moving to cb572666b8526b8cb81b48d6fb9374c825a29246"
+  },
+  "apps": [
+   {
+    "pid": 153873,
+    "restarts": 731,
+    "upSinceIso": "2026-12-27T09:12:34.484Z",
+    "status": "online"
+   }
+  ],
+  "at": "2026-12-28T15:33:23.143Z"
+ },
+ "poolAtStart": {
+  "at": "2026-12-28T15:33:23.950Z",
+  "family": 565,
+  "rows": [
+   {
+    "id": "938d0e4f-9f31-4e9a-bd7b-7d91eee72962",
+    "key": "db-pool-wait:dawntrader_main",
+    "state": "resolved",
+    "started": "2026-12-28T14:46:37.444Z",
+    "last": "2026-12-28T14:58:37.447Z",
+    "waitsOver1s": 156,
+    "waitsOver5s": 20,
+    "maxWaitMs": 14217,
+    "maxWaitSite": "sql:with:xstock_spot_ticker_snap"
+   },
+   {
+    "id": "5d97cffa-7063-434c-86c9-5fa14a5c0189",
+    "key": "db-pool-acquire-timeout:dawntrader_main",
+    "state": "resolved",
+    "started": "2026-12-28T14:46:37.443Z",
+    "last": "2026-12-28T14:46:37.443Z",
+    "waitsOver1s": null,
+    "waitsOver5s": null,
+    "maxWaitMs": null,
+    "maxWaitSite": null
+   }
+  ]
+ },
+ "symbols": [
+  "A/USD",
+  "AAPL/USD",
+  "ABBV/USD",
+  "ABNB/USD",
+  "ABT/USD",
+  "ACN/USD",
+  "ADBE/USD",
+  "ADI/USD",
+  "AEE/USD",
+  "AEP/USD",
+  "AFL/USD",
+  "AIG/USD",
+  "ALB/USD",
+  "ALGN/USD",
+  "ALL/USD",
+  "ALNY/USD",
+  "AMAT/USD",
+  "AMBR/USD",
+  "AMC/USD",
+  "AMD/USD",
+  "AME/USD",
+  "AMGN/USD",
+  "AMT/USD",
+  "AMZN/USD",
+  "ANET/USD",
+  "ANSS/USD",
+  "ANT/USD",
+  "AON/USD",
+  "APD/USD",
+  "APO/USD",
+  "APP/USD",
+  "ARCT/USD",
+  "ARE/USD",
+  "ARKG/USD",
+  "ARKK/USD",
+  "ARM/USD",
+  "ASML/USD",
+  "ASTS/USD",
+  "AUR/USD",
+  "AVGO/USD",
+  "AWK/USD",
+  "AXP/USD",
+  "AZN/USD",
+  "AZO/USD",
+  "BA/USD",
+  "BABA/USD",
+  "BAC/USD",
+  "BALL/USD",
+  "BAX/USD",
+  "BBY/USD",
+  "BCC/USD",
+  "BDX/USD",
+  "BE/USD",
+  "BHC/USD",
+  "BIDU/USD",
+  "BIIB/USD",
+  "BILI/USD",
+  "BKNG/USD",
+  "BKR/USD",
+  "BLDP/USD",
+  "BLK/USD",
+  "BMBL/USD",
+  "BMNR/USD",
+  "BMY/USD",
+  "BNTX/USD",
+  "BRK.B/USD",
+  "BSP/USD",
+  "BSX/USD",
+  "BTBT/USD",
+  "BTGO/USD",
+  "BTI/USD",
+  "BUD/USD",
+  "BX/USD",
+  "C/USD",
+  "CAG/USD",
+  "CAH/USD",
+  "CARR/USD",
+  "CAT/USD",
+  "CB/USD",
+  "CBOE/USD",
+  "CCI/USD",
+  "CCL/USD",
+  "CDNS/USD",
+  "CDW/USD",
+  "CEG/USD",
+  "CF/USD",
+  "CHD/USD",
+  "CHPT/USD",
+  "CHTR/USD",
+  "CI/USD",
+  "CIFR/USD",
+  "CL/USD",
+  "CLSK/USD",
+  "CLX/USD",
+  "CMCSA/USD",
+  "CME/USD",
+  "CMG/USD",
+  "CMI/USD",
+  "CMS/USD",
+  "CNC/USD",
+  "CNP/USD",
+  "COF/USD",
+  "COIN/USD",
+  "COP/USD",
+  "COPX/USD",
+  "COR/USD",
+  "COST/USD",
+  "CPB/USD",
+  "CRCL/USD",
+  "CRM/USD",
+  "CRWD/USD",
+  "CSCO/USD",
+  "CSX/USD",
+  "CTAS/USD",
+  "CTVA/USD",
+  "CVS/USD",
+  "CVX/USD",
+  "D/USD",
+  "DASH/USD",
+  "DD/USD",
+  "DDOG/USD",
+  "DE/USD",
+  "DELL/USD",
+  "DEO/USD",
+  "DFDV/USD",
+  "DHR/USD",
+  "DIS/USD",
+  "DLR/USD",
+  "DOW/USD",
+  "DRI/USD",
+  "DTE/USD",
+  "DUK/USD",
+  "DVN/USD",
+  "DXCM/USD",
+  "EBAY/USD",
+  "ECL/USD",
+  "ED/USD",
+  "EIX/USD",
+  "ELV/USD",
+  "EMR/USD",
+  "EOG/USD",
+  "EPAM/USD",
+  "EQIX/USD",
+  "EQT/USD",
+  "ES/USD",
+  "ESS/USD",
+  "ETN/USD",
+  "ETR/USD",
+  "EVGO/USD",
+  "EW/USD",
+  "EWA/USD",
+  "EWC/USD",
+  "EWG/USD",
+  "EWI/USD",
+  "EWL/USD",
+  "EWN/USD",
+  "EWP/USD",
+  "EWQ/USD",
+  "EWS/USD",
+  "EWU/USD",
+  "EWZ/USD",
+  "EXC/USD",
+  "EXPE/USD",
+  "EXR/USD",
+  "F/USD",
+  "FANG/USD",
+  "FAST/USD",
+  "FCEL/USD",
+  "FCX/USD",
+  "FDX/USD",
+  "FE/USD",
+  "FFIV/USD",
+  "FOX/USD",
+  "FOXA/USD",
+  "FTNT/USD",
+  "GD/USD",
+  "GE/USD",
+  "GEN/USD",
+  "GEV/USD",
+  "GILD/USD",
+  "GIS/USD",
+  "GLD/USD",
+  "GLW/USD",
+  "GLXY/USD",
+  "GM/USD",
+  "GME/USD",
+  "GOOG/USD",
+  "GOOGL/USD",
+  "GOTU/USD",
+  "GRMN/USD",
+  "GS/USD",
+  "GWW/USD",
+  "HAL/USD",
+  "HD/USD",
+  "HIG/USD",
+  "HIVE/USD",
+  "HLT/USD",
+  "HON/USD",
+  "HOOD/USD",
+  "HPE/USD",
+  "HPQ/USD",
+  "HSIC/USD",
+  "HSY/USD",
+  "HUM/USD",
+  "HUT/USD",
+  "IBM/USD",
+  "ICE/USD",
+  "IDXX/USD",
+  "IEMG/USD",
+  "IFF/USD",
+  "INCY/USD",
+  "INTC/USD",
+  "INTU/USD",
+  "INVH/USD",
+  "IQV/USD",
+  "IR/USD",
+  "IREN/USD",
+  "IRM/USD",
+  "ISRG/USD",
+  "IT/USD",
+  "ITW/USD",
+  "IWM/USD",
+  "JBL/USD",
+  "JCI/USD",
+  "JD/USD",
+  "JMKE/USD",
+  "JNJ/USD",
+  "JPM/USD",
+  "KDP/USD",
+  "KEYS/USD",
+  "KHC/USD",
+  "KKR/USD",
+  "KLAC/USD",
+  "KMB/USD",
+  "KMI/USD",
+  "KO/USD",
+  "KR/USD",
+  "L/USD",
+  "LCID/USD",
+  "LECO/USD",
+  "LI/USD",
+  "LIDR/USD",
+  "LIN/USD",
+  "LLY/USD",
+  "LMND/USD",
+  "LMT/USD",
+  "LNC/USD",
+  "LOW/USD",
+  "LRCX/USD",
+  "LULU/USD",
+  "LW/USD",
+  "LYV/USD",
+  "MA/USD",
+  "MAA/USD",
+  "MAR/USD",
+  "MARA/USD",
+  "MCD/USD",
+  "MCK/USD",
+  "MCO/USD",
+  "MDB/USD",
+  "MDLZ/USD",
+  "MDT/USD",
+  "MET/USD",
+  "META/USD",
+  "MGM/USD",
+  "MKC/USD",
+  "MO/USD",
+  "MOH/USD",
+  "MOO/USD",
+  "MOS/USD",
+  "MPC/USD",
+  "MRK/USD",
+  "MRNA/USD",
+  "MRVL/USD",
+  "MS/USD",
+  "MSCI/USD",
+  "MSFT/USD",
+  "MSI/USD",
+  "MSTR/USD",
+  "MTCH/USD",
+  "MU/USD",
+  "NBIX/USD",
+  "NCLH/USD",
+  "NDAQ/USD",
+  "NEE/USD",
+  "NEM/USD",
+  "NET/USD",
+  "NFLX/USD",
+  "NIO/USD",
+  "NKE/USD",
+  "NOC/USD",
+  "NOW/USD",
+  "NRG/USD",
+  "NSC/USD",
+  "NTAP/USD",
+  "NTES/USD",
+  "NTNX/USD",
+  "NUE/USD",
+  "NVAX/USD",
+  "NVDA/USD",
+  "NVO/USD",
+  "NVT/USD",
+  "NWL/USD",
+  "NWS/USD",
+  "NWSA/USD",
+  "NXPI/USD",
+  "O/USD",
+  "OKE/USD",
+  "OKLO/USD",
+  "OKTA/USD",
+  "OMC/USD",
+  "OPEN/USD",
+  "ORCL/USD",
+  "ORLY/USD",
+  "OTIS/USD",
+  "OXY/USD",
+  "PALL/USD",
+  "PANW/USD",
+  "PARA/USD",
+  "PATH/USD",
+  "PCAR/USD",
+  "PCG/USD",
+  "PDD/USD",
+  "PEG/USD",
+  "PEP/USD",
+  "PFE/USD",
+  "PG/USD",
+  "PGR/USD",
+  "PH/USD",
+  "PINS/USD",
+  "PLD/USD",
+  "PLTR/USD",
+  "PLUG/USD",
+  "PM/USD",
+  "PNC/USD",
+  "PNR/USD",
+  "PODD/USD",
+  "POOL/USD",
+  "PPG/USD",
+  "PPL/USD",
+  "PPLT/USD",
+  "PRU/USD",
+  "PSA/USD",
+  "PSX/USD",
+  "PWR/USD",
+  "PYPL/USD",
+  "QCOM/USD",
+  "QQQ/USD",
+  "RBLX/USD",
+  "RCL/USD",
+  "REGN/USD",
+  "RGEN/USD",
+  "RIOT/USD",
+  "RIVN/USD",
+  "RKT/USD",
+  "RMD/USD",
+  "ROK/USD",
+  "ROOT/USD",
+  "ROP/USD",
+  "ROST/USD",
+  "RSG/USD",
+  "RTX/USD",
+  "SBET/USD",
+  "SBUX/USD",
+  "SCHF/USD",
+  "SCHW/USD",
+  "SHEL/USD",
+  "SHOP/USD",
+  "SHW/USD",
+  "SKHY/USD",
+  "SLB/USD",
+  "SLV/USD",
+  "SMCI/USD",
+  "SNAP/USD",
+  "SNDK/USD",
+  "SNOW/USD",
+  "SNPS/USD",
+  "SO/USD",
+  "SOFI/USD",
+  "SPCE/USD",
+  "SPCX/USD",
+  "SPG/USD",
+  "SPGI/USD",
+  "SPY/USD",
+  "SRE/USD",
+  "STE/USD",
+  "STLD/USD",
+  "STRC/USD",
+  "STX/USD",
+  "STZ/USD",
+  "SUPN/USD",
+  "SYK/USD",
+  "SYY/USD",
+  "T/USD",
+  "TAL/USD",
+  "TAP/USD",
+  "TBLL/USD",
+  "TEAM/USD",
+  "TER/USD",
+  "TEVA/USD",
+  "TFC/USD",
+  "TGT/USD",
+  "THC/USD",
+  "TJX/USD",
+  "TMO/USD",
+  "TMUS/USD",
+  "TONX/USD",
+  "TOTL/USD",
+  "TPR/USD",
+  "TQQQ/USD",
+  "TRGP/USD",
+  "TRV/USD",
+  "TSLA/USD",
+  "TSM/USD",
+  "TT/USD",
+  "TTWO/USD",
+  "TXN/USD",
+  "TYL/USD",
+  "UBER/USD",
+  "UHS/USD",
+  "UL/USD",
+  "UNH/USD",
+  "UNP/USD",
+  "UPS/USD",
+  "URA/USD",
+  "URI/USD",
+  "USB/USD",
+  "UUUU/USD",
+  "UWMC/USD",
+  "V/USD",
+  "VCX/USD",
+  "VIA/USD",
+  "VICI/USD",
+  "VIDA/USD",
+  "VLO/USD",
+  "VOO/USD",
+  "VOYA/USD",
+  "VRT/USD",
+  "VRTX/USD",
+  "VT/USD",
+  "VTI/USD",
+  "VXUS/USD",
+  "VZ/USD",
+  "WAB/USD",
+  "WAT/USD",
+  "WDAY/USD",
+  "WDC/USD",
+  "WEC/USD",
+  "WELL/USD",
+  "WEN/USD",
+  "WFC/USD",
+  "WHR/USD",
+  "WM/USD",
+  "WMB/USD",
+  "WMT/USD",
+  "WST/USD",
+  "WTW/USD",
+  "WULF/USD",
+  "WY/USD",
+  "XBI/USD",
+  "XEL/USD",
+  "XLE/USD",
+  "XOM/USD",
+  "XOP/USD",
+  "XPEV/USD",
+  "XYL/USD",
+  "XYZ/USD",
+  "YUM/USD",
+  "ZS/USD",
+  "ZTS/USD"
+ ],
+ "storedFirstMs": 1798472014315,
+ "recount": {
+  "from": "2026-12-27T23:00:00Z",
+  "to": "2026-12-28T15:00:00Z",
+  "lagMinutes": 20
+ },
+ "servingAtEnd": {
+  "buildSha": "cb572666b8526b8cb81b48d6fb9374c825a29246",
+  "head": "cb572666b8526b8cb81b48d6fb9374c825a29246",
+  "reflog": [
+   {
+    "sha": "cb572666b8526b8cb81b48d6fb9374c825a29246",
+    "atIso": "2026-12-27T09:12:14.000Z",
+    "subject": "reset: moving to cb572666b8526b8cb81b48d6fb9374c825a29246",
+    "line": "REFLOG cb572666b8526b8cb81b48d6fb9374c825a29246 HEAD@{2026-12-27T09:12:14+00:00} reset: moving to cb572666b8526b8cb81b48d6fb9374c825a29246"
+   },
+   {
+    "sha": "bf656884c9523498dafe1428f7a2ea5bf43d88ba",
+    "atIso": "2026-12-07T08:39:17.000Z",
+    "subject": "reset: moving to bf656884c9523498dafe1428f7a2ea5bf43d88ba",
+    "line": "REFLOG bf656884c9523498dafe1428f7a2ea5bf43d88ba HEAD@{2026-12-07T08:39:17+00:00} reset: moving to bf656884c9523498dafe1428f7a2ea5bf43d88ba"
+   },
+   {
+    "sha": "63dd2aba7a650a80b374bf67dd1190874e842c04",
+    "atIso": "2026-12-07T05:46:34.000Z",
+    "subject": "reset: moving to 63dd2aba7a650a80b374bf67dd1190874e842c04",
+    "line": "REFLOG 63dd2aba7a650a80b374bf67dd1190874e842c04 HEAD@{2026-12-07T05:46:34+00:00} reset: moving to 63dd2aba7a650a80b374bf67dd1190874e842c04"
+   },
+   {
+    "sha": "864127d7c896435dedc9c39d2f502f2481b81605",
+    "atIso": "2026-12-05T03:20:21.000Z",
+    "subject": "reset: moving to 864127d7c896435dedc9c39d2f502f2481b81605",
+    "line": "REFLOG 864127d7c896435dedc9c39d2f502f2481b81605 HEAD@{2026-12-05T03:20:21+00:00} reset: moving to 864127d7c896435dedc9c39d2f502f2481b81605"
+   },
+   {
+    "sha": "27e33d6c9c9f1c5ed567911b62b1c840979c6f07",
+    "atIso": "2026-12-05T03:19:02.000Z",
+    "subject": "reset: moving to 27e33d6c9c9f1c5ed567911b62b1c840979c6f07",
+    "line": "REFLOG 27e33d6c9c9f1c5ed567911b62b1c840979c6f07 HEAD@{2026-12-05T03:19:02+00:00} reset: moving to 27e33d6c9c9f1c5ed567911b62b1c840979c6f07"
+   },
+   {
+    "sha": "789108a17f8193be1bfe11a124bc4845ee74e28e",
+    "atIso": "2026-12-04T06:25:35.000Z",
+    "subject": "reset: moving to 789108a17f8193be1bfe11a124bc4845ee74e28e",
+    "line": "REFLOG 789108a17f8193be1bfe11a124bc4845ee74e28e HEAD@{2026-12-04T06:25:35+00:00} reset: moving to 789108a17f8193be1bfe11a124bc4845ee74e28e"
+   },
+   {
+    "sha": "b80e5d7e79f2029fd065a41e98cea70ae30565ce",
+    "atIso": "2026-12-04T05:18:09.000Z",
+    "subject": "reset: moving to b80e5d7e79f2029fd065a41e98cea70ae30565ce",
+    "line": "REFLOG b80e5d7e79f2029fd065a41e98cea70ae30565ce HEAD@{2026-12-04T05:18:09+00:00} reset: moving to b80e5d7e79f2029fd065a41e98cea70ae30565ce"
+   },
+   {
+    "sha": "354129d1794e6825a1addfe3c0f2dbde88a49b5e",
+    "atIso": "2026-12-04T02:48:12.000Z",
+    "subject": "reset: moving to 354129d1794e6825a1addfe3c0f2dbde88a49b5e",
+    "line": "REFLOG 354129d1794e6825a1addfe3c0f2dbde88a49b5e HEAD@{2026-12-04T02:48:12+00:00} reset: moving to 354129d1794e6825a1addfe3c0f2dbde88a49b5e"
+   },
+   {
+    "sha": "282dbcdeb1cf7902d2c8f9460760694a0c32acfd",
+    "atIso": "2026-12-04T00:27:55.000Z",
+    "subject": "reset: moving to 282dbcdeb1cf7902d2c8f9460760694a0c32acfd",
+    "line": "REFLOG 282dbcdeb1cf7902d2c8f9460760694a0c32acfd HEAD@{2026-12-04T00:27:55+00:00} reset: moving to 282dbcdeb1cf7902d2c8f9460760694a0c32acfd"
+   },
+   {
+    "sha": "a885776ab70e071a0a35eaae00fe4f5d01f1190e",
+    "atIso": "2026-12-03T07:39:01.000Z",
+    "subject": "reset: moving to a885776ab70e071a0a35eaae00fe4f5d01f1190e",
+    "line": "REFLOG a885776ab70e071a0a35eaae00fe4f5d01f1190e HEAD@{2026-12-03T07:39:01+00:00} reset: moving to a885776ab70e071a0a35eaae00fe4f5d01f1190e"
+   },
+   {
+    "sha": "0c090c5cf1e37e98d81fab43c0875f77bebdc6d7",
+    "atIso": "2026-12-02T22:15:57.000Z",
+    "subject": "reset: moving to 0c090c5cf1e37e98d81fab43c0875f77bebdc6d7",
+    "line": "REFLOG 0c090c5cf1e37e98d81fab43c0875f77bebdc6d7 HEAD@{2026-12-02T22:15:57+00:00} reset: moving to 0c090c5cf1e37e98d81fab43c0875f77bebdc6d7"
+   },
+   {
+    "sha": "dffd30c0e0eb353124ae86500eae5c25c61075d6",
+    "atIso": "2026-12-02T11:44:43.000Z",
+    "subject": "reset: moving to dffd30c0e0eb353124ae86500eae5c25c61075d6",
+    "line": "REFLOG dffd30c0e0eb353124ae86500eae5c25c61075d6 HEAD@{2026-12-02T11:44:43+00:00} reset: moving to dffd30c0e0eb353124ae86500eae5c25c61075d6"
+   },
+   {
+    "sha": "5ecd7ee24fb7a741e8e015e0e6a262a464e7d016",
+    "atIso": "2026-12-02T09:00:20.000Z",
+    "subject": "reset: moving to 5ecd7ee24fb7a741e8e015e0e6a262a464e7d016",
+    "line": "REFLOG 5ecd7ee24fb7a741e8e015e0e6a262a464e7d016 HEAD@{2026-12-02T09:00:20+00:00} reset: moving to 5ecd7ee24fb7a741e8e015e0e6a262a464e7d016"
+   },
+   {
+    "sha": "8f97c294ed705fab920245762183632eec7bad71",
+    "atIso": "2026-11-28T02:35:07.000Z",
+    "subject": "reset: moving to 8f97c294ed705fab920245762183632eec7bad71",
+    "line": "REFLOG 8f97c294ed705fab920245762183632eec7bad71 HEAD@{2026-11-28T02:35:07+00:00} reset: moving to 8f97c294ed705fab920245762183632eec7bad71"
+   },
+   {
+    "sha": "5ecd7ee24fb7a741e8e015e0e6a262a464e7d016",
+    "atIso": "2026-11-26T02:31:50.000Z",
+    "subject": "reset: moving to 5ecd7ee24fb7a741e8e015e0e6a262a464e7d016",
+    "line": "REFLOG 5ecd7ee24fb7a741e8e015e0e6a262a464e7d016 HEAD@{2026-11-26T02:31:50+00:00} reset: moving to 5ecd7ee24fb7a741e8e015e0e6a262a464e7d016"
+   },
+   {
+    "sha": "e3a96a8126f0280a9568bb1823b9210783f0afe0",
+    "atIso": "2026-11-24T01:57:46.000Z",
+    "subject": "checkout: moving from 88c8840c22a34eb02dc09280f2e4404cd704af91 to e3a96a8126f0280a9568bb1823b9210783f0afe0",
+    "line": "REFLOG e3a96a8126f0280a9568bb1823b9210783f0afe0 HEAD@{2026-11-24T01:57:46+00:00} checkout: moving from 88c8840c22a34eb02dc09280f2e4404cd704af91 to e3a96a8126f0280a9568bb1823b9210783f0afe0"
+   },
+   {
+    "sha": "88c8840c22a34eb02dc09280f2e4404cd704af91",
+    "atIso": "2026-11-24T01:57:44.000Z",
+    "subject": "checkout: moving from migration/aws-supabase to 88c8840c22a34eb02dc09280f2e4404cd704af91",
+    "line": "REFLOG 88c8840c22a34eb02dc09280f2e4404cd704af91 HEAD@{2026-11-24T01:57:44+00:00} checkout: moving from migration/aws-supabase to 88c8840c22a34eb02dc09280f2e4404cd704af91"
+   },
+   {
+    "sha": "e3a96a8126f0280a9568bb1823b9210783f0afe0",
+    "atIso": "2026-11-24T00:02:41.000Z",
+    "subject": "reset: moving to e3a96a8126f0280a9568bb1823b9210783f0afe0",
+    "line": "REFLOG e3a96a8126f0280a9568bb1823b9210783f0afe0 HEAD@{2026-11-24T00:02:41+00:00} reset: moving to e3a96a8126f0280a9568bb1823b9210783f0afe0"
+   },
+   {
+    "sha": "c21c1502a215b428e2cba2a5214696cb9a1a5c74",
+    "atIso": "2026-11-21T05:08:19.000Z",
+    "subject": "reset: moving to c21c1502a215b428e2cba2a5214696cb9a1a5c74",
+    "line": "REFLOG c21c1502a215b428e2cba2a5214696cb9a1a5c74 HEAD@{2026-11-21T05:08:19+00:00} reset: moving to c21c1502a215b428e2cba2a5214696cb9a1a5c74"
+   },
+   {
+    "sha": "2a501de33c23ff95e18d421272d60093e4773f14",
+    "atIso": "2026-11-21T00:07:40.000Z",
+    "subject": "reset: moving to 2a501de33c23ff95e18d421272d60093e4773f14",
+    "line": "REFLOG 2a501de33c23ff95e18d421272d60093e4773f14 HEAD@{2026-11-21T00:07:40+00:00} reset: moving to 2a501de33c23ff95e18d421272d60093e4773f14"
+   },
+   {
+    "sha": "6a9b6802fefda20843408f055697286514f44070",
+    "atIso": "2026-11-20T23:25:28.000Z",
+    "subject": "reset: moving to 6a9b6802fefda20843408f055697286514f44070",
+    "line": "REFLOG 6a9b6802fefda20843408f055697286514f44070 HEAD@{2026-11-20T23:25:28+00:00} reset: moving to 6a9b6802fefda20843408f055697286514f44070"
+   },
+   {
+    "sha": "4456f515d07a1e7b1310a767bd7e1d645f565411",
+    "atIso": "2026-11-20T21:40:30.000Z",
+    "subject": "reset: moving to 4456f515d07a1e7b1310a767bd7e1d645f565411",
+    "line": "REFLOG 4456f515d07a1e7b1310a767bd7e1d645f565411 HEAD@{2026-11-20T21:40:30+00:00} reset: moving to 4456f515d07a1e7b1310a767bd7e1d645f565411"
+   },
+   {
+    "sha": "85e7ce63893f614e318ab75ba5c0f295fc9a27e0",
+    "atIso": "2026-11-20T07:58:51.000Z",
+    "subject": "reset: moving to 85e7ce63893f614e318ab75ba5c0f295fc9a27e0",
+    "line": "REFLOG 85e7ce63893f614e318ab75ba5c0f295fc9a27e0 HEAD@{2026-11-20T07:58:51+00:00} reset: moving to 85e7ce63893f614e318ab75ba5c0f295fc9a27e0"
+   },
+   {
+    "sha": "ecbdf882eec9ecf1e85904139b11b364eda230fa",
+    "atIso": "2026-11-20T00:03:21.000Z",
+    "subject": "reset: moving to ecbdf882eec9ecf1e85904139b11b364eda230fa",
+    "line": "REFLOG ecbdf882eec9ecf1e85904139b11b364eda230fa HEAD@{2026-11-20T00:03:21+00:00} reset: moving to ecbdf882eec9ecf1e85904139b11b364eda230fa"
+   },
+   {
+    "sha": "8fac86e5e33e34415a1ab21f309d3ffaf7275ac7",
+    "atIso": "2026-11-16T06:07:56.000Z",
+    "subject": "reset: moving to 8fac86e5e33e34415a1ab21f309d3ffaf7275ac7",
+    "line": "REFLOG 8fac86e5e33e34415a1ab21f309d3ffaf7275ac7 HEAD@{2026-11-16T06:07:56+00:00} reset: moving to 8fac86e5e33e34415a1ab21f309d3ffaf7275ac7"
+   },
+   {
+    "sha": "8fac86e5e33e34415a1ab21f309d3ffaf7275ac7",
+    "atIso": "2026-11-16T03:38:34.000Z",
+    "subject": "reset: moving to 8fac86e5e33e34415a1ab21f309d3ffaf7275ac7",
+    "line": "REFLOG 8fac86e5e33e34415a1ab21f309d3ffaf7275ac7 HEAD@{2026-11-16T03:38:34+00:00} reset: moving to 8fac86e5e33e34415a1ab21f309d3ffaf7275ac7"
+   },
+   {
+    "sha": "84eeb168ef8656fc9dc5d0e757c0a1afc8776b48",
+    "atIso": "2026-11-15T11:05:03.000Z",
+    "subject": "reset: moving to 84eeb168ef8656fc9dc5d0e757c0a1afc8776b48",
+    "line": "REFLOG 84eeb168ef8656fc9dc5d0e757c0a1afc8776b48 HEAD@{2026-11-15T11:05:03+00:00} reset: moving to 84eeb168ef8656fc9dc5d0e757c0a1afc8776b48"
+   },
+   {
+    "sha": "3e2504129d2d03983354e9a75a355cf31ef4e77d",
+    "atIso": "2026-11-15T04:22:21.000Z",
+    "subject": "reset: moving to 3e2504129d2d03983354e9a75a355cf31ef4e77d",
+    "line": "REFLOG 3e2504129d2d03983354e9a75a355cf31ef4e77d HEAD@{2026-11-15T04:22:21+00:00} reset: moving to 3e2504129d2d03983354e9a75a355cf31ef4e77d"
+   },
+   {
+    "sha": "f8fc531535541d8e5f47a54d9a45371bb07b7c51",
+    "atIso": "2026-11-15T03:09:27.000Z",
+    "subject": "reset: moving to f8fc531535541d8e5f47a54d9a45371bb07b7c51",
+    "line": "REFLOG f8fc531535541d8e5f47a54d9a45371bb07b7c51 HEAD@{2026-11-15T03:09:27+00:00} reset: moving to f8fc531535541d8e5f47a54d9a45371bb07b7c51"
+   },
+   {
+    "sha": "7c5b45c67cd943b577db7475eb00e006508a989c",
+    "atIso": "2026-11-14T21:15:00.000Z",
+    "subject": "reset: moving to 7c5b45c67cd943b577db7475eb00e006508a989c",
+    "line": "REFLOG 7c5b45c67cd943b577db7475eb00e006508a989c HEAD@{2026-11-14T21:15:00+00:00} reset: moving to 7c5b45c67cd943b577db7475eb00e006508a989c"
+   },
+   {
+    "sha": "cc1a1c2df5180617dda4f55681d3d9410610fde5",
+    "atIso": "2026-11-14T09:00:30.000Z",
+    "subject": "reset: moving to cc1a1c2df5180617dda4f55681d3d9410610fde5",
+    "line": "REFLOG cc1a1c2df5180617dda4f55681d3d9410610fde5 HEAD@{2026-11-14T09:00:30+00:00} reset: moving to cc1a1c2df5180617dda4f55681d3d9410610fde5"
+   },
+   {
+    "sha": "65132e2eb5f86a3098bb0997a7bbbb91a47ae0dc",
+    "atIso": "2026-11-14T07:06:14.000Z",
+    "subject": "reset: moving to 65132e2eb5f86a3098bb0997a7bbbb91a47ae0dc",
+    "line": "REFLOG 65132e2eb5f86a3098bb0997a7bbbb91a47ae0dc HEAD@{2026-11-14T07:06:14+00:00} reset: moving to 65132e2eb5f86a3098bb0997a7bbbb91a47ae0dc"
+   },
+   {
+    "sha": "415b3051f92f8fa315bacaf930b48c0a3b71ca0f",
+    "atIso": "2026-11-14T06:18:12.000Z",
+    "subject": "reset: moving to 415b3051f92f8fa315bacaf930b48c0a3b71ca0f",
+    "line": "REFLOG 415b3051f92f8fa315bacaf930b48c0a3b71ca0f HEAD@{2026-11-14T06:18:12+00:00} reset: moving to 415b3051f92f8fa315bacaf930b48c0a3b71ca0f"
+   },
+   {
+    "sha": "9591ba8c22d2c0fb9adfd822d85462709e211ef9",
+    "atIso": "2026-11-14T01:40:33.000Z",
+    "subject": "reset: moving to 9591ba8c22d2c0fb9adfd822d85462709e211ef9",
+    "line": "REFLOG 9591ba8c22d2c0fb9adfd822d85462709e211ef9 HEAD@{2026-11-14T01:40:33+00:00} reset: moving to 9591ba8c22d2c0fb9adfd822d85462709e211ef9"
+   },
+   {
+    "sha": "77f6fd5984aeb42a2c3a319dba32b116ca49b28b",
+    "atIso": "2026-11-13T21:03:28.000Z",
+    "subject": "reset: moving to 77f6fd5984aeb42a2c3a319dba32b116ca49b28b",
+    "line": "REFLOG 77f6fd5984aeb42a2c3a319dba32b116ca49b28b HEAD@{2026-11-13T21:03:28+00:00} reset: moving to 77f6fd5984aeb42a2c3a319dba32b116ca49b28b"
+   },
+   {
+    "sha": "cd2b794dec63bea0771e32b733263b7ae516e6b8",
+    "atIso": "2026-11-12T12:15:09.000Z",
+    "subject": "reset: moving to cd2b794dec63bea0771e32b733263b7ae516e6b8",
+    "line": "REFLOG cd2b794dec63bea0771e32b733263b7ae516e6b8 HEAD@{2026-11-12T12:15:09+00:00} reset: moving to cd2b794dec63bea0771e32b733263b7ae516e6b8"
+   },
+   {
+    "sha": "8550ea83e138d2410665df5aa635b932726712a0",
+    "atIso": "2026-11-12T10:57:37.000Z",
+    "subject": "reset: moving to 8550ea83e138d2410665df5aa635b932726712a0",
+    "line": "REFLOG 8550ea83e138d2410665df5aa635b932726712a0 HEAD@{2026-11-12T10:57:37+00:00} reset: moving to 8550ea83e138d2410665df5aa635b932726712a0"
+   },
+   {
+    "sha": "4e66ea904edf690e144035c959cbd335241f7651",
+    "atIso": "2026-11-12T07:21:51.000Z",
+    "subject": "reset: moving to 4e66ea904edf690e144035c959cbd335241f7651",
+    "line": "REFLOG 4e66ea904edf690e144035c959cbd335241f7651 HEAD@{2026-11-12T07:21:51+00:00} reset: moving to 4e66ea904edf690e144035c959cbd335241f7651"
+   },
+   {
+    "sha": "fbbe0b5e4af86be3a87fa0d6c2362f3e7bc899e4",
+    "atIso": "2026-11-11T19:26:05.000Z",
+    "subject": "reset: moving to fbbe0b5e4af86be3a87fa0d6c2362f3e7bc899e4",
+    "line": "REFLOG fbbe0b5e4af86be3a87fa0d6c2362f3e7bc899e4 HEAD@{2026-11-11T19:26:05+00:00} reset: moving to fbbe0b5e4af86be3a87fa0d6c2362f3e7bc899e4"
+   },
+   {
+    "sha": "e7ef8413efb59bbeb757aca18a0770c5ffb960ae",
+    "atIso": "2026-11-11T19:19:21.000Z",
+    "subject": "reset: moving to e7ef8413efb59bbeb757aca18a0770c5ffb960ae",
+    "line": "REFLOG e7ef8413efb59bbeb757aca18a0770c5ffb960ae HEAD@{2026-11-11T19:19:21+00:00} reset: moving to e7ef8413efb59bbeb757aca18a0770c5ffb960ae"
+   },
+   {
+    "sha": "5b83e648b26a23a62611f58c2d1fc5b0b053f0c5",
+    "atIso": "2026-11-11T18:34:42.000Z",
+    "subject": "reset: moving to 5b83e648b26a23a62611f58c2d1fc5b0b053f0c5",
+    "line": "REFLOG 5b83e648b26a23a62611f58c2d1fc5b0b053f0c5 HEAD@{2026-11-11T18:34:42+00:00} reset: moving to 5b83e648b26a23a62611f58c2d1fc5b0b053f0c5"
+   },
+   {
+    "sha": "5b628af9fbd3527ab874bed20fb958e5e2bc838f",
+    "atIso": "2026-11-11T17:29:31.000Z",
+    "subject": "reset: moving to 5b628af9fbd3527ab874bed20fb958e5e2bc838f",
+    "line": "REFLOG 5b628af9fbd3527ab874bed20fb958e5e2bc838f HEAD@{2026-11-11T17:29:31+00:00} reset: moving to 5b628af9fbd3527ab874bed20fb958e5e2bc838f"
+   },
+   {
+    "sha": "72e7f35f6a2cf25720a7ad5f8681249dfc9be396",
+    "atIso": "2026-11-11T11:00:48.000Z",
+    "subject": "reset: moving to 72e7f35f6a2cf25720a7ad5f8681249dfc9be396",
+    "line": "REFLOG 72e7f35f6a2cf25720a7ad5f8681249dfc9be396 HEAD@{2026-11-11T11:00:48+00:00} reset: moving to 72e7f35f6a2cf25720a7ad5f8681249dfc9be396"
+   },
+   {
+    "sha": "76f88f48e76b4314fc065e1e9686f51792df2c11",
+    "atIso": "2026-11-11T08:56:22.000Z",
+    "subject": "reset: moving to 76f88f48e76b4314fc065e1e9686f51792df2c11",
+    "line": "REFLOG 76f88f48e76b4314fc065e1e9686f51792df2c11 HEAD@{2026-11-11T08:56:22+00:00} reset: moving to 76f88f48e76b4314fc065e1e9686f51792df2c11"
+   },
+   {
+    "sha": "957b13fde2fdb9b9c12791699b8fabeaa3a9afed",
+    "atIso": "2026-11-10T07:47:37.000Z",
+    "subject": "reset: moving to 957b13fde2fdb9b9c12791699b8fabeaa3a9afed",
+    "line": "REFLOG 957b13fde2fdb9b9c12791699b8fabeaa3a9afed HEAD@{2026-11-10T07:47:37+00:00} reset: moving to 957b13fde2fdb9b9c12791699b8fabeaa3a9afed"
+   },
+   {
+    "sha": "5c3b14496150db99bed422331152f0f80aa59b6d",
+    "atIso": "2026-11-08T01:31:17.000Z",
+    "subject": "reset: moving to 5c3b14496150db99bed422331152f0f80aa59b6d",
+    "line": "REFLOG 5c3b14496150db99bed422331152f0f80aa59b6d HEAD@{2026-11-08T01:31:17+00:00} reset: moving to 5c3b14496150db99bed422331152f0f80aa59b6d"
+   },
+   {
+    "sha": "4f9fe259f88c0c6afa309b3c2262e2c669e2edec",
+    "atIso": "2026-11-07T20:08:58.000Z",
+    "subject": "reset: moving to 4f9fe259f88c0c6afa309b3c2262e2c669e2edec",
+    "line": "REFLOG 4f9fe259f88c0c6afa309b3c2262e2c669e2edec HEAD@{2026-11-07T20:08:58+00:00} reset: moving to 4f9fe259f88c0c6afa309b3c2262e2c669e2edec"
+   },
+   {
+    "sha": "1d4be9cf7c27ab337dd68e660a56a89b737d27f0",
+    "atIso": "2026-11-07T19:06:03.000Z",
+    "subject": "reset: moving to 1d4be9cf7c27ab337dd68e660a56a89b737d27f0",
+    "line": "REFLOG 1d4be9cf7c27ab337dd68e660a56a89b737d27f0 HEAD@{2026-11-07T19:06:03+00:00} reset: moving to 1d4be9cf7c27ab337dd68e660a56a89b737d27f0"
+   },
+   {
+    "sha": "942c65424a1ee7bc785bb57917ea62c0186fe9bc",
+    "atIso": "2026-11-07T17:51:07.000Z",
+    "subject": "reset: moving to 942c65424a1ee7bc785bb57917ea62c0186fe9bc",
+    "line": "REFLOG 942c65424a1ee7bc785bb57917ea62c0186fe9bc HEAD@{2026-11-07T17:51:07+00:00} reset: moving to 942c65424a1ee7bc785bb57917ea62c0186fe9bc"
+   },
+   {
+    "sha": "d01da3d86b93ac149c2a4f2938ff38c57ab75035",
+    "atIso": "2026-11-07T16:23:17.000Z",
+    "subject": "reset: moving to d01da3d86b93ac149c2a4f2938ff38c57ab75035",
+    "line": "REFLOG d01da3d86b93ac149c2a4f2938ff38c57ab75035 HEAD@{2026-11-07T16:23:17+00:00} reset: moving to d01da3d86b93ac149c2a4f2938ff38c57ab75035"
+   },
+   {
+    "sha": "6c39f14cb275ade22ff2cc220b3a4214007b83ec",
+    "atIso": "2026-11-07T15:14:45.000Z",
+    "subject": "reset: moving to 6c39f14cb275ade22ff2cc220b3a4214007b83ec",
+    "line": "REFLOG 6c39f14cb275ade22ff2cc220b3a4214007b83ec HEAD@{2026-11-07T15:14:45+00:00} reset: moving to 6c39f14cb275ade22ff2cc220b3a4214007b83ec"
+   },
+   {
+    "sha": "c0fe598a0061a910e366a5d0bf2863553b2ad2fa",
+    "atIso": "2026-11-07T13:35:22.000Z",
+    "subject": "reset: moving to c0fe598a0061a910e366a5d0bf2863553b2ad2fa",
+    "line": "REFLOG c0fe598a0061a910e366a5d0bf2863553b2ad2fa HEAD@{2026-11-07T13:35:22+00:00} reset: moving to c0fe598a0061a910e366a5d0bf2863553b2ad2fa"
+   },
+   {
+    "sha": "e0e68dfdbd497033c8c6b22222949b13c9c3c4b1",
+    "atIso": "2026-11-07T13:20:32.000Z",
+    "subject": "reset: moving to e0e68dfdbd497033c8c6b22222949b13c9c3c4b1",
+    "line": "REFLOG e0e68dfdbd497033c8c6b22222949b13c9c3c4b1 HEAD@{2026-11-07T13:20:32+00:00} reset: moving to e0e68dfdbd497033c8c6b22222949b13c9c3c4b1"
+   },
+   {
+    "sha": "0f4835b5a4fe3af461113b52f626017b01dbafa9",
+    "atIso": "2026-11-05T14:39:36.000Z",
+    "subject": "reset: moving to 0f4835b5a4fe3af461113b52f626017b01dbafa9",
+    "line": "REFLOG 0f4835b5a4fe3af461113b52f626017b01dbafa9 HEAD@{2026-11-05T14:39:36+00:00} reset: moving to 0f4835b5a4fe3af461113b52f626017b01dbafa9"
+   },
+   {
+    "sha": "0abfd710241aefde87725f02d99515747ec3efa9",
+    "atIso": "2026-11-05T09:17:24.000Z",
+    "subject": "reset: moving to 0abfd710241aefde87725f02d99515747ec3efa9",
+    "line": "REFLOG 0abfd710241aefde87725f02d99515747ec3efa9 HEAD@{2026-11-05T09:17:24+00:00} reset: moving to 0abfd710241aefde87725f02d99515747ec3efa9"
+   },
+   {
+    "sha": "c0214c9736ee86d7523fd33319ad4c935a929b80",
+    "atIso": "2026-11-05T08:08:06.000Z",
+    "subject": "reset: moving to c0214c9736ee86d7523fd33319ad4c935a929b80",
+    "line": "REFLOG c0214c9736ee86d7523fd33319ad4c935a929b80 HEAD@{2026-11-05T08:08:06+00:00} reset: moving to c0214c9736ee86d7523fd33319ad4c935a929b80"
+   },
+   {
+    "sha": "8636040255b9ffb0a83edf6bf189d97e6e227763",
+    "atIso": "2026-11-05T05:35:58.000Z",
+    "subject": "reset: moving to 8636040255b9ffb0a83edf6bf189d97e6e227763",
+    "line": "REFLOG 8636040255b9ffb0a83edf6bf189d97e6e227763 HEAD@{2026-11-05T05:35:58+00:00} reset: moving to 8636040255b9ffb0a83edf6bf189d97e6e227763"
+   },
+   {
+    "sha": "10df95fb0e227ec12b0d33f7aa8b09dba193906b",
+    "atIso": "2026-11-05T04:35:05.000Z",
+    "subject": "reset: moving to 10df95fb0e227ec12b0d33f7aa8b09dba193906b",
+    "line": "REFLOG 10df95fb0e227ec12b0d33f7aa8b09dba193906b HEAD@{2026-11-05T04:35:05+00:00} reset: moving to 10df95fb0e227ec12b0d33f7aa8b09dba193906b"
+   },
+   {
+    "sha": "93cead7f20ad0b696329d11f5a68e3a8496a6a4f",
+    "atIso": "2026-11-04T23:13:33.000Z",
+    "subject": "reset: moving to 93cead7f20ad0b696329d11f5a68e3a8496a6a4f",
+    "line": "REFLOG 93cead7f20ad0b696329d11f5a68e3a8496a6a4f HEAD@{2026-11-04T23:13:33+00:00} reset: moving to 93cead7f20ad0b696329d11f5a68e3a8496a6a4f"
+   },
+   {
+    "sha": "8ff2a691ee72822e2025c7444ac124dc30d90288",
+    "atIso": "2026-11-04T21:19:50.000Z",
+    "subject": "reset: moving to 8ff2a691ee72822e2025c7444ac124dc30d90288",
+    "line": "REFLOG 8ff2a691ee72822e2025c7444ac124dc30d90288 HEAD@{2026-11-04T21:19:50+00:00} reset: moving to 8ff2a691ee72822e2025c7444ac124dc30d90288"
+   },
+   {
+    "sha": "e985810766f74980aa2e22971985403bd205184e",
+    "atIso": "2026-11-04T20:46:43.000Z",
+    "subject": "reset: moving to e985810766f74980aa2e22971985403bd205184e",
+    "line": "REFLOG e985810766f74980aa2e22971985403bd205184e HEAD@{2026-11-04T20:46:43+00:00} reset: moving to e985810766f74980aa2e22971985403bd205184e"
+   },
+   {
+    "sha": "20dbf37ccb80a02a1b0904c42e28be037b72aa5b",
+    "atIso": "2026-11-04T19:35:38.000Z",
+    "subject": "reset: moving to 20dbf37ccb80a02a1b0904c42e28be037b72aa5b",
+    "line": "REFLOG 20dbf37ccb80a02a1b0904c42e28be037b72aa5b HEAD@{2026-11-04T19:35:38+00:00} reset: moving to 20dbf37ccb80a02a1b0904c42e28be037b72aa5b"
+   },
+   {
+    "sha": "b8685a45316a352e5c2287f28a077bc5dcaef471",
+    "atIso": "2026-11-04T15:46:41.000Z",
+    "subject": "reset: moving to b8685a45316a352e5c2287f28a077bc5dcaef471",
+    "line": "REFLOG b8685a45316a352e5c2287f28a077bc5dcaef471 HEAD@{2026-11-04T15:46:41+00:00} reset: moving to b8685a45316a352e5c2287f28a077bc5dcaef471"
+   },
+   {
+    "sha": "e1becf80122864d59bb675a19a376b9591b3b1c1",
+    "atIso": "2026-11-04T12:13:01.000Z",
+    "subject": "reset: moving to e1becf80122864d59bb675a19a376b9591b3b1c1",
+    "line": "REFLOG e1becf80122864d59bb675a19a376b9591b3b1c1 HEAD@{2026-11-04T12:13:01+00:00} reset: moving to e1becf80122864d59bb675a19a376b9591b3b1c1"
+   },
+   {
+    "sha": "d307debe58da0a13bd535f6a5eb2edb13bc9368a",
+    "atIso": "2026-11-04T12:12:55.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG d307debe58da0a13bd535f6a5eb2edb13bc9368a HEAD@{2026-11-04T12:12:55+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "d307debe58da0a13bd535f6a5eb2edb13bc9368a",
+    "atIso": "2026-10-20T23:12:53.000Z",
+    "subject": "reset: moving to d307debe58da0a13bd535f6a5eb2edb13bc9368a",
+    "line": "REFLOG d307debe58da0a13bd535f6a5eb2edb13bc9368a HEAD@{2026-10-20T23:12:53+00:00} reset: moving to d307debe58da0a13bd535f6a5eb2edb13bc9368a"
+   },
+   {
+    "sha": "725a7f3f53bbc1758dfbf73090d2e6681147c015",
+    "atIso": "2026-10-20T21:50:10.000Z",
+    "subject": "reset: moving to 725a7f3f53bbc1758dfbf73090d2e6681147c015",
+    "line": "REFLOG 725a7f3f53bbc1758dfbf73090d2e6681147c015 HEAD@{2026-10-20T21:50:10+00:00} reset: moving to 725a7f3f53bbc1758dfbf73090d2e6681147c015"
+   },
+   {
+    "sha": "7501f4f55f95c2c386be0784ec39f01dbf4c8ac7",
+    "atIso": "2026-10-18T05:33:29.000Z",
+    "subject": "reset: moving to 7501f4f55f95c2c386be0784ec39f01dbf4c8ac7",
+    "line": "REFLOG 7501f4f55f95c2c386be0784ec39f01dbf4c8ac7 HEAD@{2026-10-18T05:33:29+00:00} reset: moving to 7501f4f55f95c2c386be0784ec39f01dbf4c8ac7"
+   },
+   {
+    "sha": "f941eaecd6bca739e36f3d506c8765c6a3a106d4",
+    "atIso": "2026-10-18T05:23:51.000Z",
+    "subject": "reset: moving to f941eaecd6bca739e36f3d506c8765c6a3a106d4",
+    "line": "REFLOG f941eaecd6bca739e36f3d506c8765c6a3a106d4 HEAD@{2026-10-18T05:23:51+00:00} reset: moving to f941eaecd6bca739e36f3d506c8765c6a3a106d4"
+   },
+   {
+    "sha": "ee0a3b0e4dcfb1403a4f98c9d72c9b743f1825ea",
+    "atIso": "2026-10-18T04:38:17.000Z",
+    "subject": "reset: moving to ee0a3b0e4dcfb1403a4f98c9d72c9b743f1825ea",
+    "line": "REFLOG ee0a3b0e4dcfb1403a4f98c9d72c9b743f1825ea HEAD@{2026-10-18T04:38:17+00:00} reset: moving to ee0a3b0e4dcfb1403a4f98c9d72c9b743f1825ea"
+   },
+   {
+    "sha": "f0abf8494e4a9d10c66ea6bd3ee306e25680b280",
+    "atIso": "2026-10-17T16:47:10.000Z",
+    "subject": "reset: moving to f0abf8494e4a9d10c66ea6bd3ee306e25680b280",
+    "line": "REFLOG f0abf8494e4a9d10c66ea6bd3ee306e25680b280 HEAD@{2026-10-17T16:47:10+00:00} reset: moving to f0abf8494e4a9d10c66ea6bd3ee306e25680b280"
+   },
+   {
+    "sha": "0dabe1a78ca9a15adf1d60a27188db95e15b412a",
+    "atIso": "2026-10-17T14:12:17.000Z",
+    "subject": "reset: moving to 0dabe1a78ca9a15adf1d60a27188db95e15b412a",
+    "line": "REFLOG 0dabe1a78ca9a15adf1d60a27188db95e15b412a HEAD@{2026-10-17T14:12:17+00:00} reset: moving to 0dabe1a78ca9a15adf1d60a27188db95e15b412a"
+   },
+   {
+    "sha": "07bf5d37b24229be53f42b2a6c94d08c0ec49f66",
+    "atIso": "2026-10-17T13:32:01.000Z",
+    "subject": "reset: moving to 07bf5d37b24229be53f42b2a6c94d08c0ec49f66",
+    "line": "REFLOG 07bf5d37b24229be53f42b2a6c94d08c0ec49f66 HEAD@{2026-10-17T13:32:01+00:00} reset: moving to 07bf5d37b24229be53f42b2a6c94d08c0ec49f66"
+   },
+   {
+    "sha": "162ae0537d7e23d82d89a867754a1924c0a1658d",
+    "atIso": "2026-10-17T13:03:18.000Z",
+    "subject": "reset: moving to 162ae0537d7e23d82d89a867754a1924c0a1658d",
+    "line": "REFLOG 162ae0537d7e23d82d89a867754a1924c0a1658d HEAD@{2026-10-17T13:03:18+00:00} reset: moving to 162ae0537d7e23d82d89a867754a1924c0a1658d"
+   },
+   {
+    "sha": "fef7f0cc7021014cf4d093ac43f140e6b39a447a",
+    "atIso": "2026-10-17T11:44:28.000Z",
+    "subject": "reset: moving to fef7f0cc7021014cf4d093ac43f140e6b39a447a",
+    "line": "REFLOG fef7f0cc7021014cf4d093ac43f140e6b39a447a HEAD@{2026-10-17T11:44:28+00:00} reset: moving to fef7f0cc7021014cf4d093ac43f140e6b39a447a"
+   },
+   {
+    "sha": "93dce9cb9871feadce51a419edee264c23c2ff6a",
+    "atIso": "2026-10-17T07:55:46.000Z",
+    "subject": "reset: moving to 93dce9cb9871feadce51a419edee264c23c2ff6a",
+    "line": "REFLOG 93dce9cb9871feadce51a419edee264c23c2ff6a HEAD@{2026-10-17T07:55:46+00:00} reset: moving to 93dce9cb9871feadce51a419edee264c23c2ff6a"
+   },
+   {
+    "sha": "7600476c5e144ea8367825249cb7286a7c448bf1",
+    "atIso": "2026-10-17T05:28:59.000Z",
+    "subject": "reset: moving to 7600476c5e144ea8367825249cb7286a7c448bf1",
+    "line": "REFLOG 7600476c5e144ea8367825249cb7286a7c448bf1 HEAD@{2026-10-17T05:28:59+00:00} reset: moving to 7600476c5e144ea8367825249cb7286a7c448bf1"
+   },
+   {
+    "sha": "e399a449f2bde5e58d2460f929077075a92b20fe",
+    "atIso": "2026-10-17T03:29:54.000Z",
+    "subject": "reset: moving to e399a449f2bde5e58d2460f929077075a92b20fe",
+    "line": "REFLOG e399a449f2bde5e58d2460f929077075a92b20fe HEAD@{2026-10-17T03:29:54+00:00} reset: moving to e399a449f2bde5e58d2460f929077075a92b20fe"
+   },
+   {
+    "sha": "5cab7b820f18606d002f4cf12cd36af131ba32bb",
+    "atIso": "2026-10-16T15:10:30.000Z",
+    "subject": "reset: moving to 5cab7b820f18606d002f4cf12cd36af131ba32bb",
+    "line": "REFLOG 5cab7b820f18606d002f4cf12cd36af131ba32bb HEAD@{2026-10-16T15:10:30+00:00} reset: moving to 5cab7b820f18606d002f4cf12cd36af131ba32bb"
+   },
+   {
+    "sha": "b678ef0f695447d5666f448568cb1e4f711f0ca7",
+    "atIso": "2026-10-16T09:44:55.000Z",
+    "subject": "reset: moving to b678ef0f695447d5666f448568cb1e4f711f0ca7",
+    "line": "REFLOG b678ef0f695447d5666f448568cb1e4f711f0ca7 HEAD@{2026-10-16T09:44:55+00:00} reset: moving to b678ef0f695447d5666f448568cb1e4f711f0ca7"
+   },
+   {
+    "sha": "30af855f2e4bdb4cc33ca22b69bf14321df6543e",
+    "atIso": "2026-10-15T17:24:54.000Z",
+    "subject": "reset: moving to 30af855f2e4bdb4cc33ca22b69bf14321df6543e",
+    "line": "REFLOG 30af855f2e4bdb4cc33ca22b69bf14321df6543e HEAD@{2026-10-15T17:24:54+00:00} reset: moving to 30af855f2e4bdb4cc33ca22b69bf14321df6543e"
+   },
+   {
+    "sha": "097306d1a91d5bb0dfc9cc9d376ec84887861aeb",
+    "atIso": "2026-10-15T16:28:54.000Z",
+    "subject": "reset: moving to 097306d1a91d5bb0dfc9cc9d376ec84887861aeb",
+    "line": "REFLOG 097306d1a91d5bb0dfc9cc9d376ec84887861aeb HEAD@{2026-10-15T16:28:54+00:00} reset: moving to 097306d1a91d5bb0dfc9cc9d376ec84887861aeb"
+   },
+   {
+    "sha": "3a2cd4ee542bc96ee3fa40d39b3e05c0e0671f01",
+    "atIso": "2026-10-15T13:04:55.000Z",
+    "subject": "reset: moving to 3a2cd4ee542bc96ee3fa40d39b3e05c0e0671f01",
+    "line": "REFLOG 3a2cd4ee542bc96ee3fa40d39b3e05c0e0671f01 HEAD@{2026-10-15T13:04:55+00:00} reset: moving to 3a2cd4ee542bc96ee3fa40d39b3e05c0e0671f01"
+   },
+   {
+    "sha": "28c58fb8dc537242f7c1b320dd7e4d1f13af1b8a",
+    "atIso": "2026-10-15T11:31:42.000Z",
+    "subject": "reset: moving to 28c58fb8dc537242f7c1b320dd7e4d1f13af1b8a",
+    "line": "REFLOG 28c58fb8dc537242f7c1b320dd7e4d1f13af1b8a HEAD@{2026-10-15T11:31:42+00:00} reset: moving to 28c58fb8dc537242f7c1b320dd7e4d1f13af1b8a"
+   },
+   {
+    "sha": "fe37ca6e266069b939d7a1cf34c0d6e11e613a8a",
+    "atIso": "2026-10-15T07:47:24.000Z",
+    "subject": "reset: moving to fe37ca6e266069b939d7a1cf34c0d6e11e613a8a",
+    "line": "REFLOG fe37ca6e266069b939d7a1cf34c0d6e11e613a8a HEAD@{2026-10-15T07:47:24+00:00} reset: moving to fe37ca6e266069b939d7a1cf34c0d6e11e613a8a"
+   },
+   {
+    "sha": "fe37ca6e266069b939d7a1cf34c0d6e11e613a8a",
+    "atIso": "2026-10-15T07:45:59.000Z",
+    "subject": "reset: moving to fe37ca6e266069b939d7a1cf34c0d6e11e613a8a",
+    "line": "REFLOG fe37ca6e266069b939d7a1cf34c0d6e11e613a8a HEAD@{2026-10-15T07:45:59+00:00} reset: moving to fe37ca6e266069b939d7a1cf34c0d6e11e613a8a"
+   },
+   {
+    "sha": "6dadbb6143a8eb58d07bd05cbcf29baf28e09f57",
+    "atIso": "2026-10-15T05:31:47.000Z",
+    "subject": "reset: moving to 6dadbb6143a8eb58d07bd05cbcf29baf28e09f57",
+    "line": "REFLOG 6dadbb6143a8eb58d07bd05cbcf29baf28e09f57 HEAD@{2026-10-15T05:31:47+00:00} reset: moving to 6dadbb6143a8eb58d07bd05cbcf29baf28e09f57"
+   },
+   {
+    "sha": "183deb6ef1bd41ee7a05e4ab326e02c8fc480291",
+    "atIso": "2026-10-15T03:33:55.000Z",
+    "subject": "reset: moving to 183deb6ef1bd41ee7a05e4ab326e02c8fc480291",
+    "line": "REFLOG 183deb6ef1bd41ee7a05e4ab326e02c8fc480291 HEAD@{2026-10-15T03:33:55+00:00} reset: moving to 183deb6ef1bd41ee7a05e4ab326e02c8fc480291"
+   },
+   {
+    "sha": "94bf16d1022b8cb24c027df9aa721fb1d0333f18",
+    "atIso": "2026-10-13T09:24:17.000Z",
+    "subject": "reset: moving to 94bf16d1022b8cb24c027df9aa721fb1d0333f18",
+    "line": "REFLOG 94bf16d1022b8cb24c027df9aa721fb1d0333f18 HEAD@{2026-10-13T09:24:17+00:00} reset: moving to 94bf16d1022b8cb24c027df9aa721fb1d0333f18"
+   },
+   {
+    "sha": "efb78babbd6608cda8bbd5ca4dddfaec18656b59",
+    "atIso": "2026-10-13T09:24:12.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG efb78babbd6608cda8bbd5ca4dddfaec18656b59 HEAD@{2026-10-13T09:24:12+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "efb78babbd6608cda8bbd5ca4dddfaec18656b59",
+    "atIso": "2026-10-13T03:23:15.000Z",
+    "subject": "reset: moving to efb78babbd6608cda8bbd5ca4dddfaec18656b59",
+    "line": "REFLOG efb78babbd6608cda8bbd5ca4dddfaec18656b59 HEAD@{2026-10-13T03:23:15+00:00} reset: moving to efb78babbd6608cda8bbd5ca4dddfaec18656b59"
+   },
+   {
+    "sha": "e8f575d3c180bef3fb218d8e424d8f7d9048d725",
+    "atIso": "2026-10-12T08:57:46.000Z",
+    "subject": "reset: moving to e8f575d3c180bef3fb218d8e424d8f7d9048d725",
+    "line": "REFLOG e8f575d3c180bef3fb218d8e424d8f7d9048d725 HEAD@{2026-10-12T08:57:46+00:00} reset: moving to e8f575d3c180bef3fb218d8e424d8f7d9048d725"
+   },
+   {
+    "sha": "78f62ed016a3453947280a35d6a6af028f0303df",
+    "atIso": "2026-10-12T00:41:48.000Z",
+    "subject": "reset: moving to 78f62ed016a3453947280a35d6a6af028f0303df",
+    "line": "REFLOG 78f62ed016a3453947280a35d6a6af028f0303df HEAD@{2026-10-12T00:41:48+00:00} reset: moving to 78f62ed016a3453947280a35d6a6af028f0303df"
+   },
+   {
+    "sha": "620b1b6b5ea13656bb6e6d935e246cdc07a7473f",
+    "atIso": "2026-10-12T00:41:42.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG 620b1b6b5ea13656bb6e6d935e246cdc07a7473f HEAD@{2026-10-12T00:41:42+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "620b1b6b5ea13656bb6e6d935e246cdc07a7473f",
+    "atIso": "2026-10-11T11:18:24.000Z",
+    "subject": "reset: moving to 620b1b6b5ea13656bb6e6d935e246cdc07a7473f",
+    "line": "REFLOG 620b1b6b5ea13656bb6e6d935e246cdc07a7473f HEAD@{2026-10-11T11:18:24+00:00} reset: moving to 620b1b6b5ea13656bb6e6d935e246cdc07a7473f"
+   },
+   {
+    "sha": "a52f16a5263fd146cfe8f5cbad961d67b9cf28b7",
+    "atIso": "2026-10-11T01:30:17.000Z",
+    "subject": "reset: moving to a52f16a5263fd146cfe8f5cbad961d67b9cf28b7",
+    "line": "REFLOG a52f16a5263fd146cfe8f5cbad961d67b9cf28b7 HEAD@{2026-10-11T01:30:17+00:00} reset: moving to a52f16a5263fd146cfe8f5cbad961d67b9cf28b7"
+   },
+   {
+    "sha": "e5e017ef4b72c3ea4543075a5a8ef1a60504b8bd",
+    "atIso": "2026-10-11T00:52:17.000Z",
+    "subject": "reset: moving to e5e017ef4b72c3ea4543075a5a8ef1a60504b8bd",
+    "line": "REFLOG e5e017ef4b72c3ea4543075a5a8ef1a60504b8bd HEAD@{2026-10-11T00:52:17+00:00} reset: moving to e5e017ef4b72c3ea4543075a5a8ef1a60504b8bd"
+   },
+   {
+    "sha": "71c8a2210e5434310df1771f1869e9cd42aade17",
+    "atIso": "2026-10-10T23:17:31.000Z",
+    "subject": "reset: moving to 71c8a2210e5434310df1771f1869e9cd42aade17",
+    "line": "REFLOG 71c8a2210e5434310df1771f1869e9cd42aade17 HEAD@{2026-10-10T23:17:31+00:00} reset: moving to 71c8a2210e5434310df1771f1869e9cd42aade17"
+   },
+   {
+    "sha": "5da17e02c25d78dec0bbc4690e9c45e58b400b7c",
+    "atIso": "2026-10-10T21:58:02.000Z",
+    "subject": "reset: moving to 5da17e02c25d78dec0bbc4690e9c45e58b400b7c",
+    "line": "REFLOG 5da17e02c25d78dec0bbc4690e9c45e58b400b7c HEAD@{2026-10-10T21:58:02+00:00} reset: moving to 5da17e02c25d78dec0bbc4690e9c45e58b400b7c"
+   },
+   {
+    "sha": "fe830d69cfcbcbebe9d6a96e9691d3afedb4d5b3",
+    "atIso": "2026-10-10T21:57:54.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG fe830d69cfcbcbebe9d6a96e9691d3afedb4d5b3 HEAD@{2026-10-10T21:57:54+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "fe830d69cfcbcbebe9d6a96e9691d3afedb4d5b3",
+    "atIso": "2026-10-10T21:20:44.000Z",
+    "subject": "reset: moving to fe830d69cfcbcbebe9d6a96e9691d3afedb4d5b3",
+    "line": "REFLOG fe830d69cfcbcbebe9d6a96e9691d3afedb4d5b3 HEAD@{2026-10-10T21:20:44+00:00} reset: moving to fe830d69cfcbcbebe9d6a96e9691d3afedb4d5b3"
+   },
+   {
+    "sha": "e1b37c2d5210efee0d95416eb2f63dbdc54d24c0",
+    "atIso": "2026-10-10T17:04:57.000Z",
+    "subject": "reset: moving to e1b37c2d5210efee0d95416eb2f63dbdc54d24c0",
+    "line": "REFLOG e1b37c2d5210efee0d95416eb2f63dbdc54d24c0 HEAD@{2026-10-10T17:04:57+00:00} reset: moving to e1b37c2d5210efee0d95416eb2f63dbdc54d24c0"
+   },
+   {
+    "sha": "ad01f5339b558ee968a7686d719e98b66e5fd01d",
+    "atIso": "2026-10-10T17:04:50.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG ad01f5339b558ee968a7686d719e98b66e5fd01d HEAD@{2026-10-10T17:04:50+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "ad01f5339b558ee968a7686d719e98b66e5fd01d",
+    "atIso": "2026-10-10T11:59:05.000Z",
+    "subject": "reset: moving to ad01f5339b558ee968a7686d719e98b66e5fd01d",
+    "line": "REFLOG ad01f5339b558ee968a7686d719e98b66e5fd01d HEAD@{2026-10-10T11:59:05+00:00} reset: moving to ad01f5339b558ee968a7686d719e98b66e5fd01d"
+   },
+   {
+    "sha": "0c8ef5da2582e03effd21070fb09b9ad5715ed77",
+    "atIso": "2026-10-10T11:59:03.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG 0c8ef5da2582e03effd21070fb09b9ad5715ed77 HEAD@{2026-10-10T11:59:03+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "0c8ef5da2582e03effd21070fb09b9ad5715ed77",
+    "atIso": "2026-10-07T15:55:36.000Z",
+    "subject": "reset: moving to 0c8ef5da2582e03effd21070fb09b9ad5715ed77",
+    "line": "REFLOG 0c8ef5da2582e03effd21070fb09b9ad5715ed77 HEAD@{2026-10-07T15:55:36+00:00} reset: moving to 0c8ef5da2582e03effd21070fb09b9ad5715ed77"
+   },
+   {
+    "sha": "3576d39810fa7428501b68ce341ee46533c24935",
+    "atIso": "2026-10-07T15:55:30.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG 3576d39810fa7428501b68ce341ee46533c24935 HEAD@{2026-10-07T15:55:30+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "3576d39810fa7428501b68ce341ee46533c24935",
+    "atIso": "2026-10-06T15:44:39.000Z",
+    "subject": "reset: moving to 3576d39810fa7428501b68ce341ee46533c24935",
+    "line": "REFLOG 3576d39810fa7428501b68ce341ee46533c24935 HEAD@{2026-10-06T15:44:39+00:00} reset: moving to 3576d39810fa7428501b68ce341ee46533c24935"
+   },
+   {
+    "sha": "ea456ad40936b1fbde463e43e473d3ff11432ba0",
+    "atIso": "2026-10-06T15:44:32.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG ea456ad40936b1fbde463e43e473d3ff11432ba0 HEAD@{2026-10-06T15:44:32+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "ea456ad40936b1fbde463e43e473d3ff11432ba0",
+    "atIso": "2026-10-02T20:37:34.000Z",
+    "subject": "reset: moving to ea456ad40936b1fbde463e43e473d3ff11432ba0",
+    "line": "REFLOG ea456ad40936b1fbde463e43e473d3ff11432ba0 HEAD@{2026-10-02T20:37:34+00:00} reset: moving to ea456ad40936b1fbde463e43e473d3ff11432ba0"
+   },
+   {
+    "sha": "bc199185eaab3bf429787736ec67625bf69f27c6",
+    "atIso": "2026-10-02T20:37:24.000Z",
+    "subject": "reset: moving to HEAD",
+    "line": "REFLOG bc199185eaab3bf429787736ec67625bf69f27c6 HEAD@{2026-10-02T20:37:24+00:00} reset: moving to HEAD"
+   },
+   {
+    "sha": "bc199185eaab3bf429787736ec67625bf69f27c6",
+    "atIso": "2026-09-22T14:38:33.000Z",
+    "subject": "reset: moving to bc199185eaab3bf429787736ec67625bf69f27c6",
+    "line": "REFLOG bc199185eaab3bf429787736ec67625bf69f27c6 HEAD@{2026-09-22T14:38:33+00:00} reset: moving to bc199185eaab3bf429787736ec67625bf69f27c6"
+   },
+   {
+    "sha": "40f22a1bb0ac1f3073d926decd453c3ec10b8a2a",
+    "atIso": "2026-09-20T21:19:16.000Z",
+    "subject": "reset: moving to 40f22a1bb0ac1f3073d926decd453c3ec10b8a2a",
+    "line": "REFLOG 40f22a1bb0ac1f3073d926decd453c3ec10b8a2a HEAD@{2026-09-20T21:19:16+00:00} reset: moving to 40f22a1bb0ac1f3073d926decd453c3ec10b8a2a"
+   },
+   {
+    "sha": "084e6605ff9fc32bcd13843b610d22b3cec6f146",
+    "atIso": "2026-09-19T00:53:53.000Z",
+    "subject": "reset: moving to 084e6605ff9fc32bcd13843b610d22b3cec6f146",
+    "line": "REFLOG 084e6605ff9fc32bcd13843b610d22b3cec6f146 HEAD@{2026-09-19T00:53:53+00:00} reset: moving to 084e6605ff9fc32bcd13843b610d22b3cec6f146"
+   },
+   {
+    "sha": "323ae277641368acb057e8ffa7643894aa1c2799",
+    "atIso": "2026-09-19T00:02:18.000Z",
+    "subject": "reset: moving to 323ae277641368acb057e8ffa7643894aa1c2799",
+    "line": "REFLOG 323ae277641368acb057e8ffa7643894aa1c2799 HEAD@{2026-09-19T00:02:18+00:00} reset: moving to 323ae277641368acb057e8ffa7643894aa1c2799"
+   },
+   {
+    "sha": "91647c9b99e2c0c1c548bab6127134301fd5f6a0",
+    "atIso": "2026-09-15T12:14:51.000Z",
+    "subject": "reset: moving to 91647c9b99e2c0c1c548bab6127134301fd5f6a0",
+    "line": "REFLOG 91647c9b99e2c0c1c548bab6127134301fd5f6a0 HEAD@{2026-09-15T12:14:51+00:00} reset: moving to 91647c9b99e2c0c1c548bab6127134301fd5f6a0"
+   },
+   {
+    "sha": "7e3d64c842becab7d1ad7395919ceae02477e80d",
+    "atIso": "2026-09-15T11:59:10.000Z",
+    "subject": "reset: moving to 7e3d64c842becab7d1ad7395919ceae02477e80d",
+    "line": "REFLOG 7e3d64c842becab7d1ad7395919ceae02477e80d HEAD@{2026-09-15T11:59:10+00:00} reset: moving to 7e3d64c842becab7d1ad7395919ceae02477e80d"
+   },
+   {
+    "sha": "66ff8d70299fde2ff2a9e4cd050b460739d78f4d",
+    "atIso": "2026-09-14T21:33:07.000Z",
+    "subject": "reset: moving to 66ff8d70299fde2ff2a9e4cd050b460739d78f4d",
+    "line": "REFLOG 66ff8d70299fde2ff2a9e4cd050b460739d78f4d HEAD@{2026-09-14T21:33:07+00:00} reset: moving to 66ff8d70299fde2ff2a9e4cd050b460739d78f4d"
+   },
+   {
+    "sha": "a57aa209f6ee48db5fdeb4ec94cf69d559a63052",
+    "atIso": "2026-09-14T10:14:30.000Z",
+    "subject": "reset: moving to a57aa209f6ee48db5fdeb4ec94cf69d559a63052",
+    "line": "REFLOG a57aa209f6ee48db5fdeb4ec94cf69d559a63052 HEAD@{2026-09-14T10:14:30+00:00} reset: moving to a57aa209f6ee48db5fdeb4ec94cf69d559a63052"
+   },
+   {
+    "sha": "2fbdef295525041ea6378d6f7f6be1fb3ca6201b",
+    "atIso": "2026-09-14T09:51:09.000Z",
+    "subject": "reset: moving to 2fbdef295525041ea6378d6f7f6be1fb3ca6201b",
+    "line": "REFLOG 2fbdef295525041ea6378d6f7f6be1fb3ca6201b HEAD@{2026-09-14T09:51:09+00:00} reset: moving to 2fbdef295525041ea6378d6f7f6be1fb3ca6201b"
+   },
+   {
+    "sha": "2bf7018ee5745148ad4b2c9718bf66c90db7cad9",
+    "atIso": "2026-09-14T09:25:29.000Z",
+    "subject": "reset: moving to 2bf7018ee5745148ad4b2c9718bf66c90db7cad9",
+    "line": "REFLOG 2bf7018ee5745148ad4b2c9718bf66c90db7cad9 HEAD@{2026-09-14T09:25:29+00:00} reset: moving to 2bf7018ee5745148ad4b2c9718bf66c90db7cad9"
+   },
+   {
+    "sha": "7d4cdf5a8985facb06189216c2375f0e79f5bf64",
+    "atIso": "2026-09-14T08:34:22.000Z",
+    "subject": "reset: moving to 7d4cdf5a8985facb06189216c2375f0e79f5bf64",
+    "line": "REFLOG 7d4cdf5a8985facb06189216c2375f0e79f5bf64 HEAD@{2026-09-14T08:34:22+00:00} reset: moving to 7d4cdf5a8985facb06189216c2375f0e79f5bf64"
+   },
+   {
+    "sha": "fc980f372e9511cd26b29acf939b45b5fcd60e7f",
+    "atIso": "2026-09-14T03:16:56.000Z",
+    "subject": "reset: moving to fc980f372e9511cd26b29acf939b45b5fcd60e7f",
+    "line": "REFLOG fc980f372e9511cd26b29acf939b45b5fcd60e7f HEAD@{2026-09-14T03:16:56+00:00} reset: moving to fc980f372e9511cd26b29acf939b45b5fcd60e7f"
+   },
+   {
+    "sha": "f7d84d993c7d5d038ba22023fc5192655d3ceaa6",
+    "atIso": "2026-09-14T01:14:17.000Z",
+    "subject": "reset: moving to f7d84d993c7d5d038ba22023fc5192655d3ceaa6",
+    "line": "REFLOG f7d84d993c7d5d038ba22023fc5192655d3ceaa6 HEAD@{2026-09-14T01:14:17+00:00} reset: moving to f7d84d993c7d5d038ba22023fc5192655d3ceaa6"
+   },
+   {
+    "sha": "0ea7ead5bd0c2227a3c1f84bdc17994715ae1173",
+    "atIso": "2026-09-13T15:18:02.000Z",
+    "subject": "reset: moving to 0ea7ead5bd0c2227a3c1f84bdc17994715ae1173",
+    "line": "REFLOG 0ea7ead5bd0c2227a3c1f84bdc17994715ae1173 HEAD@{2026-09-13T15:18:02+00:00} reset: moving to 0ea7ead5bd0c2227a3c1f84bdc17994715ae1173"
+   },
+   {
+    "sha": "cf535acb2deb474ef28b81faa7e040c900152c0d",
+    "atIso": "2026-09-13T07:08:40.000Z",
+    "subject": "reset: moving to cf535acb2deb474ef28b81faa7e040c900152c0d",
+    "line": "REFLOG cf535acb2deb474ef28b81faa7e040c900152c0d HEAD@{2026-09-13T07:08:40+00:00} reset: moving to cf535acb2deb474ef28b81faa7e040c900152c0d"
+   },
+   {
+    "sha": "022fd27ada7fc149ec910adeb5d9ea92a971a29f",
+    "atIso": "2026-09-13T05:33:05.000Z",
+    "subject": "reset: moving to 022fd27ada7fc149ec910adeb5d9ea92a971a29f",
+    "line": "REFLOG 022fd27ada7fc149ec910adeb5d9ea92a971a29f HEAD@{2026-09-13T05:33:05+00:00} reset: moving to 022fd27ada7fc149ec910adeb5d9ea92a971a29f"
+   },
+   {
+    "sha": "2ce34ce338e77efd5abc9fe6dbd11bbbb73cc741",
+    "atIso": "2026-09-12T23:30:25.000Z",
+    "subject": "reset: moving to 2ce34ce338e77efd5abc9fe6dbd11bbbb73cc741",
+    "line": "REFLOG 2ce34ce338e77efd5abc9fe6dbd11bbbb73cc741 HEAD@{2026-09-12T23:30:25+00:00} reset: moving to 2ce34ce338e77efd5abc9fe6dbd11bbbb73cc741"
+   },
+   {
+    "sha": "2dbc512ee4f6b62745de60bc1c6a652849304cf9",
+    "atIso": "2026-09-12T13:32:02.000Z",
+    "subject": "reset: moving to 2dbc512ee4f6b62745de60bc1c6a652849304cf9",
+    "line": "REFLOG 2dbc512ee4f6b62745de60bc1c6a652849304cf9 HEAD@{2026-09-12T13:32:02+00:00} reset: moving to 2dbc512ee4f6b62745de60bc1c6a652849304cf9"
+   },
+   {
+    "sha": "b597f1bf210a954e1031e75eb939e5f75483237e",
+    "atIso": "2026-09-11T20:09:25.000Z",
+    "subject": "reset: moving to b597f1bf210a954e1031e75eb939e5f75483237e",
+    "line": "REFLOG b597f1bf210a954e1031e75eb939e5f75483237e HEAD@{2026-09-11T20:09:25+00:00} reset: moving to b597f1bf210a954e1031e75eb939e5f75483237e"
+   },
+   {
+    "sha": "a5273ad6d387ef5a7cc453ca788c970818ba8c87",
+    "atIso": "2026-09-11T16:24:25.000Z",
+    "subject": "reset: moving to a5273ad6d387ef5a7cc453ca788c970818ba8c87",
+    "line": "REFLOG a5273ad6d387ef5a7cc453ca788c970818ba8c87 HEAD@{2026-09-11T16:24:25+00:00} reset: moving to a5273ad6d387ef5a7cc453ca788c970818ba8c87"
+   },
+   {
+    "sha": "29cce1076de1130793bafc2eb5ef8fc4701ff118",
+    "atIso": "2026-09-11T11:19:14.000Z",
+    "subject": "reset: moving to 29cce1076de1130793bafc2eb5ef8fc4701ff118",
+    "line": "REFLOG 29cce1076de1130793bafc2eb5ef8fc4701ff118 HEAD@{2026-09-11T11:19:14+00:00} reset: moving to 29cce1076de1130793bafc2eb5ef8fc4701ff118"
+   },
+   {
+    "sha": "c52c577fd841e4a129257360c8e0852c2d59e781",
+    "atIso": "2026-09-09T08:46:28.000Z",
+    "subject": "reset: moving to c52c577fd841e4a129257360c8e0852c2d59e781",
+    "line": "REFLOG c52c577fd841e4a129257360c8e0852c2d59e781 HEAD@{2026-09-09T08:46:28+00:00} reset: moving to c52c577fd841e4a129257360c8e0852c2d59e781"
+   },
+   {
+    "sha": "977e61d7d7b57c78fc971410604a8160ab765f95",
+    "atIso": "2026-09-08T19:49:19.000Z",
+    "subject": "reset: moving to 977e61d7d7b57c78fc971410604a8160ab765f95",
+    "line": "REFLOG 977e61d7d7b57c78fc971410604a8160ab765f95 HEAD@{2026-09-08T19:49:19+00:00} reset: moving to 977e61d7d7b57c78fc971410604a8160ab765f95"
+   },
+   {
+    "sha": "17a1024776e55eb5b708ff5406d4de7307b8e8ad",
+    "atIso": "2026-09-07T07:49:58.000Z",
+    "subject": "reset: moving to 17a1024776e55eb5b708ff5406d4de7307b8e8ad",
+    "line": "REFLOG 17a1024776e55eb5b708ff5406d4de7307b8e8ad HEAD@{2026-09-07T07:49:58+00:00} reset: moving to 17a1024776e55eb5b708ff5406d4de7307b8e8ad"
+   },
+   {
+    "sha": "c42387e5c4843a0bbfd748858001d8974f744769",
+    "atIso": "2026-09-06T11:09:50.000Z",
+    "subject": "reset: moving to c42387e5c4843a0bbfd748858001d8974f744769",
+    "line": "REFLOG c42387e5c4843a0bbfd748858001d8974f744769 HEAD@{2026-09-06T11:09:50+00:00} reset: moving to c42387e5c4843a0bbfd748858001d8974f744769"
+   },
+   {
+    "sha": "5838d64b2d15d4ddbaef1615214ac6ab14608b03",
+    "atIso": "2026-09-06T10:38:50.000Z",
+    "subject": "reset: moving to 5838d64b2d15d4ddbaef1615214ac6ab14608b03",
+    "line": "REFLOG 5838d64b2d15d4ddbaef1615214ac6ab14608b03 HEAD@{2026-09-06T10:38:50+00:00} reset: moving to 5838d64b2d15d4ddbaef1615214ac6ab14608b03"
+   },
+   {
+    "sha": "96ffa82fee94a8818f08ab61c09b63d5cfb4496d",
+    "atIso": "2026-09-06T10:20:16.000Z",
+    "subject": "reset: moving to 96ffa82fee94a8818f08ab61c09b63d5cfb4496d",
+    "line": "REFLOG 96ffa82fee94a8818f08ab61c09b63d5cfb4496d HEAD@{2026-09-06T10:20:16+00:00} reset: moving to 96ffa82fee94a8818f08ab61c09b63d5cfb4496d"
+   },
+   {
+    "sha": "2fc13111d0cc31f0115adb408c76278d9c80e342",
+    "atIso": "2026-09-06T09:30:08.000Z",
+    "subject": "reset: moving to 2fc13111d0cc31f0115adb408c76278d9c80e342",
+    "line": "REFLOG 2fc13111d0cc31f0115adb408c76278d9c80e342 HEAD@{2026-09-06T09:30:08+00:00} reset: moving to 2fc13111d0cc31f0115adb408c76278d9c80e342"
+   },
+   {
+    "sha": "4dc231e5714f34405b958975d92c3983e04bfcfc",
+    "atIso": "2026-09-05T08:11:58.000Z",
+    "subject": "reset: moving to 4dc231e5714f34405b958975d92c3983e04bfcfc",
+    "line": "REFLOG 4dc231e5714f34405b958975d92c3983e04bfcfc HEAD@{2026-09-05T08:11:58+00:00} reset: moving to 4dc231e5714f34405b958975d92c3983e04bfcfc"
+   },
+   {
+    "sha": "a4bcbe3c1bf45efb0c92942e9ab83a03a35c9556",
+    "atIso": "2026-09-04T19:39:40.000Z",
+    "subject": "reset: moving to a4bcbe3c1bf45efb0c92942e9ab83a03a35c9556",
+    "line": "REFLOG a4bcbe3c1bf45efb0c92942e9ab83a03a35c9556 HEAD@{2026-09-04T19:39:40+00:00} reset: moving to a4bcbe3c1bf45efb0c92942e9ab83a03a35c9556"
+   },
+   {
+    "sha": "f8870022fc6abd35e5759131d8aa2b64c8fdba6a",
+    "atIso": "2026-09-04T19:26:44.000Z",
+    "subject": "reset: moving to f8870022fc6abd35e5759131d8aa2b64c8fdba6a",
+    "line": "REFLOG f8870022fc6abd35e5759131d8aa2b64c8fdba6a HEAD@{2026-09-04T19:26:44+00:00} reset: moving to f8870022fc6abd35e5759131d8aa2b64c8fdba6a"
+   },
+   {
+    "sha": "1a71c553ba2cf941c39331206071aa1d36e2fbbb",
+    "atIso": "2026-09-03T19:28:25.000Z",
+    "subject": "reset: moving to 1a71c553ba2cf941c39331206071aa1d36e2fbbb",
+    "line": "REFLOG 1a71c553ba2cf941c39331206071aa1d36e2fbbb HEAD@{2026-09-03T19:28:25+00:00} reset: moving to 1a71c553ba2cf941c39331206071aa1d36e2fbbb"
+   },
+   {
+    "sha": "9420b64a952500ca2722ce51ae747f8d5eeefc22",
+    "atIso": "2026-09-03T18:17:46.000Z",
+    "subject": "reset: moving to 9420b64a952500ca2722ce51ae747f8d5eeefc22",
+    "line": "REFLOG 9420b64a952500ca2722ce51ae747f8d5eeefc22 HEAD@{2026-09-03T18:17:46+00:00} reset: moving to 9420b64a952500ca2722ce51ae747f8d5eeefc22"
+   },
+   {
+    "sha": "fa563982c8e8db08b40f509b97326ec34ac76b57",
+    "atIso": "2026-09-02T21:05:27.000Z",
+    "subject": "reset: moving to fa563982c8e8db08b40f509b97326ec34ac76b57",
+    "line": "REFLOG fa563982c8e8db08b40f509b97326ec34ac76b57 HEAD@{2026-09-02T21:05:27+00:00} reset: moving to fa563982c8e8db08b40f509b97326ec34ac76b57"
+   },
+   {
+    "sha": "093d1878fa8ec232a52eea7865c2fc3f4b366c9a",
+    "atIso": "2026-09-02T13:08:42.000Z",
+    "subject": "reset: moving to 093d1878fa8ec232a52eea7865c2fc3f4b366c9a",
+    "line": "REFLOG 093d1878fa8ec232a52eea7865c2fc3f4b366c9a HEAD@{2026-09-02T13:08:42+00:00} reset: moving to 093d1878fa8ec232a52eea7865c2fc3f4b366c9a"
+   }
+  ],
+  "boundary": {
+   "sha": "cb572666b8526b8cb81b48d6fb9374c825a29246",
+   "atIso": "2026-12-27T09:12:14.000Z",
+   "subject": "reset: moving to cb572666b8526b8cb81b48d6fb9374c825a29246",
+   "line": "REFLOG cb572666b8526b8cb81b48d6fb9374c825a29246 HEAD@{2026-12-27T09:12:14+00:00} reset: moving to cb572666b8526b8cb81b48d6fb9374c825a29246"
+  },
+  "apps": [
+   {
+    "pid": 153873,
+    "restarts": 731,
+    "upSinceIso": "2026-12-27T09:12:34.484Z",
+    "status": "online"
+   }
+  ],
+  "at": "2026-12-28T15:36:03.401Z"
+ },
+ "poolAtEnd": {
+  "at": "2026-12-28T15:36:04.288Z",
+  "family": 565,
+  "rows": []
+ },
+ "span": {
+  "verdict": "PASS",
+  "resetsInSpan": [],
+  "boundaryAtStart": "REFLOG cb572666b8526b8cb81b48d6fb9374c825a29246 HEAD@{2026-12-27T09:12:14+00:00} reset: moving to cb572666b8526b8cb81b48d6fb9374c825a29246",
+  "boundaryAtEnd": "REFLOG cb572666b8526b8cb81b48d6fb9374c825a29246 HEAD@{2026-12-27T09:12:14+00:00} reset: moving to cb572666b8526b8cb81b48d6fb9374c825a29246",
+  "restartsAtStart": [
+   731
+  ],
+  "restartsAtEnd": [
+   731
+  ]
+ },
+ "finishedAt": "2026-12-28T15:36:04.288Z",
+ "dtSqlLog": [
+  "status exit=0 OK — not locked",
+  "symbols attempt=1 exit=0 action=proceed wall_ms=2432",
+  "status exit=0 OK — not locked",
+  "settings snapshot attempt=1 exit=0 action=proceed wall_ms=1357",
+  "status exit=0 OK — not locked",
+  "stored 1/8 attempt=1 exit=0 action=proceed wall_ms=1483",
+  "status exit=0 OK — not locked",
+  "whole 1/8 attempt=1 exit=0 action=proceed wall_ms=5580",
+  "status exit=0 OK — not locked",
+  "minutes 1/8 attempt=1 exit=0 action=proceed wall_ms=1532",
+  "status exit=0 OK — not locked",
+  "recount 1/8 attempt=1 exit=0 action=proceed wall_ms=5170",
+  "status exit=0 OK — not locked",
+  "stored 2/8 attempt=1 exit=0 action=proceed wall_ms=1456",
+  "status exit=0 OK — not locked",
+  "whole 2/8 attempt=1 exit=0 action=proceed wall_ms=5703",
+  "status exit=0 OK — not locked",
+  "minutes 2/8 attempt=1 exit=0 action=proceed wall_ms=1457",
+  "status exit=0 OK — not locked",
+  "recount 2/8 attempt=1 exit=0 action=proceed wall_ms=3046",
+  "status exit=0 OK — not locked",
+  "stored 3/8 attempt=1 exit=0 action=proceed wall_ms=1545",
+  "status exit=0 OK — not locked",
+  "whole 3/8 attempt=1 exit=0 action=proceed wall_ms=5246",
+  "status exit=0 OK — not locked",
+  "minutes 3/8 attempt=1 exit=0 action=proceed wall_ms=1210",
+  "status exit=0 OK — not locked",
+  "recount 3/8 attempt=1 exit=0 action=proceed wall_ms=1856",
+  "status exit=0 OK — not locked",
+  "stored 4/8 attempt=1 exit=0 action=proceed wall_ms=1589",
+  "status exit=0 OK — not locked",
+  "whole 4/8 attempt=1 exit=0 action=proceed wall_ms=5351",
+  "status exit=0 OK — not locked",
+  "minutes 4/8 attempt=1 exit=0 action=proceed wall_ms=1554",
+  "status exit=0 OK — not locked",
+  "recount 4/8 attempt=1 exit=0 action=proceed wall_ms=4308",
+  "status exit=0 OK — not locked",
+  "stored 5/8 attempt=1 exit=0 action=proceed wall_ms=1644",
+  "status exit=0 OK — not locked",
+  "whole 5/8 attempt=1 exit=0 action=proceed wall_ms=6125",
+  "status exit=0 OK — not locked",
+  "minutes 5/8 attempt=1 exit=0 action=proceed wall_ms=1593",
+  "status exit=0 OK — not locked",
+  "recount 5/8 attempt=1 exit=0 action=proceed wall_ms=4856",
+  "status exit=0 OK — not locked",
+  "stored 6/8 attempt=1 exit=0 action=proceed wall_ms=1685",
+  "status exit=0 OK — not locked",
+  "whole 6/8 attempt=1 exit=0 action=proceed wall_ms=7581",
+  "status exit=0 OK — not locked",
+  "minutes 6/8 attempt=1 exit=0 action=proceed wall_ms=1498",
+  "status exit=0 OK — not locked",
+  "recount 6/8 attempt=1 exit=0 action=proceed wall_ms=3453",
+  "status exit=0 OK — not locked",
+  "stored 7/8 attempt=1 exit=0 action=proceed wall_ms=1778",
+  "status exit=0 OK — not locked",
+  "whole 7/8 attempt=1 exit=0 action=proceed wall_ms=5064",
+  "status exit=0 OK — not locked",
+  "minutes 7/8 attempt=1 exit=0 action=proceed wall_ms=1429",
+  "status exit=0 OK — not locked",
+  "recount 7/8 attempt=1 exit=0 action=proceed wall_ms=4999",
+  "status exit=0 OK — not locked",
+  "stored 8/8 attempt=1 exit=0 action=proceed wall_ms=1424",
+  "status exit=0 OK — not locked",
+  "whole 8/8 attempt=1 exit=0 action=proceed wall_ms=3882",
+  "status exit=0 OK — not locked",
+  "minutes 8/8 attempt=1 exit=0 action=proceed wall_ms=1451",
+  "status exit=0 OK — not locked",
+  "recount 8/8 attempt=1 exit=0 action=proceed wall_ms=2638"
+ ]
+}

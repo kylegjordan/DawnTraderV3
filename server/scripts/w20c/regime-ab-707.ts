@@ -38,6 +38,7 @@
  *     A row with neither cannot be placed in time; it is left out and counted (`nullVisible`).
  */
 
+import { REGIMES } from '../../config/canonical-regime-strategy-map';
 import { assertNoBackslash, isoLiteral } from './extract-sql';
 
 export const BUCKET_MS = 900_000;
@@ -253,8 +254,8 @@ export function confusion(pairs: ReadonlyArray<{ x: string; y: string }>): Recor
  * before any graded data (the only moments seen are PREDICTION_SEEN, never graded).
  */
 export const PREDICTION = {
-  calm: 'TREND_FRIENDLY_STABLE',
-  agitated: ['IMPULSE_EXPANSION', 'HIGH_VOLATILITY_UNSTABLE'],
+  calm: REGIMES.TREND_FRIENDLY_STABLE,
+  agitated: [REGIMES.IMPULSE_EXPANSION, REGIMES.HIGH_VOLATILITY_UNSTABLE],
   minCells: 10,
 } as const;
 export type PredictionVerdict = 'CONFIRMED' | 'REFUTED' | 'UNDECIDED' | 'UNDERPOWERED';
