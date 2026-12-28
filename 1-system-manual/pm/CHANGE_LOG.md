@@ -1672,3 +1672,6 @@
 | 2026-12-27T19:33Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | row 1c close status set (workflow-10 ledger) | 1-system-manual/pm/archive/plan/2026-12.md (782dba288) |
 | 2026-12-27T19:51Z | batch-close | B-INVENTORY-SCRIPT-ROOT-REDIRECT (row 1c), OLD, Langston confirmed 1586833565847519315; #1119 stays open for OBJ-6 only (alert 7d01ae6b, Jan 3) | report 782dba288 | - |
 | 2026-12-27T19:51Z | batch-open | B-PLAN-WINDOW-EXPIRY (row 1d) Step 1, OLD, scope r1 a02fdca0c | MASTER_PLAN OLD item 2a | - |
+| 2026-12-28T10:12Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | KD-279 to KD-282 (Kyle 2026-12-28) | 1-system-manual/pm/archive/plan/2026-12.md (ca1ddb7d9) |
+| 2026-12-28T10:12Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | KD-279 to KD-282 (Kyle 2026-12-28) | 1-system-manual/pm/archive/plan/2026-12.md (ca1ddb7d9) |
+| 2026-12-28T10:12Z | plan | NEW: 2a-2d in one release, new item 5h (#707 bar window fix), row 107 paused at Step 9; ANALYST: freeze repair starts now | KD-279, KD-280, KD-281; 1587049916663070771 | - |
