@@ -6254,19 +6254,23 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
   //
   // GET  /api/system-alerts
   //      Returns entries in (state: active | scheduled), sorted triggers_at ASC.
-  //      Query params: ?state=<s>, ?category=<c>
+  //      Query params: ?state=<s>, ?category=<c>, ?archive=1 (also read the resolved-alert archive; 503 when it is
+  //      unreadable, never a silent live-only answer — B-XSTOCK-SCAN-STALLS design B r2 §1, ruling C2)
   //
   // POST /api/system-alerts/:id/acknowledge
   //      Body: { "by": <a canonical actor — see ALERT_ACTORS in the service> }
   //      Moves an entry to state=acknowledged. An unrecognised `by` is refused
   //      with 400 + the allowed set (B-ALERT-ACTOR-ALLOWLIST #987); free text
   //      and the retired `cc-session-<date>` form are no longer accepted.
+  //      An id that is not live is looked up in the archive: an archived row (resolved, 7+ days old) answers 200
+  //      with `archived: true`, the same no-op a live resolved row gets; an unreadable archive answers 503 "could not
+  //      determine"; only a genuine miss is 404 (design B r2 §1, C2).
   //
   // See `server/services/system-alerts.ts` for the storage library.
 
   apiRouter.get('/system-alerts', authenticateToken, async (req: AuthenticatedRequest, res) => {
     try {
-      const { listAlerts, listSurfaceable, ALERT_CATEGORIES, GRANDFATHERED_ALERT_CATEGORIES, ALERT_ACTORS } =
+      const { listAlerts, listSurfaceable, ALERT_CATEGORIES, GRANDFATHERED_ALERT_CATEGORIES, ALERT_ACTORS, AlertArchiveUnreadable } =
         await import('./services/system-alerts.js');
       // Narrow query strings to values that can actually appear in stored rows;
       // reject unknown values (silently → undefined → no filter) rather than
@@ -6290,11 +6294,25 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
 
       // Default response includes BOTH surfaceable-now AND scheduled-future entries
       // so the UI can show both lists. Explicit ?state filter narrows it.
-      const entries = state || category
-        ? listAlerts({ state, category })
-        : listAlerts({}).filter(
-            (a) => a.state === 'active' || a.state === 'scheduled',
-          );
+      const includeArchive = req.query.archive === '1';
+      let entries: ReturnType<typeof listAlerts>;
+      try {
+        entries = state || category
+          ? listAlerts({ state, category, includeArchive })
+          : listAlerts({ includeArchive }).filter(
+              (a) => a.state === 'active' || a.state === 'scheduled',
+            );
+      } catch (err) {
+        if (err instanceof AlertArchiveUnreadable) {
+          res.status(503).json({
+            ok: false,
+            error: 'Could not determine the full history',
+            message: `The resolved-alert archive is unreadable (${err.reason}); retry without archive=1 for the live file only.`,
+          });
+          return;
+        }
+        throw err;
+      }
       // Sort by triggers_at ascending
       // Rows are frozen (B-XSTOCK-SCAN-STALLS design B2) — sort a copy.
       const sorted = [...entries].sort((a, b) => a.triggers_at.localeCompare(b.triggers_at));
@@ -6324,7 +6342,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
 
   apiRouter.post('/system-alerts/:id/acknowledge', authenticateToken, async (req: AuthenticatedRequest, res) => {
     try {
-      const { ackAlert, ALERT_ACTORS, AlertActorError } = await import('./services/system-alerts.js');
+      const { ackAlert, findArchivedAlert, ALERT_ACTORS, AlertActorError } = await import('./services/system-alerts.js');
       const id = req.params.id;
       const by = (req.body && typeof req.body.by === 'string' && req.body.by.trim()) || undefined;
       if (!by) {
@@ -6353,7 +6371,22 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         throw err;
       }
       if (!updated) {
-        res.status(404).json({ ok: false, error: 'Alert not found', id });
+        const archived = findArchivedAlert(id);
+        if (archived.kind === 'found') {
+          res.json({
+            ok: true, archived: true, alert: archived.row,
+            message: `archived (resolved ${archived.row.resolved_at ?? 'at an unrecorded time'}): nothing to acknowledge`,
+          });
+          return;
+        }
+        if (archived.kind === 'indeterminate') {
+          res.status(503).json({
+            ok: false, id, error: 'Could not determine',
+            message: `Not in the live file, and the resolved-alert archive is unreadable (${archived.reason}).`,
+          });
+          return;
+        }
+        res.status(404).json({ ok: false, error: 'Alert not found (live file and archive)', id });
         return;
       }
       res.json({ ok: true, alert: updated });
