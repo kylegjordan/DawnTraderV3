@@ -1678,3 +1678,6 @@
 | 2026-12-28T10:54Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | KD-284 (Kyle 2026-12-28) | 1-system-manual/pm/archive/plan/2026-12.md (867b2f056) |
 | 2026-12-28T10:54Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | KD-284 (Kyle 2026-12-28) | 1-system-manual/pm/archive/plan/2026-12.md (867b2f056) |
 | 2026-12-28T10:55Z | batch-open | B-MEASUREMENT-BUILD-STAMP (CC-B, after the #707 bar fix); B-DEPLOY-WINDOW-DEPENDENCIES (CC-INFRA, after the Token Watch memory repair) | KD-284; relay 1587060999721320449 | - |
+| 2026-12-28T11:23Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | group order: freeze repair first and alone, then the #707 bar fix (Langston 1587066502753030270) | 1-system-manual/pm/archive/plan/2026-12.md (86a36fff8) |
+| 2026-12-28T11:23Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | group order: freeze repair first and alone, then the #707 bar fix (Langston 1587066502753030270) | 1-system-manual/pm/archive/plan/2026-12.md (86a36fff8) |
+| 2026-12-28T11:23Z | plan | Freeze repair deploys first and alone, then the #707 bar fix; row 107 returns at 300 decisions | Langston 1587066502753030270 | - |
