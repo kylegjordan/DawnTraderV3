@@ -58,9 +58,11 @@ LOG = logging.getLogger("token-watch.follow_up")
 #    inside the observation of that same coin: `classify_death` reads `previous.get("pairs")` behind a `previous and`
 #    short-circuit, and the tombstone attribute reads `pool_sol` / `pool_sol_source` from `prev.get(mint) or {}`. Nothing
 #    tests `mint in prev`. So an entry whose `pairs` is falsy and whose two pool fields are None gives both readers
-#    EXACTLY what absence gives -- and keeping it costs its share of a whole-file load every run (599,323 of 764,883 on
-#    staging 2026-12-28, all of them `alive: False`). A reader of any OTHER field makes this a behaviour change: add the
-#    field here first (tests/test_p10_last_seen_trim.py holds the readers to this tuple).
+#    EXACTLY what absence gives -- and keeping it costs its share of a whole-file load every run (599,323 of 764,883 in
+#    the staging file of 2026-12-28T03:43:05Z, sha256 70d126a7...c123, all of them `alive: False`; the file moves every
+#    run, so the trim receipt records its own). A reader of any OTHER field makes this a behaviour change: add the field
+#    here first (tests/test_p10_last_seen_trim.py holds the readers to this tuple: the fields read through `previous`
+#    and `_p`, and every `prev.get(` in run_hour, which must be one of the two known shapes).
 LAST_SEEN_READ_FIELDS = ("pairs", "pool_sol", "pool_sol_source")
 
 
