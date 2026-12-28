@@ -268,7 +268,14 @@ async function main(): Promise<void> {
   // The moments' phase against the 15m grid sets the measured cut size: aligned moments lose one minute from one bucket, a
   // :07 phase loses seven (Langston 1587100430804984039). Recorded, so the report names it.
   const phaseMinutes = ((fromMs % BUCKET_MS) + BUCKET_MS) % BUCKET_MS / 60_000;
-  const run: Record<string, any> = { status: 'INCOMPLETE', graded: !ungraded, startedAt: iso(startMs), windows: w, moments: { from: iso(fromMs), to: iso(toMs), step, phaseMinutes }, calls: [] };
+  // The harness's own ref, read from the checkout it runs in (Langston: the run ref is a read-site; stamp the actual sha, never
+  // one quoted in a post). A graded run refuses on a dirty tree: its numbers would belong to no commit.
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const harnessHead = execFileSync('git', ['-C', here, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  const harnessDirty = execFileSync('git', ['-C', here, 'status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).trim() !== '';
+  if (!/^[0-9a-f]{40}$/.test(harnessHead)) throw new Error(`harness HEAD unreadable: ${harnessHead}`);
+  if (harnessDirty && !ungraded) throw new Error(`harness tree at ${harnessHead} has uncommitted changes; a graded run needs a clean checkout`);
+  const run: Record<string, any> = { status: 'INCOMPLETE', graded: !ungraded, harness: { head: harnessHead, dirty: harnessDirty }, startedAt: iso(startMs), windows: w, moments: { from: iso(fromMs), to: iso(toMs), step, phaseMinutes }, calls: [] };
   const save = () => fs.writeFileSync(path.join(out, 'run.json'), JSON.stringify({ ...run, dtSqlLog: client.log }, null, 1));
   const sec = statementTimeoutSeconds(1);
   let first = true;

@@ -518,14 +518,15 @@ export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, k
         sincePrewarm: tally(graded.filter((r) => r.timestamp >= boundary)), beforePrewarm: tally(graded.filter((r) => r.timestamp < boundary)) };
   // Arrival-lag check (Langston 1587100430804984039): each class counted by the bar's age at the read (from the bucket's end).
   // A rise of head or unexplained concentrated in the youngest band says the 20-minute lag is too short.
+  const ageBands = (set: readonly RecountRow[], at: number) => AGE_BANDS_H.map(([lo, hi]) => {
+    const rs = set.filter((r) => { const h = (at - (r.timestamp + BUCKET_MS)) / 3_600_000; return h >= lo && h < hi; });
+    const counts = Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, 0])) as Record<RecountOutcome, number>;
+    for (const r of rs) counts[classifyRecount(r)]++;
+    return { hours: `${lo}-${hi === Infinity ? 'more' : hi}`, bars: rs.length, ...counts };
+  });
   const byAge = readMs === null
     ? { verdict: 'NOT RUN: no read time given' as const }
-    : { readIso: new Date(readMs).toISOString(), bands: AGE_BANDS_H.map(([lo, hi]) => {
-        const rs = all.filter((r) => { const h = (readMs - (r.timestamp + BUCKET_MS)) / 3_600_000; return h >= lo && h < hi; });
-        const counts = Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, 0])) as Record<RecountOutcome, number>;
-        for (const r of rs) counts[classifyRecount(r)]++;
-        return { hours: `${lo}-${hi === Infinity ? 'more' : hi}`, bars: rs.length, ...counts };
-      }) };
+    : { readIso: new Date(readMs).toISOString(), bands: ageBands(all, readMs) };
   // Certified split (Langston r3 ruling item 3): a property of the SERVING build, whose legacy write-back has no certified-row
   // guard. The certified count comes FIRST; zero makes the split vacuous, never "0 certified faults".
   const certifiedRows = rows.filter((r) => r.certified);
@@ -557,7 +558,10 @@ export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, k
     ? { verdict: 'NOT RUN: no prewarm capture window given' as const }
     : { interval: '15m (60m deferred)', lookbackDays: PREWARM_LOOKBACK_DAYS, symbolsWritten: prewarm.filter((p) => p.rows > 0).length,
         onScanEdge: edges.size, onScanEdgeSymbols: [...edges.keys()].sort().slice(0, sampleSize),
-        excludedInRange: excluded.length, excludedByOutcome: Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, excluded.filter((r) => classifyRecount(r) === o).length])) };
+        excludedInRange: excluded.length, excludedByOutcome: Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, excluded.filter((r) => classifyRecount(r) === o).length])),
+        // Langston 1587175074157559942: the exclusion lands on the oldest bars, where the age gradient sits; by band, the same bands as
+        // byAge, so it can be checked against that gradient rather than only as one total.
+        excludedByAge: readMs === null ? ('NOT RUN: no read time given' as const) : ageBands(excluded, readMs) };
   const lastWrite = prewarm === null ? [] : prewarm.map((p) => p.lastCapturedMs).filter((m): m is number => m !== null);
   const writeBack = prewarm === null
     ? { verdict: 'NOT RUN: no prewarm capture window given' as const }

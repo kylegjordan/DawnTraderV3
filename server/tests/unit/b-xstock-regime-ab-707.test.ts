@@ -294,6 +294,14 @@ describe("KD-286's recount — match, cut, head, unexplained, no-source (design 
     expect(s.byOutcome.cut.bars).toBe(0);
     expect(s.prewarmEdge).toMatchObject({ symbolsWritten: 2, onScanEdge: 1, onScanEdgeSymbols: ['A'], excludedInRange: 1, excludedByOutcome: { cut: 1 } });
     expect(s.writeBack).toMatchObject({ symbolsTouched: 1, symbolsRead: 2, clusters: 4, lastCapturedIso: new Date(cap + DAY).toISOString() });
+    expect((s.prewarmEdge as any).excludedByAge).toMatch(/^NOT RUN/); // no read time given
+    // with a read time, the excluded bar is counted in its age band (bucket 3 ends at T0 + 4 buckets; read 3 h later)
+    const aged = summarizeRecount([row('A', 3, 15, 10), row('A', 4, 15, 15), row('B', 4, 15, 15)], 50, null, null, T0 + 4 * BUCKET_MS + 3 * 3_600_000, null, [onEdge, inside]);
+    const bands = (aged.prewarmEdge as any).excludedByAge as Array<{ hours: string; bars: number; cut: number }>;
+    expect(bands.reduce((n, b) => n + b.bars, 0)).toBe(1);
+    expect(bands.filter((b) => b.bars === 1)).toEqual([expect.objectContaining({ cut: 1 })]);
+    expect(bands.find((b) => b.bars === 1)?.hours).toBe('2-6'); // 3 h old at the read
+    expect(bands.map((b) => b.hours)).toEqual((aged.byAge as any).bands.map((b: any) => b.hours)); // the same bands as byAge
     // control: without the prewarm read the edge bar is graded, and both sections say NOT RUN
     const n = summarizeRecount([row('A', 3, 15, 10), row('A', 4, 15, 15), row('B', 4, 15, 15)]);
     expect(n.byOutcome.cut.bars).toBe(1);
