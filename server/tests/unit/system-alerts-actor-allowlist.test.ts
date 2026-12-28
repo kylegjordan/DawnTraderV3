@@ -210,7 +210,8 @@ describe('OBJ-5 — history is not rewritten', () => {
     // legacy identity the way the historical data has it — never hand-authored.
     const legacy = await addAlert({ ...base, title: 'legacy' });
     const other = await addAlert({ ...base, title: 'other' });
-    const all = readAllAlerts();
+    // Rows come back frozen (B-XSTOCK-SCAN-STALLS design B2): author the fixture on copies.
+    const all = readAllAlerts().map((x) => ({ ...x }));
     const row = all.find((x) => x.id === legacy.id)!;
     row.state = 'acknowledged';
     row.acknowledged_at = '2026-06-19T10:00:00.000Z';

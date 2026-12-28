@@ -197,7 +197,7 @@ export interface SweepAlertRow {
 export interface SweepPosition { id: string; symbol: string; assetClass?: string | null }
 
 export interface SweepDeps {
-  listAlerts: () => SweepAlertRow[];
+  listAlerts: () => readonly SweepAlertRow[];
   resolveByKey: (key: string, by: string, evidence: string, transport: 'engine') => Promise<string[]>;
   addAlert: (opts: Record<string, unknown>) => Promise<{ id: string }>;
   /** r7 (FINDING-1): clear the engine's escalation latch and skip streak for a position, so its next skips are judged afresh

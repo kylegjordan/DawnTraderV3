@@ -126,7 +126,8 @@ describe('OBJ-2 — backfill is honest, idempotent, no-clobber', () => {
     await resolveAlert(b.id, 'CC-A', 'server/real.ts:1', 'cli');
 
     // Manually author A as a historical resolved row (ack present, no resolved_* fields).
-    const all = readAllAlerts();
+    // Rows come back frozen (B-XSTOCK-SCAN-STALLS design B2): author the fixture on copies.
+    const all = readAllAlerts().map((x) => ({ ...x }));
     const rowA = all.find((x) => x.id === a.id)!;
     rowA.state = 'resolved';
     rowA.acknowledged_at = '2026-06-01T00:00:00.000Z';

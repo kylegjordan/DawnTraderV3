@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AddAlertOptions, SystemAlert } from '../../services/system-alerts.js';
+import type { AddAlertOptions, AlertView } from '../../services/system-alerts.js';
 
 export const RING_SNAPSHOT_ALERT_KEY = 'book-state-ring-snapshot-failing';
 export const RING_WARNING_AFTER_MS = 300_000;
@@ -11,8 +11,8 @@ export type RingSymbolSettlement =
   | { symbol: string; outcome: 'rejected' | 'unknown' };
 
 interface WarningLedger {
-  addAlert(opts: AddAlertOptions): Promise<SystemAlert>;
-  readAllAlerts(): SystemAlert[];
+  addAlert(opts: AddAlertOptions): Promise<AlertView>;
+  readAllAlerts(): readonly AlertView[];
 }
 
 interface Incident {
@@ -77,7 +77,7 @@ export class RingSnapshotMonitor {
     this.appendInFlight = true;
     try {
       const ledger = await this.ledger();
-      let row: SystemAlert | undefined;
+      let row: AlertView | undefined;
       try {
         row = await ledger.addAlert({
           triggers_at: new Date(),

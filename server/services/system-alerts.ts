@@ -392,9 +392,59 @@ export interface SystemAlert {
   dedupe_key?: string | null;
 }
 
+/**
+ * B-XSTOCK-SCAN-STALLS design B (KD-276): a row as the store hands it out — DEEP-FROZEN, so no caller can change a
+ * row the store has cached. Every write builds a new row (copy-on-write) instead of assigning into an old one. tsc
+ * refuses a direct assignment into a view; the freeze makes any assignment tsc cannot see THROW (modules are strict).
+ */
+export type AlertView = Readonly<Omit<SystemAlert, 'metadata'>> & { readonly metadata: Readonly<Record<string, unknown>> };
+
+// The per-write timing record (design B, P-2; KD-285 criterion (a)). One line per lock hold, appended after the
+// lock is released, by EVERY process that writes through this module (the app, the CLI, the dispatcher), so the
+// write count and lock-hold distribution survive a restart and cover every writer. Best-effort: a failure to record
+// never fails the alert write.
+export const ALERT_TIMING_FILE = `${ALERTS_FILE.replace(/\.jsonl$/, '')}.timing.jsonl`;
+
+function recordLockTiming(op: string, waitMs: number, holdMs: number, wrote: boolean, rows: number, bytes: number): void {
+  try {
+    fs.appendFileSync(ALERT_TIMING_FILE, `${JSON.stringify({
+      at: new Date().toISOString(), pid: process.pid, op, wrote,
+      wait_ms: Math.round(waitMs * 10) / 10, hold_ms: Math.round(holdMs * 10) / 10, rows, bytes,
+    })}\n`);
+  } catch (err) {
+    console.warn(`[ALERT_STORE][TIMING_UNRECORDED] op=${op} ${(err as Error).message}`);
+  }
+}
+
+// What the current lock holder wrote, read by withLock's timing line. Only the lock holder sets it, and the lock is
+// held by at most one operation of this process at a time, so one module-level slot is enough.
+let lastWrite: { rows: number; bytes: number } | null = null;
+
 // Contention yields the event loop, including for the trading process's API.
-function withLock<T>(fn: () => T | Promise<T>): Promise<T> {
-  return withAlertFileLock(ALERTS_FILE, fn);
+async function withLock<T>(op: string, fn: () => T | Promise<T>): Promise<T> {
+  const asked = performance.now();
+  let entered = 0;
+  let left = 0;
+  let wrote: { rows: number; bytes: number } | null = null;
+  try {
+    return await withAlertFileLock(ALERTS_FILE, async () => {
+      entered = performance.now();
+      lastWrite = null;
+      try {
+        return await fn();
+      } finally {
+        left = performance.now();
+        wrote = lastWrite;
+        lastWrite = null;
+      }
+    });
+  } finally {
+    // An acquisition that never entered records nothing here: the lock module throws its own timeout.
+    if (entered > 0) {
+      const w = wrote as { rows: number; bytes: number } | null;
+      recordLockTiming(op, entered - asked, left - entered, w !== null, w?.rows ?? 0, w?.bytes ?? 0);
+    }
+  }
 }
 
 // ─── Read / parse with skip-on-error resilience ────────────────────────────
@@ -406,16 +456,56 @@ function ensureFileExists(): void {
   }
 }
 
+// ─── Design B1/B2: the parse cache and the cached lines ─────────────────────
+//
+// B1. Every writer replaces this file by temp-file-and-rename (writeAllAlertsAtomic below, the watchdog store's
+// writeDurably, and the CLI through this module), so any change gives the file a new inode. One in-process snapshot
+// is keyed on the file's identity {dev, ino, size, mtimeNs}: same identity → the parsed rows are reused; different →
+// parse once. After its own write the store stats the renamed file under the lock and installs the rows it wrote, so
+// a burst of N writes in one process parses the file once, not N times.
+// B2. Each cached row carries its line — the exact bytes read, or the stringify of a row this process wrote — so a
+// write joins cached lines and stringifies only the rows it changed.
+interface StoreIdentity { dev: bigint; ino: bigint; size: bigint; mtimeNs: bigint }
+interface StoreSnapshot { identity: StoreIdentity; rows: readonly AlertView[] }
+let snapshot: StoreSnapshot | null = null;
+const lineOf = new WeakMap<object, string>();
+
+/** Test hook (P-2): counts of full parses and of row stringifies done by this module since the last reset. */
+export const __alertStoreCounters__ = { parses: 0, stringifies: 0, disableCache: false };
+
+function identityOf(st: fs.BigIntStats): StoreIdentity {
+  return { dev: st.dev, ino: st.ino, size: st.size, mtimeNs: st.mtimeNs };
+}
+
+function sameIdentity(a: StoreIdentity, b: StoreIdentity): boolean {
+  return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeNs === b.mtimeNs;
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value !== null && typeof value === 'object') {
+    Object.freeze(value);
+    for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
+  }
+  return value;
+}
+
 /**
- * Read all alerts from the file. Malformed lines are SKIPPED with a warning,
- * not aborted. If the file doesn't exist returns []. Used by readers (CLI list,
- * API GET, per-turn AI check).
+ * The one way a changed or new row enters the store: serialised once, then RE-PARSED, so the cached row is exactly
+ * what a fresh read of the file would give (a Date becomes its string, an undefined field drops) — P-2's equivalence
+ * is on parsed rows. The row is frozen and its line cached.
  */
-export function readAllAlerts(): SystemAlert[] {
-  if (!fs.existsSync(ALERTS_FILE)) return [];
-  const raw = fs.readFileSync(ALERTS_FILE, 'utf-8');
+function materialize(row: SystemAlert | AlertView): AlertView {
+  const line = JSON.stringify(row);
+  __alertStoreCounters__.stringifies++;
+  const view = deepFreeze(JSON.parse(line)) as AlertView;
+  lineOf.set(view, line);
+  return view;
+}
+
+function parseAlertLines(raw: string): AlertView[] {
+  __alertStoreCounters__.parses++;
   const lines = raw.split('\n').filter((l) => l.trim().length > 0);
-  const result: SystemAlert[] = [];
+  const result: AlertView[] = [];
   let skipped = 0;
   for (const [idx, line] of lines.entries()) {
     try {
@@ -425,7 +515,8 @@ export function readAllAlerts(): SystemAlert[] {
         skipped++;
         continue;
       }
-      result.push(entry);
+      lineOf.set(entry, line);
+      result.push(deepFreeze(entry) as AlertView);
     } catch (_err) {
       skipped++;
       // Don't spam if many lines bad; one warning is enough
@@ -435,6 +526,33 @@ export function readAllAlerts(): SystemAlert[] {
     }
   }
   return result;
+}
+
+/**
+ * Read all alerts from the file. Malformed lines are SKIPPED with a warning,
+ * not aborted. If the file doesn't exist returns []. Used by readers (CLI list,
+ * API GET, per-turn AI check). The rows are frozen and shared with the store's
+ * cache: copy one (`{ ...row }`) before changing it.
+ */
+export function readAllAlerts(): readonly AlertView[] {
+  let fd: number;
+  try {
+    fd = fs.openSync(ALERTS_FILE, 'r');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw err;
+  }
+  try {
+    // The identity is read from the SAME open file the bytes come from, so a rename between the two cannot pair one
+    // file's identity with another file's rows.
+    const identity = identityOf(fs.fstatSync(fd, { bigint: true }));
+    if (!__alertStoreCounters__.disableCache && snapshot && sameIdentity(snapshot.identity, identity)) return snapshot.rows;
+    const rows = Object.freeze(parseAlertLines(fs.readFileSync(fd, 'utf-8')));
+    snapshot = { identity, rows };
+    return rows;
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 export type AlertDedupeState = 'absent' | 'nonterminal' | 'resolved';
@@ -452,17 +570,73 @@ export function getAlertDedupeState(dedupeKey: string): AlertDedupeState {
 }
 
 /**
- * Atomic whole-file rewrite via tmpfile-rename. Always called inside withLock().
+ * B2: join the cached line of every unchanged row; stringify only a row with no cached line (a row read through a
+ * path other than this module's parse). Every row this module changes went through materialize(), so it has one.
  */
-function serializeAlerts(alerts: SystemAlert[]): string {
-  return alerts.map((a) => JSON.stringify(a)).join('\n') + (alerts.length > 0 ? '\n' : '');
+function serializeAlerts(alerts: readonly AlertView[]): string {
+  const lines = alerts.map((a) => {
+    let line = lineOf.get(a);
+    if (line === undefined) {
+      line = JSON.stringify(a);
+      __alertStoreCounters__.stringifies++;
+      lineOf.set(a, line);
+    }
+    return line;
+  });
+  return lines.join('\n') + (alerts.length > 0 ? '\n' : '');
 }
 
-function writeAllAlertsAtomic(alerts: SystemAlert[]): void {
+/**
+ * After this process's own write, still under the lock: install the rows it wrote as the snapshot (B1).
+ * `identity` is the identity of the exact file that was written, or null when it cannot be proven — then the snapshot is
+ * dropped and the next read parses, which costs one parse and is never wrong.
+ */
+function installWritten(alerts: readonly AlertView[], bytes: number, identity: StoreIdentity | null): void {
+  const rows = Object.freeze(alerts.slice());
+  snapshot = identity ? { identity, rows } : null;
+  lastWrite = { rows: rows.length, bytes };
+}
+
+/**
+ * Atomic whole-file rewrite via tmpfile-rename. Always called inside withLock().
+ * The identity is taken from the temp file's own descriptor BEFORE the rename (a rename keeps device, inode, size and
+ * mtime), never by looking the path up afterwards: a writer that ignores the lock could swap the path in between, and
+ * the snapshot would then pair that file's identity with these rows.
+ */
+function writeAllAlertsAtomic(alerts: readonly AlertView[]): void {
   const tmp = `${ALERTS_FILE}.tmp.${process.pid}.${Date.now()}`;
   const content = serializeAlerts(alerts);
-  fs.writeFileSync(tmp, content, { mode: 0o644 });
+  const fd = fs.openSync(tmp, 'w', 0o644);
+  let identity: StoreIdentity;
+  try {
+    fs.writeFileSync(fd, content);
+    identity = identityOf(fs.fstatSync(fd, { bigint: true }));
+  } finally {
+    fs.closeSync(fd);
+  }
   fs.renameSync(tmp, ALERTS_FILE);
+  installWritten(alerts, Buffer.byteLength(content), identity);
+}
+
+/**
+ * The same rewrite with fsync of the file and its folder (the watchdog's receipt path). Inside withLock().
+ * `writeDurably` owns its descriptor, so the identity is read by path after it returns and is accepted only when the
+ * size matches what was written; otherwise the snapshot is dropped. Residual, stated: a lock-ignoring writer that
+ * renames an equal-size file into place in that gap leaves one stale cached read until the file next changes.
+ */
+async function writeAllAlertsDurable(alerts: readonly AlertView[]): Promise<void> {
+  const content = serializeAlerts(alerts);
+  const bytes = Buffer.byteLength(content);
+  await writeDurably(ALERTS_FILE, content);
+  const st = fs.statSync(ALERTS_FILE, { bigint: true });
+  installWritten(alerts, bytes, st.size === BigInt(bytes) ? identityOf(st) : null);
+}
+
+/** Replace the row at `at` with `next` (copy-on-write): a new array, every other row the same frozen object. */
+function replaceAt(all: readonly AlertView[], at: number, next: AlertView): AlertView[] {
+  const out = all.slice();
+  out[at] = next;
+  return out;
 }
 
 // ─── Public mutating API (all under lock) ──────────────────────────────────
@@ -497,7 +671,7 @@ export interface AddAlertOptions {
  * suppression to a resolved row for immutable event identities. Callers that
  * omit `dedupe_key` get the original always-append behavior.
  */
-export async function addAlert(opts: AddAlertOptions): Promise<SystemAlert> {
+export async function addAlert(opts: AddAlertOptions): Promise<AlertView> {
   ensureFileExists();
   const triggersAtISO = typeof opts.triggers_at === 'string' ? opts.triggers_at : opts.triggers_at.toISOString();
   const entry: SystemAlert = {
@@ -522,8 +696,8 @@ export async function addAlert(opts: AddAlertOptions): Promise<SystemAlert> {
     recurrence_interval_seconds: opts.recurrence_interval_seconds ?? null,
     dedupe_key: opts.dedupe_key ?? null,
   };
-  let result: SystemAlert = entry;
-  await withLock(() => {
+  let result: AlertView | null = null;
+  await withLock('add', () => {
     const all = readAllAlerts();
     if (opts.dedupe_key) {
       // Dedup: a non-resolved alert with the same key already represents this
@@ -537,10 +711,11 @@ export async function addAlert(opts: AddAlertOptions): Promise<SystemAlert> {
         return;
       }
     }
-    all.push(entry);
-    writeAllAlertsAtomic(all);
+    const written = materialize(entry);
+    writeAllAlertsAtomic([...all, written]);
+    result = written;
   });
-  return result;
+  return result as unknown as AlertView;
 }
 
 /**
@@ -551,24 +726,20 @@ export async function addAlert(opts: AddAlertOptions): Promise<SystemAlert> {
  * Idempotency: state mutation persists even if subsequent post-promotion steps
  * (e.g. the Discord push) fail — caller handles push errors separately.
  */
-export async function fireDue(nowMs: number = Date.now()): Promise<SystemAlert[]> {
+export async function fireDue(nowMs: number = Date.now()): Promise<AlertView[]> {
   ensureFileExists();
-  const promoted: SystemAlert[] = [];
-  await withLock(() => {
+  const promoted: AlertView[] = [];
+  await withLock('fire', () => {
     const all = readAllAlerts();
     const nowISO = new Date(nowMs).toISOString();
-    let mutated = false;
-    for (const entry of all) {
-      if (entry.state === 'scheduled' && entry.triggers_at <= nowISO) {
-        entry.state = 'active';
-        entry.fired_at = nowISO;
-        promoted.push({ ...entry }); // clone for return so caller mutations don't affect file state
-        mutated = true;
-      }
-    }
-    if (mutated) {
-      writeAllAlertsAtomic(all);
-    }
+    // Copy-on-write (design B2): a promoted row is a NEW frozen row; every other row is the same cached object.
+    const next = all.map((entry) => {
+      if (entry.state !== 'scheduled' || entry.triggers_at > nowISO) return entry;
+      const fired = materialize({ ...entry, state: 'active', fired_at: nowISO });
+      promoted.push(fired);
+      return fired;
+    });
+    if (promoted.length > 0) writeAllAlertsAtomic(next);
   });
   return promoted;
 }
@@ -578,29 +749,30 @@ export async function fireDue(nowMs: number = Date.now()): Promise<SystemAlert[]
  * refused before any file or lock is touched; the CANONICAL value is written.
  * Returns the updated alert, or null if not found.
  */
-export async function ackAlert(id: string, by: string): Promise<SystemAlert | null> {
+export async function ackAlert(id: string, by: string): Promise<AlertView | null> {
   const actor = assertAlertActor(by); // #987: before ensureFileExists/withLock, like the evidence gate
   ensureFileExists();
-  let result: SystemAlert | null = null;
-  await withLock(() => {
+  let result: AlertView | null = null;
+  await withLock('ack', () => {
     const all = readAllAlerts();
-    const found = all.find((a) => a.id === id);
-    if (!found) return;
+    const at = all.findIndex((a) => a.id === id);
+    if (at < 0) return;
+    const found = all[at];
     if (found.state === 'active') {
-      found.state = 'acknowledged';
-      found.acknowledged_at = new Date().toISOString();
-      found.acknowledged_by = actor;
-      result = { ...found };
-      writeAllAlertsAtomic(all);
+      const acked = materialize({
+        ...found, state: 'acknowledged', acknowledged_at: new Date().toISOString(), acknowledged_by: actor,
+      });
+      writeAllAlertsAtomic(replaceAt(all, at, acked));
+      result = acked;
     } else {
       // Idempotent — if already acknowledged or resolved, return current state
-      result = { ...found };
+      result = found;
     }
   });
   return result;
 }
 
-function stampResolution(row: SystemAlert, actor: CanonicalAlertActor, evidence: string, transport: ResolveTransport): SystemAlert {
+function stampResolution(row: SystemAlert | AlertView, actor: CanonicalAlertActor, evidence: string, transport: ResolveTransport): SystemAlert {
   const now = new Date().toISOString();
   return {
     ...row,
@@ -622,7 +794,7 @@ export async function resolveAlert(
   by: string,
   evidence: string,
   transport: ResolveTransport,
-): Promise<SystemAlert | null> {
+): Promise<AlertView | null> {
   // B-ALERT-ACTOR-ALLOWLIST (#987): identity is gated first, before any file or
   // lock — a repeat resolve (the checker re-resolves by design) is bound too.
   const actor = assertAlertActor(by);
@@ -647,14 +819,14 @@ export async function resolveAlert(
     );
   }
   ensureFileExists();
-  let result: SystemAlert | null = null;
-  await withLock(() => {
+  let result: AlertView | null = null;
+  await withLock('resolve', () => {
     const all = readAllAlerts();
     const at = all.findIndex((a) => a.id === id);
     if (at < 0) return;
-    result = stampResolution(all[at], actor, evidence, transport);
-    all[at] = result;
-    writeAllAlertsAtomic(all);
+    const resolved = materialize(stampResolution(all[at], actor, evidence, transport));
+    writeAllAlertsAtomic(replaceAt(all, at, resolved));
+    result = resolved;
   });
   return result;
 }
@@ -685,23 +857,34 @@ export async function __backfillResolveProvenance__(
 ): Promise<{ backfilled: number }> {
   ensureFileExists();
   let backfilled = 0;
-  await withLock(() => {
+  await withLock('backfill', () => {
     const all = readAllAlerts();
-    for (const a of all) {
-      if (a.state !== 'resolved') continue;
+    const next = all.map((a) => {
+      if (a.state !== 'resolved') return a;
       const hasProvenance =
         a.resolved_at != null || a.resolved_by_claimed != null ||
         a.resolved_by_transport != null || a.resolution_evidence != null;
-      if (hasProvenance) continue; // no-clobber
-      a.resolved_at = a.acknowledged_at ?? null;      // reconstruction, never minted
-      a.resolved_by_claimed = a.acknowledged_by ?? null; // the only identity we have
-      a.resolved_by_transport = null;                  // honest unknown
-      a.resolution_evidence = opts.evidence;           // sanctioned sentinel
+      if (hasProvenance) return a; // no-clobber
       backfilled++;
-    }
-    if (backfilled > 0) writeAllAlertsAtomic(all);
+      return materialize(backfillProvenance(a, opts.evidence));
+    });
+    if (backfilled > 0) writeAllAlertsAtomic(next);
   });
   return { backfilled };
+}
+
+/**
+ * The backfill rule as one pure function, so the compactor applies the SAME rule to an unbackfilled resolved row it
+ * archives (design B r2 §1: the archive must not carry a row the backfill would have changed).
+ */
+export function backfillProvenance(a: SystemAlert | AlertView, evidence: ResolutionEvidenceSentinel): SystemAlert {
+  return {
+    ...a,
+    resolved_at: a.acknowledged_at ?? null,          // reconstruction, never minted
+    resolved_by_claimed: a.acknowledged_by ?? null,  // the only identity we have
+    resolved_by_transport: null,                     // honest unknown
+    resolution_evidence: evidence,                   // sanctioned sentinel
+  };
 }
 
 // ─── B-ALERT-PROTOCOL (#340): no-silent-drop stale-alert re-surface ─────────
@@ -734,7 +917,7 @@ export const RESURFACE_TTL_MS: Record<'active' | 'acknowledged', Record<'warning
 export const RESURFACE_MAX_BACKOFF_MULT = 4;
 
 export interface ResurfaceDecision {
-  alert: SystemAlert;
+  alert: AlertView;
   /** This is the Nth re-surface (1-based). */
   resurfaceCount: number;
   /** 2nd and later re-surfaces escalate to Kyle by name. */
@@ -748,7 +931,7 @@ export interface ResurfaceDecision {
  * not reset it — only resolve stops re-surfacing); acking only swaps the alert
  * onto the longer-leash TTL tier.
  */
-export function computeResurfaceStale(alerts: SystemAlert[], nowMs: number = Date.now()): ResurfaceDecision[] {
+export function computeResurfaceStale(alerts: readonly AlertView[], nowMs: number = Date.now()): ResurfaceDecision[] {
   const out: ResurfaceDecision[] = [];
   for (const a of alerts) {
     if (a.state !== 'active' && a.state !== 'acknowledged') continue; // scheduled/resolved never re-surface
@@ -772,21 +955,21 @@ export function computeResurfaceStale(alerts: SystemAlert[], nowMs: number = Dat
  * posts the re-surface. Returns the updated alert, or null if not found / now
  * resolved (a race where it resolved between compute and mark — skip).
  */
-export async function markResurfaced(id: string, nowMs: number = Date.now()): Promise<SystemAlert | null> {
+export async function markResurfaced(id: string, nowMs: number = Date.now()): Promise<AlertView | null> {
   ensureFileExists();
-  let result: SystemAlert | null = null;
-  await withLock(() => {
+  let result: AlertView | null = null;
+  await withLock('resurface', () => {
     const all = readAllAlerts();
-    const found = all.find((a) => a.id === id);
+    const at = all.findIndex((a) => a.id === id);
+    const found = at < 0 ? undefined : all[at];
     if (!found || found.state === 'resolved') return; // resolved between compute+mark → don't re-stamp
     const count = typeof found.metadata?.resurface_count === 'number' ? (found.metadata.resurface_count as number) : 0;
-    found.metadata = {
-      ...found.metadata,
-      resurface_count: count + 1,
-      last_resurfaced_at: new Date(nowMs).toISOString(),
-    };
-    result = { ...found };
-    writeAllAlertsAtomic(all);
+    const marked = materialize({
+      ...found,
+      metadata: { ...found.metadata, resurface_count: count + 1, last_resurfaced_at: new Date(nowMs).toISOString() },
+    });
+    writeAllAlertsAtomic(replaceAt(all, at, marked));
+    result = marked;
   });
   return result;
 }
@@ -810,7 +993,7 @@ export interface ResurfaceResult {
  */
 export async function processResurface(
   nowMs: number,
-  deliver: (alert: SystemAlert, d: ResurfaceDecision) => Promise<boolean>,
+  deliver: (alert: AlertView, d: ResurfaceDecision) => Promise<boolean>,
 ): Promise<ResurfaceResult[]> {
   const out: ResurfaceResult[] = [];
   for (const d of computeResurfaceStale(readAllAlerts(), nowMs)) {
@@ -819,7 +1002,7 @@ export async function processResurface(
       out.push({ id: d.alert.id, delivered: false, skipped: 'resolved' });
       continue;
     }
-    const delivered = await deliver({ ...fresh }, d);
+    const delivered = await deliver(fresh, d);
     if (delivered) await markResurfaced(d.alert.id, nowMs); // advance back-off ONLY on real delivery
     out.push({ id: d.alert.id, delivered });
   }
@@ -835,7 +1018,7 @@ export interface ListAlertsOptions {
   category?: AlertCategory | string;
 }
 
-export function listAlerts(opts: ListAlertsOptions = {}): SystemAlert[] {
+export function listAlerts(opts: ListAlertsOptions = {}): readonly AlertView[] {
   let all = readAllAlerts();
   if (opts.state) all = all.filter((a) => a.state === opts.state);
   if (opts.category) all = all.filter((a) => a.category === opts.category);
@@ -846,7 +1029,7 @@ export function listAlerts(opts: ListAlertsOptions = {}): SystemAlert[] {
  * Convenience: alerts that an AI per-turn check or the UI tab should surface.
  * These are unack'd active alerts whose `triggers_at` has already arrived.
  */
-export function listSurfaceable(): SystemAlert[] {
+export function listSurfaceable(): AlertView[] {
   const nowISO = new Date().toISOString();
   return readAllAlerts().filter(
     (a) =>
@@ -910,23 +1093,26 @@ export async function resolveAlertsByDedupePrefix(
  */
 export async function mergeAlertMetadata(
   id: string,
-  patch: Record<string, unknown> | ((current: Record<string, unknown>) => Record<string, unknown>),
+  patch: Record<string, unknown> | ((current: Readonly<Record<string, unknown>>) => Record<string, unknown>),
   durable = false,
-): Promise<SystemAlert | null> {
+): Promise<AlertView | null> {
   ensureFileExists();
-  let result: SystemAlert | null = null;
-  await withLock(async () => {
+  let result: AlertView | null = null;
+  await withLock('merge', async () => {
     const all = readAllAlerts();
-    const found = all.find((a) => a.id === id);
+    const at = all.findIndex((a) => a.id === id);
+    const found = at < 0 ? undefined : all[at];
     if (!found || found.state === 'resolved') return;
     // A function patch is computed INSIDE the lock from the row's current metadata, so a counter's read and
     // its increment are one step (B-XSTOCK-BAR-AVAILABILITY R4 C8, Langston: two raises must not both read N).
-    const current = (found.metadata ?? {}) as Record<string, unknown>;
+    // The patch receives the frozen current metadata and must RETURN a delta, never write into its argument.
+    const current = (found.metadata ?? {}) as Readonly<Record<string, unknown>>;
     const delta = typeof patch === 'function' ? patch(current) : patch;
-    found.metadata = { ...current, ...delta };
-    result = { ...found };
-    if (durable) await writeDurably(ALERTS_FILE, serializeAlerts(all));
-    else writeAllAlertsAtomic(all);
+    const merged = materialize({ ...found, metadata: { ...current, ...delta } });
+    const next = replaceAt(all, at, merged);
+    if (durable) await writeAllAlertsDurable(next);
+    else writeAllAlertsAtomic(next);
+    result = merged;
   });
   return result;
 }

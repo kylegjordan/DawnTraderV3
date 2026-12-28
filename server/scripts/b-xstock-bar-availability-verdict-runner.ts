@@ -83,6 +83,7 @@ import {
   type AddAlertOptions,
   type AlertDedupeState,
   type SystemAlert,
+  type AlertView,
 } from '../services/system-alerts.js';
 import {
   GRADED_WINDOW_START_SQL,
@@ -377,7 +378,7 @@ export function buildVerdictAlert(
 }
 
 /** C-1 read-back: the stored row on the key must be the one returned, carrying the same state. */
-export function verdictReadBack(all: SystemAlert[], key: string, written: SystemAlert, state: string): boolean {
+export function verdictReadBack(all: readonly AlertView[], key: string, written: SystemAlert | AlertView, state: string): boolean {
   const rows = all.filter((a) => a.dedupe_key === key);
   return rows.length === 1 && rows[0].id === written.id && rows[0].metadata?.state === state;
 }
@@ -395,7 +396,7 @@ export interface RunnerDeps {
   writeEvidence: (name: string, content: string) => Promise<string>;
   dedupeState: (key: string) => AlertDedupeState;
   addAlert: (opts: AddAlertOptions) => Promise<SystemAlert>;
-  readAllAlerts: () => SystemAlert[];
+  readAllAlerts: () => readonly AlertView[];
   resolveByKey: (key: string, evidence: string) => Promise<string[]>;
   log: (line: string) => void;
 }

@@ -6296,7 +6296,8 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
             (a) => a.state === 'active' || a.state === 'scheduled',
           );
       // Sort by triggers_at ascending
-      entries.sort((a, b) => a.triggers_at.localeCompare(b.triggers_at));
+      // Rows are frozen (B-XSTOCK-SCAN-STALLS design B2) — sort a copy.
+      const sorted = [...entries].sort((a, b) => a.triggers_at.localeCompare(b.triggers_at));
 
       const surfaceable = listSurfaceable();
       res.json({
@@ -6310,7 +6311,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         // #987: the allowed actor set, served from the SSOT so the UI's ack
         // control is a <select> over it — never a hand-maintained client literal.
         actors: ALERT_ACTORS.map(({ value, tag }) => ({ value, tag })),
-        entries,
+        entries: sorted,
       });
     } catch (error: any) {
       res.status(500).json({
