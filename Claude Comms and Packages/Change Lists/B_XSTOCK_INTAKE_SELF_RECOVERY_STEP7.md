@@ -511,3 +511,5 @@ Population: Nov 24, 25, 26 (closed), 27, 30, Dec 1, 2, 3, 4, 7, 8, 21, 22, 23, 2
 **Scripts:** `Change Lists/KD183_DRILL/launch_hold.sh` and `post.sh` changed; `gate.sh` (the 14:41 gate, unchanged since Dec 28 14:08Z) added to the repo for the first time. Installed to `/root/kd183/` on staging; the previous copies kept there as `*.pre-7.2`.
 
 **Two corrections from the same message.** (i) My Dec 28 Discord post said "7 waits over 10 s"; the instrument field is `wait_gt_5000ms` = 7, i.e. **over 5 s** (§7 had it right). (ii) `5d97cffa` was already resolved by cc-a at 15:21:44Z (`acquire_timeouts=0` on 34 of 34 minute lines 14:47:37–15:20:37Z); nothing to chase.
+
+**hold.sql re-dated (17:4xZ):** the only dated line is the band check (line 5). `/root/kd183/hold_2027-01-04.sql` and `hold_2027-01-05.sql` are `hold_2026-12-28.sql` with that line's date changed (diff: line 5 only); `hold.sql` now equals the Jan 4 file (sha256 prefix `819e7225ac058cae` on both); the previous `hold.sql` kept as `hold.sql.pre-jan4`. Before Jan 5, copy `hold_2027-01-05.sql` over `hold.sql`.
