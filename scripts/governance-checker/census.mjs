@@ -882,10 +882,13 @@ export function censusAlert(r, { week, severity, storeUnreadable = false, boxPat
   // signals"). Measured over the 13 recorded weeks W40-W52 (bodies 872-984, the (w) line 84 at the scope ref): the
   // line would have shown in NONE of them. The seven at 935-984 are over 916 with three examples; the six at ≤ 916
   // carry no example clause at all, so their three-example body was already over 1,000 (Langston, Step 4 gate A F-1).
-  // So the body line is for a quiet week; the delivery every week is counts.w in the slice. Placed last it would evict
+  // So the body line is for a quiet week. counts.w is in metadata every week, but the census row reaches Discord only in a
+  // warning week (shouldDeliverToDiscord, server/services/system-alerts.ts, delivers info only for governance/breakage;
+  // this row files as verification), so the every-week carrier is the per-turn queue read and the box file, and in a
+  // warning week also the 300-char slice (Langston, Step 8, 1587049630661611602). Placed last it would evict
   // the handover clause in an ordinary week and still be dropped at maximum sizes. Dropping it first keeps every body without it byte-identical
   // to the pre-(w) builder (P45 pins that BYTE-IDENTITY against a sha taken before the change; it does not pin the order:
-  // W20 and W21 do); counts.w is in the slice every week.
+  // W20 and W21 do); counts.w is in metadata, and inside the slice, every week.
   { const body = lineFor(3, true, true, true); if (body.length <= CENSUS_BODY_MAX) return { title, body, severity }; }
   // Then examples, then the A2 handover clause. The handover split is never lost: every unplaced item carries
   // `handedOver` and `b.handover` holds the three sets, in metadata and in the box file (A2: at maximum sizes the clause
