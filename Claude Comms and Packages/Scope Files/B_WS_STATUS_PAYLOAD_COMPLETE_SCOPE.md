@@ -1,4 +1,4 @@
-# B-WS-STATUS-PAYLOAD-COMPLETE — SCOPE (Step 1, r0 DRAFT)
+# B-WS-STATUS-PAYLOAD-COMPLETE — SCOPE (Step 1, r1)
 
 change-class: non_architecture
 
@@ -38,7 +38,9 @@ So the other mode's flag disappears from the cache, and `isEngineActiveForMode` 
 
 Per-mode readers: `isEngineActiveForMode` at `use-trading.tsx:312-313` and `filter-health-widget.tsx:36`.
 
-**Server reader:** `vts-mode-audit.ts:113` (contextBridge). Step 2 checks which fields it reads, so a payload change cannot break it.
+**Server reader:** `vts-mode-audit.ts:113-125` subscribes with `contextBridge.on('trading_state_changed', …)` and reads `active || isEngineActive`, `passiveLearning` and `mode`. **OBSERVATION, NOT YET A FINDING (rule 24):** `server/services/context-bridge.ts` at the ref contains no `emit` call at all (the count is 0; the same search finds the `emit` calls in `cluster-bus.ts`, so the search can see them), and no `contextBridge.emit` exists anywhere in `server/`. `broadcast()` (`:143-`) writes to WebSocket clients. So this listener looks like it can never fire. The System Impact Map lists this listener as liveness reader 4 (*"sticks if a bus event drops"*). **Step 2 reads its history and intent** (M5A) before judging it: a dead listener to delete or reconnect, or a known decision. If it is live through a path I have not found, S2's missing `active` would set it to "trading off" on every asset-class flip. **DISPOSITION: folded into this batch's Step-2 census;** the fix is decided there, with its provenance.
+
+**A second client reader with a side effect:** `trading-mode-context.tsx:44-60` switches the user's displayed mode to the message's `mode` and invalidates every query. So any per-mode message (S1, S2) moves a user who is looking at the other mode. Step 2 decides whether that is intended (an engine start in mode X should bring the UI to X) or part of this defect.
 
 **#214:** `health-monitor.ts:442-472` `checkEngineHealth` scans the legacy `global.tradingEngines` and reports `isRunning:false` for a paper engine that is actively trading. That site is one of `#297`'s seven `global.tradingEngines` readers, so this batch names `#297` in its census and updates that issue's reader list when it changes the site (Langston 2026-10-08).
 
@@ -48,7 +50,8 @@ Per-mode readers: `isEngineActiveForMode` at `use-trading.tsx:312-313` and `filt
 - **S2:** P19-B6.5a (the per-class active gate). It broadcasts a lightweight "re-read" signal and was never meant to be a status snapshot (its comment: *"fan out a lightweight state-change so derived readers re-read"*). Disposition (1) for the sender; the client must stop treating it as a snapshot.
 - **S5:** `R9.3.HF-4.FIX` (the paper engine resume after a server restart). Disposition (3) or (5), decided at Step 2: route it through the same complete-payload path, or delete it, because S4's snapshot may already cover the resume. History read owed at Step 2: `git log -S "Engine resumed after server restart"`.
 - **#214:** `health-monitor.ts` reads a legacy per-user live registry (the #213 sibling). Disposition (2): read the authoritative engine state.
-- **Corpora searched so far:** RUNNING_ISSUES (#1164, #214, #297), SPRINT_TO_LIVE_PLAN row 2a0i, the 2a0j scope and pre-audit (the only shared file is `trading-state-sync.ts`, and 2a0j KEEPS `setAssetClassActive`, its P-6), and git history of `use-trading.tsx`. **Still owed before dispatch:** System Impact Map and System Manual sections for `trading-state-sync` and `context-bridge`; `bridge/canonical/` for the status contract; `history.mjs` per changed file.
+- **System Impact Map read:** "Trading liveness model — FIVE readers" (the database flag is the single source of truth; `setEngineActive` writes first, then broadcasts, since P19-B4b D5). This batch keeps that order: OBJ-1 reads both flags from the same truth after the write commits. **System Manual read:** the event table "Message Types Consumed by Frontend" (§5) lists `trading_state_changed` consumers as TradingModeContext and TopBar only. It omits `use-trading.tsx` (the defect site), `filter-health-widget.tsx`, `paper-open-trades-tab.tsx` and `dashboard.tsx`. **That silence is a governance gap; Step 10 updates the table.** `bridge/canonical/`: no file mentions `trading_state_changed` (grep across `bridge/canonical/*.md`), so there is no recorded original intent for the event contract.
+- **Corpora searched so far:** RUNNING_ISSUES (#1164, #214, #297), SPRINT_TO_LIVE_PLAN row 2a0i, the 2a0j scope and pre-audit (the only shared file is `trading-state-sync.ts`, and 2a0j KEEPS `setAssetClassActive`, its P-6), and git history of `use-trading.tsx`. **Owed at Step 2:** `history.mjs` per changed file, S5's history, and the M5A history of `vts-mode-audit.ts`.
 
 ## 3. Objectives
 | # | objective | verification |
