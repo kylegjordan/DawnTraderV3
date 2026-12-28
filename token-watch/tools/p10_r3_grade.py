@@ -59,7 +59,7 @@ THE STOP TERMS (KD-278, Kyle 2026-12-28 ~09:49Z, relayed by PM; they replace KD-
                CRASHED (main process "killed"/"dumped" by SEGV, ABRT or BUS). PM is told before any restore (KD-274
                standing order).
   READ-BY-HAND a NO-RECEIPT run; a LIVENESS-FAILED run whose systemd result or signal is missing or not one named
-               here; a run killed by KILL or TERM from outside (an outside kill, or a host-level memory kill, is no
+               here; a run killed by KILL or TERM from outside (an outside kill is no
                evidence the new version is faulty: Langston BLOCKER-2 1587101769207513200); and a memory stop whose
                real predecessor is NO-RECEIPT (the chain cannot be READ across a broken record, so it is neither a
                retry nor a pause: Langston BLOCKER-1). A missing or broken run record is not a result, so Infra reads
@@ -624,7 +624,7 @@ def run_action(grades, i):
         return "RESTORE", ("crashed on SIG%s: a real error, the old version comes back, PM told first "
                            "(KD-278 term 3)" % (sig,))
     if how == "killed" and sig in OUTSIDE_SIGNALS:
-        return "READ-BY-HAND", ("killed by SIG%s from outside (an outside kill, or a host-level memory kill): no evidence "
+        return "READ-BY-HAND", ("killed by SIG%s from outside: no evidence "
                                 "the new version is faulty, Infra reads this run by hand (KD-278 term 3)" % (sig,))
     return "READ-BY-HAND", ("systemd result %r, main %s/%s, is missing or not one the terms name: not a result, Infra "
                             "reads this run by hand (KD-278 term 3)" % (res, how, sig))
