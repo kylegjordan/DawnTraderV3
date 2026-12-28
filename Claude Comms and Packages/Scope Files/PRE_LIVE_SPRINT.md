@@ -2,7 +2,7 @@
 
 **Kyle's rule:** everything needed to get paper to the point where the mechanics are sound and working as intended, the thresholds / gates / regimes / strategies / scores are tuned, the prices are right, paper tells the truth, we capture the data we mean to learn from, and paper trades profitably and consistently — plus the live-mode fixes, mixed into the same push. **Everything else goes after live.** No phase names: one list, prioritised next.
 
-**In the sprint (snapshot 2026-09-28): 198** — the live order is the rows of `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, the one working order · **After live: 248** (+6 moved to the sprint, +5 struck through; the counting rule is under that heading) · **Running now (observation windows):** the plan's §5 · **Parked by Kyle: 7** · awaiting owner confirmation: see the draft's UNCONFIRMED section.
+**In the sprint (snapshot 2026-09-28): 198** — the live order is the rows of `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, the one working order · **After live: 248** (+6 moved to the sprint, +5 struck through; the counting rule is under that heading) · **Running now (observation windows):** the plan's §5 · **Parked by Kyle: 5** · awaiting owner confirmation: see the draft's UNCONFIRMED section.
 
 > ⚠️ **Category is not schedule (Langston S1):** the counts below say WHY an item was in the sprint; WHEN it runs is the sprint plan's §4 (`1-system-manual/SPRINT_TO_LIVE_PLAN.md`), the one working order. Plan from §4, not from these counts.
 
@@ -18,7 +18,7 @@
 | 6. Live-mode readiness — the live engine, risk controls on real money, security, the key, the environment | 48 |
 | 7. The evidence — trading profitably and consistently in paper | 3 |
 
-> ⛔ **HAND-MAINTAINED SINCE 2026-09-29 — EDIT THIS FILE DIRECTLY; DO NOT RE-RUN `scripts/inventory/`** (Langston ruling 2026-09-29). It was first BUILT from `PRE_LIVE_INVENTORY_DRAFT.md` (Langston-approved r8) by `scripts/inventory/sort.py`, with the working order from `order.py` and Kyle's decisions in `kyle_decisions.json`. `sort.py`, `order.py`, `plan_doc.py` and `push_keys.json` were DELETED by sprint row 1 `B-PLAN-CURRENCY-CHECK` (2026-09-30; `1-system-manual/DELETED_COMPONENTS_LOG.md`, the `B-PLAN-CURRENCY-CHECK` entry); a green `order.py` run was never evidence the plan is complete. The working plan is `1-system-manual/SPRINT_TO_LIVE_PLAN.md`, also hand-maintained. The scripts still in `scripts/inventory/` point into NEW Claude's clone: making every one of them take its repo root from the environment and fail closed when it is unset is sprint row 1c `B-INVENTORY-SCRIPT-ROOT-REDIRECT` (CC-A, `#1119`), which the deletion does not discharge (Langston, 2026-09-30).
+> ⛔ **HAND-MAINTAINED SINCE 2026-09-29 — EDIT THIS FILE DIRECTLY; DO NOT RE-RUN `scripts/inventory/`** (Langston ruling 2026-09-29). It was first BUILT from `PRE_LIVE_INVENTORY_DRAFT.md` (Langston-approved r8) by `scripts/inventory/sort.py`, with the working order from `order.py` and Kyle's decisions in `kyle_decisions.json`. `sort.py`, `order.py`, `plan_doc.py` and `push_keys.json` were DELETED by sprint row 1 `B-PLAN-CURRENCY-CHECK` (2026-09-30; `1-system-manual/DELETED_COMPONENTS_LOG.md`, the `B-PLAN-CURRENCY-CHECK` entry); a green `order.py` run was never evidence the plan is complete. The working plan is `1-system-manual/SPRINT_TO_LIVE_PLAN.md`, also hand-maintained. The scripts left in `scripts/inventory/` pointed into NEW Claude's clone; sprint row 1c `B-INVENTORY-SCRIPT-ROOT-REDIRECT` (CC-A, `#1119`) deleted them on 2026-12-27 rather than redirecting them (Langston ruling Q1; `1-system-manual/DELETED_COMPONENTS_LOG.md`, its entry). Only `batch_ids.py` and its test remain there. Kyle's decisions register is now `1-system-manual/pm/decisions/kyle_decisions.json`, a closed record.
 
 ## Where the sprint order lives
 
@@ -310,12 +310,12 @@ The sprint order is `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, and the observ
 - row 16a B-WRITE-TIMEOUT-ORDERING (CC-C) — the database's own timeout should cut a slow price-bar write before the app gives up; measured as a short burst at restart, not a calibration blocker (Kyle 2026-11-04, calibration-first rule: after live)
 - row 59g1b B-VTS-TELEMETRY-UNPARSEABLE-DAYS (`#1213`, CC-C) — four days of VTS telemetry files unreadable and skipped without an alert; a diagnostics record, not a calibration input (Kyle 2026-11-04: after live)
 
-## Parked by Kyle — 7 (unchanged)
+## Parked by Kyle — 5 (recounted 2026-12-28: `#392` unparked by KD-122)
 
 - B-ALERT-DEDUPE-REASON-DRIFT — parked by Kyle, deliberately undated
 - B-GOV-INTEGRITY-2 — parked by Kyle, deliberately undated · carries `#481` (the general governed-read helper and lint; the dangerous shape is already blocked by a hook) · `#480` · `#485` (CC-B's leg) — added 2026-09-30 when their dated homes were placed here · **re-homed when Kyle unparks it, or on the first leg that blocks sprint work** (Langston 2026-09-30; the owner cell stays empty while parked)
 - ~~B-RULES-1E-LANGSTON-SLIM — parked by Kyle, deliberately undated~~ — UNPARKED 2026-10-20: folded into `B-LANGSTON-CLAUDEMD-RESIDUAL`, which Kyle slotted in `SPRINT_TO_LIVE_PLAN.md` right after `B-LANGSTON-RELIEF` (`#974`)
-- #392 — parked by Kyle, deliberately undated
+- ~~#392 — parked by Kyle, deliberately undated~~ — UNPARKED 2026-11-26 (KD-122): `B-XSTOCK-HOLIDAY-CALENDAR`, `SPRINT_TO_LIVE_PLAN.md` row 166b1
 - #668 — the governance-standardisation arc — a DIFFERENT thing from B-SIZING-DEC-RESTORE, which only cites it
 - #693 — parked by Kyle, deliberately undated
 - #741 — parked by Kyle, deliberately undated

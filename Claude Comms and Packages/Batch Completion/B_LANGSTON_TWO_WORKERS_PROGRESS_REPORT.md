@@ -294,6 +294,48 @@ If the batch closes with q1 unrun, the close answers the wait question (W), not 
 - **Reach.** Neither instrument sees a defect a session found after close if that session neither drew a Langston ruling nor wrote a trailer. Instrument 1 also misses a ruling whose late-stage or negative word falls after its first 1,500 characters.
 - **`NOT RE-READ`:** the classification is mine, from each ruling's own text. q4 changes no decision, so it was not given a fresh reader. Langston can re-derive it from the message ids and the two rules above.
 
+## 6i. Step 9 — the file-name lane rule (2026-12-27)
+
+A dispatch that named a document in its opening opened a lane for a batch it was not about. The fix (`3c2abd18d`, `a2f2b5006`, carries `8901498a6`) stops a file or folder name counting as a batch id; Langston PROCEED `1586839138186043543`. Full record: change list, "Step 9 — the file-name lane rule". The known gap (a path naming the task's own batch now goes to `shared`) is recorded on `#1248`. No registered read was open, so the restart counts for nothing. Installed 2026-12-27T22:18:57Z (change list for the receipt).
+
+## 6j. q1 AFTER sample — enumerated by the §5 rule (2026-12-27)
+
+**Rule (§5, written 2026-12-02, before this enumeration):** the first 8 overlapped Step-2/Step-4 gate verdicts after
+2026-11-21T00:13:33Z, in message-id order. "Overlapped" is the pre-registration's §1 definition: another task's
+[start, end] in `/var/log/langston-tasks.jsonl` intersects this one's. The inclusion and exclusion terms are §5's.
+
+**How it was read:** a script on Helsinki took every `text`/`reply` task in `/var/log/langston-tasks.jsonl` posted after
+the cut, kept the overlapped ones, joined each to its reply in `/var/log/cc-discord-inbox.jsonl` (`langston_outbound`
+with `reply_to` = the task's message id), kept those whose reply carries a ruling word, and printed the dispatch and
+the reply heads in message-id order. The 16 task rows with no post time are all `self_advance`, so the text-only filter
+excludes them anyway. Gate assignment was then made by me from each dispatch's own text.
+
+| # | dispatch id | UTC | lane | gate |
+|---|---|---|---|---|
+| 1 | `1573508431829016618` | 11-21 01:20:44 | batch:B-XSTOCK-BAR-AVAILABILITY | Step 4, R7d diff |
+| 2 | `1573658829516701818` | 11-21 11:18:22 | batch:B-WORKFLOW-IMPROVE | Step 4, gate 3 (re-sent) |
+| 3 | `1574042286751219743` | 11-22 12:42:05 | shared | Step 2, B-DB-READONLY-ROLE merged audit and plan |
+| 4 | `1574047891704778783` | 11-22 13:04:21 | batch:B-XSTOCK-BAR-AVAILABILITY | Step 4, R2' |
+| 5 | `1574047926240546889` | 11-22 13:04:30 | shared | Step 4, B-DB-READONLY-ROLE CI carrier `5c3dc612a` |
+| 6 | `1574056968786550969` | 11-22 13:40:25 | shared | Step 2, B-AI-BRIEF-OFF |
+| 7 | `1574076675421896847` | 11-22 14:58:44 | batch:B-XSTOCK-BAR-AVAILABILITY | Step 4, R2' round 2 at `9876582f9` |
+| 8 | `1574076759333142670` | 11-22 14:59:04 | shared | Step 2, B-DB-REGIME-ENUM-ALIGN |
+
+The ids are the DISPATCHES (what Coltrane gets, with their refs); each verdict is the `langston_outbound` row whose
+`reply_to` is that id.
+
+**Excluded inside the span, with the reason** (overlapped, ruling-bearing, not a Step-2/Step-4 gate):
+- Step 8: `1573508961045577891`, `1573523237197971617`, `1574020007661408428`, `1574030166592852089`, `1574057357732876359`.
+- Step 11: `1573523343531970735`, `1574021724092104876`, `1574043238854041745`, `1574048480530272419` (a close follow-up).
+- Step 1 scope rulings: `1574033119823274039`, `1574047972746985493`, `1574051982111678506`.
+- `1573661002971611199`: a withdrawal; Langston replies that there is nothing to rule on.
+
+**Labelled `NOT RE-READ`:** as at §5, the gate assignment is mine, from each row's own text. Coltrane or Langston may
+re-derive it from the ids.
+
+**State:** the sample is fixed. The q1 pass itself (Coltrane, blind, 8 + 8 dispatches) is NOT RUN. Whether to run it
+goes to Kyle through PM, because Kyle's standing rule is that he requests Coltrane unless he assigns others.
+
 ## 7. The pre-registered close criterion (quoted from `B_LANGSTON_TWO_WORKERS_PRE_REGISTRATION.md` §4, unchanged)
 
 - **W:** "PASS: under 20 min on the first qualifying day after switch-on"; the 7-day median is reported beside it. Per A-1, a miss is read beside the after-window's shared-lane share.
@@ -315,8 +357,9 @@ If the batch closes with q1 unrun, the close answers the wait question (W), not 
 
 - `Scope Files/B_LANGSTON_TWO_WORKERS_SCOPE.md`, `..._PRE_AUDIT.md`, `..._PRE_REGISTRATION.md`
 - `Change Lists/B_LANGSTON_TWO_WORKERS_CHANGE_LIST.md`
-- `GOVERNANCE_EXCEPTIONS.md`: the declared-open row since 2026-11-06T14:05:30Z
+- `GOVERNANCE_EXCEPTIONS.md`: the declared-open row since 2026-11-06T14:05:30Z (re-justified 2026-12-27)
 - `SPRINT_TO_LIVE_PLAN.md`: row 4a
+- `RUNNING_ISSUES.md` `#1248`: the Step-9 lane rule's accepted gap (2026-12-27)
 - Langston's `MEMORY.md`: delivery-board section shortened, retry recipe (Step 6)
 - this report
 

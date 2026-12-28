@@ -201,17 +201,11 @@ export function computeADX(ohlcData: OHLCData[], period: number = 14): number {
  * TFS threshold 0.30 is the only tested value that passes the 2.0% flicker ceiling.
  * See BATCH_62_PHASE0_REPLAY_ANALYSIS.md §1.3 for the sweep evidence.
  *
- * B67.1: Required `macroModifier` parameter — multiplies the computed
- * confidence BEFORE the final clamp. Label is unchanged. Per Kyle directive
- * 2026-04-29 (no fallbacks), the parameter is REQUIRED. Caller must compute
- * the appropriate modifier value (1.0 = identity / no modulation; values in
- * [0.85, 1.05] when B67.1 is producing a real modulation). Caller produces
- * the value via `computeMacroModifier()` from `macro-modifier.ts`.
- *
- * Confidence clamp: post-modifier upper bound raised 0.95 → 1.0 to accommodate
- * 0.95 × 1.05 = 0.9975. Verified zero callers asserting on the prior 0.95
- * ceiling (BATCH_67_1_PRE_AUDIT.md §1.1). Lower bound 0.4 retained as hard
- * floor — pre-B67 invariant for downstream consumers.
+ * B-NEWS-ALTDATA-LAYER objective 9 (row 124c): the B67.1 `macroModifier`
+ * parameter and its multiply are RETIRED — nothing decision-bearing read the
+ * modulated value and it was never shown to predict (pre-audit B3). The
+ * confidence returned is the branch's own value, capped at 1.0 (see the
+ * comment at the cap below for both bounds).
  *
  * B67.4 cheap-tier bundle: `dbsSlope` 3rd parameter added (per-pair, not config —
  * see BATCH_67_4_PRE_AUDIT.md §B.1 File 3 + §C.1). Used by the new B68.5 Path B
@@ -223,16 +217,11 @@ export function computeADX(ohlcData: OHLCData[], period: number = 14): number {
  *                   computed inside `directionalBias.slope`). Used by B68.5
  *                   Path B sustainability gate. Pass 0.0 in advisory paths
  *                   to neutralize the gate.
- * @param macroModifier - REQUIRED B67.1 multiplier on confidence. Caller
- *                        passes 1.0 for the identity case (no modulation),
- *                        or the value from `computeMacroModifier()` when
- *                        applying B67.1 modulation.
  */
 export function calculatePairRegime(
   ohlcData: OHLCData[],
   dbsScore: number,
   dbsSlope: number,
-  macroModifier: number,
   regimeConfig: RegimeConfig,
   // B79.0n.MCE: REQUIRED — the prior `assetClass: string = 'crypto_spot'`
   // silent default is removed. Every caller passes an explicit asset class;
@@ -349,15 +338,17 @@ export function calculatePairRegime(
     confidence = 0.50 + Math.min(vol * 5, 0.10) + Math.min(absDbs * 0.15, 0.05);
   }
 
-  // B67.1: apply macro modifier BEFORE final clamp. macroModifier defaults to
-  // 1.0 (no-op) for callers that haven't been updated. Upper bound raised
-  // 0.95 → 1.0 (see function header).
-  // B67.5-prep (2026-05-03): floor sourced from `regimeConfig.b67_5PostCompositionFloor`
-  // (tunable module_constant) instead of hardcoded 0.4. Default at 0.45 to
-  // accommodate the expanded modulation chain — see RegimeConfig field
-  // documentation + Langston cc-inbox #885 O.1.
-  confidence = confidence * macroModifier;
-  confidence = Math.min(Math.max(confidence, regimeConfig.b67_5PostCompositionFloor), 1.0);
+  // Upper bound 1.0 (B67.1 raised it from 0.95): kept, because the IE branch has
+  // no ceiling of its own — e.g. crypto vol 0.05, ADX 90, |DBS| 0.8 gives 1.03.
+  // Lower bound REMOVED (B-NEWS-ALTDATA-LAYER objective 9, rule 18): the B67.1
+  // multiply was the only way below 0.50, and with it gone the classifier's own
+  // minimum is min(0.50 — the ST literal above — , regimeConfig.tfsDesatMin),
+  // where tfsDesatMin is module_constants regime_classifier.b67_3_5_tfs_desat_min
+  // (resolved in market-context-engine.ts). A kept 0.45 floor would silently
+  // override that DB-governed value if it were ever set lower. The constant
+  // `b67_5_post_composition_floor` stays: the VTS and orchestrator modulated
+  // chains still clamp with it. Branch minima at the live values: pre-audit B3.1.
+  confidence = Math.min(confidence, 1.0);
 
   return {
     regime,
@@ -431,15 +422,14 @@ export function getDynamicRegimeScore(ohlcData: OHLCData[]): {
   score: number;
   metrics: { adx: number; volatility: number };
 } {
-  // B67.1: macroModifier required. B67.4 cheap-tier (2026-05-01): dbsSlope
-  // also required. This advisory function (per SIM §5.4) doesn't have macro
-  // context or DBS slope available — pass 0.0 / 1.0 explicitly for identity
+  // B67.4 cheap-tier (2026-05-01): dbsSlope required. This advisory function
+  // (per SIM §5.4) has no DBS slope available — pass 0.0 explicitly
   // (advisory call, not the live classification path).
   // B79.0n.MCE: advisory path (per SIM §5.4 — not the live classification
   // route, no routing decision flows from this). Pass crypto_spot explicitly
   // as the neutral asset class; this convenience function has no symbol or
   // asset-class context available.
-  const result = calculatePairRegime(ohlcData, 0, 0, 1.0, DEFAULT_REGIME_CONFIG, 'crypto_spot' as const);
+  const result = calculatePairRegime(ohlcData, 0, 0, DEFAULT_REGIME_CONFIG, 'crypto_spot' as const);
   const score = calculateRegimeScore(result.regime, {
     adx: result.adx,
     volatility: result.volatility
@@ -453,10 +443,6 @@ export function getDynamicRegimeScore(ohlcData: OHLCData[]): {
       volatility: result.volatility
     }
   };
-}
-
-export function isHighConfidenceRegime(result: RegimeCalculationResult): boolean {
-  return result.confidence >= 0.70;
 }
 
 /**

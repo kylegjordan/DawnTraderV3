@@ -55,6 +55,13 @@ export interface ActiveFilteredPair {
   // Directive 11.4C.1). Was dropped at this intake — the third transit-drop
   // instance (DBS, patternType, pool). Carried so the genesis capture stamps it.
   pool?: 'ideal' | 'rotational';
+  // B-TRADE-RECORD-JOINABILITY P4b (row 114, OBJ-2): the FX5 scan pass that ADMITTED this entry
+  // (fx5-scanner.ts scanMode's `scanCycleId`). Stamped when the entry is created or re-added
+  // after expiry, NEVER on the REB 2.2 skip of a live entry — so it names the pass whose
+  // pre_filter rows sit beside this entry's admission, which is the join an outcome reader
+  // needs. null = the entry did not come from a scan pass (the unified-filter-gateway cold
+  // hydration). The signal orchestrator copies it onto its sqe/admitted archive rows.
+  scanPassId?: string | null;
   fx5Snapshot?: {             // Optional: snapshot of FX5 metrics when added
     volume24h: number;
     dailyRange: number;
@@ -290,7 +297,10 @@ class ActiveFilterPoolService {
       // accept + store it (field name matches the caller's objects; zero caller change).
       poolType?: 'ideal' | 'rotational';
     }>,
-    skipPassiveCheck: boolean = false
+    skipPassiveCheck: boolean = false,
+    // B-TRADE-RECORD-JOINABILITY P4b: the admitting scan pass (see ActiveFilteredPair.scanPassId).
+    // Both production callers pass it explicitly (FX5: the pass id; the gateway: null).
+    scanPassId: string | null = null
   ): {
     added: number;
     updated: number;
@@ -352,6 +362,7 @@ class ActiveFilterPoolService {
             // reorg-B3 (#233): carry the survivor's DI as the at-queue snapshot (see ActiveFilteredPair.di)
             di: survivor.DI,
             pool: survivor.poolType,  // P19-B8.12: scanner's ideal/rotational marking
+            scanPassId,  // row 114 P4b: re-added after expiry ⇒ the re-adding pass
             fx5Snapshot: {
               volume24h: survivor.volume24h,
               dailyRange: survivor.dailyRange,
@@ -387,6 +398,7 @@ class ActiveFilterPoolService {
           // reorg-B3 (#233): carry the survivor's DI as the at-queue snapshot (see ActiveFilteredPair.di)
           di: survivor.DI,
           pool: survivor.poolType,  // P19-B8.12: scanner's ideal/rotational marking
+          scanPassId,  // row 114 P4b: a new entry ⇒ this pass
           fx5Snapshot: {
             volume24h: survivor.volume24h,
             dailyRange: survivor.dailyRange,
@@ -427,7 +439,9 @@ class ActiveFilterPoolService {
       dbsSlope?: number;
       poolType?: 'ideal' | 'rotational';  // P19-B8.12
       DI?: number;
-    }>
+    }>,
+    // B-TRADE-RECORD-JOINABILITY P4b: the admitting scan pass (see ActiveFilteredPair.scanPassId).
+    scanPassId: string | null = null
   ): {
     added: number;
     skipped: number;
@@ -487,6 +501,7 @@ class ActiveFilterPoolService {
         dbsSlope: survivor.dbsSlope,
         di: survivor.DI,
         pool: (survivor as { poolType?: 'ideal' | 'rotational' }).poolType,  // P19-B8.12
+        scanPassId,  // row 114 P4b: new or re-added after expiry (the live-entry skip is above)
         fx5Snapshot: {
           volume24h: survivor.volume24h,
           dailyRange: survivor.dailyRange,
@@ -736,7 +751,7 @@ class ActiveFilterPoolService {
    * Directive 8.8.4-C.14.B: Get FX5 pool data for an instrument (class + symbol).
    * Returns null if not found (for proper NULL storage).
    */
-  getFX5DataForSymbol(assetClass: AssetClass, symbol: string, mode: 'paper' | 'live'): { price: number; volume24h: number; dbsScore?: number; di?: number; pool?: 'ideal' | 'rotational' } | null {
+  getFX5DataForSymbol(assetClass: AssetClass, symbol: string, mode: 'paper' | 'live'): { price: number; volume24h: number; dbsScore?: number; di?: number; pool?: 'ideal' | 'rotational'; scanPassId: string | null } | null {
     const entry = this.findEntry(assetClass, symbol, mode);
     if (!entry) return null;
 
@@ -751,7 +766,10 @@ class ActiveFilterPoolService {
       dbsScore: entry.dbsScore,
       di: entry.di,
       // P19-B8.12: the ideal/rotational marking for the genesis display capture.
-      pool: entry.pool
+      pool: entry.pool,
+      // B-TRADE-RECORD-JOINABILITY P4c: the pass that admitted this entry, for the orchestrator's
+      // sqe/admitted archive rows. null when the entry carries none (gateway hydration).
+      scanPassId: entry.scanPassId ?? null
     };
   }
 }

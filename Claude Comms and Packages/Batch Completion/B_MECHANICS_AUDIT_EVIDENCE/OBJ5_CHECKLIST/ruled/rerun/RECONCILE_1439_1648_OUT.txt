@@ -1,0 +1,4 @@
+trial clauses 1440 · checker clauses 1649 · in both 1440 · trial not in checker 0 · checker not in trial 209
+  130  checker only: keyless clause after a converge marker
+   77  checker only: row: read loc follows a label (B rows), trial row regex misses it
+    2  checker only: multi-fork key (F1,F2 ...)

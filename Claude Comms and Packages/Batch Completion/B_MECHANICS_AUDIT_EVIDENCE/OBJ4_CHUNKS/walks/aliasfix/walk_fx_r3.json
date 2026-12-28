@@ -1,0 +1,98 @@
+{
+ "tool": "obj4_callwalk.mjs",
+ "root": "C:\\Users\\kyleg\\AppData\\Local\\Temp\\claude\\082dc79f682c0b74\\66dbb030-b3cb-4448-8086-39344c645007\\scratchpad\\aliasfix",
+ "head": "542cec04500504faaacd2cc5f71c904e05ef2290",
+ "ts_version": "5.6.3",
+ "program_files": 2,
+ "program_by_dir": {
+  "server/a.ts .ts": 1,
+  "server/b.ts .ts": 1
+ },
+ "excluded_files": 0,
+ "excluded_by_dir": {},
+ "stop_tally": {
+  "TOP LEVEL": 2,
+  "NO REFERENCES in the program": 2,
+  "SEEN": 1
+ },
+ "results": [
+  {
+   "id": "FX1",
+   "site": "server/a.ts:3",
+   "own_try": null,
+   "walk": {
+    "fn": "fire",
+    "at": "server/a.ts:2",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/a.ts:8",
+      "text": "export { fire2 };",
+      "test": false,
+      "via": "alias at server/a.ts:6",
+      "try_at": null,
+      "stop": "TOP LEVEL: module load or registration"
+     },
+     {
+      "ref": "server/a.ts:10",
+      "text": "fire2('a');",
+      "test": false,
+      "via": "alias at server/a.ts:6",
+      "try_at": null,
+      "up": {
+       "fn": "local",
+       "at": "server/a.ts:9",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+       "excluded_sweep": [],
+       "excluded_sweep_verdict": "absent from all 0 excluded files (textual)"
+      }
+     },
+     {
+      "ref": "server/a.ts:8",
+      "text": "export { fire2 };",
+      "test": false,
+      "via": "alias at server/a.ts:7",
+      "try_at": null,
+      "stop": "TOP LEVEL: module load or registration"
+     },
+     {
+      "ref": "server/a.ts:10",
+      "text": "fire2('a');",
+      "test": false,
+      "via": "alias at server/a.ts:7",
+      "try_at": null,
+      "up": {
+       "fn": "local",
+       "at": "server/a.ts:9",
+       "stop": "SEEN: expanded earlier at server/a.ts:9"
+      }
+     },
+     {
+      "ref": "server/b.ts:3",
+      "text": "fire('');",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "useIt",
+       "at": "server/b.ts:2",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+       "excluded_sweep": [],
+       "excluded_sweep_verdict": "absent from all 0 excluded files (textual)"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

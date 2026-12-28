@@ -1,0 +1,4 @@
+id	accessor	file	line	function	stratum
+A290	getCachedNumbersForModule	server/strategies/support-bounce.ts	172	detectSupportBounce@161	N
+A291	getCachedNumbersForModule	server/strategies/volatility-edge.ts	80	detectVolatilityEdge@71	N
+A292	getCachedNumberRequired	server/strategies/volatility-edge.ts	100	detectVolatilityEdge@71	R

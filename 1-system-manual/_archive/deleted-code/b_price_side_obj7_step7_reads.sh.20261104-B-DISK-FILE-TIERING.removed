@@ -36,7 +36,7 @@ grep -F "[9.3][REWARM]" "$OUT" | after | wc -l
 grep -F "[9.3][KALMAN]" "$OUT" | after | wc -l
 echo "=== P-7e: bookTickerDisagreement from /api/xstocks/filter-diagnostics (key path searched, absent is printed) ==="
 TOKEN=$(curl -s -X POST http://localhost:5000/api/auth/login -H "Content-Type: application/json" \
-  -d '{"username":"testuser123","password":"SecurePass123!"}' \
+  -d '{"username":"testuser123","password":"[REDACTED-B-CREDENTIALS-PRIVATE-REPO]"}' \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])')
 curl -s -H "Authorization: Bearer $TOKEN" http://localhost:5000/api/xstocks/filter-diagnostics | python3 -c '
 import json, sys

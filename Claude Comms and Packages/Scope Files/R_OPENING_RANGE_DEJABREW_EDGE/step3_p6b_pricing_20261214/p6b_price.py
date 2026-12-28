@@ -116,90 +116,12 @@ def pct(v, q):
     v = sorted(v)
     return v[min(len(v) - 1, int(q * (len(v) - 1) + 0.5))]
 
-# ------------------------------------------------------------------------------------------ arguments
-ap = argparse.ArgumentParser()
-for k in ('rerun2', 'cover989', 'p4-keys', 'hot-keys', 'p4-need', 'p4-objects', 'p6-keys', 'p6-objects', 'resid',
-          'revisions', 'warm-dates', 'quotes', 'out-dir'):
-    ap.add_argument('--' + k, required=True)
-ap.add_argument('--bars', nargs='+', required=True,
-                help='archive_bars.csv, p2b_gap_bars.csv, then the four live pulls (P2 s5a order; first row wins)')
-a = ap.parse_args()
-OUT_DIR = a.out_dir
-os.makedirs(OUT_DIR, exist_ok=True)
-
-# ------------------------------------------------------------------------------------------ S9 provenance
-me = open(os.path.abspath(__file__), 'rb').read()
-P('== provenance ==')
-P('script', os.path.abspath(__file__), 'sha256=%s git_blob=%s bytes=%d' % (
-    hashlib.sha256(me).hexdigest(), hashlib.sha1(b'blob %d\0' % len(me) + me).hexdigest(), len(me)))
-P('utc_start', datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'python', sys.version.split()[0])
-for k in ('rerun2', 'cover989', 'p4_keys', 'hot_keys', 'p4_need', 'p4_objects', 'p6_keys', 'p6_objects', 'resid',
-          'revisions', 'warm_dates', 'quotes'):
-    P('input', k, getattr(a, k), file_info(getattr(a, k)))
-for i, p in enumerate(a.bars):
-    P('input bars[%d]' % i, p, file_info(p))
-
-# ------------------------------------------------------------------------------------------ S0 population
-P('\n== S0 population ==')
-rr = {}
-with open(a.rerun2, newline='') as f:
-    for r in csv.DictReader(f):
-        rr[(r['tbl'], r['sym'], r['date'])] = r
-with open(a.cover989, newline='') as f:
-    cov = list(csv.DictReader(f))
-expect('cover989 rows', 989, len(cov))
-expect('cover989 groups', {'xStock spot': 444, 'xStock perp': 371, 'crypto spot': 128, 'crypto perp': 46},
-       dict(Counter(r['group'] for r in cov)))
-trades = []
-for c in cov:
-    k = (OHLC[c['tbl']], c['sym'], c['date'])
-    r = rr.get(k)
-    if r is None:
-        fatal('cover989 key not in rerun2: %s' % (k,))
-    if (r['status'], r['side'], r['signal_t'], r['group']) != ('event', '1', c['signal_t'], c['group']):
-        fatal('cover989/rerun2 disagree at %s: %s' % (k, (r['status'], r['side'], r['signal_t'], r['group'])))
-    trades.append({'c': c, 'r': r, 'tbl': k[0], 'snap': c['tbl'], 'sym': c['sym'], 'date': c['date'],
-                   'd0': datetime.strptime(c['date'], '%Y-%m-%d').date(), 'group': c['group'],
-                   'L': datetime.strptime(c['signal_t'], '%Y-%m-%d %H:%M:%S')})
-expect('bar basis (bar-side, 19a)', {'source-count-matched': 830, 'live-table': 159},
-       dict(Counter(t['r']['basis'] for t in trades)))
-
+# ------------------------------------------------------------------------------------------ pipeline helpers
+# Moved out of the pipeline unchanged (B: P7b import smoke, 19c-AMD-6). Each reads the module globals the
+# pipeline in main() binds, exactly as before; walk19a reads none.
 def keyset(path):
     with open(path, newline='') as f:
         return {(r['table'], r['symbol'], r['date']) for r in csv.DictReader(f)}
-p4k, hk = keyset(a.p4_keys), keyset(a.hot_keys)
-ck = {(t['snap'], t['sym'], t['date']) for t in trades}
-expect('p4_keys', 867, len(p4k))
-expect('hot_keys', 122, len(hk))
-if p4k & hk or (p4k | hk) != ck or len(ck) != 989:
-    fatal('key split: p4&hot=%d, p4|hot==cover989 keys: %s, distinct keys %d' % (len(p4k & hk), (p4k | hk) == ck,
-                                                                              len(ck)))
-P('key split: 867 archive + 122 hot = 989, disjoint, equal to the cover989 keys')
-
-# ------------------------------------------------------------------------------------------ S2 bars + re-walk
-P('\n== S2 bars (kd179 loader, filtered to the 989 keys after its exchange check) ==')
-need_bars = {(t['tbl'], t['sym'], t['d0']) for t in trades}
-bars = defaultdict(dict)  # (tbl, sym, date) -> {minute: (o,h,l,c)}
-foreign_exchange, conflicts, dupes, skipped = Counter(), 0, 0, 0
-for path in a.bars:
-    with open(path) as f:
-        for r in csv.DictReader(f):
-            if r["exchange"] != EXCHANGE[r["tbl"]]:
-                foreign_exchange[(r["tbl"], r["exchange"], r["symbol"])] += 1; continue
-            t = datetime.strptime(r["interval_begin"].replace("T", " ")[:19], "%Y-%m-%d %H:%M:%S")
-            if (r["tbl"], r["symbol"], t.date()) not in need_bars:
-                skipped += 1; continue
-            v = tuple(float(r[k]) for k in ("open", "high", "low", "close"))
-            m = bars[(r["tbl"], r["symbol"], t.date())]
-            if t in m:
-                dupes += 1
-                if m[t] != v: conflicts += 1
-                continue
-            m[t] = v
-P('rows dropped for an unexpected exchange:', dict(foreign_exchange) or 0)
-P('rows outside the 989 keys (not loaded):', skipped)
-P('duplicate minutes across inputs WITHIN THE 989 KEYS ONLY: %d (differing values: %d); first copy kept' % (
-    dupes, conflicts))
 
 def walk19a(m, o):
     """kd179 walk, range check through b_gross, copied; adds the exit bar (exit_t) and the expiry note."""
@@ -256,135 +178,9 @@ def walk19a(m, o):
         rec.update(stop=stop, target=target, b_exit_t=exit_t, b_note=note)
     return rec
 
-P('\n== S2 controls (both must pass before anything is priced) ==')
-c1_bad = []
-for t in trades:
-    m = bars.get((t['tbl'], t['sym'], t['d0']), {})
-    t['o'] = open_utc(t['d0'])
-    w = walk19a(m, t['o'])
-    t['w'], t['m'] = w, m
-    if w.get('status') != 'event' or w.get('side') != 1:
-        c1_bad.append((t['tbl'], t['sym'], t['date'], 'status/side', w.get('status'), w.get('side')))
-        continue
-    for fld in ('signal_t', 'entry', 'hi', 'lo', 'a_gross', 'b_status', 'b_gross'):
-        if str(w.get(fld)) != t['r'][fld]:
-            c1_bad.append((t['tbl'], t['sym'], t['date'], fld, str(w.get(fld)), t['r'][fld]))
-for b in c1_bad[:50]:
-    P('  CONTROL-1 MISMATCH', b)
-expect('control 1 (re-walk reproduces rerun2 signal_t, entry, hi, lo, a_gross, b_status, b_gross; string-equal)',
-       0, len(c1_bad))
-if c1_bad:
-    fatal('control 1 failed')
-
-c2_bad, st_count = [], Counter()
-for t in trades:
-    w = t['w']
-    st_count[w['b_status']] += 1
-    if w['b_status'] not in ('stop', 'target'):
-        continue
-    x, n = w['entry_t'], 0
-    while x < w['b_exit_t']:
-        if x in t['m']:
-            _, h, l, _c = t['m'][x]
-            if l <= w['stop'] or h >= w['target']:
-                n += 1
-        x += timedelta(minutes=1)
-    if n:
-        c2_bad.append((t['tbl'], t['sym'], t['date'], n))
-if set(st_count) - {'stop', 'target', 'expiry'}:
-    fatal('unexpected 19a b_status %s' % dict(st_count))
-expect('19a b_status over the 989', {'stop': 199, 'target': 200, 'expiry': 590}, dict(st_count))
-for b in c2_bad[:50]:
-    P('  CONTROL-2 MISMATCH (crossing bars before the recorded exit bar)', b)
-expect('control 2 (stop/target trades: crossing bars in [entry bar, exit bar))', 0, len(c2_bad))
-if c2_bad:
-    fatal('control 2 failed')
-notes = Counter(t['w']['b_note'] for t in trades if t['w']['b_note'])
-P('expiry trades whose o+89 bar is missing (19a priced lastc):', dict(notes) or 0)
-P('exit-bar offset (exit bar - entry bar, minutes) per group x b_status:')
-for g in GROUPS:
-    for s in ('stop', 'target', 'expiry'):
-        v = [(t['w']['b_exit_t'] - t['w']['entry_t']) // timedelta(minutes=1) for t in trades
-             if t['group'] == g and t['w']['b_status'] == s]
-        if v:
-            P('  %-12s %-6s n=%d min=%d p25=%d median=%s p75=%d max=%d | %s' % (
-                g, s, len(v), min(v), pct(v, .25), st.median(v), pct(v, .75), max(v),
-                ' '.join('%d:%d' % kv for kv in sorted(Counter(v).items()))))
-
-# ------------------------------------------------------------------------------------------ S4 extraction spans
-P('\n== S4 extraction spans (reconstructed from the P4 and P6 records) ==')
 def read_rows(p):
     with open(p, newline='') as f:
         return list(csv.DictReader(f))
-p4_need, p4_obj, p6_obj = read_rows(a.p4_need), read_rows(a.p4_objects), read_rows(a.p6_objects)
-obj_basis = {}
-for r in p4_obj + p6_obj:
-    if r['completeness_basis'] not in BAND_RANK:
-        fatal('unknown completeness_basis %r on %s %s' % (r['completeness_basis'], r['table'], r['label']))
-    k = (r['table'], r['label'])
-    if k in obj_basis and obj_basis[k] != r['completeness_basis']:
-        fatal('object %s carries two bases' % (k,))
-    obj_basis[k] = r['completeness_basis']
-need_by_tbl = defaultdict(list)
-basis_disagree = 0
-for r in p4_need:
-    need_by_tbl[r['table']].append(r)
-    if obj_basis.get((r['table'], r['label'])) != r['completeness_basis']:
-        basis_disagree += 1
-P('p4_need rows whose completeness_basis differs from p4_objects/p6_objects (band source = the objects):',
-  basis_disagree)
-
-spans = defaultdict(list)   # (table, sym) -> [(lo, hi_exclusive, band, source)]
-sig_of = {(t['snap'], t['sym'], t['date']): t['L'] for t in trades}
-p4_uncovered = []
-for (tb, sym, ds) in sorted(p4k):
-    D = datetime.strptime(ds, '%Y-%m-%d')
-    s = sig_of[(tb, sym, ds)]
-    objs = [r for r in need_by_tbl[tb] if r['from'] <= ds <= r['to']]
-    if not objs:
-        p4_uncovered.append((tb, sym, ds)); continue
-    band = max((obj_basis[(tb, r['label'])] for r in objs), key=BAND_RANK.get)
-    lo = max(D + timedelta(hours=13, minutes=30), s - timedelta(seconds=120))
-    hi_x = min(dt_us(D + timedelta(hours=16)), dt_us(s + timedelta(seconds=6000)) + 1)   # exclusive
-    spans[(tb, sym)].append((dt_us(lo), hi_x, band, 'p4-archive'))
-for (tb, sym, ds) in sorted(hk):
-    D = datetime.strptime(ds, '%Y-%m-%d')
-    spans[(tb, sym)].append((dt_us(D + timedelta(hours=13, minutes=30)), dt_us(D + timedelta(hours=16)), 'hot',
-                             'p4-hot'))
-p6_missing = 0
-for r in read_rows(a.p6_keys):
-    if r['source'] == 'hot':
-        band = 'hot'
-    else:
-        band = obj_basis.get((r['table'], r['label']))
-        if band is None:
-            p6_missing += 1; continue
-    spans[(r['table'], r['symbol'])].append((us(r['win_from']), us(r['win_to']) + 1_000_000, band,
-                                             'p6-' + r['source']))
-expect('p4 archive keys with no covering p4_need object', 0, len(p4_uncovered))
-expect('p6 archive keys whose object is not in p6_objects', 0, p6_missing)
-merged = {}
-for k, v in spans.items():
-    v.sort()
-    out = []
-    for lo, hi, _b, _s in v:
-        if out and lo <= out[-1][1]:
-            out[-1][1] = max(out[-1][1], hi)
-        else:
-            out.append([lo, hi])
-    merged[k] = ([x[0] for x in out], [x[1] for x in out])
-p4m = {}
-for k, v in spans.items():
-    w4 = sorted((lo, hi) for lo, hi, _b, src in v if src.startswith('p4-'))
-    out = []
-    for lo, hi in w4:
-        if out and lo <= out[-1][1]:
-            out[-1][1] = max(out[-1][1], hi)
-        else:
-            out.append([lo, hi])
-    p4m[k] = ([x[0] for x in out], [x[1] for x in out])
-P('products with spans:', len(spans), '| spans:', sum(len(v) for v in spans.values()),
-  '| merged intervals:', sum(len(v[0]) for v in merged.values()))
 
 def interval(k, u):
     """index of the merged interval holding instant u, or None"""
@@ -398,114 +194,6 @@ def band_of(k, lo, hi):
     b = [s[2] for s in spans.get(k, ()) if s[0] <= hi and s[1] > lo]
     return max(b, key=BAND_RANK.get) if b else ''
 
-# ------------------------------------------------------------------------------------------ S4 quotes
-P('\n== S4 quotes (merged file; candidate = bid > 0 AND ask > 0 AND bid < ask) ==')
-SNAP_GROUP = {SNAP[t]: GROUP[t] for t in GROUP}
-raw = defaultdict(list)            # (table, sym) -> [(t, bid, ask, strict)] zero-side-passing rows
-outside = Counter()
-rej_empty, rej_zero, rej_zero_rows = Counter(), Counter(), []
-lc = defaultdict(lambda: [0, 0, 0.0, '', 0.0])   # (group, sym) -> [locked, crossed, worst_bps_mid, at, worst_bps_ask]
-n_rows = 0
-with gzip.open(a.quotes, 'rt', newline='') as f:
-    rd = csv.reader(f)
-    hdr = next(rd)
-    if hdr[:7] != ['table', 'label', 'exchange', 'symbol', 'captured_at', 'bid', 'ask']:
-        fatal('merged quote header %s' % hdr)
-    for row in rd:
-        n_rows += 1
-        tb, sym, cap, bs, as_ = row[0], row[3], row[4], row[5], row[6]
-        u = us(cap)
-        g = SNAP_GROUP[tb]
-        if interval((tb, sym), u) is None:
-            outside[g] += 1
-        if bs == '' or as_ == '':
-            rej_empty[g] += 1; continue
-        b, q = float(bs), float(as_)
-        if not (b > 0 and q > 0):
-            rej_zero[g] += 1
-            rej_zero_rows.append((tb, sym, cap, bs, as_)); continue
-        strict = b < q
-        if not strict:
-            e = lc[(g, sym)]
-            e[0 if b == q else 1] += 1
-            bps_mid = (b - q) / ((b + q) / 2) * 1e4
-            if bps_mid > e[2]:
-                e[2], e[3], e[4] = bps_mid, cap, (b - q) / q * 1e4
-        raw[(tb, sym)].append((u, b, q, strict))
-P('merged rows read:', n_rows)
-expect('merged rows (P6 receipt)', 2320283, n_rows)
-expect('quote rows outside the reconstructed extraction spans', 0, sum(outside.values()))
-if outside:
-    P('  outside by group:', dict(outside))
-P('zero-side rejects per group (empty side):', dict(rej_empty) or 0)
-P('zero-side rejects per group (a side <= 0):', dict(rej_zero) or 0)
-for x in rej_zero_rows[:10]:
-    P('  zero-side row', x)
-expect('zero-side rows (Langston census: PF_AAPLXUSD 2026-05-20 13:51:19.171Z)', 1,
-       sum(rej_zero.values()) + sum(rej_empty.values()))
-P('locked / crossed (bid >= ask) per group and symbol:')
-lc_tot = Counter()
-worst = (0.0, '', '', 0.0)
-for (g, sym), e in sorted(lc.items()):
-    P('  %-12s %-12s locked=%d crossed=%d worst_bps(mid)=%.2f worst_bps(ask)=%.2f at %s' % (
-        g, sym, e[0], e[1], e[2], e[4], e[3]))
-    lc_tot[g + ' locked'] += e[0]; lc_tot[g + ' crossed'] += e[1]
-    if e[2] > worst[0]:
-        worst = (e[2], sym, e[3], e[4])
-expect('locked/crossed rows', {'xStock spot locked': 534, 'xStock spot crossed': 483}, dict(lc_tot))
-P('worst locked/crossed: %s %s %.2f bps (mid) / %.2f bps (ask); Langston census: TSLA/USD 2026-06-11 '
-  '14:05:17.806Z 8.83 bps' % (worst[1], worst[2], worst[0], worst[3]))
-
-Z, S = {}, {}   # zero-side-passing and strict-candidate arrays per (table, sym)
-unsorted = 0
-for k, v in raw.items():
-    if any(v[i][0] >= v[i + 1][0] for i in range(len(v) - 1)):
-        unsorted += 1
-        v.sort()
-    Z[k] = (array('q', (x[0] for x in v)), array('d', (x[1] for x in v)), array('d', (x[2] for x in v)),
-            array('b', (1 if x[3] else 0 for x in v)))
-    w = [x for x in v if x[3]]
-    S[k] = (array('q', (x[0] for x in w)), array('d', (x[1] for x in w)), array('d', (x[2] for x in w)))
-raw.clear()
-P('products whose rows were not strictly time-ordered in the file (re-sorted):', unsorted)
-
-# S5: the gap census is taken AFTER both S4 step-1 filters (bid > 0 AND ask > 0 AND bid < ask) - the same
-# candidates the fills draw from - and only between consecutive candidates inside one extracted interval.
-gaps_g, gaps_s = defaultdict(list), defaultdict(list)
-for k, (ts, _b, _q) in S.items():
-    g = SNAP_GROUP[k[0]]
-    prev_i = None
-    for j in range(len(ts)):
-        i = interval(k, ts[j])
-        if j and i is not None and i == prev_i:
-            d = ts[j] - ts[j - 1]
-            gaps_g[g].append(d); gaps_s[(g, k[1])].append(d)
-        prev_i = i
-MED_G = {g: st.median(v) for g, v in gaps_g.items()}
-MED_S = {k: st.median(v) for k, v in gaps_s.items()}
-P('median gap between consecutive candidates (s), group | per symbol:')
-for g in GROUPS:
-    if g in MED_G:
-        P('  %-12s group=%.3f n=%d | %s' % (g, MED_G[g] / 1e6, len(gaps_g[g]), ' '.join(
-            '%s=%.3f' % (s, MED_S[(gg, s)] / 1e6) for (gg, s) in sorted(MED_S) if gg == g)))
-
-# ------------------------------------------------------------------------------------------ S6 residuals
-resid = {}
-with open(a.resid) as f:
-    next(f)
-    for line in f:
-        p = [x.strip() for x in line.split(' | ')]
-        if len(p) < 7:
-            continue
-        cls, sym = p[0].split()
-        resid[(cls + '_ticker_snap', sym)] = (float(p[5].split()[0]), float(p[6].split()[0]))
-P('\n== S6 residual gate (> %.1f bps => uncovered) ==' % RESID_GATE_BPS)
-for k in sorted({(t['snap'], t['sym']) for t in trades}):
-    if k not in resid:
-        fatal('no residual for %s' % (k,))
-    P('  %-26s %-12s resid@class=%.2f resid@ownfit=%.2f' % (k[0], k[1], resid[k][0], resid[k][1]))
-
-# ------------------------------------------------------------------------------------------ S4 leg lookup
 def lookup(k, d, off):
     """S4 steps 2-5 + S5 class. d = decision instant (content time, us); off = offset O (s)."""
     lo = d + off * 1_000_000
@@ -539,15 +227,13 @@ def lookup(k, d, off):
         L['class_sym'] = 'no median' if ms is None else ('cadence' if span <= 2 * ms else 'gap')
     return L, None, None
 
-# ------------------------------------------------------------------------------------------ S4 P4 cross-check
-P('\n== P4 cross-check (p4_cover.py rule on the merged file: zero-side filter only, same-day list) ==')
-xc_cov, xc_gap, xc_ngap, xc_di = 0, 0, 0, 0
 def in_p4(k, u):
     if k not in p4m:
         return False
     starts, ends = p4m[k]
     i = bisect_right(starts, u) - 1
     return i >= 0 and u < ends[i]
+
 def p4_rule(k, ds, d, off):
     # p4_cover.py: first zero-side-passing quote at or after lo in that day's P4 extraction; covered if <= lo+10 s.
     # Only rows inside the P4 spans count, so rows P6 added cannot move a P4 verdict.
@@ -560,65 +246,18 @@ def p4_rule(k, ds, d, off):
     if nxt is None:
         return 'N', 'no quote'
     return ('Y' if nxt <= lo + WIN_US else 'N'), '%.3f' % ((nxt - lo) / 1e6)
-for t in trades:
-    c, k = t['c'], (t['snap'], t['sym'])
-    d = dt_us(t['L']) + (0 if t['snap'] == 'xstock_spot_ticker_snap' else MIN)
-    if iso(d)[:19] != c['decision_instant']:
-        xc_di += 1
-    arms = [(c['offset_s'], c['covered'], c['gap_s'])]
-    if t['snap'] == 'xstock_perp_ticker_snap':
-        arms.append((c['class_arm_offset_s'], c['class_arm_covered'], c['class_arm_gap_s']))
-    for off, cv, gp in arms:
-        got_cv, got_gp = p4_rule(k, t['date'], d, int(off))
-        if got_cv != cv:
-            xc_cov += 1
-            if xc_cov <= 10:
-                P('  cross-check covered mismatch', t['snap'], t['sym'], t['date'], off, 'cover989', cv, gp, 'got',
-                  got_cv, got_gp)
-        elif cv == 'Y' and got_gp != gp:
-            xc_gap += 1
-        elif cv == 'N' and got_gp != gp:
-            xc_ngap += 1
-expect('cross-check decision_instant mismatches', 0, xc_di)
-expect('cross-check covered-flag mismatches vs cover989', 0, xc_cov)
-expect('cross-check gap_s mismatches on covered legs', 0, xc_gap)
-P('cross-check gap_s differences on uncovered legs (P6 rows now in the file can sit after the window): %d'
-  % xc_ngap)
 
-# ------------------------------------------------------------------------------------------ S3 revisions
-P('\n== S3 revisions (MEASURED arm) ==')
-warm = {x.strip() for x in open(a.warm_dates) if x.strip()}
-expect('warm dates', 29, len(warm))
-revs = defaultdict(dict)   # (sym, bar_us) -> {seq: (vis, o, h, l, c)}
-rev_rows, rev_rej, rev_dup, rev_conf = 0, 0, 0, 0
-with gzip.open(a.revisions, 'rt', newline='') as f:
-    for r in csv.DictReader(f):
-        rev_rows += 1
-        if r['reject_reason'] not in ('', 'None'):
-            rev_rej += 1; continue
-        k = (r['symbol'], us(r['interval_begin']))
-        seq = int(r['visible_seq'])
-        v = (us(r['visible_by']), float(r['open']), float(r['high']), float(r['low']), float(r['close']))
-        if seq in revs[k]:
-            rev_dup += 1
-            if revs[k][seq] != v:
-                rev_conf += 1
-            continue
-        revs[k][seq] = v
-P('revision rows %d, rejected %d, duplicate (symbol, bar, seq) %d (differing %d)' % (rev_rows, rev_rej, rev_dup,
-                                                                                    rev_conf))
-FIRST_VIS = {k: min(x[0] for x in v.values()) for k, v in revs.items()}
 def asof(sym, bar_us, D):
     best = None
     for seq, x in revs.get((sym, bar_us), {}).items():
         if x[0] <= D and (best is None or seq > best[0]):
             best = (seq, x)
     return best[1][1:] if best else None
+
 def final_rev(sym, bar_us):
     v = revs.get((sym, bar_us))
     return v[max(v)][1:] if v else None
 
-# ------------------------------------------------------------------------------------------ S3 availability walk
 def avail_walk(t, t_in, E, Dfun, barfun):
     """S3 availability B: bars k with label(k) >= t_in, k <= o+89; one test per bar at D(k) <= E, on bar k as
     barfun reads it at D(k); exit = the hit with the smallest D (ties: lower k); else expiry at E.
@@ -653,49 +292,6 @@ def avail_walk(t, t_in, E, Dfun, barfun):
         D, k, s, both = min(hits)
         return (s, k, D, both, nonmono, tested)
     return ('expiry', None, E, False, nonmono, tested)
-
-# reach report (S3, Langston B-2 / C-2) over all 444 xStock spot longs
-P('\n== S3 reach (ASSUMED arm, all 444 xStock spot longs) ==')
-xs = [t for t in trades if t['group'] == 'xStock spot']
-sig_off = [(t['L'] - t['o']) // timedelta(minutes=1) for t in xs]
-P('signal offset (L - o): min=%d median=%s max=%d' % (min(sig_off), st.median(sig_off), max(sig_off)))
-P('19a b_status, these 444:', dict(Counter(t['w']['b_status'] for t in xs)))
-expect('19a b_status, xStock spot', {'expiry': 295, 'target': 78, 'stop': 71},
-       dict(Counter(t['w']['b_status'] for t in xs)))
-for lag, nm, exp_le5, exp_0 in ((LAG_P50, 'p50 904.5 s', 19, 6), (LAG_BOUND, 'bound 986 s', 26, 9)):
-    reach, walk, le5, none, unreach = [], [], 0, 0, Counter()
-    for t in xs:
-        o, L = t['o'], t['L']
-        t_in = dt_us(L + timedelta(minutes=1)) + lag
-        E = dt_us(o + timedelta(minutes=89)) + MIN
-        first = -(-t_in // MIN) * MIN
-        lastk = (E - lag) // MIN * MIN - MIN          # largest k with label(k+1) + lag <= E
-        lastk = min(lastk, dt_us(o + timedelta(minutes=89)))
-        n = max(0, (lastk - first) // MIN + 1)
-        reach.append(n); walk.append(89 - (L - o) // timedelta(minutes=1))
-        le5 += n <= 5; none += n == 0
-        if not (first <= dt_us(t['w']['b_exit_t']) <= lastk):
-            unreach[t['w']['b_status']] += 1
-    P('%s: mean 19a walk %.1f bars, mean reachable %.1f; <=5 reachable %d; none %d; 19a exit bar unreachable by '
-      '19a b_status %s' % (nm, st.mean(walk), st.mean(reach), le5, none, dict(unreach)))
-    expect('reach %s <=5' % nm, exp_le5, le5)
-    expect('reach %s none' % nm, exp_0, none)
-
-# ------------------------------------------------------------------------------------------ variant rows
-P('\n== pricing ==')
-FIELDS = ['group', 'tbl', 'sym', 'date', 'signal_t', 'bar_basis', 'variant', 'arm', 'offset_s', 'resid_bps',
-          'resid_kind', 'resid_gate', 'b_status_19a', 'b_status_v', 'b_exit_bar', 'b_exit_note']
-for leg in ('entry', 'a', 'b'):
-    FIELDS += ['%s_%s' % (leg, x) for x in ('d', 'cap', 'px', 'status', 'band', 'wait_s', 'class', 'class_sym',
-                                            'displaced')]
-FIELDS += ['a_covered', 'b_covered', 'band_a', 'band_b', 'a_rung2', 'a_rung3', 'a_breakeven_fee', 'b_rung2',
-           'b_rung3', 'b_breakeven_fee', 'rung3_label', 'refused_reason']
-
-rows = []
-meas = {'n': 0, 'refused': Counter(), 'asof_eq': 0, 'asof_diff': [], 'nonmono': 0, 'c6_bars_rev': 0,
-        'c6_bars_final': 0, 'c6_tested': 0, 'c6_exit_moved': 0, 'status': Counter(), 'status19a': Counter(),
-        'unreach': Counter()}
-ass = {nm: {'status': Counter(), 'unreach': Counter()} for nm in ('ASSUMED_p50', 'ASSUMED_986')}
 
 def make_row(t, variant, arm, off, rkind, legs, b_status_v, b_exit_bar, b_note, refused=''):
     k = (t['snap'], t['sym'])
@@ -735,159 +331,595 @@ def make_row(t, variant, arm, off, rkind, legs, b_status_v, b_exit_bar, b_note, 
     row['rung3_label'] = 'PROVISIONAL' if t['tbl'] in ('xstock_perp_ohlc_1m', 'crypto_perp_ohlc_1m') else ''
     rows.append(row)
 
-for t in trades:
-    w, o, L, k = t['w'], t['o'], t['L'], (t['snap'], t['sym'])
-    lab = lambda X: dt_us(X)
-    bX = w['b_exit_t']
-    if t['snap'] == 'xstock_perp_ticker_snap':
-        arms = [('primary', XPERP[t['sym']], 'ownfit'), ('sens_m10', XPERP_CLASS, 'class')]
-    else:
-        arms = [('primary', OFFSET[t['snap']], 'ownfit')]
-    variants = [('end', MIN)]
-    if t['snap'] == 'xstock_spot_ticker_snap':
-        variants = [('label', 0), ('end', MIN)]
-    for vname, add in variants:
-        for arm, off, rkind in arms:
-            legs = {'entry': lab(L) + add, 'a': lab(L + timedelta(minutes=10)) + add, 'b': lab(bX) + add}
-            make_row(t, vname, arm, off, rkind, legs, w['b_status'], str(bX), w['b_note'])
-    if t['snap'] != 'xstock_spot_ticker_snap':
-        continue
-    off = OFFSET['xstock_spot_ticker_snap']
-    E = dt_us(o + timedelta(minutes=89)) + MIN
-    if t['date'] in warm:
-        meas['n'] += 1
-        sym = t['sym']
-        t_in = FIRST_VIS.get((sym, lab(L + timedelta(minutes=1))))
-        if t_in is None:
-            meas['refused']['no_revision_entry'] += 1
-            make_row(t, 'avail', 'MEASURED', off, 'ownfit', {}, '', '', '', 'no_revision_entry')
+
+def main(argv=None):
+    """The P6b run, unchanged: every name it binds stays a module global, so the helpers above see them."""
+    global D, Da, Dm, E, FIELDS, FIRST_VIS, L, MED_G, MED_S, OUT_DIR, S, SNAP_GROUP, Z, _, _b, _c, _q, _s, a, add
+    global ap, ar, arm, arms, as_, ass, b, bX, band, bars, basis_disagree, bps_mid, bs, c, c1_bad, c2_bad, cap
+    global cells, ck, cls, conflicts, cov, cv, d, diff, ds, dupes, e, exp_0, exp_le5, f, fb, first, fld
+    global foreign_exchange, fr, g, gaps_g, gaps_s, got_cv, got_gp, gp, h, hdr, hi, hi_a, hi_x, hk, i, j, k, key, kk
+    global l, lab, lag, lastk, lc, lc_tot, le5, leg, legs, legs_out, lg, line, lo, lo_a, m, me, meas, merged, n
+    global n_rows, need_bars, need_by_tbl, nm, none, notes, o, obj_basis, objs, off, out, outside, p, p4_need
+    global p4_obj, p4_uncovered, p4k, p4m, p6_missing, p6_obj, pair, path, prev_i, q, r, raw, rd, reach, rej_empty
+    global rej_zero, rej_zero_rows, res, resf, resid, rev_conf, rev_dup, rev_rej, rev_rows, revs, rkind, rng, row
+    global rows, rr, s, seq, sig_a, sig_of, sig_off, skipped, spans, st_count, strict, sts, sym, t, t_in, tb, trades
+    global ts, u, unreach, unsorted, v, variants, vname, w, w4, walk, warm, worst, wr, x, xc_cov, xc_di, xc_gap
+    global xc_ngap, xs
+    ap = argparse.ArgumentParser()
+    for k in ('rerun2', 'cover989', 'p4-keys', 'hot-keys', 'p4-need', 'p4-objects', 'p6-keys', 'p6-objects', 'resid',
+              'revisions', 'warm-dates', 'quotes', 'out-dir'):
+        ap.add_argument('--' + k, required=True)
+    ap.add_argument('--bars', nargs='+', required=True,
+                    help='archive_bars.csv, p2b_gap_bars.csv, then the four live pulls (P2 s5a order; first row wins)')
+    a = ap.parse_args(argv)
+    OUT_DIR = a.out_dir
+    os.makedirs(OUT_DIR, exist_ok=True)
+
+    # ------------------------------------------------------------------------------------------ S9 provenance
+    me = open(os.path.abspath(__file__), 'rb').read()
+    P('== provenance ==')
+    P('script', os.path.abspath(__file__), 'sha256=%s git_blob=%s bytes=%d' % (
+        hashlib.sha256(me).hexdigest(), hashlib.sha1(b'blob %d\0' % len(me) + me).hexdigest(), len(me)))
+    P('utc_start', datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'python', sys.version.split()[0])
+    for k in ('rerun2', 'cover989', 'p4_keys', 'hot_keys', 'p4_need', 'p4_objects', 'p6_keys', 'p6_objects', 'resid',
+              'revisions', 'warm_dates', 'quotes'):
+        P('input', k, getattr(a, k), file_info(getattr(a, k)))
+    for i, p in enumerate(a.bars):
+        P('input bars[%d]' % i, p, file_info(p))
+
+    # ------------------------------------------------------------------------------------------ S0 population
+    P('\n== S0 population ==')
+    rr = {}
+    with open(a.rerun2, newline='') as f:
+        for r in csv.DictReader(f):
+            rr[(r['tbl'], r['sym'], r['date'])] = r
+    with open(a.cover989, newline='') as f:
+        cov = list(csv.DictReader(f))
+    expect('cover989 rows', 989, len(cov))
+    expect('cover989 groups', {'xStock spot': 444, 'xStock perp': 371, 'crypto spot': 128, 'crypto perp': 46},
+           dict(Counter(r['group'] for r in cov)))
+    trades = []
+    for c in cov:
+        k = (OHLC[c['tbl']], c['sym'], c['date'])
+        r = rr.get(k)
+        if r is None:
+            fatal('cover989 key not in rerun2: %s' % (k,))
+        if (r['status'], r['side'], r['signal_t'], r['group']) != ('event', '1', c['signal_t'], c['group']):
+            fatal('cover989/rerun2 disagree at %s: %s' % (k, (r['status'], r['side'], r['signal_t'], r['group'])))
+        trades.append({'c': c, 'r': r, 'tbl': k[0], 'snap': c['tbl'], 'sym': c['sym'], 'date': c['date'],
+                       'd0': datetime.strptime(c['date'], '%Y-%m-%d').date(), 'group': c['group'],
+                       'L': datetime.strptime(c['signal_t'], '%Y-%m-%d %H:%M:%S')})
+    expect('bar basis (bar-side, 19a)', {'source-count-matched': 830, 'live-table': 159},
+           dict(Counter(t['r']['basis'] for t in trades)))
+
+    p4k, hk = keyset(a.p4_keys), keyset(a.hot_keys)
+    ck = {(t['snap'], t['sym'], t['date']) for t in trades}
+    expect('p4_keys', 867, len(p4k))
+    expect('hot_keys', 122, len(hk))
+    if p4k & hk or (p4k | hk) != ck or len(ck) != 989:
+        fatal('key split: p4&hot=%d, p4|hot==cover989 keys: %s, distinct keys %d' % (len(p4k & hk), (p4k | hk) == ck,
+                                                                                  len(ck)))
+    P('key split: 867 archive + 122 hot = 989, disjoint, equal to the cover989 keys')
+
+    # ------------------------------------------------------------------------------------------ S2 bars + re-walk
+    P('\n== S2 bars (kd179 loader, filtered to the 989 keys after its exchange check) ==')
+    need_bars = {(t['tbl'], t['sym'], t['d0']) for t in trades}
+    bars = defaultdict(dict)  # (tbl, sym, date) -> {minute: (o,h,l,c)}
+    foreign_exchange, conflicts, dupes, skipped = Counter(), 0, 0, 0
+    for path in a.bars:
+        with open(path) as f:
+            for r in csv.DictReader(f):
+                if r["exchange"] != EXCHANGE[r["tbl"]]:
+                    foreign_exchange[(r["tbl"], r["exchange"], r["symbol"])] += 1; continue
+                t = datetime.strptime(r["interval_begin"].replace("T", " ")[:19], "%Y-%m-%d %H:%M:%S")
+                if (r["tbl"], r["symbol"], t.date()) not in need_bars:
+                    skipped += 1; continue
+                v = tuple(float(r[k]) for k in ("open", "high", "low", "close"))
+                m = bars[(r["tbl"], r["symbol"], t.date())]
+                if t in m:
+                    dupes += 1
+                    if m[t] != v: conflicts += 1
+                    continue
+                m[t] = v
+    P('rows dropped for an unexpected exchange:', dict(foreign_exchange) or 0)
+    P('rows outside the 989 keys (not loaded):', skipped)
+    P('duplicate minutes across inputs WITHIN THE 989 KEYS ONLY: %d (differing values: %d); first copy kept' % (
+        dupes, conflicts))
+
+
+    P('\n== S2 controls (both must pass before anything is priced) ==')
+    c1_bad = []
+    for t in trades:
+        m = bars.get((t['tbl'], t['sym'], t['d0']), {})
+        t['o'] = open_utc(t['d0'])
+        w = walk19a(m, t['o'])
+        t['w'], t['m'] = w, m
+        if w.get('status') != 'event' or w.get('side') != 1:
+            c1_bad.append((t['tbl'], t['sym'], t['date'], 'status/side', w.get('status'), w.get('side')))
             continue
-        # S3: signal, range high and range low re-read as-of t; compared with the final record
-        rng = [asof(sym, lab(o + timedelta(minutes=i)), t_in) for i in range(15)]
-        diff = None
-        if any(x is None for x in rng):
-            diff = 'range bar not visible as-of t'
-        else:
-            hi_a, lo_a = max(x[1] for x in rng), min(x[2] for x in rng)
-            sig_a = None
-            for i in range(15, 60):
-                x = asof(sym, lab(o + timedelta(minutes=i)), t_in)
-                if x is None:
-                    break
-                if x[3] > hi_a or x[3] < lo_a:
-                    sig_a = (o + timedelta(minutes=i), 1 if x[3] > hi_a else -1); break
-            if (hi_a, lo_a) != (w['hi'], w['lo']):
-                diff = 'hi/lo %s/%s vs final %s/%s' % (hi_a, lo_a, w['hi'], w['lo'])
-            elif sig_a != (L, 1):
-                diff = 'signal as-of %s vs final %s' % (sig_a, L)
-        if diff:
-            meas['asof_diff'].append((sym, t['date'], diff))
-        else:
-            meas['asof_eq'] += 1
-        Dm = lambda kk: FIRST_VIS.get((sym, lab(kk + timedelta(minutes=1))))
-        def bar_asof(kk, D):
-            v = asof(sym, lab(kk), D)
-            return 'refuse' if v is None else v
-        res = avail_walk(t, t_in, E, Dm, bar_asof)
-        resf = avail_walk(t, t_in, E, Dm, lambda kk, D: t['m'].get(kk))
-        legs = {'entry': t_in, 'a': t_in + 600_000_000}
-        if res[0] == 'no_revision_walk':
-            meas['refused']['no_revision_walk'] += 1
-            make_row(t, 'avail', 'MEASURED', off, 'ownfit', legs, 'no_revision_walk', '', '', '')
+        for fld in ('signal_t', 'entry', 'hi', 'lo', 'a_gross', 'b_status', 'b_gross'):
+            if str(w.get(fld)) != t['r'][fld]:
+                c1_bad.append((t['tbl'], t['sym'], t['date'], fld, str(w.get(fld)), t['r'][fld]))
+    for b in c1_bad[:50]:
+        P('  CONTROL-1 MISMATCH', b)
+    expect('control 1 (re-walk reproduces rerun2 signal_t, entry, hi, lo, a_gross, b_status, b_gross; string-equal)',
+           0, len(c1_bad))
+    if c1_bad:
+        fatal('control 1 failed')
+
+    c2_bad, st_count = [], Counter()
+    for t in trades:
+        w = t['w']
+        st_count[w['b_status']] += 1
+        if w['b_status'] not in ('stop', 'target'):
             continue
-        meas['nonmono'] += res[4]
-        meas['status'][res[0]] += 1
-        meas['status19a'][w['b_status']] += 1
-        for kk, D in res[5]:
-            ar, fr, fb = asof(sym, lab(kk), D), final_rev(sym, lab(kk)), t['m'].get(kk)
-            meas['c6_tested'] += 1
-            meas['c6_bars_rev'] += ar != fr
-            meas['c6_bars_final'] += fb is not None and ar != fb
-        if (res[0], res[1]) != (resf[0], resf[1]):
-            meas['c6_exit_moved'] += 1
-        if w['b_status'] in ('stop', 'target') and not any(kk == w['b_exit_t'] for kk, _D in res[5]):
-            meas['unreach'][w['b_status']] += 1
-        legs['b'] = res[2]
-        make_row(t, 'avail', 'MEASURED', off, 'ownfit', legs, res[0], str(res[1]) if res[1] else 'expiry@E',
-                 'both' if res[3] else '')
-    else:
-        for lag, arm in ((LAG_P50, 'ASSUMED_p50'), (LAG_BOUND, 'ASSUMED_986')):
-            t_in = lab(L + timedelta(minutes=1)) + lag
-            Da = lambda kk, lag=lag: lab(kk + timedelta(minutes=1)) + lag
-            res = avail_walk(t, t_in, E, Da, lambda kk, D: t['m'].get(kk))
-            ass[arm]['status'][res[0]] += 1
+        x, n = w['entry_t'], 0
+        while x < w['b_exit_t']:
+            if x in t['m']:
+                _, h, l, _c = t['m'][x]
+                if l <= w['stop'] or h >= w['target']:
+                    n += 1
+            x += timedelta(minutes=1)
+        if n:
+            c2_bad.append((t['tbl'], t['sym'], t['date'], n))
+    if set(st_count) - {'stop', 'target', 'expiry'}:
+        fatal('unexpected 19a b_status %s' % dict(st_count))
+    expect('19a b_status over the 989', {'stop': 199, 'target': 200, 'expiry': 590}, dict(st_count))
+    for b in c2_bad[:50]:
+        P('  CONTROL-2 MISMATCH (crossing bars before the recorded exit bar)', b)
+    expect('control 2 (stop/target trades: crossing bars in [entry bar, exit bar))', 0, len(c2_bad))
+    if c2_bad:
+        fatal('control 2 failed')
+    notes = Counter(t['w']['b_note'] for t in trades if t['w']['b_note'])
+    P('expiry trades whose o+89 bar is missing (19a priced lastc):', dict(notes) or 0)
+    P('exit-bar offset (exit bar - entry bar, minutes) per group x b_status:')
+    for g in GROUPS:
+        for s in ('stop', 'target', 'expiry'):
+            v = [(t['w']['b_exit_t'] - t['w']['entry_t']) // timedelta(minutes=1) for t in trades
+                 if t['group'] == g and t['w']['b_status'] == s]
+            if v:
+                P('  %-12s %-6s n=%d min=%d p25=%d median=%s p75=%d max=%d | %s' % (
+                    g, s, len(v), min(v), pct(v, .25), st.median(v), pct(v, .75), max(v),
+                    ' '.join('%d:%d' % kv for kv in sorted(Counter(v).items()))))
+
+    # ------------------------------------------------------------------------------------------ S4 extraction spans
+    P('\n== S4 extraction spans (reconstructed from the P4 and P6 records) ==')
+    p4_need, p4_obj, p6_obj = read_rows(a.p4_need), read_rows(a.p4_objects), read_rows(a.p6_objects)
+    obj_basis = {}
+    for r in p4_obj + p6_obj:
+        if r['completeness_basis'] not in BAND_RANK:
+            fatal('unknown completeness_basis %r on %s %s' % (r['completeness_basis'], r['table'], r['label']))
+        k = (r['table'], r['label'])
+        if k in obj_basis and obj_basis[k] != r['completeness_basis']:
+            fatal('object %s carries two bases' % (k,))
+        obj_basis[k] = r['completeness_basis']
+    need_by_tbl = defaultdict(list)
+    basis_disagree = 0
+    for r in p4_need:
+        need_by_tbl[r['table']].append(r)
+        if obj_basis.get((r['table'], r['label'])) != r['completeness_basis']:
+            basis_disagree += 1
+    P('p4_need rows whose completeness_basis differs from p4_objects/p6_objects (band source = the objects):',
+      basis_disagree)
+
+    spans = defaultdict(list)   # (table, sym) -> [(lo, hi_exclusive, band, source)]
+    sig_of = {(t['snap'], t['sym'], t['date']): t['L'] for t in trades}
+    p4_uncovered = []
+    for (tb, sym, ds) in sorted(p4k):
+        D = datetime.strptime(ds, '%Y-%m-%d')
+        s = sig_of[(tb, sym, ds)]
+        objs = [r for r in need_by_tbl[tb] if r['from'] <= ds <= r['to']]
+        if not objs:
+            p4_uncovered.append((tb, sym, ds)); continue
+        band = max((obj_basis[(tb, r['label'])] for r in objs), key=BAND_RANK.get)
+        lo = max(D + timedelta(hours=13, minutes=30), s - timedelta(seconds=120))
+        hi_x = min(dt_us(D + timedelta(hours=16)), dt_us(s + timedelta(seconds=6000)) + 1)   # exclusive
+        spans[(tb, sym)].append((dt_us(lo), hi_x, band, 'p4-archive'))
+    for (tb, sym, ds) in sorted(hk):
+        D = datetime.strptime(ds, '%Y-%m-%d')
+        spans[(tb, sym)].append((dt_us(D + timedelta(hours=13, minutes=30)), dt_us(D + timedelta(hours=16)), 'hot',
+                                 'p4-hot'))
+    p6_missing = 0
+    for r in read_rows(a.p6_keys):
+        if r['source'] == 'hot':
+            band = 'hot'
+        else:
+            band = obj_basis.get((r['table'], r['label']))
+            if band is None:
+                p6_missing += 1; continue
+        spans[(r['table'], r['symbol'])].append((us(r['win_from']), us(r['win_to']) + 1_000_000, band,
+                                                 'p6-' + r['source']))
+    expect('p4 archive keys with no covering p4_need object', 0, len(p4_uncovered))
+    expect('p6 archive keys whose object is not in p6_objects', 0, p6_missing)
+    merged = {}
+    for k, v in spans.items():
+        v.sort()
+        out = []
+        for lo, hi, _b, _s in v:
+            if out and lo <= out[-1][1]:
+                out[-1][1] = max(out[-1][1], hi)
+            else:
+                out.append([lo, hi])
+        merged[k] = ([x[0] for x in out], [x[1] for x in out])
+    p4m = {}
+    for k, v in spans.items():
+        w4 = sorted((lo, hi) for lo, hi, _b, src in v if src.startswith('p4-'))
+        out = []
+        for lo, hi in w4:
+            if out and lo <= out[-1][1]:
+                out[-1][1] = max(out[-1][1], hi)
+            else:
+                out.append([lo, hi])
+        p4m[k] = ([x[0] for x in out], [x[1] for x in out])
+    P('products with spans:', len(spans), '| spans:', sum(len(v) for v in spans.values()),
+      '| merged intervals:', sum(len(v[0]) for v in merged.values()))
+
+
+
+    # ------------------------------------------------------------------------------------------ S4 quotes
+    P('\n== S4 quotes (merged file; candidate = bid > 0 AND ask > 0 AND bid < ask) ==')
+    SNAP_GROUP = {SNAP[t]: GROUP[t] for t in GROUP}
+    raw = defaultdict(list)            # (table, sym) -> [(t, bid, ask, strict)] zero-side-passing rows
+    outside = Counter()
+    rej_empty, rej_zero, rej_zero_rows = Counter(), Counter(), []
+    lc = defaultdict(lambda: [0, 0, 0.0, '', 0.0])   # (group, sym) -> [locked, crossed, worst_bps_mid, at, worst_bps_ask]
+    n_rows = 0
+    with gzip.open(a.quotes, 'rt', newline='') as f:
+        rd = csv.reader(f)
+        hdr = next(rd)
+        if hdr[:7] != ['table', 'label', 'exchange', 'symbol', 'captured_at', 'bid', 'ask']:
+            fatal('merged quote header %s' % hdr)
+        for row in rd:
+            n_rows += 1
+            tb, sym, cap, bs, as_ = row[0], row[3], row[4], row[5], row[6]
+            u = us(cap)
+            g = SNAP_GROUP[tb]
+            if interval((tb, sym), u) is None:
+                outside[g] += 1
+            if bs == '' or as_ == '':
+                rej_empty[g] += 1; continue
+            b, q = float(bs), float(as_)
+            if not (b > 0 and q > 0):
+                rej_zero[g] += 1
+                rej_zero_rows.append((tb, sym, cap, bs, as_)); continue
+            strict = b < q
+            if not strict:
+                e = lc[(g, sym)]
+                e[0 if b == q else 1] += 1
+                bps_mid = (b - q) / ((b + q) / 2) * 1e4
+                if bps_mid > e[2]:
+                    e[2], e[3], e[4] = bps_mid, cap, (b - q) / q * 1e4
+            raw[(tb, sym)].append((u, b, q, strict))
+    P('merged rows read:', n_rows)
+    expect('merged rows (P6 receipt)', 2320283, n_rows)
+    expect('quote rows outside the reconstructed extraction spans', 0, sum(outside.values()))
+    if outside:
+        P('  outside by group:', dict(outside))
+    P('zero-side rejects per group (empty side):', dict(rej_empty) or 0)
+    P('zero-side rejects per group (a side <= 0):', dict(rej_zero) or 0)
+    for x in rej_zero_rows[:10]:
+        P('  zero-side row', x)
+    expect('zero-side rows (Langston census: PF_AAPLXUSD 2026-05-20 13:51:19.171Z)', 1,
+           sum(rej_zero.values()) + sum(rej_empty.values()))
+    P('locked / crossed (bid >= ask) per group and symbol:')
+    lc_tot = Counter()
+    worst = (0.0, '', '', 0.0)
+    for (g, sym), e in sorted(lc.items()):
+        P('  %-12s %-12s locked=%d crossed=%d worst_bps(mid)=%.2f worst_bps(ask)=%.2f at %s' % (
+            g, sym, e[0], e[1], e[2], e[4], e[3]))
+        lc_tot[g + ' locked'] += e[0]; lc_tot[g + ' crossed'] += e[1]
+        if e[2] > worst[0]:
+            worst = (e[2], sym, e[3], e[4])
+    expect('locked/crossed rows', {'xStock spot locked': 534, 'xStock spot crossed': 483}, dict(lc_tot))
+    P('worst locked/crossed: %s %s %.2f bps (mid) / %.2f bps (ask); Langston census: TSLA/USD 2026-06-11 '
+      '14:05:17.806Z 8.83 bps' % (worst[1], worst[2], worst[0], worst[3]))
+
+    Z, S = {}, {}   # zero-side-passing and strict-candidate arrays per (table, sym)
+    unsorted = 0
+    for k, v in raw.items():
+        if any(v[i][0] >= v[i + 1][0] for i in range(len(v) - 1)):
+            unsorted += 1
+            v.sort()
+        Z[k] = (array('q', (x[0] for x in v)), array('d', (x[1] for x in v)), array('d', (x[2] for x in v)),
+                array('b', (1 if x[3] else 0 for x in v)))
+        w = [x for x in v if x[3]]
+        S[k] = (array('q', (x[0] for x in w)), array('d', (x[1] for x in w)), array('d', (x[2] for x in w)))
+    raw.clear()
+    P('products whose rows were not strictly time-ordered in the file (re-sorted):', unsorted)
+
+    # S5: the gap census is taken AFTER both S4 step-1 filters (bid > 0 AND ask > 0 AND bid < ask) - the same
+    # candidates the fills draw from - and only between consecutive candidates inside one extracted interval.
+    gaps_g, gaps_s = defaultdict(list), defaultdict(list)
+    for k, (ts, _b, _q) in S.items():
+        g = SNAP_GROUP[k[0]]
+        prev_i = None
+        for j in range(len(ts)):
+            i = interval(k, ts[j])
+            if j and i is not None and i == prev_i:
+                d = ts[j] - ts[j - 1]
+                gaps_g[g].append(d); gaps_s[(g, k[1])].append(d)
+            prev_i = i
+    MED_G = {g: st.median(v) for g, v in gaps_g.items()}
+    MED_S = {k: st.median(v) for k, v in gaps_s.items()}
+    P('median gap between consecutive candidates (s), group | per symbol:')
+    for g in GROUPS:
+        if g in MED_G:
+            P('  %-12s group=%.3f n=%d | %s' % (g, MED_G[g] / 1e6, len(gaps_g[g]), ' '.join(
+                '%s=%.3f' % (s, MED_S[(gg, s)] / 1e6) for (gg, s) in sorted(MED_S) if gg == g)))
+
+    # ------------------------------------------------------------------------------------------ S6 residuals
+    resid = {}
+    with open(a.resid) as f:
+        next(f)
+        for line in f:
+            p = [x.strip() for x in line.split(' | ')]
+            if len(p) < 7:
+                continue
+            cls, sym = p[0].split()
+            resid[(cls + '_ticker_snap', sym)] = (float(p[5].split()[0]), float(p[6].split()[0]))
+    P('\n== S6 residual gate (> %.1f bps => uncovered) ==' % RESID_GATE_BPS)
+    for k in sorted({(t['snap'], t['sym']) for t in trades}):
+        if k not in resid:
+            fatal('no residual for %s' % (k,))
+        P('  %-26s %-12s resid@class=%.2f resid@ownfit=%.2f' % (k[0], k[1], resid[k][0], resid[k][1]))
+
+    # ------------------------------------------------------------------------------------------ S4 leg lookup
+
+    # ------------------------------------------------------------------------------------------ S4 P4 cross-check
+    P('\n== P4 cross-check (p4_cover.py rule on the merged file: zero-side filter only, same-day list) ==')
+    xc_cov, xc_gap, xc_ngap, xc_di = 0, 0, 0, 0
+    for t in trades:
+        c, k = t['c'], (t['snap'], t['sym'])
+        d = dt_us(t['L']) + (0 if t['snap'] == 'xstock_spot_ticker_snap' else MIN)
+        if iso(d)[:19] != c['decision_instant']:
+            xc_di += 1
+        arms = [(c['offset_s'], c['covered'], c['gap_s'])]
+        if t['snap'] == 'xstock_perp_ticker_snap':
+            arms.append((c['class_arm_offset_s'], c['class_arm_covered'], c['class_arm_gap_s']))
+        for off, cv, gp in arms:
+            got_cv, got_gp = p4_rule(k, t['date'], d, int(off))
+            if got_cv != cv:
+                xc_cov += 1
+                if xc_cov <= 10:
+                    P('  cross-check covered mismatch', t['snap'], t['sym'], t['date'], off, 'cover989', cv, gp, 'got',
+                      got_cv, got_gp)
+            elif cv == 'Y' and got_gp != gp:
+                xc_gap += 1
+            elif cv == 'N' and got_gp != gp:
+                xc_ngap += 1
+    expect('cross-check decision_instant mismatches', 0, xc_di)
+    expect('cross-check covered-flag mismatches vs cover989', 0, xc_cov)
+    expect('cross-check gap_s mismatches on covered legs', 0, xc_gap)
+    P('cross-check gap_s differences on uncovered legs (P6 rows now in the file can sit after the window): %d'
+      % xc_ngap)
+
+    # ------------------------------------------------------------------------------------------ S3 revisions
+    P('\n== S3 revisions (MEASURED arm) ==')
+    warm = {x.strip() for x in open(a.warm_dates) if x.strip()}
+    expect('warm dates', 29, len(warm))
+    revs = defaultdict(dict)   # (sym, bar_us) -> {seq: (vis, o, h, l, c)}
+    rev_rows, rev_rej, rev_dup, rev_conf = 0, 0, 0, 0
+    with gzip.open(a.revisions, 'rt', newline='') as f:
+        for r in csv.DictReader(f):
+            rev_rows += 1
+            if r['reject_reason'] not in ('', 'None'):
+                rev_rej += 1; continue
+            k = (r['symbol'], us(r['interval_begin']))
+            seq = int(r['visible_seq'])
+            v = (us(r['visible_by']), float(r['open']), float(r['high']), float(r['low']), float(r['close']))
+            if seq in revs[k]:
+                rev_dup += 1
+                if revs[k][seq] != v:
+                    rev_conf += 1
+                continue
+            revs[k][seq] = v
+    P('revision rows %d, rejected %d, duplicate (symbol, bar, seq) %d (differing %d)' % (rev_rows, rev_rej, rev_dup,
+                                                                                        rev_conf))
+    FIRST_VIS = {k: min(x[0] for x in v.values()) for k, v in revs.items()}
+
+    # ------------------------------------------------------------------------------------------ S3 availability walk
+
+    # reach report (S3, Langston B-2 / C-2) over all 444 xStock spot longs
+    P('\n== S3 reach (ASSUMED arm, all 444 xStock spot longs) ==')
+    xs = [t for t in trades if t['group'] == 'xStock spot']
+    sig_off = [(t['L'] - t['o']) // timedelta(minutes=1) for t in xs]
+    P('signal offset (L - o): min=%d median=%s max=%d' % (min(sig_off), st.median(sig_off), max(sig_off)))
+    P('19a b_status, these 444:', dict(Counter(t['w']['b_status'] for t in xs)))
+    expect('19a b_status, xStock spot', {'expiry': 295, 'target': 78, 'stop': 71},
+           dict(Counter(t['w']['b_status'] for t in xs)))
+    for lag, nm, exp_le5, exp_0 in ((LAG_P50, 'p50 904.5 s', 19, 6), (LAG_BOUND, 'bound 986 s', 26, 9)):
+        reach, walk, le5, none, unreach = [], [], 0, 0, Counter()
+        for t in xs:
+            o, L = t['o'], t['L']
+            t_in = dt_us(L + timedelta(minutes=1)) + lag
+            E = dt_us(o + timedelta(minutes=89)) + MIN
+            first = -(-t_in // MIN) * MIN
+            lastk = (E - lag) // MIN * MIN - MIN          # largest k with label(k+1) + lag <= E
+            lastk = min(lastk, dt_us(o + timedelta(minutes=89)))
+            n = max(0, (lastk - first) // MIN + 1)
+            reach.append(n); walk.append(89 - (L - o) // timedelta(minutes=1))
+            le5 += n <= 5; none += n == 0
+            if not (first <= dt_us(t['w']['b_exit_t']) <= lastk):
+                unreach[t['w']['b_status']] += 1
+        P('%s: mean 19a walk %.1f bars, mean reachable %.1f; <=5 reachable %d; none %d; 19a exit bar unreachable by '
+          '19a b_status %s' % (nm, st.mean(walk), st.mean(reach), le5, none, dict(unreach)))
+        expect('reach %s <=5' % nm, exp_le5, le5)
+        expect('reach %s none' % nm, exp_0, none)
+
+    # ------------------------------------------------------------------------------------------ variant rows
+    P('\n== pricing ==')
+    FIELDS = ['group', 'tbl', 'sym', 'date', 'signal_t', 'bar_basis', 'variant', 'arm', 'offset_s', 'resid_bps',
+              'resid_kind', 'resid_gate', 'b_status_19a', 'b_status_v', 'b_exit_bar', 'b_exit_note']
+    for leg in ('entry', 'a', 'b'):
+        FIELDS += ['%s_%s' % (leg, x) for x in ('d', 'cap', 'px', 'status', 'band', 'wait_s', 'class', 'class_sym',
+                                                'displaced')]
+    FIELDS += ['a_covered', 'b_covered', 'band_a', 'band_b', 'a_rung2', 'a_rung3', 'a_breakeven_fee', 'b_rung2',
+               'b_rung3', 'b_breakeven_fee', 'rung3_label', 'refused_reason']
+
+    rows = []
+    meas = {'n': 0, 'refused': Counter(), 'asof_eq': 0, 'asof_diff': [], 'nonmono': 0, 'c6_bars_rev': 0,
+            'c6_bars_final': 0, 'c6_tested': 0, 'c6_exit_moved': 0, 'status': Counter(), 'status19a': Counter(),
+            'unreach': Counter()}
+    ass = {nm: {'status': Counter(), 'unreach': Counter()} for nm in ('ASSUMED_p50', 'ASSUMED_986')}
+
+
+    for t in trades:
+        w, o, L, k = t['w'], t['o'], t['L'], (t['snap'], t['sym'])
+        lab = lambda X: dt_us(X)
+        bX = w['b_exit_t']
+        if t['snap'] == 'xstock_perp_ticker_snap':
+            arms = [('primary', XPERP[t['sym']], 'ownfit'), ('sens_m10', XPERP_CLASS, 'class')]
+        else:
+            arms = [('primary', OFFSET[t['snap']], 'ownfit')]
+        variants = [('end', MIN)]
+        if t['snap'] == 'xstock_spot_ticker_snap':
+            variants = [('label', 0), ('end', MIN)]
+        for vname, add in variants:
+            for arm, off, rkind in arms:
+                legs = {'entry': lab(L) + add, 'a': lab(L + timedelta(minutes=10)) + add, 'b': lab(bX) + add}
+                make_row(t, vname, arm, off, rkind, legs, w['b_status'], str(bX), w['b_note'])
+        if t['snap'] != 'xstock_spot_ticker_snap':
+            continue
+        off = OFFSET['xstock_spot_ticker_snap']
+        E = dt_us(o + timedelta(minutes=89)) + MIN
+        if t['date'] in warm:
+            meas['n'] += 1
+            sym = t['sym']
+            t_in = FIRST_VIS.get((sym, lab(L + timedelta(minutes=1))))
+            if t_in is None:
+                meas['refused']['no_revision_entry'] += 1
+                make_row(t, 'avail', 'MEASURED', off, 'ownfit', {}, '', '', '', 'no_revision_entry')
+                continue
+            # S3: signal, range high and range low re-read as-of t; compared with the final record
+            rng = [asof(sym, lab(o + timedelta(minutes=i)), t_in) for i in range(15)]
+            diff = None
+            if any(x is None for x in rng):
+                diff = 'range bar not visible as-of t'
+            else:
+                hi_a, lo_a = max(x[1] for x in rng), min(x[2] for x in rng)
+                sig_a = None
+                for i in range(15, 60):
+                    x = asof(sym, lab(o + timedelta(minutes=i)), t_in)
+                    if x is None:
+                        break
+                    if x[3] > hi_a or x[3] < lo_a:
+                        sig_a = (o + timedelta(minutes=i), 1 if x[3] > hi_a else -1); break
+                if (hi_a, lo_a) != (w['hi'], w['lo']):
+                    diff = 'hi/lo %s/%s vs final %s/%s' % (hi_a, lo_a, w['hi'], w['lo'])
+                elif sig_a != (L, 1):
+                    diff = 'signal as-of %s vs final %s' % (sig_a, L)
+            if diff:
+                meas['asof_diff'].append((sym, t['date'], diff))
+            else:
+                meas['asof_eq'] += 1
+            Dm = lambda kk: FIRST_VIS.get((sym, lab(kk + timedelta(minutes=1))))
+            def bar_asof(kk, D):
+                v = asof(sym, lab(kk), D)
+                return 'refuse' if v is None else v
+            res = avail_walk(t, t_in, E, Dm, bar_asof)
+            resf = avail_walk(t, t_in, E, Dm, lambda kk, D: t['m'].get(kk))
+            legs = {'entry': t_in, 'a': t_in + 600_000_000}
+            if res[0] == 'no_revision_walk':
+                meas['refused']['no_revision_walk'] += 1
+                make_row(t, 'avail', 'MEASURED', off, 'ownfit', legs, 'no_revision_walk', '', '', '')
+                continue
+            meas['nonmono'] += res[4]
+            meas['status'][res[0]] += 1
+            meas['status19a'][w['b_status']] += 1
+            for kk, D in res[5]:
+                ar, fr, fb = asof(sym, lab(kk), D), final_rev(sym, lab(kk)), t['m'].get(kk)
+                meas['c6_tested'] += 1
+                meas['c6_bars_rev'] += ar != fr
+                meas['c6_bars_final'] += fb is not None and ar != fb
+            if (res[0], res[1]) != (resf[0], resf[1]):
+                meas['c6_exit_moved'] += 1
             if w['b_status'] in ('stop', 'target') and not any(kk == w['b_exit_t'] for kk, _D in res[5]):
-                ass[arm]['unreach'][w['b_status']] += 1
-            legs = {'entry': t_in, 'a': t_in + 600_000_000, 'b': res[2]}
-            make_row(t, 'avail', arm, off, 'ownfit', legs, res[0], str(res[1]) if res[1] else 'expiry@E',
+                meas['unreach'][w['b_status']] += 1
+            legs['b'] = res[2]
+            make_row(t, 'avail', 'MEASURED', off, 'ownfit', legs, res[0], str(res[1]) if res[1] else 'expiry@E',
                      'both' if res[3] else '')
-
-P('\n== S3 MEASURED arm ==')
-expect('MEASURED longs (29 warm dates)', 105, meas['n'])
-P('refusals:', dict(meas['refused']) or 0)
-expect('as-of-t re-read of signal, hi, lo equal to final', 105, meas['asof_eq'])
-for x in meas['asof_diff'][:20]:
-    P('  as-of differs', x)
-P('non-monotone D(k) steps in the walks:', meas['nonmono'])
-P('b_status (MEASURED walk):', dict(meas['status']), '| 19a for the same trades:', dict(meas['status19a']))
-P('19a stop/target exit bar not tested by the MEASURED walk:', dict(meas['unreach']) or 0)
-P('C-6: tested walk bars %d; as-of revision != final revision %d; as-of != final bar %d; trades whose exit would '
-  'move on final bars %d' % (meas['c6_tested'], meas['c6_bars_rev'], meas['c6_bars_final'], meas['c6_exit_moved']))
-P('\n== S3 ASSUMED arm (339 longs) ==')
-for arm, v in ass.items():
-    P('%s b_status: %s | 19a stop/target exit bar not tested: %s' % (arm, dict(v['status']),
-                                                                      dict(v['unreach']) or 0))
-
-# ------------------------------------------------------------------------------------------ S8 summary
-P('\n== coverage (counts only; no returns) ==')
-expect('trade rows (989 x variants x arms)', 2587, len(rows))
-P('rows per group x variant x arm:', dict(Counter((r['group'], r['variant'], r['arm']) for r in rows)))
-legs_out = Counter(r[l + '_status'] for r in rows for l in ('entry', 'a', 'b'))
-P('leg statuses:', dict(legs_out))
-expect('legs outside extraction', 0, legs_out.get('outside_extraction', 0))
-expect('residual gate failures', 0, sum(1 for r in rows if r['resid_gate'] == 'fail'))
-P('group | variant | arm | pair | band | n | covered | uncovered: window / extraction / residual / refused / '
-  'not_priced | leg class (group) cadence/gap/no quote | (symbol) | disagree | displaced legs')
-cells = defaultdict(lambda: Counter())
-for r in rows:
-    for pair, leg in (('A', 'a'), ('B', 'b')):
-        c = cells[(r['group'], r['variant'], r['arm'], pair, r['band_' + leg])]
-        c['n'] += 1
-        sts = [r['entry_status'], r[leg + '_status']]
-        if r[pair.lower() + '_covered'] == 'Y':
-            c['covered'] += 1
-        elif r['refused_reason']:
-            c['refused'] += 1
-        elif r['resid_gate'] == 'fail':
-            c['residual'] += 1
-        elif 'not_priced' in sts:
-            c['not_priced'] += 1
-        elif 'outside_extraction' in sts:
-            c['extraction'] += 1
         else:
-            c['window'] += 1
-        for lg in ('entry', leg):
-            if r[lg + '_status'] == 'uncovered':
-                c['g_' + r[lg + '_class']] += 1
-                c['s_' + r[lg + '_class_sym']] += 1
-                c['disagree'] += r[lg + '_class'] != r[lg + '_class_sym']
-            c['displaced'] += r[lg + '_displaced'] == 'Y'
-for key in sorted(cells, key=lambda x: (GROUPS.index(x[0]), x[1], x[2], x[3], BAND_RANK.get(x[4], 9))):
-    c = cells[key]
-    P('%s | %s | %s | %s | %s | %d | %d | %d / %d / %d / %d / %d | %d/%d/%d | %d/%d/%d | %d | %d' % (
-        key + (c['n'], c['covered'], c['window'], c['extraction'], c['residual'], c['refused'], c['not_priced'],
-               c['g_cadence'], c['g_gap'], c['g_no quote'], c['s_cadence'], c['s_gap'], c['s_no quote'],
-               c['disagree'], c['displaced'])))
-P('displaced legs (first in-window quote under the zero-side filter alone was locked/crossed), all rows:',
-  sum(1 for r in rows for l in ('entry', 'a', 'b') if r[l + '_displaced'] == 'Y'))
+            for lag, arm in ((LAG_P50, 'ASSUMED_p50'), (LAG_BOUND, 'ASSUMED_986')):
+                t_in = lab(L + timedelta(minutes=1)) + lag
+                Da = lambda kk, lag=lag: lab(kk + timedelta(minutes=1)) + lag
+                res = avail_walk(t, t_in, E, Da, lambda kk, D: t['m'].get(kk))
+                ass[arm]['status'][res[0]] += 1
+                if w['b_status'] in ('stop', 'target') and not any(kk == w['b_exit_t'] for kk, _D in res[5]):
+                    ass[arm]['unreach'][w['b_status']] += 1
+                legs = {'entry': t_in, 'a': t_in + 600_000_000, 'b': res[2]}
+                make_row(t, 'avail', arm, off, 'ownfit', legs, res[0], str(res[1]) if res[1] else 'expiry@E',
+                         'both' if res[3] else '')
 
-with open(os.path.join(OUT_DIR, 'p6b_trades.csv'), 'w', newline='') as f:
-    wr = csv.DictWriter(f, fieldnames=FIELDS, lineterminator='\n')
-    wr.writeheader()
+    P('\n== S3 MEASURED arm ==')
+    expect('MEASURED longs (29 warm dates)', 105, meas['n'])
+    P('refusals:', dict(meas['refused']) or 0)
+    expect('as-of-t re-read of signal, hi, lo equal to final', 105, meas['asof_eq'])
+    for x in meas['asof_diff'][:20]:
+        P('  as-of differs', x)
+    P('non-monotone D(k) steps in the walks:', meas['nonmono'])
+    P('b_status (MEASURED walk):', dict(meas['status']), '| 19a for the same trades:', dict(meas['status19a']))
+    P('19a stop/target exit bar not tested by the MEASURED walk:', dict(meas['unreach']) or 0)
+    P('C-6: tested walk bars %d; as-of revision != final revision %d; as-of != final bar %d; trades whose exit would '
+      'move on final bars %d' % (meas['c6_tested'], meas['c6_bars_rev'], meas['c6_bars_final'], meas['c6_exit_moved']))
+    P('\n== S3 ASSUMED arm (339 longs) ==')
+    for arm, v in ass.items():
+        P('%s b_status: %s | 19a stop/target exit bar not tested: %s' % (arm, dict(v['status']),
+                                                                          dict(v['unreach']) or 0))
+
+    # ------------------------------------------------------------------------------------------ S8 summary
+    P('\n== coverage (counts only; no returns) ==')
+    expect('trade rows (989 x variants x arms)', 2587, len(rows))
+    P('rows per group x variant x arm:', dict(Counter((r['group'], r['variant'], r['arm']) for r in rows)))
+    legs_out = Counter(r[l + '_status'] for r in rows for l in ('entry', 'a', 'b'))
+    P('leg statuses:', dict(legs_out))
+    expect('legs outside extraction', 0, legs_out.get('outside_extraction', 0))
+    expect('residual gate failures', 0, sum(1 for r in rows if r['resid_gate'] == 'fail'))
+    P('group | variant | arm | pair | band | n | covered | uncovered: window / extraction / residual / refused / '
+      'not_priced | leg class (group) cadence/gap/no quote | (symbol) | disagree | displaced legs')
+    cells = defaultdict(lambda: Counter())
     for r in rows:
-        wr.writerow(r)
-P('\nwrote', os.path.join(OUT_DIR, 'p6b_trades.csv'), file_info(os.path.join(OUT_DIR, 'p6b_trades.csv')))
-P('EXPECT mismatches: %d %s' % (len(MISMATCH), MISMATCH))
-P('utc_end', datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
-flush_summary()
-sys.exit(3 if MISMATCH else 0)
+        for pair, leg in (('A', 'a'), ('B', 'b')):
+            c = cells[(r['group'], r['variant'], r['arm'], pair, r['band_' + leg])]
+            c['n'] += 1
+            sts = [r['entry_status'], r[leg + '_status']]
+            if r[pair.lower() + '_covered'] == 'Y':
+                c['covered'] += 1
+            elif r['refused_reason']:
+                c['refused'] += 1
+            elif r['resid_gate'] == 'fail':
+                c['residual'] += 1
+            elif 'not_priced' in sts:
+                c['not_priced'] += 1
+            elif 'outside_extraction' in sts:
+                c['extraction'] += 1
+            else:
+                c['window'] += 1
+            for lg in ('entry', leg):
+                if r[lg + '_status'] == 'uncovered':
+                    c['g_' + r[lg + '_class']] += 1
+                    c['s_' + r[lg + '_class_sym']] += 1
+                    c['disagree'] += r[lg + '_class'] != r[lg + '_class_sym']
+                c['displaced'] += r[lg + '_displaced'] == 'Y'
+    for key in sorted(cells, key=lambda x: (GROUPS.index(x[0]), x[1], x[2], x[3], BAND_RANK.get(x[4], 9))):
+        c = cells[key]
+        P('%s | %s | %s | %s | %s | %d | %d | %d / %d / %d / %d / %d | %d/%d/%d | %d/%d/%d | %d | %d' % (
+            key + (c['n'], c['covered'], c['window'], c['extraction'], c['residual'], c['refused'], c['not_priced'],
+                   c['g_cadence'], c['g_gap'], c['g_no quote'], c['s_cadence'], c['s_gap'], c['s_no quote'],
+                   c['disagree'], c['displaced'])))
+    P('displaced legs (first in-window quote under the zero-side filter alone was locked/crossed), all rows:',
+      sum(1 for r in rows for l in ('entry', 'a', 'b') if r[l + '_displaced'] == 'Y'))
+
+    with open(os.path.join(OUT_DIR, 'p6b_trades.csv'), 'w', newline='') as f:
+        wr = csv.DictWriter(f, fieldnames=FIELDS, lineterminator='\n')
+        wr.writeheader()
+        for r in rows:
+            wr.writerow(r)
+    P('\nwrote', os.path.join(OUT_DIR, 'p6b_trades.csv'), file_info(os.path.join(OUT_DIR, 'p6b_trades.csv')))
+    P('EXPECT mismatches: %d %s' % (len(MISMATCH), MISMATCH))
+    P('utc_end', datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
+    flush_summary()
+    sys.exit(3 if MISMATCH else 0)
+
+
+if __name__ == '__main__':
+    main()

@@ -23,7 +23,6 @@ export const REGIME_ARCHIVE_SCHEMA = 'regime-archive/v1.1';
 export const ARCHIVE_DIR = path.join(process.cwd(), 'logs', 'regime_archive');
 export const MANIFEST_PATH = path.join(ARCHIVE_DIR, 'regime_archive_manifest.json');
 export const TELEMETRY_DIR = path.join(process.cwd(), 'logs', 'telemetry');
-export const CANONICAL_PATH = path.join(process.cwd(), 'bridge', 'canonical', 'phase9_predictive-learning.json');
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;

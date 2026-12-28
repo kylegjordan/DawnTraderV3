@@ -341,7 +341,7 @@ export async function evaluateDailyLossBudgetOnClose(mode: TradingMode): Promise
         await fireAlert(
           'critical', mode,
           `Daily loss kill TRIP FAILED — ${mode}`,
-          `The automatic kill-switch trip threw and did NOT complete cleanly (${killErr instanceof Error ? killErr.message : String(killErr)}). Trading may still be ACTIVE — consider a manual stop now. The system will retry on the next closed trade.`,
+          `The automatic kill-switch trip threw and did NOT complete cleanly (${killErr instanceof Error ? killErr.message : String(killErr)}). Trading may still be ACTIVE — consider a manual stop now. If the kill switch was saved as tripped before the failure, NOTHING will retry it: every later close sees the switch tripped and does nothing (B-SYSTEM-CONTEXT-ROW-INVARIANT C-5). Only if it was not saved does the next closed trade try again. Check the kill-switch state for this mode.`,
         );
       }
       return;

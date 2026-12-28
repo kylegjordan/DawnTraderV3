@@ -111,10 +111,10 @@
      "width": 2
     }
    ],
-   "declared": 9,
+   "declared": 18,
    "introduced": "1564186dd",
    "batch": "B-LANGSTON-TWO-WORKERS",
-   "ci": 340,
+   "ci": 373,
    "target": "comms-infra/discord/langston_queue.py"
   },
   {
@@ -238,7 +238,7 @@
    "harness": "comms-infra/laptop/transcript-archive/mutate_dt_archive_run.py",
    "lang": "py",
    "container": "MUTATIONS",
-   "container_line": 21,
+   "container_line": 30,
    "forms": [
     {
      "at": 1,
@@ -246,11 +246,49 @@
      "find": 0
     }
    ],
-   "declared": 23,
+   "declared": 49,
    "introduced": "dc1147734",
    "batch": "B-TRANSCRIPT-ARCHIVE",
    "ci": null,
    "target": "comms-infra/laptop/transcript-archive/dt_archive_run.py"
+  },
+  {
+   "id": 62,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_dt_archive_run.py",
+   "lang": "py",
+   "container": "RUNLOCK_MUTATIONS",
+   "container_line": 114,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 12,
+   "introduced": "B-CONVERSATION-INDEX Step 6",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/dt_runlock.py"
+  },
+  {
+   "id": 63,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_step6_fences.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 29,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 6,
+   "introduced": "B-CONVERSATION-INDEX Step 6",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/test_dt_archive_trigger.py"
   },
   {
    "id": 14,
@@ -265,7 +303,7 @@
      "find": 0
     }
    ],
-   "declared": 32,
+   "declared": 65,
    "introduced": "10beede2e",
    "batch": "B-TRANSCRIPT-ARCHIVE",
    "ci": null,
@@ -342,7 +380,7 @@
      "target": 0
     }
    ],
-   "declared": 33,
+   "declared": 35,
    "introduced": "a74828283",
    "batch": "B-TRANSCRIPT-ARCHIVE",
    "ci": null,
@@ -380,7 +418,7 @@
      "find": 0
     }
    ],
-   "declared": 59,
+   "declared": 60,
    "introduced": "a221a3129",
    "batch": "B-TRANSCRIPT-ARCHIVE",
    "ci": null,
@@ -628,7 +666,7 @@
      "target": 0
     }
    ],
-   "declared": 39,
+   "declared": 42,
    "introduced": "e4cb4ab82",
    "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
    "ci": 230,
@@ -888,6 +926,152 @@
    "introduced": "3a43d1086",
    "batch": "B-LANGSTON-CONTEXT",
    "ci": null
+  },
+  {
+   "id": 51,
+   "harness": "scripts/b-orch-bar-time/mutate-ohlc-bars.mjs",
+   "lang": "js",
+   "container": "MUTS",
+   "declared": 1,
+   "introduced": null,
+   "batch": "B-ORCH-BAR-TIME",
+   "ci": null,
+   "target": "server/services/ohlc-bars.ts"
+  },
+  {
+   "id": 52,
+   "harness": "comms-infra/laptop/conversation-index/mutate_ci_class6.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 21,
+   "forms": [
+    {
+     "find": 2,
+     "target": 1
+    }
+   ],
+   "declared": 11,
+   "introduced": "020da29a1",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "base": "comms-infra/laptop/conversation-index"
+  },
+  {
+   "id": 53,
+   "harness": "comms-infra/laptop/conversation-index/mutate_ci_gate.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 24,
+   "forms": [
+    {
+     "find": 3,
+     "target": 2
+    }
+   ],
+   "declared": 12,
+   "introduced": "2799677bf",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "base": "comms-infra/laptop/conversation-index",
+   "targets": {
+    "dt_transcript.py": "comms-infra/laptop/transcript-archive/dt_transcript.py"
+   }
+  },
+  {
+   "id": 54,
+   "harness": "comms-infra/laptop/conversation-index/mutate_ci_codex_capture.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 21,
+   "forms": [
+    {
+     "find": 3,
+     "target": 2
+    }
+   ],
+   "declared": 56,
+   "introduced": "dc412e05a",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "base": "comms-infra/laptop/conversation-index",
+   "targets": {
+    "dt_index.py": "comms-infra/laptop/transcript-archive/dt_index.py",
+    "dt_archive.py": "comms-infra/laptop/transcript-archive/dt_archive.py",
+    "dt_transcript.py": "comms-infra/laptop/transcript-archive/dt_transcript.py",
+    "dt_runlock.py": "comms-infra/laptop/transcript-archive/dt_runlock.py"
+   }
+  },
+  {
+   "id": 55,
+   "harness": "comms-infra/laptop/conversation-index/mutate_ci_reconcile.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 22,
+   "forms": [
+    {
+     "find": 3,
+     "target": 2
+    }
+   ],
+   "declared": 12,
+   "introduced": "dc412e05a",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "base": "comms-infra/laptop/conversation-index"
+  },
+  {
+   "id": 56,
+   "harness": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p7_controls_20261214/mutate_p7b.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 15,
+   "forms": [
+    {
+     "find": 1
+    }
+   ],
+   "declared": 8,
+   "introduced": "this commit",
+   "batch": "R-OPENING-RANGE-DEJABREW-EDGE",
+   "ci": null,
+   "target": "Claude Comms and Packages/Scope Files/R_OPENING_RANGE_DEJABREW_EDGE/step3_p6b_pricing_20261214/p6b_price.py"
+  },
+  {
+   "id": 64,
+   "harness": "comms-infra/laptop/transcript-archive/mutate_install_bin.py",
+   "lang": "py",
+   "container": "MUTATIONS",
+   "container_line": 37,
+   "forms": [
+    {
+     "at": 1,
+     "call": "replace",
+     "find": 0
+    }
+   ],
+   "declared": 22,
+   "introduced": "B-CONVERSATION-INDEX Step 4 Part 3a",
+   "batch": "B-CONVERSATION-INDEX",
+   "ci": null,
+   "target": "comms-infra/laptop/transcript-archive/install_bin.py"
+  },
+  {
+   "id": 57,
+   "harness": "token-watch/tests/mutate_p10_measure.py",
+   "lang": "py",
+   "container": "MUTANTS",
+   "container_line": 20,
+   "forms": [
+    {
+     "find": 2,
+     "target": 1
+    }
+   ],
+   "declared": 82,
+   "introduced": "this commit",
+   "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
+   "ci": null,
+   "base": "token-watch"
   }
  ],
  "not_harnesses": [
@@ -925,7 +1109,7 @@
   },
   {
    "path": "scripts/governance-checker/census.test.mjs",
-   "reason": "mutates the PLAN fixture text (:141), not a source anchor"
+   "reason": "mutates the PLAN fixture text (its PLAN.replace calls, e.g. PS16 and PS17; a line number here went stale), not a source anchor"
   },
   {
    "path": "comms-infra/staging/tests/c10_express_variants.js",
@@ -970,6 +1154,10 @@
   {
    "path": "server/tests/unit/watchdog-alert-queue.test.ts",
    "reason": "vitest test: its .replace builds test input, not a source mutation"
+  },
+  {
+   "path": "server/tests/unit/t-w20c-extract.test.ts",
+   "reason": "vitest test: its .replace rewrites a scripted dt-sql result string (a statement-limit read-back), never a source file (row 107 T-W20C-SCALAR-LEG r4); its hand mutations are recorded in the r4 change list"
   },
   {
    "path": "scripts/crew-tooling/mutation-anchor-check.mjs",
@@ -1065,6 +1253,21 @@
   {
    "path": "server/tests/integration/b-rollback-epoch-forward-db.test.ts",
    "reason": "vitest test: its .replace strips the one top-level BEGIN;/COMMIT; pair from a rollback file read into memory so the test can run it inside its own transaction; it asserts each occurs exactly once first and never writes the file (row 121 B-ROLLBACK-EPOCH-FORWARD)"
+  },
+  {
+   "path": "server/tests/unit/b-display-trigger-price-record.test.ts",
+   "reason": "self-asserting fence: its two mutation controls mutate an in-memory copy of active-execution-engine.ts, never the file, and each asserts its anchor occurs exactly once before replacing (row 3c B-DISPLAY-TRIGGER-PRICE P9)",
+   "requires": [
+    "const once = (s: string) => { expect(AEE.split(s).length - 1).toBe(1); return s; };"
+   ]
+  },
+  {
+   "path": "server/tests/unit/b-display-trigger-price-rtb-ask.test.ts",
+   "reason": "self-asserting fence: its TWO mutation controls mutate an in-memory copy of ready_to_buy_service.ts, never the file, and each asserts its anchor occurs exactly once before replacing (the pass-clock control by once() on a literal; the arm-condition control by toHaveLength(1) on a line-ending-proof regex match, then two .replace calls on that matched text); its other .replace calls are regex comment-strippers, not mutations (row 3c B-DISPLAY-TRIGGER-PRICE P7, amended at Step 4 r2)",
+   "requires": [
+    "const once = (s: string) => { expect(RTB.split(s).length - 1).toBe(1); return s; };",
+    "expect(anchor).toHaveLength(1);"
+   ]
   }
  ],
  "unchecked": [

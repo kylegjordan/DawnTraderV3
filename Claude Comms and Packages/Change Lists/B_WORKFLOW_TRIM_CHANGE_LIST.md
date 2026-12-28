@@ -191,3 +191,39 @@ Every r13 result above is unchanged: rerun with r14, all five verdict rows, 462 
 - **B-CLOSE-MERGE:** its minimum-attempts condition is its own and the trim closing does not satisfy it. If a chain is short, activation can rest only on that batch's pre-audit line 15, a documented shortfall.
 - **Fence:** a change to the wrappers, the classifier or the ledger format during a run-on restarts that chain's count. Landing r14 changes none of the wrappers.
 - **Frozen from here.** A join defect found during the Claude read is filed beside the reading; there is no r15 re-run.
+
+## Push-guard time-out fix (2026-12-23, Langston PROCEED 1585265003844608114; CI 51329744647 four green at 25f442643)
+
+- **Why:** the TypeScript push gate ran past its registered limit under laptop load, so pushes were refused, and the stopped check left `npx`/`tsc` running, which slowed the retry (Langston 1585247859115163750; NEW's refusals).
+- **What:** the gate stops itself at 360 s, inside the 420 s it registers in `.claude/settings.local.json`. A full check measured 224 to 274 s under load, so 86 s of headroom; raise both numbers together if that stops fitting. On a time-out the gate and `run-guards.mjs` each stop their whole process tree (Windows only; every clone is Windows).
+- **Load-bearing:** a throw inside the gate now exits 2, a refusal. Before, it exited 1, which does not block, so the gate could fail open.
+- **Proof:** self-test cases j, j2 (wrapper) and k to k4 (gate). With the gate's tree kill removed, k fails. The first version of k passed that mutant, because a plain node child dies with its parent on Windows; the stand-in now runs through a shell, as `npx` does. Off Windows the survivor checks print SKIP (run on Linux, exit 0).
+- **Measured week:** the time-outs before this fix stay in the Claude interval as an environment fault (`stage=guard`, "did not finish").
+
+## Comms run-on read (2026-12-26, for Langston)
+
+Instrument: the registered blobs, `chains.py` `adca5a1ee` (commit `1f55c1a8e`) and `clsdef.py` `1a23d75d2`, unchanged since before the run-on. Start 2026-12-22T23:03:00Z, Claude crew, baseline 2026-12-01T09:00Z to 2026-12-07T10:40Z. No commit touched the wrappers, the classifier or the ledger format after 2026-12-23T12:42Z, so the fence held.
+
+- **Comms, at its registered end (the first reading with 924 attempts):** 924 completed attempts, 3 mistakes, expected 10.0, line 16.3: **under, no pause.** The minimum was reached between 2026-12-24T15:10Z (922) and 15:18Z (924), read by re-running the same command at stepped ends. The r12 count reads 922 at 15:18Z and 925 at 15:26Z; the verdict is the same at both.
+- **Run-on span to the bound (13:30:50Z Dec 26), reported separately:** 1,141 attempts, 7 mistakes, expected 12.4, line 19.4: under. The crew was stopped from 21:18Z Dec 24 to 09:13Z Dec 26, after the minimum was reached, so the stop did not affect the registered reading.
+- **Effect (rewritten after Langston 1586385067104673847; the first version said the wrapper saved no work, which this read does not measure).** The registered Claude figure is turns per completed attempt, with deploy as the control:
+
+  | chain | baseline | registered end | bound |
+  |---|---|---|---|
+  | comms, turns per attempt | 2.99 (3,317 of 1,108) | 2.87 (2,656 of 924) | 2.84 (3,243 of 1,141) |
+  | deploy (control), turns per attempt | 1.24 (498 of 402) | 1.54 (149 of 97) | 1.47 (179 of 122) |
+
+  Work per comms attempt fell by about 4%, while the control rose by about 24% on 97 attempts. The control did not hold still, so the 4% is not claimed as an effect in either direction. The baseline is fixed; 2.87 and 2.84 are both after-figures.
+- **Wrapper adoption: 315 of 924 comms attempts (34.1%) went through `post.sh`; 609 (65.9%) posted directly.** Baseline: 0 of 1,108. And posts are 924 of the chain's 2,983 calls: 1,059 are inbox reads and 1,000 are wake-watcher arms, which the wrapper does not touch. So the chain's work per attempt says little about the wrapper itself.
+- **The 3 mistakes:** 12-23T09:50:23Z an inbox read that exited 1; 12-23T10:56:35Z an inbox read whose Python one-liner failed; 12-24T08:34:44Z a `post.sh` call whose post was sent (1585576482858737785) before a bad `tail` option in the same command failed. None has a ledger failure row, so none is a wrapper stage failure. In the baseline, 8 of the 12 were inbox reads, 3 direct posts and 1 a watcher arm. The fall in mistakes is therefore mostly in reads, and is not credited to the wrapper.
+- **Not re-judged:** save stays paused on its registered reading (1585662214826889267) and CI stays closed ungraded at 2026-12-24T13:55:26Z. The later figures the same run prints for them (save 77 of 1,021, line 68.7; CI 183, below 204) are shown for completeness only.
+- **Attempts still running in the comms chain at the bound:** 0 waits, 0 checks.
+- **Evidence:** `Langston Design Asks/trim-r13-evidence/claude_comms_read_20261226.txt` (both tables, the eight stepped ends, adoption, mistake lists) and `comms_adoption.py`. The steps were chosen on the attempt count alone; the mistake count was 3 at every step from 14:15Z to 16:30Z.
+- **Instrument of record for the three standing readings (save, CI, comms):** `chains.py` `adca5a1ee`, `clsdef.py` `1a23d75d2`, `_ledger.sh` `45f0025f8`. They are never re-cited as if a repaired classifier had produced them. The next registered interval for the repaired save script names its own classifier blobs and re-derives both baselines with them before it opens. The freeze on the instrument is lifted (his ruling (b)); the save re-read still needs Kyle's slot.
+
+### Comms chain CLOSED (Langston 1586388235645493383), 2026-12-26
+
+- **Close line:** under, no pause (3 of 924 against 16.33; stable to the bound at 7 of 1,141 against 19.39). Effect not established: the wrapper sits in 315 of 2,983 comms calls, about 10% of the chain. Control not steady (+24% against −4%). Adoption 34.1% of posts, 10.6% of comms calls.
+- **Why 15:18Z is the end:** it is the earliest stepped end at which the rule can return a verdict (expected reaches 10 at 924 attempts). Mistakes stayed at 3 across all eight steps, and every later end reads under.
+- **The 4 mistakes in the run-on tail, classified as he asked:** 12-24T17:18:48Z, 12-24T20:48:54Z, 12-26T09:15:24Z and 12-26T11:38:15Z, all of the inbox-read form, none a wrapper post. By their output, two of them are the wake watcher's own notices (a stand-down and the catch-up warning after the crew stop). The close line needs no caveat. Adoption over the whole span is 342 of 1,141 (30.0%).
+- **Bound on the ledger citation:** none of the 15 comms mistakes in the baseline and at the registered end, nor the 4 in the tail, has a ledger row. The ledger is the instrument of record for version and for save repair; it is not what caught these.

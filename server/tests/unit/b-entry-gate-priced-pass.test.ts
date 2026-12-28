@@ -19,14 +19,23 @@ describe('P7 — the record', () => {
     expect(body).not.toMatch(/lastPricedAt|consecutiveUnpricedPasses/);
   });
   it('the refresh writes it on every reconfirm: priced => stamp + reset, unpriced => +1', () => {
-    expect(rtb).toMatch(/_rpPriced\?\.ok\s*\?\s*\{ lastPricedAt: now, consecutiveUnpricedPasses: 0 \}\s*:\s*\{ consecutiveUnpricedPasses: \(Number\(\(signal as any\)\.consecutiveUnpricedPasses\) \|\| 0\) \+ 1 \}/);
+    // B-DISPLAY-TRIGGER-PRICE (row 3c) P7 nests the stored ask, its instant and its clock INSIDE the priced arm; the arm is
+    // still chosen by `_rpPriced?.ok` alone (Langston F-1), so the stamp + reset are unchanged.
+    expect(rtb).toMatch(/\.\.\.\(_rpPriced\?\.ok\s*\?\s*\{ lastPricedAt: now, consecutiveUnpricedPasses: 0,\s*\.\.\.\(_rpObserved !== null[\s\S]*?: \{ lastPricedAsk: null, lastPricedAskObservedAt: null, lastPricedAskClock: null \}\) \}\s*:\s*\{ consecutiveUnpricedPasses: \(Number\(\(signal as any\)\.consecutiveUnpricedPasses\) \|\| 0\) \+ 1 \}/);
   });
 });
 
 describe('P7 — the promotion gate', () => {
   const p = rtb.indexOf('async promoteSignal(');
-  const claim = rtb.indexOf('const removed = await storage.deleteRtbSignals({ mode, id: signal.id });', p);
+  // B-RTB-REFRESH-INCARNATION (#1275, P7): the claim stopped deleting in #1136, so the old anchor string no longer existed —
+  // indexOf returned -1 and the segment silently ran to the end of the file. Re-anchored on the line that FILLS the claim,
+  // and the anchor's presence is asserted, so a future rename fails here instead of widening the fence.
+  const claim = rtb.indexOf('this.claimedRows.set(rowId, {', p);
   const seg = rtb.slice(p, claim);
+  it('the claim anchor exists inside promoteSignal (a missing anchor would widen this fence to the rest of the file)', () => {
+    expect(p).toBeGreaterThanOrEqual(0);
+    expect(claim).toBeGreaterThan(p);
+  });
   it('reads the per-class limit with the optional reader BEFORE the claim; a stale or never-priced plan is not opened', () => {
     expect(seg).toMatch(/getCachedConstant\('entry_gate', 'promotion_price_max_age_ms'/);
     expect(seg).toMatch(/return 'unpriced';/);
@@ -55,7 +64,7 @@ describe('P7 — the migration', () => {
 
 describe('P7 — the per-symbol hourly record the xStock seed is read from', () => {
   it('every priced/unpriced refresh outcome is tallied per (class, symbol) and emitted once per UTC hour', () => {
-    expect(rtb).toMatch(/this\._tallyPricedHour\(sqeAssetClass, normalizedSymbol, _rpAsk\.ok\);/);
+    expect(rtb).toMatch(/this\._tallyPricedHour\(sqeAssetClass, normalizedSymbol, _rpUse !== null\);/);
     expect(rtb).toMatch(/\[B-ENTRY-GATE\]\[P7\]\[PRICED_SHARE_HOUR\] hour=/);
     expect(rtb).toMatch(/new Date\(\)\.toISOString\(\)\.slice\(0, 13\)/);
   });

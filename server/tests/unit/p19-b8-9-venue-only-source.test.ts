@@ -5,16 +5,15 @@
  * drifted inline lists; the unrepresentable members (binance_rest, coingecko) are
  * gone with the fetchers. (2) The xstock REST class-gate: a stale xstock-class
  * symbol NEVER produces an outbound fetch — the adapter answers venue-quiet
- * (last_known_good from held cache, or null when empty-handed). (3) peekCachedPrice
- * is a TTL-free read-only peek (the OBJ-5 display substrate) — never a fetch.
+ * (last_known_good from held cache, or null when empty-handed). (3) and (4) — `isPriceVenueQuiet` and the
+ * `peekCachedPrice` display peek — were REMOVED with their last callers by B-DISPLAY-TRIGGER-PRICE (row 3c,
+ * 2026-12-27); their tests went with them, and the class-keying test reads the cache entry directly.
  */
 import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
 import {
   livePricingAdapter,
   isRestFallbackSource,
   REST_FALLBACK_SOURCES,
-  isPriceVenueQuiet,
-  VENUE_QUIET_MS,
 } from '../../services/live-pricing-adapter';
 import { _replaceXstockUniverse, type XstockSpotEntry } from '../../../shared/asset-classes';
 import { UNIVERSE_BOOTSTRAP_SET } from '../../asset_classes/xstock_spot/universe-bootstrap';
@@ -50,23 +49,6 @@ describe('P19-B8.9: isRestFallbackSource — one membership, five call sites', (
   });
 });
 
-describe('P19-B8.9 (OBJ-5): isPriceVenueQuiet — ONE notion, both display surfaces (Langston item 2)', () => {
-  it('quiet when the source is not a Kraken venue feed, regardless of age', () => {
-    for (const s of ['last_known_good', 'entry_seed', 'entry_fallback', 'no_reliable_price', 'mock']) {
-      expect(isPriceVenueQuiet(s, 0)).toBe(true);
-      expect(isPriceVenueQuiet(s, null)).toBe(true);
-    }
-  });
-  it('quiet when a venue source is older than the threshold; fresh venue is NOT quiet', () => {
-    for (const s of ['kraken_ws', 'kraken_equities_ws', 'kraken_rest']) {
-      expect(isPriceVenueQuiet(s, VENUE_QUIET_MS + 1)).toBe(true);   // stale venue = quiet
-      expect(isPriceVenueQuiet(s, VENUE_QUIET_MS - 1)).toBe(false);  // fresh venue = live
-      expect(isPriceVenueQuiet(s, 0)).toBe(false);
-      expect(isPriceVenueQuiet(s, null)).toBe(false); // age-unknown fresh venue reads live
-    }
-  });
-});
-
 describe('P19-B8.9 (OBJ-2): xstock class-gate — a quiet venue is answered, never re-asked', () => {
   it('a stale xstock cache entry yields last_known_good with ZERO outbound fetches', async () => {
     vi.useFakeTimers();
@@ -89,30 +71,18 @@ describe('P19-B8.9 (OBJ-2): xstock class-gate — a quiet venue is answered, nev
   });
 });
 
-describe('P19-B8.9 (OBJ-5): peekCachedPrice — read-only display substrate', () => {
-  it('returns the held entry with source + age, and never fetches', () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch');
-    livePricingAdapter.updateCache('TESTPEEK/USD', 'crypto_spot', 42.5, 'kraken_ws');
-    const peek = livePricingAdapter.peekCachedPrice('TESTPEEK/USD', 'crypto_spot');
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(peek).not.toBeNull();
-    expect(peek!.price).toBe(42.5);
-    expect(peek!.source).toBe('kraken_ws');
-    expect(peek!.ageMs).toBeGreaterThanOrEqual(0);
-  });
-  it('returns null for a symbol we hold nothing for', () => {
-    expect(livePricingAdapter.peekCachedPrice('NOSUCHPAIR/USD', 'crypto_spot')).toBeNull();
-  });
-});
+// The cache entry held under (symbol, class), read directly (the display peek that used to serve this was removed, row 3c).
+const held = (symbol: string, cls: 'crypto_spot' | 'xstock_spot') =>
+  (livePricingAdapter as any).priceCache.get(livePricingAdapter.keyOf(symbol, cls)) as { price: number; source: string } | undefined;
 
 describe('B-SYMBOL-CLASS-IDENTITY P6a: one ticker under two asset classes holds two cache entries', () => {
   it('DASH/USD as crypto_spot and as xstock_spot never overwrite each other', () => {
     livePricingAdapter.updateCache('DASH/USD', 'crypto_spot', 31.5, 'kraken_ws');
     livePricingAdapter.updateCache('DASH/USD', 'xstock_spot', 142.75, 'kraken_equities_ws');
-    const crypto = livePricingAdapter.peekCachedPrice('DASH/USD', 'crypto_spot');
-    const xstock = livePricingAdapter.peekCachedPrice('DASH/USD', 'xstock_spot');
-    expect(crypto).not.toBeNull();
-    expect(xstock).not.toBeNull();
+    const crypto = held('DASH/USD', 'crypto_spot');
+    const xstock = held('DASH/USD', 'xstock_spot');
+    expect(crypto).toBeDefined();
+    expect(xstock).toBeDefined();
     expect(crypto!.price).toBe(31.5);
     expect(crypto!.source).toBe('kraken_ws');
     expect(xstock!.price).toBe(142.75);
@@ -138,7 +108,7 @@ describe('B-SYMBOL-CLASS-IDENTITY P6a: one ticker under two asset classes holds 
       expect(refused[1]).toContain('count=10 ');
       expect(refused[0]).toContain('symbol="FOO|BAR"');
       expect(refused[0]).toContain('contains the key separator');
-      expect(livePricingAdapter.peekCachedPrice('DASH/USD', 'crypto_spot')!.price).toBe(33.25);
+      expect(held('DASH/USD', 'crypto_spot')!.price).toBe(33.25);
     } finally {
       spy.mockRestore();
     }

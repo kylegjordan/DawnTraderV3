@@ -16,7 +16,7 @@ const SCAN = read('server/asset_classes/xstock_spot/scanner.ts');
 
 describe('8a-P4c 3b — P9 (C8): a TAKER entry books the guarded ask; no ask ⇒ refused (both classes)', () => {
   it('crypto: refused without an ask, booked at the ask with it, quantity at the booked price', () => {
-    expect(VTS).toMatch(/if \(_vtsEffectiveMode === 'taker' && placementAsk === null\) \{[\s\S]{0,300}setNullReason\('taker_no_entry_ask'\);\s*return null;/);
+    expect(VTS).toMatch(/if \(_vtsEffectiveMode === 'taker' && placementAsk === null\) \{[\s\S]{0,300}refuseVtsBooking\('taker_no_entry_ask'\);\s*return null;/); // #1130 P1: the typed booking funnel
     expect(VTS).toMatch(/const _vtsBookedEntry = _vtsEffectiveMode === 'taker' \? \(placementAsk as number\) : entryPrice;/);
     expect(VTS).toMatch(/const _vtsBookedQuantityOrNull = bookedQuantity\(dollarValue, _vtsBookedEntry\);/);
     expect(VTS).toMatch(/const _inv = refuseTakerBooking\(_vtsBookedEntry, adjustedStopLoss, adjustedTakeProfit\);/);

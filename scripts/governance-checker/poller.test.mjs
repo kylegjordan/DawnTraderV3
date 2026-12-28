@@ -5,11 +5,13 @@ import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdi
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { computeBatchStates, decideAlerts, applyCutoff, anchorClosedBatches, decideOrphanSweep, decideStaleOpenAlertDrops, makeVerifyLedgerRow, parseExceptions, parseExceptionsLegacy, decideMalformedAlerts, DRIFT_LOADED_FILES, driftAlertAction, checkerCodeDrift, driftAlertBody, writeStateAtomic, resolveGradedRef, checkerResolveEvidence, decidePlanLineAlerts, decidePlanReadAlerts, decidePlanLineTick, runPlanLineRule, makeVerifyPlanLine, planMalformedSignature, PLANLINE_UNREADABLE_KEY, PLANLINE_LISTING_EMPTY_KEY, PLANLINE_MALFORMED_KEY, maybeRunWeekly, buildAddCommand, weekGateMs, weeklySeverity } from './poller.mjs';
+import { canonicalizeExceptions, computeBatchStates, decideAlerts, applyCutoff, anchorClosedBatches, decideOrphanSweep, decideStaleOpenAlertDrops, makeVerifyLedgerRow, parseExceptions, parseExceptionsLegacy, decideMalformedAlerts, DRIFT_LOADED_FILES, driftAlertAction, checkerCodeDrift, driftAlertBody, writeStateAtomic, resolveGradedRef, checkerResolveEvidence, decidePlanLineAlerts, decidePlanReadAlerts, decidePlanLineTick, runPlanLineRule, makeVerifyPlanLine, planMalformedSignature, PLANLINE_UNREADABLE_KEY, PLANLINE_LISTING_EMPTY_KEY, PLANLINE_MALFORMED_KEY, maybeRunWeekly, buildAddCommand, weekGateMs, weeklySeverity } from './poller.mjs';
 import { decideHeartbeat, CENSUS_SILENT_KEY } from './heartbeat-check.mjs';
 import { CENSUS_FAILED_KEY, MISTAKEPASS_FAILED_KEY } from './census.mjs';
-import { batchIdToFileRegex, extractBatchId, extractLeadingBatchId, parentBatchId, resolveEvidenceOrSentinel, LEDGER_ROWS, DOCS, VALID_CLASSES, UMBRELLA_NOT_IMPLEMENTED, EXCEPTIONS_MALFORMED_PREFIX, EXCEPTIONS_MALFORMED_TYPE_CAP, EXCEPTION_CONFIRMERS, isoWeek, resolveGovRefEnv, DEFAULT_GOV_REF, GOV_REF, PLAN_LINE } from './config.mjs';
-import { ledgerRowInText, checkLedgerRows, __setGitExecForTest, docPresent, resolveGovRefSha, lsTreeNamesAt, showFileAt, planRowsByBatch, statusIsDefault, cellNamesFile, checkPlanState, findGlobDoc, govRefRemoteRefusal } from './checker.mjs';
+import { BATCH_ID_PATTERNS, parseAliasFile, resolveBatchId, batchNames, batchIdToFileRegex, extractBatchId, extractLeadingBatchId, parentBatchId, resolveEvidenceOrSentinel, LEDGER_ROWS, DOCS, VALID_CLASSES, UMBRELLA_NOT_IMPLEMENTED, EXCEPTIONS_MALFORMED_PREFIX, EXCEPTIONS_MALFORMED_TYPE_CAP, EXCEPTION_CONFIRMERS, isoWeek, resolveGovRefEnv, DEFAULT_GOV_REF, GOV_REF, PLAN_LINE } from './config.mjs';
+import { ledgerRowInText, checkLedgerRows, __setGitExecForTest, docPresent, resolveGovRefSha, lsTreeNamesAt, showFileAt, planRowsByBatch, statusIsDefault, cellNamesFile, checkPlanState, findGlobDoc, govRefRemoteRefusal, setAliasMap, loadAliasesAt } from './checker.mjs';
+// B-BATCH-ID-ALIAS-GRAMMAR: every lookup needs the alias map; these fixtures name no aliased batch (the alias tests set their own).
+setAliasMap(new Map());
 
 const HOUR = 3600 * 1000;
 const NOW = Date.parse('2026-06-17T12:00:00Z');
@@ -48,7 +50,7 @@ ok('PM Claude alert actor cannot confirm a governance exception', !EXCEPTION_CON
     { date: iso(1), subject: 'MEMORY sync', files: ['.claude/memory/MEMORY.md'] },          // housekeeping, no tag
     { date: iso(1), subject: 'misc untagged fix', files: ['server/y.ts'] },                 // untagged CODE
   ];
-  const { batches, untaggedCode } = computeBatchStates(commits);
+  const { batches, untaggedCode } = computeBatchStates(commits, new Map());
   const b6 = batches.find((b) => b.batchId === 'P19-B6');
   ok('groups P19-B6', !!b6);
   ok('P19-B6 hasGovernance', b6 && b6.hasGovernance === true);
@@ -260,7 +262,7 @@ ok('PM Claude alert actor cannot confirm a governance exception', !EXCEPTION_CON
     extractLeadingBatchId('Governance: concretize #350 B-GOV-4 home') === null);
   ok('OBJ-1: plain-descriptor commit does NOT extract', extractLeadingBatchId('MEMORY_CC_A: state refresh') === null);
   ok('OBJ-1: leading whitespace tolerated', extractLeadingBatchId('  B-GOV-4 Step-3: code') === 'B-GOV-4');
-  const cs = computeBatchStates([{ date: iso(1), subject: 'Governance ledger: home parser-fix at #350 -> B-GOV-4', files: ['1-system-manual/RUNNING_ISSUES.md'] }]);
+  const cs = computeBatchStates([{ date: iso(1), subject: 'Governance ledger: home parser-fix at #350 -> B-GOV-4', files: ['1-system-manual/RUNNING_ISSUES.md'] }], new Map());
   ok('OBJ-1: computeBatchStates ignores a mid-subject B-GOV-4 reference', !cs.batches.some((b) => b.batchId === 'B-GOV-4'));
 }
 
@@ -293,6 +295,100 @@ ok('PM Claude alert actor cannot confirm a governance exception', !EXCEPTION_CON
     batchIdToFileRegex('B-RULES-1a').test('B_RULES_1A_COMPLETION_REPORT.md'));
   ok("P31: batchIdToFileRegex('T-W20C-SCALAR-LEG') matches T_W20C_SCALAR_LEG_SCOPE.md",
     batchIdToFileRegex('T-W20C-SCALAR-LEG').test('T_W20C_SCALAR_LEG_SCOPE.md'));
+}
+
+// ── B-BATCH-ID-ALIAS-GRAMMAR OBJ-2 (P-4): the four new id forms, whole, in BOTH extractors, in ANY pattern order ──
+{
+  // The OBJ-3 table (pre-audit §7, all 23 ids at 428e8265f): each parses whole to itself from a subject it leads.
+  const TABLE = ['F-G-1', 'F-G-2', 'F-G', 'R-OPENING-RANGE-DEJABREW-EDGE', 'R-KRAKEN-OPENING-RANGE', 'R-SBT-XSTOCK-PUBLISHED-BASELINE',
+    'R-XSTOCK-PATTERN-TYPE', 'reorg-B2', 'reorg-B2.1', 'reorg-B2.2', 'reorg-B2.3', 'reorg-B3', 'reorg-B3.1', 'reorg-B3.2', 'reorg-B3.3',
+    'reorg-B3.3x', 'reorg-B3.3y', 'reorg-B4', 'reorg-B4.1', 'P19-B-PERPFEED', 'P19-B-DROUGHT-2', 'P19-B-FEEVIABILITY', 'P19-B-RENAME'];
+  // Subject → [leading, display]. The forms that passed before this batch are kept, so a regression shows here too.
+  const CASES = [
+    ...TABLE.map((id) => [`${id} Step 3: x`, id, id]),
+    ['P19-B-DROUGHT-2 Step 3', 'P19-B-DROUGHT-2', 'P19-B-DROUGHT-2'],           // named case: was the phantom B-DROUGHT-2
+    ['P19-REORG-B2.3 close', 'P19-REORG-B2.3', 'P19-REORG-B2.3'], ['P19-REORG-B3.3x close', 'P19-REORG-B3.3x', 'P19-REORG-B3.3x'],
+    ['F-G r4: plan', 'F-G', 'F-G'], ['F-G-1 r2', 'F-G-1', 'F-G-1'],
+    ['[R-SBT-XSTOCK-PUBLISHED-BASELINE] x', null, 'R-SBT-XSTOCK-PUBLISHED-BASELINE'],   // a leading bracket stays ungraded
+    ['x B-GOV-4 y', null, 'B-GOV-4'], ['see reorg-B12.3 here', null, 'reorg-B12.3'],
+    // negatives: never an id, from either extractor
+    ['F-Group work', null, null], ['B-R alone', null, null], ['B-X', null, null], ['CC-A', null, null], ['KD-67 ruling', null, null],
+    ['OBJ-4 met', null, null], ['Step-4 done', null, null], ['Pre-audit r3', null, null],
+    // B-R-FROM-COST is RETIRED (Langston, B_EXIT_POLICY_EVALUATOR_PROBLEM_FRAMING_r3.md:3): the one-letter form stays unreadable
+    ['B-R-FROM-COST rename', null, null],
+    ['B-Q-NEW-WORK x', null, null],    // any one-letter first segment, not only the retired one (Langston Step-3 condition: a carrier)
+    // unchanged forms
+    ['B-RULES-1e x', 'B-RULES-1e', 'B-RULES-1e'], ['B-TEC-SELFHEAL x', 'B-TEC-SELFHEAL', 'B-TEC-SELFHEAL'], ['B-NEW-53a x', 'B-NEW-53a', 'B-NEW-53a'], ['B-NEW-53.1 x', 'B-NEW-53.1', 'B-NEW-53.1'],
+    ['P19-B6.5a x', 'P19-B6.5a', 'P19-B6.5a'], ['B79.0n x', 'B79.0n', 'B79.0n'], ['T-W20C x', 'T-W20C', 'T-W20C'], ['P19-B8.5l x', 'P19-B8.5l', 'P19-B8.5l'],
+  ];
+  const failures = (pats) => CASES.filter(([subj, lead, disp]) => extractLeadingBatchId(subj, pats) !== lead || extractBatchId(subj, pats) !== disp)
+    .map(([subj]) => `${subj} → ${extractLeadingBatchId(subj, pats)} / ${extractBatchId(subj, pats)}`);
+  ok('ALIAS-G every case reads as expected under the committed pattern order', failures(BATCH_ID_PATTERNS).length === 0, JSON.stringify(failures(BATCH_ID_PATTERNS)));
+  ok('ALIAS-G no P19-B-<NAME> subject yields a bare B-<NAME> from either extractor',
+    TABLE.filter((id) => id.startsWith('P19-B-')).every((id) => !/^B-/.test(extractLeadingBatchId(`${id} x`) ?? '') && !/^B-/.test(extractBatchId(`${id} x`) ?? '')));
+  // Order independence: a seeded sample of shuffles (11 lines ⇒ 39,916,800 orders, so a sample). Seed recorded.
+  const SEED = 20261227, N = 500;
+  let st = SEED;
+  const rnd = () => { st = (st * 1103515245 + 12345) % 2147483648; return st / 2147483648; };
+  const shuffled = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const orders = Array.from({ length: N }, () => shuffled(BATCH_ID_PATTERNS));
+  const badOrders = orders.filter((o) => failures(o).length > 0);
+  ok(`ALIAS-G every case reads the same in ${N} shuffled pattern orders (seed ${SEED})`, badOrders.length === 0, JSON.stringify(badOrders[0] && failures(badOrders[0])));
+  // MUTATION, run in the test so it cannot rot: strip the left-boundary guard from every line and the same orders FAIL.
+  const unguarded = (o) => o.map((re) => new RegExp(re.source.replace('(?<![A-Za-z0-9_-])', ''), re.flags));
+  const mutantBad = orders.filter((o) => failures(unguarded(o)).length > 0).length;
+  ok('ALIAS-G mutation: without the left-boundary guard some shuffled orders read a phantom (the guard, not the order, is the fence)', mutantBad > 0, `${mutantBad}/${N}`);
+  ok('ALIAS-G every pattern line carries the left-boundary guard', BATCH_ID_PATTERNS.every((re) => re.source.startsWith('(?<![A-Za-z0-9_-])')));
+}
+
+// ── B-BATCH-ID-ALIAS-GRAMMAR OBJ-1 (P-1..P-3): the alias file, its refusals, and lookups in BOTH directions ──
+{
+  const good = JSON.stringify({ aliases: [
+    { alias: 'B-EXIT-TRANSACTABLE-SIDE', canonical: 'F-G-2', ruling: 'fixture' },
+    { alias: 'reorg-B3.3', canonical: 'P19-REORG-B3.3', ruling: 'fixture' },
+  ] });
+  const m = parseAliasFile(good);
+  ok('ALIAS-1 a good file parses to alias → canonical', m.get('B-EXIT-TRANSACTABLE-SIDE') === 'F-G-2' && m.get('reorg-B3.3') === 'P19-REORG-B3.3' && m.size === 2);
+  ok('ALIAS-1 resolveBatchId: alias → canonical; canonical and unknown unchanged; case-exact',
+    resolveBatchId('reorg-B3.3', m) === 'P19-REORG-B3.3' && resolveBatchId('F-G-2', m) === 'F-G-2' && resolveBatchId('B-OTHER', m) === 'B-OTHER' && resolveBatchId('REORG-B3.3', m) === 'REORG-B3.3');
+  ok('ALIAS-1 batchNames lists the canonical first, then its aliases', JSON.stringify(batchNames('reorg-B3.3', m)) === '["P19-REORG-B3.3","reorg-B3.3"]');
+  const refuses = (text, re) => { try { parseAliasFile(text); return false; } catch (e) { return re.test(e.message); } };
+  const row = (r) => JSON.stringify({ aliases: [r] });
+  ok('ALIAS-1 refuses an unread file (null)', refuses(null, /empty or unread/));
+  ok('ALIAS-1 refuses an empty file', refuses('  \n', /empty or unread/));
+  ok('ALIAS-1 refuses unparseable JSON', refuses('{"aliases": [', /unparseable/));
+  ok('ALIAS-1 refuses a file with no rows', refuses('{"aliases": []}', /no "aliases" rows/));
+  ok('ALIAS-1 refuses a row without its ruling', refuses(row({ alias: 'B-AA-OLD', canonical: 'B-AA' }), /missing "ruling"/));
+  ok('ALIAS-1 refuses a name that is not one whole batch id', refuses(row({ alias: 'B-R-FROM-COST', canonical: 'B-AA', ruling: 'x' }), /not one whole batch id/));
+  ok('ALIAS-1 refuses an alias equal to its canonical', refuses(row({ alias: 'B-AA', canonical: 'B-AA', ruling: 'x' }), /equals its canonical/));
+  ok('ALIAS-1 refuses a duplicate alias', refuses(JSON.stringify({ aliases: [{ alias: 'B-AA-OLD', canonical: 'B-AA', ruling: 'x' }, { alias: 'B-AA-OLD', canonical: 'B-BB', ruling: 'x' }] }), /duplicate alias/));
+  ok('ALIAS-1 refuses a chain (a canonical that is itself an alias)', refuses(JSON.stringify({ aliases: [{ alias: 'B-AA-OLD', canonical: 'B-AA', ruling: 'x' }, { alias: 'B-AA', canonical: 'B-BB', ruling: 'x' }] }), /itself an alias/));
+  ok('ALIAS-1 the committed alias file parses (every row valid)', (() => { try { return parseAliasFile(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'batch-id-aliases.json'), 'utf8')).size > 0; } catch { return false; } })());
+  ok('ALIAS-1 computeBatchStates refuses a missing alias map', (() => { try { computeBatchStates([]); return false; } catch (e) { return /no alias map/.test(e.message); } })());
+  const cs = computeBatchStates([
+    { date: iso(2), subject: 'reorg-B3.3 Step 3: code', files: ['server/x.ts'] },
+    { date: iso(1), subject: 'P19-REORG-B3.3 governance', files: ['1-system-manual/BATCH_CATALOG.md'] },
+  ], m);
+  ok('ALIAS-1 commits under either name of one batch group as ONE canonical batch', cs.batches.length === 1 && cs.batches[0].batchId === 'P19-REORG-B3.3' && cs.batches[0].hasGovernance && cs.batches[0].lastCode !== null);
+  // P-3: the D-6 pair and the F-G-2 pair, each in BOTH directions, on a listing the caller supplies.
+  setAliasMap(m);
+  const scopes = ['REORG_B3.3_SCOPE.md', 'B_EXIT_TRANSACTABLE_SIDE_SCOPE.md'];
+  const reports = ['P19_REORG_B3_3_COMPLETION_REPORT.md', 'F_G_2_COMPLETION_REPORT.md'];
+  const found = (bid, doc, names) => findGlobDoc(bid, doc, names).length === 1;
+  ok('ALIAS-3 canonical P19-REORG-B3.3 finds the alias-named scope REORG_B3.3_SCOPE.md', found('P19-REORG-B3.3', 'scope', scopes));
+  ok('ALIAS-3 alias reorg-B3.3 finds the canonical-named report P19_REORG_B3_3_COMPLETION_REPORT.md', found('reorg-B3.3', 'completion_report', reports));
+  ok('ALIAS-3 canonical F-G-2 finds the alias-named scope B_EXIT_TRANSACTABLE_SIDE_SCOPE.md', found('F-G-2', 'scope', scopes));
+  ok('ALIAS-3 alias B-EXIT-TRANSACTABLE-SIDE finds the canonical-named report F_G_2_COMPLETION_REPORT.md', found('B-EXIT-TRANSACTABLE-SIDE', 'completion_report', reports));
+  ok('ALIAS-3 exact-not-prefix holds per name: P19-REORG-B3.3 does not find REORG_B3.3X_SCOPE.md', !found('P19-REORG-B3.3', 'scope', ['REORG_B3.3X_SCOPE.md']));
+  // MUTATION, in the test: with the alias arm removed (an empty map) the alias-named documents read as MISSING, which pages.
+  setAliasMap(new Map());
+  ok('ALIAS-3 mutation: with no aliases, canonical P19-REORG-B3.3 does NOT find REORG_B3.3_SCOPE.md (the arm is what finds it)', !found('P19-REORG-B3.3', 'scope', scopes));
+  ok('ALIAS-3 mutation: with no aliases, canonical F-G-2 does NOT find B_EXIT_TRANSACTABLE_SIDE_SCOPE.md', !found('F-G-2', 'scope', scopes));
+  // P-2: the loader at a ref — a missing file at the ref refuses, it never yields an empty map.
+  ok('ALIAS-2 loadAliasesAt refuses when the file is absent at the ref', (() => { try { loadAliasesAt('a'.repeat(40), () => null); return false; } catch (e) { return /empty or unread/.test(e.message); } })());
+  ok('ALIAS-2 loadAliasesAt sets the map read at the ref', loadAliasesAt('a'.repeat(40), (ref, p) => (p === 'scripts/governance-checker/batch-id-aliases.json' ? good : null)).size === 2 && found('F-G-2', 'scope', scopes));
+  ok('ALIAS-2 batch-id-aliases.json is in DRIFT_LOADED_FILES (the box running a stale alias file is reported)', DRIFT_LOADED_FILES.includes('batch-id-aliases.json'));
+  setAliasMap(new Map());
 }
 
 // ── B-GOV-4 OBJ-3: anchorClosedBatches — pin closed-quiescent to the close event; re-open re-enrolls ──
@@ -404,7 +500,7 @@ ok('PM Claude alert actor cannot confirm a governance exception', !EXCEPTION_CON
     { date: iso(5), subject: 'P19-B8.4b Step-5: engine emits', files: ['server/y.ts'] },
     { date: iso(4), subject: 'P19-B8.4b Step-10/11: governance close', files: ['1-system-manual/BATCH_CATALOG.md'] },
   ];
-  const { batches } = computeBatchStates(commits);
+  const { batches } = computeBatchStates(commits, new Map());
   const parent = batches.find((b) => b.batchId === 'P19-B8.4');
   const child = batches.find((b) => b.batchId === 'P19-B8.4b');
   ok('#508: child governance propagates to parent (deadline satisfied)', parent?.hasGovernance === true);
@@ -416,7 +512,7 @@ ok('PM Claude alert actor cannot confirm a governance exception', !EXCEPTION_CON
     { date: iso(6), subject: 'P19-B9 Step-3 code', files: ['server/x.ts'] },
     { date: iso(5), subject: 'P19-B9.1 Step-3 code only', files: ['server/y.ts'] },
   ];
-  const { batches } = computeBatchStates(commits);
+  const { batches } = computeBatchStates(commits, new Map());
   ok('#508: code-only child does NOT satisfy parent', batches.find((b) => b.batchId === 'P19-B9')?.hasGovernance === false);
 }
 {
@@ -426,14 +522,16 @@ ok('PM Claude alert actor cannot confirm a governance exception', !EXCEPTION_CON
     { date: iso(5), subject: 'P19-B8.5 tune code', files: ['server/b.ts'] },
     { date: iso(4), subject: 'P19-B8.5a governance close', files: ['1-system-manual/PHASE_HISTORY.md'] },
   ];
-  const { batches } = computeBatchStates(commits);
+  const { batches } = computeBatchStates(commits, new Map());
   ok('#508: transitive to dotted parent', batches.find((b) => b.batchId === 'P19-B8.5')?.hasGovernance === true);
   ok('#508: transitive to bare parent', batches.find((b) => b.batchId === 'P19-B8')?.hasGovernance === true);
 }
 {
-  // letter-named ids are NOT parent/child in parentBatchId (P-form family only). NOTE:
-  // extractLeadingBatchId('B-NEW-53.1 …') already yields 'B-NEW-53' (pre-existing pattern —
-  // the .1 never reaches propagation), so the guard here is the pure function's null.
+  // letter-named ids are NOT parent/child in parentBatchId (P-form family only). Since B-BATCH-ID-ALIAS-GRAMMAR
+  // (Part B C-1) the grammar reads 'B-NEW-53.1 …' whole, so the .1 DOES reach propagation and this null is what keeps
+  // B-NEW-53.1 from being graded as, or silencing, B-NEW-53.
+  ok('C-1: B-NEW-53.1 leads as its own id', extractLeadingBatchId('B-NEW-53.1 (#207): admitted-features read') === 'B-NEW-53.1');
+  ok('C-1: B-NEW-53 is unchanged', extractLeadingBatchId('B-NEW-53 close') === 'B-NEW-53');
   ok('#508: parentBatchId(B-NEW-53.1) is null (no letter-named propagation)', parentBatchId('B-NEW-53.1') === null);
   ok('#508: parentBatchId(B-GOV-4) is null', parentBatchId('B-GOV-4') === null);
   ok('#508: parentBatchId(P19-B8.4b) → P19-B8.4', parentBatchId('P19-B8.4b') === 'P19-B8.4');
@@ -1321,7 +1419,8 @@ const planFixture = ({ waveB = H4, s5 = [H5], s4a = [], s4b = [], s5rows = [] } 
     '## 6. Who', '| session | group | items |', '|---|---|---:|', '| CC-A (Old Claude) | g | 1 |', '## 7. end'].join('\n');
   const FILES = { '1-system-manual/RUNNING_ISSUES.md': '### #100 OPEN 2026-09-01 (CC-A) x\nHOME: B-FOO (CC-A)\n### #101 OPEN (CC-B) y',
     '1-system-manual/SPRINT_TO_LIVE_PLAN.md': PLANTEXT, 'Claude Comms and Packages/Scope Files/PRE_LIVE_SPRINT.md': '## After live — 1\n- B-BAR — x\n',
-    '1-system-manual/POST_AUDIT_ROADMAP.md': '| 19-1 | a | b |' };
+    '1-system-manual/POST_AUDIT_ROADMAP.md': '| 19-1 | a | b |',
+    'scripts/governance-checker/batch-id-aliases.json': JSON.stringify({ aliases: [{ alias: 'B-FOO-OLD', canonical: 'B-FOO', ruling: 'fixture' }] }) };
   const world = (log, over = {}) => {
     const calls = [], boxes = [], saved = [];
     let n = 0;
@@ -1526,6 +1625,33 @@ if (process.platform !== 'win32') {
   rmSync(dir, { recursive: true, force: true });
 } else {
   console.log('  (BLOCKER-2 inode test skipped on win32 — CI runs it on Linux)');
+}
+
+{
+  // B-BATCH-ID-ALIAS-GRAMMAR (Langston Step-4 Part A C-1): a ledger row keyed by an ALIAS reaches the canonical batch,
+  // under BOTH parsers; a canonical row beats an alias row for the same batch; an unaliased row is untouched.
+  const A = new Map([['reorg-B2', 'P19-REORG-B2'], ['reorg-B3', 'P19-REORG-B3']]);
+  const raw = exLedger(
+    exRow('reorg-B2', 'open', 'open since 2026-09-01T00:00:00Z', 'langston'),
+    exRow('reorg-B2', 'na-skip', 'sim', 'langston'),
+    exRow('reorg-B2', 'class-override', 'declared:sub_batch', 'langston'),
+    exRow('P19-REORG-B3', 'class-override', 'declared:non_architecture', 'langston'),
+    exRow('reorg-B3', 'class-override', 'declared:architecture', 'langston'),
+    exRow('B-PLAIN', 'open', 'open since 2026-09-02T00:00:00Z', 'langston'));
+  for (const [name, parse] of [['legacy', parseExceptionsLegacy], ['v2', parseExceptions]]) {
+    const before = parse(raw), x = canonicalizeExceptions(before, A);
+    ok(`ALIAS-EX ${name}: the raw parse keys the alias row literally (the defect this closes)`, before.open.has('reorg-B2') && !before.open.has('P19-REORG-B2'));
+    ok(`ALIAS-EX ${name}: an alias open row reaches the canonical batch`, x.open.has('P19-REORG-B2') && !x.open.has('reorg-B2'));
+    ok(`ALIAS-EX ${name}: its open-since moves with it`, x.openSince.get('P19-REORG-B2') === Date.parse('2026-09-01T00:00:00Z'));
+    ok(`ALIAS-EX ${name}: an alias na-skip reaches the canonical batch`, x.naConfirmed.has('P19-REORG-B2:sim') && !x.naConfirmed.has('reorg-B2:sim'));
+    ok(`ALIAS-EX ${name}: an alias class-override reaches the canonical batch`, x.classOverride.get('P19-REORG-B2') === 'sub_batch');
+    ok(`ALIAS-EX ${name}: the canonical row beats the alias row`, x.classOverride.get('P19-REORG-B3') === 'non_architecture' && !x.classOverride.has('reorg-B3'));
+    ok(`ALIAS-EX ${name}: an unaliased row is untouched`, x.open.has('B-PLAIN') && x.openSince.get('B-PLAIN') === Date.parse('2026-09-02T00:00:00Z'));
+    ok(`ALIAS-EX ${name}: an empty alias map changes nothing`, JSON.stringify([...canonicalizeExceptions(before, new Map()).open].sort()) === JSON.stringify([...before.open].sort()));
+  }
+  ok('ALIAS-EX the v2 malformed list passes through', Array.isArray(canonicalizeExceptions(parseExceptions(raw), A).malformed));
+  ok('ALIAS-EX the tick reads the ledger through canonicalizeExceptions',
+    /exceptions = canonicalizeExceptions\(loadExceptions\(gradedRefSha\), aliases\)/.test(readFileSync(new URL('./poller.mjs', import.meta.url), 'utf8')));
 }
 
 console.log(`\nPoller logic tests: ${pass} passed, ${fail} failed`);

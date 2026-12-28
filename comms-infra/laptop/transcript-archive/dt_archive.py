@@ -54,6 +54,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dt_transcript as dt  # noqa: E402
+import dt_index  # noqa: E402  (RAW_STORES: the one list of unredacted folders in this tree)
 
 SLUG_ALIAS = {"C--DawnTraderV3-old": "CC-A", "C--DawnTraderV3-new": "CC-B", "C--DawnTraderV3-analyst": "CC-C",
               "C--DawnTraderV3-infra": "CC-INFRA", "C--DawnTraderV3-pm": "CC-PM"}
@@ -310,8 +311,21 @@ def check_injective(rfs):
         seen[k] = rf[2]
 
 
+# B-CONVERSATION-INDEX: owned by ci_codex_capture. DERIVED from dt_index.RAW_STORES (Langston Step 4 part B: one set,
+# imported at every site), so a raw store added there is reserved here too; `codex-readable` is the capture's redacted copy.
+RESERVED_ALIASES = dt_index.RAW_STORES | frozenset({"codex-readable"})
+
+
+def check_alias(alias):
+    """`codex-raw/` (unredacted) and `codex-readable/` are the Codex capture's folders inside this tree; this writer
+    never writes, locks or keeps state under either name (B-CONVERSATION-INDEX plan item 6; mutation-tested)."""
+    if alias in RESERVED_ALIASES:
+        raise Refused("alias %r names a folder this writer does not own (the Codex capture's); nothing written" % alias)
+
+
 def target(rf, day):
     alias, kind, _p, sid, parent, nested = rf
+    check_alias(alias)
     if kind == "top":
         return os.path.join(alias, "%s_%s.md" % (day, sid[:8]))
     return os.path.join(alias, "sub", parent[:8], nested + ".md")
@@ -459,6 +473,7 @@ def check_links(line, alias, nested):
 def archive_file(root, rf, red, now=None, dry=False, nested=frozenset()):
     """Archive the new bytes of one raw file. Returns a dict of what happened."""
     now = time.time() if now is None else now
+    check_alias(rf[0])
     raw = rf[2]
     sp = state_path(root, rf)
     if not dry:          # a dry run writes NOTHING - not even a lock file or the .state folder
@@ -618,9 +633,9 @@ def main(argv):
             return 3
         hashes = json.load(open(opts["--hashes"], encoding="utf-8"))
     red = dt.Redactor(hashes, key=key)
-    if opts.get("--hashes") and (red.layer_c_wrong_key or red.layer_c_malformed or not red.layer_c_names):
-        sys.stderr.write("REFUSED: the hashes file is not fully usable (wrong key %d, malformed %d, loaded %d)\n"
-                         % (red.layer_c_wrong_key, red.layer_c_malformed, red.layer_c_names))
+    unusable = dt.fingerprints_unusable(red) if opts.get("--hashes") else None
+    if unusable:
+        sys.stderr.write("REFUSED: the hashes file is not fully usable (%s)\n" % unusable)
         return 3
     try:
         results, refused = archive_all(opts["--root"], opts["--projects"], red, dry=bool(opts.get("--dry-run")))

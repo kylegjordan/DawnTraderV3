@@ -50,8 +50,8 @@ export async function readRetirementAsk(
         maxSpreadFraction: EXIT_TRIGGER_MAX_SPREAD_FRACTION,
       });
       if (!selection.ok) return { ok: false, reason: `crypto_${selection.bookRefusal}_${selection.tickerRefusal}` };
-      const { bid, ask, ageMs, basis } = selection.quote;
-      return { ok: true, ask, bid, ageMs, basis: String(basis), readAtMs: nowMs, ceilingMs: EXIT_TRIGGER_MAX_AGE_MS };
+      const { bid, ask, ageMs, basis, clockBasis } = selection.quote;
+      return { ok: true, ask, bid, ageMs, basis: String(basis), readAtMs: nowMs, ceilingMs: EXIT_TRIGGER_MAX_AGE_MS, clock: clockBasis };
     }
 
     if (cls === 'xstock_spot') {
@@ -81,7 +81,8 @@ export async function readRetirementAsk(
       if (judgeEntrySpread(spread, yardstick.median, cfg.kRel, cfg.floorPct).refuse) {
         return { ok: false, reason: 'xstock_implausible_spread' };
       }
-      return { ok: true, ask: sides.ask, bid: sides.bid, ageMs, basis: 'xstock_equities_tick', readAtMs: nowMs, ceilingMs: ceiling.ceilingMs };
+      // `ageMs` above is `nowMs − tick.tsMs`, the receipt age (System Manual §18.0.2, xStock) ⇒ clock 'receipt'.
+      return { ok: true, ask: sides.ask, bid: sides.bid, ageMs, basis: 'xstock_equities_tick', readAtMs: nowMs, ceilingMs: ceiling.ceilingMs, clock: 'receipt' };
     }
 
     return { ok: false, reason: 'class_unsupported' };

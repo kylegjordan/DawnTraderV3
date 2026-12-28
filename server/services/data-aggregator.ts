@@ -16,6 +16,9 @@
  * - Phase 10.2: Added signalType, patternType, patternStrength, predictiveConfidence
  * 
  * DO NOT MODIFY without architectural review.
+ * Reviewed change 2026-12-23: B-ARCHIVE-WRITER-LIFECYCLE P5 (F10a) — the final flush now runs before the
+ * shutdown flag is set, bounded by the handler's slice. Architectural review: Langston's F10a ruling,
+ * Discord 1585278649534251198 (fold approved, conditions C-1 to C-5).
  * ══════════════════════════════════════════════════════════════════════════════
  */
 
@@ -119,9 +122,13 @@ export class DataAggregator extends EventEmitter {
     this.captureCount++;
   }
 
-  async flush(): Promise<void> {
-    if (this.buffer.length === 0) return;
-    if (this.isShuttingDown) return;
+  /**
+   * Returns what happened, so a caller can tell a write from a failure. A failed write re-buffers its
+   * records and logs the error here; it never rejects (B-ARCHIVE-WRITER-LIFECYCLE Step 4 C-1).
+   */
+  async flush(): Promise<'empty' | 'skipped' | 'wrote' | 'failed'> {
+    if (this.buffer.length === 0) return 'empty';
+    if (this.isShuttingDown) return 'skipped';
 
     const toFlush = [...this.buffer];
     this.buffer = [];
@@ -140,10 +147,12 @@ export class DataAggregator extends EventEmitter {
       if (this.flushCount % 10 === 0) {
         console.log(`[8.8.4-L1][DataAggregator] Flush #${this.flushCount}: ${toFlush.length} records, total captures: ${this.captureCount}`);
       }
+      return 'wrote';
     } catch (err) {
       console.error('[8.8.4-L1][DataAggregator] Flush failed:', err);
       // Re-add failed records to buffer
       this.buffer = [...toFlush, ...this.buffer];
+      return 'failed';
     }
   }
 
@@ -269,9 +278,19 @@ export class DataAggregator extends EventEmitter {
     };
   }
 
-  async shutdown(): Promise<void> {
+  /**
+   * B-ARCHIVE-WRITER-LIFECYCLE P5 (F10a, Langston C-1 to C-4). The final flush used to run AFTER the shutdown
+   * flag was set, and `flush()` returns early on that flag, so the step named "Final flush" wrote nothing.
+   * Now: clear both timers, run the final flush, THEN set the flag. The flush is raced against `maxWaitMs`
+   * (the handler's `aggregatorFlush` slice) and the race RESOLVES on a miss — it never throws — because this
+   * call sits inside the shutdown handler's one try block, whose catch records a lifecycle failure and exits 1:
+   * a slow disk write must not turn a clean stop into a failure record. Records captured while the final flush
+   * was writing are not written; they are counted in the same log line.
+   * ⚠️ Nothing reads these files' content (only `aggregate()` here and the disk tiering, which moves files), so
+   * this is housekeeping on a retained corpus, not a repair of data a model uses.
+   */
+  async shutdown(maxWaitMs: number): Promise<void> {
     console.log('[8.8.4-L1][DataAggregator] Shutting down...');
-    this.isShuttingDown = true;
 
     if (this.flushTimer) {
       clearInterval(this.flushTimer);
@@ -282,8 +301,29 @@ export class DataAggregator extends EventEmitter {
       this.aggregateTimer = null;
     }
 
-    // Final flush
-    await this.flush();
+    const bufferedAtStart = this.buffer.length;
+    const capturesAtStart = this.captureCount;
+    let timer: NodeJS.Timeout | undefined;
+    // Three outcomes, never two (Step 4 C-1): a write, a FAILED write (its records went back into the
+    // buffer, which is about to be abandoned), or a miss of the bound. A rejection cannot happen — flush()
+    // catches its own error — but if one did it is reported as a failure, never as a write.
+    const outcome = await Promise.race([
+      // Send-back 2: 'skipped' (isShuttingDown already set) has its own arm, never 'flushed' — nothing was written.
+      this.flush().then((r) => (r === 'failed' ? 'failed' as const : r === 'skipped' ? 'skipped' as const
+        : 'flushed' as const), () => 'failed' as const),
+      new Promise<'missed'>((resolve) => { timer = setTimeout(() => resolve('missed'), maxWaitMs); }),
+    ]).finally(() => { if (timer) clearTimeout(timer); });
+    this.isShuttingDown = true;
+    const capturedDuringFlush = this.captureCount - capturesAtStart;
+    const what = outcome === 'flushed' ? `wrote ${bufferedAtStart} records`
+      : outcome === 'skipped' ? `was SKIPPED (already shutting down): ${bufferedAtStart} records were not written`
+      : outcome === 'failed' ? `FAILED: ${bufferedAtStart} records were not written (error logged above)`
+      : `MISSED its ${maxWaitMs} ms bound with ${bufferedAtStart} records still writing`;
+    const line = `[B-ARCHIVE-WRITER-LIFECYCLE][F10a][DataAggregator] final flush ${what}`
+      + `; ${capturedDuringFlush} records captured during it are not written`;
+    if (outcome === 'flushed' && capturedDuringFlush === 0) console.log(line);
+    else if (outcome === 'failed') console.error(line);
+    else console.warn(line);
     console.log('[8.8.4-L1][DataAggregator] Shutdown complete');
   }
 }

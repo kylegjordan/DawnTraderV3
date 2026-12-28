@@ -24,7 +24,7 @@ function seed(symbol: string, source = 'kraken_rest') {
   adapter.priceCache.set(adapter.keyOf(symbol, cls(symbol)), {
     symbol: adapter.normalizeSymbol(symbol), price: 123.45, timestamp: new Date(NOW).toISOString(), source,
     producer: 'kraken_rest_poller', observedAt: OBSERVED, cachedAt: NOW, // receipt just now; observation ten minutes ago
-    bid: null, ask: null, sidesCapturedAtMs: null, venueObservedAtMs: null, lastTradePrice: null, lastTradeReceivedAtMs: null,
+    lastTradePrice: null, lastTradeReceivedAtMs: null,
   });
 }
 
@@ -33,12 +33,8 @@ describe('P3 — display ages are observation ages', () => {
     expect(observedIso(OBSERVED)).toBe('2026-10-14T14:50:00.000Z');
   });
 
-  it('peekCachedPrice (the RTB Current column) reports the OBSERVATION age, not the receipt age', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(NOW);
-    seed('ETH/USD');
-    expect(livePricingAdapter.peekCachedPrice('ETH/USD', cls('ETH/USD'))!.ageMs).toBe(600_000);
-  });
+  // (The `peekCachedPrice` observation-age test was removed with the peek, B-DISPLAY-TRIGGER-PRICE row 3c, 2026-12-27: the
+  // RTB cell now ages the refresh's stored ask from its own observation instant, fenced in b-display-trigger-price-rtb-ask.)
 
   it('the xStock REST gate re-serve keeps its observation time', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -87,7 +83,6 @@ describe('P3 — display ages are observation ages', () => {
       seed(sym, sym === 'AAPL/USD' ? 'kraken_equities_ws' : 'kraken_rest');
       adapter.priceCache.get(adapter.keyOf(sym, cls(sym))).observedAt = Number.NaN;
     }
-    expect(livePricingAdapter.peekCachedPrice('NANX/USD', cls('NANX/USD'))).toBeNull(); // the route reads no peek as venue-quiet
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const gate = await adapter.fetchLivePrice('AAPL/USD', cls('AAPL/USD'));                // the xStock REST gate

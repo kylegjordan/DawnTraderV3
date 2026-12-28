@@ -26,10 +26,14 @@
 import { KrakenService } from '../exchanges/kraken/kraken.js';
 
 /**
- * Mirror of KrakenOHLCData from kraken.ts (not exported there).
- * Used only for cache storage typing — consumers parse fields independently.
+ * One cached Kraken OHLC bar — the shape `kraken.ts` builds from the wire array (`KrakenOHLCData`, not exported there).
+ * B-ORCH-BAR-TIME (row 99c): exported, renamed from `OHLCCandle` (which shared its name with the different
+ * `OHLCCandle` in `strategy-helpers.ts`), and the index signature REMOVED, so reading a field the bar does not have
+ * (the old `c.timestamp`) no longer compiles. Convert with `toOHLCSeries` (`ohlc-bars.ts`), the one place the time
+ * unit changes.
  */
-interface OHLCCandle {
+export interface KrakenCacheBar {
+  /** epoch SECONDS — Kraken OHLC index [0] */
   time: number;
   open: string;
   high: string;
@@ -38,11 +42,10 @@ interface OHLCCandle {
   vwap: string;
   volume: string;
   count: number;
-  [key: string]: any;  // Allow additional fields from Kraken response
 }
 
 interface OHLCCacheEntry {
-  ohlc: OHLCCandle[];
+  ohlc: KrakenCacheBar[];
   last: number;
   fetchedAt: number;
 }
@@ -85,7 +88,7 @@ class OHLCCache {
       maxCandlesTotal?: number;
       endTimestamp?: number;
     }
-  ): Promise<{ ohlc: OHLCCandle[]; last: number }> {
+  ): Promise<{ ohlc: KrakenCacheBar[]; last: number }> {
     // Paginated or historical fetches bypass cache — different time ranges each call
     if (since || options?.paginationEnabled) {
       return this.krakenService.getOHLCData(symbol, interval, since, options);

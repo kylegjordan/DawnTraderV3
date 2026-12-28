@@ -1,0 +1,34 @@
+U155 services/trailing-exit-controller.ts:373 fn=resolveTECConfig refs=20 uncited=11 stops=['INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts', 'INSIDE TRY WITH CATCH at server/services/vts-runner.ts', 'SEEN (evaluateTECExit)', 'TOP LEVEL']
+    UNCITED server/services/vts-runner.ts:4123  let decision: Awaited<ReturnType<typeof evaluateTECExit>>;
+    UNCITED server/services/vts-runner.ts:5613  await resolveOpenVirtualTrades();
+    UNCITED server/services/vts-runner.ts:6487  await runPhase10SimulationCycle();
+    UNCITED server/services/vts-runner.ts:6512  await runPhase10SimulationCycle();
+    UNCITED server/services/vts-runner.ts:4125  decision = await evaluateTECExit({
+    UNCITED server/services/vts-runner.ts:4934  let decision: Awaited<ReturnType<typeof evaluateTECExit>>;
+    UNCITED server/services/vts-runner.ts:5623  await resolveOpenShadowTrades();
+    UNCITED server/services/vts-runner.ts:4936  decision = await evaluateTECExit({
+    UNCITED server/services/active-execution-engine.ts:5156  const decision = await evaluateTECExit({
+    UNCITED server/services/active-execution-engine.ts:4445  const exitCondition = await this.checkExitConditions(
+    UNCITED server/services/tec-evaluator.ts:680  export { resolveTECConstants };
+U156 services/trailing-exit-controller.ts:1023 fn=updatePosition refs=0 uncited=0 stops=['SEEN']
+U157 services/trailing-exit-controller.ts:1033 fn=updatePosition refs=0 uncited=0 stops=['SEEN']
+U159 services/trailing-exit-controller.ts:1570 fn=primeTECConfig refs=1 uncited=0 stops=['INSIDE TRY WITH CATCH at server/index.ts']
+U160 services/vts-runner.ts:4220 fn=resolveOpenVirtualTrades refs=0 uncited=0 stops=['SEEN']
+U161 services/xstock-ohlc-cache.ts:372 fn=getOHLCDataBatch refs=9 uncited=1 stops=['INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/eval-cycle.ts', 'INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/scanner.ts', 'INSIDE TRY WITH CATCH at server/core/metrics/regime-inputs.ts', 'INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts', 'INSIDE TRY WITH CATCH at server/services/vts-runner.ts', 'INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)']
+    UNCITED server/core/metrics/pair-correlation.ts:110  xstock(symbol: string, intervalMinutes: 15 | 60): Promise<OHLCData[]>;
+U162 services/xstock-ohlc-cache.ts:620 fn=writeBackAvailabilitySnapshot refs=4 uncited=0 stops=['NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself) (getAvailabilityData)']
+U163 startup/b72-warmup.ts:286 fn=warmModuleConstantsForSyncCallers refs=1 uncited=0 stops=['ANONYMOUS (anonymous function passed to withBootRetry)']
+U164 startup/b72-warmup.ts:293 fn=warmModuleConstantsForSyncCallers refs=0 uncited=0 stops=['SEEN']
+U165 storage.ts:3443 fn=anonymous function passed to db.transaction refs=0 uncited=0 stops=['ANONYMOUS']
+U166 storage.ts:3590 fn=anonymous function passed to db.transaction refs=0 uncited=0 stops=['ANONYMOUS']
+U167 storage.ts:3638 fn=anonymous function passed to db.transaction refs=0 uncited=0 stops=['ANONYMOUS']
+U168 storage.ts:4198 fn=anonymous function passed to db.transaction refs=0 uncited=0 stops=['ANONYMOUS']
+U169 storage.ts:4229 fn=setScoreboardEpoch refs=3 uncited=1 stops=['INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)', 'TOP LEVEL']
+    UNCITED server/storage.ts:749  setScoreboardEpoch(startedAt: Date, updatedBy: string): Promise<{ epochStartedAt: Date; up
+U170 storage.ts:4243 fn=setScoreboardEpoch refs=0 uncited=0 stops=['SEEN']
+U171 storage.ts:4424 fn=createActiveOpenPosition refs=2 uncited=1 stops=['INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts', 'INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)']
+    UNCITED server/storage.ts:768  createActiveOpenPosition(mode: TradingMode, position: Omit<InsertActiveOpenPosition, 'cali
+U174 shared/asset-classes.ts:706 fn=resolveAssetClass refs=1 uncited=0 stops=['INSIDE TRY WITH CATCH at shared/asset-classes.ts']
+U175 shared/asset-classes.ts:730 fn=resolveAssetClass refs=0 uncited=0 stops=['SEEN']
+U176 shared/asset-classes.ts:788 fn=resolveAssetClass refs=0 uncited=0 stops=['SEEN']
+TOTAL distinct non-test caller refs 41, cited 27, uncited 14

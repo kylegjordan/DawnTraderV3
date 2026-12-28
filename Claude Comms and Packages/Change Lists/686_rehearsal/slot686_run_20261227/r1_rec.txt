@@ -1,0 +1,8 @@
+17e55e1a77273b940d658fdbf89c6fc89060d90cc12b4147f711aa7730fc4712  /root/r1_vts_alarm_read.py
+since 2026-12-27T09:12:34+00:00 · family no-trigger-vts- · all states · ids in family 2698 · unparsable lines 0
+crypto: 1
+  2026-12-27T09:27:39.039Z 826f2c3d-c83b-4b01-bbf3-cbff62e207ca active no-trigger-vts-EVAA/USD-vts_EVAA_USD_strong_bull_trend_1798245630434
+unclassified: 0
+xstock: 0
+trip file /var/log/dawntrader/kd262-alert-hold.tripped: absent
+COUNT host=dawntrader-staging read_at=2026-12-27T09:48:13.267566+00:00 crypto=1 unclassified=0 xstock=0

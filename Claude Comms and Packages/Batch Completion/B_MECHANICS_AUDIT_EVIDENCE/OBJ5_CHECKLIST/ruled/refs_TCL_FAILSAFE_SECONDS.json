@@ -1,0 +1,57 @@
+{
+  "tool": "code-refs.mjs",
+  "tool_version": "1.0",
+  "root": "C:\\Users\\kyleg\\AppData\\Local\\Temp\\claude\\082dc79f682c0b74\\66dbb030-b3cb-4448-8086-39344c645007\\scratchpad\\pin101m",
+  "symbol": "TCL_FAILSAFE_SECONDS",
+  "ts_version": "5.6.3",
+  "tsconfigs": [
+    "tsconfig.json",
+    "server/tsconfig.json",
+    "(test files added)"
+  ],
+  "program_files": 1469,
+  "unresolved_surfaces": [
+    "raw SQL strings (table and column names in sql`...` or text queries)",
+    "string-keyed access (obj[name], route strings, config keys, JSON)",
+    "dynamic import() with a computed path, require() of a computed path",
+    "JavaScript (.mjs/.js/.cjs) anywhere, and shell, Python and systemd files: none is in either TypeScript program. scripts/ holds most of the JavaScript, including the crew tooling itself",
+    "TypeScript outside both tsconfig includes (client/src, shared, server): scripts/ is the largest (about 40 files), then docs/, e2e/, tests/, types/, chaplet/, diagnostics/ and the root config files (drizzle, vite, vitest, playwright, tailwind); and server/legacy and build output, excluded"
+  ],
+  "declaration": {
+    "file": "server/core/rtb/tcl_watchdog.ts",
+    "line": 37
+  },
+  "counts": {
+    "references_total": 4,
+    "uses": 3,
+    "definitions": 1,
+    "files_total": 1,
+    "files_with_uses": 1
+  },
+  "references": [
+    {
+      "file": "server/core/rtb/tcl_watchdog.ts",
+      "line": 37,
+      "is_definition": true,
+      "text": "const TCL_FAILSAFE_SECONDS = Number(process.env.TCL_FAILSAFE_SECONDS ?? 120);"
+    },
+    {
+      "file": "server/core/rtb/tcl_watchdog.ts",
+      "line": 40,
+      "is_definition": false,
+      "text": "console.log(`[A3.R7][TCL_CONFIG] FAILSAFE=${TCL_FAILSAFE_SECONDS}s THRESHOLD=${TCL_SIGNAL_THRESHOLD} signals`);"
+    },
+    {
+      "file": "server/core/rtb/tcl_watchdog.ts",
+      "line": 101,
+      "is_definition": false,
+      "text": "console.log(`[A3.R7][TCL_WATCHDOG] Failsafe set for ${TCL_FAILSAFE_SECONDS}s (tick-aligned)`);"
+    },
+    {
+      "file": "server/core/rtb/tcl_watchdog.ts",
+      "line": 112,
+      "is_definition": false,
+      "text": "if (ticksElapsed >= TCL_FAILSAFE_SECONDS) {"
+    }
+  ]
+}

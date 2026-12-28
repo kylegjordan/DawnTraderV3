@@ -408,11 +408,37 @@ class GuardrailPolicyService {
     
     // 2. REB 8.8.3-KS-B: Stop trading using SAME path as /api/trading/stop
     // Set isEngineActive = false
-    await storage.updateSystemContext(mode, {
-      isEngineActive: false,
-      changeReason: `Kill switch tripped: ${reason}`
-    });
-    console.log(`[GuardrailPolicy][KS-B] Set isEngineActive=false for ${mode}`);
+    // B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, P-4, pre-audit F-2): this write now THROWS when the mode's row is missing
+    // (and could already throw on a database error). Uncaught, it aborted steps 3-6 — the pool clear, the engine stop
+    // and so the flatten — while step 1 had already persisted the trip, and the daily-loss evaluator then no-ops every
+    // later close because the switch reads tripped: an unflattened book with nothing retrying. A failure here is now
+    // alerted (critical) and the trip CONTINUES to the engine stop.
+    let flagWritten = false;
+    try {
+      await storage.updateSystemContext(mode, {
+        isEngineActive: false,
+        changeReason: `Kill switch tripped: ${reason}`
+      });
+      flagWritten = true;
+      console.log(`[GuardrailPolicy][KS-B] Set isEngineActive=false for ${mode}`);
+    } catch (flagErr: any) {
+      const flagMsg = flagErr?.message ?? String(flagErr);
+      console.error(`[GuardrailPolicy][KS-B][FLAG_WRITE_FAILED] isEngineActive=false NOT written for ${mode} (${flagMsg}) — kill switch is persisted tripped; continuing to the engine stop`);
+      try {
+        const { addAlert } = await import('./system-alerts.js');
+        await addAlert({
+          triggers_at: new Date(),
+          category: 'breakage',
+          severity: 'critical',
+          title: `Kill switch tripped for ${mode}, but the engine on/off flag could not be written`,
+          body: `The ${mode} kill switch is saved as tripped (reason: ${reason}). Writing the engine flag off failed (${flagMsg}), so the flag may still read on. The kill switch went on to clear the pool and stop the engine regardless. Check that the ${mode} engine is stopped and its positions are handled, fix the flag write (a missing system_context row raises its own alert), then resolve.`,
+          metadata: { mode, reason, error: flagMsg },
+          dedupe_key: `kill-switch-flag-write-failed:${mode}`,
+        });
+      } catch (alertErr) {
+        console.error('[GuardrailPolicy][KS-B][FLAG_WRITE_FAILED] could not raise the alert:', alertErr);
+      }
+    }
     
     // 3. REB 8.8.3-KS-B: Clear Active Filter Pool (same as trading stop)
     try {
@@ -439,7 +465,7 @@ class GuardrailPolicyService {
         // stop is not wired. The kill-switch state + isEngineActive=false above are
         // already persisted, so live trading cannot resume; only the (absent)
         // in-memory engine.stop() is a no-op until Phase-21.
-        console.warn(`[GuardrailPolicy][KS-B] Live kill-switch not wired until Phase-21 (live engine not built); kill-switch state persisted, isEngineActive=false for ${mode}`);
+        console.warn(`[GuardrailPolicy][KS-B] Live kill-switch not wired until Phase-21 (live engine not built); kill-switch state persisted, ${flagWritten ? `isEngineActive=false for ${mode}` : `isEngineActive NOT written for ${mode} (critical alert raised)`}`);
       }
     } catch (err: any) {
       console.error(`[GuardrailPolicy] Failed to stop engine:`, err.message);

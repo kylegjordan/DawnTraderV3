@@ -1,0 +1,805 @@
+DISAGREE	0	R1-G0 shape	guard-arm-terminates	same-line	C1.6#1 A2 F2	fx5-scanner.ts:1342 -> 1342
+DISAGREE	1	- shape	guard-arm-terminates	same-line	C1.6#1 A2 F3	fx5-scanner.ts:1342 -> 1342
+DISAGREE	2	R1-G1 shape	guard-arm-terminates	same-line	C1.6#1 A2 F4	fx5-scanner.ts:1342 -> 1342
+DISAGREE	3	- shape	guard-arm-terminates	same-line	C3.2#1 A1 F2	signal-orchestrator.ts:676 -> 676
+DISAGREE	4	- shape	guard-arm-terminates	same-line	C3.2#1 A1 F19	signal-orchestrator.ts:676 -> 676
+DISAGREE	5	- shape	guard-arm-terminates	same-line	C3.2#1 A1 F3	signal-orchestrator.ts:676 -> 676
+DISAGREE	6	- shape	guard-arm-terminates	same-line	C3.2#1 A1 F4	signal-orchestrator.ts:676 -> 676
+DISAGREE	7	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A2 F1	signal-orchestrator.ts:676 -> 706
+DISAGREE	8	- shape	guard-arm-terminates	same-line	C3.2#1 A2 F19	signal-orchestrator.ts:706 -> 706
+DISAGREE	9	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A3 F1	signal-orchestrator.ts:676 -> 809
+PASS	10	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A3 F2	signal-orchestrator.ts:706 -> 809
+PASS	11	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A3 F3	signal-orchestrator.ts:706 -> 809
+PASS	12	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A3 F4	signal-orchestrator.ts:706 -> 809
+DISAGREE	13	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A4 F1	signal-orchestrator.ts:676 -> 832
+PASS	14	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A4 F2	signal-orchestrator.ts:706 -> 832
+PASS	15	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A4 F3	signal-orchestrator.ts:706 -> 832
+PASS	16	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A4 F4	signal-orchestrator.ts:706 -> 832
+DISAGREE	17	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A5 F1	signal-orchestrator.ts:676 -> 853
+PASS	18	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A5 F2	signal-orchestrator.ts:706 -> 853
+PASS	19	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A5 F3	signal-orchestrator.ts:706 -> 853
+PASS	20	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A5 F4	signal-orchestrator.ts:706 -> 853
+DISAGREE	21	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A6 F1	signal-orchestrator.ts:676 -> 869
+PASS	22	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A6 F2	signal-orchestrator.ts:706 -> 869
+PASS	23	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A6 F3	signal-orchestrator.ts:706 -> 869
+PASS	24	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A6 F4	signal-orchestrator.ts:706 -> 869
+DISAGREE	25	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A7 F1	signal-orchestrator.ts:676 -> 900
+PASS	26	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A7 F2	signal-orchestrator.ts:706 -> 900
+PASS	27	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A7 F3	signal-orchestrator.ts:706 -> 900
+PASS	28	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A7 F4	signal-orchestrator.ts:706 -> 900
+DISAGREE	29	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A8 F1	signal-orchestrator.ts:676 -> 934
+PASS	30	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A8 F2	signal-orchestrator.ts:706 -> 934
+PASS	31	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A8 F3	signal-orchestrator.ts:706 -> 934
+PASS	32	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A8 F4	signal-orchestrator.ts:706 -> 934
+DISAGREE	33	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A9 F1	signal-orchestrator.ts:676 -> 982
+PASS	34	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A9 F2	signal-orchestrator.ts:706 -> 982
+PASS	35	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A9 F3	signal-orchestrator.ts:706 -> 982
+PASS	36	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A9 F4	signal-orchestrator.ts:706 -> 982
+DISAGREE	37	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A10 F1	signal-orchestrator.ts:676 -> 987
+PASS	38	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A10 F2	signal-orchestrator.ts:706 -> 987
+PASS	39	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A10 F3	signal-orchestrator.ts:706 -> 987
+PASS	40	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A10 F4	signal-orchestrator.ts:706 -> 987
+DISAGREE	41	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A11 F1	signal-orchestrator.ts:676 -> 1006
+PASS	42	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A11 F2	signal-orchestrator.ts:706 -> 1006
+PASS	43	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A11 F3	signal-orchestrator.ts:706 -> 1006
+PASS	44	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A11 F4	signal-orchestrator.ts:706 -> 1006
+DISAGREE	45	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A12 F1	signal-orchestrator.ts:676 -> 1051
+PASS	46	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A12 F2	signal-orchestrator.ts:706 -> 1051
+PASS	47	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A12 F3	signal-orchestrator.ts:706 -> 1051
+PASS	48	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A12 F4	signal-orchestrator.ts:706 -> 1051
+DISAGREE	49	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A13 F1	signal-orchestrator.ts:676 -> 1059
+PASS	50	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A13 F2	signal-orchestrator.ts:706 -> 1059
+PASS	51	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A13 F3	signal-orchestrator.ts:706 -> 1059
+PASS	52	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A13 F4	signal-orchestrator.ts:706 -> 1059
+DISAGREE	53	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A14 F1	signal-orchestrator.ts:676 -> 1219
+PASS	54	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A14 F2	signal-orchestrator.ts:706 -> 1219
+PASS	55	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A14 F3	signal-orchestrator.ts:706 -> 1219
+PASS	56	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A14 F4	signal-orchestrator.ts:706 -> 1219
+DISAGREE	57	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A15 F1	signal-orchestrator.ts:676 -> 1262
+PASS	58	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A15 F2	signal-orchestrator.ts:706 -> 1262
+PASS	59	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A15 F3	signal-orchestrator.ts:706 -> 1262
+PASS	60	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A15 F4	signal-orchestrator.ts:706 -> 1262
+DISAGREE	61	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A16 F1	signal-orchestrator.ts:676 -> 1286
+PASS	62	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A16 F2	signal-orchestrator.ts:706 -> 1286
+PASS	63	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A16 F3	signal-orchestrator.ts:706 -> 1286
+PASS	64	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A16 F4	signal-orchestrator.ts:706 -> 1286
+DISAGREE	65	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A17 F1	signal-orchestrator.ts:676 -> 1314
+PASS	66	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A17 F2	signal-orchestrator.ts:706 -> 1314
+PASS	67	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A17 F3	signal-orchestrator.ts:706 -> 1314
+PASS	68	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A17 F4	signal-orchestrator.ts:706 -> 1314
+DISAGREE	69	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A18 F1	signal-orchestrator.ts:676 -> 1319
+PASS	70	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A18 F2	signal-orchestrator.ts:706 -> 1319
+PASS	71	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A18 F3	signal-orchestrator.ts:706 -> 1319
+PASS	72	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A18 F4	signal-orchestrator.ts:706 -> 1319
+DISAGREE	73	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A19 F1	signal-orchestrator.ts:676 -> 1419
+PASS	74	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A19 F2	signal-orchestrator.ts:706 -> 1419
+PASS	75	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A19 F3	signal-orchestrator.ts:706 -> 1419
+PASS	76	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A19 F4	signal-orchestrator.ts:706 -> 1419
+DISAGREE	77	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A20 F1	signal-orchestrator.ts:676 -> 1421
+PASS	78	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A20 F2	signal-orchestrator.ts:706 -> 1421
+PASS	79	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A20 F3	signal-orchestrator.ts:706 -> 1421
+PASS	80	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A20 F4	signal-orchestrator.ts:706 -> 1421
+DISAGREE	81	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A21 F1	signal-orchestrator.ts:676 -> 1425
+PASS	82	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A21 F2	signal-orchestrator.ts:706 -> 1425
+PASS	83	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A21 F3	signal-orchestrator.ts:706 -> 1425
+PASS	84	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A21 F4	signal-orchestrator.ts:706 -> 1425
+DISAGREE	85	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A22 F1	signal-orchestrator.ts:676 -> 1430
+PASS	86	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A22 F2	signal-orchestrator.ts:706 -> 1430
+PASS	87	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A22 F3	signal-orchestrator.ts:706 -> 1430
+PASS	88	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A22 F4	signal-orchestrator.ts:706 -> 1430
+DISAGREE	89	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A23 F1	signal-orchestrator.ts:676 -> 1447
+PASS	90	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A23 F2	signal-orchestrator.ts:706 -> 1447
+PASS	91	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A23 F3	signal-orchestrator.ts:706 -> 1447
+PASS	92	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A23 F4	signal-orchestrator.ts:706 -> 1447
+DISAGREE	93	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A24 F1	signal-orchestrator.ts:676 -> 1481
+PASS	94	G2-1	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A24 F2	signal-orchestrator.ts:706 -> 1481
+PASS	95	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A24 F3	signal-orchestrator.ts:706 -> 1481
+PASS	96	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A24 F4	signal-orchestrator.ts:706 -> 1481
+DISAGREE	97	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A25 F1	signal-orchestrator.ts:676 -> 1508
+PASS	98	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A25 F2	signal-orchestrator.ts:706 -> 1508
+PASS	99	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A25 F3	signal-orchestrator.ts:706 -> 1508
+PASS	100	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A25 F4	signal-orchestrator.ts:706 -> 1508
+DISAGREE	101	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A26 F1	signal-orchestrator.ts:676 -> 1513
+PASS	102	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A26 F2	signal-orchestrator.ts:706 -> 1513
+PASS	103	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A26 F3	signal-orchestrator.ts:706 -> 1513
+PASS	104	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A26 F4	signal-orchestrator.ts:706 -> 1513
+DISAGREE	105	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A27 F1	signal-orchestrator.ts:676 -> 1535
+PASS	106	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A27 F2	signal-orchestrator.ts:706 -> 1535
+PASS	107	R1-G2	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A27 F3	signal-orchestrator.ts:706 -> 1535
+PASS	108	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A27 F4	signal-orchestrator.ts:706 -> 1535
+DISAGREE	109	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A28 F1	signal-orchestrator.ts:676 -> 1547
+PASS	110	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A28 F2	signal-orchestrator.ts:706 -> 1547
+PASS	111	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A28 F3	signal-orchestrator.ts:706 -> 1547
+PASS	112	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A28 F4	signal-orchestrator.ts:706 -> 1547
+DISAGREE	113	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A29 F1	signal-orchestrator.ts:676 -> 1607
+PASS	114	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A29 F2	signal-orchestrator.ts:706 -> 1607
+PASS	115	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A29 F3	signal-orchestrator.ts:706 -> 1607
+PASS	116	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A29 F4	signal-orchestrator.ts:706 -> 1607
+DISAGREE	117	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A30 F1	signal-orchestrator.ts:676 -> 1649
+PASS	118	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A30 F2	signal-orchestrator.ts:706 -> 1649
+PASS	119	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A30 F3	signal-orchestrator.ts:706 -> 1649
+PASS	120	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A30 F4	signal-orchestrator.ts:706 -> 1649
+DISAGREE	121	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A31 F1	signal-orchestrator.ts:676 -> 1658
+PASS	122	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A31 F2	signal-orchestrator.ts:706 -> 1658
+PASS	123	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A31 F3	signal-orchestrator.ts:706 -> 1658
+PASS	124	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A31 F4	signal-orchestrator.ts:706 -> 1658
+DISAGREE	125	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A32 F1	signal-orchestrator.ts:676 -> 1660
+PASS	126	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A32 F2	signal-orchestrator.ts:706 -> 1660
+PASS	127	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A32 F3	signal-orchestrator.ts:706 -> 1660
+PASS	128	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A32 F4	signal-orchestrator.ts:706 -> 1660
+DISAGREE	129	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A33 F1	signal-orchestrator.ts:676 -> 1785
+PASS	130	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A33 F2	signal-orchestrator.ts:706 -> 1785
+PASS	131	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A33 F3	signal-orchestrator.ts:706 -> 1785
+PASS	132	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A33 F4	signal-orchestrator.ts:706 -> 1785
+DISAGREE	133	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A34 F1	signal-orchestrator.ts:676 -> 1786
+PASS	134	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A34 F2	signal-orchestrator.ts:706 -> 1786
+PASS	135	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A34 F3	signal-orchestrator.ts:706 -> 1786
+PASS	136	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A34 F4	signal-orchestrator.ts:706 -> 1786
+DISAGREE	137	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A35 F1	signal-orchestrator.ts:676 -> 1846
+PASS	138	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A35 F2	signal-orchestrator.ts:706 -> 1846
+PASS	139	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A35 F3	signal-orchestrator.ts:706 -> 1846
+PASS	140	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A35 F4	signal-orchestrator.ts:706 -> 1846
+DISAGREE	141	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A36 F1	signal-orchestrator.ts:676 -> 1878
+PASS	142	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A36 F2	signal-orchestrator.ts:706 -> 1878
+PASS	143	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A36 F3	signal-orchestrator.ts:706 -> 1878
+PASS	144	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A36 F4	signal-orchestrator.ts:706 -> 1878
+DISAGREE	145	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A37 F1	signal-orchestrator.ts:676 -> 1900
+PASS	146	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A37 F2	signal-orchestrator.ts:706 -> 1900
+PASS	147	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A37 F3	signal-orchestrator.ts:706 -> 1900
+PASS	148	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A37 F4	signal-orchestrator.ts:706 -> 1900
+DISAGREE	149	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A38 F1	signal-orchestrator.ts:676 -> 1919
+PASS	150	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A38 F2	signal-orchestrator.ts:706 -> 1919
+PASS	151	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A38 F3	signal-orchestrator.ts:706 -> 1919
+PASS	152	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A38 F4	signal-orchestrator.ts:706 -> 1919
+DISAGREE	153	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A39 F1	signal-orchestrator.ts:676 -> 1923
+PASS	154	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A39 F2	signal-orchestrator.ts:706 -> 1923
+PASS	155	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A39 F3	signal-orchestrator.ts:706 -> 1923
+PASS	156	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A39 F4	signal-orchestrator.ts:706 -> 1923
+DISAGREE	157	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A40 F1	signal-orchestrator.ts:676 -> 1941
+PASS	158	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A40 F2	signal-orchestrator.ts:706 -> 1941
+PASS	159	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A40 F3	signal-orchestrator.ts:706 -> 1941
+PASS	160	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A40 F4	signal-orchestrator.ts:706 -> 1941
+DISAGREE	161	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A41 F1	signal-orchestrator.ts:676 -> 1960
+PASS	162	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A41 F2	signal-orchestrator.ts:706 -> 1960
+PASS	163	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A41 F3	signal-orchestrator.ts:706 -> 1960
+PASS	164	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A41 F4	signal-orchestrator.ts:706 -> 1960
+DISAGREE	165	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A42 F1	signal-orchestrator.ts:676 -> 1966
+PASS	166	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A42 F2	signal-orchestrator.ts:706 -> 1966
+PASS	167	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A42 F3	signal-orchestrator.ts:706 -> 1966
+PASS	168	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A42 F4	signal-orchestrator.ts:706 -> 1966
+DISAGREE	169	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A43 F1	signal-orchestrator.ts:676 -> 1973
+PASS	170	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A43 F2	signal-orchestrator.ts:706 -> 1973
+PASS	171	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A43 F3	signal-orchestrator.ts:706 -> 1973
+PASS	172	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A43 F4	signal-orchestrator.ts:706 -> 1973
+DISAGREE	173	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A44 F1	signal-orchestrator.ts:676 -> 1999
+PASS	174	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A44 F2	signal-orchestrator.ts:706 -> 1999
+PASS	175	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A44 F3	signal-orchestrator.ts:706 -> 1999
+PASS	176	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A44 F4	signal-orchestrator.ts:706 -> 1999
+DISAGREE	177	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A45 F1	signal-orchestrator.ts:676 -> 2014
+PASS	178	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A45 F2	signal-orchestrator.ts:706 -> 2014
+PASS	179	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A45 F3	signal-orchestrator.ts:706 -> 2014
+PASS	180	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A45 F4	signal-orchestrator.ts:706 -> 2014
+DISAGREE	181	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A46 F1	signal-orchestrator.ts:676 -> 2021
+PASS	182	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A46 F2	signal-orchestrator.ts:706 -> 2021
+PASS	183	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A46 F3	signal-orchestrator.ts:706 -> 2021
+PASS	184	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A46 F4	signal-orchestrator.ts:706 -> 2021
+DISAGREE	185	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A47 F1	signal-orchestrator.ts:676 -> 2029
+PASS	186	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A47 F2	signal-orchestrator.ts:706 -> 2029
+PASS	187	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A47 F3	signal-orchestrator.ts:706 -> 2029
+PASS	188	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A47 F4	signal-orchestrator.ts:706 -> 2029
+DISAGREE	189	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A48 F1	signal-orchestrator.ts:676 -> 2033
+PASS	190	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A48 F2	signal-orchestrator.ts:706 -> 2033
+PASS	191	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A48 F3	signal-orchestrator.ts:706 -> 2033
+PASS	192	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A48 F4	signal-orchestrator.ts:706 -> 2033
+DISAGREE	193	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A49 F1	signal-orchestrator.ts:676 -> 2036
+PASS	194	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A49 F2	signal-orchestrator.ts:706 -> 2036
+PASS	195	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A49 F3	signal-orchestrator.ts:706 -> 2036
+PASS	196	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A49 F4	signal-orchestrator.ts:706 -> 2036
+DISAGREE	197	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A50 F1	signal-orchestrator.ts:676 -> 2041
+PASS	198	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A50 F2	signal-orchestrator.ts:706 -> 2041
+PASS	199	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A50 F3	signal-orchestrator.ts:706 -> 2041
+PASS	200	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A50 F4	signal-orchestrator.ts:706 -> 2041
+DISAGREE	201	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A51 F1	signal-orchestrator.ts:676 -> 2083
+PASS	202	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A51 F2	signal-orchestrator.ts:706 -> 2083
+PASS	203	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A51 F3	signal-orchestrator.ts:706 -> 2083
+PASS	204	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A51 F4	signal-orchestrator.ts:706 -> 2083
+DISAGREE	205	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A52 F1	signal-orchestrator.ts:676 -> 2089
+PASS	206	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A52 F2	signal-orchestrator.ts:706 -> 2089
+PASS	207	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A52 F3	signal-orchestrator.ts:706 -> 2089
+PASS	208	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A52 F4	signal-orchestrator.ts:706 -> 2089
+DISAGREE	209	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A53 F1	signal-orchestrator.ts:676 -> 2096
+PASS	210	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A53 F2	signal-orchestrator.ts:706 -> 2096
+PASS	211	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A53 F3	signal-orchestrator.ts:706 -> 2096
+PASS	212	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A53 F4	signal-orchestrator.ts:706 -> 2096
+DISAGREE	213	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A54 F1	signal-orchestrator.ts:676 -> 2119
+PASS	214	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A54 F2	signal-orchestrator.ts:706 -> 2119
+PASS	215	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A54 F3	signal-orchestrator.ts:706 -> 2119
+PASS	216	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A54 F4	signal-orchestrator.ts:706 -> 2119
+DISAGREE	217	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A55 F1	signal-orchestrator.ts:676 -> 2223
+PASS	218	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A55 F2	signal-orchestrator.ts:706 -> 2223
+PASS	219	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A55 F3	signal-orchestrator.ts:706 -> 2223
+PASS	220	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A55 F4	signal-orchestrator.ts:706 -> 2223
+DISAGREE	221	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A56 F1	signal-orchestrator.ts:676 -> 2249
+PASS	222	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A56 F2	signal-orchestrator.ts:706 -> 2249
+PASS	223	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A56 F3	signal-orchestrator.ts:706 -> 2249
+PASS	224	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A56 F4	signal-orchestrator.ts:706 -> 2249
+DISAGREE	225	-	guard-arm-terminates	arm-does-not-leave	C3.2#1 A57 F1	signal-orchestrator.ts:676 -> 2275
+PASS	226	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A57 F2	signal-orchestrator.ts:706 -> 2275
+PASS	227	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A57 F3	signal-orchestrator.ts:706 -> 2275
+PASS	228	-	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A57 F4	signal-orchestrator.ts:706 -> 2275
+PASS	229	-	guard-arm-terminates	arm-leaves(sibling) exit:858	C3.3#2 A9 F2	signal-orchestrator.ts:838 -> 883
+PASS	230	-	guard-arm-terminates	arm-leaves(sibling) exit:858	C3.3#2 A9 F3	signal-orchestrator.ts:838 -> 883
+PASS	231	G2-2	guard-arm-terminates	arm-leaves(sibling) exit:858	C3.3#2 A10 F2	signal-orchestrator.ts:838 -> 884
+PASS	232	-	guard-arm-terminates	arm-leaves(sibling) exit:858	C3.3#2 A10 F3	signal-orchestrator.ts:838 -> 884
+PASS	233	-	guard-arm-terminates	arm-leaves(sibling) exit:858	C3.3#2 A11 F2	signal-orchestrator.ts:838 -> 885
+PASS	234	R1-G3	guard-arm-terminates	arm-leaves(sibling) exit:858	C3.3#2 A11 F3	signal-orchestrator.ts:838 -> 885
+PASS	235	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A1 F1	ready_to_buy_service.ts:2397 -> 2400
+PASS	236	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A2 F1	ready_to_buy_service.ts:2397 -> 2400
+PASS	237	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A3 F1	ready_to_buy_service.ts:2397 -> 2400
+PASS	238	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A4 F1	ready_to_buy_service.ts:2397 -> 2403
+PASS	239	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A4 F2	ready_to_buy_service.ts:2400 -> 2403
+PASS	240	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A5 F1	ready_to_buy_service.ts:2397 -> 2404
+PASS	241	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A5 F2	ready_to_buy_service.ts:2400 -> 2404
+PASS	242	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A6 F1	ready_to_buy_service.ts:2397 -> 2405
+PASS	243	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A6 F2	ready_to_buy_service.ts:2400 -> 2405
+PASS	244	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A6 F3	ready_to_buy_service.ts:2403 -> 2405
+PASS	245	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A7 F1	ready_to_buy_service.ts:2397 -> 2406
+PASS	246	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A7 F2	ready_to_buy_service.ts:2400 -> 2406
+PASS	247	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A7 F3	ready_to_buy_service.ts:2403 -> 2406
+PASS	248	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A8 F1	ready_to_buy_service.ts:2397 -> 2408
+PASS	249	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A8 F2	ready_to_buy_service.ts:2400 -> 2408
+PASS	250	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A8 F3	ready_to_buy_service.ts:2403 -> 2408
+PASS	251	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A9 F1	ready_to_buy_service.ts:2397 -> 2409
+PASS	252	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A9 F2	ready_to_buy_service.ts:2400 -> 2409
+PASS	253	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A9 F3	ready_to_buy_service.ts:2403 -> 2409
+PASS	254	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A10 F1	ready_to_buy_service.ts:2397 -> 2409
+PASS	255	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A10 F2	ready_to_buy_service.ts:2400 -> 2409
+PASS	256	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A10 F3	ready_to_buy_service.ts:2403 -> 2409
+PASS	257	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A11 F1	ready_to_buy_service.ts:2397 -> 2409
+PASS	258	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A11 F2	ready_to_buy_service.ts:2400 -> 2409
+PASS	259	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A11 F3	ready_to_buy_service.ts:2403 -> 2409
+PASS	260	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A12 F1	ready_to_buy_service.ts:2397 -> 2409
+PASS	261	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A12 F2	ready_to_buy_service.ts:2400 -> 2409
+PASS	262	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A12 F3	ready_to_buy_service.ts:2403 -> 2409
+PASS	263	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A13 F1	ready_to_buy_service.ts:2397 -> 2410
+PASS	264	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A13 F2	ready_to_buy_service.ts:2400 -> 2410
+PASS	265	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A13 F3	ready_to_buy_service.ts:2403 -> 2410
+PASS	266	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A14 F1	ready_to_buy_service.ts:2397 -> 2411
+PASS	267	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A14 F2	ready_to_buy_service.ts:2400 -> 2411
+PASS	268	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A14 F3	ready_to_buy_service.ts:2403 -> 2411
+PASS	269	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A15 F1	ready_to_buy_service.ts:2397 -> 2412
+PASS	270	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A15 F2	ready_to_buy_service.ts:2400 -> 2412
+PASS	271	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A15 F3	ready_to_buy_service.ts:2403 -> 2412
+PASS	272	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A16 F1	ready_to_buy_service.ts:2397 -> 2413
+PASS	273	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A16 F2	ready_to_buy_service.ts:2400 -> 2413
+PASS	274	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A16 F3	ready_to_buy_service.ts:2403 -> 2413
+PASS	275	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A17 F1	ready_to_buy_service.ts:2397 -> 2413
+PASS	276	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A17 F2	ready_to_buy_service.ts:2400 -> 2413
+PASS	277	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A17 F3	ready_to_buy_service.ts:2403 -> 2413
+PASS	278	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A18 F1	ready_to_buy_service.ts:2397 -> 2413
+PASS	279	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A18 F2	ready_to_buy_service.ts:2400 -> 2413
+PASS	280	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A18 F3	ready_to_buy_service.ts:2403 -> 2413
+PASS	281	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A19 F1	ready_to_buy_service.ts:2397 -> 2413
+PASS	282	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A19 F2	ready_to_buy_service.ts:2400 -> 2413
+PASS	283	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A19 F3	ready_to_buy_service.ts:2403 -> 2413
+PASS	284	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A20 F1	ready_to_buy_service.ts:2397 -> 2414
+PASS	285	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A20 F2	ready_to_buy_service.ts:2400 -> 2414
+PASS	286	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A20 F3	ready_to_buy_service.ts:2403 -> 2414
+PASS	287	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A21 F1	ready_to_buy_service.ts:2397 -> 2415
+PASS	288	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A21 F2	ready_to_buy_service.ts:2400 -> 2415
+PASS	289	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A21 F3	ready_to_buy_service.ts:2403 -> 2415
+PASS	290	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A22 F1	ready_to_buy_service.ts:2397 -> 2416
+PASS	291	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A22 F2	ready_to_buy_service.ts:2400 -> 2416
+PASS	292	G2-3	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A22 F3	ready_to_buy_service.ts:2403 -> 2416
+PASS	293	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A23 F1	ready_to_buy_service.ts:2397 -> 2416
+PASS	294	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A23 F2	ready_to_buy_service.ts:2400 -> 2416
+PASS	295	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A23 F3	ready_to_buy_service.ts:2403 -> 2416
+PASS	296	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A24 F1	ready_to_buy_service.ts:2397 -> 2417
+PASS	297	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A24 F2	ready_to_buy_service.ts:2400 -> 2417
+PASS	298	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A24 F3	ready_to_buy_service.ts:2403 -> 2417
+PASS	299	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A25 F1	ready_to_buy_service.ts:2397 -> 2418
+PASS	300	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A25 F2	ready_to_buy_service.ts:2400 -> 2418
+PASS	301	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A25 F3	ready_to_buy_service.ts:2403 -> 2418
+PASS	302	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A26 F1	ready_to_buy_service.ts:2397 -> 2418
+PASS	303	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A26 F2	ready_to_buy_service.ts:2400 -> 2418
+PASS	304	R1-G4	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A26 F3	ready_to_buy_service.ts:2403 -> 2418
+PASS	305	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A27 F1	ready_to_buy_service.ts:2397 -> 2418
+PASS	306	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A27 F2	ready_to_buy_service.ts:2400 -> 2418
+PASS	307	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A27 F3	ready_to_buy_service.ts:2403 -> 2418
+PASS	308	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#1 A28 F1	ready_to_buy_service.ts:2397 -> 2419
+PASS	309	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#1 A28 F2	ready_to_buy_service.ts:2400 -> 2419
+PASS	310	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A28 F3	ready_to_buy_service.ts:2403 -> 2419
+PASS	311	G2-4	guard-arm-terminates	arm-leaves exit:2397	C5.8#2 A1 F3	ready_to_buy_service.ts:2397 -> 2418
+PASS	312	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#2 A1 F4	ready_to_buy_service.ts:2400 -> 2418
+PASS	313	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#2 A1 F5	ready_to_buy_service.ts:2403 -> 2418
+PASS	314	-	guard-arm-terminates	arm-leaves exit:2397	C5.8#2 A2 F3	ready_to_buy_service.ts:2397 -> 2419
+PASS	315	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#2 A2 F4	ready_to_buy_service.ts:2400 -> 2419
+PASS	316	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#2 A2 F5	ready_to_buy_service.ts:2403 -> 2419
+PASS	317	R1-G5	guard-arm-terminates	arm-leaves exit:2397	C5.8#2 A3 F3	ready_to_buy_service.ts:2397 -> 2421
+PASS	318	-	guard-arm-terminates	arm-leaves exit:2400	C5.8#2 A3 F4	ready_to_buy_service.ts:2400 -> 2421
+PASS	319	-	guard-arm-terminates	arm-leaves exit:2403	C5.8#2 A3 F5	ready_to_buy_service.ts:2403 -> 2421
+DISAGREE	320	G2-5	guard-arm-terminates	jump-misses-read exit:7408	C6.5#2 A8 F1	active-execution-engine.ts:7400 -> 7489
+DISAGREE	321	-	guard-arm-terminates	jump-misses-read exit:7408	C6.5#2 A8 F2	active-execution-engine.ts:7400 -> 7489
+DISAGREE	322	R1-G6	guard-arm-terminates	jump-misses-read exit:7408	C6.5#2 A8 F3 (setting row absent)	active-execution-engine.ts:7400 -> 7489
+PASS	323	-	guard-arm-terminates	arm-leaves exit:1178	C7.9#1 A1 F1	active-execution-engine.ts:1178 -> 1213
+PASS	324	-	guard-arm-terminates	arm-leaves exit:1206	C7.9#1 A1 F4	active-execution-engine.ts:1206 -> 1213
+PASS	325	-	guard-arm-terminates	arm-leaves exit:1178	C7.9#1 A2 F1	active-execution-engine.ts:1178 -> 1218
+PASS	326	-	guard-arm-terminates	arm-leaves exit:1214	C7.9#1 A2 F3	active-execution-engine.ts:1214 -> 1218
+PASS	327	-	guard-arm-terminates	arm-leaves exit:1206	C7.9#1 A2 F4	active-execution-engine.ts:1206 -> 1218
+PASS	328	-	guard-arm-terminates	arm-leaves exit:1214	C7.9#1 A2 F5	active-execution-engine.ts:1214 -> 1218
+PASS	329	-	guard-arm-terminates	arm-leaves exit:1178	C7.9#1 A3 F1	active-execution-engine.ts:1178 -> 1239
+PASS	330	-	guard-arm-terminates	arm-leaves exit:1214	C7.9#1 A3 F3	active-execution-engine.ts:1214 -> 1239
+PASS	331	-	guard-arm-terminates	arm-leaves exit:1206	C7.9#1 A3 F4	active-execution-engine.ts:1206 -> 1239
+PASS	332	R1-G7	guard-arm-terminates	arm-leaves exit:1214	C7.9#1 A3 F5	active-execution-engine.ts:1214 -> 1239
+PASS	333	-	guard-arm-terminates	arm-leaves exit:1219	C7.9#1 A3 F6	active-execution-engine.ts:1219 -> 1239
+PASS	334	-	guard-arm-terminates	arm-leaves exit:1178	C7.9#1 A4 F1	active-execution-engine.ts:1178 -> 1316
+PASS	335	-	guard-arm-terminates	arm-leaves exit:1214	C7.9#1 A4 F3	active-execution-engine.ts:1214 -> 1316
+PASS	336	G2-6	guard-arm-terminates	arm-leaves exit:1206	C7.9#1 A4 F4	active-execution-engine.ts:1206 -> 1316
+PASS	337	-	guard-arm-terminates	arm-leaves exit:1214	C7.9#1 A4 F5	active-execution-engine.ts:1214 -> 1316
+PASS	338	-	guard-arm-terminates	arm-leaves exit:1219	C7.9#1 A4 F6	active-execution-engine.ts:1219 -> 1316
+PASS	339	-	guard-arm-terminates	arm-leaves exit:1240	C7.9#1 A4 F7	active-execution-engine.ts:1240 -> 1316
+PASS	340	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A1 F1	active-execution-engine.ts:8055 -> 8082
+PASS	341	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A1 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8082
+PASS	342	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A2 F1	active-execution-engine.ts:8055 -> 8084
+PASS	343	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A2 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8084
+PASS	344	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A3 F1	active-execution-engine.ts:8055 -> 8111
+PASS	345	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A3 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8111
+PASS	346	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A4 F1	active-execution-engine.ts:8055 -> 8119
+PASS	347	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A4 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8119
+PASS	348	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A5 F1	active-execution-engine.ts:8055 -> 8121
+PASS	349	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A5 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8121
+PASS	350	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A6 F1	active-execution-engine.ts:8055 -> 8122
+PASS	351	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A6 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8122
+PASS	352	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A7 F1	active-execution-engine.ts:8055 -> 8131
+PASS	353	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A7 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8131
+PASS	354	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A8 F1	active-execution-engine.ts:8055 -> 8180
+PASS	355	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A8 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8180
+PASS	356	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A9 F1	active-execution-engine.ts:8055 -> 8185
+PASS	357	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A9 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8185
+PASS	358	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A10 F1	active-execution-engine.ts:8055 -> 8204
+PASS	359	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A10 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8204
+PASS	360	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A11 F1	active-execution-engine.ts:8055 -> 8205
+PASS	361	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A11 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8205
+PASS	362	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A12 F1	active-execution-engine.ts:8055 -> 8209
+PASS	363	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A12 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8209
+PASS	364	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A13 F1	active-execution-engine.ts:8055 -> 8253
+PASS	365	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A13 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8253
+PASS	366	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A14 F1	active-execution-engine.ts:8055 -> 8254
+PASS	367	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A14 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8254
+PASS	368	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A15 F1	active-execution-engine.ts:8055 -> 8266
+PASS	369	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A15 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8266
+PASS	370	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A16 F1	active-execution-engine.ts:8055 -> 8267
+PASS	371	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A16 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8267
+PASS	372	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A17 F1	active-execution-engine.ts:8055 -> 8291
+PASS	373	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A17 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8291
+PASS	374	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A18 F1	active-execution-engine.ts:8055 -> 8291
+PASS	375	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A18 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8291
+PASS	376	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A19 F1	active-execution-engine.ts:8055 -> 8294
+PASS	377	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A19 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8294
+PASS	378	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A20 F1	active-execution-engine.ts:8055 -> 8295
+PASS	379	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A20 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8295
+PASS	380	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A21 F1	active-execution-engine.ts:8055 -> 8297
+PASS	381	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A21 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8297
+PASS	382	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A22 F1	active-execution-engine.ts:8055 -> 8298
+PASS	383	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A22 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8298
+PASS	384	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A23 F1	active-execution-engine.ts:8055 -> 8303
+PASS	385	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A23 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8303
+PASS	386	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A24 F1	active-execution-engine.ts:8055 -> 8303
+PASS	387	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A24 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8303
+PASS	388	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A25 F1	active-execution-engine.ts:8055 -> 8304
+PASS	389	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A25 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8304
+PASS	390	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A26 F1	active-execution-engine.ts:8055 -> 8318
+PASS	391	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A26 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8318
+PASS	392	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A27 F1	active-execution-engine.ts:8055 -> 8320
+PASS	393	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A27 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8320
+PASS	394	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A28 F1	active-execution-engine.ts:8055 -> 8322
+PASS	395	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A28 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8322
+PASS	396	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A29 F1	active-execution-engine.ts:8055 -> 8323
+PASS	397	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A29 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8323
+PASS	398	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A30 F1	active-execution-engine.ts:8055 -> 8329
+PASS	399	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A30 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8329
+PASS	400	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A31 F1	active-execution-engine.ts:8055 -> 8330
+PASS	401	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A31 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8330
+PASS	402	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A32 F1	active-execution-engine.ts:8055 -> 8334
+PASS	403	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A32 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8334
+PASS	404	G2-7	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A33 F1	active-execution-engine.ts:8055 -> 8335
+PASS	405	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A33 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8335
+PASS	406	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A34 F1	active-execution-engine.ts:8055 -> 8340
+PASS	407	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A34 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8340
+PASS	408	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A35 F1	active-execution-engine.ts:8055 -> 8341
+PASS	409	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A35 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8341
+PASS	410	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A36 F1	active-execution-engine.ts:8055 -> 8350
+PASS	411	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A36 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8350
+PASS	412	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A37 F1	active-execution-engine.ts:8055 -> 8354
+PASS	413	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A37 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8354
+PASS	414	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A38 F1	active-execution-engine.ts:8055 -> 8355
+PASS	415	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A38 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8355
+PASS	416	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A39 F1	active-execution-engine.ts:8055 -> 8360
+PASS	417	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A39 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8360
+PASS	418	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A40 F1	active-execution-engine.ts:8055 -> 8396
+PASS	419	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A40 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8396
+PASS	420	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A41 F1	active-execution-engine.ts:8055 -> 8399
+PASS	421	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A41 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8399
+PASS	422	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A42 F1	active-execution-engine.ts:8055 -> 8438
+PASS	423	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A42 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8438
+PASS	424	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A43 F1	active-execution-engine.ts:8055 -> 8444
+PASS	425	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A43 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8444
+PASS	426	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A44 F1	active-execution-engine.ts:8055 -> 8445
+PASS	427	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A44 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8445
+PASS	428	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A45 F1	active-execution-engine.ts:8055 -> 8456
+PASS	429	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A45 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8456
+PASS	430	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A46 F1	active-execution-engine.ts:8055 -> 8462
+PASS	431	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A46 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8462
+PASS	432	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A47 F1	active-execution-engine.ts:8055 -> 8465
+PASS	433	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A47 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8465
+PASS	434	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A48 F1	active-execution-engine.ts:8055 -> 8466
+PASS	435	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A48 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8466
+PASS	436	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A49 F1	active-execution-engine.ts:8055 -> 8476
+PASS	437	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A49 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8476
+PASS	438	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A50 F1	active-execution-engine.ts:8055 -> 8496
+PASS	439	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A50 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8496
+PASS	440	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A51 F1	active-execution-engine.ts:8055 -> 8497
+PASS	441	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A51 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8497
+PASS	442	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A52 F1	active-execution-engine.ts:8055 -> 8500
+PASS	443	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A52 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8500
+PASS	444	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A53 F1	active-execution-engine.ts:8055 -> 8507
+PASS	445	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A53 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8507
+PASS	446	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A54 F1	active-execution-engine.ts:8055 -> 8532
+PASS	447	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A54 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8532
+PASS	448	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A55 F1	active-execution-engine.ts:8055 -> 8557
+PASS	449	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A55 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8557
+PASS	450	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A56 F1	active-execution-engine.ts:8055 -> 8560
+PASS	451	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A56 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8560
+PASS	452	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A57 F1	active-execution-engine.ts:8055 -> 8562
+PASS	453	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A57 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8562
+PASS	454	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A58 F1	active-execution-engine.ts:8055 -> 8568
+PASS	455	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A58 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8568
+PASS	456	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A59 F1	active-execution-engine.ts:8055 -> 8590
+PASS	457	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A59 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8590
+PASS	458	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A60 F1	active-execution-engine.ts:8055 -> 8630
+PASS	459	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A60 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8630
+PASS	460	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A61 F1	active-execution-engine.ts:8055 -> 8631
+PASS	461	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A61 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8631
+PASS	462	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A62 F1	active-execution-engine.ts:8055 -> 8651
+PASS	463	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A62 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8651
+PASS	464	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A63 F1	active-execution-engine.ts:8055 -> 8671
+PASS	465	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A63 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8671
+PASS	466	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A64 F1	active-execution-engine.ts:8055 -> 8678
+PASS	467	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A64 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8678
+PASS	468	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A65 F1	active-execution-engine.ts:8055 -> 8703
+PASS	469	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A65 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8703
+PASS	470	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A66 F1	active-execution-engine.ts:8055 -> 8714
+PASS	471	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A66 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8714
+PASS	472	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A67 F1	active-execution-engine.ts:8055 -> 8717
+PASS	473	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A67 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8717
+PASS	474	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A68 F1	active-execution-engine.ts:8055 -> 8727
+PASS	475	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A68 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8727
+PASS	476	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A69 F1	active-execution-engine.ts:8055 -> 8766
+PASS	477	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A69 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8766
+PASS	478	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A70 F1	active-execution-engine.ts:8055 -> 8787
+PASS	479	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A70 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8787
+PASS	480	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A71 F1	active-execution-engine.ts:8055 -> 8795
+PASS	481	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A71 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8795
+PASS	482	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A72 F1	active-execution-engine.ts:8055 -> 8802
+PASS	483	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A72 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8802
+PASS	484	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A73 F1	active-execution-engine.ts:8055 -> 8804
+PASS	485	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A73 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8804
+PASS	486	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A74 F1	active-execution-engine.ts:8055 -> 8862
+PASS	487	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A74 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8862
+PASS	488	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A75 F1	active-execution-engine.ts:8055 -> 8863
+PASS	489	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A75 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8863
+PASS	490	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A76 F1	active-execution-engine.ts:8055 -> 8933
+PASS	491	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A76 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8933
+PASS	492	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A77 F1	active-execution-engine.ts:8055 -> 8937
+PASS	493	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A77 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8937
+PASS	494	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A78 F1	active-execution-engine.ts:8055 -> 8940
+PASS	495	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A78 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8940
+PASS	496	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A79 F1	active-execution-engine.ts:8055 -> 8950
+PASS	497	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A79 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 8950
+PASS	498	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A80 F1	active-execution-engine.ts:8055 -> 9006
+PASS	499	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A80 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9006
+PASS	500	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A81 F1	active-execution-engine.ts:8055 -> 9016
+PASS	501	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A81 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9016
+PASS	502	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A82 F1	active-execution-engine.ts:8055 -> 9017
+PASS	503	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A82 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9017
+PASS	504	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A83 F1	active-execution-engine.ts:8055 -> 9019
+PASS	505	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A83 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9019
+PASS	506	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A84 F1	active-execution-engine.ts:8055 -> 9020
+PASS	507	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A84 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9020
+PASS	508	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A85 F1	active-execution-engine.ts:8055 -> 9025
+PASS	509	R1-G8	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A85 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9025
+PASS	510	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A86 F1	active-execution-engine.ts:8055 -> 9042
+PASS	511	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A86 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9042
+PASS	512	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A87 F1	active-execution-engine.ts:8055 -> 9064
+PASS	513	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A87 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9064
+PASS	514	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A88 F1	active-execution-engine.ts:8055 -> 9070
+PASS	515	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A88 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9070
+PASS	516	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A89 F1	active-execution-engine.ts:8055 -> 9073
+PASS	517	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A89 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9073
+PASS	518	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A90 F1	active-execution-engine.ts:8055 -> 9077
+PASS	519	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A90 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9077
+PASS	520	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A91 F1	active-execution-engine.ts:8055 -> 9087
+PASS	521	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A91 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9087
+PASS	522	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A92 F1	active-execution-engine.ts:8055 -> 9091
+PASS	523	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A92 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9091
+PASS	524	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A93 F1	active-execution-engine.ts:8055 -> 9112
+PASS	525	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A93 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9112
+PASS	526	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A94 F1	active-execution-engine.ts:8055 -> 9122
+PASS	527	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A94 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9122
+PASS	528	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A95 F1	active-execution-engine.ts:8055 -> 9137
+PASS	529	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A95 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9137
+PASS	530	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A96 F1	active-execution-engine.ts:8055 -> 9146
+PASS	531	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A96 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9146
+PASS	532	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A97 F1	active-execution-engine.ts:8055 -> 9146
+PASS	533	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A97 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9146
+PASS	534	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A98 F1	active-execution-engine.ts:8055 -> 9147
+PASS	535	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A98 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9147
+PASS	536	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A99 F1	active-execution-engine.ts:8055 -> 9158
+PASS	537	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A99 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9158
+PASS	538	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A100 F1	active-execution-engine.ts:8055 -> 9164
+PASS	539	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A100 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9164
+PASS	540	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A101 F1	active-execution-engine.ts:8055 -> 9168
+PASS	541	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A101 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9168
+PASS	542	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A102 F1	active-execution-engine.ts:8055 -> 9172
+PASS	543	-	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A102 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9172
+PASS	544	-	guard-arm-terminates	arm-leaves exit:3330	C9.1#2 A1 F1	active-execution-engine.ts:3330 -> 3332
+DISAGREE	545	-	guard-arm-terminates	other-function	C9.1#2 A1 F1 (read throws other error)	active-execution-engine.ts:3270 -> 3332
+PASS	546	-	guard-arm-terminates	arm-leaves exit:3330	C9.1#2 A2 F1	active-execution-engine.ts:3330 -> 3334
+DISAGREE	547	R1-G9	guard-arm-terminates	other-function	C9.1#2 A2 F1 (read throws other error)	active-execution-engine.ts:3270 -> 3334
+PASS	548	-	guard-arm-terminates	arm-leaves exit:3330	C9.1#2 A3 F1	active-execution-engine.ts:3330 -> 3339
+DISAGREE	549	-	guard-arm-terminates	other-function	C9.1#2 A3 F1 (read throws other error)	active-execution-engine.ts:3270 -> 3339
+PASS	550	-	guard-arm-terminates	arm-leaves exit:3330	C9.1#2 A4 F1	active-execution-engine.ts:3330 -> 3346
+DISAGREE	551	G2-8	guard-arm-terminates	other-function	C9.1#2 A4 F1 (read throws other error)	active-execution-engine.ts:3270 -> 3346
+PASS	552	-	guard-arm-terminates	arm-leaves exit:849	X1.2#1 A2 F1	scanner.ts:849 -> 862
+PASS	553	-	guard-arm-terminates	arm-leaves exit:849	X1.2#1 A2 F4	scanner.ts:849 -> 862
+PASS	554	-	guard-arm-terminates	arm-leaves exit:851	X1.2#1 A2 F2	scanner.ts:851 -> 862
+PASS	555	-	guard-arm-terminates	arm-leaves exit:851	X1.2#1 A2 F5	scanner.ts:851 -> 862
+PASS	556	-	guard-arm-terminates	arm-leaves exit:851	X1.2#1 A2 F6	scanner.ts:851 -> 862
+PASS	557	-	guard-arm-terminates	arm-leaves exit:849	X1.2#1 A3 F1	scanner.ts:849 -> 864
+PASS	558	G2-9	guard-arm-terminates	arm-leaves exit:849	X1.2#1 A3 F4	scanner.ts:849 -> 864
+PASS	559	-	guard-arm-terminates	arm-leaves exit:851	X1.2#1 A3 F2	scanner.ts:851 -> 864
+PASS	560	-	guard-arm-terminates	arm-leaves exit:851	X1.2#1 A3 F5	scanner.ts:851 -> 864
+PASS	561	-	guard-arm-terminates	arm-leaves exit:851	X1.2#1 A3 F6	scanner.ts:851 -> 864
+PASS	562	-	guard-arm-terminates	arm-leaves exit:849	X1.2#1 A4 F1	scanner.ts:849 -> 878
+PASS	563	-	guard-arm-terminates	arm-leaves exit:849	X1.2#1 A4 F4	scanner.ts:849 -> 878
+PASS	564	-	guard-arm-terminates	arm-leaves exit:851	X1.2#1 A4 F2	scanner.ts:851 -> 878
+PASS	565	-	guard-arm-terminates	arm-leaves exit:851	X1.2#1 A4 F5	scanner.ts:851 -> 878
+PASS	566	-	guard-arm-terminates	arm-leaves exit:851	X1.2#1 A4 F6	scanner.ts:851 -> 878
+PASS	567	-	guard-arm-terminates	arm-leaves exit:849	X1.2#1 A5 F1	scanner.ts:849 -> 878
+PASS	568	-	guard-arm-terminates	arm-leaves exit:849	X1.2#1 A5 F4	scanner.ts:849 -> 878
+PASS	569	-	guard-arm-terminates	arm-leaves exit:851	X1.2#1 A5 F2	scanner.ts:851 -> 878
+PASS	570	-	guard-arm-terminates	arm-leaves exit:851	X1.2#1 A5 F5	scanner.ts:851 -> 878
+PASS	571	R1-G10	guard-arm-terminates	arm-leaves exit:851	X1.2#1 A5 F6	scanner.ts:851 -> 878
+PASS	572	-	guard-arm-terminates	arm-leaves exit:924	X1.2#1 A11 F5	scanner.ts:924 -> 948
+PASS	573	G2-10	guard-arm-terminates	arm-leaves exit:930	X2.5#1 A2 F10	eval-cycle.ts:895 -> 1234
+PASS	574	-	guard-arm-terminates	arm-leaves exit:984	X2.5#1 A2 F11	eval-cycle.ts:934 -> 1234
+PASS	575	R1-G11	guard-arm-terminates	arm-leaves exit:1087	X2.5#1 A2 F13	eval-cycle.ts:1054 -> 1234
+PASS	576	-	guard-arm-terminates	arm-leaves exit:279	X3.4#1 A18 F3	active-dispatch.ts:279 -> 290
+PASS	577	-	guard-arm-terminates	arm-leaves exit:279	X3.4#1 A19 F3	active-dispatch.ts:279 -> 291
+PASS	578	R1-G12	guard-arm-terminates	arm-leaves exit:279	X3.4#1 A20 F3	active-dispatch.ts:279 -> 292
+PASS	579	-	guard-arm-terminates	arm-leaves exit:279	X3.4#1 A21 F3	active-dispatch.ts:279 -> 294
+PASS	580	G2-11	guard-arm-terminates	arm-leaves exit:279	X3.4#1 A22 F3	active-dispatch.ts:279 -> 294
+PASS	581	-	guard-arm-terminates	arm-leaves exit:279	X3.4#1 A23 F3	active-dispatch.ts:279 -> 294
+PASS	582	G2-12	guard-arm-terminates	arm-leaves exit:1297	X3.9#2 A2 F1	signal-orchestrator.ts:1261 -> 1702
+PASS	583	-	guard-arm-terminates	arm-leaves exit:59	X4.2#1 A4 F1	rtb-retirement-ask.ts:59 -> 61
+PASS	584	-	guard-arm-terminates	arm-leaves exit:59	X4.2#1 A5 F1	rtb-retirement-ask.ts:59 -> 63
+PASS	585	-	guard-arm-terminates	arm-leaves exit:60	X4.2#1 A5 F2	rtb-retirement-ask.ts:60 -> 63
+PASS	586	-	guard-arm-terminates	arm-leaves exit:59	X4.2#1 A6 F1	rtb-retirement-ask.ts:59 -> 63
+PASS	587	-	guard-arm-terminates	arm-leaves exit:60	X4.2#1 A6 F2	rtb-retirement-ask.ts:60 -> 63
+PASS	588	-	guard-arm-terminates	arm-leaves exit:59	X4.2#1 A7 F1	rtb-retirement-ask.ts:59 -> 64
+PASS	589	-	guard-arm-terminates	arm-leaves exit:60	X4.2#1 A7 F2	rtb-retirement-ask.ts:60 -> 64
+PASS	590	-	guard-arm-terminates	arm-leaves exit:62	X4.2#1 A7 F3	rtb-retirement-ask.ts:62 -> 64
+PASS	591	-	guard-arm-terminates	arm-leaves exit:59	X4.2#1 A8 F1	rtb-retirement-ask.ts:59 -> 69
+PASS	592	-	guard-arm-terminates	arm-leaves exit:60	X4.2#1 A8 F2	rtb-retirement-ask.ts:60 -> 69
+PASS	593	-	guard-arm-terminates	arm-leaves exit:62	X4.2#1 A8 F3	rtb-retirement-ask.ts:62 -> 69
+PASS	594	-	guard-arm-terminates	arm-leaves exit:63	X4.2#1 A8 F4	rtb-retirement-ask.ts:63 -> 69
+PASS	595	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A1 F1	active-execution-engine.ts:6214 -> 6237
+PASS	596	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A2 F1	active-execution-engine.ts:6214 -> 6625
+PASS	597	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A3 F1	active-execution-engine.ts:6214 -> 6626
+PASS	598	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A4 F1	active-execution-engine.ts:6214 -> 6627
+PASS	599	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A5 F1	active-execution-engine.ts:6214 -> 6630
+PASS	600	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A6 F1	active-execution-engine.ts:6214 -> 6633
+PASS	601	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A7 F1	active-execution-engine.ts:6214 -> 6638
+PASS	602	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A8 F1	active-execution-engine.ts:6214 -> 6643
+PASS	603	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A9 F1	active-execution-engine.ts:6214 -> 6655
+PASS	604	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A10 F1	active-execution-engine.ts:6214 -> 6657
+PASS	605	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A11 F1	active-execution-engine.ts:6214 -> 6657
+PASS	606	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A12 F1	active-execution-engine.ts:6214 -> 6703
+PASS	607	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A13 F1	active-execution-engine.ts:6214 -> 6709
+PASS	608	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A14 F1	active-execution-engine.ts:6214 -> 6789
+PASS	609	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A15 F1	active-execution-engine.ts:6214 -> 6810
+PASS	610	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A16 F1	active-execution-engine.ts:6214 -> 6810
+PASS	611	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A17 F1	active-execution-engine.ts:6214 -> 6810
+PASS	612	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A18 F1	active-execution-engine.ts:6214 -> 6812
+PASS	613	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A19 F1	active-execution-engine.ts:6214 -> 6833
+PASS	614	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A20 F1	active-execution-engine.ts:6214 -> 6837
+PASS	615	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A21 F1	active-execution-engine.ts:6214 -> 6860
+PASS	616	-	guard-arm-terminates	arm-leaves exit:6214	X4.11#5 A22 F1	active-execution-engine.ts:6214 -> 6860
+PASS	617	R1-H1	head-contains	inside-arm	C1.5#1 A1 F2	fx5-scanner.ts:1082 -> 1087
+PASS	618	H2-1	head-contains	inside-arm	C1.5#1 A2 F2	fx5-scanner.ts:1082 -> 1094
+PASS	619	H2-2	head-contains	inside-arm	C2.1#2 A4 F4	signal-orchestrator.ts:2942 -> 2943
+PASS	620	-	head-contains	inside-arm	C2.16#2 A36 F1	signal-orchestrator.ts:3610 -> 3626
+PASS	621	R1-H2	head-contains	inside-arm	C2.16#2 A36 F2	signal-orchestrator.ts:3610 -> 3626
+PASS	622	H2-3	head-contains	inside-arm	C2.16#2 A36 F3	signal-orchestrator.ts:3610 -> 3626
+PASS	623	-	head-contains	inside-arm	C3.2#1 A3 F19	signal-orchestrator.ts:808 -> 809
+PASS	624	-	head-contains	inside-arm	C3.2#1 A4 F19	signal-orchestrator.ts:808 -> 832
+PASS	625	-	head-contains	inside-arm	C3.2#1 A5 F19	signal-orchestrator.ts:838 -> 853
+PASS	626	-	head-contains	inside-arm	C3.2#1 A6 F19	signal-orchestrator.ts:867 -> 869
+PASS	627	-	head-contains	inside-arm	C3.2#1 A7 F19	signal-orchestrator.ts:899 -> 900
+PASS	628	-	head-contains	inside-arm	C3.2#1 A8 F19	signal-orchestrator.ts:933 -> 934
+PASS	629	-	head-contains	inside-arm	C3.2#1 A9 F19	signal-orchestrator.ts:981 -> 982
+PASS	630	H2-4	head-contains	inside-arm	C3.2#1 A11 F19	signal-orchestrator.ts:996 -> 1006
+PASS	631	-	head-contains	inside-arm	C3.2#1 A12 F19	signal-orchestrator.ts:1050 -> 1051
+PASS	632	-	head-contains	inside-arm	C3.2#1 A14 F19	signal-orchestrator.ts:1216 -> 1219
+PASS	633	-	head-contains	inside-arm	C3.2#1 A15 F19	signal-orchestrator.ts:1261 -> 1262
+PASS	634	-	head-contains	inside-arm	C3.2#1 A16 F19	signal-orchestrator.ts:1261 -> 1286
+PASS	635	-	head-contains	inside-arm	C3.2#1 A17 F19	signal-orchestrator.ts:1313 -> 1314
+PASS	636	-	head-contains	inside-arm	C3.2#1 A19 F19	signal-orchestrator.ts:1408 -> 1419
+PASS	637	-	head-contains	inside-arm	C3.2#1 A20 F19	signal-orchestrator.ts:1408 -> 1421
+PASS	638	-	head-contains	inside-arm	C3.2#1 A21 F19	signal-orchestrator.ts:1408 -> 1425
+PASS	639	-	head-contains	inside-arm	C3.2#1 A22 F19	signal-orchestrator.ts:1429 -> 1430
+PASS	640	-	head-contains	inside-arm	C3.2#1 A23 F19	signal-orchestrator.ts:1429 -> 1447
+PASS	641	-	head-contains	inside-arm	C3.2#1 A24 F19	signal-orchestrator.ts:1429 -> 1481
+PASS	642	-	head-contains	inside-arm	C3.2#1 A25 F19	signal-orchestrator.ts:1429 -> 1508
+PASS	643	-	head-contains	inside-arm	C3.2#1 A28 F19	signal-orchestrator.ts:1542 -> 1547
+PASS	644	-	head-contains	inside-arm	C3.2#1 A29 F19	signal-orchestrator.ts:1606 -> 1607
+PASS	645	-	head-contains	inside-arm	C3.2#1 A31 F19	signal-orchestrator.ts:1654 -> 1658
+PASS	646	-	head-contains	inside-arm	C3.2#1 A32 F19	signal-orchestrator.ts:1654 -> 1660
+PASS	647	-	head-contains	inside-arm	C3.3#2 A2 F2	signal-orchestrator.ts:808 -> 817
+PASS	648	-	head-contains	inside-arm	C3.3#2 A2 F3	signal-orchestrator.ts:808 -> 817
+PASS	649	-	head-contains	inside-arm	C3.3#2 A3 F2	signal-orchestrator.ts:808 -> 818
+PASS	650	-	head-contains	inside-arm	C3.3#2 A3 F3	signal-orchestrator.ts:808 -> 818
+PASS	651	-	head-contains	inside-arm	C3.3#2 A4 F2	signal-orchestrator.ts:808 -> 832
+PASS	652	H2-5	head-contains	inside-arm	C3.3#2 A4 F3	signal-orchestrator.ts:808 -> 832
+DISAGREE	653	R1-H3 shape	head-contains	sibling-arm	C3.3#2 A5 F1	signal-orchestrator.ts:808 -> 838
+PASS	654	-	head-contains	inside-arm	C3.5#1 A2 F3	active-position-sizing.ts:197 -> 198
+PASS	655	H2-6	head-contains	inside-arm	C3.5#1 A2 F4	active-position-sizing.ts:197 -> 198
+PASS	656	-	head-contains	inside-arm	C3.5#1 A2 F5	active-position-sizing.ts:197 -> 198
+PASS	657	-	head-contains	inside-arm	C3.5#1 A4 F4	active-position-sizing.ts:202 -> 203
+PASS	658	-	head-contains	inside-arm	C3.5#1 A4 F5	active-position-sizing.ts:202 -> 203
+PASS	659	-	head-contains	inside-arm	C3.5#1 A6 F4	active-position-sizing.ts:208 -> 209
+PASS	660	-	head-contains	inside-arm	C3.5#1 A6 F5	active-position-sizing.ts:208 -> 209
+PASS	661	H2-7	head-contains	inside-arm	C3.10#2 A6 F9	signal-orchestrator.ts:1601 -> 1602
+PASS	662	R1-H4	head-contains	inside-arm	C3.10#2 A6 F10	signal-orchestrator.ts:1601 -> 1602
+PASS	663	-	head-contains	inside-arm	C4.5#2 A2 F3	signal_quality_evaluator.ts:206 -> 226
+PASS	664	-	head-contains	inside-arm	C4.5#2 A2 F5	signal_quality_evaluator.ts:206 -> 226
+PASS	665	-	head-contains	inside-arm	C4.5#2 A2 F4	signal_quality_evaluator.ts:206 -> 226
+PASS	666	H2-8	head-contains	inside-arm	C4.5#2 A3 F2	signal_quality_evaluator.ts:234 -> 236
+PASS	667	-	head-contains	inside-arm	C4.5#2 A3 F3	signal_quality_evaluator.ts:234 -> 236
+PASS	668	-	head-contains	inside-arm	C4.5#2 A4 F2	signal_quality_evaluator.ts:234 -> 237
+PASS	669	-	head-contains	inside-arm	C4.5#2 A4 F3	signal_quality_evaluator.ts:234 -> 237
+DISAGREE	670	R1-H5 shape	head-contains	arm-leaves exit:2403	C5.8#1 A5 F3	ready_to_buy_service.ts:2403 -> 2404
+PASS	671	H2-9	head-contains	inside-arm	C5.8#2 A2 F1	ready_to_buy_service.ts:2418 -> 2419
+PASS	672	R1-H6	head-contains	inside-arm	C6.5#1 A2 F3/F4	ready_to_buy_service.ts:1904 -> 1905
+PASS	673	-	head-contains	inside-arm	C6.5#1 A2 F2	ready_to_buy_service.ts:1904 -> 1905
+PASS	674	H2-10	head-contains	inside-arm	C6.5#1 A2 F6	ready_to_buy_service.ts:1904 -> 1905
+PASS	675	-	head-contains	inside-arm	C6.5#1 A2 F8	ready_to_buy_service.ts:1904 -> 1905
+PASS	676	-	head-contains	inside-arm	C6.5#1 A3 F3/F4	ready_to_buy_service.ts:1907 -> 1915
+PASS	677	-	head-contains	inside-arm	C6.5#1 A3 F2	ready_to_buy_service.ts:1907 -> 1915
+PASS	678	-	head-contains	inside-arm	C6.5#1 A3 F6	ready_to_buy_service.ts:1907 -> 1915
+PASS	679	-	head-contains	inside-arm	C6.7#1 A2 F8	active-execution-engine.ts:7652 -> 7653
+PASS	680	H2-11	head-contains	inside-arm	C6.7#1 A2 F2	active-execution-engine.ts:7652 -> 7653
+PASS	681	-	head-contains	inside-arm	C6.7#1 A2 F33	active-execution-engine.ts:7652 -> 7653
+PASS	682	R1-H7	head-contains	inside-arm	C7.2#1 A7 F3	expectancy.ts:585 -> 586
+PASS	683	H2-12	head-contains	inside-arm	C7.2#1 A7 F4	expectancy.ts:585 -> 586
+PASS	684	-	head-contains	inside-arm	C7.9#2 A1 F24	active-execution-engine.ts:8081 -> 8082
+PASS	685	-	head-contains	inside-arm	C7.9#2 A2 F24	active-execution-engine.ts:8081 -> 8084
+PASS	686	-	head-contains	inside-arm	C7.9#2 A8 F24	active-execution-engine.ts:8179 -> 8180
+PASS	687	-	head-contains	inside-arm	C7.9#2 A9 F24	active-execution-engine.ts:8179 -> 8185
+PASS	688	-	head-contains	inside-arm	C7.9#2 A10 F24	active-execution-engine.ts:8203 -> 8204
+PASS	689	-	head-contains	inside-arm	C7.9#2 A11 F24	active-execution-engine.ts:8203 -> 8205
+PASS	690	-	head-contains	inside-arm	C7.9#2 A13 F24	active-execution-engine.ts:8251 -> 8253
+PASS	691	-	head-contains	inside-arm	C7.9#2 A14 F24	active-execution-engine.ts:8251 -> 8254
+PASS	692	-	head-contains	inside-arm	C7.9#2 A15 F24	active-execution-engine.ts:8265 -> 8266
+PASS	693	-	head-contains	inside-arm	C7.9#2 A16 F24	active-execution-engine.ts:8265 -> 8267
+PASS	694	-	head-contains	inside-arm	C7.9#2 A19 F24	active-execution-engine.ts:8292 -> 8294
+PASS	695	-	head-contains	inside-arm	C7.9#2 A20 F24	active-execution-engine.ts:8292 -> 8295
+PASS	696	-	head-contains	inside-arm	C7.9#2 A21 F24	active-execution-engine.ts:8292 -> 8297
+PASS	697	-	head-contains	inside-arm	C7.9#2 A22 F24	active-execution-engine.ts:8292 -> 8298
+PASS	698	-	head-contains	inside-arm	C7.9#2 A23 F24	active-execution-engine.ts:8292 -> 8303
+PASS	699	-	head-contains	inside-arm	C7.9#2 A24 F24	active-execution-engine.ts:8292 -> 8303
+PASS	700	-	head-contains	inside-arm	C7.9#2 A25 F24	active-execution-engine.ts:8292 -> 8304
+PASS	701	-	head-contains	inside-arm	C7.9#2 A30 F24	active-execution-engine.ts:8326 -> 8329
+PASS	702	-	head-contains	inside-arm	C7.9#2 A31 F24	active-execution-engine.ts:8326 -> 8330
+PASS	703	-	head-contains	inside-arm	C7.9#2 A32 F24	active-execution-engine.ts:8333 -> 8334
+PASS	704	-	head-contains	inside-arm	C7.9#2 A33 F24	active-execution-engine.ts:8333 -> 8335
+PASS	705	-	head-contains	inside-arm	C7.9#2 A34 F24	active-execution-engine.ts:8338 -> 8340
+PASS	706	-	head-contains	inside-arm	C7.9#2 A35 F24	active-execution-engine.ts:8338 -> 8341
+PASS	707	-	head-contains	inside-arm	C7.9#2 A37 F24	active-execution-engine.ts:8353 -> 8354
+PASS	708	-	head-contains	inside-arm	C7.9#2 A38 F24	active-execution-engine.ts:8353 -> 8355
+PASS	709	-	head-contains	inside-arm	C7.9#2 A43 F24	active-execution-engine.ts:8443 -> 8444
+PASS	710	-	head-contains	inside-arm	C7.9#2 A44 F24	active-execution-engine.ts:8443 -> 8445
+PASS	711	-	head-contains	inside-arm	C7.9#2 A45 F24	active-execution-engine.ts:8443 -> 8456
+PASS	712	-	head-contains	inside-arm	C7.9#2 A47 F24	active-execution-engine.ts:8464 -> 8465
+PASS	713	-	head-contains	inside-arm	C7.9#2 A48 F24	active-execution-engine.ts:8464 -> 8466
+PASS	714	-	head-contains	inside-arm	C7.9#2 A49 F24	active-execution-engine.ts:8464 -> 8476
+PASS	715	-	head-contains	inside-arm	C7.9#2 A54 F24	active-execution-engine.ts:8530 -> 8532
+PASS	716	-	head-contains	inside-arm	C7.9#2 A55 F24	active-execution-engine.ts:8530 -> 8557
+PASS	717	-	head-contains	inside-arm	C7.9#2 A56 F24	active-execution-engine.ts:8530 -> 8560
+PASS	718	-	head-contains	inside-arm	C7.9#2 A57 F24	active-execution-engine.ts:8530 -> 8562
+PASS	719	-	head-contains	inside-arm	C7.9#2 A60 F24	active-execution-engine.ts:8629 -> 8630
+PASS	720	-	head-contains	inside-arm	C7.9#2 A61 F24	active-execution-engine.ts:8629 -> 8631
+PASS	721	-	head-contains	inside-arm	C7.9#2 A63 F24	active-execution-engine.ts:8670 -> 8671
+PASS	722	-	head-contains	inside-arm	C7.9#2 A64 F24	active-execution-engine.ts:8676 -> 8678
+PASS	723	-	head-contains	inside-arm	C7.9#2 A76 F24	active-execution-engine.ts:8932 -> 8933
+PASS	724	-	head-contains	inside-arm	C7.9#2 A77 F24	active-execution-engine.ts:8932 -> 8937
+PASS	725	-	head-contains	inside-arm	C7.9#2 A78 F24	active-execution-engine.ts:8932 -> 8940
+PASS	726	-	head-contains	inside-arm	C7.9#2 A100 F24	active-execution-engine.ts:9161 -> 9164
+PASS	727	-	head-contains	inside-arm	C7.9#2 A101 F24	active-execution-engine.ts:9161 -> 9168
+PASS	728	-	head-contains	inside-arm	C7.9#2 A102 F24	active-execution-engine.ts:9161 -> 9172
+PASS	729	-	head-contains	inside-arm	C9.2#3 A1 F2	active-execution-engine.ts:5020 -> 5230
+PASS	730	R1-H8	head-contains	inside-arm	C9.2#3 A1 F3	active-execution-engine.ts:5020 -> 5230
+PASS	731	-	head-contains	inside-arm	C9.8#1 A23 F17	active-execution-engine.ts:4744 -> 4745
+PASS	732	-	head-contains	inside-arm	C9.8#1 A23 F16	active-execution-engine.ts:4744 -> 4745
+PASS	733	-	head-contains	inside-arm	C9.8#1 A24 F17	active-execution-engine.ts:4752 -> 4753
+PASS	734	-	head-contains	inside-arm	C9.8#1 A24 F16	active-execution-engine.ts:4752 -> 4753
+PASS	735	-	head-contains	inside-arm	C10.3#1 A9 F1	active-execution-engine.ts:6094 -> 6100
+PASS	736	-	head-contains	inside-arm	C10.3#1 A9 F2	active-execution-engine.ts:6094 -> 6100
+PASS	737	-	head-contains	inside-arm	C10.3#1 A10 F1	active-execution-engine.ts:6094 -> 6100
+PASS	738	-	head-contains	inside-arm	C10.3#1 A10 F2	active-execution-engine.ts:6094 -> 6100
+PASS	739	-	head-contains	inside-arm	C10.3#1 A11 F1	active-execution-engine.ts:6094 -> 6100
+PASS	740	-	head-contains	inside-arm	C10.3#1 A11 F2	active-execution-engine.ts:6094 -> 6100
+PASS	741	R1-H9	head-contains	inside-arm	C10.3#1 A12 F1	active-execution-engine.ts:6094 -> 6101
+PASS	742	-	head-contains	inside-arm	C10.3#1 A12 F2	active-execution-engine.ts:6094 -> 6101
+PASS	743	-	head-contains	inside-arm	C10.3#1 A13 F1	active-execution-engine.ts:6094 -> 6101
+PASS	744	-	head-contains	inside-arm	C10.3#1 A13 F2	active-execution-engine.ts:6094 -> 6101
+PASS	745	-	head-contains	inside-arm	C10.3#1 A14 F1	active-execution-engine.ts:6094 -> 6101
+PASS	746	-	head-contains	inside-arm	C10.3#1 A14 F2	active-execution-engine.ts:6094 -> 6101
+PASS	747	-	head-contains	inside-arm	C10.3#2 A1 F1	active-execution-engine.ts:6142 -> 6149
+PASS	748	R1-H10	head-contains	inside-arm	C10.3#3 A1 F1	active-execution-engine.ts:6142 -> 6148
+PASS	749	-	head-contains	inside-arm	C10.5#2 A1 F2	active-execution-engine.ts:6087 -> 6091
+DISAGREE	750	R1-H11 shape	head-contains	arm-leaves exit:849	X1.2#1 A1 F1	scanner.ts:849 -> 850
+DISAGREE	751	- shape	head-contains	arm-leaves exit:849	X1.2#1 A1 F4	scanner.ts:849 -> 850
+PASS	752	-	head-contains	inside-arm	X2.9#1 A4 F1	eval-cycle.ts:783 -> 786
+PASS	753	-	head-contains	inside-arm	X2.9#1 A5 F1	eval-cycle.ts:783 -> 787
+PASS	754	-	head-contains	inside-arm	X2.9#1 A6 F1	eval-cycle.ts:783 -> 787
+PASS	755	-	head-contains	inside-arm	X3.4#1 A2 F5	active-dispatch.ts:238 -> 239
+PASS	756	-	head-contains	inside-arm	X3.4#1 A2 F3	active-dispatch.ts:238 -> 239
+PASS	757	-	head-contains	inside-arm	X3.4#1 A2 F4	active-dispatch.ts:238 -> 239
+PASS	758	R1-H12	head-contains	inside-arm	X3.4#1 A16 F5	active-dispatch.ts:278 -> 280
+DISAGREE	759	- shape	head-contains	arm-leaves exit:279	X3.4#1 A16 F3	active-dispatch.ts:279 -> 280
+PASS	760	-	head-contains	inside-arm	X3.4#1 A17 F5	active-dispatch.ts:278 -> 280
+DISAGREE	761	- shape	head-contains	arm-leaves exit:279	X3.4#1 A17 F3	active-dispatch.ts:279 -> 280
+PASS	762	-	head-contains	inside-arm	X3.4#1 A24 F5	active-dispatch.ts:298 -> 301
+PASS	763	-	head-contains	inside-arm	X3.4#1 A25 F5	active-dispatch.ts:298 -> 301
+DISAGREE	764	- shape	head-contains	arm-leaves exit:59	X4.2#1 A3 F1	rtb-retirement-ask.ts:59 -> 60
+DISAGREE	765	- shape	head-contains	arm-leaves exit:60	X4.2#1 A4 F2	rtb-retirement-ask.ts:60 -> 61
+DISAGREE	766	- shape	head-contains	arm-leaves exit:62	X4.2#1 A5 F3	rtb-retirement-ask.ts:62 -> 63
+DISAGREE	767	- shape	head-contains	arm-leaves exit:62	X4.2#1 A6 F3	rtb-retirement-ask.ts:62 -> 63
+DISAGREE	768	- shape	head-contains	arm-leaves exit:63	X4.2#1 A7 F4	rtb-retirement-ask.ts:63 -> 64
+PASS	769	-	head-contains	inside-arm	X4.3#1 A1 F3	active-execution-engine.ts:3564 -> 3567
+PASS	770	-	head-contains	inside-arm	X4.3#1 A1 F23	active-execution-engine.ts:3564 -> 3567
+PASS	771	-	head-contains	inside-arm	X4.3#1 A2 F3	active-execution-engine.ts:3564 -> 3587
+PASS	772	-	head-contains	inside-arm	X4.3#1 A2 F23	active-execution-engine.ts:3564 -> 3587
+PASS	773	-	head-contains	inside-arm	X4.3#1 A4 F23	active-execution-engine.ts:3597 -> 3598
+PASS	774	-	head-contains	inside-arm	X4.3#1 A5 F23	active-execution-engine.ts:3597 -> 3598
+PASS	775	-	head-contains	inside-arm	X4.3#1 A6 F23	active-execution-engine.ts:3597 -> 3598
+PASS	776	-	head-contains	inside-arm	X4.3#1 A7 F23	active-execution-engine.ts:3597 -> 3598
+PASS	777	-	head-contains	inside-arm	X4.3#1 A8 F23	active-execution-engine.ts:3597 -> 3598
+PASS	778	-	head-contains	inside-arm	X4.3#1 A9 F23	active-execution-engine.ts:3597 -> 3605
+PASS	779	-	head-contains	inside-arm	X4.3#1 A10 F23	active-execution-engine.ts:3597 -> 3605
+PASS	780	-	head-contains	inside-arm	X4.3#1 A11 F23	active-execution-engine.ts:3597 -> 3611
+PASS	781	-	head-contains	inside-arm	X4.8#1 A1 F3	active-execution-engine.ts:3679 -> 3779
+PASS	782	-	head-contains	inside-arm	X4.8#1 A1 F4	active-execution-engine.ts:3676 -> 3779
+PASS	783	-	head-contains	inside-arm	X4.8#1 A2 F4	active-execution-engine.ts:3676 -> 3788
+PASS	784	-	head-contains	inside-arm	N1#1 A8 F13	fx5-scanner.ts:753 -> 754
+PASS	785	-	head-contains	inside-arm	N1#1 A12 F1	fx5-scanner.ts:784 -> 785
+PASS	786	-	head-contains	inside-arm	N1#1 A12 F13	fx5-scanner.ts:784 -> 785
+PASS	787	-	head-contains	inside-arm	N1#1 A25 F1	fx5-scanner.ts:965 -> 966
+PASS	788	-	head-contains	inside-arm	N1#1 A28 F1	fx5-scanner.ts:1159 -> 1160
+PASS	789	-	head-contains	inside-arm	N1#1 A31 F1	fx5-scanner.ts:1313 -> 1314
+PASS	790	-	head-contains	inside-arm	N1#1 A40 F1	fx5-scanner.ts:1406 -> 1409
+PASS	791	-	head-contains	inside-arm	N1#1 A41 F1	fx5-scanner.ts:1406 -> 1427
+PASS	792	-	head-contains	inside-arm	N1#1 A76 F1	fx5-scanner.ts:1806 -> 1807
+DISAGREE	793	- shape	head-contains	arm-leaves exit:892	N3#1 A1 F1	fx5-scanner.ts:892 -> 893
+DISAGREE	794	- shape	head-contains	arm-leaves exit:892	N3#1 A1 F2	fx5-scanner.ts:892 -> 893
+
+ROWS 795 (all); PASS 711; DISAGREE 84
+  guard-arm-terminates -> arm-does-not-leave: 56
+  guard-arm-terminates -> arm-leaves: 546
+  guard-arm-terminates -> jump-misses-read: 3
+  guard-arm-terminates -> other-function: 4
+  guard-arm-terminates -> same-line: 8
+  head-contains -> arm-leaves: 12
+  head-contains -> inside-arm: 165
+  head-contains -> sibling-arm: 1

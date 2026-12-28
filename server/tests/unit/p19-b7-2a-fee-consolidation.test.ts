@@ -55,7 +55,7 @@ describe('P19-B7.2a — one road to the fee fact', () => {
     // A legacy-shaped write attempting to smuggle a fee is a compile error now;
     // simulate the runtime equivalent (an any-cast poisoned object) and prove
     // the read path never consults it.
-    setCostMetrics('crypto_spot', 'BTC/USD', { slippage: 0.0005, spread: 0.001, ...( { fee: 0.99 } as any) });
+    setCostMetrics('crypto_spot', 'BTC/USD', { slippage: 0.0005, spread: 0.001, ...( { fee: 0.99 } as any) }, { spread: 'measured', slippage: 'measured' });
     const cached = getCostMetrics('crypto_spot', 'BTC/USD');
     expect(cached && 'fee' in cached).toBe(false); // the poisoned field is not stored
 
@@ -104,7 +104,7 @@ describe('P19-B7.2a — one road to the fee fact', () => {
     const { getCachedCostMetrics } = await import('../../core/math/cost-model.js');
     const { MAX_COST_BOUND } = await import('../../config/exchange-defaults.js');
 
-    setCostMetrics('crypto_spot', 'SOL/USD', { slippage: 0.5, spread: 0.5 });
+    setCostMetrics('crypto_spot', 'SOL/USD', { slippage: 0.5, spread: 0.5 }, { spread: 'measured', slippage: 'measured' });
     const cached = getCostMetrics('crypto_spot', 'SOL/USD')!;
     expect(cached.slippage).toBe(MAX_COST_BOUND);
     expect(cached.spread).toBe(MAX_COST_BOUND);
@@ -119,7 +119,7 @@ describe('P19-B7.2a — one road to the fee fact', () => {
     const { setCostMetrics } = await import('../../core/cache/cost-cache.js');
     const { getCostCacheStatsWithFee } = await import('../../core/math/cost-model.js');
 
-    setCostMetrics('crypto_spot', 'ADA/USD', { slippage: 0.001, spread: 0.002 });
+    setCostMetrics('crypto_spot', 'ADA/USD', { slippage: 0.001, spread: 0.002 }, { spread: 'measured', slippage: 'measured' });
     const stats = getCostCacheStatsWithFee();
     expect(stats.avgFee).toBe(TIER1_TAKER);
     expect(stats.symbolCount).toBe(1);

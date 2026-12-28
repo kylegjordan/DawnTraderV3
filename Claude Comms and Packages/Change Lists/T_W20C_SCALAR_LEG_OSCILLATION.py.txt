@@ -1,0 +1,33 @@
+# Does any single bar sit in a LOST row's window (decision saw the first-read version) AND a GAINED row's window
+# (decision saw the second-read version)? If so, that bar's stored content was not monotone over time.
+import csv, json, collections, datetime, sys
+S = '.'
+def bars(p):
+    B = collections.defaultdict(dict)
+    for r in csv.DictReader(open(p, encoding='utf-8')): B[r['symbol']][int(r['timestamp'])] = tuple(r[k] for k in ('open','high','low','close','volume'))
+    return B
+BF, BG = bars(f'{S}/w20c-replay-F/bars.csv'), bars(f'{S}/w20c-replay-G/bars.csv')
+sample = {r['archive_id']: r for r in csv.DictReader(open(f'{S}/w20c-replay-F/sample.csv', encoding='utf-8'))}
+R = list(csv.DictReader(open(f'{S}/w20c_regress64.csv', encoding='utf-8')))
+iso = lambda v: datetime.datetime.fromisoformat(v.replace('+00','+00:00') if v.endswith('+00') else v)
+def win(k):
+    r = sample[k]; sb = int(iso(r['settled_bucket_ts']).timestamp()*1000); exp = min(int(r['settled_bar_count']), 240)
+    return r['symbol'], sorted(t for t in BF[r['symbol']] if t <= sb)[-exp:], iso(r['captured_at'])
+seen = {'F': collections.defaultdict(list), 'G': collections.defaultdict(list)}  # bar -> decisions that saw that version
+for x in R:
+    if x['group'] == 'hash-match->hash-match': continue
+    side = 'F' if x['group'] == 'hash-match->hash-mismatch' else 'G'
+    s, ts, d = win(x['archive_id'])
+    for t in ts:
+        if BF[s][t] != BG[s][t]: seen[side][(s, t)].append(d)
+both = set(seen['F']) & set(seen['G'])
+print('changed bars seen by lost-row decisions:', len(seen['F']), '| by gained-row decisions:', len(seen['G']), '| by both:', len(both))
+order = collections.Counter()
+for b in both:
+    gF, gG = min(seen['F'][b]), max(seen['G'][b])
+    lastG, firstF = max(seen['G'][b]), min(seen['F'][b])
+    order['G-version decision BEFORE an F-version decision' if min(seen['G'][b]) < max(seen['F'][b]) else 'all F-version decisions before G-version ones'] += 1
+print(dict(order))
+for b in sorted(both)[:5]:
+    s, t = b
+    print(s, datetime.datetime.fromtimestamp(t/1000, datetime.UTC).strftime('%m-%d %H:%M'), 'G seen at', sorted(d.strftime('%m-%d %H:%M') for d in seen['G'][b]), 'F seen at', sorted(d.strftime('%m-%d %H:%M') for d in seen['F'][b]), 'F', BF[s][t], 'G', BG[s][t])

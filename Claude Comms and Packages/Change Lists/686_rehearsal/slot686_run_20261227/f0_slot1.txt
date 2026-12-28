@@ -1,0 +1,54 @@
+e3ffa815c037aa0b8570dbcb51f70f8c6b32143cc03bbc09aff862b3f5555765  /root/slot686_read.sh
+READ AT 2026-12-27 09:00:50 UTC  host=dawntrader-staging  slot=[2026-12-27T09:00:00Z, 2026-12-27T10:00:00Z]  script sha256 e3ffa815c037aa0b8570dbcb51f70f8c6b32143cc03bbc09aff862b3f5555765
+== 1 serving identity
+bf656884c9523498dafe1428f7a2ea5bf43d88ba
+
+pid 1798845 restart_time 730 pm_uptime 1796632774770
+== 2 four members (custody note 2952da4b5)
+  bridge/canonical/phase9_predictive-learning.json  854 B  sha256 cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264
+  bridge/canonical/backups/phase9_predictive-learning_2026-11-03T23-13-13-361Z.json  861 B  sha256 0b7319003aa8fc0cfdb66592a89dcbb8051a320663ff9cb77aafc28c89ab56f4
+  bridge/canonical/backups/phase9_predictive-learning_2026-12-14T08-39-43-267Z.json  763 B  sha256 95c5a05b5673684f7f5a42855f60f5ec9a584792324d9c78b28ef3add12c9036
+  bridge/canonical/backups/phase9_predictive-learning_2026-12-21T08-39-43-273Z.json  857 B  sha256 c9b1d48d79df066819e8434a3f1274f2be095a28cf45f9ad897fc2089b191aee
+members: as the custody note
+total 20
+drwxrwxr-x 2 deploy deploy 4096 2026-12-21 08:39:43.273019718 +0000 .
+drwxrwxr-x 3 deploy deploy 4096 2026-12-27 08:39:43.281427390 +0000 ..
+-rw-rw-r-- 1 deploy deploy  861 2026-11-03 23:13:13.361436968 +0000 phase9_predictive-learning_2026-11-03T23-13-13-361Z.json
+-rw-rw-r-- 1 deploy deploy  763 2026-12-14 08:39:43.266738385 +0000 phase9_predictive-learning_2026-12-14T08-39-43-267Z.json
+-rw-rw-r-- 1 deploy deploy  857 2026-12-21 08:39:43.273019718 +0000 phase9_predictive-learning_2026-12-21T08-39-43-273Z.json
+ M bridge/canonical/phase9_predictive-learning.json
+== 2b every bridge/canonical file changed inside the slot (mtime or ctime), any writer
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+  File "<stdin>", line 3, in <lambda>
+  File "/usr/lib/python3.12/_strptime.py", line 554, in _strptime_datetime
+    tt, fraction, gmtoff_fraction = _strptime(data_string, format)
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/_strptime.py", line 333, in _strptime
+    raise ValueError("time data %r does not match format %r" %
+ValueError: time data '2026-12-27T09:00:00Z' does not match format '%Y-%m-%d %H:%M:%S'
+== 2c the app's own event log (logs/system_events.log) over the slot -- names the writer; app-written, so an addition, never a replacement
+Traceback (most recent call last):
+  File "<stdin>", line 6, in <module>
+  File "<stdin>", line 5, in <lambda>
+  File "/usr/lib/python3.12/_strptime.py", line 554, in _strptime_datetime
+    tt, fraction, gmtoff_fraction = _strptime(data_string, format)
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/_strptime.py", line 333, in _strptime
+    raise ValueError("time data %r does not match format %r" %
+ValueError: time data '2026-12-27T09:00:00Z' does not match format '%Y-%m-%d %H:%M:%S'
+== 3 nginx hits on the three fenced paths (current + previous access log)
+-- /var/log/nginx/access.log first: 127.0.0.1 - - [27/Dec/2026:00:01:24 +0000] "POST /token-watc
+lines in log: 10199
+-- /var/log/nginx/access.log.1 first: 127.0.0.1 - - [26/Dec/2026:00:00:56 +0000] "GET / HTTP/1.1" 
+lines in log: 30245
+== 4 [11.7D] lines in the app logs over the slot, by covered interval
+Traceback (most recent call last):
+  File "<stdin>", line 68, in <module>
+  File "<stdin>", line 8, in p
+  File "/usr/lib/python3.12/_strptime.py", line 554, in _strptime_datetime
+    tt, fraction, gmtoff_fraction = _strptime(data_string, format)
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/_strptime.py", line 333, in _strptime
+    raise ValueError("time data %r does not match format %r" %
+ValueError: time data '2026-12-27T09:00:00Z' does not match format '%Y-%m-%d %H:%M:%S'

@@ -37,7 +37,6 @@ import type {
   MarketIndicators,
   RegimeContext,
   MCEConfig,
-  MacroContext,
 } from '../types/market-context.js';
 // B79.0n.MCE: AssetClass type for the REQUIRED-assetClass refactor of
 // computeContext + getCachedContext.
@@ -74,19 +73,6 @@ import { directionalBiasStore } from '../core/metrics/directional-bias-store.js'
 import type { GlobalDirectionalBias } from '../types/directional-bias.types.js';
 // Phase 15b B61: DBS telemetry emitter (observational, feature-flagged)
 import { emitMceTelemetry } from './phase15b-dbs-telemetry.js';
-// B67.1: macro confidence modifier — feed snapshot + modifier computation.
-// MCE reads the snapshot once per cycle (cheap; cached in feed singleton) and
-// computes the modifier once, threading it into every per-pair calculatePairRegime
-// call in this cycle. Per-pair recomputation NOT done — the modifier is global.
-import {
-  getLatestMacroSnapshot,
-  getLatestMacroBaseline,
-} from './external-macro-feed.js';
-import {
-  computeMacroModifier,
-  type MacroModifierConfig,
-  type MacroModifierResult,
-} from '../core/metrics/macro-modifier.js';
 import { getConstant, getCachedConstant, countModuleRowsByAssetClass } from './module-constants-service.js';
 // B67.2: phase dimension (EARLY/PRIME/LATE on existing 5 regimes).
 // Per-pair age tracked by regimePhaseStore singleton; MCE ticks the store on
@@ -197,27 +183,6 @@ export class MarketContextEngine {
   // observed, as the "expected universe size" for coverage gating.
   private peakCacheSize: number = 0;
 
-  // ─── B67.1: macro modifier per-cycle cache ────────────────────────────────
-  // Macro snapshot + modifier are GLOBAL per cycle (not per-pair). Resolve
-  // once per `cacheTTLMs` window and reuse across every per-pair computeContext
-  // call within that window. Cache miss → re-resolve from module_constants
-  // and recompute modifier. Avoids hammering module_constants on every pair.
-  private macroCachedAt: number = 0;
-  private macroCachedContext: MacroContext | null = null;
-  /**
-   * B67.1 legacy: the GLOBAL (crypto_spot) macro modifier config. Held for
-   * back-compat callers that read via `getCurrentMacroConfig()` (no arg).
-   * B79.0n.CONFIDENCE-CHAIN per-class consumers use `macroConfigByClass`.
-   */
-  private macroConfigCache: MacroModifierConfig | null = null;
-  /**
-   * B79.0n.CONFIDENCE-CHAIN — per-class macro config map. Populated by
-   * `refreshMacroConfig` via `ASSET_CLASSES` enumeration. Replaced atomically
-   * to avoid mid-refresh stale-mix reads (R-11 mitigation). Accessed via
-   * `getMacroConfigForClass(assetClass)`.
-   */
-  private macroConfigByClass: ReadonlyMap<AssetClass, MacroModifierConfig> = new Map();
-
   // ─── B67.2: phase dimension config cache ──────────────────────────────────
   // Phase boundaries + strategy-phase weights resolved on the same refresh
   // cadence as macro. The 54-cell weights blob is read ONCE per refresh and
@@ -299,7 +264,8 @@ export class MarketContextEngine {
 
   // ─── Lifecycle ─────────────────────────────────────────────────────────────
 
-  // ─── B67.1: macro context refresh timer ──────────────────────────────────
+  // ─── Config refresh timer (named for B67.1, which introduced it; it drives
+  //     every config group in refreshAllConfigs, not the retired macro modifier) ─
   private macroRefreshTimer: NodeJS.Timeout | null = null;
 
   start(): void {
@@ -324,8 +290,6 @@ export class MarketContextEngine {
       clearInterval(this.macroRefreshTimer);
       this.macroRefreshTimer = null;
     }
-    this.macroCachedContext = null;
-    this.macroCachedAt = 0;
     this.regimeConfig = null;
     this.tfsDesatScales = null;
     this.pathBSlopeMin = null;
@@ -350,7 +314,7 @@ export class MarketContextEngine {
    *   On failure the group keeps its prior cached value and logs an error.
    *   One missing constant in B68.5 doesn't take down the entire MCE refresh.
    *
-   * Six sub-methods: macro modifier (B67.1), phase (B67.2), regime classifier
+   * Sub-methods (B67.1's macro modifier group retired, B-NEWS-ALTDATA-LAYER obj 9): phase (B67.2), regime classifier
    * desat (B67.3.5), outcome feedback (B67.4), regime age (B68.4), Path B
    * sustainability (B68.5). Each is independently unit-testable.
    */
@@ -365,7 +329,6 @@ export class MarketContextEngine {
       // surfacing unhandled rejections from MCE.start()'s void-call.
       try {
         await Promise.all([
-          this.refreshMacroConfig(),
           this.refreshPhaseConfig(),
           this.refreshRegimeConfig(),
           this.refreshOutcomeFeedbackConfig(),
@@ -373,11 +336,11 @@ export class MarketContextEngine {
           this.refreshPathBConfig(),
           this.refreshVolumeRegimeConfig(),     // B68.2 (2026-05-02): 7th group
           this.refreshPairCorrelationConfig(),  // B68.3 (2026-05-02): 8th group
-          this.refreshMultiTfAgreementConfig(), // B68.1 (2026-05-03): 9th group
+          this.refreshMultiTfAgreementConfig(), // B68.1 (2026-05-03)
         ]);
         this.firstRefreshPending = false;
         this.assembleRegimeConfig();
-        console.log('[Phase14][MCE] First refresh complete — all 9 config groups loaded');
+        console.log('[Phase14][MCE] First refresh complete — all 8 config groups loaded');
         // B79.0n.MCE — verification anchor (Langston Step 2 C5): confirm the
         // per-class `dbs_calculation` rows from the B79.0n.MCE seed migration
         // are physically present post-restart. countModuleRowsByAssetClass
@@ -396,7 +359,6 @@ export class MarketContextEngine {
     }
     // Subsequent refreshes: per-group fault tolerance.
     const groups: Array<{ name: string; fn: () => Promise<void> }> = [
-      { name: 'macro_modifier',         fn: () => this.refreshMacroConfig() },
       { name: 'regime_phase',           fn: () => this.refreshPhaseConfig() },
       { name: 'regime_classifier',      fn: () => this.refreshRegimeConfig() },
       { name: 'outcome_feedback',       fn: () => this.refreshOutcomeFeedbackConfig() },
@@ -469,102 +431,6 @@ export class MarketContextEngine {
         adxPeriod: 14,
       };
     }
-  }
-
-  /** B67.1 — macro modifier (8 constants — 7 numeric + 1 boolean no-op flag).
-   *
-   * **B79.0n.CONFIDENCE-CHAIN (2026-05-25):** per-class enumeration with
-   * atomic Map-replace (R-11 mitigation). The new `assetClassNoOpActive` flag
-   * lets the modifier function short-circuit at compute time for asset classes
-   * without functional macro inputs (e.g., xstock_spot). Per-class consumers
-   * use `getMacroConfigForClass(assetClass)`; the legacy `getCurrentMacroConfig()`
-   * accessor remains and returns the crypto_spot config for back-compat. */
-  private async refreshMacroConfig(): Promise<void> {
-    const snapshot = getLatestMacroSnapshot();
-    const baseline = getLatestMacroBaseline();
-    const nextMap = new Map<AssetClass, MacroModifierConfig>();
-    // B79.0n.CONFIDENCE-CHAIN: enumerate only asset classes seeded by the
-     // per-class migration. Perp classes (crypto_perp, xstock_perp) onboard
-     // in a future batch when their config rows are seeded.
-     for (const ac of (['crypto_spot', 'xstock_spot'] as const)) {
-      const RES_KEY = { exchange: '*', assetClass: ac, strategy: '*', regime: '*' } as any;
-      const [btcW, fundW, mcapW, modMin, modMax, staleSec, zMinN, noOp] = await Promise.all([
-        getConstant<number>('macro_modifier', 'b67_1_btc_dominance_weight', RES_KEY),
-        getConstant<number>('macro_modifier', 'b67_1_funding_weight', RES_KEY),
-        getConstant<number>('macro_modifier', 'b67_1_mcap_momentum_weight', RES_KEY),
-        getConstant<number>('macro_modifier', 'b67_1_modifier_min', RES_KEY),
-        getConstant<number>('macro_modifier', 'b67_1_modifier_max', RES_KEY),
-        getConstant<number>('macro_modifier', 'b67_1_external_feed_stale_seconds', RES_KEY),
-        getConstant<number>('macro_modifier', 'b67_1_zscore_min_sample_count', RES_KEY),
-        getConstant<boolean>('macro_modifier', 'b67_1_asset_class_no_op_active', RES_KEY),
-      ]);
-      const missing: string[] = [];
-      if (btcW === undefined)     missing.push('b67_1_btc_dominance_weight');
-      if (fundW === undefined)    missing.push('b67_1_funding_weight');
-      if (mcapW === undefined)    missing.push('b67_1_mcap_momentum_weight');
-      if (modMin === undefined)   missing.push('b67_1_modifier_min');
-      if (modMax === undefined)   missing.push('b67_1_modifier_max');
-      if (staleSec === undefined) missing.push('b67_1_external_feed_stale_seconds');
-      if (zMinN === undefined)    missing.push('b67_1_zscore_min_sample_count');
-      if (noOp === undefined)     missing.push('b67_1_asset_class_no_op_active');
-      if (missing.length > 0) {
-        throw new Error(
-          `[B67.1][asset_class=${ac}] missing module_constants in macro_modifier module: ${missing.join(', ')}. ` +
-          `Run migration 2026-05-25-b79-0n-confidence-chain-per-class-seed.sql.`,
-        );
-      }
-      nextMap.set(ac, {
-        enabled: true,
-        btcDominanceWeight: btcW as number,
-        fundingWeight: fundW as number,
-        mcapMomentumWeight: mcapW as number,
-        modifierMin: modMin as number,
-        modifierMax: modMax as number,
-        staleSeconds: staleSec as number,
-        zScoreMinSampleCount: zMinN as number,
-        assetClassNoOpActive: noOp as boolean,
-      });
-    }
-    // Atomic Map-replace (R-11): readers see either old or new map, never mixed state.
-    this.macroConfigByClass = nextMap;
-
-    // Compute the GLOBAL macro context using the crypto_spot config (snapshot
-    // is crypto-native — BTC dominance, funding rates, crypto mcap — so the
-    // global "result" stays scoped to crypto for back-compat readers).
-    const cryptoCfg = nextMap.get('crypto_spot');
-    if (!cryptoCfg) {
-      throw new Error(`[B67.1] crypto_spot config missing post-refresh — unexpected.`);
-    }
-    this.macroConfigCache = cryptoCfg;
-    const result: MacroModifierResult = computeMacroModifier(snapshot, baseline, cryptoCfg, 'crypto_spot');
-    this.macroCachedContext = { snapshot, modifier: result };
-    this.macroCachedAt = Date.now();
-    console.log(
-      `[B67.1][modifier] crypto_spot value=${result.value.toFixed(4)} ` +
-        `btcZ=${result.btcDomZ.toFixed(3)} fundZ=${result.fundingZ.toFixed(3)} ` +
-        `mcapZ=${result.mcapZ.toFixed(3)} fallback=${result.fallbackActive} ` +
-        `stale=${result.staleDataFlag} | per_class_count=${nextMap.size}`,
-    );
-  }
-
-  /**
-   * B79.0n.CONFIDENCE-CHAIN — per-class macro config accessor. Returns null
-   * during cold-start (before first refresh completes). Returns null + logs
-   * a warning if the asset class is not in the cached map (means the refresh
-   * succeeded but didn't seed all enumerated classes — bug).
-   */
-  getMacroConfigForClass(assetClass: AssetClass): MacroModifierConfig | null {
-    if (this.macroConfigByClass.size === 0) return null; // cold-start
-    const cfg = this.macroConfigByClass.get(assetClass);
-    if (!cfg) {
-      console.warn(
-        `[B79.0n.CONFIDENCE-CHAIN][missing-class] getMacroConfigForClass(${assetClass}) ` +
-        `— class not in cached map (map has ${this.macroConfigByClass.size} entries: ${Array.from(this.macroConfigByClass.keys()).join(',')}). ` +
-        `Refresh may have skipped this class OR class not in ASSET_CLASSES enum.`,
-      );
-      return null;
-    }
-    return cfg;
   }
 
   /** B67.2 — phase boundaries + strategy-phase weights (3 constants per class).
@@ -854,8 +720,7 @@ export class MarketContextEngine {
 
   /**
    * B79.0n.CONFIDENCE-CHAIN — per-class pair-correlation config accessor.
-   * Same null-on-cold-start / null-on-missing-class semantics as
-   * `getMacroConfigForClass`.
+   * Null on cold start; null (with a warning) on a class missing from the map.
    */
   getPairCorrelationConfigForClass(assetClass: AssetClass): PairCorrelationConfig | null {
     if (this.pairCorrelationConfigByClass.size === 0) return null;
@@ -1021,17 +886,6 @@ export class MarketContextEngine {
   }
 
   /**
-   * B67.1: Public accessor for the cached MacroModifierConfig used in the
-   * most recent refresh. Required by ablation hooks that build per-input
-   * counterfactual alternates (the per-input split needs the weights/band
-   * to recompute the formula without each input). Null only during cold
-   * start.
-   */
-  getCurrentMacroConfig(): MacroModifierConfig | null {
-    return this.macroConfigCache;
-  }
-
-  /**
    * B67.2: Sync read of the most recently computed MarketContext for a
    * symbol from MCE's per-symbol cache (60s TTL). Returns null if the cache
    * entry is missing or expired. Consumers (ablation hooks downstream of
@@ -1088,7 +942,7 @@ export class MarketContextEngine {
    * store), emitMceTelemetry, archivePairScan (~155k rows/day at 54×2880). Warming via it would
    * falsely attribute all five to a refresh read. This method calls the PURE `calculatePairRegime`
    * (market-regime.ts:231) and does NONE of the five. It reuses the MCE's OWN private config
-   * assembly (regimeLookbacksByClass merge + macro resolution) so there is zero config drift.
+   * assembly (regimeLookbacksByClass merge) so there is zero config drift.
    *
    * ═══ CONTRACTS ═══
    * - Returns `{ volatility, adx }` (the only two `regimeWeight` inputs — DBS-independent, so the
@@ -1126,23 +980,6 @@ export class MarketContextEngine {
     const minBars = lk.adxPeriod + 1;
     if (!Array.isArray(ohlcData) || ohlcData.length < minBars) return null;
 
-    // Macro modifier — replicate computeContext's asset-class-aware resolution, but default to
-    // neutral (1.0) rather than throw if macro isn't warm yet. (It scales the regime SCORE, not
-    // the raw volatility/adx this method returns, so a neutral default cannot move our output.)
-    let macroModifierValue = 1.0;
-    if (assetClass === 'crypto_spot') {
-      macroModifierValue = this.macroCachedContext?.modifier?.value ?? 1.0;
-    } else {
-      try {
-        const v = getCachedConstant<number>('mce_config', 'macro_modifier', {
-          exchange: '*', assetClass, regime: '*', strategy: '*',
-        });
-        macroModifierValue = typeof v === 'number' && Number.isFinite(v) ? v : 1.0;
-      } catch {
-        macroModifierValue = 1.0;
-      }
-    }
-
     const dbsSlope = propagatedDbs?.slope ?? 0;
     const dbsScore = propagatedDbs && Number.isFinite(propagatedDbs.score) ? propagatedDbs.score : 0;
 
@@ -1156,7 +993,6 @@ export class MarketContextEngine {
       ohlcData,
       dbsScore,
       dbsSlope,
-      macroModifierValue,
       regimeConfigForPair,
       assetClass,
     );
@@ -1174,22 +1010,6 @@ export class MarketContextEngine {
    */
   getCurrentPhaseWeights(): Record<string, number> | null {
     return this.phaseWeights;
-  }
-
-  /**
-   * B67.1: Public accessor for the most recently refreshed macro context.
-   * Returns null only during cold start — the brief window between MCE.start()
-   * being called and the first refreshMacroContext() completing. After that
-   * the modifier is always non-null (no shadow theater per Kyle directive
-   * 2026-04-29).
-   *
-   * Consumers (signal-orchestrator + vts-runner ablation hooks) call this to
-   * build B67.1 FactorAlternate rows for the B67.0 emitter. Cold-start null
-   * means the hook skips emitting a B67.1 alternate that one cycle —
-   * acceptable because no signals can be evaluated before MCE is ready.
-   */
-  getCurrentMacroContext(): MacroContext | null {
-    return this.macroCachedContext;
   }
 
   /**
@@ -1323,47 +1143,9 @@ export class MarketContextEngine {
           };
     }
 
-    // ── B67.1: read pre-resolved macro context from MCE state (sync) ──
-    // Macro context is refreshed on a periodic timer started in MCE.start().
-    // No fallbacks per Kyle directive 2026-04-29: if refresh has not yet
-    // populated the cache (cold start before first refresh completes), throw.
-    // Same hard-contract pattern as B63 DBS — caller's classification cycle
-    // simply cannot run before MCE is fully initialized.
-    if (this.macroCachedContext === null) {
-      throw new Error(
-        `[B67.1] macro context not initialized for ${symbol}. ` +
-        `MCE.start() must complete refreshMacroContext() before computeContext is called.`,
-      );
-    }
-    const macroContext = this.macroCachedContext;
-    // ── B79.0m.b: asset-class-aware macro modifier resolution ──
-    // crypto_spot: use the CoinGecko-fed macroCachedContext value (existing path)
-    // non-crypto: read `module_constants.mce_config.<assetClass>.macro_modifier`
-    //   (xstock_spot seeded as 1.0 placeholder; B79.3 will populate with equity
-    //   macro feed). Future asset classes follow same pattern.
-    // RUNNING_ISSUES follow-up (Langston Q2 answer): unify crypto's macro source
-    //   to module_constants for symmetric resolution; not in this batch.
-    let macroModifierValue: number;
-    if (assetClass === 'crypto_spot') {
-      macroModifierValue = macroContext.modifier.value;
-    } else {
-      try {
-        const v = getCachedConstant<number>('mce_config', 'macro_modifier', {
-          exchange: '*',
-          assetClass,
-          regime: '*',
-          strategy: '*',
-        });
-        macroModifierValue = typeof v === 'number' && Number.isFinite(v) ? v : 1.0;
-      } catch {
-        // Cold cache or missing row → safe neutral
-        macroModifierValue = 1.0;
-      }
-    }
-
-    // ── B62 + B67.1 + B67.3.5: Regime calculation receives DBS + macro
-    //    modifier + tunable regime config. RegimeConfig must be loaded before
-    //    computeContext runs (refreshMacroContext resolves it).
+    // ── B62 + B67.3.5: Regime calculation receives DBS + tunable regime
+    //    config (B67.1's macro modifier retired, B-NEWS-ALTDATA-LAYER obj 9).
+    //    RegimeConfig must be loaded before computeContext runs.
     if (this.regimeConfig === null) {
       throw new Error(
         `[B67.3.5] regime config not initialized for ${symbol}. ` +
@@ -1407,7 +1189,6 @@ export class MarketContextEngine {
       ohlcData,
       directionalBias.score,
       dbsSlope,
-      macroModifierValue,
       regimeConfigForPair,
       // B79.0n.MCE: thread the cycle's asset class so xstock_spot signals are
       // classified against xStock regime thresholds, not crypto's.
@@ -1483,12 +1264,6 @@ export class MarketContextEngine {
       regime,
       raw: regimeResult,
       directionalBias,
-      // B67.1: attach macro context for downstream consumers (ablation hooks
-      // read `modifier` to populate alternate_decision JSONB). undefined when
-      // refresh hasn't happened yet (cold start) so back-compat preserved.
-      // B67.1: macro context is always non-null at this point (we threw above
-      // if refresh hadn't populated it). Direct reference, not nullable.
-      macro: macroContext,
     };
 
     // Cache — B79.0n.MCE: keyed by (symbol, assetClass) via `cacheKey` above.
@@ -1585,7 +1360,6 @@ export class MarketContextEngine {
               ohlcLen: ohlcData.length,
             },
             modulators: {
-              macro_modifier_value: macroModifierValue,
               dbs_slope: dbsSlope,
             },
             scanStageDecision: {

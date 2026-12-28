@@ -48,7 +48,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { decidePlanLineTick } from './poller.mjs';
-import { showFileAt, lsTreeNamesAt, REPO_ROOT } from './checker.mjs';
+import { showFileAt, lsTreeNamesAt, REPO_ROOT, setAliasMap, loadAliasesAt } from './checker.mjs';
 import { PLAN_LINE, DOCS, GOV_REF } from './config.mjs';
 
 const args = process.argv.slice(2);
@@ -110,6 +110,7 @@ const FIXTURES = [
 function runFixtures() {
   let bad = 0;
   const sha = '0'.repeat(40);
+  setAliasMap(new Map()); // the fixtures name no aliased batch
   for (const f of FIXTURES) {
     const t = decidePlanLineTick({ enabled: true, refSha: sha, planText: f.planText, names: f.listing ?? LISTING, shadow: false });
     const e = f.expect, problems = [];
@@ -153,5 +154,6 @@ else {
   const names = args.includes('--listing-empty') ? [] : lsTreeNamesAt(sha, DOCS.completion_report.dir);
   console.log(`ref ${ref} @ ${sha} · plan ${planFile ? `from file ${planFile}` : PLAN_LINE.path} · listing ${names.length} entries` +
     ` · PLAN_LINE.enabled in source: ${PLAN_LINE.enabled} (treated as ON here)\n`);
+  loadAliasesAt(sha); // B-BATCH-ID-ALIAS-GRAMMAR: at the same sha as both reads; refuses (throws) if unreadable
   report(decidePlanLineTick({ enabled: true, refSha: sha, planText, names, shadow: false }));
 }

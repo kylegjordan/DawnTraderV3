@@ -45,6 +45,40 @@ export interface CostMetrics {
   spread: number;
 }
 
+/**
+ * B-PROVENANCE-LOSS-CENSUS P3 (#976, #951): WHERE EACH VALUE CAME FROM, PER FIELD.
+ *
+ * Before this, an entry was `{ v, t }` and no reader could tell a measured spread from a
+ * scanner's fallback constant, a seeded default, a value retained across a crossed book, or a
+ * clamp — `t` is the TTL clock and is refreshed by every write, so a retained or seeded value
+ * looked exactly as fresh as a measurement (pre-audit §2, the five ways).
+ *   - spread `measured`        — the writer computed it from a quote this write;
+ *   - spread `retained`        — a crossed book kept a prior MEASURED spread (B-5.1); its age is
+ *                                `spreadMeasuredAt`, never `t`;
+ *   - spread `scanner_default` — the writer had no quote and stored its own fallback;
+ *   - spread `seed_default`    — `getOrSetCostMetrics` seeded `DEFAULT_SPREAD` on a miss.
+ * A retain copies the EXISTING source and time, so a retained seed stays a seed and a retained
+ * fallback stays a fallback; only a retained measurement reads `retained`.
+ *   - slippage `measured` only when a writer states it AND supplies the value; otherwise `default`.
+ *     (At this ref no production writer measures slippage — every live entry reads `default`.)
+ * Values are unchanged: `getCostMetrics` still returns `CostMetrics`. The marks are read through
+ * `getCostProvenance` / `getOrSetCostProvenance` only.
+ */
+export type SpreadSource = 'measured' | 'retained' | 'scanner_default' | 'seed_default';
+export type SlippageSource = 'measured' | 'default';
+/** What a WRITER states about the values it passes. `retained` is never stated — the cache derives it. */
+export interface CostWriteProvenance {
+  spread: Exclude<SpreadSource, 'retained'>;
+  slippage: SlippageSource;
+}
+export interface CostProvenance {
+  src: { spread: SpreadSource; slippage: SlippageSource };
+  /** When the spread was last MEASURED (epoch ms); null when it never was (a default). */
+  spreadMeasuredAt: number | null;
+  /** True when the stored value is MAX_COST_BOUND because the input exceeded it. */
+  clamped: { spread: boolean; slippage: boolean };
+}
+
 // B-SYMBOL-CLASS-IDENTITY P10: each entry carries the instrument it was measured for, so a
 // reader that needs one class (the AMR friction sample) filters on the stamped class instead
 // of re-deriving it from the ticker, and a coin and a same-ticker xStock can never share a row.
@@ -53,6 +87,7 @@ interface CacheEntry {
   t: number;
   assetClass: AssetClass;
   symbol: string;
+  prov: CostProvenance;
 }
 
 export interface CachedInstrument {
@@ -144,8 +179,15 @@ const spreadRejectLoggedAt = new Map<string, number>();
  *   - ZERO spread stays accepted (locked book = legitimate measurement).
  * B-SYMBOL-CLASS-IDENTITY P10: the write names its instrument; a class other than
  * crypto_spot, or an unkeyable input, is refused before anything is cached (returns null).
+ * B-PROVENANCE-LOSS-CENSUS P3: `provenance` is REQUIRED — every writer states where its values
+ * came from (no default; a defaulted provenance would be the very relabel this mark exists to end).
  */
-export function setCostMetrics(assetClass: AssetClass, symbol: string, data: Partial<CostMetrics>): CostMetrics | null {
+export function setCostMetrics(
+  assetClass: AssetClass,
+  symbol: string,
+  data: Partial<CostMetrics>,
+  provenance: CostWriteProvenance,
+): CostMetrics | null {
   let key: string;
   try {
     key = assetSymbolKey(assetClass, symbol);
@@ -155,7 +197,11 @@ export function setCostMetrics(assetClass: AssetClass, symbol: string, data: Par
   if (assetClass !== CACHE_CLASS) {
     return refuse(assetClass, symbol, `the cost cache holds ${CACHE_CLASS} measurements only — not cached`);
   }
+  const now = Date.now();
   let spreadIn = data.spread;
+  // An absent spread falls to DEFAULT_SPREAD below, whatever the writer stated.
+  let spreadSrc: SpreadSource = spreadIn === undefined ? 'seed_default' : provenance.spread;
+  let spreadMeasuredAt: number | null = spreadSrc === 'measured' ? now : null;
   if (spreadIn !== undefined && spreadIn < 0) {
     const nowTs = Date.now();
     if (nowTs - (spreadRejectLoggedAt.get(key) ?? 0) > SPREAD_REJECT_LOG_INTERVAL_MS) {
@@ -167,15 +213,28 @@ export function setCostMetrics(assetClass: AssetClass, symbol: string, data: Par
       return null; // first-write-crossed: nothing to retain, nothing fabricated
     }
     spreadIn = existing.v.spread; // prior good measurement retained
+    // P3: the retained value keeps the source and age it already had (a retained seed is still a seed).
+    spreadSrc = existing.prov.src.spread === 'measured' ? 'retained' : existing.prov.src.spread;
+    spreadMeasuredAt = existing.prov.spreadMeasuredAt;
   }
+  const slippageIn = data.slippage ?? DEFAULT_SLIPPAGE;
+  const spreadRaw = spreadIn ?? DEFAULT_SPREAD;
   const clamped: CostMetrics = {
     // The clamp bounds MEASURED quantities only (a bad tick can blow out a
     // spread/slippage reading) — the governed fee never passes through here
     // (P19-B7.2a; the B-4.5 buried-clamp anti-pattern closed on the default path).
-    slippage: Math.min(data.slippage ?? DEFAULT_SLIPPAGE, MAX_COST_BOUND),
-    spread: Math.min(spreadIn ?? DEFAULT_SPREAD, MAX_COST_BOUND),
+    slippage: Math.min(slippageIn, MAX_COST_BOUND),
+    spread: Math.min(spreadRaw, MAX_COST_BOUND),
   };
-  cache.set(key, { v: clamped, t: Date.now(), assetClass, symbol });
+  const prov: CostProvenance = {
+    src: {
+      spread: spreadSrc,
+      slippage: data.slippage !== undefined && provenance.slippage === 'measured' ? 'measured' : 'default',
+    },
+    spreadMeasuredAt,
+    clamped: { spread: spreadRaw > MAX_COST_BOUND, slippage: slippageIn > MAX_COST_BOUND },
+  };
+  cache.set(key, { v: clamped, t: now, assetClass, symbol, prov });
   return clamped;
 }
 
@@ -194,7 +253,48 @@ export function getOrSetCostMetrics(assetClass: 'crypto_spot', symbol: string): 
   return setCostMetrics(assetClass, symbol, {
     slippage: DEFAULT_SLIPPAGE,
     spread: DEFAULT_SPREAD,
-  }) ?? { slippage: DEFAULT_SLIPPAGE, spread: DEFAULT_SPREAD };
+  }, SEED_PROVENANCE) ?? { slippage: DEFAULT_SLIPPAGE, spread: DEFAULT_SPREAD };
+}
+
+const SEED_PROVENANCE: CostWriteProvenance = { spread: 'seed_default', slippage: 'default' };
+const UNCACHED_SEED_PROVENANCE: CostProvenance = {
+  src: { spread: 'seed_default', slippage: 'default' },
+  spreadMeasuredAt: null,
+  clamped: { spread: false, slippage: false },
+};
+
+/** B-PROVENANCE-LOSS-CENSUS P3: the marks of a live entry, or null on a miss or an expired entry. */
+export function getCostProvenance(assetClass: AssetClass, symbol: string): CostProvenance | null {
+  const key = keyOf(assetClass, symbol);
+  if (key === null) return null;
+  const item = cache.get(key);
+  if (!item || isExpired(item)) return null;
+  return item.prov;
+}
+
+/**
+ * B-PROVENANCE-LOSS-CENSUS P3/P4: `getOrSetCostMetrics` with its provenance, for the diagnostic
+ * readers that report what they serve. `cached: false` is the unkeyable-symbol path, which
+ * answers the defaults without caching them (it is still a seed).
+ */
+export function getOrSetCostProvenance(assetClass: 'crypto_spot', symbol: string): {
+  metrics: CostMetrics;
+  provenance: CostProvenance;
+  cached: boolean;
+} {
+  const metrics = getOrSetCostMetrics(assetClass, symbol);
+  const provenance = getCostProvenance(assetClass, symbol);
+  return provenance
+    ? { metrics, provenance, cached: true }
+    : { metrics, provenance: UNCACHED_SEED_PROVENANCE, cached: false };
+}
+
+/** P4: live entries counted by spread source (the observability line and the diagnostics). */
+export function getSpreadSourceCounts(): Record<SpreadSource, number> {
+  pruneExpiredEntries();
+  const counts: Record<SpreadSource, number> = { measured: 0, retained: 0, scanner_default: 0, seed_default: 0 };
+  for (const e of cache.values()) counts[e.prov.src.spread]++;
+  return counts;
 }
 
 export function getCacheTTLRemaining(assetClass: AssetClass, symbol: string): number {
@@ -265,10 +365,13 @@ export function startObservabilityLoop(): void {
     pruneExpiredEntries();
     const stats = getCacheStats();
     if (stats.symbolCount > 0) {
+      const src = getSpreadSourceCounts();
       console.log(
         `[CostEngine] avgSlip=${(stats.avgSlippage * 100).toFixed(2)}% ` +
         `avgSpread=${(stats.avgSpread * 100).toFixed(2)}% ` +
-        `(symbols=${stats.symbolCount})` // P19-B7.2a: fee dropped (governed per-class fact, not a cache measurement)
+        `(symbols=${stats.symbolCount})` + // P19-B7.2a: fee dropped (governed per-class fact, not a cache measurement)
+        // B-PROVENANCE-LOSS-CENSUS P4: how many of those spreads were measured.
+        ` spreadSrc measured=${src.measured} retained=${src.retained} scanner_default=${src.scanner_default} seed_default=${src.seed_default}`
       );
     }
   }, 60_000);

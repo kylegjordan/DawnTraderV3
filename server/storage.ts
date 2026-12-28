@@ -185,12 +185,15 @@ import {
 import { db } from "./db";
 import { PaperEntryDrainIncomplete, paperEntryPublication } from './services/paper-entry-publication.js';
 import type { PaperMakerRefusalEvidence } from './core/trading/paper-maker-refusal-evidence.js';
-import { eq, desc, asc, and, gte, gt, lte, inArray, sql, isNotNull, isNull } from "drizzle-orm";
+import { eq, desc, asc, and, or, gte, gt, lte, inArray, sql, isNotNull, isNull, getTableColumns } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { NON_OUTCOME_CLOSE_REASONS, BOOKED_CLOSE_REASONS } from "./services/trade-close-reason";
 import type { TradeCloseReason } from "./services/trade-close-reason";
 import { withModeExclusive } from "./services/execution/position-close-latch";
 import { getCalibrationEpoch } from "./core/metrics/calibration-epoch.js";
+
+/** B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166): the error tag `updateSystemContext` throws when no row exists for the mode. */
+export const SYSTEM_CONTEXT_ROW_MISSING_TAG = '[SystemContextRowMissing]';
 /** A closed_trades write payload whose `closeReason`, when present, is a TradeCloseReason (B-CLOSE-WRITER-COSTS P-15). */
 type ClosedTradeWrite<T> = Omit<T, 'closeReason'> & { closeReason?: TradeCloseReason | null };
 /**
@@ -371,6 +374,11 @@ export type OpenTradeRecordLookup =
   | { status: 'none' }
   | { status: 'many'; ids: string[]; more: boolean };
 
+/** B-RTB-REFRESH-INCARNATION (#1275, P1): the refresh write-back's result, row by row. `updated` = rows matched on their
+ *  read incarnation; `unmatched` = ids whose incarnation was gone (re-issued or removed elsewhere — the caller re-reads to
+ *  tell which); `failed` = statements that threw. */
+export interface RtbBatchUpdateResult { updated: number; unmatched: string[]; failed: number }
+
 export interface IStorage {
   // User methods
   getUser(id: string): Promise<User | undefined>;
@@ -385,11 +393,12 @@ export interface IStorage {
   // updateTradingSettings(userId: string, updates: Partial<TradingSettings>): Promise<TradingSettings>;
 
   // P19-B6.10 (rule 18; DELETED_COMPONENTS_LOG 2026-12-23): the throw-only upsertGuardrails is DELETED
-  // with its one caller, the legacy PUT /api/guardrails. Use upsertGuardrailsV2().
+  // with its one caller, the legacy PUT /api/guardrails. Use upsertGuardrailsV2WithAudit().
   
   // Phase 2: Guardrails V2 methods (Core Four - Single Source of Truth)
   getGuardrailsV2(params: { mode: 'live' | 'paper' }): Promise<GuardrailsV2 | null>;
-  upsertGuardrailsV2(data: InsertGuardrailsV2): Promise<GuardrailsV2>;
+  // B-XSTOCK-VOLUME-CARRY (row 19a, pre-audit A4.1 fold-in): the bare upsertGuardrailsV2 is OFF the interface —
+  // it writes the guardrails row with no audit row, so it is a private step of upsertGuardrailsV2WithAudit.
   /** #1088: the kill switch's OWN three columns and nothing else (never the merge list in upsertGuardrailsV2). */
   setKillSwitchState(mode: 'live' | 'paper', state: { tripped: boolean; reason: string | null; trippedAt: Date | null }): Promise<GuardrailsV2>;
   /** B-SIZING-DEC-RESTORE P6: the guardrails write and its audit rows commit together or not at all. */
@@ -866,9 +875,11 @@ export interface IStorage {
   getRtbSignalById(id: string): Promise<RtbSignal | undefined>;
   deleteRtbSignals(filters: { mode: 'live' | 'paper'; id?: string; symbol?: string; strategy?: string; status?: string; queuedAt?: Date }): Promise<number>;
   
-  // Directive 8.8.4-A4.R10R-3.T3: Batch RTB operations for concurrent refresh
-  updateRtbSignalsBatch(updates: Array<{ id: string; updates: Partial<RtbSignal> }>): Promise<number>;
-  deleteRtbSignalsByIds(ids: string[]): Promise<number>;
+  // Directive 8.8.4-A4.R10R-3.T3: Batch RTB operations for concurrent refresh.
+  // B-RTB-REFRESH-INCARNATION (#1275): both writers match ONE incarnation (id + queued_at), never the id alone.
+  updateRtbSignalsBatch(mode: 'live' | 'paper', updates: Array<{ id: string; queuedAt: Date; updates: Partial<RtbSignal> }>): Promise<RtbBatchUpdateResult>;
+  deleteRtbSignalsByIncarnation(mode: 'live' | 'paper', pairs: Array<{ id: string; queuedAt: Date }>): Promise<string[]>;
+  getRtbSignalIncarnations(mode: 'live' | 'paper', ids: string[]): Promise<Array<{ id: string; queuedAt: Date }>>;
   // B-RTB-PROMOTION-RETRY-STORM (#1136) P4: the promotion path's two columns.
   incrementPromotionAttempts(id: string, weight: number): Promise<number | null>;
   parkRtbSignal(id: string, until: Date): Promise<number>;
@@ -1012,8 +1023,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   // B-SIZING-DEC-RESTORE P6: `exec` lets upsertGuardrailsV2WithAudit run the same write inside its transaction;
-  // every other caller keeps the module `db`. The field list below is unchanged.
-  async upsertGuardrailsV2(data: InsertGuardrailsV2, exec: Pick<typeof db, 'select' | 'update' | 'insert'> = db): Promise<GuardrailsV2> {
+  // there is no other caller (see below). The field list below is unchanged.
+  // B-XSTOCK-VOLUME-CARRY: private, and `exec` is required — the only caller passes its transaction, so
+  // a new caller cannot write the floor without the audit rows (pre-audit A4.1 fold-in, Langston disposition 1).
+  private async upsertGuardrailsV2(data: InsertGuardrailsV2, exec: Pick<typeof db, 'select' | 'update' | 'insert'>): Promise<GuardrailsV2> {
     const [existing] = await exec.select().from(guardrailsV2).where(eq(guardrailsV2.mode, data.mode));
     
     if (existing) {
@@ -4959,31 +4972,39 @@ export class DatabaseStorage implements IStorage {
     return context || undefined;
   }
 
+  /** B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, P-3; Langston Q-1 keep, C-4): ONE statement, keyed on the
+   *  `system_context_trading_mode_key` unique constraint — no read-then-write window. Used by `setTradingMode` and
+   *  `emergencyStop`, whose safety path must not throw on a missing row. With the key in place a row can only be
+   *  missing after a hand delete, so a genuine INSERT (`xmax = 0`) is the invariant breaking: it is made LOUD with a
+   *  critical alert, never silent. The re-created row takes column defaults for everything not in `data`. */
   async upsertSystemContext(data: Partial<InsertSystemContext> & { tradingMode: 'live' | 'paper' }): Promise<SystemContext> {
-    const existing = await this.getSystemContext(data.tradingMode);
-    
-    if (existing) {
-      const [updated] = await db
-        .update(systemContext)
-        .set({ ...data, updatedAt: new Date() })
-        .where(eq(systemContext.tradingMode, data.tradingMode))
-        .returning();
-      return updated;
-    }
-    
-    const [created] = await db
+    const [row] = await db
       .insert(systemContext)
       .values(data as InsertSystemContext)
-      .returning();
-    return created;
+      .onConflictDoUpdate({ target: systemContext.tradingMode, set: { ...data, updatedAt: new Date() } })
+      .returning({ ...getTableColumns(systemContext), inserted: sql<boolean>`(xmax = 0)` });
+    const { inserted, ...context } = row;
+    if (inserted) {
+      console.error(`[B-SYSTEM-CONTEXT-ROW-INVARIANT][ROW_REINSERTED] system_context row for mode=${data.tradingMode} was missing and has been re-created by upsertSystemContext`);
+      const { raiseSystemContextRowReinsertedAlert } = await import('./services/system-context-alerts.js');
+      await raiseSystemContextRowReinsertedAlert(data.tradingMode, Object.keys(data));
+    }
+    return context as SystemContext;
   }
 
+  /** B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, P-3): an UPDATE that matches no row used to return `undefined` under a
+   *  `Promise<SystemContext>` type, so an engine start, stop or kill-switch engine-off write to a missing row vanished silently. It now
+   *  THROWS, tagged `[SystemContextRowMissing]`, a plain Error so the boot-retry classifier never mistakes it for a
+   *  database outage. */
   async updateSystemContext(mode: 'live' | 'paper', updates: Partial<SystemContext>): Promise<SystemContext> {
     const [updated] = await db
       .update(systemContext)
       .set({ ...updates, updatedAt: new Date() })
       .where(eq(systemContext.tradingMode, mode))
       .returning();
+    if (!updated) {
+      throw new Error(`${SYSTEM_CONTEXT_ROW_MISSING_TAG} no system_context row for mode=${mode}; refused to write ${Object.keys(updates).join(', ') || '(no fields)'}`);
+    }
     return updated;
   }
   
@@ -5052,6 +5073,10 @@ export class DatabaseStorage implements IStorage {
           // lastRefreshedAt (written elsewhere; it survives a re-issue), promotionParkedUntil + promotionAttempts (the
           // promotion path's own - a re-issue keeps its park, #1136 C-4), id. (promotedAt, expiredAt and
           // promotedTradeId were dropped by row 59g — no writer could reach them.)
+          // B-RTB-REFRESH-INCARNATION (#1275, P8 / Step-1 Q1 rider): lastPricedAt + consecutiveUnpricedPasses are ALSO in
+          // neither, on purpose — a re-issue inherits the incumbent's priced-pass record, so P7's promotion gate reads the last
+          // priced pass of that row id. Its contract is the fence in `b-entry-gate-priced-pass.test.ts` (this upsert body
+          // writes neither column). consecutiveUnpricedPasses is logged only (P7 UNPRICED line); no gate reads it.
           targetPrice: data.targetPrice ?? null,
           quantity: data.quantity ?? null,
           notional: data.notional ?? null,
@@ -5185,39 +5210,64 @@ export class DatabaseStorage implements IStorage {
   }
 
   /**
-   * Directive 8.8.4-A4.R10R-3.T3: Batch update RTB signals
-   * Performs all updates in a single transaction for efficiency
+   * Directive 8.8.4-A4.R10R-3.T3: batch write-back of the RTB refresh pass.
+   * B-RTB-REFRESH-INCARNATION (#1275, P1): each row is its own statement, scoped to the incarnation the pass read —
+   * `id` AND `mode` AND `queued_at`. The upsert keeps `id` on a re-issue and rewrites `queued_at` (#1190), so a write
+   * matched on the id alone overwrote the new copy's status, confidence, decision columns and metadata with the
+   * snapshot of the old one. Rows are independent: one failing or unmatched row never undoes another, and there is
+   * deliberately no transaction (Langston Step-1 Q3 — a transaction makes the batch jointly fated and holds row locks
+   * while admissions wait). `updated` counts rows actually matched; `unmatched` lists ids whose incarnation was gone;
+   * `failed` counts statements that threw (each logged).
    */
-  async updateRtbSignalsBatch(updates: Array<{ id: string; updates: Partial<RtbSignal> }>): Promise<number> {
-    if (updates.length === 0) return 0;
-    
-    let updatedCount = 0;
-    for (const { id, updates: signalUpdates } of updates) {
+  async updateRtbSignalsBatch(
+    mode: 'live' | 'paper',
+    updates: Array<{ id: string; queuedAt: Date; updates: Partial<RtbSignal> }>,
+  ): Promise<RtbBatchUpdateResult> {
+    const result: RtbBatchUpdateResult = { updated: 0, unmatched: [], failed: 0 };
+    for (const { id, queuedAt, updates: signalUpdates } of updates) {
       try {
-        await db
+        const rows = await db
           .update(rtbSignals)
           .set(signalUpdates)
-          .where(eq(rtbSignals.id, id));
-        updatedCount++;
+          .where(and(eq(rtbSignals.id, id), eq(rtbSignals.mode, mode), eq(rtbSignals.queuedAt, queuedAt)))
+          .returning({ id: rtbSignals.id });
+        if (rows.length === 1) result.updated++;
+        else result.unmatched.push(id);
       } catch (error) {
+        result.failed++;
         console.error(`[T3][BATCH_UPDATE] Failed to update signal ${id}:`, error);
       }
     }
-    return updatedCount;
+    return result;
   }
 
   /**
-   * Directive 8.8.4-A4.R10R-3.T3: Batch delete RTB signals by IDs
-   * Deletes all specified signals in a single query
+   * B-RTB-REFRESH-INCARNATION (#1275, P2): the refresh pass's bulk delete, scoped per row to the incarnation the pass
+   * read. Replaces the id-only `deleteRtbSignalsByIds`, which removed a copy re-issued after the pass's read. One
+   * statement; returns the ids it actually removed so a partial delete is reported as partial.
    */
-  async deleteRtbSignalsByIds(ids: string[]): Promise<number> {
-    if (ids.length === 0) return 0;
-    
-    const result = await db
+  async deleteRtbSignalsByIncarnation(mode: 'live' | 'paper', pairs: Array<{ id: string; queuedAt: Date }>): Promise<string[]> {
+    if (pairs.length === 0) return [];
+    const match = pairs.map((p) => and(eq(rtbSignals.id, p.id), eq(rtbSignals.queuedAt, p.queuedAt))!);
+    const rows = await db
       .delete(rtbSignals)
-      .where(inArray(rtbSignals.id, ids))
-      .returning();
-    return result.length;
+      .where(and(eq(rtbSignals.mode, mode), or(...match)))
+      .returning({ id: rtbSignals.id });
+    return rows.map((r) => r.id);
+  }
+
+  /**
+   * B-RTB-REFRESH-INCARNATION (#1275, P1/P2, Langston C-6): the current incarnation of each listed row, in ONE read, so
+   * the refresh can tell a re-issued row (present, different `queued_at`) from one another path removed (absent). One
+   * statement however many ids, so a `clearQueue` race that leaves the whole pool unmatched still costs one read. A
+   * throw propagates: the caller's "read failed" bucket, never a guess.
+   */
+  async getRtbSignalIncarnations(mode: 'live' | 'paper', ids: string[]): Promise<Array<{ id: string; queuedAt: Date }>> {
+    if (ids.length === 0) return [];
+    return db
+      .select({ id: rtbSignals.id, queuedAt: rtbSignals.queuedAt })
+      .from(rtbSignals)
+      .where(and(eq(rtbSignals.mode, mode), inArray(rtbSignals.id, ids)));
   }
 
   /**

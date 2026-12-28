@@ -1,0 +1,11 @@
+id	accessor	file	line	function	stratum
+A293	getModuleConstants	server/asset_classes/xstock_spot/fill-safety-config.ts	80	resolveXstockFillSafetyConfig@74	N2
+A294	getModuleConstants	server/asset_classes/xstock_spot/price-liveness.ts	107	resolvePriceLivenessConfig@101	N2
+A295	getModuleConstants	server/services/data-archive/archive-config.ts	62	refreshArchiveConfig@60	N2
+A296	getModuleConstants	server/services/data-archive/archive-config.ts	71	refreshArchiveConfig@60	N2
+A297	getModuleConstants	server/services/execution/close-fill-contract-config.ts	74	resolveCloseFillContractConfig@65	N2
+A298	getModuleConstants	server/services/execution/depth-gate-config.ts	68	resolveFillDepthGateConfig@59	N2
+A299	getModuleConstants	server/services/exit-strategy-ablation-aggregator.ts	174	computeExitStrategyAblation@97	N2
+A300	getModuleConstants	server/services/exit-strategy-replay-service.ts	90	loadReplayConfig@86	N2
+A301	getModuleConstants	server/services/trailing-exit-controller.ts	441	refreshTECConfigForClass@419	N2
+A302	getCachedModuleRowsForAssetClass	server/core/trading/level-build-config.ts	48	assertLevelBuildKnobsAtBoot@46	N2

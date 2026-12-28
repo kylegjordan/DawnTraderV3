@@ -542,7 +542,18 @@ class TaskPriorityQueue(_queue.Queue):
 # KD-44 (Kyle 2026-11-05): Langston reviews two pieces of work at once. A batch's rounds must still be
 # reviewed in arrival order, so every task carries a LANE KEY and two tasks with the same key never run at
 # once. The key fails CLOSED (Langston, Step 1 C-6): a task whose opening names no batch, or more than one,
-# goes into ONE shared serial lane - never "no key, so parallel". An escalated alert keys by the alert
+# goes into ONE shared serial lane - never "no key, so parallel". (Known cost of the Step 9 file-name rule
+# below, from Langston's re-derivation 1586839138186043543 over the 1,072 langston_inbound openings from
+# 2026-12-20 00:00Z to 2026-12-27 20:05Z, old rule against new: 89 tasks move from the shared lane to their
+# batch lane, and 17 move from a lane to the shared lane. 16 of those 17 had opened a lane named for a document
+# that no other task used; they now wait in the shared lane. One, 1586430050323136543 ("File:
+# /home/langston/inbox/B-NEWS-ALTDATA-LAYER/S124C_COVERAGE_IV.md"), named its own batch only inside a path and
+# LOSES its correct lane: lanes are compared by equality, so the shared lane does not exclude
+# batch:B-NEWS-ALTDATA-LAYER, and that round can run beside a sibling round of its own batch. That breaks the
+# KD-44 arrival-order rule for that batch, not just its wait. A markdown link, [B-GOV](https://.../x), drops the
+# same way. Keying a shared task to the batches its paths name would cover it; Langston offered that and it was
+# declined (1586822913519263851), so the gap is recorded on #1248. Keeping file and folder names, and links,
+# out of the opening avoids it.) An escalated alert keys by the alert
 # lane's own precedent key (template, symbol) (Step 2 D-3/AM-3), so two escalations of one template and
 # symbol never interleave their markers; different symbols run in different lanes.
 SHARED_LANE = "shared"
@@ -570,8 +581,35 @@ def opening_line(text):
     return ""
 
 
+# A FILE OR FOLDER NAME IS NOT A BATCH ID (Step 9, 2026-12-27, Langston 1586822690713509951). Read with "_" as
+# "-", `Scope Files/B_X_PRE_AUDIT.md` would name a second batch, B-X-PRE-AUDIT, and push a dispatch for B-X into the
+# shared lane behind unrelated work; a path that is the ONLY candidate would open a lane named for a document
+# (counts and the one case that loses its lane: the known-cost note above). So a candidate is dropped when
+# its whitespace-delimited token holds "/" or "\", or when the candidate is followed in its token by a file
+# extension and nothing else (once wrapping punctuation and a trailing ":<line>" or ":<line>-<line>" cite are
+# removed); an opening left with no candidate goes to the shared lane as any keyless task does.
+# The extension must start with a letter, so a numbered follow-on such as B-GOV.2 keeps its id (the P-form
+# suffix in P19-B6.5a is part of the id pattern itself, so it never reaches this check).
+_TOKEN_TAIL_PUNCT = ".,;:!?)]}>'\"`*"
+_FILE_EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]{0,7}")
+_LINE_CITE_RE = re.compile(r":[0-9]+(?:-[0-9]+)?$")
+
+
+def _is_path_candidate(line, m):
+    """True when match m of _BATCH_ID_RE in line sits in a file or folder name, not a batch id."""
+    start = line.rfind(" ", 0, m.start()) + 1
+    end = line.find(" ", m.end())
+    token = line[start:] if end < 0 else line[start:end]
+    if "/" in token or "\\" in token:
+        return True
+    core = _LINE_CITE_RE.sub("", token.rstrip(_TOKEN_TAIL_PUNCT)).rstrip(_TOKEN_TAIL_PUNCT)
+    rest = core[m.end() - start:]
+    return bool(rest) and _FILE_EXT_RE.fullmatch(rest) is not None
+
+
 def batch_ids_in_opening(text):
-    return {normalise_batch_id(m) for m in _BATCH_ID_RE.findall(opening_line(text))}
+    line = " ".join(opening_line(text).split())
+    return {normalise_batch_id(m.group(1)) for m in _BATCH_ID_RE.finditer(line) if not _is_path_candidate(line, m)}
 
 
 def lane_key(task, alert_key=None):

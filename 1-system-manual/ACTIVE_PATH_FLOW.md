@@ -236,7 +236,7 @@ Zero asset-class references in 321 lines, in the component that watches TCL prom
 
 **Driver:** `active-execution-engine.ts:344` `continuousPromotionInterval`. **Census — writers of `active_open_positions`: EXACTLY ONE** — `storage.ts:3910` (`db.insert(activeOpenPositions)`, a typed spread, so `tsc` enforces every column without a default, `mode` included; line swept 2026-11-14 by B-CLOSE-WRITER-COSTS OBJ-9 at `952a4980b`; raw-SQL inserts: none). Stated explicitly as a single-member list per rule 22; the create-path is not duplicated.
 
-**What is handed over, and in what order — the ordering is the load-bearing part.** *Since 2026-12-04 (B-RTB-PROMOTION-RETRY-STORM, `#1136`) the claim HOLDS the row instead of deleting it; the row's fate is decided after the open (System Manual §19.2/§19.3). Before that, Directive 8.8.4-A3.R1 deleted the row first and a failed open lost it.*
+**What is handed over, and in what order — the ordering is the load-bearing part.** *Since 2026-12-04 on the shared branch (B-RTB-PROMOTION-RETRY-STORM, `#1136`) the claim HOLDS the row instead of deleting it; the row's fate is decided after the open (System Manual §19.2/§19.3). Before that, Directive 8.8.4-A3.R1 deleted the row first and a failed open lost it.* ⚠️ **ON THE SHARED BRANCH, NOT ON STAGING (checked 2026-12-23):** staging serves `bf656884c` (2026-12-07), which does not hold this change; until it deploys, staging still runs the delete-first claim described as "before" here (§7, currency check).
 
 | Step | Site (`active-execution-engine.ts`, `checkRtbPromotion`) | Action |
 |---|---|---|
@@ -253,10 +253,10 @@ Zero asset-class references in 321 lines, in the component that watches TCL prom
 
 > ⛔ **REWRITTEN 2026-10-12 (`B-RTB-REFRESH-LIVE-PRICE`, `#1189`; Langston Step-4 C3/C7).** This table showed a two-call shape — `promoteSignal(signal.id, 'pending')` then `promoteSignal(signal.id, tradeResult.tradeId)` — and defended `'pending'` as "a deliberate ordering sentinel". **Both calls are gone:** the first never checked its own outcome, so a signal the refresh had already rejected and deleted was opened from the in-memory copy; the second always found nothing (the row was already deleted) and only logged a warning. ⚠️ **The 7 other `'pending'` occurrences in the engine are `active_open_positions.state` on a resting maker — a different object; do not edit them by grep.** The removal still precedes creation (Directive 8.8.4-A3.R1), so the failed-open hazard below is unchanged. *(Superseded 2026-12-04: the claim now holds the row; see the table above.)*
 
-**★ WHAT CAN SILENTLY DROP THE PAYLOAD HERE — since 2026-12-04, nothing: a failed open no longer loses the signal.**
+**★ WHAT CAN SILENTLY DROP THE PAYLOAD HERE — on the shared branch since 2026-12-04, nothing: a failed open no longer loses the signal. ⚠️ Not on staging yet (§7): there, a failed open still loses the row.**
 Every claimed row reaches `finalizePromotion` in a `finally` (a throw is charged `RESTORE_CHEAP`), so it is deleted only on an open, otherwise restored or parked. *Before 2026-12-04 the row had already left the queue and was deliberately not restored ("Signal … was removed from RTB but trade failed - signal not restored"); the refresh then re-admitted the same setup and the loop repeated every pass — the retry storm, `#1136`.* `PROMOTION_SUMMARY` reconciles every candidate to exactly one outcome.
 
-**✅ CLOSED (was an open question here).** The failure branch used to call no funnel recorder, so a failed promotion left the queue invisibly to the funnel counters. Since 2026-12-04 a failed open is no longer a queue exit (the row is restored or parked); the queue-lifecycle exit list in `active-funnel-tracker.ts` now names the six exits that remain.
+**✅ CLOSED ON THE SHARED BRANCH, NOT YET ON STAGING (§7) (was an open question here).** The failure branch used to call no funnel recorder, so a failed promotion left the queue invisibly to the funnel counters. Since 2026-12-04 a failed open is no longer a queue exit (the row is restored or parked); the queue-lifecycle exit list in `active-funnel-tracker.ts` now names the six exits that remain.
 
 **Dormant-by-decision or dormant-by-defect (§4e):** neither — this edge is live and firing.
 **Absence behaviour (§4d):** on absence of a trade id, it **propagates the failure** (logs + counts) rather than substituting — correct, and the opposite of the `??` class.
@@ -376,3 +376,30 @@ Every claimed row reaches `finalizePromotion` in a `finally` (a throw is charged
 
 
 > ⚠️ **STALE LINE CITATIONS CORRECTED 2026-08-31 (`B-PRICE-AGE-TRUTH` Step 2, BLOCKER-3).** The adapter gained ~45 lines and the engine ~8, so every absolute citation to them written before 2026-08-30 resolves to unrelated code. Mapping applied: `:582-586`→`:627-631` · `:496-505`→`:540-549` · `:425-441`→`:470-486` · `lpa:1013`→`:1058` · `aee:1249`→`:1257` · `aee:1020`/`:1025`→`:1277`/`:1289` · `fetchLivePrice:460`→`:504` · `fetchPrice:412`/`:419`→`:456`/`:463`. ⛔ **A reader resolving the OLD numbers at HEAD lands on unrelated code and could conclude either "already fixed" or "never existed."** ★ **This is the FIFTH drift instance in two days, and the class was fixed one document at a time until a reviewer made me grep it — `fix-follows-pointer`.**
+
+---
+
+## 7. CURRENCY CHECK — WHAT HAS LANDED ON THE SHARED BRANCH SINCE THE LAST UPDATE, AND WHAT STAGING RUNS (2026-12-23, CC-C)
+
+**Staging serves `bf656884c` (2026-12-07), read from its build record.** This document was last changed at `e940b9585` (2026-12-04). Every commit since then that touches a file this document cites in the active path (17 files: the engine, the xStock dispatch, the RTB service, refresh and metrics, the signal orchestrator, both scanners, the exit trigger, the exploration lane, the depth source, the price cache, the evaluation cycle, the trailing-exit controller, the MCE, micro-execution and the filter pool) was tested by **content**, not commit id: up to eight of its added lines were searched for in the serving tree.
+⚠️ **Why content, not commit id:** staging was built from re-landed copies — `B-NETEV-REFUSAL-INSTRUMENT` Step 3 is on staging as `3572e1418` while the shared branch also carries `0260e20dc`, so an ancestry test reads it as missing. **Control:** that batch's lines are found in the serving tree (3/3, 3/3, 7/8); every row marked below found 0 of its lines, except `B-XSTOCK-ATR-RECORD` (2 of 8, generic lines).
+
+| batch | what it changes on the active path (from its commits; the code was not re-read for this table) | status |
+|---|---|---|
+| `B-NETEV-REFUSAL-INSTRUMENT` | refusal capture at the open gates, outcome resolver | **ON STAGING** |
+| `B-RTB-PROMOTION-RETRY-STORM` (`#1136`, includes `e940b9585`) | a claimed row is held, then deleted, restored or parked after the open | **on the shared branch, not on staging** |
+| `B-TEC-PRIME-BOOT-RACE` | TEC bootstrap ordering at boot | **on the shared branch, not on staging** |
+| `B-XSTOCK-ATR-RECORD` (row 196a) | xStock opens carry the MCE ATR; exits record ATR with its as-of | **on the shared branch, not on staging** |
+| `B-DB-UNREACHABLE-POSTURE` (`#1260`) | no new position on stale settings; held positions watched and the process kept up through a database outage; first-booker close guard and process-wide close latch | **on the shared branch, not on staging** |
+| `B-ACCUMULATION-GATE` | Part A governance text in an active-path file | **on the shared branch, not on staging** |
+| `B-EPOCH-PARITY-FENCE` | the open epoch stamped at every write | **on the shared branch, not on staging** |
+| `B-OPEN-REFUSAL-DURABLE-ROW` (row 8a) | one durable promotion-attempt row per committed promotion; typed refusal kinds; lost-row count | **on the shared branch, not on staging** |
+| `B-STALE-BOOK-DEPTH-REFUSAL` (row 8b) | records-only feed readings on every open refusal | **on the shared branch, not on staging** |
+| `B-VTS-REPLAY-GAPS` | counts pair-correlation skips | **on the shared branch, not on staging** |
+| `B-OUTCOME-CORPUS-CAPTURE` | input provenance stamped and carried from open to exit and close | **on the shared branch, not on staging** |
+| `B-PAPER-LANE-PROVENANCE` | paper decision provenance, join key and drop counters | **on the shared branch, not on staging** |
+| `B-RTB-REFRESH-INCARNATION` | the refresh write-back, bulk delete and promotion claim | **on the shared branch, not on staging** |
+| `B-ORCH-BAR-TIME` | one crypto bar converter at the fetch, for all eight readers | **on the shared branch, not on staging** |
+| `B-PROVENANCE-LOSS-CENSUS` | per-field provenance mark on the cost cache | **on the shared branch, not on staging** |
+
+**What this section does NOT do:** the hops (§5) are not yet rewritten for these batches. Each one is folded into its hop when it reaches staging, by its owner with CC-C. Until then a hop's text describes what staging runs, except the promotion change above, which is marked where it appears. The file list is the document's own citations; a change to an active-path file the document does not cite is outside this check.

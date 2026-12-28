@@ -1,0 +1,65 @@
+"""Classify every per-cell `not reached` clause by the mechanism its cited line shows at the pin (Langston
+1585702570410770566). Trial instrument, run from the rerun folder: python nr_mech.py <pin> > out
+Classes, first match wins:
+  terminator      the cited statement starts with return/throw/continue/break
+  own-line        the cited line is the read's own line and carries ?, &&, || or ??
+  head-contains   the cited line heads a construct (if/else/for/while/switch/case/default/catch/try) and the read
+                  lies inside the block it opens: every non-blank line after it up to the read is indented deeper
+  call-stated     the cited statement holds a call and the clause or ARM says it throws/rejects
+  head-outside    the cited line heads a construct but the read is not inside its block
+  other
+"""
+import re, sys, glob, importlib.util
+from pathlib import Path
+from collections import Counter, defaultdict
+spec = importlib.util.spec_from_file_location('pc', 'path_check.py'); pc = importlib.util.module_from_spec(spec); spec.loader.exec_module(pc)
+pc.PIN = Path(sys.argv[1])
+HEAD = re.compile(r'\s*(?:\}\s*)?(?:else\s+)?(if|else|for|while|switch|case|default|catch|try|do)\b')
+TERM = re.compile(r'\s*(?:\}\s*)?(return|throw|continue|break)\b')
+res = Counter(); ex = defaultdict(list); unres = 0
+for p in sorted(glob.glob('PATH_CARDS_C0*_FILLED.md')):
+    card = None
+    for l in Path(p).read_text(encoding='utf-8').splitlines():
+        if l.startswith('## '):
+            card = l.split()[1]; continue
+        m = pc.RD.match(l)
+        if not m: continue
+        r, arr, arm = m.group(1), m.group(2), m.group(3)
+        rlm = re.match(r'\s*-\s+[AB]\d+\s+([\w./-]+\.\w+:\d+)\s', l)
+        pcm = re.search(r'\[per-cell: (.*)\]', arr)
+        if not (pcm and rlm): continue
+        readloc = rlm.group(1); rline = int(readloc.rsplit(':', 1)[1])
+        for cl in pcm.group(1).split(' · '):
+            km = re.match(r'([\w/]+(?: \([^)]*\))?):\s*(.*)', cl)
+            if not km: continue
+            body = re.sub(r'^fill state \([a-z]\):\s*', '', km.group(2))
+            if not body.startswith('not reached'): continue
+            m2 = re.search(r'([\w./-]+\.\w+:\d+)|(?<![\w.)\]])(:\d+)\b', body[len('not reached'):])
+            if not m2: res['no location'] += 1; continue
+            loc = m2.group(1) or (readloc.rsplit(':', 1)[0] + m2.group(2))
+            f, src = pc.source(loc)
+            if src is None: unres += 1; res['unresolved'] += 1; ex['unresolved'].append((card, r, loc)); continue
+            n = int(loc.rsplit(':', 1)[1]); line = src[n - 1] if 0 < n <= len(src) else ''
+            same = pc.norm(loc) == pc.norm(readloc)
+            if TERM.match(line): k = 'terminator'
+            elif same and re.search(r'\?|&&|\|\|', line): k = 'own-line'
+            elif HEAD.match(line):
+                inside = pc.norm(loc).rsplit(':', 1)[0] == pc.norm(readloc).rsplit(':', 1)[0] and n < rline and all(
+                    (not src[j].strip()) or pc._ind(src[j]) > pc._ind(line) for j in range(n, rline - 1))
+                if inside: k = 'head-contains'
+                else:
+                    d0 = pc._ind(line); armlines = [line]
+                    for j in range(n, min(n + 60, len(src))):
+                        if src[j].strip() and pc._ind(src[j]) <= d0: break
+                        armlines.append(src[j])
+                    one = line.split('//')[0]
+                    if re.search(r'\b(return|throw|continue|break)\b', one) or any(TERM.match(a) and pc._ind(a) == d0 + (pc._ind(armlines[1]) - d0 if len(armlines) > 1 else 2) for a in armlines[1:]):
+                        k = 'guard-arm-terminates'
+                    else: k = 'head-outside'
+            elif pc.CALL.search(line) and re.search(r'throw|reject', body + ' ' + arm): k = 'call-stated'
+            else: k = 'other'
+            res[k] += 1; ex[k].append((card, r, km.group(1), loc, line.strip()[:70]))
+print('per-cell not-reached clauses by mechanism:', dict(res), 'total', sum(res.values()))
+for k in ('head-outside', 'other', 'guard-arm-terminates'):
+    print('--', k, len(ex[k]), Counter(e[0] for e in ex[k]).most_common(6))
+    for e in ex[k][:4]: print('   ', e)

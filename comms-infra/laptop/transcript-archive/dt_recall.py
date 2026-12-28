@@ -18,6 +18,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dt_index  # noqa: E402  (RAW_STORES: never searched; B-CONVERSATION-INDEX, Langston Step 4 part B)
+
 DEFAULT_ROOT = os.path.join(os.path.expanduser("~"), ".claude", "transcript-archive")
 DAY_FILE = re.compile(r"^(\d{4}-\d{2}-\d{2})_([0-9a-f]{8})\.md$")
 STAMP = re.compile(r"\[(\d\d:\d\d:\d\d)\]|`(\d\d:\d\d:\d\d)`")
@@ -31,7 +34,7 @@ def files(root, alias, since, skipped=None):
     out = []
     for a in sorted(os.listdir(root)):
         adir = os.path.join(root, a)
-        if a.startswith(".") or not os.path.isdir(adir) or (alias and a != alias):
+        if a.startswith(".") or a in dt_index.RAW_STORES or not os.path.isdir(adir) or (alias and a != alias):
             continue
         for name in sorted(os.listdir(adir)):
             m = DAY_FILE.match(name)

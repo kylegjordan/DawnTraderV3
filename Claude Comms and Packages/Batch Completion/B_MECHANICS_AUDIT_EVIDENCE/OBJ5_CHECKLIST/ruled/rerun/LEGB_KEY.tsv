@@ -1,0 +1,26 @@
+item	kind	chunk	card	read	card_arrives
+B01	member	C06	C10.5#3	A2	not reached: order-placer.ts:130
+B02	member	C07	X3.4#1	A20	not reached: active-dispatch.ts:234
+B03	member	C05	C9.4#3	A37	not reached: tec-evaluator.ts:303
+B04	member	C04	C7.9#2	A23	not reached: server/services/active-execution-engine.ts:8055
+B05	member	C02	C3.2#1	A54	not reached: server/services/signal-orchestrator.ts:706
+B06	decoy	C08	N1#1	A32	unaffected: only formats a log line
+B07	member	C04	C7.9#2	A45	not reached: server/services/active-execution-engine.ts:8055
+B08	decoy	C03	C4.1#1	A27	unaffected: reads input.strategy, not chosenNetEv
+B09	member	C04	C7.9#2	A36	not reached: server/services/active-execution-engine.ts:8055
+B10	member	C08	X4.6#1	A87	not reached: server/services/active-execution-engine.ts:8086
+B11	member	C03	C5.4#2	A9	not reached: server/core/rtb/ready_to_buy_service.ts:1139
+B12	member	C08	X4.6#1	A89	not reached: server/services/active-execution-engine.ts:8086
+B13	decoy	C08	N1#1	A12	unaffected: only formats a log line
+B14	member	C08	X4.6#1	A2	not reached: server/services/active-execution-engine.ts:8086
+B15	member	C02	C3.2#1	A26	not reached: server/services/signal-orchestrator.ts:706
+B16	member	C05	C9.3#3	A26	not reached: tec-evaluator.ts:340
+B17	member	C04	C7.9#2	A96	not reached: server/services/active-execution-engine.ts:8055
+B18	member	C08	X4.6#1	A101	not reached: server/services/active-execution-engine.ts:8086
+B19	member	C06	C10.5#2	A6	not reached: active-execution-engine.ts:6078
+B20	member	C08	X4.11#5	A18	not reached: server/services/active-execution-engine.ts:6216
+B21	member	C04	C7.9#2	A1	not reached: server/services/active-execution-engine.ts:8055
+B22	decoy	C02	C3.3#2	A7	typed negative: server/markets/venue-grid-resolver.ts:219
+B23	decoy	C01	C1.3#1	A11	unaffected: in passive mode reads the vts_quant row, otherwise reuses filters; neither depends on the pattern row
+B24	member	C06	C10.5#1	A2	not reached: active-execution-engine.ts:5991
+B25	member	C03	C5.3#3	A11	not reached: server/core/rtb/rtb-price-retirement.ts:56

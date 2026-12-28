@@ -276,3 +276,5 @@ Cross-cutting: row 106 sits after row 100 (SPRINT_TO_LIVE_PLAN row 99: capture i
 - Row 8 is closed (2026-12-07).
 - ABCD Long IS graded: SPRINT_TO_LIVE_PLAN row 139 names it ("Phase 25 crypto entry calibration ... (2) abcd_long"); EDGE_FINDING_METHOD.md:273 has its study question; row 129 covers all 19 strategies (population VTS).
 - So (inference) it must be live before the data row 139 (2) reads on paper is collected; preferably before row 100 to avoid a reset.
+
+> 2026-12-23 12:09Z: Kyle approved this placement (KD-260), after row 99b and before row 100. PM re-read the record: since 07:32Z row 106 moved to Step 4 and row 99b was added ahead of it (KD-258).

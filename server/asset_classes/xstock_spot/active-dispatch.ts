@@ -28,6 +28,7 @@
  */
 
 import { getOrchestratorByMode } from '../../services/active-engine-service.js';
+import { attachDecisionProvenance, type SignalEvalProvenanceInput } from '../../services/data-archive/signal-eval-archiver.js';
 import { getMoneyHeld, MoneyHeldUnavailable } from '../../services/guardrail-settings.js';
 import { storage } from '../../storage.js';
 import { tradingStateSync, isAssetClassActiveInContext } from '../../services/trading-state-sync.js';
@@ -161,6 +162,9 @@ export interface XstockActiveDispatchInput {
   entryLiquidityKind?: 'depth_usd';
   /** #1250 P0: how the strategy built each level (`core/trading/level-rebase.ts`). Optional: absent ⇒ anchor ⇒ no re-base. */
   levelSpec?: unknown;
+  /** B-PAPER-LANE-PROVENANCE (row 106, P2): the eval cycle's `_provBase` — the bars and detect indicator scalars this
+   *  signal was born from. Absent stays absent; the archive write site counts it as `no_bars`. */
+  decisionProvenance?: SignalEvalProvenanceInput;
 }
 
 /**
@@ -265,6 +269,8 @@ export async function dispatchXstockActiveSignal(input: XstockActiveDispatchInpu
         birthFreshness: { ageMs: _tickJudge.ageMs, ceilingMs: safety.activeFillMaxAgeMs, source: 'equity_tick_memory' },
       },
     };
+    // B-PAPER-LANE-PROVENANCE (row 106, P2): a per-signal copy of the eval cycle's record, never a shared reference.
+    attachDecisionProvenance(rawSignal, input.decisionProvenance);
 
     // SizingContext stamped at the pipe chokepoint (stamp-at-source single source of truth).
     // Structural match to the orchestrator's SizingContext (not exported); getOrchestratorByMode

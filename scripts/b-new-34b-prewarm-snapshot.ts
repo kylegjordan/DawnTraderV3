@@ -61,6 +61,7 @@ import {
   parseXstockSnapshotLifecycleConfig,
   xstockSnapshotLifecycleKeys,
 } from '../server/services/xstock-snapshot-policy.js';
+import { buildLegacySnapshotUpsertSql } from '../server/services/xstock-snapshot-upsert.js';
 
 const { Pool } = pg;
 
@@ -196,22 +197,17 @@ async function upsertLegacySnapshot(
       Number(row.source_bar_count),
     );
   }
+  // B-XSTOCK-BAR-AVAILABILITY Step 9 (#707): the shared legacy statement skips a row that already carries an
+  // availability certificate (the snapshot revision-link guard would refuse the whole statement). A skipped row is
+  // not counted in rowCount.
   const result = await pool.query(
-    `
-    INSERT INTO ${tableName}
-      (symbol, bucket_ts, open, high, low, close, volume, source_bar_count)
-    VALUES ${placeholders.join(',')}
-    ON CONFLICT (symbol, bucket_ts) DO UPDATE SET
-      open             = EXCLUDED.open,
-      high             = EXCLUDED.high,
-      low              = EXCLUDED.low,
-      close            = EXCLUDED.close,
-      volume           = EXCLUDED.volume,
-      source_bar_count = EXCLUDED.source_bar_count,
-      captured_at      = NOW()
-    `,
+    buildLegacySnapshotUpsertSql(tableName, placeholders.join(','), { writesSourceBarCount: true }),
     values,
   );
+  // `?? 0` is safe on THIS leg and must not be copied to the drizzle write-back in xstock-ohlc-cache.ts: pg's
+  // Pool.query reports rowCount for an INSERT ... ON CONFLICT, and the real-PostgreSQL collision test
+  // (b-xstock-snapshot-upsert-collision-db.test.ts) asserts rowCount 1 and 0 on this exact statement. A null here
+  // would read as a full skip, which is why the write-back leg treats a missing count as unknown instead.
   return result.rowCount ?? 0;
 }
 
@@ -290,6 +286,11 @@ export interface RunPrewarmResult {
   totalUpserts: number;
   /** B.4 foundation: rows upserted per snapshot interval label ('60m','15m'). */
   upsertsByInterval?: Record<string, number>;
+  /**
+   * B-XSTOCK-BAR-AVAILABILITY Step 9 (#707, Langston Step-4 finding): legacy rows the shared statement skipped because
+   * the stored row already carries an availability certificate (aggregated buckets minus rows written, live runs only).
+   */
+  skippedCertified?: number;
   dryRun: boolean;
 }
 
@@ -329,6 +330,7 @@ export async function runPrewarm(options: RunPrewarmOptions = {}): Promise<RunPr
   attachPoolGuards(pool, 'b-new-34b-prewarm');
   let totalBuckets = 0;
   let totalUpserts = 0;
+  let skippedCertified = 0;
   let symbolsWithData = 0;
   let symbolsEmpty = 0;
   let symbolErrors = 0;
@@ -360,6 +362,7 @@ export async function runPrewarm(options: RunPrewarmOptions = {}): Promise<RunPr
             : await upsertLegacy(pool, symbol, bars, interval.table);
           totalUpserts += written;
           upsertsByInterval[interval.label] += written;
+          if (!dryRun) skippedCertified += Math.max(0, bars.length - written);
         } catch (error) {
           symbolErrors++;
           console.warn(
@@ -382,6 +385,7 @@ export async function runPrewarm(options: RunPrewarmOptions = {}): Promise<RunPr
     totalBuckets,
     totalUpserts,
     upsertsByInterval,
+    skippedCertified,
     dryRun,
   };
 }

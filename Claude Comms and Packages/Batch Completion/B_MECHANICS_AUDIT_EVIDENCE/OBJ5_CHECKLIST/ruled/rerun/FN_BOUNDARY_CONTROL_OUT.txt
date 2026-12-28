@@ -1,0 +1,3 @@
+path_check.py: terminator/guard-arm cuts checked same-file 2085 (2 of them synthetic controls) · cut inside an inner function that closes before the read: 0 real
+  control synthetic/cb_callback.ts: checker verdict guard-arm · caught True
+  control synthetic/cb_nested.ts: checker verdict other-function · caught True

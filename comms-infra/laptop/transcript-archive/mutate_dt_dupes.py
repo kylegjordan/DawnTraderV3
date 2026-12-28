@@ -37,7 +37,7 @@ def suite(src):
     d = tempfile.mkdtemp(prefix="dt-dmut-")
     try:
         open(os.path.join(d, "dt_dupes.py"), "w", encoding="utf-8").write(src)
-        for f in ("test_dt_dupes.py", "dt_archive.py", "dt_transcript.py"):   # dt_dupes imports the writer's folder test
+        for f in ("test_dt_dupes.py", "dt_archive.py", "dt_transcript.py", "dt_index.py"):   # dt_dupes imports the writer's folder test; the writer imports dt_index
             shutil.copy(os.path.join(HERE, f), d)
         p = subprocess.run([sys.executable, "-I", os.path.join(d, "test_dt_dupes.py")], capture_output=True, cwd=d, timeout=300)
         tail = [l for l in p.stdout.decode("utf-8", "replace").splitlines() if l.endswith(" failed")]

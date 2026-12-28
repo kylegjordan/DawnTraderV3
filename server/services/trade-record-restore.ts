@@ -16,7 +16,9 @@
  * THE SIX REGIME STAMPS ARE PROMOTED FROM THE POSITION'S METADATA (Langston Part B condition 1): the open path writes the
  * SAME six values (`regimeConfidenceRaw`, `macroModifierValue`, `phase`, `phaseAgeSeconds`, `strategyPhaseWeight`,
  * `regimeConfidenceModulated`) to the record's typed columns AND into the position's metadata, so a restore copies them
- * into their columns — same values, same vintage. A value absent from metadata (null when the MCE context was unavailable
+ * into their columns — same values, same vintage. (B-NEWS-ALTDATA-LAYER P9-3/P9-7: the open path no longer writes
+ * `macroModifierValue` — B67.1's multiplier is retired — so only a position opened before that release carries it; for
+ * any later one it reads absent and restores as NULL, exactly as the organic row would. Passed through, never defaulted.) A value absent from metadata (null when the MCE context was unavailable
  * at open — measured 2026-11-05: present 19/19, non-null 7/19 for five of them) stays NULL, as it would on the organic row.
  * ⚠️ WHAT IT CANNOT RECOVER (so nobody reads a restored record as a full one): the entry-price provenance set
  * (`entry_price_producer`, `entry_price_source`, `entry_book_age_ms`, `entry_book_consumption_age_ms`,

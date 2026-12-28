@@ -101,3 +101,7 @@ All four carried items folded in one commit; Langston re-reviewed the diff at th
 | item | disposition |
 |---|---|
 | **D-1** (Langston, non-blocking): `mintOff` never re-reads `probe.disabled()` | **No work — withdrawn, citing the code.** The monitor's own switch is read once when its module loads (`server/services/health-monitor.ts:180`, `DEFAULT_CONFIG.enabled`), the one instance is built with no override (`:1501`, `:235`), and nothing in `server/` writes `ENGINE_HEALTH_MONITOR_ENABLED` (`git grep` at `f9ee9bd80`: two readers, no writer). A monitor that starts switched off stays off for the life of the process, so a re-check inside `mintOff` cannot change the outcome. If a runtime switch is ever added, this re-check goes in with it. |
+
+## Step 7 and the #707 bar fix (2026-12-28, NEW; MASTER_PLAN NEW item 5h)
+
+No effect. This batch's Step 7 reads database reachability alerts, not xStock signal volume, so the #707 bar fix does not move its window.

@@ -1,0 +1,29 @@
+# B-DB-UNREACHABLE-POSTURE (row 2d, #1260) — STEP 10 GOVERNANCE TEXT, DRAFT
+
+> **DRAFT — NOT APPLIED. Lands only after 2d is live (held with 2a-2c under KD-87/185/207) and its Step 7 read is done.** Written offline 2026-12-24 at PM's request. Code cited at `30e65eec2` / `27035b4e0` as the change list does; **re-read every line number at the deploy ref.** Change-class: **architecture** (System Manual and System Impact Map REQUIRED). Folds pre-audit PL-9 and r4 (P23-P25, P31) and the r3 residuals R-r3-1 / R-r3-2.
+
+## 1. System Manual — new section, "Database outage posture" (beside §3.4/§3.5; fills the silence pre-audit §1 source 4 named)
+
+**What the system does when the database cannot be reached (B-DB-UNREACHABLE-POSTURE, row 2d, live <DEPLOY SHA, DATE>).**
+- **One definition of an outage.** `isDbConnectionClassError` (`server/db-outage.ts`) is the only test: refused, connect timeout, terminated, pool acquire timeout, or a transient network code. **An authentication or TLS failure is never an outage** (a wrong password must not be retried into a Supabase ban); `ENOTFOUND` is not transient. **Limit:** a database that accepts connections and then answers nothing is not an outage; it surfaces as a statement timeout.
+- **Boot waits instead of exiting.** The four boot steps that need the database (xStock universe load, settings warm-up, paper-engine resume, single-tenant check) retry with backoff from 2 s to 30 s on an outage-class error only; any other error still stops the boot. A critical `db-boot-wait` alert fires after 60 s and clears itself on success. All four run before the server listens, so the liveness watchdog also pages a long wait.
+- **No new position on stale settings.** Opening and continuous promotion refuse when the oldest cached setting is older than `active_execution`'s settings-age ceiling (no code default; an unreadable ceiling also refuses). The refusal says the settings are too old, not that the database is down. Exits are not gated. After 15 minutes paused, the pause raises an alert.
+- **Held positions are still watched through an outage.** When the open-positions read fails, the engine watches the last good copy with an outage-only exit check (`evaluateTECExitDuringOutage`): live TEC stop (or the row's stop), target until latched, the transactable side, and the discontinuity deferral; it reads no settings, writes nothing and never advances TEC state. A stop or target hit is **held, not booked**, and written to a local copy (`open-positions-outage-<mode>.json`). Absence-based cleanups run only on a good read.
+- **Book once on recovery.** On the first good cycle each held hit is re-read and booked through the normal close at the captured price with outage provenance; a position already gone discards its hit; a still-open one stays held. Crypto with a walked warm book fills as `walk`; otherwise `outage_capture_unwarm` (captured price worsened by the penalty and excluded from learning) — **every xStock hit books this way**, since it carries no book snapshot. A boot after a crash books the copy's held hits against a fresh read; a malformed copy is moved aside, never guessed at.
+- **No double book.** `updateClosedTrade` books only a row whose `closedAt` is still empty, so a second writer matches nothing. A per-position close latch and a per-mode gate serialise closes, and a hard reset waits up to 30 s for in-flight closes, then refuses.
+- **The process stays up on an unhandled rejection** (critical alert, category breakage); an uncaught exception still exits. The engine's timer and event loops each catch and log.
+- **Stated limits:** an xStock hit can wait up to the 5-minute discontinuity ceiling; boot does not watch from the copy; the latch's shared side has no timeout (a hung close blocks every later reset of that mode); a stranded hit is retried each good cycle.
+**Corrections in the same pass (P23, P24):** strike "the single-tenant check is the only startup step that causes a hard crash" (`:7681`, `:7699` when audited) — the boot now waits on all four steps; correct the stated sizes of the active-execution engine and `server/index.ts` (`:141`, `:7521`) from a live count, never a carried figure.
+
+## 2. System Impact Map
+- **New entries:** `db-outage` (the one predicate; callers), `settings-staleness-gate` (three engine sites, `SETTINGS_STALE` → `RESTORE_GLOBAL`, the pause alert), `db-boot-wait` (four sites, the alert), `position-close-latch` (sites, the reset gate), `unhandled-rejection-backstop`, the outage copy file, `db-reachability-probe`, `updateClosedTrade` (the empty-`closedAt` guard and its callers), `resetActiveEngineTables`.
+- **TEC (§6.5, B79.TEC):** `evaluateTECExitDuringOutage` beside `evaluateTECExit` (unchanged).
+- **Cross-cutting state registry (`:67`):** add the outage state (held-hit map, outage-cycle flag, deferral log-once set) and the pre-audit §9 list of missing runtime state.
+- **R-r3-1 (warm outage convert):** on an outage-booked close `exitRestDurationMs` runs to the RECOVERY instant, not to the hit's `capturedAtMs`, and a warm capture stamps `exitFillArm='walk'`, the same as a normal walk. **The AC-6 convert cohort must exclude these rows by the close-reason text or `exitObservedAtMs`**; fixing the field's meaning belongs with the AC-6 reader.
+- **R-r3-2 (log only):** the "target deferred" log-once set is not cleared when an outage ends with hits held, so the next outage's first such line for that position can be suppressed. No effect on capture or booking.
+- **P25:** retire or re-cite `:157`/`:158` (the paper-portfolio globals have no hits in `server/`); re-cite `:406`; correct `:832`, `:1010-1012`, `:1011` per P23/P24.
+
+## 3. Other rows
+- `RUNNING_ISSUES` `#126`: annotate the X1b path (P31). `#1260`: close at Step 11.
+- To PM (already raised, carried): TCL watchdog double start, PL-10, CircuitBreaker ×2, Gate D flag-3.
+- `SPRINT_TO_LIVE_PLAN` row 2d: live state.

@@ -113,16 +113,13 @@ export interface CorrelationReferenceSources {
 const defaultReferenceSources: CorrelationReferenceSources = {
   async crypto(symbol) {
     const { ohlcCache } = await import('../../services/ohlc-cache.js');
+    const { toOHLCSeries } = await import('../../services/ohlc-bars.js');
     const raw = await ohlcCache.getOHLCData(symbol, 60);
-    // The mapper the two call sites carried inline before this batch, moved here verbatim (byte-identical crypto).
-    return (raw?.ohlc ?? []).map((c: any) => ({
-      open: parseFloat(c.open || c[1]),
-      high: parseFloat(c.high || c[2]),
-      low: parseFloat(c.low || c[3]),
-      close: parseFloat(c.close || c[4]),
-      volume: parseFloat(c.volume || c[6] || 0),
-      timestamp: c.timestamp || c[0] * 1000,
-    })) as OHLCData[];
+    // B-ORCH-BAR-TIME (row 99c, P2): the shared converter. The mapper that stood here read `c.timestamp` (absent) then
+    // `c[0] * 1000` and produced NaN for every bar. A refused series is no bars: `ref` becomes null, the below-
+    // `minSamples` arm (pre-audit §5.3).
+    const converted = toOHLCSeries(raw?.ohlc ?? [], { site: 'pair_correlation', symbol, interval: 60 });
+    return converted.ok ? converted.series : [];
   },
   async xstock(symbol, intervalMinutes) {
     const { xstockOhlcCache } = await import('../../services/xstock-ohlc-cache.js');

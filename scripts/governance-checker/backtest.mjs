@@ -6,8 +6,11 @@
 // If any assertion fails, the checker is NOT ready to ship. Run: node scripts/governance-checker/backtest.mjs
 
 import {
-  recentBatchIds, docPresent, preAuditStructure, netContentLines, isHollowFile, REPO_ROOT,
+  recentBatchIds, docPresent, preAuditStructure, netContentLines, isHollowFile, REPO_ROOT, loadAliasesAtGovRef,
 } from './checker.mjs';
+
+// B-BATCH-ID-ALIAS-GRAMMAR: every document lookup needs the alias map; refuse (throw) if it cannot be read.
+loadAliasesAtGovRef();
 
 // Per-batch file docs that reliably carry the batch-id in their name/entry (backtest-verifiable).
 const CHECK_DOCS = ['scope', 'pre_audit', 'completion_report', 'batch_catalog', 'phase_history'];

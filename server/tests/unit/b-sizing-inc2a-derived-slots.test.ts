@@ -19,6 +19,12 @@ vi.mock('../../services/module-constants-service.js', () => ({
     module === 'pattern_pool_gates' && key === 'pattern_max_position_pct' ? 0.15 : 0.97),
 }));
 
+// B-BALANCE-CORRECTNESS-PROOF P8: the refusal monitor writes the staging alert queue; this suite tests the figure, so it is
+// stubbed here (its own suite is b-balance-correctness-proof-refusal-alert.test.ts).
+vi.mock('../../services/money-held-refusal-alert.js', () => ({
+  moneyHeldRefusalMonitor: { onRefusal: vi.fn(async () => {}), onSuccess: vi.fn(async () => {}), peek: () => ({}) },
+}));
+
 const _row = { current: null as Record<string, unknown> | null };
 vi.mock('../../storage', () => ({
   storage: {

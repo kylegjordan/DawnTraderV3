@@ -273,6 +273,40 @@ The read makes no settings change. Resolve the current carrier only after this e
 
 REVIEWER: retained snapshot and report · which totals and interpretations does the snapshot support? · counts reconciled, scope of prior aggregate control and P&L deltas clarified · re-derived y.
 
+**WEEKLY READ 11, 2026-12-23 12:38:29.488212Z (alert `b3605a36-2ac7-48d9-9b48-aca9f5dc9f34`, due Dec 23 at 12:00Z).**
+
+One read-only repeatable-read `dt-sql` snapshot. Reused `weekly_read_10.sql` at `579470cb9`, replacing the six uses of the prior snapshot cutoff in parts C and D with 2026-12-17 13:55:12.932725Z; no other statement changed. Part C reproduced the read-10 opened, filled, winner, and net USD aggregates across all 13 cell-intervals. Every filled terminal row in part A had `net_pnl_percent`, and every current position counted was in state `open`. [Query](B_REACH_BASELINE_ADJUST_EVIDENCE/weekly_read_11.sql) · [Snapshot](B_REACH_BASELINE_ADJUST_EVIDENCE/weekly_read_11_snapshot.txt)
+
+| Setting | Open-time interval | Opened | Filled and closed | Winners | Mean net % | Net USD | Still open |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Strong Bull Trend crypto, reach 6.5 | Before reset | 28 | 27 | 10 | −1.2316 | −52.26 | 0 |
+| | Reset to 8c | 91 | 77 | 20 | −1.9415 | −62.87 | 0 |
+| | Since 8c | 123 | 88 | 27 | −2.6306 | −97.65 | 5 |
+| VWAP Bounce crypto, min_rr 1.95 | Since 8c | 7 | 5 | 0 | −3.3075 | −7.98 | 0 |
+| VWAP Pullback crypto, min_rr 1.95 | Reset to 8c | 1 | 1 | 0 | −6.7246 | −2.63 | 0 |
+| | Since 8c | 6 | 5 | 3 | +5.0875 | +11.10 | 0 |
+| Strong Bull Trend xStock, reach 6.5 and min_rr 1.95 | Since reset | 455 | 362 | 81 | −0.6652 | −100.35 | 14 |
+| VWAP Pullback xStock, reach 6.0 | Before reset | 1 | 1 | 0 | −1.1390 | −1.92 | 0 |
+| | Since reset | 469 | 412 | 78 | −0.8806 | −139.86 | 0 |
+
+Against the Dec 17 snapshot, these rows were added as filled with a close after that cutoff: crypto Strong Bull Trend 5 (1 winner), crypto VWAP Bounce 0, crypto VWAP Pullback 0, xStock Strong Bull Trend 56 (22 winners), and xStock VWAP Pullback 5 (0 winners). The differences in the rounded cumulative net P&L totals were −$4.64, $0.00, $0.00, +$16.45, and −$2.09. xStock Strong Bull Trend's cumulative mean moved from −0.9138 % to −0.6652 %; the 56 new closes are one week of one strategy and carry no claim beyond that.
+
+**Open shares:** Strong Bull Trend accounted for 214/334 (64.1%) crypto opens since reset, 91/128 (71.1%) before 8c and 123/206 (59.7%) after 8c. VWAP Pullback accounted for 469/1,548 (30.3%) xStock opens since reset; Strong Bull Trend 455/1,548 (29.4%). Part E returned all six batch-stamped settings at their deployed values, including the Strong Bull Trend override. Part E reads only the `reach_atr_max` and `min_rr` rows for these strategies and the wildcard; the latest `updated_at` among them is 2026-09-20 21:19:29, the batch's own write. It does not read the module's other constants and cannot show a deleted row.
+
+**Archive stages:** 35,052 matching events from read 10 to this snapshot (5.95 days, against read 10's 6.57), all `paper_sim`. The stage counts below are over the registered five cells. `fill_policy` and `rtb_revalidate` are counted at their own stages. An admission can recur and does not identify a trade.
+
+| Cell | Admitted | Entry fill | Fill policy | RTB price | RTB price shadow | RTB revalidation | SQE |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Strong Bull Trend crypto | 4,049 | 13 | 15,796 | 62 | 3,686 | 25 | 164 |
+| VWAP Bounce crypto | 75 | 1 | 2,924 | 7 | 98 | 1 | 17 |
+| VWAP Pullback crypto | 816 | 0 | 1,667 | 8 | 159 | 0 | 0 |
+| Strong Bull Trend xStock | 602 | 80 | 6 | 145 | 3,973 | 143 | 17 |
+| VWAP Pullback xStock | 67 | 10 | 2 | 14 | 413 | 10 | 2 |
+
+Against read 10, the moves recorded for the next read are crypto Strong Bull Trend admissions (1,888 → 4,049) and RTB price shadow rows on both Strong Bull Trend cells (718 → 3,686 crypto; 652 → 3,973 xStock), and xStock Strong Bull Trend RTB revalidations (8 → 143: 72 `xstock_weekend_closure`, 57 non-positive Net Expectancy, 14 regime weight). They are not a ranking: by absolute change, crypto `fill_policy` rows also rose (VWAP Bounce +1,288, VWAP Pullback +477, Strong Bull Trend +371). These are archive event counts over unequal windows, not trades, and no cause is claimed here; the counts are recorded for the next read to compare.
+
+The read makes no settings change. Resolve the current carrier only after this evidence is pushed, then arm the Dec 30 12:00 UTC read.
+
 ### (c) Objectives
 | objective | result | evidence |
 |---|---|---|

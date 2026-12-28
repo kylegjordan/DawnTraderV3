@@ -100,7 +100,7 @@ describe('P6 — the refresh wiring, proved at the source', () => {
     const ri = src.indexOf('const _rpxInputs = resolveFillEconInputs(signal as any, sqeAssetClass);');
     expect(ri).toBeGreaterThan(retire);
     expect(rp).toBeGreaterThan(ri);
-    expect(src.slice(ri - 120, ri)).toMatch(/if \(_rpAsk\.ok\) \{\s*try \{\s*$/);
+    expect(src.slice(ri - 120, ri)).toMatch(/if \(_rpUse\) \{\s*try \{\s*$/);
     expect(src).toMatch(/inputs: _rpxInputs,/);
     expect(src).toMatch(/policy: resolveFillPolicy\(sqeAssetClass, 'entry'\)/);
   });

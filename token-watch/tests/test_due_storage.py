@@ -532,15 +532,16 @@ check("★ C-2 installs the fixed snapshot producer and never widens the live st
 import re as _re  # noqa: E402
 _tools = (_re.search(r'^TOOLS="([^"]*)"', inst, _re.M) or [None, ""])[1].split()
 _core = (_re.search(r'^CORE="([^"]*)"', inst, _re.M) or [None, ""])[1].split()
-check("P12 + B-TOKEN-WATCH-BIRTH-CAP: CORE = the five modules the follow-up and summary import, plus providers.py "
-      "(the one egress, which the birth cap's vendor calls pass through) and birthcap.py",
+check("P12 + B-TOKEN-WATCH-BIRTH-CAP + P10 KD-271: CORE = the five modules the follow-up and summary import, plus "
+      "providers.py (the one egress), birthcap.py, and the follow-up unit's measuring parent and stop-post reader",
       set(_core) == {"follow_up.py", "summary.py", "budget.py", "promote.py", "obs_fold.py", "providers.py",
-                     "birthcap.py"}, _core)
-check("the installer carries TOOLS (the storage batch's two + follow-up's five + the birth-cap review exporter)",
+                     "birthcap.py", "measured_run.py", "measure_stoppost.py"}, _core)
+check("the installer carries TOOLS (the storage batch's two + follow-up's five + the birth-cap review exporter "
+      "+ the P10 R3 grader)",
       set(_tools) == {
           "tools/backfill_consumed_from.py", "tools/due_census.py", "tools/census_cold_versions.py",
           "tools/drain_closed_journals.py", "tools/backlog_census.py", "tools/move_followup_cursor.py",
-          "tools/derive_obs_window.py", "tools/export_birthcap_review.py"}, _tools)
+          "tools/derive_obs_window.py", "tools/export_birthcap_review.py", "tools/p10_r3_grade.py"}, _tools)
 
 shutil.rmtree(ROOT, ignore_errors=True)
 print("%d passed, %d failed" % (PASS, FAIL))

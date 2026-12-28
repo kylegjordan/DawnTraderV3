@@ -1,0 +1,103 @@
+round 1 rows rebuilt: 25 distinct clauses (25 rows; G0 and G1 are two forks, so distinct by fork key)
+
+STRATUM G2: census 617; less defect-shape 8; less round-1 13 (overlap 2); population 598
+  14 cards; k = 1; drawn 12: ['C3.2#1', 'C3.3#2', 'C5.8#1', 'C5.8#2', 'C6.5#2', 'C7.9#1', 'C7.9#2', 'C9.1#2', 'X1.2#1', 'X2.5#1', 'X3.4#1', 'X3.9#2']
+  G2-1 [guard-arm-terminates] C3.2#1 A24 F2  PATH_CARDS_C02_FILLED.md:276  (m = 220)
+    cut  signal-orchestrator.ts:706: if (!_cb.ok) return _cbRefuse(_cb.reason);
+    read server/services/signal-orchestrator.ts:1481
+    clause: F2: not reached: signal-orchestrator.ts:706, the refusal returns first
+  G2-2 [guard-arm-terminates] C3.3#2 A10 F2  PATH_CARDS_C02_FILLED.md:362  (m = 5)
+    cut  signal-orchestrator.ts:838: } else if (_decision.action === 'reject') {
+    read server/services/signal-orchestrator.ts:884
+    clause: F2: not reached: signal-orchestrator.ts:838, the reject arm returns at :858
+  G2-3 [guard-arm-terminates] C5.8#1 A22 F3  PATH_CARDS_C04_FILLED.md:39  (m = 75)
+    cut  ready_to_buy_service.ts:2403: if (!p.assetClass) return { r: -Infinity, pwinFloored: false };
+    read server/core/rtb/ready_to_buy_service.ts:2416
+    clause: F3: not reached: ready_to_buy_service.ts:2403, the class test returns first
+  G2-4 [guard-arm-terminates] C5.8#2 A1 F3  PATH_CARDS_C04_FILLED.md:62  (m = 8)
+    cut  ready_to_buy_service.ts:2397: if (!Number.isFinite(p.entry) || !Number.isFinite(p.stop)) return { r: -Infinity, pwinFloored: false };
+    read server/core/rtb/ready_to_buy_service.ts:2418
+    clause: F3: not reached: ready_to_buy_service.ts:2397, a non-finite entry or stop returns first
+  G2-5 [guard-arm-terminates] C6.5#2 A8 F1  PATH_CARDS_C04_FILLED.md:236  (m = 2)
+    cut  active-execution-engine.ts:7400: if (_claim !== 'claimed') {
+    read server/services/active-execution-engine.ts:7489
+    clause: F1: not reached: active-execution-engine.ts:7400, the refusal is a tested value and never throws to the catch
+  G2-6 [guard-arm-terminates] C7.9#1 A4 F4  PATH_CARDS_C04_FILLED.md:463  (m = 16)
+    cut  active-execution-engine.ts:1206: if (!_tickAge.ok) return { pass: false, reason: _tickAge.reason, kind: _tickAge.kind, snapshot: null, warmthMaxAgeMs: null };
+    read server/services/active-execution-engine.ts:1316
+    clause: F4: not reached: active-execution-engine.ts:1206, the tick-age check returns first
+  G2-7 [guard-arm-terminates] C7.9#2 A33 F1  PATH_CARDS_C04_FILLED.md:535  (m = 203)
+    cut  active-execution-engine.ts:8055: if (!_gate.pass) {
+    read server/services/active-execution-engine.ts:8335
+    clause: F1: not reached: active-execution-engine.ts:8055, the gate refusal returns first
+  G2-8 [guard-arm-terminates] C9.1#2 A4 F1 (read throws other error)  PATH_CARDS_C05_FILLED.md:918  (m = 7)
+    cut  active-execution-engine.ts:3270: if (!isDbConnectionClassError(readErr)) throw readErr;
+    read server/services/active-execution-engine.ts:3346
+    clause: F1 (read throws other error): not reached: active-execution-engine.ts:3270, a non-connection error is rethrown
+  G2-9 [guard-arm-terminates] X1.2#1 A3 F4  PATH_CARDS_C06_FILLED.md:472  (m = 20)
+    cut  scanner.ts:849: if (ohlc.length < minOhlcHistoryBars) continue;
+    read server/asset_classes/xstock_spot/scanner.ts:864
+    clause: F4: not reached: scanner.ts:849, short or absent history
+  G2-10 [guard-arm-terminates] X2.5#1 A2 F10  PATH_CARDS_C07_FILLED.md:66  (m = 2)
+    cut  eval-cycle.ts:895: if (!_xPolicyDecision.admitted) {
+    read server/asset_classes/xstock_spot/eval-cycle.ts:1234
+    clause: F10: not reached: eval-cycle.ts:895, the fill-policy refusal leaves the lane first
+  G2-11 [guard-arm-terminates] X3.4#1 A22 F3  PATH_CARDS_C07_FILLED.md:371  (m = 5)
+    cut  active-dispatch.ts:279: if (!(e instanceof MoneyHeldUnavailable)) throw e;
+    read server/asset_classes/xstock_spot/active-dispatch.ts:294
+    clause: F3: not reached: active-dispatch.ts:279, the untyped error is rethrown first
+  G2-12 [guard-arm-terminates] X3.9#2 A2 F1  PATH_CARDS_C07_FILLED.md:496  (m = 1)
+    cut  signal-orchestrator.ts:1261: if (!_mtPolicyDecision.admitted) {
+    read server/services/signal-orchestrator.ts:1702
+    clause: F1: not reached: signal-orchestrator.ts:1261, the fill policy refuses first
+
+STRATUM H2: census 178; less defect-shape 13; less round-1 12 (overlap 3); population 156
+  23 cards; k = 1; drawn 12: ['C1.5#1', 'C2.1#2', 'C2.16#2', 'C3.2#1', 'C3.3#2', 'C3.5#1', 'C3.10#2', 'C4.5#2', 'C5.8#2', 'C6.5#1', 'C6.7#1', 'C7.2#1']
+  H2-1 [head-contains] C1.5#1 A2 F2  PATH_CARDS_C01_FILLED.md:200  (m = 1)
+    cut  server/services/fx5-scanner.ts:1082: if (survivorAny.dbsScore === undefined && ohlcEntry && ohlcEntry.ohlcFull && ohlcEntry.ohlcFull.length >= 20) {
+    read server/services/fx5-scanner.ts:1094
+    clause: F2: not reached: server/services/fx5-scanner.ts:1082, no usable OHLC, or atr not above 0 at :1084
+  H2-2 [head-contains] C2.1#2 A4 F4  PATH_CARDS_C01_FILLED.md:318  (m = 1)
+    cut  signal-orchestrator.ts:2942: if (activeStrategies.size === 0) {
+    read server/services/signal-orchestrator.ts:2943
+    clause: F4: not reached: signal-orchestrator.ts:2942, strategies run, so the no-strategies test is false
+  H2-3 [head-contains] C2.16#2 A36 F3  PATH_CARDS_C02_FILLED.md:178  (m = 2)
+    cut  signal-orchestrator.ts:3610: if (orbAssetClass === 'xstock_spot') {
+    read server/services/signal-orchestrator.ts:3626
+    clause: F3: not reached: signal-orchestrator.ts:3610, the class gate if (orbAssetClass === 'xstock_spot') is false on this crypto_spot pipe (orbAssetClass = assetClass at :3609), so the block at :3610-3632 that holds this line is skipped
+  H2-4 [head-contains] C3.2#1 A11 F19  PATH_CARDS_C02_FILLED.md:263  (m = 24)
+    cut  signal-orchestrator.ts:996: if (!_regime.inputs) {
+    read server/services/signal-orchestrator.ts:1006
+    clause: F19: not reached: signal-orchestrator.ts:996, live regime inputs are present under this cell
+  H2-5 [head-contains] C3.3#2 A4 F3  PATH_CARDS_C02_FILLED.md:356  (m = 6)
+    cut  signal-orchestrator.ts:808: if (_decision.action === 'passthrough') {
+    read server/services/signal-orchestrator.ts:832
+    clause: F3: not reached: signal-orchestrator.ts:808, a reject decision skips the passthrough arm
+  H2-6 [head-contains] C3.5#1 A2 F4  PATH_CARDS_C02_FILLED.md:413  (m = 7)
+    cut  active-position-sizing.ts:197: if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
+    read server/services/active-position-sizing.ts:198
+    clause: F4: not reached: active-position-sizing.ts:197, entryPrice is valid so the branch is not taken
+  H2-7 [head-contains] C3.10#2 A6 F9  PATH_CARDS_C02_FILLED.md:590  (m = 1)
+    cut  signal-orchestrator.ts:1601: } else if ((fx5Data?.volume24h ?? 0) > 0) {
+    read server/services/signal-orchestrator.ts:1602
+    clause: F9: not reached: signal-orchestrator.ts:1601, 0 is not above 0
+  H2-8 [head-contains] C4.5#2 A3 F2  PATH_CARDS_C03_FILLED.md:249  (m = 7)
+    cut  signal_quality_evaluator.ts:234: if (filters) {
+    read server/core/filters/signal_quality_evaluator.ts:236
+    clause: F2: not reached: signal_quality_evaluator.ts:234, no row (and a throwing read goes to :240)
+  H2-9 [head-contains] C5.8#2 A2 F1  PATH_CARDS_C04_FILLED.md:63  (m = 1)
+    cut  ready_to_buy_service.ts:2418: if (p.chosenNetEv != null && Number.isFinite(p.chosenNetEv) && distStop > 0) {
+    read server/core/rtb/ready_to_buy_service.ts:2419
+    clause: F1: not reached: ready_to_buy_service.ts:2418, chosenNetEv unusable or distStop not above 0, so the overwrite is skipped
+  H2-10 [head-contains] C6.5#1 A2 F6  PATH_CARDS_C04_FILLED.md:214  (m = 6)
+    cut  ready_to_buy_service.ts:1904: } else if (_p11 === 'invalid_limit' || _p11 === 'age_unknown') {
+    read server/core/rtb/ready_to_buy_service.ts:1905
+    clause: F6: not reached: ready_to_buy_service.ts:1904, the plan-age check is not invalid on this cell
+  H2-11 [head-contains] C6.7#1 A2 F2  PATH_CARDS_C04_FILLED.md:285  (m = 3)
+    cut  active-execution-engine.ts:7652: if (aj19Diagnostic.isDryRunNoGuardrails()) {
+    read server/services/active-execution-engine.ts:7653
+    clause: F2: not reached: active-execution-engine.ts:7652, the dry-run flag is off on this cell
+  H2-12 [head-contains] C7.2#1 A7 F4  PATH_CARDS_C04_FILLED.md:387  (m = 1)
+    cut  expectancy.ts:585: if (tradeMeta.levelGeometry !== 'mid' && tradeMeta.levelGeometry !== 'sided') {
+    read server/core/calculations/expectancy.ts:586
+    clause: F4: not reached: expectancy.ts:585, levelGeometry is valid, so the throw is not taken

@@ -20,6 +20,7 @@
  */
 
 import { HYBRID_PARAMS, CANDLE_INTERVALS_MS } from '../config/system-guards.js';
+import type { SignalEvalProvenanceInput } from './data-archive/signal-eval-archiver.js';
 import type { 
   PatternSignal, 
   PatternType,
@@ -40,6 +41,8 @@ export interface QuantSignal {
   timestamp: number;
   expectancy?: number;
   metadata?: Record<string, any>;
+  /** B-PAPER-LANE-PROVENANCE (row 106, P1): the quant parent's decision provenance, carried through `...q`. */
+  decisionProvenance?: SignalEvalProvenanceInput;
 }
 
 export interface HybridSignal extends QuantSignal {
@@ -52,6 +55,9 @@ export interface HybridSignal extends QuantSignal {
   decayAge: number;                   // Directive 10.5: Age in candle units
   predictiveConfidence?: number;
   componentScores: ComponentScores;
+  /** B-PAPER-LANE-PROVENANCE (row 106, P1): the matched pattern's timeframe — computed for the timeframe guard below
+   *  and, until this batch, never returned, so the hybrid's provenance could not say which bars the pattern was on. */
+  patternTimeframe?: Timeframe;
 }
 
 export class HybridIntegrationService {
@@ -185,6 +191,7 @@ export class HybridIntegrationService {
         hybridStrategy,
         patternType: match.pattern,
         patternStrength: match.strength,
+        patternTimeframe,
         effectivePatternStrength: effectiveStrength,
         decayAge: deltaCandles,
         predictiveConfidence: match.predictiveConfidence,

@@ -54,7 +54,7 @@ import { isCapacityBlock, type TradingMode, type CapacityGuardrailCode } from '.
 // P19-B5a: active-path RTB reject capture (structurally dormant — queue is empty in VTS/passive).
 import { tradingModeToRunMode } from '../../services/run-mode-controller.js';
 // B-RTB-REFRESH-LIVE-PRICE (row 59e): the refresh's price decision (pure) and the shadow measurement it records.
-import { decideRetirement, type RetirementAsk, type RetirementDecision, type PriorBreach } from './rtb-price-retirement.js';
+import { decideRetirement, usableAsk, unusableReason, type RetirementAsk, type RetirementDecision, type PriorBreach } from './rtb-price-retirement.js';
 import { entryFillShadow } from '../trading/entry-booking.js';
 import { getPerClassTargetGate } from '../calculations/expectancy.js';
 
@@ -488,6 +488,11 @@ interface SignalRefreshState {
   /** Verdict flips seen since the last shadow row (carried on the next row; Langston Step-4 CONDITION 3). */
   shadowFlipsSinceRow: number;
   rrFloor: { value: number | null; unresolved: boolean } | null;
+  /** B-RTB-REFRESH-INCARNATION (#1275, P4): the `queued_at` (ms) of the incarnation this entry last saw. A re-issue keeps
+   *  `signalId` (the key — upsert, #1190) and rewrites `queued_at`, so a different value means new levels: `priceBreach`
+   *  is reset (a breach counts consecutive refusals on the SAME level, `rtb-price-retirement.ts:11-12`). The three shadow
+   *  fields are the archive sampler's rate limiter, not level memory, and are kept (Langston Step-2 C-1). */
+  queuedAtMs: number | null;
 }
 
 /** `B-RTB-REFRESH-LIVE-PRICE` ([C1](b), `#1189`): what `promoteSignal` did. Since #1136 the engine opens only on `'claimed'`. */
@@ -503,6 +508,8 @@ interface SignalRefreshState {
 // 'opened_pending_delete' = a trade already OPENED from this row and its delete is still owed — never open it again
 // (B-1). 'promotion_setting_unresolved' = an `rtb_promotion` constant could not be read; refused like P11's unreadable
 // limit, never treated as OFF (B-2(i)).
+// B-RTB-REFRESH-INCARNATION (#1275, P6): 'reissued' = the row's queued_at differs from the copy the engine RANKED — the
+// upsert re-issued it between rank and claim, so this is not the plan that was chosen. Not opened; stays queued.
 export type PromoteOutcome =
   | 'claimed'
   | 'missing'
@@ -513,7 +520,8 @@ export type PromoteOutcome =
   | 'unpriced'
   | 'parked'
   | 'opened_pending_delete'
-  | 'promotion_setting_unresolved';
+  | 'promotion_setting_unresolved'
+  | 'reissued';
 /** Every non-'claimed' outcome, for the engine's `deferredPreClaim{by reason}` counter. */
 export type PromoteRefusal = Exclude<PromoteOutcome, 'claimed'>;
 /** C-5 compile-time exhaustiveness: adding a PromoteOutcome member without classifying it here fails to compile. */
@@ -527,6 +535,9 @@ export const PROMOTE_REFUSAL_KIND = {
   parked: 'defer',
   opened_pending_delete: 'nothing_to_do',
   promotion_setting_unresolved: 'restore_global',
+  // B-RTB-REFRESH-INCARNATION (#1275, P6): the row was re-issued between the rank and the claim — not opened, uncharged,
+  // unparked, left queued so the next rank sees the new copy (Langston Step-2 item 3).
+  reissued: 'defer',
 } as const satisfies Record<PromoteRefusal, 'nothing_to_do' | 'defer' | 'restore_global' | 'deleted'>;
 /** #1136 gate B: what a filled promotion claim holds. `parkMs`/`cap` are 0 when the setting is OFF (absent). */
 interface PromotionClaim {
@@ -639,6 +650,48 @@ class ReadyToBuyService {
     return `${mode}:${signalId}`;
   }
 
+  /**
+   * B-RTB-REFRESH-INCARNATION (#1275, P1/P2/P5, Langston C-6): say why a refresh write matched nothing. ONE re-read for
+   * the whole list: present with a different `queued_at` ⇒ re-issued after the pass read it (the write was correctly
+   * averted); absent ⇒ another path removed it; the re-read threw, or the row is present with the SAME `queued_at` (no
+   * known cause) ⇒ read failed, counted and logged, and treated as before (no claim of a re-issue). Each row is logged
+   * and counted per (mode, class) in the funnel tracker, outside its balance identity.
+   */
+  private async _classifyUnmatched(
+    mode: TradingMode, arm: 'update' | 'delete', rows: RtbSignal[],
+  ): Promise<{ reissued: string[]; removed: string[]; readFailed: string[] }> {
+    const out = { reissued: [] as string[], removed: [] as string[], readFailed: [] as string[] };
+    if (rows.length === 0) return out;
+    let current: Map<string, number> | null = null;
+    try {
+      const found = await storage.getRtbSignalIncarnations(mode, rows.map((r) => r.id));
+      current = new Map(found.map((f) => [f.id, new Date(f.queuedAt).getTime()] as const));
+    } catch (err) {
+      console.error(`[B-RTB-REFRESH-INCARNATION][REREAD_FAILED] mode=${mode} arm=${arm} rows=${rows.length}:`, err instanceof Error ? err.message : err);
+    }
+    for (const r of rows) {
+      const readMs = new Date(r.queuedAt).getTime();
+      const nowMs = current?.get(r.id);
+      const c = asValidAssetClass(r.assetClass);
+      const fc: FunnelAssetClass | undefined = (c === 'crypto_spot' || c === 'xstock_spot') ? c : undefined;
+      const tag = `mode=${mode} arm=${arm} class=${r.assetClass} ${r.symbol}/${r.strategy} row=${r.id} readQueuedAt=${new Date(readMs).toISOString()}`;
+      if (current !== null && nowMs !== undefined && nowMs !== readMs) {
+        out.reissued.push(r.id);
+        console.log(`[B-RTB-REFRESH-INCARNATION][REISSUED_MID_PASS] ${tag} nowQueuedAt=${new Date(nowMs).toISOString()}`);
+        if (fc) recordActiveRtbRefresh(mode, fc, arm === 'update' ? { reissuedMidPassUpdate: 1 } : { reissuedMidPassDelete: 1 });
+      } else if (current !== null && nowMs === undefined) {
+        out.removed.push(r.id);
+        console.log(`[B-RTB-REFRESH-INCARNATION][REMOVED_MID_PASS] ${tag}`);
+        if (fc) recordActiveRtbRefresh(mode, fc, { removedMidPass: 1 });
+      } else {
+        out.readFailed.push(r.id);
+        console.warn(`[B-RTB-REFRESH-INCARNATION][UNMATCHED_UNEXPLAINED] ${tag} ${current === null ? 'reread=threw' : 'reread=same_incarnation'}`);
+        if (fc) recordActiveRtbRefresh(mode, fc, { reissueReadFailed: 1 });
+      }
+    }
+    return out;
+  }
+
   private getSignalRefreshState(mode: TradingMode, signalId: string): SignalRefreshState {
     const key = this._refreshKey(mode, signalId);
     if (!this.signalRefreshStates.has(key)) {
@@ -650,6 +703,7 @@ class ReadyToBuyService {
         lastShadowWouldRefuse: null,
         shadowFlipsSinceRow: 0,
         rrFloor: null,
+        queuedAtMs: null,
       });
     }
     return this.signalRefreshStates.get(key)!;
@@ -1036,7 +1090,7 @@ class ReadyToBuyService {
       const cycleStart = performance.now();
       
       // Collect batch operations for efficient DB writes
-      const bulkUpdates: Array<{ id: string; updates: Partial<RtbSignal> }> = [];
+      const bulkUpdates: Array<{ id: string; queuedAt: Date; updates: Partial<RtbSignal> }> = [];
       const bulkDeletes: string[] = [];
       let reconfirmedCount = 0;
       let expiredCount = 0;
@@ -1077,6 +1131,17 @@ class ReadyToBuyService {
             if (this.claimedRows.has(signal.id)) return;
             const _refreshState = this.getSignalRefreshState(mode, signal.signalId);
             _refreshState.isRefreshing = true;
+            // B-RTB-REFRESH-INCARNATION (#1275, P4 / A-5): a re-issue between passes keeps this entry (same signalId) but
+            // carries new levels. Reset the breach so an xStock is retired only on two consecutive refusals of ONE set of
+            // levels, as the rule states; keep rrFloor and the shadow sampler (C-1). Synchronous, before the price check.
+            const _rowQueuedAtMs = new Date(signal.queuedAt).getTime();
+            if (_refreshState.queuedAtMs !== null && _refreshState.queuedAtMs !== _rowQueuedAtMs) {
+              if (_refreshState.priceBreach !== null) {
+                console.log(`[B-RTB-REFRESH-INCARNATION][BREACH_RESET] mode=${mode} ${signal.symbol}/${signal.strategy} row=${signal.id} queuedAt ${new Date(_refreshState.queuedAtMs).toISOString()}→${new Date(_rowQueuedAtMs).toISOString()} passes=${_refreshState.priceBreach.passes}`);
+              }
+              _refreshState.priceBreach = null;
+            }
+            _refreshState.queuedAtMs = _rowQueuedAtMs;
             try {
               // Directive 11.0E: Normalize symbol for consistent comparisons
               const normalizedSymbol = normalizePairKey(signal.symbol);
@@ -1181,6 +1246,10 @@ class ReadyToBuyService {
               // hygiene; the open still refuses a bad fill on its own (row 59 increment 1).
               let _rpx: RepriceAtAsk | null = null; // B-ENTRY-GATE (#1224) P6 — set inside the price block below
               let _rpPriced: SQEInput['priced']; // B-ENTRY-GATE (#1224) P2 — the same ask, handed to the SQE's EntryWindow
+              // B-DISPLAY-TRIGGER-PRICE (row 3c) P7: the instant that ask is aged from — the read instant minus its age — and
+              // the clock that age is on ('venue' or 'receipt', carried from the source, Langston F-2). Set beside `_rpPriced`
+              // from the same usable ask and from nothing else (`now` is the pass clock, later than the read).
+              let _rpObserved: { atMs: number; clock: 'venue' | 'receipt' } | null = null;
               {
                 const _rpAsk: RetirementAsk = asks?.get(`${mode}:${signal.symbol}:${signal.strategy}`) ?? { ok: false, reason: 'ask_not_supplied' };
                 const _rpStop = parseFloat(String(signal.stopPrice));
@@ -1206,9 +1275,13 @@ class ReadyToBuyService {
                   if (_fCls) recordActiveRtbRefresh(mode, _fCls, { rejectedInRefresh: 1 });
                   return;
                 }
+                // B-ENTRY-GATE increment E (P1/P2): the shadow MEASURES at any read ask and records the decision's reason; every
+                // consumer below that ACTS reads only the ask the decision ruled usable (`usableAsk`), never `_rpAsk.ok`.
                 if (_rpAsk.ok) this._maybeArchivePriceShadow(mode, signal, sqeAssetClass, _rpAsk, _rpStop, _rpTarget, _refreshState, _rp.decision);
-                _rpPriced = _rpAsk.ok ? { ok: true, price: _rpAsk.ask, ageMs: _rpAsk.ageMs, source: _rpAsk.basis } : { ok: false, reason: _rpAsk.reason };
-                this._tallyPricedHour(sqeAssetClass, normalizedSymbol, _rpAsk.ok); // P7: the per-symbol record the xStock seed is read from
+                const _rpUse = usableAsk(_rpAsk, _rp.decision);
+                _rpPriced = _rpUse ? { ok: true, price: _rpUse.ask, ageMs: _rpUse.ageMs, source: _rpUse.basis } : { ok: false, reason: unusableReason(_rpAsk, _rp.decision) };
+                _rpObserved = _rpUse ? { atMs: _rpUse.readAtMs - _rpUse.ageMs, clock: _rpUse.clock } : null;
+                this._tallyPricedHour(sqeAssetClass, normalizedSymbol, _rpUse !== null); // P7: the per-symbol record the xStock seed is read from
 
                 // ⭐ B-ENTRY-GATE (#1224) increment B, P6 (pre-audit A-4): RE-PRICE THE PLAN AT THE LIVE ASK, every priced pass.
                 // Net EV, the maker/taker choice and the worse-side window are asked AT TODAY'S PRICE, as the open will ask them;
@@ -1217,7 +1290,7 @@ class ReadyToBuyService {
                 // (the refresh's own DELETE; the exploration stamp's NetEV reprieve still applies) instead of reaching the open.
                 // No ask ⇒ no decision on price (the plan-price path stands, exactly as before), and never a retirement.
                 // A missing setting is LOUD and also no decision — it never invents a value.
-                if (_rpAsk.ok) {
+                if (_rpUse) {
                   try {
                     const _rpxInputs = resolveFillEconInputs(signal as any, sqeAssetClass);
                     // Row `8c` (S4): a sided triple's maker arm rests at the bid recorded at the build; a sided stamp without it
@@ -1228,16 +1301,16 @@ class ReadyToBuyService {
                       inputs: _rpxInputs,
                       planEntry: Number(signal.entryPrice),
                       planEntryMaker: _rpxInputs.levelGeometry === 'sided' ? _rpxMaker as number : Number(signal.entryPrice),
-                      ask: _rpAsk.ask,
+                      ask: _rpUse.ask,
                       worseSideFrac: getCachedNumberRequired('entry_gate', 'entry_window_worse_side_frac',
                         { exchange: '*', assetClass: sqeAssetClass, strategy: '*', regime: '*' }),
                       policy: resolveFillPolicy(sqeAssetClass, 'entry'),
                     });
                     // Logged only when it changes something (a refusal, or a different arm than stored) — one line per queued
                     // row per pass would be the same flood P9 just stopped in the refresh trace.
-                    if (!_rpx.admitted || _rpx.chosenMode !== (signal as any).chosenEntryMode) console.log(`[B-ENTRY-GATE][P6][REPRICE:${mode}] ${normalizedSymbol}/${signal.strategy} class=${sqeAssetClass} ask=${_rpAsk.ask} entry=${signal.entryPrice} ` +
+                    if (!_rpx.admitted || _rpx.chosenMode !== (signal as any).chosenEntryMode) console.log(`[B-ENTRY-GATE][P6][REPRICE:${mode}] ${normalizedSymbol}/${signal.strategy} class=${sqeAssetClass} ask=${_rpUse.ask} entry=${signal.entryPrice} ` +
                       `policy=${_rpx.policy} admitted=${_rpx.admitted} mode=${_rpx.chosenMode ?? 'none'} chosenNetEV=${_rpx.chosenNetEV} takerAtAsk=${_rpx.takerNetEvAtAsk} ` +
-                      `maker=${_rpx.makerNetEVAdjusted} windowRefused=${_rpx.windowRefused} askAgeMs=${_rpAsk.ageMs} basis=${_rpAsk.basis}${_rpx.reason ? ` reason=${_rpx.reason}` : ''}`); // P10: the age + source judged
+                      `maker=${_rpx.makerNetEVAdjusted} windowRefused=${_rpx.windowRefused} askAgeMs=${_rpUse.ageMs} basis=${_rpUse.basis}${_rpx.reason ? ` reason=${_rpx.reason}` : ''}`); // P10: the age + source judged
                   } catch (rpxErr) {
                     console.error(`[B-ENTRY-GATE][P6][REPRICE_UNRESOLVED:${mode}] ${normalizedSymbol}/${signal.strategy} class=${sqeAssetClass}: ` +
                       `${rpxErr instanceof Error ? rpxErr.message : String(rpxErr)} — no decision on price this pass`);
@@ -1349,12 +1422,23 @@ class ReadyToBuyService {
               // Directive 11.0E: Queue update with FinalScore-native metrics
               bulkUpdates.push({
                 id: signal.id,
+                // B-RTB-REFRESH-INCARNATION (#1275, P1): the incarnation this pass read; the write matches it or nothing.
+                queuedAt: new Date(signal.queuedAt),
                 updates: {
                   status: 'reconfirmed',
                   confidence: confidence.toString(),
                   // B-ENTRY-GATE (#1224) P7: the priced-pass record — the refresh is its ONLY writer (the upsert never sets it).
+                  // B-DISPLAY-TRIGGER-PRICE (row 3c) P7: the ask, its instant and its clock ride the PRICED arm only, so an
+                  // unpriced pass never writes over them; `passes > 0` already says the stored ask is not from this pass.
+                  // The arm is chosen by `_rpPriced?.ok` ALONE (Langston F-1): `last_priced_at` is read by promotion, so a
+                  // display-side gap must never send a priced pass down the unpriced arm. The three display columns are
+                  // nested on `_rpObserved` — all three set, or all three NULL: a gap fails the cell CLOSED to 'not yet priced'
+                  // (a kept older ask would render as current, since this pass resets the counter — Langston Step-4 r2).
                   ...(_rpPriced?.ok
-                    ? { lastPricedAt: now, consecutiveUnpricedPasses: 0 }
+                    ? { lastPricedAt: now, consecutiveUnpricedPasses: 0,
+                        ...(_rpObserved !== null
+                          ? { lastPricedAsk: _rpPriced.price.toString(), lastPricedAskObservedAt: new Date(_rpObserved.atMs), lastPricedAskClock: _rpObserved.clock }
+                          : { lastPricedAsk: null, lastPricedAskObservedAt: null, lastPricedAskClock: null }) }
                     : { consecutiveUnpricedPasses: (Number((signal as any).consecutiveUnpricedPasses) || 0) + 1 }),
                   // ★ B-RETIRED-SCORE-REMOVAL (#558, A1): finalScore column write REMOVED (column
                   // is now nullable; dropped in Phase B). `refreshedFinalScore` still flows to the
@@ -1433,18 +1517,40 @@ class ReadyToBuyService {
       }
       
       // T3: Batch database operations
+      // B-RTB-REFRESH-INCARNATION (#1275): the pass's own read of each row, by id — the incarnation both writes match.
+      const _passRead = new Map(deduplicatedSignals.map((sig) => [sig.id, sig] as const));
       if (bulkDeletes.length > 0) {
         const _deleting = new Set(bulkDeletes);
+        // P3 / Langston Step-2 C-2: ids the re-read PROVED re-issued. Filled only on the success path, so a delete that
+        // throws leaves it empty and the `finally` removes every attempted entry, exactly as before — no attempted id can
+        // stay latched.
+        const _keep = new Set<string>();
         try {
-          const deleted = await storage.deleteRtbSignalsByIds(bulkDeletes);
-          performanceMonitor.recordQueueRemove(deleted);
-          console.log(`[T3][BATCH_DELETE] deleted=${deleted} signals`);
+          // P2: one incarnation-scoped statement; the ids it actually removed, so a partial delete reports as partial.
+          const _pairs = [..._deleting].map((id) => ({ id, queuedAt: new Date(_passRead.get(id)!.queuedAt) }));
+          const deletedIds = await storage.deleteRtbSignalsByIncarnation(mode, _pairs);
+          performanceMonitor.recordQueueRemove(deletedIds.length);
+          const _deleted = new Set(deletedIds);
+          const _notDeleted = [..._deleting].filter((id) => !_deleted.has(id));
+          const _cls = await this._classifyUnmatched(mode, 'delete', _notDeleted.map((id) => _passRead.get(id)!));
+          for (const id of _cls.reissued) _keep.add(id);
+          console.log(`[T3][BATCH_DELETE] deleted=${deletedIds.length} of ${_deleting.size} reissued=${_cls.reissued.length} removedElsewhere=${_cls.removed.length} reReadFailed=${_cls.readFailed.length}`);
         } finally {
           // B-RTB-REFRESH-LIVE-PRICE ([C1](a) + the map cleanup): a deleted signal's refresh state goes WITH it — releasing
           // the latch held above and ending the map's growth (entries for deleted signals were never removed). On a failed
           // delete the rows remain, now unlatched, and the next pass sees them again.
+          // B-RTB-REFRESH-INCARNATION (#1275, P3): EXCEPT an id proven re-issued — its new copy is still queued and shares
+          // this entry (same signalId). Keep the entry, release the latch, reset the breach (new levels), keep rrFloor and
+          // the shadow sampler (C-1). Never create an entry here.
           for (const sig of deduplicatedSignals) {
-            if (_deleting.has(sig.id)) this.signalRefreshStates.delete(this._refreshKey(mode, sig.signalId));
+            if (!_deleting.has(sig.id)) continue;
+            const key = this._refreshKey(mode, sig.signalId);
+            if (_keep.has(sig.id)) {
+              const st = this.signalRefreshStates.get(key);
+              if (st) { st.isRefreshing = false; st.priceBreach = null; st.queuedAtMs = null; }
+            } else {
+              this.signalRefreshStates.delete(key);
+            }
           }
         }
       }
@@ -1453,8 +1559,10 @@ class ReadyToBuyService {
       }
       
       if (bulkUpdates.length > 0) {
-        const updated = await storage.updateRtbSignalsBatch(bulkUpdates);
-        console.log(`[T3][BATCH_UPDATE] updated=${updated} signals`);
+        // P1: each row matches the incarnation the pass read, or nothing; an unmatched row is re-read to say why.
+        const _upd = await storage.updateRtbSignalsBatch(mode, bulkUpdates);
+        const _cls = await this._classifyUnmatched(mode, 'update', _upd.unmatched.map((id) => _passRead.get(id)!));
+        console.log(`[T3][BATCH_UPDATE] updated=${_upd.updated} of ${bulkUpdates.length} failed=${_upd.failed} reissued=${_cls.reissued.length} removedElsewhere=${_cls.removed.length} reReadFailed=${_cls.readFailed.length}`);
       }
       
       // T3 Metrics: End timing
@@ -1608,6 +1716,9 @@ class ReadyToBuyService {
     st.shadowFlipsSinceRow = 0;
     this._archiveRtbPrice(mode, signal, cls, 'rtb_price_shadow', {
       gate: 'rtb_price_shadow', accepted: true, sample: due ? 'hourly' : 'verdict_change', flipsSinceLastRow: flips, decision: decision.action,
+      // B-ENTRY-GATE increment E (Δ7): WHY the decision ruled as it did, so an `unpriced` row (e.g. `ask_expired`) can be told
+      // from a usable one. `accepted: true` stays: the shadow takes no action, it records the R a taker would have seen.
+      reason: decision.action === 'inside' ? null : decision.reason,
       ask: ask.ask, bid: ask.bid, askAgeMs: ask.ageMs, basis: ask.basis,
       entryPrice: entry, stopPrice: stop, targetPrice: target,
       rrAsk: sh.rrFill, adverseR: sh.adverseR, rrFloor: st.rrFloor.value, rrWouldRefuse: sh.wouldRefuse, rrFloorUnresolved: st.rrFloor.unresolved,
@@ -1841,7 +1952,7 @@ class ReadyToBuyService {
    *  - 'unpriced'                     no recent priced pass (P7): not opened, stays queued.
    *  - 'promotion_setting_unresolved' an rtb_promotion setting could not be read: not opened, stays queued (gate B-2(i)).
    */
-  async promoteSignal(signalId: string): Promise<PromoteOutcome> {
+  async promoteSignal(signalId: string, rankedQueuedAt: Date): Promise<PromoteOutcome> {
     // Gate B JC9: ONE identifier. getRtbSignalById keys on the row id, so the param, the row id and the hold key are one
     // value; every use below reads `rowId` so a later reader cannot pull them apart.
     const rowId = signalId;
@@ -1865,6 +1976,12 @@ class ReadyToBuyService {
       const oldStatus = signal.status || 'active';
       const mode = signal.mode as TradingMode;
       const queuedAt = new Date(signal.queuedAt);
+      // B-RTB-REFRESH-INCARNATION (#1275, P6): open only the copy that was ranked. Ahead of the owed-delete and park checks,
+      // which describe the row read here, not the one ranked. The hold is released by the `finally` below.
+      if (queuedAt.getTime() !== rankedQueuedAt.getTime()) {
+        console.warn(`[B-RTB-REFRESH-INCARNATION][REISSUED_AT_CLAIM] mode=${mode} class=${signal.assetClass} ${normalizedSymbol}/${signal.strategy} id=${rowId} rankedQueuedAt=${rankedQueuedAt.toISOString()} nowQueuedAt=${queuedAt.toISOString()} — re-issued after the rank; not opened, stays queued`);
+        return 'reissued';
+      }
       // Gate B-1: a delete this process owes on THIS incarnation — never open it (opened=true: a trade already exists).
       const owed = this.pendingDeletes.get(rowId);
       if (owed && owed.queuedAt.getTime() === queuedAt.getTime()) {
@@ -2843,6 +2960,9 @@ class ReadyToBuyService {
             gateDecision: {
               gate: 'pair_exclusivity', accepted: false, reason: 'duplicate_pair_active',
               path: 'rtb-queue-admission', holdingStrategy: _holdingStrategy,
+              // B-PAPER-LANE-PROVENANCE (row 106, P4d): the refused birth's id, so this row is told apart from the
+              // signal orchestrator's own SQE refusals (same stage) and joins that birth's records.
+              signalId: input.signalId,
             },
           });
         }
@@ -2979,6 +3099,11 @@ class ReadyToBuyService {
       // behaviour and is its own scoped item; absent stays absent until then.
       regimeWeight: input.regimeWeight,
       decayPenalty: input.decayPenalty,
+      // B-PAPER-LANE-PROVENANCE (row 106, P4b): THIS birth's id. The row's own `signalId` is kept on a re-issue on purpose
+      // (it keys refresh state and the ranker map, `storage.ts` upsert), while this metadata is REPLACED on a re-issue —
+      // so this key names the birth that priced the row, and the engine's metadata spread carries it into the trade.
+      // Written last so a caller-supplied metadata key cannot override it. No decision reads it.
+      decisionSignalId: input.signalId,
     };
 
     // Insert new signal with pre-computed metrics from SQE

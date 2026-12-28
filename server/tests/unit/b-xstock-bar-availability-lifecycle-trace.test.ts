@@ -91,4 +91,32 @@ describe('R1 lifecycle trace', () => {
     expect(RING_SHUTDOWN_FLUSH_TIMEOUT_MS).toBeLessThan(SHUTDOWN_BUDGET_MS);
     expect(XSTOCK_LIFECYCLE_TRACE_CEILING_MS).toBeLessThan(SHUTDOWN_BUDGET_MS);
   });
+
+  // B-ARCHIVE-WRITER-LIFECYCLE P3 (OBJ-3, Step 2 C-2/C-7). MUTATION: raise any row (or add one) and the sum
+  // passes the budget; change the ring store's bound without its row and the second assertion fails.
+  it('the step-by-step budget sums to the shutdown budget, ringFlush is the ring store\'s own bound, and the DECLARED rows are named', async () => {
+    const { SHUTDOWN_STEP_BUDGET_MS, SHUTDOWN_STEP_ENFORCEMENT, OPERATION_QUEUE_SHUTDOWN_WAIT_MS } = await import('../../services/passive-archive/xstock-bar-availability.js');
+    const sum = Object.values(SHUTDOWN_STEP_BUDGET_MS).reduce((a: number, n: number) => a + n, 0);
+    expect(sum).toBe(SHUTDOWN_BUDGET_MS);
+    const { RING_SHUTDOWN_FLUSH_TIMEOUT_MS } = await import('../../asset_classes/xstock_spot/book-state-ring-store.js');
+    expect(SHUTDOWN_STEP_BUDGET_MS.ringFlush).toBe(RING_SHUTDOWN_FLUSH_TIMEOUT_MS);
+    // The queue loop tests the elapsed time after each 100 ms sleep, so its row is the wait plus one poll.
+    expect(SHUTDOWN_STEP_BUDGET_MS.operationQueues).toBe(OPERATION_QUEUE_SHUTDOWN_WAIT_MS + 100);
+    // Every row says how it is held, and exactly one has no mechanism at all: the fence on the sum is not proof the
+    // budget holds end to end for it. Row 119 increment B moved b70Drain from DECLARED to enforced-with-a-declared-leg.
+    expect(Object.keys(SHUTDOWN_STEP_ENFORCEMENT).sort()).toEqual(Object.keys(SHUTDOWN_STEP_BUDGET_MS).sort());
+    const declared = Object.entries(SHUTDOWN_STEP_ENFORCEMENT).filter(([, v]) => v.startsWith('DECLARED')).map(([k]) => k).sort();
+    expect(declared).toEqual(['synchronousStopsAndTrailingStates']);
+    // Row 119 P9: the B70 drain's named reserves partition its row exactly (250 ms of chunk starts at worst, then
+    // 150 ms for a running statement to land, 150 ms for the ledger close, 150 ms for the page). MUTATION: change any
+    // reserve without the row and this fails. (No assertion that the chunk-stop reserve equals the three reserves'
+    // sum: that is its own definition and could not fail — Langston Step 4 increment B, condition 2.)
+    const b70 = await import('../../services/data-archive/archive-batch-writer.js');
+    expect(SHUTDOWN_STEP_BUDGET_MS.b70Drain - b70.B70_CHUNK_STOP_RESERVE_MS).toBe(250);
+    expect([b70.B70_STATEMENT_LANDING_MS, b70.B70_LEDGER_CLOSE_RESERVE_MS, b70.B70_PAGE_RESERVE_MS]).toEqual([150, 150, 150]);
+    // B-ARCHIVE-WRITER-LIFECYCLE Step 4 C-2: the flushes row is enforced for its legs but DECLARED for its page leg
+    // (a synchronous alert-store write no race can preempt). MUTATION: drop that half of the string and this fails.
+    const withDeclaredLeg = Object.entries(SHUTDOWN_STEP_ENFORCEMENT).filter(([, v]) => v.includes('DECLARED')).map(([k]) => k).sort();
+    expect(withDeclaredLeg).toEqual(['archiveDrainFlushes', 'b70Drain', 'synchronousStopsAndTrailingStates']);
+  });
 });

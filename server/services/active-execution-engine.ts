@@ -127,6 +127,13 @@ interface LadderShadowAcc {
   /** ⛔ OURS, NOT THE VENUE'S — never pooled into a refusal rate (P1-13). */
   selfSynthetic: number;
   maxAcceptedAgeMs: { book: number; ticker: number };
+  /**
+   * Row 65 OBJ-3 P8 (Langston C-4): accepted TICKER-rung ages, bucketed. ⛔ FLAT, keyed
+   * `<basis>:<producer>:<bucket>` — `_ladderSnapshot` spreads one level, so a nested per-producer
+   * object would alias this live accumulator in every flushed snapshot. Edges derive from
+   * `EXIT_TRIGGER_MAX_AGE_MS` (`server/core/trading/accepted-age-hist.ts`). The book leg keeps its max only.
+   */
+  acceptedTickerAgeHist: Record<string, number>;
   /** P1-12: was a maintained two-sided book present at all on this symbol, ever, in this position. */
   walksWithBook: number;
   /**
@@ -171,7 +178,7 @@ function _ladderAccumulate(
   if (!acc) {
     acc = {
       walks: 0, accepted: 0, refused: 0, byReason: {}, byAcceptedSource: {},
-      selfSynthetic: 0, maxAcceptedAgeMs: { book: 0, ticker: 0 },
+      selfSynthetic: 0, maxAcceptedAgeMs: { book: 0, ticker: 0 }, acceptedTickerAgeHist: {},
       walksWithBook: 0, maxMarkAgeMs: 0, markAgeUnknown: 0,
       // ⛔ SEEDED TO NOW, NEVER 0 — a zero epoch makes the very first walk look 57 years overdue
       // and fires a trivially-EMPTY flush, which would then read as the bound being satisfied.
@@ -190,6 +197,11 @@ function _ladderAccumulate(
     acc.byAcceptedSource[src] = (acc.byAcceptedSource[src] ?? 0) + 1;
     const leg = sel.quote.basis === 'book_top' ? 'book' : 'ticker';
     if (sel.quote.ageMs > acc.maxAcceptedAgeMs[leg]) acc.maxAcceptedAgeMs[leg] = sel.quote.ageMs;
+    // Row 65 OBJ-3 P8: the SAME `sel.quote.ageMs` that feeds the max above, on the ticker rung only.
+    if (leg === 'ticker') {
+      const k = acceptedAgeKey(sel.quote.basis, sel.quote.producer, sel.quote.ageMs);
+      acc.acceptedTickerAgeHist[k] = (acc.acceptedTickerAgeHist[k] ?? 0) + 1;
+    }
     return;
   }
   acc.refused++;
@@ -221,6 +233,10 @@ function _ladderSnapshot(acc: LadderShadowAcc): Record<string, unknown> {
     byAcceptedSource: { ...acc.byAcceptedSource },
     selfSynthetic: acc.selfSynthetic,
     maxAcceptedAgeMs: { ...acc.maxAcceptedAgeMs },
+    // Row 65 OBJ-3 P8: flat, so this spread copies values. The ceiling the buckets were cut against
+    // travels with them (Langston C-4), read from the constant, never a literal.
+    acceptedTickerAgeHist: { ...acc.acceptedTickerAgeHist },
+    acceptedTickerAgeCeilingMs: EXIT_TRIGGER_MAX_AGE_MS,
     walksWithBook: acc.walksWithBook,
     maxMarkAgeMs: acc.maxMarkAgeMs,
     markAgeUnknown: acc.markAgeUnknown,
@@ -231,10 +247,18 @@ function _ladderSnapshot(acc: LadderShadowAcc): Record<string, unknown> {
     // means changing the constant mints every later row with a FALSE bound, tsc green throughout.
     flushBound: `<=${Math.round(LADDER_FLUSH_MS / 1000)}s of unflushed age as observed at the next walk`,
     // ⚠️ LIMIT, STATED RATHER THAN FIXED (Langston, condition-3 rider): `maxMarkAgeMs` and
-    // `maxAcceptedAgeMs` are INDEPENDENT MAXIMA OVER THE FLUSH WINDOW. They BOUND the window; they
-    // do NOT attribute an individual divergence, and the pair must never be read as a per-event
-    // attribution. `markAgeUnknown` keeps `maxMarkAgeMs`'s denominator recoverable.
-    maximaAreWindowBounds: true,
+    // `maxAcceptedAgeMs` are INDEPENDENT MAXIMA OVER THE POSITION'S LIFETIME TO DATE, not over the
+    // flush window: a flush resets only `lastFlushAtMs` and `walksSinceFlush`, and the accumulator is
+    // deleted only at close (row 65 Step 4, Langston F-2; corrected from "over the flush window").
+    // They BOUND; they do NOT attribute an individual divergence, and the pair must never be read as
+    // a per-event attribution. `markAgeUnknown` keeps `maxMarkAgeMs`'s denominator recoverable.
+    // ⛔ Do NOT "fix" this by resetting counters at flush: the cumulative accumulator is what makes
+    // the age-histogram control hold (non-book_top `byAcceptedSource` entries == histogram total).
+    // ⛔ THE STORED ROW SAYS THE BOUND ITSELF (row 65 Step 4, Langston fold-confirm 2, carry 3): this
+    // field replaced a boolean that claimed the maxima were window bounds, false once F-2 corrected the
+    // comment above. The snapshot is persisted (ladderShadow, and the close carry), and a reader of a
+    // stored row never sees this comment, so the value carries the meaning, as `flushBound` does.
+    maximaBound: 'independent maxima over the position lifetime to date; not flush-window bounds; not per-event attribution',
   };
 }
 
@@ -295,6 +319,8 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import type { ActiveOpenPosition, TradingSettings, PriceData, InsertExecutionAttemptAudit } from '@shared/schema';
+import type { executionBlockReasonEnum } from '@shared/schema';
+type ExecutionBlockReason = (typeof executionBlockReasonEnum.enumValues)[number];
 import { contextBridge } from './context-bridge';
 import { activeFilterPool, type ActiveFilteredPair } from './active-filter-pool';
 import { validateActivePortfolioValue, nextBookFullLog, bufferedTradeNotional, type BookFullState, type StrategyType } from './active-position-sizing';
@@ -302,7 +328,7 @@ import { classifyOpenOutcome, type PromotionVerdict } from './promotion-outcome-
 // B67.3 follow-up: re-export the cohort-hash function under a clearer name for use
 // at trade-open. Same FNV-1a hash the admission gate uses — keeping a single source.
 import { assignCohortHash as assignCohortHashForPersistence } from './per-underlying-cap';
-// B67.2.1: read regime confidence + macro modifier + phase from MCE at trade-open
+// B67.2.1: read regime confidence + phase from MCE at trade-open
 import { getMarketContextEngine } from './market-context-engine';
 // B-XSTOCK-ATR-RECORD (KD-165): the one helper that turns an ATR into the open stamp and the exit record.
 import { atrAtOpenStamp, buildAtrAtExitRecord } from './atr-record';
@@ -697,7 +723,7 @@ import { resolveBookStateConfigSync } from '../asset_classes/xstock_spot/book-st
 // fill sites via the single cost-model merge (no static fee field).
 import { getFrictionForAssetClass } from '../core/math/cost-model.js';
 // B-COST-MATH-CONSOLIDATION: the SINGLE source of trade P&L arithmetic (was inlined here).
-import { computeRealizedPnl } from '../core/math/trade-pnl.js';
+import { computeRealizedPnl, persistedHonestNetPnl } from '../core/math/trade-pnl.js';
 // P19-B7.2c: the pending-maker hard-drop timeout (per-class, fail-hard, load-time invariant).
 import { resolveFillPolicy, resolveMakerMaxPendingMs } from './maker-taker-config.js';
 import type { FillPolicy } from '../core/math/maker-taker-decision.js';
@@ -717,6 +743,7 @@ import {
   EXIT_TRIGGER_MAX_AGE_MS,
   EXIT_TRIGGER_MAX_SPREAD_FRACTION,
 } from '../core/trading/crypto-touch.js';
+import { acceptedAgeKey } from '../core/trading/accepted-age-hist.js';
 // `8a-P3` — the crypto touch readers, now ONE shared module (`B-RTB-REFRESH-LIVE-PRICE`, Langston C8: this engine's and the
 // VTS's copies were identical in content); the book read is IN-MEMORY, not a venue call.
 import { CRYPTO_TOUCH_READERS } from './execution/crypto-touch-readers.js';
@@ -752,6 +779,10 @@ import { newExitRefusalTally, noteRefusal, noteRelease, snapshotExitRefusal, typ
 import { hollowCauseIsReferenceRelative, type BookState } from '../asset_classes/xstock_spot/book-state.js';
 import { getCachedSigma, ensureSigmaFresh, type SigmaCacheConfig } from '../asset_classes/xstock_spot/sigma-rate-cache.js';
 import { selectExitTrigger, exitTriggerClass, type ExitTriggerRefusal, type XsArmOff, type XsFrameRefusal } from '../core/trading/exit-trigger.js';
+import {
+  composeExitTriggerRecord, exitTriggerRecordFreshness, PENDING_ENTRY_REASON, HELD_FOR_BOOKING_REASON,
+  type ExitTriggerRecord, type ExitSkipNote, type ExitDecisionNote, type ExitObservation, type EngineCycleStamps, type ExitTriggerView,
+} from '../core/trading/exit-trigger-record.js';
 import { xstockTransactableSides, xstockSideSize, type XstockSideSizeVerdict } from '../asset_classes/xstock_spot/transactable-sides.js';
 // Row 2 increment B (Langston Step-2 call 3, r2 condition 3) — the size tripwire's window and bar. An ALARM threshold, not a
 // trading knob: it changes no decision. DERIVED FROM THE PER-HOUR DISTRIBUTION, not a daily mean: missing quantities arrive
@@ -1448,6 +1479,10 @@ export class ActiveExecutionEngine {
    * ceiling it crossed) so the reader can judge without re-querying.
    */
   private async _recordPriceSkip(position: { id: string; symbol: string; assetClass?: unknown }, reason: string, detail?: string): Promise<void> {
+    // B-DISPLAY-TRIGGER-PRICE P1: the tick's skip note, FIRST and synchronous — the paging below may throw, and the
+    // Open Trades row must still say why nothing was decided. Written inline (same shape as `_noteExitSkip`), not
+    // through the method: escalation tests call this recorder on a plain object that carries no engine prototype.
+    (this._exitTickSkips ??= new Map()).set(position.id, { reason, detail: detail ?? null });
     const streak = (this._priceSkipStreak.get(position.id) ?? 0) + 1;
     this._priceSkipStreak.set(position.id, streak);
     const _reasons = this._priceSkipReasons.get(position.id) ?? new Map<string, number>();
@@ -1760,6 +1795,28 @@ export class ActiveExecutionEngine {
   // I7-ROOT-FIX: minimal engine status diagnostics
   private lastEvaluateAt: number | null = null;
   private lastCycleAt: number | null = null; // Phase 8.8.3-I7-PM-FOCUS: Track monitoring cycle tick
+  // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P1/P2 — what the exit check decided on, per position per cycle, for the Open
+  // Trades screen (`core/trading/exit-trigger-record.ts`). `_exitTriggerRecords` keeps the last record per open position;
+  // the two `_exitTick*` maps are the current tick's notes, composed and cleared by the per-position `finally`.
+  // P3 STORAGE = ENGINE MEMORY (pre-audit §5 rule, applied to the Step 2 reads R-4/R-5 at cb572666b, 2026-12-27): no
+  // database object reads `active_open_positions` for this record (R-4: views, functions, rules and triggers — the
+  // database catalog only; the repo's analysis/verify SQL reads were dispositioned separately as not needing it), and
+  // at `monitoring_interval_ms` 1500 even one open position gives a WORST-CASE 0.67 writes a second (every check a
+  // skip transition). 0.67 sits between §5's two bars (0.2 with no reader, 1.0 with one), so the decision turns on
+  // R-4's zero: a reader would flip it to stored columns. So the record is NOT persisted: after a restart a row reads
+  // "not checked yet since restart" until its first cycle.
+  // A cross-process display (the live process split, row 179) must solve this itself; do not add columns here without
+  // re-running that rule.
+  // ⛔ LAZY (`??=` at every write), never relied on as initialized: two runtime tests build this engine with
+  // `Object.create(proto)`, which runs no field initializers (`b-class-leg-fill-mode-engine.test.ts`,
+  // `b-xstock-bid-trigger-reland-inc2-chain.test.ts`).
+  private _exitTriggerRecords?: Map<string, ExitTriggerRecord>;
+  private _exitTickSkips?: Map<string, ExitSkipNote>;
+  private _exitTickDecisions?: Map<string, ExitDecisionNote>;
+  /** P2: the START stamp of the last monitoring cycle to reach its `finally`. Null until one has since the process started. */
+  private _lastFinishedCycleStartMs: number | null = null;
+  /** P2: when the re-entrancy guard last refused a tick — a cycle running past its next tick, hung included. */
+  private _lastGuardRefusedAtMs: number | null = null;
   // #698 amendment 5 (B-SIZING-DEC-RESTORE inc3 r9): the continuous promotion loop's full-book state, so a full book is
   // visible in the log (on entry, on exit, and every BOOK_FULL_REMINDER_MS while it lasts) instead of a silence.
   // ⛔ THE CONTRACT IS ONE-SIDED (Langston Step 4): a reminder PRESENT ⇒ the loop reached the promotion decision with a
@@ -2525,6 +2582,7 @@ export class ActiveExecutionEngine {
   private async monitoringCycle(attempt?: PaperMakerMonitorAttempt): Promise<void> {
     // Re-entrancy guard: skip if previous cycle is still running
     if (this.isCycleRunning) {
+      this._lastGuardRefusedAtMs = Date.now(); // B-DISPLAY-TRIGGER-PRICE P2: an overrunning cycle makes its records stale
       console.log(`[PaperExecution:${this.mode}] Skipping cycle - previous cycle still running`);
       return;
     }
@@ -2539,6 +2597,8 @@ export class ActiveExecutionEngine {
     
     // Phase 8.8.3-I7-PM-FOCUS: Track cycle timestamp
     this.lastCycleAt = Date.now();
+    // B-DISPLAY-TRIGGER-PRICE P2: this cycle's START stamp, captured once — the `finally` publishes it, never a live read.
+    const _cycleStartMs = this.lastCycleAt;
     
     try {
       // Phase 8.8.3-I7-PM-FOCUS: Get current open positions count for ENGINE_TICK log
@@ -2580,8 +2640,74 @@ export class ActiveExecutionEngine {
         console.error(`[PaperExecution:${this.mode}] Monitoring cycle error log write failed:`, logErr instanceof Error ? logErr.message : logErr);
       }
     } finally {
+      this._lastFinishedCycleStartMs = _cycleStartMs; // P2: a record from an earlier cycle start is now stale
       this.isCycleRunning = false;
     }
+  }
+
+  /**
+   * B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P1 — the tick decided nothing for this position, and why. `_recordPriceSkip`
+   * writes the same note inline (11 of the 13 skip rows: ten before the exit check, plus the outage arm); this covers the
+   * sites that do not call it: the cold-mark wait, the hollow book, a pending entry, an exit held for booking after an
+   * outage, and the per-position `catch`. The last note on a tick wins; the per-position `finally` composes it.
+   */
+  private _noteExitSkip(positionId: string, reason: string, detail: string | null = null, heldPrice?: number | null): void {
+    (this._exitTickSkips ??= new Map()).set(positionId, heldPrice === undefined ? { reason, detail } : { reason, detail, heldPrice });
+  }
+
+  /**
+   * P1 — the per-position `finally`: compose this tick's notes into the cycle's record (scope C-18: a skip note wins,
+   * then the decision, else `no_record_this_tick`, which is a fence failure and logged loudly). ⛔ It must never throw
+   * and never await: it runs on every exit from the loop body, including the `catch`, and a throw here would escape the
+   * loop and end the cycle for every remaining position.
+   */
+  private _composeExitTriggerRecord(positionId: string, symbol: string, cycleStartMs: number): void {
+    try {
+      const skip = this._exitTickSkips?.get(positionId);
+      const decision = this._exitTickDecisions?.get(positionId);
+      this._exitTickSkips?.delete(positionId);
+      this._exitTickDecisions?.delete(positionId);
+      const { record, fenceMiss } = composeExitTriggerRecord(skip, decision, cycleStartMs);
+      if (fenceMiss) {
+        console.error(`[B-DISPLAY-TRIGGER-PRICE][NO_RECORD_THIS_TICK] ${symbol} (${positionId}): the exit loop left this position with neither a decision nor a skip reason — an exit path the fence does not cover`);
+      }
+      (this._exitTriggerRecords ??= new Map()).set(positionId, record);
+    } catch (err) {
+      console.error(`[B-DISPLAY-TRIGGER-PRICE][RECORD_COMPOSE_ERROR] ${symbol}:`, err instanceof Error ? err.message : err);
+    }
+  }
+
+  /** P1 — drop records for positions no longer listed, and any notes a tick left behind. Never throws. */
+  private _pruneExitTriggerRecords(openPositionIds: ReadonlySet<string>): void {
+    try {
+      for (const id of [...(this._exitTriggerRecords?.keys() ?? [])]) {
+        if (!openPositionIds.has(id)) this._exitTriggerRecords!.delete(id);
+      }
+      this._exitTickSkips?.clear();
+      this._exitTickDecisions?.clear();
+    } catch (err) {
+      console.error('[B-DISPLAY-TRIGGER-PRICE][RECORD_PRUNE_ERROR]', err instanceof Error ? err.message : err);
+    }
+  }
+
+  /** P2 — the stamps a reader needs to judge a record's freshness (`exitTriggerRecordFreshness`). */
+  getExitCycleStamps(): EngineCycleStamps {
+    return {
+      running: this.isRunning === true,
+      lastFinishedCycleStartMs: this._lastFinishedCycleStartMs ?? null,
+      lastGuardRefusedAtMs: this._lastGuardRefusedAtMs ?? null,
+    };
+  }
+
+  /**
+   * P1/P2 — what the exit check last decided for one position, with its freshness. `null` when this engine holds no
+   * record for it (not yet checked since start, or no longer open) — the caller shows that as an absence with its
+   * reason, never a fallback price.
+   */
+  getExitTriggerView(positionId: string, nowMs: number = Date.now()): ExitTriggerView | null {
+    const record = this._exitTriggerRecords?.get(positionId);
+    if (!record) return null;
+    return { record, ...exitTriggerRecordFreshness(record, this.getExitCycleStamps(), nowMs) };
   }
 
   /** Record a completed paper maker look without waiting on an audit write. */
@@ -2657,7 +2783,7 @@ export class ActiveExecutionEngine {
     // (#546) — the same argument that made `producer` required on the tick itself.
     // ★ IT IS PASSED, NOT RE-DERIVED. The only variable in scope at the call site is `priceSource`,
     // which on the crypto WS leg is `'kraken_ws'` — the exact stamp #741 proves CANNOT discriminate
-    // a book midpoint from a ticker print. A producer derived from it would be a tick producer BY
+    // the mini-book midpoint from the ticker-channel midpoint (#952/#941). A producer derived from it would be a tick producer BY
     // NAME and would pass the fence GREEN, so the fence would RATIFY the defect rather than catch it.
     provenance: { producer: PriceProducer; source: string; observedAtMs: number | null },
     // ⛔ `8a-P4b` X1 — the xStock sides the book-state guard judged THIS tick (J1), or the unjudged raw sides with
@@ -3431,21 +3557,30 @@ export class ActiveExecutionEngine {
     // BYTE-IDENTICAL to "no crypto positions open", and no accumulator is created so nothing reaches
     // the row either. Contained AND unreadable is not a bound.
     let ladderErrors = 0;
+    // B-DISPLAY-TRIGGER-PRICE P1: this cycle's start stamp, read ONCE before the loop (set by `monitoringCycle` at
+    // the cycle's start) — every record this pass writes carries it, so a record from an earlier pass reads stale.
+    const _exitRecCycleStartMs = this.lastCycleAt ?? Date.now();
 
     for (const position of openPositions) {
       try {
         // B-DB-UNREACHABLE-POSTURE PL-2: a position with a held outage hit is decided; it is booked on recovery, never
-        // re-evaluated in the meantime (a later tick must not overwrite the captured price). Inside the try (no
-        // finally) so the body still opens with `try {`, which the 8a-P4b CONDITION-2 fence anchors on.
-        if (this.outageHits.has(position.id)) continue;
+        // re-evaluated in the meantime (a later tick must not overwrite the captured price). Inside the try so the body
+        // still opens with `try {`, which the 8a-P4b CONDITION-2 fence anchors on. B-DISPLAY-TRIGGER-PRICE P1: the try
+        // now carries a `finally` (after the `catch`) that writes this position's exit-decision record on EVERY exit
+        // from the body — this `continue` included, recorded as held for booking at the captured price (case 5).
+        if (this.outageHits.has(position.id)) {
+          this._noteExitSkip(position.id, HELD_FOR_BOOKING_REASON, null, this.outageHits.get(position.id)?.price ?? null);
+          continue;
+        }
         let currentPrice: number;
         let priceSource: string;
         // ── B-EXIT-PROVENANCE P1 (R6-2) — DECLARED HERE, beside `priceSource`, because naming
         // only the CALL SITE was the same omission BLOCKER-3 found on the target table.
         // `priceSource` answers a POLICY question (may the engine act on this price?);
         // `priceProducer` answers a PROVENANCE question (which handler produced the number?).
-        // Conflating them is #741: a ghost book MIDPOINT and a clean ticker PRINT both stamp
-        // `kraken_ws`, so `priceSource` alone CANNOT discriminate them.
+        // Conflating them is #741: a ghost-contaminated mini-book midpoint and the ticker-channel
+        // midpoint both stamp `kraken_ws` (two midpoints of two books, #952/#941), so `priceSource`
+        // alone CANNOT discriminate them.
         // ⛔ ASSIGNED ON ALL THREE RESOLUTION BRANCHES BELOW — never derived from `priceSource`,
         // and `observedAtMs` is NEVER `diffMs` (`:1245` is inter-tick CADENCE, and the log at
         // `:1272` already mislabels it `ageMs=`; taking it would be a wrong-object stamp
@@ -3572,6 +3707,7 @@ export class ActiveExecutionEngine {
               if (_cp) _cp.ticks++;
               else this._coldMarkPending.set(position.id, { symbol: position.symbol, sinceMs: _eqTick.tsMs, ticks: 1, expired: false });
               withoutPrice++;
+              this._noteExitSkip(position.id, 'cold_mark_wait'); // P1: the one pre-check skip with no price-skip row (:3561)
               continue;
             }
             const _cpx = this._coldMarkPending.get(position.id);
@@ -3804,6 +3940,7 @@ export class ActiveExecutionEngine {
                   }
                   this.observePendingMaker(position, attempt, 'upstream_refusal', false, 'book_state_hollow');
                   await this._recordBookStateEvent(position, { kind: 'skip', streak: _next, reasons: _r.reasons, inputs: _r.inputs });
+                  this._noteExitSkip(position.id, 'book_state_hollow', _r.reasons.join('|')); // P1: no price-skip row here
                   // ⛔ NO `updateCache` ON THIS BRANCH (Langston C1) — the same as the two skips above.
                   continue;
                 }
@@ -4204,13 +4341,14 @@ export class ActiveExecutionEngine {
         if ((position as any).state === 'pending') {
           // PL-2: a pending maker entry is not a held position and its fill or expiry writes the database; in outage
           // posture it is left untouched until the first good cycle (a fill inside the outage is detected late).
-          if (outage) continue;
+          if (outage) { this._noteExitSkip(position.id, PENDING_ENTRY_REASON); continue; } // P1 case 6
           await this._processPendingMaker(position, currentPrice, {
             producer: priceProducer,
             source: priceSource,
             observedAtMs: priceObservedAtMs,
           }, { bid: xsBid, ask: xsAsk, basis: xsSideBasis, arrivedAtMs: xsArrivedAtMs, bidQty: xsBidQty, askQty: xsAskQty }, attempt); // `8a-P4b` X1: same judged frame's sides + receipt (+ sizes, row 2 inc B)
           positionsEvaluated++;
+          this._noteExitSkip(position.id, PENDING_ENTRY_REASON); // P1 case 6: a resting entry gets no exit check
           continue;
         }
 
@@ -4293,6 +4431,9 @@ export class ActiveExecutionEngine {
         //     silently skip the stop check, which is the exact outcome it forbids. So the SELECTION
         //     is out here where a fault surfaces, and only the RECORDING stays inside. (Langston.)
         let _lsSel: ReturnType<typeof selectTouchPrice> | null = null;
+        // B-DISPLAY-TRIGGER-PRICE P1: when the crypto trigger's bid was observed — reconstructed from the quote's AGE at
+        // the selection's own instant (`_lsNow − ageMs`), on the clock the quote names. Hoisted: `_lsNow` is block-scoped.
+        let _lsObs: ExitObservation | null = null;
         if (_posClass === 'crypto_spot') {
           const _lsNow = Date.now();
           const _lsSym = normalizeToInternalSymbol(position.symbol);
@@ -4350,6 +4491,7 @@ export class ActiveExecutionEngine {
                 maxSpreadFraction: EXIT_TRIGGER_MAX_SPREAD_FRACTION,
               },
             );
+            _lsObs = _lsSel.ok ? { atMs: _lsNow - _lsSel.quote.ageMs, clock: _lsSel.quote.clockBasis } : null;
 
             // ── RECORDING ONLY FROM HERE. THE SELECTION ABOVE IS DELIBERATELY OUTSIDE THIS `try`.
             try {
@@ -4468,6 +4610,16 @@ export class ActiveExecutionEngine {
             // `xsBidTriggerOff` is always set when unarmed (pre-audit A10's census); a null here makes the rule throw — a hold.
             xsArm: _posClass === 'xstock_spot'
               ? (xsBidTriggerArmed ? { armed: true as const } : { armed: false as const, armOff: xsBidTriggerOff as XsArmOff })
+              : null,
+            // B-DISPLAY-TRIGGER-PRICE P1 — WHEN each candidate trigger was observed, for the Open Trades record. Display
+            // only; nothing here decides. Crypto bid: the ladder quote (above). xStock bid: the judged frame's receipt
+            // time (`EquityTickRaw.atMs`, our clock — the venue ticker carries none). Mark: `priceObservedAtMs`; its clock
+            // is stated only where the source states it (xStock `tsMs` is receipt age, `equity-spot-archiver.ts`).
+            bidObs: _lsSel !== null
+              ? _lsObs
+              : (_posClass === 'xstock_spot' && xsBid !== null && xsArrivedAtMs !== null ? { atMs: xsArrivedAtMs, clock: 'receipt' as const } : null),
+            markObs: priceObservedAtMs !== null
+              ? { atMs: priceObservedAtMs, clock: _posClass === 'xstock_spot' ? ('receipt' as const) : null }
               : null,
           },
           // Log only: the frame X3 WOULD have read, so the containment interval is the re-land's measurement window.
@@ -4721,8 +4873,14 @@ export class ActiveExecutionEngine {
         }
       } catch (error) {
         console.error(`[PaperExecution:${this.mode}] Error checking position ${position.symbol}:`, error);
+        this._noteExitSkip(position.id, 'position_check_threw', error instanceof Error ? error.message : String(error));
+      } finally {
+        // B-DISPLAY-TRIGGER-PRICE P1: one record per position per cycle, on every exit from the body. Synchronous and
+        // non-throwing by construction (it holds its own try/catch); no await here, ever.
+        this._composeExitTriggerRecord(position.id, position.symbol, _exitRecCycleStartMs);
       }
     }
+    this._pruneExitTriggerRecords(new Set(openPositions.map((p) => p.id))); // P1: prune at cycle end
     
     // Phase 8.8.3-I7-PRICE-FIX (A3): Enhanced EVAL_EXIT aggregate log with price stats
     console.log(`[I7-PRICE-FIX][EVAL_EXIT] cycleId=${this.lastCycleAt} positionsEvaluated=${positionsEvaluated} withWsPrice=${withWsPrice} withRestPrice=${withRestPrice} withoutPrice=${withoutPrice} slHits=${slHits} tpHits=${tpHits} exitEvalInvoked=${this._exitEvalInvoked} exitEvalRefused=${this._noTriggerRefusals} exitEvalNoHit=${this._exitEvalNoHit} exitEvalNoMark=${this._exitEvalNoMark} venueMarkNonFinite=${this._venueMarkNonFinite} exitEvalHit=${this._exitEvalHit} exitEvalResidual=${this._exitEvalInvoked - this._noTriggerRefusals - this._exitEvalNoHit - this._exitEvalHit - this._exitEvalNoMark} noTriggerRefusals=${this._noTriggerRefusals} noTriggerByClass=crypto:${this._exitEvalByClass.crypto.refused}/${this._exitEvalByClass.crypto.invoked},xstock:${this._exitEvalByClass.xstock.refused}/${this._exitEvalByClass.xstock.invoked},other:${this._exitEvalByClass.other.refused}/${this._exitEvalByClass.other.invoked} hollowSkips=${hollowSkips} hollowYields=${hollowYields} unvalidatedRefusals=${unvalidatedRefusals} restTokenExhausted=${restTokenExhausted} restVenueRateLimited=${restVenueRateLimited} restAgeExempt=${restAgeExempt} exitAgeRefused=${exitAgeRefused} ladderAccepted=${ladderAccepted} ladderRefused=${ladderRefused} ladderViaBook=${ladderViaBook} ladderErrors=${ladderErrors} entryFillLooks=${this._entryFillLooks} entryFillRefusedFirstLook=${this._entryFillRefusedFirstLook} entryFillRefusedSteady=${this._entryFillRefusedSteady} xsFrames=${this._xsFramesEmitted}/${this._exitEvalByClass.xstock.invoked} xsFrameClassMismatch=${this._xsFrameClassMismatch} venuePauseEntriesRefusedSinceStart=${this._venuePauseEntriesRefused} coldMarkTicksSinceStart=${this._coldMarkTicks} coldMarkPositionsNow=${[...this._coldMarkPending.values()].filter((c) => !c.expired).length} coldExpiredPositionsNow=${[...this._coldMarkPending.values()].filter((c) => c.expired).length}`);
@@ -4976,6 +5134,9 @@ export class ActiveExecutionEngine {
       bid: number | null;
       bidRefusal: ExitTriggerRefusal | null;
       xsArm: { armed: true } | { armed: false; armOff: XsArmOff } | null;
+      /** B-DISPLAY-TRIGGER-PRICE P1: observation time of each candidate, for the record only — never decides. */
+      bidObs?: ExitObservation | null;
+      markObs?: ExitObservation | null;
     } = { bid: null, bidRefusal: null, xsArm: null },
     // The xStock frame used for diagnostics and refusal evidence. The trigger comes from exitTriggerParts.
     xsFrame: {
@@ -5064,6 +5225,15 @@ export class ActiveExecutionEngine {
       );
       // xStock: the trigger is the judged bid (or no decision) — the frame line's `on=` and the divergence log read this.
       const xsBidArmed = _trigCls === 'xstock_spot' && exitTrigger.basis !== 'mark';
+      // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P1 — THE DECISION NOTE, written beside the one rule that makes it, so the
+      // Open Trades screen shows the price the exit check compared to the stop and target, not the midpoint. `price ===
+      // null` is "no decision this tick" (never read `basis` for that). A skip note on the same tick wins (C-18).
+      const _trigObs = exitTrigger.basis === 'bid' ? (exitTriggerParts.bidObs ?? null)
+        : exitTrigger.basis === 'mark' ? (exitTriggerParts.markObs ?? null) : null;
+      (this._exitTickDecisions ??= new Map()).set(position.id, {
+        price: exitTrigger.price, basis: exitTrigger.basis, reason: exitTrigger.reason,
+        observedAtMs: _trigObs?.atMs ?? null, clock: _trigObs?.clock ?? null,
+      });
 
       // ── B-DB-UNREACHABLE-POSTURE PL-2/PL-3 (#1260, objectives 2-3) — THE OUTAGE ARM ──
       // Same position, same trigger rule, but the settings-free check: no TEC settings, no database, no state advance.
@@ -6647,9 +6817,8 @@ export class ActiveExecutionEngine {
         await emitCloseLearningAndArchive();
       }
       // Capture the round-trip value at the OUTER scope (see the hoist above).
-      _persistedNetPnl = _persistedTrade?.netPnl != null
-        ? parseFloat(_persistedTrade.netPnl.toString())
-        : undefined;
+      // B-BALANCE-CORRECTNESS-PROOF OBJ-2 [C1]: read as money held reads it (HONEST_PNL), not the bare net_pnl column.
+      _persistedNetPnl = persistedHonestNetPnl(_persistedTrade);
 
       // Log the exit event with C2 breakdown
       await storage.createActiveTradeLog(this.mode, {
@@ -7396,9 +7565,16 @@ export class ActiveExecutionEngine {
         // open runs only on `'claimed'`; every refusal says what it means (PROMOTE_REFUSAL_KIND) and none is an open
         // attempt or a charge. `plan_age_unresolved` is class-wide (that class's plan-age setting could not be read).
         if (admittingRun !== this.paperEntryRun) return;
-        const _claim = await readyToBuyService.promoteSignal(signal.id);
+        // B-RTB-REFRESH-INCARNATION (#1275, P6): hand over the incarnation this pass RANKED; the queue opens only that copy.
+        const _claim = await readyToBuyService.promoteSignal(signal.id, new Date(signal.queuedAt));
         if (_claim !== 'claimed') {
           const _kind = PROMOTE_REFUSAL_KIND[_claim];
+          if (_claim === 'reissued') {
+            // P5 / Langston Step-2 C-4: the claim arm's durable count, beside the refresh's two averted-write counts.
+            // The row's class column: nullable until the Phase-4 SET NOT NULL gate (schema asset_class); NULL leaves it unticked.
+            const _fRe = asValidAssetClass(signal.assetClass);
+            if (_fRe === 'crypto_spot' || _fRe === 'xstock_spot') recordActiveRtbRefresh(this.mode, _fRe, { reissuedAtClaim: 1 });
+          }
           console.warn(`[B-RTB-REFRESH-LIVE-PRICE][CLAIM_REFUSED] ${signal.symbol}/${signal.strategy} id=${signal.id} outcome=${_claim} (${_kind}) — not opened`);
           claimRefusedCount++;
           bump(claimRefused, _claim);
@@ -7763,7 +7939,10 @@ export class ActiveExecutionEngine {
       return {
         opened: false, stage: 'GUARDRAIL_BLOCK', reason: riskCheck.reason || riskCheck.code || 'guardrail_block', code: riskCheck.code,
         audit: {
-          blockReason: riskCheck.code as InsertExecutionAttemptAudit['blockReason'],
+          // B-BALANCE-CORRECTNESS-PROOF OBJ-4: no cast. `satisfies` anchors the check on the pgEnum's own values, so a
+          // TradeSafetyResultCode the database enum cannot store fails tsc HERE rather than throwing at insert (where the
+          // non-blocking catch would discard the row that records why the entry was refused).
+          blockReason: riskCheck.code satisfies ExecutionBlockReason,
           blockDetail: riskCheck.reason,
           entryPrice: signal.entryPrice.toString(),
           stopPrice: signal.stopPrice.toString(),
@@ -7906,7 +8085,7 @@ export class ActiveExecutionEngine {
     // (Langston's GO/NO-GO, cited at code): the RTB refresh re-runs every signal
     // through the SQE — where the NetEV admission lives since B8.5a — and DELETES the
     // row on failure (ready_to_buy_service.ts refreshAndRank: the SQE re-evaluation, then the bulk
-    // `deleteRtbSignalsByIds` — quoted by statement, not line, since #1136 moved them);
+    // `deleteRtbSignalsByIncarnation` (incarnation-scoped since #1275) — quoted by statement, not line, since #1136 moved them);
     // the only NetEV-negative survivors are exploration-stamped rows, which this gate
     // already passed by design. And this gate reads the SAME stored chosen_net_ev the
     // SQE last passed on — same operand, same standard, no fresher data: strictly
@@ -8598,7 +8777,7 @@ export class ActiveExecutionEngine {
       // — same hash function the gate uses, computed inline here at trade-open.
       const pairIdHash = assignCohortHashForPersistence(signal.symbol);
 
-      // B67.2.1: capture regime classifier confidence + macro modifier + phase
+      // B67.2.1: capture regime classifier confidence + phase
       // at trade-open per Kyle directive 2026-04-29 (master plan §0.11.D). Read
       // from MCE's cached snapshot for this symbol; values may be undefined if
       // MCE cache is cold for this pair (rare).
@@ -8608,18 +8787,15 @@ export class ActiveExecutionEngine {
       // (null context) — enrichment-only, never skip the trade for it.
       const _b67Class = asValidAssetClass(signal.metadata?.assetClass);
       const _b67_2_1_ctx = (_b67Class && _b67_2_1_mce) ? (_b67_2_1_mce.getCachedContext(signal.symbol, _b67Class) ?? null) : null;
-      const _b67_2_1_macro = _b67_2_1_mce?.getCurrentMacroContext() ?? null;
       const _b67_2_1_phaseWeights = _b67_2_1_mce?.getCurrentPhaseWeights() ?? null;
       const _b67_2_1_phase = _b67_2_1_ctx?.regime.phase ?? null;
       const _b67_2_1_phaseWeight = (_b67_2_1_phase && _b67_2_1_phaseWeights)
         ? _b67_2_1_phaseWeights[`${signal.strategy}_${_b67_2_1_phase}`] ?? null
         : null;
       const _b67_2_1_modulatedConf = _b67_2_1_ctx?.regime.confidence ?? null;
-      const _b67_2_1_modifierValue = _b67_2_1_macro?.modifier.value ?? null;
-      // confidence_raw = modulated / modifier_value (reverse-derived; same approach as ablation row)
-      const _b67_2_1_rawConf = (_b67_2_1_modulatedConf !== null && _b67_2_1_modifierValue !== null && _b67_2_1_modifierValue > 0)
-        ? _b67_2_1_modulatedConf / _b67_2_1_modifierValue
-        : _b67_2_1_modulatedConf;
+      // B-NEWS-ALTDATA-LAYER P9-3: with B67.1's multiply retired the classifier
+      // output IS the raw confidence — no back-derivation by division.
+      const _b67_2_1_rawConf = _b67_2_1_modulatedConf;
 
       // P19-B4a (C4) + B-SYMBOL-CLASS-IDENTITY (row 19, #1024): authoritative position class = the signal stamp only.
       // Computed BEFORE any DB write so a stamp-less signal is refused rather than opening a position with a guessed class.
@@ -8740,9 +8916,8 @@ export class ActiveExecutionEngine {
         // B67.3: cohort hash (0 = was capped treatment / 1 = was uncapped control) — data only since 2026-09-30, when
         // B-SIZING-DEC-RESTORE 2e retired the A/B split; nothing branches on it
         pairIdHash,
-        // B67.2.1: regime classifier confidence + macro modifier + phase
+        // B67.2.1: regime classifier confidence + phase
         regimeConfidenceRaw: _b67_2_1_rawConf,
-        macroModifierValue: _b67_2_1_modifierValue,
         phase: _b67_2_1_phase,
         phaseAgeSeconds: _b67_2_1_ctx?.regime.phaseAgeSeconds ?? null,
         strategyPhaseWeight: _b67_2_1_phaseWeight,
@@ -8780,29 +8955,26 @@ export class ActiveExecutionEngine {
       let volume24h = 0;
       let volumeBucket: 'High' | 'Medium' | 'Low' | 'Very Low' = 'Very Low';
       
-      // Try FX5 metadata first (authoritative source at trade creation)
-      if (signal.metadata?.volume24h && signal.metadata.volume24h > 0) {
-        volume24h = signal.metadata.volume24h;
-        volumeBucket = marketVolumeCache.classifyVolume(volume24h);
-        console.log(`[I10-VOLUME] Using FX5 volume for ${signal.symbol}: $${(volume24h/1000000).toFixed(2)}M (${volumeBucket})`);
+      // B-XSTOCK-VOLUME-CARRY (row 19a, pre-audit A4.2-A4.3 §13): the former first arm read
+      // a 24h-volume key on the signal metadata that nothing writes (its one read site was here), so it was dead for
+      // both classes. It is deleted (rule 18) so no later metadata write can re-arm it; the stage-2 xStock
+      // liquidity stamp travels under its own keys and never under that one.
+      // Active filter pool first.
+      // B-SYMBOL-CLASS-IDENTITY P9: the instrument is (class, symbol) — _tradeClass is the validated stamp above.
+      const poolEntry = activeFilterPool.getSymbolVolumeInfo(_tradeClass, signal.symbol, this.mode);
+      if (poolEntry.volume24h > 0) {
+        volume24h = poolEntry.volume24h;
+        volumeBucket = poolEntry.volumeBucket;
+        console.log(`[I10-VOLUME] Using pool volume for ${signal.symbol}: $${(volume24h/1000000).toFixed(2)}M (${volumeBucket})`);
       } else {
-        // Try active filter pool
-        // B-SYMBOL-CLASS-IDENTITY P9: the instrument is (class, symbol) — _tradeClass is the validated stamp above.
-        const poolEntry = activeFilterPool.getSymbolVolumeInfo(_tradeClass, signal.symbol, this.mode);
-        if (poolEntry.volume24h > 0) {
-          volume24h = poolEntry.volume24h;
-          volumeBucket = poolEntry.volumeBucket;
-          console.log(`[I10-VOLUME] Using pool volume for ${signal.symbol}: $${(volume24h/1000000).toFixed(2)}M (${volumeBucket})`);
-        } else {
-          // Fallback: Fetch from Kraken via cache (async but non-blocking for position creation)
-          try {
-            const cachedVolume = await marketVolumeCache.getVolume(_tradeClass, signal.symbol);
-            volume24h = cachedVolume.volume24h;
-            volumeBucket = cachedVolume.volumeBucket;
-            console.log(`[I10-VOLUME] Using Kraken fallback for ${signal.symbol}: $${(volume24h/1000000).toFixed(2)}M (${volumeBucket})`);
-          } catch (volError) {
-            console.warn(`[I10-VOLUME] Failed to get volume for ${signal.symbol}:`, volError);
-          }
+        // Fallback: Fetch from Kraken via cache (async but non-blocking for position creation)
+        try {
+          const cachedVolume = await marketVolumeCache.getVolume(_tradeClass, signal.symbol);
+          volume24h = cachedVolume.volume24h;
+          volumeBucket = cachedVolume.volumeBucket;
+          console.log(`[I10-VOLUME] Using Kraken fallback for ${signal.symbol}: $${(volume24h/1000000).toFixed(2)}M (${volumeBucket})`);
+        } catch (volError) {
+          console.warn(`[I10-VOLUME] Failed to get volume for ${signal.symbol}:`, volError);
         }
       }
 
@@ -8895,7 +9067,6 @@ export class ActiveExecutionEngine {
           // in metadata (no migration); the open adapter reads them back via metaNum/metaStr.
           // Honest-absent: the vars are null when the MCE context was unavailable at open.
           regimeConfidenceRaw: _b67_2_1_rawConf,
-          macroModifierValue: _b67_2_1_modifierValue,
           phase: _b67_2_1_phase,
           phaseAgeSeconds: _b67_2_1_ctx?.regime.phaseAgeSeconds ?? null,
           strategyPhaseWeight: _b67_2_1_phaseWeight,
@@ -8968,7 +9139,9 @@ export class ActiveExecutionEngine {
             assetClass: _tradeClass,
             paperNotionalUsd: quantity * actualEntryPrice,
             entryPrice: actualEntryPrice,
-            atr: Number((signal as any)?.metadata?.atr ?? 0),
+            // B-XSTOCK-VOLUME-CARRY D2: a missing ATR is passed as missing (evaluated with sigma 0 and
+            // flagged atr_missing), never as 0; a present non-numeric value still becomes NaN and skips.
+            atr: (signal as any)?.metadata?.atr == null ? undefined : Number((signal as any).metadata.atr),
             liquidityUsd: volume24h,
           });
         } catch (divErr: any) {
@@ -8998,6 +9171,11 @@ export class ActiveExecutionEngine {
             // Always present (r2 condition): the arm this open REALISED — not `chosenEntryMode`, since a maker that cannot rest
             // opens as a taker. Key absent ⇒ a row written before this deploy; 'maker' ⇒ no shadow keys by design.
             entryArm: _b72cPendingMaker ? 'maker' : 'taker',
+            // B-PAPER-LANE-PROVENANCE (row 106, P4c): both ids, named. `signalId` = the RTB row's id (`originalSignalId`,
+            // the FIRST birth when the row was re-issued while queued); `decisionSignalId` = the birth that priced this
+            // open, which joins the orchestrator `admitted` row and its provenance sibling. Absent ⇒ not an RTB open.
+            signalId: (signal.metadata as any)?.originalSignalId ?? null,
+            decisionSignalId: (signal.metadata as any)?.decisionSignalId ?? null,
             // ★ mark-2 precondition (Langston 2026-08-17): same expectancy_gates version stamp as the SQE reject row.
             gateConstantsVersion: (await import('./data-archive/decision-provenance.js')).gateConstantsVersionFor(_tradeClass, signal.strategy) },
           features: { entrySlippage: totalSlippage, entryFee },
@@ -9307,8 +9485,11 @@ export class ActiveExecutionEngine {
       // confidence axis (14%-vs-83% regime inversion; §4 probe rho<0) drive strategy mode →
       // positionSizeMultiplier 0.25–1.0× (+ stop/target scaling) — up to 4× bigger positions
       // on WORSE trades, and a paper-DATA-INTEGRITY hazard (distorted sizing pollutes the
-      // calibration source). regimeConfidence (a REGIME metric, when present) still rides;
-      // absent → the neutral 0.5 default, same as the other two stability inputs. The hybrid
+      // calibration source). B-NEWS-ALTDATA-LAYER Step 2 (Langston, Finding A withdrawn):
+      // none of the three inputs below is written on any signal path, so this call is
+      // always computeGlobalStability(0.5, 0, 0.5) — the "regimeConfidence when present"
+      // leg this comment used to promise has no writer. The live regime confidence is
+      // recorded on the trade as regimeConfidenceRaw / regimeConfidenceModulated. The hybrid
       // sub-path propagation (hybridScore→confidence, signal-orchestrator.ts:2299) is severed
       // by the same cut. AMR-active continues to REPLACE this mode per class (unchanged).
       const stabilityResult = computeGlobalStability(

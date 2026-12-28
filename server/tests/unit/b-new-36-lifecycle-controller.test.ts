@@ -101,6 +101,7 @@ vi.mock('../../../scripts/b-new-34b-prewarm-snapshot.js', () => ({
       symbolErrors: 0,
       totalBuckets: 15000,
       totalUpserts: 15000,
+      skippedCertified: 7,
       dryRun: false,
     };
   }),
@@ -306,6 +307,8 @@ describe('B-NEW-36 / B-NEW-52 — pre-warm circuit-breaker (now on the poll path
     );
     // prewarm ran (success) → NOT 'skipped'.
     expect(metaParam).toContain('"prewarmStatus":"success"');
+    // B-XSTOCK-BAR-AVAILABILITY Step 9 (#707): the prewarm's certified-row skip count reaches the durable audit row.
+    expect(metaParam).toContain('"prewarmSkippedCertified":7');
     expect(metaParam).not.toContain('"prewarmStatus":"skipped"');
 
     mod.sessionLifecycleController.shutdown();

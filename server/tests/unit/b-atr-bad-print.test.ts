@@ -169,7 +169,9 @@ describe('fence — every ATR call site uses the shared function (two named carv
     'server/strategies/strategy-helpers.ts',
     'server/services/fx5-scanner.ts',
     'server/services/market-scanner.ts',
-    'server/asset_classes/xstock_spot/scanner.ts',
+    // T-W20C-SCALAR-LEG (row 107): the xStock scanner's ATR call moved with its DBS recipe into pair-dbs.ts,
+    // which the scanner and the offline detect replay share.
+    'server/asset_classes/xstock_spot/pair-dbs.ts',
   ];
   it('the six former copies call atrOrZero', () => {
     for (const f of SITES) expect(read(f), f).toMatch(/atrOrZero\(/);

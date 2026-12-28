@@ -1,0 +1,923 @@
+{
+ "tool": "obj4_callwalk.mjs",
+ "root": "C:\\Users\\kyleg\\AppData\\Local\\Temp\\claude\\082dc79f682c0b74\\66dbb030-b3cb-4448-8086-39344c645007\\scratchpad\\pin101m",
+ "head": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+ "ts_version": "5.6.3",
+ "program_files": 1469,
+ "program_by_dir": {
+  "client/src .tsx": 164,
+  "client/src .ts": 21,
+  "shared .ts": 13,
+  "server/db-outage.ts .ts": 1,
+  "server/db-pool-alerts.ts .ts": 1,
+  "server/db-pool-guards.ts .ts": 1,
+  "server/db-pool-instrument.ts .ts": 1,
+  "server/db-reachability-probe.ts .ts": 1,
+  "server/db-tls-boot-check.ts .ts": 1,
+  "server/db-tls-boot-gate.ts .ts": 1,
+  "server/db.ts .ts": 1,
+  "server/debug-canonical.ts .ts": 1,
+  "server/index.ts .ts": 1,
+  "server/routes.ts .ts": 1,
+  "server/storage.ts .ts": 1,
+  "server/test-commands.ts .ts": 1,
+  "server/test-resilience-phases3-6.ts .ts": 1,
+  "server/test-symbol-canonicalizer.ts .ts": 1,
+  "server/types.ts .ts": 1,
+  "server/unhandled-rejection-backstop.ts .ts": 1,
+  "server/vite.ts .ts": 1,
+  "server/agent .ts": 4,
+  "server/api .ts": 1,
+  "server/asset_classes .ts": 53,
+  "server/audit .ts": 1,
+  "server/bootstrap .ts": 1,
+  "server/config .ts": 20,
+  "server/core .ts": 91,
+  "server/db .ts": 2,
+  "server/diagnostics .ts": 3,
+  "server/exchanges .ts": 6,
+  "server/jobs .ts": 3,
+  "server/lib .ts": 1,
+  "server/markets .ts": 6,
+  "server/middleware .ts": 2,
+  "server/optimization .ts": 1,
+  "server/routes .ts": 14,
+  "server/scripts .ts": 53,
+  "server/services .ts": 377,
+  "server/services .mts": 3,
+  "server/startup .ts": 14,
+  "server/strategies .ts": 13,
+  "server/tests .ts": 553,
+  "server/types .ts": 4,
+  "server/utils .ts": 23,
+  "server/__tests__ .ts": 3,
+  "server/legacy .ts": 1
+ },
+ "excluded_files": 178,
+ "excluded_by_dir": {
+  ".claude .mjs": 21,
+  "1-system-manual .tsx": 1,
+  "Claude Comms and Packages .cjs": 2,
+  "Claude Comms and Packages .ts": 1,
+  "attached_assets .tsx": 1,
+  "audit .js": 1,
+  "audit .mjs": 1,
+  "chaplet .ts": 1,
+  "(root) .js": 2,
+  "comms-infra .mjs": 2,
+  "comms-infra .js": 1,
+  "diagnostics .ts": 1,
+  "docs .ts": 11,
+  "docs .tsx": 6,
+  "(root) .ts": 6,
+  "e2e .ts": 2,
+  "(root) .cjs": 1,
+  "(root) .mjs": 2,
+  "logs .cjs": 1,
+  "logs .js": 1,
+  "scripts .mjs": 78,
+  "scripts .ts": 28,
+  "server/scripts .mjs": 2,
+  "server/services .mjs": 3,
+  "tests .ts": 1,
+  "types .ts": 1
+ },
+ "stop_tally": {
+  "ANONYMOUS": 4,
+  "TOP LEVEL": 1,
+  "TEST FILE": 34,
+  "CYCLE": 1,
+  "SEEN": 33,
+  "NO REFERENCES in the program": 1,
+  "INTERFACE MEMBER DECLARATION": 1
+ },
+ "results": [
+  {
+   "id": "CTL1",
+   "site": "services/trade-record-restore.ts:80",
+   "own_try": null,
+   "walk": {
+    "fn": "restoreOpenTradeRecord",
+    "at": "server/services/trade-record-restore.ts:77",
+    "callers": [
+     {
+      "ref": "server/routes.ts:12481",
+      "text": "const r = await restoreOpenTradeRecord(mode, req.params.id, String(req.user?.id ?? 'unknown'));",
+      "test": false,
+      "via": "alias at server/routes.ts:12480",
+      "try_at": "server/routes.ts:12479",
+      "up": {
+       "fn": "anonymous function passed to apiRouter.post",
+       "at": "server/routes.ts:12477",
+       "stop": "ANONYMOUS: no name to search; the reader walks it"
+      }
+     },
+     {
+      "ref": "server/scripts/restore-trade-record.ts:38",
+      "text": "const r = await restoreOpenTradeRecord('paper', positionId, actor);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "main",
+       "at": "server/scripts/restore-trade-record.ts:22",
+       "text_only_member_uses": {
+        "count": 2,
+        "first": [
+         "server/scripts/sync-canonical-bridge.ts:338",
+         "server/scripts/sync-canonical-bridge.ts:340"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "server/scripts/restore-trade-record.ts:51",
+         "text": "main().then((code) => process.exit(code), (err) => { console.error('[restore-trade-record] FAILED:', err); process.exit(1); });",
+         "test": false,
+         "try_at": null,
+         "stop": "TOP LEVEL: module load or registration"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:156",
+      "text": "expect(await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a')).toMatchObject({ ok: false, code: 404 });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:160",
+      "text": "expect(await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a')).toMatchObject({ ok: false, code: 409 });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:166",
+      "text": "expect(await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a')).toMatchObject({ ok: false, code: 409, recordId: 'r-1' });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:172",
+      "text": "expect(await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a')).toMatchObject({ ok: false, code: 409, recordIds: ['a', 'b'] });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:178",
+      "text": "expect(await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a')).toMatchObject({ ok: false, code: 409, recordId: 'gone-1' });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:186",
+      "text": "const r = await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:203",
+      "text": "await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:211",
+      "text": "const r = await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:221",
+      "text": "expect(await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a')).toMatchObject({ ok: false, code: 409, recordIds: ['raced-1'] });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:228",
+      "text": "expect(await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a')).toMatchObject({ ok: false, code: 409 });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:235",
+      "text": "expect(await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a')).toMatchObject({ ok: false, code: 409 });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:246",
+      "text": "await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:253",
+      "text": "await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:271",
+      "text": "const r = await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:278",
+      "text": "expect(await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a')).toMatchObject({ ok: true, latestClosed: null });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:281",
+      "text": "expect(await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a')).toMatchObject({ ok: true, latestClosed: null });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-close-writer-costs-operator.test.ts:315",
+      "text": "expect(await restoreOpenTradeRecord('paper', 'pos-1', 'cc-a')).toMatchObject({ ok: false, code: 409, recordId: 'rec-9' });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CTL2",
+   "site": "services/rtb-metrics-service.ts:245",
+   "own_try": null,
+   "walk": {
+    "fn": "recordOpenFailed",
+    "at": "server/services/rtb-metrics-service.ts:244",
+    "callers": [
+     {
+      "ref": "server/services/active-execution-engine.ts:2974",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, r.stage, r.reason);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "_refuseLevelAtFill",
+       "at": "server/services/active-execution-engine.ts:2971",
+       "callers": [
+        {
+         "ref": "server/services/active-execution-engine.ts:8487",
+         "text": "return await this._refuseLevelAtFill(signal, _openClass, _levelRefusal, actualEntryPrice, _carriedStop, _carriedTarget,",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "executeSimulatedTrade",
+          "at": "server/services/active-execution-engine.ts:7618",
+          "text_only_member_uses": {
+           "count": 1,
+           "first": [
+            "server/services/active-execution-engine.ts:8020"
+           ]
+          },
+          "callers": [
+           {
+            "ref": "server/services/active-execution-engine.ts:9506",
+            "text": "const _r = await this.executeSimulatedTrade(signal, settings, admittingRun, i3);",
+            "test": false,
+            "try_at": "server/services/active-execution-engine.ts:9282",
+            "up": {
+             "fn": "processSignal",
+             "at": "server/services/active-execution-engine.ts:9232",
+             "text_only_member_uses": {
+              "count": 2,
+              "first": [
+               "server/services/trading-engine.ts:70",
+               "server/services/stage-b-validator.ts:376"
+              ]
+             },
+             "callers": [
+              {
+               "ref": "server/services/active-execution-engine.ts:7598",
+               "text": "return await this.processSignal(promotedSignal, admittingRun);",
+               "test": false,
+               "try_at": "server/services/active-execution-engine.ts:7519",
+               "up": {
+                "fn": "executePromotedSignal",
+                "at": "server/services/active-execution-engine.ts:7515",
+                "callers": [
+                 {
+                  "ref": "server/services/active-execution-engine.ts:7421",
+                  "text": "outcome = await this.executePromotedSignal(signal, admittingRun);",
+                  "test": false,
+                  "try_at": "server/services/active-execution-engine.ts:7420",
+                  "up": {
+                   "fn": "checkRtbPromotion",
+                   "at": "server/services/active-execution-engine.ts:7053",
+                   "callers": [
+                    {
+                     "ref": "server/services/active-execution-engine.ts:1849",
+                     "text": "await this.checkRtbPromotion();",
+                     "test": false,
+                     "try_at": "server/services/active-execution-engine.ts:1846",
+                     "up": {
+                      "fn": "anonymous function (BinaryExpression)",
+                      "at": "server/services/active-execution-engine.ts:1845",
+                      "stop": "ANONYMOUS: no name to search; the reader walks it"
+                     }
+                    },
+                    {
+                     "ref": "server/services/active-execution-engine.ts:1875",
+                     "text": "await this.checkRtbPromotion();",
+                     "test": false,
+                     "try_at": "server/services/active-execution-engine.ts:1859",
+                     "up": {
+                      "fn": "anonymous function (BinaryExpression)",
+                      "at": "server/services/active-execution-engine.ts:1858",
+                      "stop": "ANONYMOUS: no name to search; the reader walks it"
+                     }
+                    },
+                    {
+                     "ref": "server/services/active-execution-engine.ts:1979",
+                     "text": "await this.checkRtbPromotion();",
+                     "test": false,
+                     "try_at": "server/services/active-execution-engine.ts:1935",
+                     "up": {
+                      "fn": "anonymous function passed to setInterval",
+                      "at": "server/services/active-execution-engine.ts:1934",
+                      "stop": "ANONYMOUS: no name to search; the reader walks it"
+                     }
+                    },
+                    {
+                     "ref": "server/services/active-execution-engine.ts:7497",
+                     "text": "void this.checkRtbPromotion();",
+                     "test": false,
+                     "try_at": null,
+                     "up": {
+                      "fn": "checkRtbPromotion",
+                      "at": "server/services/active-execution-engine.ts:7053",
+                      "stop": "CYCLE"
+                     }
+                    }
+                   ]
+                  }
+                 }
+                ]
+               }
+              }
+             ]
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:2992",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'FILL_ECONOMICS', reason);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "_refuseFillEconomics",
+       "at": "server/services/active-execution-engine.ts:2989",
+       "callers": [
+        {
+         "ref": "server/services/active-execution-engine.ts:8275",
+         "text": "return await this._refuseFillEconomics(signal, _openClass, 'maker', _b72cLimit, _feM, _fillEconRec);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "executeSimulatedTrade",
+          "at": "server/services/active-execution-engine.ts:7618",
+          "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+         }
+        },
+        {
+         "ref": "server/services/active-execution-engine.ts:8491",
+         "text": "return await this._refuseFillEconomics(signal, _openClass, 'taker', actualEntryPrice, _feT, { ...(_entryShadowRec ?? {}), ..._fillEconRec })",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "executeSimulatedTrade",
+          "at": "server/services/active-execution-engine.ts:7618",
+          "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:7783",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'SETTINGS_STALE', _settingsStale);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:7794",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'STAMP_MISSING', 'no valid asset-class stamp before the EV gate');",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:7809",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'LEVEL_GEOMETRY_NOT_SIDED', detail);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:7897",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'POLICY_SNAPSHOT_MISSING', 'decision snapshot missing mode, entry policy,",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:7989",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'EV_REJECT', _b72RejReason);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8032",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'SIZING_INVALID', `unsized at execution (quantity=${signal.quantity})`);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8044",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'STAMP_MISSING', 'no valid asset-class stamp at open');",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8059",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'DEPTH_GATE', _gate.reason);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8084",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'LIVENESS_GATE', _live.reason);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8122",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'MAKER_MARKETABLE_DROPPED', 'maker limit marketable at placement; policy ",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8185",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'VALIDATE_REJECTED',",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8205",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'VALIDATE_REJECTED', `venue validate rejected: ${_venueCheck.detail}`);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8254",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'FILL_ECONOMICS', why);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8267",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'ENTRY_GEOMETRY', _mg);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8294",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'CONSUMPTION_FRESHNESS', _consumption.reason);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8330",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'FEE_UNPRICED', _why);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8335",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'FILL_REJECTED', `fill rejected: ${_openFill.reason ?? 'no fillable book'",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8341",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'FILL_REJECTED', `fill non-filled status=${_openFill.status}`);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8355",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'FILL_REJECTED', 'filled quantity = 0');",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8445",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'ENTRY_GEOMETRY', _geom);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8466",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'ENTRY_WINDOW', _ewRefusal);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8562",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'DUP_POSITION', `duplicate position (existingCount=${existingCount})`);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8631",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'STAMP_MISSING', 'no valid asset-class stamp at trade-create');",
+      "test": false,
+      "try_at": "server/services/active-execution-engine.ts:8578",
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8678",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'ENGINE_STOPPING', reason);",
+      "test": false,
+      "try_at": "server/services/active-execution-engine.ts:8578",
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8940",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'DUP_POSITION', `lost concurrent position race; orphaned trade record ${t",
+      "test": false,
+      "try_at": "server/services/active-execution-engine.ts:8578",
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:9172",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'TRADE_INSERT_ERROR', err?.message || 'trade/position insert threw');",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:9351",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'STAMP_MISSING', 'no valid asset-class stamp at execution entry');",
+      "test": false,
+      "try_at": "server/services/active-execution-engine.ts:9282",
+      "up": {
+       "fn": "processSignal",
+       "at": "server/services/active-execution-engine.ts:9232",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:9232"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:9472",
+      "text": "rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'SIZING_INVALID', 'signal arrived unsized — sizing happens at signal birt",
+      "test": false,
+      "try_at": "server/services/active-execution-engine.ts:9282",
+      "up": {
+       "fn": "processSignal",
+       "at": "server/services/active-execution-engine.ts:9232",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:9232"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:9514",
+      "text": "if (i3.attempted) rtbMetricsService.recordOpenFailed(signal.symbol, signal.strategy, 'OTHER', reason);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "processSignal",
+       "at": "server/services/active-execution-engine.ts:9232",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:9232"
+      }
+     },
+     {
+      "ref": "server/tests/unit/b-entry-consumption-freshness.test.ts:204",
+      "text": "rtbMetricsService.recordOpenFailed('ABC/USD', 'test', 'CONSUMPTION_FRESHNESS', 'stale_at_consumption');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-entry-distance-guard.test.ts:139",
+      "text": "rtbMetricsService.recordOpenFailed('STZ/USD', 'pivot_shift', 'ENTRY_GEOMETRY', 'ask_at_or_through_stop');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-entry-gate.test.ts:212",
+      "text": "rtbMetricsService.recordOpenFailed('TEST/USD', 'vwap_pullback', 'ENTRY_WINDOW', 'entry_window');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:20",
+      "text": "rtbMetricsService.recordOpenFailed('BTC/USD', 'breakout', 'DEPTH_GATE', 'no_book');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:31",
+      "text": "rtbMetricsService.recordOpenFailed('ETH/USD', 'vwap_pullback', 'DEPTH_GATE', 'no_book');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:52",
+      "text": "rtbMetricsService.recordOpenFailed('DOT/USD', 'range_trading', 'EV_REJECT', 'negative net expectancy');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:54",
+      "text": "rtbMetricsService.recordOpenFailed('AVAX/USD', 'breakout', 'FILL_REJECTED', 'no fillable book');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:70",
+      "text": "rtbMetricsService.recordOpenFailed('AAPLx', 'breakout', 'FEE_UNPRICED', 'fee unpriced: no taker fee');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:80",
+      "text": "rtbMetricsService.recordOpenFailed('LINK/USD', 'breakout', 'DUP_POSITION', 'duplicate position');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5e-open-failed-invariant.test.ts:91",
+      "text": "rtbMetricsService.recordOpenFailed('BTC/USD', 'breakout', 'TRADE_INSERT_ERROR', 'db threw');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "CTL3",
+   "site": "services/health-monitor.ts:1094",
+   "own_try": null,
+   "walk": {
+    "fn": "handleTradeEvent",
+    "at": "server/services/health-monitor.ts:1093",
+    "text_only_member_uses": {
+     "count": 2,
+     "first": [
+      "server/services/telemetry-service.ts:97",
+      "server/services/telemetry-service.ts:98"
+     ]
+    },
+    "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+    "excluded_sweep": [],
+    "excluded_sweep_verdict": "absent from all 178 excluded files (textual)"
+   }
+  },
+  {
+   "id": "CTL4",
+   "site": "services/execution/order-placer.ts:65",
+   "own_try": null,
+   "walk": {
+    "fn": "openOrder",
+    "at": "server/services/execution/order-placer.ts:64",
+    "callers": [
+     {
+      "ref": "server/services/execution/types.ts:187",
+      "text": "openOrder(req: OpenOrderRequest): Promise<FillResult>;",
+      "test": false,
+      "try_at": null,
+      "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8314",
+      "text": "let _openFill: Awaited<ReturnType<OrderPlacer['openOrder']>>;",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:8316",
+      "text": "const _openFillPromise = this.orderPlacer.openOrder({",
+      "test": false,
+      "try_at": "server/services/active-execution-engine.ts:8315",
+      "up": {
+       "fn": "executeSimulatedTrade",
+       "at": "server/services/active-execution-engine.ts:7618",
+       "stop": "SEEN: expanded earlier at server/services/active-execution-engine.ts:7618"
+      }
+     },
+     {
+      "ref": "server/services/execution/order-placer.test.ts:23",
+      "text": "const r = await placer().openOrder({",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/services/execution/order-placer.test.ts:35",
+      "text": "const r = await placer().openOrder({",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/services/execution/order-placer.test.ts:46",
+      "text": "const r = await placer().openOrder({",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/services/execution/order-placer.test.ts:58",
+      "text": "const r = await placer().openOrder({",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/services/execution/order-placer.test.ts:67",
+      "text": ".openOrder({ symbol: 'AAPL/USD', assetClass: 'xstock_spot', side: 'buy', quantity: 1, intendedPrice: 200, mode: 'paper', bookAsks: [{ price:",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/services/execution/order-placer.test.ts:78",
+      "text": "const coin = await p.openOrder({ symbol: 'DASH/USD', assetClass: 'crypto_spot', side: 'buy', quantity: 1, intendedPrice: 50, mode: 'paper', ",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/services/execution/order-placer.test.ts:79",
+      "text": "const xstk = await p.openOrder({ symbol: 'DASH/USD', assetClass: 'xstock_spot', side: 'buy', quantity: 1, intendedPrice: 50, mode: 'paper', ",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  }
+ ]
+}

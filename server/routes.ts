@@ -1,6 +1,7 @@
 import { captureLevelBasisDiagnostics } from './services/market-data/kraken-price-source-diagnostics.js';
 import { priceCache } from './services/price-cache.js';
 import { getVenueTimestampPresence } from './exchanges/kraken/kraken-websocket-adapter.js';
+import { getRestRtt } from './services/market-data/rest-rtt-telemetry.js';
 import { getSideAgeRows, getSymbolGapRows, getFeedAgreementRows } from './core/calculations/level-basis.js';
 import { getBookTickerDisagreementStats } from './services/market-data/book-ticker-disagreement.js'; // B-PRICE-SIDE-BY-JOB r5 P-7e
 import type { Express, Request, Response, NextFunction, Router as ExpressRouter } from "express";
@@ -69,7 +70,7 @@ import { num, honestNetPnl, countedTrades, computeRollingEarnings, computeFeeDra
 import { raiseOutcomeSeamAlerts } from './services/outcome-seam-alerts';
 import { marketVolumeCache } from './services/market-volume-cache.js';
 import { b5SizingAudit } from './services/b5-sizing-audit.js';
-import { livePricingAdapter, isRestFallbackSource, isPriceVenueQuiet } from './services/live-pricing-adapter.js';
+import { livePricingAdapter, isRestFallbackSource, VENUE_QUIET_MS } from './services/live-pricing-adapter.js';
 import { krakenWebSocketAdapter } from './exchanges/kraken/kraken-websocket-adapter.js';
 import { c5FinancialDiagnostics } from './services/c5-financial-diagnostics.js';
 import { clearReadyToBuy } from './utils/clear-routines.js';
@@ -80,7 +81,7 @@ import { DEFAULT_SLIPPAGE as CANONICAL_SLIPPAGE } from './config/exchange-defaul
 // B-4.5: display/diagnostic fee surfaces read the resolved per-class rate.
 import { getFrictionForAssetClass } from './core/math/cost-model.js';
 // B-COST-MATH-CONSOLIDATION: the SINGLE source of trade P&L arithmetic (was inlined at 2 sites here).
-import { computeRealizedPnl, computeOpenPnl } from './core/math/trade-pnl.js';
+import { computeRealizedPnl, computeOpenPnl, entryBasisValue } from './core/math/trade-pnl.js';
 import { asValidAssetClass } from '../shared/asset-classes.js'; // P19-B6.5d + B-SYMBOL-CLASS-IDENTITY: the carried stamp only on P/L routes
 import { validateFilterChange, logAdjustmentEvent } from './config/adjustment-registry.js';
 import { getBaselineVersion } from './config/authority-baseline.js';
@@ -256,6 +257,7 @@ function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFuncti
 }
 
 import { SystemUserCache } from './utils/system-user-cache.js';
+import { buildVtsBookingVisibility } from './core/trading/vts-booking-refusal.js'; // #1130 P5
 
 // RBAC Middleware - Role-Based Access Control for global context
 function requireOwner(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -3301,6 +3303,19 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
     }
   });
 
+  // B-XSTOCK-VOLUME-CARRY (row 19a) stage 1: the friction-divergence evaluator's per-class rolling samples,
+  // skips by reason, guard conditions, degraded-leg flags and last error. Read-only. Until this route the
+  // evaluator's stats had no reader at all (pre-audit A4.1 D4). Counters reset on restart (`countersSince`).
+  apiRouter.get('/diagnostics/friction-divergence', authenticateToken, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { getDivergenceStats } = await import('./services/friction-divergence-evaluator.js');
+      res.json({ ok: true, ...getDivergenceStats() });
+    } catch (error: any) {
+      console.error('[B8.2][divergence] Error fetching diagnostic stats:', error.message);
+      res.status(500).json({ ok: false, error: 'Failed to fetch friction-divergence stats' });
+    }
+  });
+
   // Phase 8.8.2-MAP-FINAL: Filter settings endpoint for Filter Insights thresholds
   apiRouter.get('/settings/filters', authenticateToken, validateMode, async (req: AuthenticatedRequest, res) => {
     try {
@@ -3916,7 +3931,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       
       // Get DB state before mode change
       if (DIAGNOSTIC_MODE) {
-        const contextBefore = await storage.getSystemContext(userId);
+        const contextBefore = await storage.getSystemContext(mode); // B-SYSTEM-CONTEXT-ROW-INVARIANT P-11: keyed by mode, not user
         console.log(`[DX-TRADING] system_context.before:`, JSON.stringify(contextBefore, null, 2));
       }
       
@@ -3930,7 +3945,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       
       // Get DB state after mode change
       if (DIAGNOSTIC_MODE) {
-        const contextAfter = await storage.getSystemContext(userId);
+        const contextAfter = await storage.getSystemContext(mode); // B-SYSTEM-CONTEXT-ROW-INVARIANT P-11
         console.log(`[DX-TRADING] system_context.after:`, JSON.stringify(contextAfter, null, 2));
       }
       
@@ -4720,6 +4735,8 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           _indicatorsByClass[cls] = { marketRegime: null, globalFrictionScore: null };
         }
       }
+      const { rtbAskDisplay } = await import('./core/rtb/rtb-ask-display.js');
+      const _askNowMs = Date.now();
       const signalsWithQuantity = signals.map(signal => {
         const storedQuantity = signal.quantity ? parseFloat(String(signal.quantity)) : 0;
         const storedNotional = signal.notional ? parseFloat(String(signal.notional)) : 0;
@@ -4740,16 +4757,11 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         const rank = readyToBuyService.getDisplayRankKey(signal as any, _cls ?? undefined);
         const _ind = (_cls && _indicatorsByClass[_cls]) || { marketRegime: null, globalFrictionScore: null };
 
-        // P19-B8.9 (OBJ-5): venue-quiet state for the Current column — a cache PEEK,
-        // never a fetch (the display chain no longer asks REST). Quiet = we hold no
-        // venue-tagged value fresher than the quiet threshold; the row's stored
-        // currentPrice keeps rendering, but wearing its honest badge.
-        // B-SYMBOL-CLASS-IDENTITY P6a: the cache is keyed by (class, symbol). No valid class = no peek = quiet.
-        const _peekCls = asValidAssetClass(_cls);
-        const _peek = _peekCls ? livePricingAdapter.peekCachedPrice(signal.symbol, _peekCls) : null;
-        // P19-B8.9 (OBJ-5): the ONE shared predicate; no cache entry = quiet by construction.
-        const priceVenueQuiet = !_peek || isPriceVenueQuiet(_peek.source, _peek.ageMs);
-        const priceAgeMs = _peek ? _peek.ageMs : null;
+        // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P7 / OBJ-4: the "Ask · age" cell — the ask the paper entry decision
+        // compares, as the refresh last stored it, aged on the clock stored with it (venue stamp or our receipt), in one of three stated states.
+        // Replaces the P19-B8.9 cache peek, which badged the row's stored `currentPrice` — the queue-time PLAN level, not a
+        // market price (F-7) — so a row could read "fresh" beside an hours-old entry. Quiet is now the shown ask's own age.
+        const askDisplay = rtbAskDisplay(signal as any, _askNowMs, VENUE_QUIET_MS);
 
         return {
           ...signal,
@@ -4759,8 +4771,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           strategyWeight,
           rankScore: rank.value,
           rankArm: rank.arm,
-          priceVenueQuiet,
-          priceAgeMs,
+          askDisplay,
           marketRegime: _ind.marketRegime,
           // Named for the client's existing cell/sort plumbing; the VALUE is the
           // class-level (global) friction score — per-PAIR friction is a queue-time
@@ -7343,6 +7354,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
             // adds a dedicated Correlation column.
             failedCorr: perMetric.failedCorr ?? 0,
             passed: perMetric.passed ?? 0,
+            // B-PROVENANCE-LOSS-CENSUS row 123 P6 (Langston Step-4 condition): family-rows refused for a missing
+            // threshold — evaluated, never passed, on their own arm. Readable here; no panel column yet.
+            refusedNullThreshold: perMetric.refusedNullThreshold ?? 0,
             total: perMetric.total ?? 0,
             benchmarkBypassed: 0,
           };
@@ -7359,7 +7373,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       // shared FilterDiagnosticsPanel (lines 2140-2168 of machine-learning.tsx)
       // renders the 5 family rows (Trend / Reversal / Breakout / Oscillator /
       // Strong Trend) with full LQ/VN/DI breakdown + survivors.
-      function buildFamilyPaths(perFamily: any): Record<string, { imf: { failedLQ: number; failedVN: number; failedDI: number; failedCorr: number; passed: number; total: number; benchmarkBypassed: number }; survivors: number }> {
+      function buildFamilyPaths(perFamily: any): Record<string, { imf: { failedLQ: number; failedVN: number; failedDI: number; failedCorr: number; passed: number; refusedNullThreshold: number; total: number; benchmarkBypassed: number }; survivors: number }> {
         if (!perFamily) return {};
         const out: Record<string, { imf: any; survivors: number }> = {};
         for (const fam of Object.keys(perFamily)) {
@@ -7376,6 +7390,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
               failedDI: f.failedDI ?? 0,
               failedCorr: f.failedCorr ?? 0,
               passed: f.passed ?? 0,
+              refusedNullThreshold: f.refusedNullThreshold ?? 0,
               total: f.evaluated ?? 0,
               benchmarkBypassed: 0,
             },
@@ -7739,6 +7754,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         // denominator a zero would be unreadable: "the venue is silent" and "our parse is wrong"
         // look identical. In-memory and process-lifetime, like the funnel beside it.
         venueTimestampPresence: getVenueTimestampPresence(),
+        // Row 65 OBJ-3 P7: the crypto REST round trip per writer, counted at the send. Small, so emitted on every read.
+        // In-memory and process-lifetime; each snapshot carries pid + startedAtMs so a windowed read can void across a restart.
+        restRtt: getRestRtt(),
         // ⭐ How old the quote was at the instant a level was built — rows, never a total.
         sideAgeAtLevelBuild: getSideAgeRows(),
         // The symbol's OWN expected inter-arrival, derived at the read site — the second gate
@@ -7810,7 +7828,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       res.json({
         ok: true,
         timestamp: new Date().toISOString(),
-        schema: 'xstocks-filter-diagnostics/v2.2',
+        schema: 'xstocks-filter-diagnostics/v2.3',
         // FilterDiagnosticsData-compatible fields
         lastScan,
         rolling24h,
@@ -7824,6 +7842,13 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         vtsEvaluation,
         guardDrops,
         trackerStartedAt,
+        // B-VTS-BOOKING-REFUSAL-VISIBILITY (#1130) P5: derived from the reason maps already counted — no second counter.
+        // The xStock windowed counts are the scanner's in-process lifetime (reset on restart), not a rolling 24 h.
+        ...buildVtsBookingVisibility(
+          'since_process_start',
+          lt ? { reasons: lt.nullReasonAggregate, rejected: vtsEvaluation.signalsRejected, twinOutcomes: lt.twinOutcomes } : null,
+          ec ? { reasons: ec.nullReasonAggregate, rejected: ec.signalsRejectedBySQE, twinOutcomes: ec.twinOutcomes } : null,
+        ),
         // B79.0m.b iteration 2: lastCycleVtsEval is the just-finished cycle's
         // strategy-level funnel (distinct from the 24h `vtsEvaluation` panel).
         lastCycleVtsEval: ec ? {
@@ -8440,7 +8465,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
   apiRouter.get('/diagnostics/tec/costs', authenticateToken, async (req: AuthenticatedRequest, res) => {
     try {
       const startTime = performance.now();
-      const { getCostMetrics, getAllCachedEntries, getCacheTTLRemaining, getOrSetCostMetrics } = await import('./core/cache/cost-cache.js');
+      const { getCostMetrics, getAllCachedEntries, getCacheTTLRemaining, getOrSetCostProvenance, getCostProvenance, getSpreadSourceCounts } = await import('./core/cache/cost-cache.js');
       // P19-B7.2a (#330): fee from the B-4.5 merge site — the cache serves
       // measured microstructure only (the cache holds crypto_spot only and
       // refuses any other class, B-SYMBOL-CLASS-IDENTITY P10).
@@ -8452,7 +8477,9 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         const metrics = getCostMetrics(assetClass, symbol);
         const ttl = getCacheTTLRemaining(assetClass, symbol);
 
-        if (metrics) {
+        // B-PROVENANCE-LOSS-CENSUS P4: each row says where its spread and slippage came from.
+        const prov = metrics ? getCostProvenance(assetClass, symbol) : null;
+        if (metrics && prov) {
           return {
             symbol,
             takerFee,
@@ -8461,18 +8488,27 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
             totalCost: computeTotalRoundTripCost(takerFee, metrics.slippage, metrics.spread),
             source: 'memory',
             ttlRemaining: ttl,
+            spreadSource: prov.src.spread,
+            slippageSource: prov.src.slippage,
+            spreadMeasuredAt: prov.spreadMeasuredAt,
+            clamped: prov.clamped,
           };
         }
 
-        const defaults = getOrSetCostMetrics('crypto_spot', symbol);
+        // Expired between enumeration and read: this seeds a default, and says so.
+        const seeded = getOrSetCostProvenance('crypto_spot', symbol);
         return {
           symbol,
           takerFee,
-          slippage: defaults.slippage,
-          spread: defaults.spread,
-          totalCost: computeTotalRoundTripCost(takerFee, defaults.slippage, defaults.spread),
+          slippage: seeded.metrics.slippage,
+          spread: seeded.metrics.spread,
+          totalCost: computeTotalRoundTripCost(takerFee, seeded.metrics.slippage, seeded.metrics.spread),
           source: 'default',
           ttlRemaining: getCacheTTLRemaining('crypto_spot', symbol),
+          spreadSource: seeded.provenance.src.spread,
+          slippageSource: seeded.provenance.src.slippage,
+          spreadMeasuredAt: seeded.provenance.spreadMeasuredAt,
+          clamped: seeded.provenance.clamped,
         };
       });
       
@@ -8483,6 +8519,7 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
         data: diagnostics,
         meta: {
           symbolCount: diagnostics.length,
+          spreadSourceCounts: getSpreadSourceCounts(),
           responseTimeMs: Number(duration.toFixed(2)),
         },
       });
@@ -8497,11 +8534,13 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
     try {
       const startTime = performance.now();
       const { symbol } = req.params;
-      const { getOrSetCostMetrics, getCacheTTLRemaining } = await import('./core/cache/cost-cache.js');
+      const { getOrSetCostProvenance, getCacheTTLRemaining } = await import('./core/cache/cost-cache.js');
       const { computeTotalRoundTripCost, getFrictionForAssetClass } = await import('./core/math/cost-model.js');
 
       // The cache is the crypto lane: this endpoint answers for the crypto pair.
-      const metrics = getOrSetCostMetrics('crypto_spot', symbol);
+      // B-PROVENANCE-LOSS-CENSUS P4: a miss SEEDS a default here; the row now says so instead of
+      // reporting `source: 'memory'` for a value this call just invented.
+      const { metrics, provenance, cached } = getOrSetCostProvenance('crypto_spot', symbol);
       const ttl = getCacheTTLRemaining('crypto_spot', symbol);
       const takerFee = getFrictionForAssetClass('crypto_spot').feeRateTaker; // P19-B7.2a: merge-site fee
       const totalCost = computeTotalRoundTripCost(takerFee, metrics.slippage, metrics.spread);
@@ -8516,8 +8555,12 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
           slippage: metrics.slippage,
           spread: metrics.spread,
           totalCost,
-          source: 'memory',
+          source: cached ? 'memory' : 'default',
           ttlRemaining: ttl,
+          spreadSource: provenance.src.spread,
+          slippageSource: provenance.src.slippage,
+          spreadMeasuredAt: provenance.spreadMeasuredAt,
+          clamped: provenance.clamped,
         },
         meta: {
           responseTimeMs: Number(duration.toFixed(2)),
@@ -8921,6 +8964,33 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
       res.json({ ok: true, data: { capture: getRefusalCaptureStats(), resolver: getRefusalOutcomeStats() } });
     } catch (error: any) {
       console.error('[B-NETEV-REFUSAL-INSTRUMENT][refusal-instrument-status] error:', error);
+      res.status(500).json({ ok: false, error: error.message });
+    }
+  });
+
+  // B-PAPER-LANE-PROVENANCE (row 106, P5 / OBJ-3) — read-only status of decision-provenance capture: the silent-drop
+  // counters keyed <run mode>/<asset class> (flag off or unloaded, allocator empty, no bars, pattern bars not
+  // captured) and the batch writer's own per-table ledger for the two linked tables (overflow drops, flush failures). In-process counters
+  // only, since boot; no database read. Beside refusal-instrument-status rather than inside the Drift Dashboard
+  // aggregator, which runs database reads and is not opened on staging (#1037).
+  apiRouter.get('/analytics/provenance-capture-status', authenticateToken, async (_req: AuthenticatedRequest, res) => {
+    try {
+      const { getProvenanceDropStats } = await import('./services/data-archive/signal-eval-archiver.js');
+      const { getArchiveStats } = await import('./services/data-archive/archive-batch-writer.js');
+      const all = getArchiveStats();
+      res.json({
+        ok: true,
+        data: {
+          drops: getProvenanceDropStats(),
+          batchWriter: {
+            signal_eval_archive: all['signal_eval_archive'] ?? null,
+            signal_eval_provenance: all['signal_eval_provenance'] ?? null,
+          },
+          processUptimeSec: Math.round(process.uptime()),
+        },
+      });
+    } catch (error: any) {
+      console.error('[B-PAPER-LANE-PROVENANCE][provenance-capture-status] error:', error);
       res.status(500).json({ ok: false, error: error.message });
     }
   });
@@ -11065,13 +11135,15 @@ total_active: auditResult.total,
             await metricsCore.reset('paper');
             console.log('[27.F.15.C][MSI] ✅ Paper mode metrics reset complete');
 
-            // Phase 27.F.14.J: Reset LATTI baseline for paper mode (per_simulation baseline)
+            // Phase 27.F.14.J: set the paper baseline mode to per_simulation.
+            // B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, P-10, pre-audit F-4): the `lattiLastAnchorTime` key this write also
+            // carried is not a column of the drizzle table, so the update builder dropped it and no anchor was ever
+            // written — the "Baseline reset successfully" log reported a write that never happened. Key and log removed;
+            // whether the LATTI baseline should exist at all is a decision item on #1166 for Kyle's list.
             await storage.updateSystemContext('paper', {
-              baselineMode: 'per_simulation',
-              lattiLastAnchorTime: new Date()
+              baselineMode: 'per_simulation'
             });
             console.log('[LATTI][Paper] Baseline mode: per_simulation');
-            console.log('[LATTI][Paper] Baseline reset successfully');
 
             // Phase 27.F.14.J: Reset trading pace to defaults (guardrails and filters preserved)
             console.log('[LATTI][Paper] Resetting trading pace to baseline (preserving user guardrails and filters)...');
@@ -11121,11 +11193,10 @@ total_active: auditResult.total,
           console.log(`[LATTI][Paper] Baseline mode: ${baselineMode}`);
 
           if (baselineMode === 'per_simulation') {
-            // Reset baseline for new simulation
-            await storage.updateSystemContext('paper', {
-              lattiLastAnchorTime: new Date()
-            });
-            console.log('[LATTI][Paper] Baseline reset for per_simulation mode');
+            // B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, P-10, pre-audit F-4): the write that stood here carried only
+            // `lattiLastAnchorTime`, which is not a column of the drizzle table, so it updated nothing but updated_at and
+            // its "Baseline reset" log was false. Removed; nothing is reset on this path.
+            console.log('[LATTI][Paper] Baseline mode per_simulation (no baseline anchor is stored)');
           } else if (baselineMode === 'cumulative') {
             // Reload previous baseline, append new metrics
             console.log('[LATTI][Paper] Baseline resumed successfully (cumulative mode)');
@@ -11797,43 +11868,51 @@ total_active: auditResult.total,
       const { affordableNowForecast } = await import('./services/trade-safety.js');
       const affordableNow = await affordableNowForecast('paper', paperSettings);
       
-      // Phase 8.8.3-I6: Enrich positions with LIVE prices from LivePricingAdapter
-      const enrichedPositions = await Promise.all(positions.map(async (pos, index) => {
+      // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P4: each row SHOWS the price the paper exit check compared to the stop
+      // and target (the engine's per-position record, `openTradeShownPrice`), or says why there is none — never a
+      // midpoint and never the entry price (scope OBJ-2/OBJ-3). The live quote below is read ONLY for the header's
+      // midpoint total (Q-1: totals estimate account equity at the midpoint, labelled). Read the paper instance, the
+      // one engine that writes the record (pre-audit F-1); this route has no mode parameter.
+      // ⚠️ `getEngine` (typed, registered at the manager's start and never removed) — NOT `modeRegistry.getEngine`:
+      // the module exports no `modeRegistry`, so that form throws at run time (the two diagnostic routes that use it
+      // compile only because the error sits in the tsc baseline).
+      const { getEngine } = await import('./services/mode-registry.js');
+      const { openTradeShownPrice } = await import('./core/trading/exit-trigger-record.js');
+      const paperEngine = getEngine('paper');
+      const shownAtMs = Date.now();
+
+      const priced = await Promise.all(positions.map(async (pos, index) => {
         const entryPrice = parseFloat(pos.avgPrice?.toString() || '0');
         const takeProfit = parseFloat(pos.takeProfit?.toString() || '0');
         const stopLoss = parseFloat(pos.stopLoss?.toString() || '0');
         const openedAt = pos.openedAt ? new Date(pos.openedAt) : new Date();
         const holdingDurationMs = Date.now() - openedAt.getTime();
         
-        // Phase 8.8.3-I6 A1: Get LIVE price using getPriceWithFallback (includes 5s staleness guard + REST fallback)
-        let currentPrice = entryPrice; // Fallback to entry price if all else fails
-        let priceSource = 'entry_fallback';
-        let priceAgeMs = 0;
-        let fallbackType: 'none' | 'rest_fallback' | 'entry_fallback' = 'entry_fallback';
-        
-        // B-SYMBOL-CLASS-IDENTITY P6a: the position's stamp keys the price; no valid stamp = no price.
+        const isPending = ((pos as { state?: unknown }).state ?? 'open') === 'pending';
+        const shown = openTradeShownPrice({
+          pending: isPending,
+          engineAvailable: paperEngine !== null,
+          view: paperEngine ? paperEngine.getExitTriggerView(pos.id, shownAtMs) : null,
+        });
+        const currentPrice = shown.price; // the exit decision's price, or null with `shown.reason`
+
+        // The header's midpoint (Q-1). A pending entry is not a position yet and is never valued (F-11); a row with no
+        // usable midpoint is EXCLUDED from the total and counted — never valued at its entry price (pre-registered
+        // absence rule, Langston r0.2). B-SYMBOL-CLASS-IDENTITY P6a: the position's stamp keys the price.
         const _pxCls = asValidAssetClass((pos as { assetClass?: unknown }).assetClass);
-        const liveQuote = _pxCls ? await livePricingAdapter.getPriceWithFallback(pos.symbol, _pxCls, 5000) : null;
-        if (liveQuote && liveQuote.price !== null && liveQuote.source !== 'no_reliable_price') {
-          currentPrice = liveQuote.price;
-          priceSource = liveQuote.source;
-          priceAgeMs = Date.now() - new Date(liveQuote.timestamp).getTime();
-          // Track REST fallback vs WebSocket primary source
-          // P19-B8.9: one shared membership + predicate (was 5 drifted inline copies).
-          fallbackType = isRestFallbackSource(liveQuote.source) ? 'rest_fallback' : 'none';
-        } else {
-          // Log that we fell back to entry price due to no reliable live price
-          fallbackType = 'entry_fallback';
-          console.log(`[8.8.3-I6][FALLBACK_TO_ENTRY] symbol=${pos.symbol} reason=no_reliable_price`);
+        let midPrice: number | null = null;
+        if (!isPending && _pxCls) {
+          const liveQuote = await livePricingAdapter.getPriceWithFallback(pos.symbol, _pxCls, 5000);
+          if (liveQuote && liveQuote.price !== null && liveQuote.source !== 'no_reliable_price' && Number.isFinite(liveQuote.price) && liveQuote.price > 0) {
+            midPrice = liveQuote.price;
+          }
         }
-        
-        // Phase 8.8.3-I6 D2: Diagnostic logging for live price feed audit (includes fallback tracking)
-        console.log(`[8.8.3-I6][LIVE_PRICE_FEED] symbol=${pos.symbol} price=${currentPrice} age=${priceAgeMs}ms source=${priceSource} fallbackType=${fallbackType}`);
-        
-        // Phase 8.8.3-I6 E1: Calculate P/L and distance using LIVE price
+
+        // P4: row P&L is what would be booked if the position closed now, so it follows the shown price (Q-1); with no
+        // shown price there is no row P&L — null, never a zero.
         const quantity = parseFloat(pos.quantity?.toString() || '0');
-        const unrealizedPnl = (currentPrice - entryPrice) * quantity;
-        const unrealizedPnlPercent = entryPrice > 0 ? ((currentPrice - entryPrice) / entryPrice) * 100 : 0;
+        const unrealizedPnl = currentPrice !== null ? (currentPrice - entryPrice) * quantity : null;
+        const unrealizedPnlPercent = currentPrice !== null && entryPrice > 0 ? ((currentPrice - entryPrice) / entryPrice) * 100 : null;
         
         // Phase 8.8.3-C2: P/L Breakdown for cost transparency
         // Batch 18J: Canonical fee/slippage from exchange-defaults.ts
@@ -11858,66 +11937,45 @@ total_active: auditResult.total,
         // B-COST-ACCOUNTING-HONESTY (§15): `intendedEntryValue` deleted — the % denominator is now
         // actualEntryValue. `intendedEntryPrice` is RETAINED: still shipped in the display payload
         // below and still the benchmark the slippage telemetry is measured against.
-        const currentValue = currentPrice * quantity;
+        const currentValue = currentPrice !== null ? currentPrice * quantity : null;
         
         // B-COST-ACCOUNTING-HONESTY (Kyle 2026-07-28) — SITE 3 of 3 (open-positions live display).
-        // MUST stay in lockstep with the two close paths or the Open tab would disagree with the
-        // Closed tab for the same trade. Gross on the ACTUAL entry fill; estimated cost line =
-        // EXPLICIT fees only (entry slippage is already inside the actual entry price; the
-        // estimated exit slippage is a modelled implicit cost, reported not deducted).
+        // The cost composition stays in lockstep with the two close paths (gross on the ACTUAL entry
+        // fill; estimated cost line = EXPLICIT fees only — entry slippage is already inside the actual
+        // entry price). ONE deliberate divergence, B-DISPLAY-TRIGGER-PRICE P6 (Q-2, Langston-approved):
+        // the estimated exit slippage is NOT shown on a row priced on the bid — the half-spread is
+        // already inside that price, so a flat 0.05 % line would state a cost twice. It is shown only
+        // on a labelled-mark row, where it is still the only stand-in, and it is never deducted.
         // Entry costs (persisted at trade creation)
         const entryFee = pos.entryFee ? parseFloat(pos.entryFee.toString()) : (entryPrice * quantity * FEE_PCT / 100);
         const entrySlippage = pos.entrySlippage ? parseFloat(pos.entrySlippage.toString()) : 0;
 
-        // Estimated exit costs (based on current price)
-        const estExitFee = currentValue * (FEE_PCT / 100);
-        const estExitSlippage = currentPrice * (SLIPPAGE_PCT / 100) * quantity;
+        // Estimated exit costs, at the shown price (null with it)
+        const estExitFee = currentValue !== null ? currentValue * (FEE_PCT / 100) : null;
+        const estExitSlippage = currentPrice !== null && shown.basis === 'mark' ? currentPrice * (SLIPPAGE_PCT / 100) * quantity : null;
 
         // B-COST-MATH-CONSOLIDATION — SITE 3 of 3, now a CALL rather than a copy.
         // ★ Uses the OPEN entry point deliberately, not the realized one: the exit leg here is a
         // MARK, not a fill, and the exit fee is MODELLED rather than incurred. The arithmetic is
         // shared; the semantics are deliberately not. Verified bit-identical before the re-point.
-        const {
-          grossPnl,
-          grossPnlPercent,
-          totalCost: estTotalCost,
-          netPnl,
-          netPnlPercent,
-          entryValue: actualEntryValue,
-        } = computeOpenPnl({
-          actualEntryPrice: entryPrice,
-          currentPrice,
-          quantity,
-          entryFee,
-          estExitFee,
-        });
-        
-        // Phase 8.8.3-I6 E1: Distance to TP/SL using live price (percentages)
-        const distanceToTP = takeProfit > 0 ? ((takeProfit - currentPrice) / currentPrice) * 100 : 0;
-        const distanceToSL = stopLoss > 0 ? ((currentPrice - stopLoss) / currentPrice) * 100 : 0;
-        
-        // CR-001: Distance in dollar values (absolute price difference * quantity)
-        // For long positions: TP is above entry, SL is below entry
-        // distanceToTPDollars = potential profit to TP, distanceToSLDollars = potential loss to SL
-        const isLong = (pos.side || 'buy').toLowerCase() === 'buy';
-        let distanceToTPDollars = 0;
-        let distanceToSLDollars = 0;
-        
-        if (isLong) {
-          // Long: TP above current (positive = profit potential), SL below current (positive = loss buffer)
-          distanceToTPDollars = takeProfit > 0 ? (takeProfit - currentPrice) * quantity : 0;
-          distanceToSLDollars = stopLoss > 0 ? (currentPrice - stopLoss) * quantity : 0;
-        } else {
-          // Short: TP below current (profit when price drops), SL above current (loss when price rises)
-          distanceToTPDollars = takeProfit > 0 ? (currentPrice - takeProfit) * quantity : 0;
-          distanceToSLDollars = stopLoss > 0 ? (stopLoss - currentPrice) * quantity : 0;
-        }
-        
-        // Health indicator: green (profitable), yellow (near breakeven), red (losing)
-        let health: 'green' | 'yellow' | 'red' = 'yellow';
-        if (unrealizedPnlPercent >= 0.5) health = 'green';
-        else if (unrealizedPnlPercent <= -0.5) health = 'red';
-        
+        const pnl = currentPrice !== null && estExitFee !== null
+          ? computeOpenPnl({ actualEntryPrice: entryPrice, currentPrice, quantity, entryFee, estExitFee })
+          : null;
+        const grossPnl = pnl?.grossPnl ?? null;
+        const grossPnlPercent = pnl?.grossPnlPercent ?? null;
+        const estTotalCost = pnl?.totalCost ?? null;
+        const netPnl = pnl?.netPnl ?? null;
+        const netPnlPercent = pnl?.netPnlPercent ?? null;
+
+        // The header's midpoint NET for this row (same composition as the row's net, at the midpoint).
+        const midNet = midPrice !== null
+          ? computeOpenPnl({ actualEntryPrice: entryPrice, currentPrice: midPrice, quantity, entryFee, estExitFee: midPrice * quantity * (FEE_PCT / 100) }).netPnl
+          : null;
+
+        // B-DISPLAY-TRIGGER-PRICE P4 (Q-4 (i), rule 18): the server's price-relative distances (% and dollars) and the
+        // `health` badge are DELETED — no client rendered any of them (pre-audit F-6; the visible "Dist. T/S" column
+        // is computed from ENTRY in the shared table). They wrote no state (§9.5(a-ii)).
+
         // Phase 8.8.3-I9: Get frequency info
         const frequencyInfo = krakenWebSocketAdapter.getSymbolFrequencyInfo(pos.symbol);
         
@@ -11939,14 +11997,15 @@ total_active: auditResult.total,
           }
         }
         
-        // Phase 8.8.3-I9: Derive source from actual priceSource (WS takes precedence)
-        const sourceLabel = priceSource.includes('kraken_ws') ? 'WS' : frequencyInfo.source;
+        // P4: the Source cell names what the shown price IS — the bid or the labelled mark the exit check compared
+        // (it used to name the midpoint's feed, WS or REST). Absent with the price.
+        const sourceLabel = shown.basis === 'bid' ? 'BID' : shown.basis === 'mark' ? 'MARK' : null;
         
         // Phase 8.8.3-I9: Normalize confidence to 0-100 (stored as 0-1 in database)
         const rawConfidence = parseFloat(pos.confidence?.toString() || '0');
         const confidencePercent = rawConfidence <= 1 ? Math.round(rawConfidence * 100) : Math.round(rawConfidence);
         
-        return {
+        const row = {
           id: pos.id,
           symbol: pos.symbol,
           strategy: pos.strategyName,
@@ -11963,6 +12022,8 @@ total_active: auditResult.total,
           entryPrice,
           intendedEntryPrice, // Phase 8.8.3-C2: Signal price before slippage
           currentPrice,
+          // P4: what the shown price is, or why there is none (OBJ-3), and its freshness (F-10, no time threshold).
+          shownPrice: shown,
           unrealizedPnl,
           unrealizedPnlPercent,
           // Phase 8.8.3-C2: P/L breakdown
@@ -11978,32 +12039,29 @@ total_active: auditResult.total,
           estTotalCost,
           takeProfit,
           stopLoss,
-          distanceToTP,
-          distanceToSL,
-          distanceToTPDollars, // CR-001: Dollar-based distance
-          distanceToSLDollars, // CR-001: Dollar-based distance
           holdingDurationMs,
           slotNumber: index + 1,
           maxSlots: maxOpenTrades,
-          health,
           openedAt: openedAt.toISOString(),
           confidence: confidencePercent, // Phase 8.8.3-I9: Now normalized to 0-100%
           metadata: pos.metadata,
-          priceSource, // Phase 8.8.3-I6: Expose price source for debugging
-          priceAgeMs,  // Phase 8.8.3-I6: Expose price age for staleness monitoring
-          // P19-B8.9 (OBJ-5): the ONE server-side notion of venue-quiet, shared with the
-          // RTB surface (routes.ts /trading-signals) so the two display surfaces cannot
-          // drift — quiet = the served price is NOT a fresh venue read (non-Kraken-venue
-          // source OR older than the quiet threshold). The client renders VenueQuietPrice
-          // off this boolean; it does not re-decide quiet itself (Langston Step-4 item 2).
-          priceVenueQuiet: isPriceVenueQuiet(priceSource, priceAgeMs),
+          // P4: the age of the shown price's OBSERVATION (when the bid or mark was seen, not when the check ran), and the
+          // one venue-quiet notion applied to it (P19-B8.9's threshold; every exit-trigger source is a Kraken venue).
+          // A price with no stated observation time reports no age and is not called quiet.
+          // A row with NO shown price is never "venue quiet": its Current cell states the reason instead (Langston
+          // 2026-12-27 — the quiet arm would otherwise swallow the absence note).
+          priceAgeMs: shown.observationAgeMs,
+          priceVenueQuiet: shown.price !== null && shown.observationAgeMs !== null && shown.observationAgeMs > VENUE_QUIET_MS,
           // Phase 8.8.3-I9: New columns
           sourceLabel,  // 'WS' or 'REST'
           frequency: frequencyInfo.frequency, // 'High', 'Medium', 'Low', 'Very Low'
           avgIntervalMs: frequencyInfo.avgIntervalMs,
           volume24h: volume24h, // Phase 8.8.3-I10: From DB, pool, or cache
           volumeBucket: volumeBucket, // 'High', 'Medium', 'Low', 'Very Low'
-          positionValue: quantity * currentPrice, // Total value of position
+          // P4 + F-4 census correction (Langston 2026-12-27, basis (b)): the `$ Value` column is the ENTRY basis — the
+          // same `entryBasisValue` the P&L composition divides by, never a price-fed figure. RULE 18: the old
+          // `positionValue` (quantity × live price) had exactly one reader, the paper open adapter, and is DELETED.
+          entryValue: entryBasisValue(entryPrice, quantity),
           // Directive 9.2: Trade mode for trailing exit system
           tradeMode: (pos as any).tradeMode || 'TARGET', // TARGET or TRAILING_TAKE (MOONBAG)
           // P19-B7.2b (OBJ-B): maker/taker entry fee-mode for the fee-mode column.
@@ -12017,7 +12075,9 @@ total_active: auditResult.total,
           makerDeadline: (pos as any).makerDeadline ?? null,
           targetExitFillPolicy: (pos as any).targetExitFillPolicy ?? null
         };
+        return { row, open: !isPending, midNet };
       }));
+      const enrichedPositions = priced.map((p) => p.row);
       
       // Integrity check
       const systemCount = positions.length;
@@ -12084,15 +12144,22 @@ total_active: auditResult.total,
       // Phase 8.8.4: Realized Balance = Starting Balance + Realized P/L (renamed from cashBalance)
       const realizedBalance = startingBalance + realizedPnl;
       
-      // Calculate total position value (mark-to-market)
-      const totalPositionValue = enrichedPositions.reduce((sum, pos) => {
-        return sum + (pos.quantity * pos.currentPrice);
-      }, 0);
-      
-      // Current balance = realized balance + open positions value
-      const currentBalance = realizedBalance + totalPositionValue;
-      const netPnl = currentBalance - startingBalance;
-      const netPnlPercent = startingBalance > 0 ? (netPnl / startingBalance) * 100 : 0;
+      // B-DISPLAY-TRIGGER-PRICE P4 (pre-audit F-11, Q-1): the header's unrealized figure is a MIDPOINT valuation,
+      // computed here once over the open rows (pending entries excluded), NET of costs like the row's net. A row with
+      // no usable midpoint is excluded and COUNTED — never valued at its entry price, and never a reason to blank the
+      // whole total. The tab renders this instead of summing the rows (which now carry the exit-decision price).
+      // RULE 18: the four `portfolio` fields no client rendered — totalPositionValue, currentBalance, netPnl,
+      // netPnlPercent — are DELETED from THIS handler's payload (the mounted metrics strip renders same-named fields
+      // from the sibling /portfolio-summary route, which this batch does not touch).
+      const openRows = priced.filter((p) => p.open);
+      const midCounted = openRows.filter((p) => p.midNet !== null);
+      const midpointUnrealized = {
+        netPnl: midCounted.reduce((sum, p) => sum + (p.midNet as number), 0),
+        positionsCounted: midCounted.length,
+        positionsOpen: openRows.length,
+        excludedNoPrice: openRows.length - midCounted.length,
+        pendingEntries: priced.length - openRows.length,
+      };
       
       res.json({
         ok: true,
@@ -12106,11 +12173,8 @@ total_active: auditResult.total,
         },
         portfolio: {
           startingBalance,
-          currentBalance,
           realizedBalance,
-          totalPositionValue,
-          netPnl,
-          netPnlPercent
+          midpointUnrealized
         }
       });
     } catch (error) {
@@ -13365,6 +13429,26 @@ total_active: auditResult.total,
     } catch (error) {
       console.error('[xstock-dispatch-diagnostics] Error:', error);
       res.status(500).json({ ok: false, error: error instanceof Error ? error.message : 'Failed to fetch xStock dispatch diagnostics' });
+    }
+  });
+
+  // B-ORCH-BAR-TIME (row 99c, P9, pre-audit §5.3): the shared crypto bar converter's refusal counts, read-only — keyed
+  // `site|interval`, with unreadable-bar totals and the last offending symbol. Process-local, so the same pid + uptime
+  // controls as the dispatch route above. Step 7 expects every count zero; a refusal also pages once per site.
+  apiRouter.get('/diagnostics/bar-time-contract', authenticateToken, async (_req: AuthenticatedRequest, res) => {
+    try {
+      const { getBarTimeContractCounts } = await import('./services/ohlc-bars.js');
+      res.set('Cache-Control', 'no-store, max-age=0');
+      res.json({
+        schema: 'bar-time-contract/v1',
+        observedAt: new Date().toISOString(),
+        processPid: process.pid,
+        processUptimeSeconds: process.uptime(),
+        refusals: getBarTimeContractCounts(),
+      });
+    } catch (error) {
+      console.error('[bar-time-contract-diagnostics] Error:', error);
+      res.status(500).json({ ok: false, error: error instanceof Error ? error.message : 'Failed to fetch bar-time contract diagnostics' });
     }
   });
 
@@ -15448,7 +15532,8 @@ Provide specific, actionable recommendations.`,
           frequency: task.frequency,
           lastRun: task.lastRun,
           nextRun: task.nextRun,
-          status: task.status
+          status: task.status,
+          lastOutcome: task.lastOutcome,
         }))
       });
     } catch (error: any) {
@@ -15469,7 +15554,11 @@ Provide specific, actionable recommendations.`,
       const { schedulerRegistry } = await import('./services/scheduler-registry');
       
       // Execute the task manually
-      await schedulerRegistry.executeTask(taskName);
+      const result = await schedulerRegistry.executeTask(taskName);
+      if (result) {
+        const status = result.ok ? 200 : result.outcome === 'held' || result.outcome === 'busy' ? 409 : 503;
+        return res.status(status).json(result);
+      }
       
       res.json({ 
         ok: true, 

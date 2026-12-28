@@ -27,7 +27,10 @@
  * A missing stamp is refused at every site, C1 included.
  *
  * THE CAPTURE LEDGER (`refusal_capture_ledger`, P-5; C-6, C-7): one row per MINUTE per SITE, written for every site
- * every minute including zero-attempt minutes, so a missing row means the process was not running to write it. The
+ * every minute including zero-attempt minutes, so a missing row means the process was not running to write it, or its
+ * insert failed or did not settle (counted). Since row 119 P8 the minutes still open at a shutdown are written by the
+ * shutdown close, the last one as `partial_minute`; before that they were never written, which made this sentence false
+ * for the last two or three minutes before every restart. The
  * written/lost counts come from the batch writer's outcome listener and are charged to the minute the ROW was
  * captured in (C-7: the minute that lost the row, never the minute a throttled warning happened to print). A minute
  * is closed after a grace period; anything still unresolved then is `pending_at_close` and the minute is incomplete.
@@ -43,10 +46,17 @@ import { db } from '../../db.js';
 import type { RunMode } from '../run-mode-controller.js';
 import { getCalibrationEpoch } from '../../core/metrics/calibration-epoch.js';
 import { getArchiveConfig } from './archive-config.js';
-import { registerArchiveOutcomeListener, type ArchiveRow, type ArchiveLossCause } from './archive-batch-writer.js';
+import {
+  registerArchiveOutcomeListener,
+  untilDeadline,
+  DEADLINE_REACHED,
+  type ArchiveRow,
+  type ArchiveLossCause,
+} from './archive-batch-writer.js';
 import {
   archiveSignalEval,
   type RejectStage,
+  type SignalEvalProvenanceInput,
   type SignalEvalSource,
 } from './signal-eval-archiver.js';
 import { emitEvReject } from './switch-on-evidence-sink.js';
@@ -59,7 +69,12 @@ const EVIDENCE_TABLE = 'switch_on_shadow_evidence';
 const LEDGER_TABLE = 'refusal_capture_ledger';
 
 const MINUTE_MS = 60_000;
-/** A minute is closed this long after it ends: the writer flushes every 5 s and a slot waits at most 5 s. */
+/**
+ * A minute is closed this long after it ends. The writer flushes every 5 s. Since row 120 (#1078) a slot timeout no
+ * longer drops rows, so a row can stay buffered across several flushes and its outcome is NOT bounded at 10 s after
+ * enqueue. A minute whose rows are still pending at close carries them as pending_at_close and stays incomplete, so
+ * the grace only decides how often a busy minute closes complete; it cannot make one read complete wrongly.
+ */
 const CLOSE_GRACE_MS = 2 * MINUTE_MS;
 /** The tick samples the kill switch for the current minute and closes the minutes that are due. */
 const TICK_MS = 15_000;
@@ -95,6 +110,9 @@ export interface ArchivedRefusalInput extends RefusalDecisionFields {
   modulators?: Record<string, unknown>;
   /** Site-specific detail (the gate's own fields). The contract fields above are laid over it, never under it. */
   gateDetail?: Record<string, unknown>;
+  /** B-PAPER-LANE-PROVENANCE (row 106, P3): the decision's provenance, passed through to the archiver unchanged. The
+   *  refusal rules above do not read it; a refusal is recorded or refused exactly as before. */
+  provenance?: SignalEvalProvenanceInput;
 }
 
 /** The C1 refusal, recorded in `switch_on_shadow_evidence` as an `ev_reject` proof. */
@@ -169,6 +187,10 @@ let listenersRegistered = false;
 let ledgerWriteFailures = 0;
 let ledgerRowsWritten = 0;
 let lateOutcomes = 0;
+/** Row 119 P8: set by the shutdown close; a minute that had not ended by then is written as `partial_minute`. */
+let shutdownAtMs: number | null = null;
+/** Row 119 P8: shutdown closes whose ledger insert did not settle inside its reserve. */
+let shutdownCloseMissed = 0;
 
 function minuteStart(ms: number): number {
   return Math.floor(ms / MINUTE_MS) * MINUTE_MS;
@@ -305,6 +327,7 @@ export function captureArchivedRefusal(input: ArchivedRefusalInput): RefusalCapt
       confidenceModulated: input.confidenceModulated,
       features: input.features,
       modulators: input.modulators,
+      provenance: input.provenance,
       gateDecision: {
         ...(input.gateDetail ?? {}),
         signalId: input.signalId,
@@ -328,7 +351,8 @@ export function captureArchivedRefusal(input: ArchivedRefusalInput): RefusalCapt
       c.killSwitchOff++;
       return 'kill_switch_off';
     }
-    // 'pre_filter_off' cannot reach a refusal stage; 'not_enqueued' is the writer refusing an unregistered table.
+    // 'pre_filter_off' cannot reach a refusal stage; 'not_enqueued' is the writer refusing the row: an unregistered
+    // table, or (row 119 P7) any row offered after the shutdown drain closed the writer's intake.
     return 'not_enqueued';
   } catch (err) {
     console.error(
@@ -419,7 +443,9 @@ export interface LedgerRow {
 /** Build the rows for one closed minute — one per site, zero-attempt sites included. Exported for the tests. */
 export function buildLedgerRows(minuteMs: number): LedgerRow[] {
   const bySite = minutes.get(minuteMs);
-  const partial = ledgerStartedAtMs !== null && minuteMs < ledgerStartedAtMs;
+  const partial =
+    (ledgerStartedAtMs !== null && minuteMs < ledgerStartedAtMs) ||
+    (shutdownAtMs !== null && minuteMs + MINUTE_MS > shutdownAtMs);
   const switchOff = killSwitchSeenOff.has(minuteMs);
   return REFUSAL_SITES.map((site) => {
     const c = bySite?.get(site) ?? emptyCounters();
@@ -526,16 +552,62 @@ export function stopRefusalCaptureLedger(): void {
   }
 }
 
+/**
+ * B-ARCHIVE-WRITER-LIFECYCLE row 119 P8: at shutdown, stop the tick and write every minute still open, the one the
+ * process is stopping in as `partial_minute` (so no shutdown row can read complete: `partial_minute` is NOT NULL and the
+ * table's complete check requires NOT partial_minute). Called after the B70 drain has reported its residue, so the lost
+ * counts are in these rows. The insert is raced against `deadlineAt` and resolves on a miss, counting
+ * `shutdownCloseMissed`. Never throws. Known limit: on a restart inside the same minute, this row is inserted first and
+ * the new process's start-minute row for that minute is then a no-op under ON CONFLICT DO NOTHING; both read incomplete.
+ */
+export async function closeRefusalCaptureLedgerForShutdown(deadlineAt: number, nowMs: number = Date.now()): Promise<void> {
+  try {
+    stopRefusalCaptureLedger();
+    if (nextMinuteToClose === null) return;
+    shutdownAtMs = nowMs;
+    const due: LedgerRow[] = [];
+    const last = minuteStart(nowMs);
+    let m: number = nextMinuteToClose;
+    while (m <= last) {
+      due.push(...buildLedgerRows(m));
+      minutes.delete(m);
+      killSwitchSeenOff.delete(m);
+      m += MINUTE_MS;
+      nextMinuteToClose = m;
+    }
+    if (due.length === 0) return;
+    const write = writeLedgerRows(due).then(
+      () => {
+        ledgerRowsWritten += due.length;
+      },
+      (err) => {
+        ledgerWriteFailures++;
+        console.error(
+          `[B-NETEV-REFUSAL-INSTRUMENT][LEDGER_WRITE_FAILED] shutdown close: ${due.length} ledger rows not written: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      },
+    );
+    if ((await untilDeadline(write, deadlineAt)) === DEADLINE_REACHED) {
+      shutdownCloseMissed++;
+      console.error(`[B-NETEV-REFUSAL-INSTRUMENT][SHUTDOWN_CLOSE_MISSED] ${due.length} ledger rows still in flight at the deadline`);
+    }
+  } catch (err) {
+    console.error(`[B-NETEV-REFUSAL-INSTRUMENT][SHUTDOWN_CLOSE_ERROR] ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 export interface RefusalCaptureStats {
   ledgerRowsWritten: number;
   ledgerWriteFailures: number;
   /** Written/lost outcomes that arrived after their minute closed — counted here, not in the closed row. */
   lateOutcomes: number;
   openMinutes: number;
+  /** Row 119 P8: shutdown closes whose insert did not settle inside its reserve. */
+  shutdownCloseMissed: number;
 }
 
 export function getRefusalCaptureStats(): RefusalCaptureStats {
-  return { ledgerRowsWritten, ledgerWriteFailures, lateOutcomes, openMinutes: minutes.size };
+  return { ledgerRowsWritten, ledgerWriteFailures, lateOutcomes, openMinutes: minutes.size, shutdownCloseMissed };
 }
 
 /** Test-only: forget everything. The batch writer's own `_resetForTests` drops the listeners, so re-register. */
@@ -549,4 +621,6 @@ export function _resetRefusalCaptureForTests(): void {
   ledgerWriteFailures = 0;
   ledgerRowsWritten = 0;
   lateOutcomes = 0;
+  shutdownAtMs = null;
+  shutdownCloseMissed = 0;
 }

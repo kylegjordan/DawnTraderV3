@@ -1,0 +1,70 @@
+B-BATCH-ID-ALIAS-GRAMMAR — OBJ-4 census list (f): PRE-REGISTRATION, written 2026-12-27T15:23:54Z, before the first census on the new grammar
+(Langston Step 8 F-3, 1586765838046986302. The ISO week flips at 2026-12-28T00:00:00Z, so the first census tick is about 00:18:50Z.)
+
+WHAT WAS RUN, at ref 4b51f1edb5233ef82f529ab9665b8c9f3426133e (origin/migration/aws-supabase at writing):
+  Two worktrees at that ref. "old" has scripts/governance-checker checked out from 7dc9b95aa (pre-batch); "new" is unchanged.
+  In each: node scripts/governance-checker/census.mjs --ref 4b51f1edb5233ef82f529ab9665b8c9f3426133e   (dry run, writes nothing), keeping its (f) line.
+  In each: node census_planlines.mjs . 4b51f1edb5233ef82f529ab9665b8c9f3426133e   (this folder: installs the alias map at the ref, then lists census planLines keys).
+  state.json census.prevF, read from staging at writing: ["\u00a74:51:B-PATTERN-ENUM-DRIFT", "\u00a74:55:B-RTB-REFRESH-CONSOLIDATE", "\u00a70:B-MEASURE-GATE", "\u00a70:B-TOKEN-WATCH", "\u00a75:B-XSTOCK-FEE-CONTRACT"]
+
+RESULT AT THE REF:
+  old (f): (f) 5 lines / 5 ids: §4:51:B-PATTERN-ENUM-DRIFT §4:55:B-RTB-REFRESH-CONSOLIDATE §0:B-MEASURE-GATE §0:B-TOKEN-WATCH §5:B-XSTOCK-FEE-CONTRACT
+  new (f): (f) 5 lines / 5 ids: §4:51:B-PATTERN-ENUM-DRIFT §4:55:B-RTB-REFRESH-CONSOLIDATE §0:B-MEASURE-GATE §0:B-TOKEN-WATCH §5:B-XSTOCK-FEE-CONTRACT
+  The two are identical, and both equal prevF. The instrument can speak: it returns the 5 standing (f) keys under both trees.
+  planLines: old 307, new 311. The new grammar adds 4 lines:
+    §0:R-KRAKEN-OPENING-RANGE closed=false
+    §0:R-OPENING-RANGE-DEJABREW-EDGE closed=false
+    §4:124b:P19-B-DROUGHT-2 closed=false
+    §4:2a0f:R-XSTOCK-PATTERN-TYPE closed=true
+  No planLines key changed, and no planLines key was lost (this is about planLines; two ids DO leave the census lists d and dx, pre-registered below).
+  None of the 4 enters (f): R-XSTOCK-PATTERN-TYPE is closed, and the other three have no completion-named file
+  (the census itself is the instrument here: its new (f) is unchanged).
+  Langston's newly readable sprint-plan forms (F-G-1 x4, F-G-2, F-G, reorg-B4 x3, reorg-B5 x2, reorg-B2, reorg-B2.3, reorg-B3.3x)
+  produce no planLines key under the new grammar (measured above), so they are not in the census three cells (section-4 batch, section-0 in-flight, section-5 item).
+
+PREDICTION FOR THE FIRST NEW-GRAMMAR CENSUS (week 2026-W53):
+  (f) NEW owed to the grammar = 0. (f) "all" = the same 5 keys, plus only what the plan gains after 4b51f1edb5233ef82f529ab9665b8c9f3426133e.
+  PASS: every (f) NEW key also appears when the old-grammar dry run is re-run at the tick's graded ref, so it is a plan change, not grammar.
+  FAIL: an (f) NEW key that the old-grammar run at the tick ref does not produce. That is an unpredicted grammar effect, and it goes to Langston.
+
+AMENDMENT 1, written 2026-12-27T15:34:40Z, before the W53 tick (Langston F-3 PROCEED 1586768951885692941, his two asks):
+  1. THE COMPARATOR'S OWNER AND CARRIER. Owner: CC-A (OLD Claude). Carrier: a scheduled governance alert in the staging queue,
+     triggering 2026-12-28T00:45:00Z, titled for this comparator (its id is in the Step 10 commit and the Discord reply). Its disposition
+     is the comparator run: the old-grammar dry run (scripts from 7dc9b95aa) at the W53 tick's graded ref, set against that tick's
+     census, PASS/FAIL as above, posted to Langston, then resolved with the run's evidence. It is an alert, not a note: it has no recurrence;
+     it promotes to active once and stays active in the queue until it is resolved, and it is seen only through the per-turn queue
+     read (narrowed at Langston's Step 10 verification, 1586773124421263414). The shape that lost two weekly reads on #1074 was a
+     manual chain with no queue row at all.
+  2. TWO MORE PREDICTIONS, id-specific and therefore stable across a moved window (from P-9 at 50b745fa9, p9c section (c)):
+     list d: "124b" is NOT in the new-grammar list (the old grammar puts it there: P19-B-DROUGHT-2 is unreadable to it).
+     list dx: "2a0f" is NOT in the new-grammar list (the old grammar puts it there: R-XSTOCK-PATTERN-TYPE is unreadable to it).
+     PASS: both absent from the tick's lists d and dx, and both present in the old-grammar run at the same ref.
+     FAIL: either present in the new-grammar list. If a row is gone from the plan at the tick ref, that prediction is VOID, not PASS.
+     The count b vector is window-dependent and is NOT predicted as numbers.
+
+AMENDMENT 2, written 2026-12-27T19:50Z, before the W53 tick: TIMING ONLY; no prediction, PASS or FAIL condition changes.
+  Line 2's "the first census tick is about 00:18:50Z" is wrong. The weekly census fires on the first successful tick at or after
+  Monday CENSUS_HOUR_UTC:00Z of the ISO week (config.mjs:494, CENSUS_HOUR_UTC = 9; poller.mjs:1017 refuses earlier ticks). Control:
+  gov-plancensus:2026-W51 was created 2026-12-14T09:00:50Z and gov-plancensus:2026-W52 2026-12-21T09:06:56Z. So the W53 census is
+  expected at about 2026-12-28T09:00Z, and the carrier alert 2b7a225f's successor ba094a58 (00:45Z) fires before it.
+  New carrier: alert 69ad8c41-9961-4972-84e0-3c2ccf4f2192 (key b-batch-id-alias-grammar-obj4-comparator-census-0900, 2026-12-28T09:45Z,
+  owner cc-a). The comparator runs only after gov-plancensus:2026-W53 exists; ba094a58 is not acked and is resolved with the same run
+  evidence. "The W53 tick" everywhere above means the tick that wrote gov-plancensus:2026-W53.
+
+AMENDMENT 3, written 2026-12-27T20:05Z, before the W53 tick: CARRIER ONLY; no prediction, PASS or FAIL condition changes.
+  Langston accepted amendment 2 (1586831147504111770) with two asks. (1) ba094a58 is resolved now as superseded on timing, not
+  later with the comparator evidence. (2) The carrier needs a failure branch in its own body, so 69ad8c41 (none) is resolved as
+  superseded and the carrier is now alert 3dec67c1-f89a-4e36-8691-36cb7425adf4 (key b-batch-id-alias-grammar-obj4-comparator-w53-census,
+  2026-12-28T09:45Z, owner cc-a). Its body says: if gov-plancensus:2026-W53 is absent at fire time, leave the row active (no ack, no
+  resolve) and re-check; the census gate is the first SUCCESSFUL tick at or after Monday 09:00Z (poller.mjs:1017, :1020).
+
+AMENDMENT 4, written 2026-12-27T19:57:21Z (date -u at writing), before the W53 tick: ERRATA ONLY; no prediction, PASS or FAIL condition changes.
+  Langston 1586834376933642271 found two errors in amendments 2 and 3.
+  (1) The ":1020" cite is a comment. The lines that make the census wait for a SUCCESSFUL tick are poller.mjs:1019 (no graded ref
+      throws) and :1041 (the failure is logged and the next tick retries); :1017 is the Monday 09:00Z gate. Alert 3dec67c1 carried
+      the wrong cite, so it is resolved as superseded and the carrier is now 50b8a52b-ad6c-4816-8a21-768b6182338b
+      (key b-batch-id-alias-grammar-obj4-comparator-w53-census-r2, 2026-12-28T09:45Z, owner cc-a), with the corrected cites and the
+      same failure branch.
+  (2) Amendments 2 and 3 are stamped later than their own commits. True times, from the commits: amendment 2 was committed
+      2026-12-27T19:35:57Z (8d0cbfaca), not 19:50Z; amendment 3 at 2026-12-27T19:42:37Z (bb3d21040), not 20:05Z. Both are still
+      about 13 hours before the W53 tick, which is the property that matters. This amendment's time is from date -u.

@@ -867,14 +867,16 @@ export class VTSService extends EventEmitter {
     originalSignalId?: string;
     // B67.3 (2026-04-29): per-underlying-cap A/B cohort hash — DATA ONLY since 2026-09-30 (B-SIZING-DEC-RESTORE 2e retired the split; nothing branches on it)
     pairIdHash?: number;
-    // B67.2.1 (2026-04-29): regime classifier confidence + macro modifier + phase
+    // B67.2.1 (2026-04-29): regime classifier confidence + phase
     // captured at trade-open, propagated to closed-trade record + JSONL.
+    // (B67.1's macroModifierValue retired, B-NEWS-ALTDATA-LAYER P9-3: the
+    // macro_modifier_value column stays as history and no writer sets it.)
     regimeConfidenceRaw?: number;
-    macroModifierValue?: number;
     phase?: 'EARLY' | 'PRIME' | 'LATE';
     phaseAgeSeconds?: number;
     strategyPhaseWeight?: number;
-    regimeConfidenceModulated?: number;
+    // null = the confidence chain was REFUSED (P9-6), carried through to the column as NULL.
+    regimeConfidenceModulated?: number | null;
     // B73.1 (2026-04-30): real ATR captured at trade open. Plumbed through so
     // exit-strategy ablation replay uses the actual ATR rather than the
     // (target-entry)/1.5 proxy that was causing all variants to collapse to
@@ -997,7 +999,7 @@ export class VTSService extends EventEmitter {
       // persistRealPriceTrade signature (line 767) since B79.0m.b2 but never
       // written into the persisted trade record. Result: every closed trade
       // — including all xstock_spot closures — gets the default 'crypto_spot'
-      // fallback on readback via export-csv.ts:230, mislabeling xstock trades
+      // fallback on readback via utils/export-csv.ts:216, mislabeling xstock trades
       // as "Crypto Spot" in the Closed Simulated Trades UI / CSV export.
       // Surfaced 2026-05-13 from Kyle's closed-trades export showing 14
       // xstock closures (LMND BE_PROTECT, BABA BE_PROTECT, BIDU BE_PROTECT,
@@ -1031,9 +1033,8 @@ export class VTSService extends EventEmitter {
       rungTargetHistory: tradeData.rungTargetHistory ?? null,
       // B67.3 (2026-04-29): per-underlying-cap A/B cohort hash — DATA ONLY since 2026-09-30 (B-SIZING-DEC-RESTORE 2e retired the split; nothing branches on it)
       pairIdHash: tradeData.pairIdHash ?? null,
-      // B67.2.1 (2026-04-29): regime confidence + macro modifier + phase
+      // B67.2.1 (2026-04-29): regime confidence + phase
       regimeConfidenceRaw: tradeData.regimeConfidenceRaw ?? null,
-      macroModifierValue: tradeData.macroModifierValue ?? null,
       phase: tradeData.phase ?? null,
       phaseAgeSeconds: tradeData.phaseAgeSeconds ?? null,
       strategyPhaseWeight: tradeData.strategyPhaseWeight ?? null,
@@ -1169,8 +1170,8 @@ export class VTSService extends EventEmitter {
           tradeId: trade.id,
           // B-XSTOCK-CALIB F-NOW (2026-06-01): thread the ORIGINAL open id so
           // persistExits can mirror the parent's calibration_state. `trade.id`
-          // above is rebuilt from symbol+exitTime (:816) and is NOT the open id;
-          // originalSignalId IS (vts-runner.ts:2448 → vts_open_trades.id).
+          // above is rebuilt from symbol+exitTime (:953) and is NOT the open id;
+          // originalSignalId IS (vts-runner.ts:4570 → vts_open_trades.id).
           vtsOpenTradeId: tradeData.originalSignalId,
           tradeSource: 'vts',
           symbol: tradeData.symbol,

@@ -269,6 +269,10 @@ jobs:
           # P10 (B-TOKEN-WATCH-FOLLOWUP-MEMORY, Langston Step 4 C-4(a)): the installer's per-install history fence
           python3 token-watch/tests/test_install_history.py
           python3 token-watch/tests/mutate_install_history.py
+          # P10 (B-TOKEN-WATCH-FOLLOWUP-MEMORY, Langston approval item (b) 1585751523550433424; PM exception
+          # 1585752027588206693): the stop-post receipt, the cursor guard, the hold and the timed stop; + mutants
+          python3 token-watch/tests/test_p10_measure.py
+          python3 token-watch/tests/mutate_p10_measure.py
           python3 token-watch/tests/test_collector.py
           python3 token-watch/tests/test_round2.py
           python3 token-watch/tests/test_wiring.py
@@ -335,6 +339,13 @@ jobs:
       - name: Governance checker tests (plan table)
         if: ${{ !cancelled() }}
         run: node scripts/governance-checker/plan-table.test.mjs
+
+      # B-BATCH-ID-ALIAS-GRAMMAR (Langston Step-4 Part B C-2): scripts/inventory/batch_ids.py holds a hand copy of the
+      # checker's BATCH_ID_PATTERNS. This pins it on the shared fixtures AND on every backtick token in the four governed
+      # documents, so a later config.mjs change that the copy misses goes red here, not when someone remembers. Its own `if`.
+      - name: Inventory batch-id grammar pin (Python copy)
+        if: ${{ !cancelled() }}
+        run: node scripts/inventory/batch_ids.test.mjs
 
       # B-WAKE-OWNER-LOSS-VISIBLE (#1142, Langston Step-2 B1): the wake filter's forced-failure legs and the alert hook's
       # pure split logic, so the lost-routing record's write AND read paths are evaluated on every push, not only on the

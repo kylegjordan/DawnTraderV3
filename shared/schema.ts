@@ -1316,7 +1316,10 @@ export const portfolioAnchorEvents = pgTable("portfolio_anchor_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   mode: tradingModeEnum("mode").notNull(),
   anchorVersion: integer("anchor_version").notNull(),
-  oldBalance: decimal("old_balance", { precision: 20, scale: 2 }), // NULL for the first anchor (no prior)
+  // The portfolio_state balance this event replaced; NULL only when no state row existed. A version-1 row is non-NULL
+  // when a state row stood at version 0 before the ledger began (executeReanchor). "Prior" here is the prior STATE ROW,
+  // not a prior anchor event.
+  oldBalance: decimal("old_balance", { precision: 20, scale: 2 }),
   newBalance: decimal("new_balance", { precision: 20, scale: 2 }).notNull(),
   reason: varchar("reason", { length: 24 }).notNull(), // 'start_new' | 'auto_divergence' | 'launch_snap' | 'measurement_override'
   // The measured divergence that triggered an auto re-anchor (bps + blocked-candidate
@@ -1328,6 +1331,10 @@ export const portfolioAnchorEvents = pgTable("portfolio_anchor_events", {
   // mirror. NULL on machine-minted events; REQUIRED (enforced in executeReanchor) for
   // 'measurement_override'.
   note: text("note"),
+  // B-BALANCE-CORRECTNESS-PROOF OBJ-1 I4 (P3): the Kraken mirror reading behind the new balance
+  // ({ mirrorBalanceUsd, breakdown, fetchedAt }). Written ONLY by reanchorToLive; NULL on every other
+  // reason path and on every row before 2026-12-27. Never back-filled.
+  mirrorSnapshot: jsonb("mirror_snapshot"),
   occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => ({
   modeVersionIdx: uniqueIndex("portfolio_anchor_events_mode_version_idx").on(table.mode, table.anchorVersion),
@@ -1913,8 +1920,9 @@ export const closedTradesTable = pgTable("closed_trades", {
   // enumeration the scope never had.
   //
   // WHY THIS EXISTS: `price_source` answers a POLICY question (may the engine act on this
-  // price?). It CANNOT answer a PROVENANCE question. A ghost-contaminated book MIDPOINT and
-  // a clean ticker PRINT both arrive stamped `kraken_ws` — that is #741, and it is why a
+  // price?). It CANNOT answer a PROVENANCE question. A ghost-contaminated mini-book midpoint
+  // and the ticker-channel midpoint (two midpoints of two books, #952/#941) both arrive
+  // stamped `kraken_ws` — that is #741, and it is why a
   // `*_price_producer` column exists ALONGSIDE `*_price_source` rather than replacing it.
   // Merging them is what created the defect: a policy label was read as provenance evidence.
   //
@@ -2304,7 +2312,10 @@ export const rtbSignals = pgTable("rtb_signals", {
   // `paper_sim` precedent, these hold no real data to preserve). §15: removed rather than
   // left lingering, so nothing here looks wired when it is not. See DELETED_COMPONENTS_LOG.
   // Market data for display (Directive 8.8.4-C.14.A)
-  currentPrice: decimal("current_price", { precision: 20, scale: 8 }), // Current market price at queue time
+  // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) F-7: NOT a market price. The queue write sets it from the signal's
+  // entry level (signal-orchestrator.ts, `currentPrice: rawSignal.entryPrice`), the same value as `entry_price`, and only
+  // a re-queue upsert rewrites it. No reader after P7; its removal is a Step-9 follow-up migration in that batch.
+  currentPrice: decimal("current_price", { precision: 20, scale: 8 }),
   volume24h: decimal("volume_24h", { precision: 20, scale: 2 }), // 24h USD volume
   // Queue management
   // B-RTB-QUEUED-STATUS-SWEEP (row 59g): NO default — an insert that omits the status fails (the one insert passes
@@ -2318,6 +2329,13 @@ export const rtbSignals = pgTable("rtb_signals", {
   // B-ENTRY-GATE (#1224) P7: written ONLY by the refresh, never by the queue upsert (a re-issue keeps the priced history).
   lastPricedAt: timestamp("last_priced_at", { withTimezone: true }), // the last pass with an admissible live ask
   consecutiveUnpricedPasses: integer("consecutive_unpriced_passes").notNull().default(0), // passes since, with none
+  // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P7: the ask the last PRICED pass read, the instant its age runs from, and its clock
+  // (read instant minus its age, never the pass clock). Same contract as the two above: written ONLY by the refresh, in
+  // the priced arm of the same UPDATE, never by the queue upsert, and never cleared. NULL until a row's first priced pass.
+  // Display only: nothing in admission, ranking or promotion reads them.
+  lastPricedAsk: decimal("last_priced_ask", { precision: 20, scale: 8 }),
+  lastPricedAskObservedAt: timestamp("last_priced_ask_observed_at", { withTimezone: true }),
+  lastPricedAskClock: text("last_priced_ask_clock"), // 'venue' | 'receipt': the clock the age is on (Langston F-2; CHECK in the migration)
   // B-RTB-PROMOTION-RETRY-STORM (#1136) P4: `missed_refreshes` DROPPED - no writer since the per-signal refresh retired
   // (DELETED_COMPONENTS_LOG). The two promotion columns below are written ONLY by the promotion path (claim/finalize),
   // NEVER by the queue upsert - a re-issue keeps its park and its attempt count (C-4; fenced in
@@ -4736,7 +4754,8 @@ export const parameterBaseline = pgTable("parameter_baseline", {
 // Phase 27.F.13.O: Global Engine Unification - system_context is now global-per-mode
 // IMPORTANT: userId preserved for audit trail only, NOT used for business logic
 // Primary isolation: tradingMode ('live' | 'paper')
-// Exactly 2 rows total: 1 for paper mode, 1 for live mode
+// Exactly 2 rows total: 1 for paper mode, 1 for live mode — enforced since B-SYSTEM-CONTEXT-ROW-INVARIANT by the
+// unique key below, the boot check in server/startup/invariants.ts and a throwing updateSystemContext.
 // Phase 2C: Single-tenant - userId removed
 export const systemContext = pgTable("system_context", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -4779,9 +4798,11 @@ export const systemContext = pgTable("system_context", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({
-  tradingModeIdx: index("system_context_trading_mode_idx").on(table.tradingMode),
+  // B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, OBJ-2): exactly one row per mode, enforced by the database. Replaces the
+  // plain system_context_trading_mode_idx (its own index serves the same lookups). The old
+  // system_context_is_engine_active_idx declaration is removed: it was never in the applied lineage (pre-audit F-7).
+  tradingModeKey: unique("system_context_trading_mode_key").on(table.tradingMode),
   lastModeChangeIdx: index("system_context_last_mode_change_idx").on(table.lastModeChange),
-  isEngineActiveIdx: index("system_context_is_engine_active_idx").on(table.isEngineActive),
 }));
 
 

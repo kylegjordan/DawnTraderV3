@@ -32,6 +32,7 @@ import path from 'node:path';
 import pg from 'pg';
 import { getStorageClient, type ColdTransferLimits, type StorageClient } from '../services/data-archive/storage-client.js';
 import { loadColdLimits } from '../services/data-archive/cold-limits.js';
+import { DATA_LIFECYCLE_SCOPE_SQL } from '../services/data-archive/hot-horizon.js';
 import { isDirectEntry } from './direct-entry.js';
 
 export const PROOF_PREFIX = '_proof';
@@ -141,7 +142,7 @@ async function main(): Promise<void> {
     if (r.rows.length !== 1) throw new Error(`[B75 cold-proof] ${id} is not one active warm manifest row`);
     row = r.rows[0];
     const c = await client.query(
-      `SELECT value FROM module_constants WHERE module_name = 'data_lifecycle' AND constant_name = 'cold_bucket'`,
+      `SELECT value FROM module_constants WHERE ${DATA_LIFECYCLE_SCOPE_SQL} AND constant_name = 'cold_bucket'`,
     );
     if (typeof c.rows[0]?.value !== 'string') throw new Error('[B75 cold-proof] missing data_lifecycle.cold_bucket');
     coldBucket = c.rows[0].value;

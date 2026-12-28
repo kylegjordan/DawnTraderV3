@@ -841,6 +841,10 @@ export interface DataArchiveStatusResponse {
       totalFlushed: number;
       lastFlushAt: number | null;
       lastError: string | null;
+      /** rows reported lost because their INSERT failed (B-NETEV-REFUSAL-INSTRUMENT; declared row 120 C-4) */
+      flushFailedRows: number;
+      /** flushes that gave their rows back after a 5 s wait for a write slot (row 120) */
+      slotTimeouts: number;
     }
   >;
   config: {

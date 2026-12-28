@@ -55,12 +55,12 @@ describe('[B79.0n.MCE] calculatePairRegime routes thresholds by asset class', ()
   const ohlc = makeSyntheticOhlc();
 
   it('runs end to end for assetClass="crypto_spot"', () => {
-    const result = calculatePairRegime(ohlc, 0.3, 0, 1.0, DEFAULT_REGIME_CONFIG, 'crypto_spot' as const);
+    const result = calculatePairRegime(ohlc, 0.3, 0, DEFAULT_REGIME_CONFIG, 'crypto_spot' as const);
     assertValidRegimeResult(result);
   });
 
   it('runs end to end for assetClass="xstock_spot" — the xStock threshold branch is reachable', () => {
-    const result = calculatePairRegime(ohlc, 0.3, 0, 1.0, DEFAULT_REGIME_CONFIG, 'xstock_spot' as const);
+    const result = calculatePairRegime(ohlc, 0.3, 0, DEFAULT_REGIME_CONFIG, 'xstock_spot' as const);
     assertValidRegimeResult(result);
   });
 
@@ -68,8 +68,8 @@ describe('[B79.0n.MCE] calculatePairRegime routes thresholds by asset class', ()
     // Both calls must complete; whether the labels agree is data-dependent and
     // intentionally not asserted (the xStock thresholds differ from crypto, so
     // divergence on a borderline series is expected, not a failure).
-    const crypto = calculatePairRegime(ohlc, 0.5, 0, 1.0, DEFAULT_REGIME_CONFIG, 'crypto_spot' as const);
-    const xstock = calculatePairRegime(ohlc, 0.5, 0, 1.0, DEFAULT_REGIME_CONFIG, 'xstock_spot' as const);
+    const crypto = calculatePairRegime(ohlc, 0.5, 0, DEFAULT_REGIME_CONFIG, 'crypto_spot' as const);
+    const xstock = calculatePairRegime(ohlc, 0.5, 0, DEFAULT_REGIME_CONFIG, 'xstock_spot' as const);
     assertValidRegimeResult(crypto);
     assertValidRegimeResult(xstock);
     // The raw metrics (vol/mom/adx) are computed from OHLC alone — independent

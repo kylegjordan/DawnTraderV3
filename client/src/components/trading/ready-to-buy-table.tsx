@@ -31,7 +31,6 @@ interface TradingSignal {
   dbsScoreAtQueue?: number | string | null;
   chosenNetEv?: number | string | null;
   entryPrice: number;
-  currentPrice: number;
   stopPrice: number;
   targetPrice: number;
   volume24h: number | null;
@@ -51,11 +50,26 @@ interface TradingSignal {
   // P19-B7.2b (OBJ-C): the maker/taker entry fee-mode snapshot carried on rtb_signals.
   chosenEntryMode?: string | null;
   entryFeeRate?: number | string | null;
-  // P19-B8.9 (OBJ-5): venue-quiet state for the Current column — server-side cache
-  // peek (never a fetch): true when no venue-tagged price fresher than the quiet
-  // threshold is held for this symbol.
-  priceVenueQuiet?: boolean;
-  priceAgeMs?: number | null;
+  // B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P7: the "Ask · age" cell, decided server-side by `rtbAskDisplay`
+  // (server/core/rtb/rtb-ask-display.ts) — the ask the paper entry decision compares, as the RTB refresh last stored
+  // it, aged on the clock stored with it (`ageClock`). Rendered as given; the client re-decides nothing. Replaces the
+  // P19-B8.9 `priceVenueQuiet`/`priceAgeMs` cache peek, which badged the queue-time plan level (`currentPrice`).
+  askDisplay?: {
+    state: 'priced' | 'not_yet_priced' | 'unpriced';
+    ask: number | null;
+    ageMs: number | null;
+    ageClock: 'venue' | 'receipt' | null;
+    unpricedPasses: number;
+    venueQuiet: boolean;
+    source: string | null;
+    reason: 'no_priced_pass_yet' | 'latest_passes_unpriced' | null;
+  };
+}
+
+/** Seconds under a minute, else the shared minutes formatter (an ask is usually seconds old). */
+function formatAskAge(ageMs: number): string {
+  const s = Math.max(0, Math.floor(ageMs / 1000));
+  return s < 60 ? `${s}s` : formatDuration(Math.floor(s / 60));
 }
 
 interface TradingSignalsResponse {
@@ -180,8 +194,9 @@ export default function ReadyToBuyTable() {
         bValue = b.volume24h || 0;
         break;
       case 'price':
-        aValue = a.currentPrice;
-        bValue = b.currentPrice;
+        // P7: sorts on the shown ask; a row with no shown ask sorts below every priced row.
+        aValue = a.askDisplay?.state === 'priced' && a.askDisplay.ask !== null ? a.askDisplay.ask : -1;
+        bValue = b.askDisplay?.state === 'priced' && b.askDisplay.ask !== null ? b.askDisplay.ask : -1;
         break;
       case 'strategy':
         aValue = a.strategy;
@@ -233,11 +248,12 @@ export default function ReadyToBuyTable() {
 
   // P19-B8.10 (OBJ-1): extraClass lets the frozen Rank/Symbol headers add their
   // sticky-left positioning (the B-NEW-31 recipe the trade tables use).
-  const SortHeader = ({ field, label, extraClass }: { field: SortField; label: string; extraClass?: string }) => (
+  const SortHeader = ({ field, label, extraClass, title }: { field: SortField; label: string; extraClass?: string; title?: string }) => (
     <th
       className={cn("text-left py-2 px-3 font-medium cursor-pointer hover:bg-muted/50 transition-colors", extraClass)}
       onClick={() => handleSort(field)}
       data-testid={`header-${field}`}
+      title={title}
     >
       <div className="flex items-center gap-1">
         {label}
@@ -347,8 +363,11 @@ export default function ReadyToBuyTable() {
                       investigation is #529 (B-STRATEGY-WEIGHT-INVESTIGATION), its own
                       batch sequenced immediately BEFORE the #522 runtime audit (Kyle);
                       full metric retirement only after that trace. */}
-                  <SortHeader field="price" label="Price" />
-                  <SortHeader field="entry" label="Entry" />
+                  {/* B-DISPLAY-TRIGGER-PRICE (row 3c) P7: the old "Price" cell showed `current_price`, which the queue write
+                      sets from the same entry level as "Entry" — the same number twice, read as a market price. It now
+                      shows the ask the entry decision compares, and "Entry" is labelled as the plan level it is. */}
+                  <SortHeader field="price" label="Ask · age" title="The ask the paper entry decision compares (a buy fills against the ask), as the Ready to Buy refresh last read it. The age runs from the venue's own stamp on the quote where it carried one, otherwise from when DawnTrader received it. 'not yet priced' = no refresh pass has priced this row yet; 'unpriced N passes' = the latest N passes held no usable ask, so no number is shown." />
+                  <SortHeader field="entry" label="Plan entry" title="The entry level the signal was queued with (the plan), not a live price. It changes only when the signal is re-issued." />
                   <SortHeader field="target" label="Target" />
                   <SortHeader field="stop" label="Stop" />
                   <SortHeader field="quantity" label="Qty" />
@@ -374,7 +393,6 @@ export default function ReadyToBuyTable() {
                   const entryPrice = Number(signal.entryPrice);
                   const targetPrice = Number(signal.targetPrice);
                   const stopPrice = Number(signal.stopPrice);
-                  const currentPrice = Number(signal.currentPrice);
                   // P19-B8.7 Step-9: the score/mlConfidence/finalRank locals are GONE
                   // with their columns (inert finalScore, fabricated mlConfidence,
                   // display-only finalRank formula — see the route mapper comment).
@@ -429,23 +447,40 @@ export default function ReadyToBuyTable() {
                           {rankScore !== null && !isNaN(rankScore) ? rankScore.toFixed(4) : '—'}
                         </span>
                       </td>
-                      {/* P19-B8.9 (OBJ-5): the stored row price wears the venue-quiet badge
-                          when we hold no fresh venue-tagged value for the symbol (server-side
-                          cache peek — never a fetch). */}
+                      {/* B-DISPLAY-TRIGGER-PRICE (row 3c) P7: the ask the entry decision compares, in the state the
+                          server decided (rtbAskDisplay). A priced ask older than the quiet threshold wears the
+                          venue-quiet treatment; a row with no usable ask says why instead of showing a number. */}
                       <td className="text-right py-3 px-3 font-mono" data-testid={`text-price-${index}`}>
-                        {signal.priceVenueQuiet ? (
-                          <VenueQuietPrice
-                            price={!isNaN(currentPrice) ? currentPrice : null}
-                            ageMs={signal.priceAgeMs}
-                            decimals={currentPrice < 1 ? 4 : 2}
-                            className="text-right"
-                            testId={`cell-current-venue-quiet-${index}`}
-                          />
-                        ) : (
-                          !isNaN(currentPrice)
-                            ? `$${currentPrice.toFixed(currentPrice < 1 ? 4 : 2)}`
-                            : '—'
-                        )}
+                        {(() => {
+                          const ad = signal.askDisplay;
+                          if (ad?.state === 'unpriced') {
+                            return <span className="text-xs font-sans text-muted-foreground" data-testid={`text-ask-state-${index}`} title="The latest refresh passes held no usable ask for this row (none, or too old for the venue), so no number is shown.">unpriced {ad.unpricedPasses} {ad.unpricedPasses === 1 ? 'pass' : 'passes'}</span>;
+                          }
+                          // Langston F-3: anything that is not a complete priced answer falls through to 'not yet priced', never
+                          // to 'unpriced 0 passes' (false in both halves).
+                          if (!ad || ad.state !== 'priced' || ad.ask === null || ad.ageMs === null) {
+                            return <span className="text-xs font-sans text-muted-foreground" data-testid={`text-ask-state-${index}`} title="No Ready to Buy refresh pass has priced this row since it was queued, so there is no ask to show yet.">not yet priced</span>;
+                          }
+                          const dec = ad.ask < 1 ? 4 : 2;
+                          if (ad.venueQuiet) {
+                            return (
+                              <VenueQuietPrice
+                                price={ad.ask}
+                                ageMs={ad.ageMs}
+                                ageClock={ad.ageClock}
+                                decimals={dec}
+                                className="text-right"
+                                testId={`cell-current-venue-quiet-${index}`}
+                              />
+                            );
+                          }
+                          return (
+                            <div className="flex flex-col items-end">
+                              <span>${ad.ask.toFixed(dec)}</span>
+                              <span className="text-[10px] font-sans text-muted-foreground" data-testid={`text-ask-age-${index}`} title={ad.ageClock === 'venue' ? "Age from the venue's own timestamp on the quote." : 'Age from when DawnTrader received the quote; this source carries no venue timestamp we use.'}>{formatAskAge(ad.ageMs)} old</span>
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="text-right py-3 px-3 font-mono font-semibold text-success" data-testid={`text-entry-${index}`}>
                         {!isNaN(entryPrice) 

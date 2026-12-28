@@ -3,7 +3,8 @@
 > Per-session notebook (cap 10 KB; rules file + this ≤ 18 KB). Rules: `1-system-manual/PM_CLAUDE_RULES.md`. Startup prompt: `Claude Comms and Packages/PM_CLAUDE_STARTUP_PROMPT.md`. Clone: `C:\DawnTraderV3-pm`. Records: `1-system-manual/pm/` (DECISIONS.md, reviews/).
 
 # ▶▶ CURRENT POSITION — READ FIRST
-- **S10 (KD-254): CLAUDE ON DUTY since 2026-12-22 23:03Z.** Reset 12-24 23:00Z, line 85%; no Codex switch without Kyle's word after that reset. Guard cron 00aeca73 (:17). PM: **B-CLOSE-MERGE STEP: 5 of 11 · NEXT STEP: 6 of 11**, `migration/pm-close-merge-step3` c29771092, Step 4 PROCEED 1585143223955755050, CI green; Step 6 = activation, not before trim week closes (>= 12-24 13:30Z). Trim STEP 5 done; 8 after 12-24 13:30Z. **Gate D restarted: #686 backup slot 12-23 15:35-16:00Z (go/no-go 15:00Z), release candidate 12-24 09:00Z, ask Kyle one-use yes tonight; plan 1585175103317213205.** KD-183 drill 12-23 14:35-15:25Z (fallback 12-24, release then moves). KD-256: 1 day of logging OK'd (<=24h span); after a5- release ask Kyle to flip. Row 118: Kyle asked keep/drop. #1274 too (07:42Z).
+- **RESUMED 2026-12-26 09:13Z (KD-272).** Allowance 0%, reset 12-31 23:00Z, line 85%. Guard cron 7321e894 (:17). First release LIVE Dec 27 09:12Z (KD-273 done). No deploy before Jan 6 21:17Z. Stop and resume record: `1-system-manual/pm/handovers/2026-12-24_usage-stop.md`.
+- **S10 (KD-254): CLAUDE crew, no Codex switch without Kyle's word.** PM: **B-WORKFLOW-TRIM STEP: 8 of 11 · NEXT STEP: 9 of 11** (save paused, comms closed); **B-CLOSE-MERGE STEP: 5 of 11 · NEXT STEP: 6 of 11** (c29771092, waits for the trim). KD-278..283 (Dec 28): all five answered; T29 = better deploy method. Owed to Kyle: release slot for the #707 bar fix, T29 recommendation, T6 item 64. State: PM_BOARD.md; KD-262: pm/HOLIDAY_NOTE_2026-12.md. Older: archive s10-position-to-1224.
 - Supabase KD-252: Coltrane accepted the offline custody split. See `pm/decisions/2026-12-22_supabase-observability.md`.
 - Archived 2026-12-22 · s9-1412-nudge → `1-system-manual/pm/archive/memory/2026-12.md`
 - **CODEX USAGE STOP ACTIVE · KD-251 · 2026-12-22 18:26:54 UTC (19:26:54 CET).** Signed-in Codex weekly allowance reached 97% used, 3% remaining. Reset marker Dec 27 01:00:05 UTC. Kyle later reset the allowance himself; Codex read 0% used and no reset credit remained. Four builder checkpoints pushed and independently matched their tracked remote and outside memory. OLD 98299313e (row 185 Step 2); NEW d502f774e (#1209 Step 2); ANALYST 2f7592d4d (row 113 Step 2); INFRA 5cef4a050 (row 77 Step 2 with P10 Step 9 HOLD). PM parks Close Merge Step 3 at fcadf427e and Workflow Trim Steps 4/8. Coltrane inactive/disabled at 18:28:42 UTC. Both previously active automations paused and read back: coltrane-weekly-codex-cli-check and pm-codex-crew-heartbeat. Standing mirror and outbox left running. Stop broadcast 1585001748957892811. KD-254 directs the Claude handover. The Codex stop stays in force for building, reviewing and schedules until Kyle explicitly switches back.
@@ -31,7 +32,7 @@
 
 # OPEN
 - Archived 2026-11-04 · stale-local-session-ids → `1-system-manual/pm/archive/memory/2026-11.md`
-- Next analysis owed to Kyle: issues opened vs closed and batches opened vs closed per week since 2026-09-28.
+- Weekly: opened vs closed count (last `pm/reviews/2026-12-27_OPENED_VS_CLOSED.md`).
 - Archived 2026-11-05 · historical-pm-log → `1-system-manual/pm/archive/memory/2026-11.md`
 
 - Archived 2026-12-22 · s9-1615-nudge → `1-system-manual/pm/archive/memory/2026-12.md`

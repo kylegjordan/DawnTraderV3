@@ -1,0 +1,7 @@
+# Carry file-wide hits, each dispositioned by hand (Langston 1585644929391267973 R2(b)). card<TAB>member<TAB>hit loc<TAB>class<TAB>evidence loc<TAB>reason
+# class: other-object (same field name on a different object) | downstream-value (reads the carried value, never tests whether it is missing) | log-only (tests the member, and both arms only change a log record)
+C1.3#1	IMF field nullish	server/services/fx5-scanner.ts:965	other-object	server/services/fx5-scanner.ts:658	filters is the active_quant row, not patternDbRow
+C1.3#1	IMF field nullish	server/services/fx5-scanner.ts:1298	downstream-value	server/services/fx5-scanner.ts:1245	activePatternThresholds is built from the carried patternImfThresholds; the recount compares the NaN, as the card's :1270/:1271 already record
+C1.3#1	IMF field nullish	server/services/fx5-scanner.ts:1342	other-object	server/services/fx5-scanner.ts:1311	thresholds is familyImfThresholds[family], built at :789 from the family rows
+C1.3#1	IMF field nullish	server/services/fx5-scanner.ts:1344	other-object	server/services/fx5-scanner.ts:1311	thresholds is familyImfThresholds[family], built at :789 from the family rows
+C6.7#1	estimatedValue nullish	server/services/active-execution-engine.ts:9270	log-only	server/services/active-execution-engine.ts:9279	same signal, in processSignal before its call at :9506; both arms only change the fieldsPresent audit list logged at :9279

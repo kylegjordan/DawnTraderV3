@@ -1,0 +1,85 @@
+DISAGREE	0	R1-G0 shape	guard-arm-terminates	same-line	C1.6#1 A2 F2	fx5-scanner.ts:1342 -> 1342
+DISAGREE	1	- shape	guard-arm-terminates	same-line	C1.6#1 A2 F3	fx5-scanner.ts:1342 -> 1342
+DISAGREE	2	R1-G1 shape	guard-arm-terminates	same-line	C1.6#1 A2 F4	fx5-scanner.ts:1342 -> 1342
+DISAGREE	3	- shape	guard-arm-terminates	same-line	C3.2#1 A1 F2	signal-orchestrator.ts:676 -> 676
+DISAGREE	4	- shape	guard-arm-terminates	same-line	C3.2#1 A1 F19	signal-orchestrator.ts:676 -> 676
+DISAGREE	5	- shape	guard-arm-terminates	same-line	C3.2#1 A1 F3	signal-orchestrator.ts:676 -> 676
+DISAGREE	6	- shape	guard-arm-terminates	same-line	C3.2#1 A1 F4	signal-orchestrator.ts:676 -> 676
+DISAGREE	8	- shape	guard-arm-terminates	same-line	C3.2#1 A2 F19	signal-orchestrator.ts:706 -> 706
+PASS	94	G2-1	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A24 F2	signal-orchestrator.ts:706 -> 1481
+PASS	107	R1-G2	guard-arm-terminates	arm-leaves exit:706	C3.2#1 A27 F3	signal-orchestrator.ts:706 -> 1535
+PASS	231	G2-2	guard-arm-terminates	arm-leaves(sibling) exit:858	C3.3#2 A10 F2	signal-orchestrator.ts:838 -> 884
+PASS	234	R1-G3	guard-arm-terminates	arm-leaves(sibling) exit:858	C3.3#2 A11 F3	signal-orchestrator.ts:838 -> 885
+PASS	292	G2-3	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A22 F3	ready_to_buy_service.ts:2403 -> 2416
+PASS	304	R1-G4	guard-arm-terminates	arm-leaves exit:2403	C5.8#1 A26 F3	ready_to_buy_service.ts:2403 -> 2418
+PASS	311	G2-4	guard-arm-terminates	arm-leaves exit:2397	C5.8#2 A1 F3	ready_to_buy_service.ts:2397 -> 2418
+PASS	317	R1-G5	guard-arm-terminates	arm-leaves exit:2397	C5.8#2 A3 F3	ready_to_buy_service.ts:2397 -> 2421
+DISAGREE	320	G2-5	guard-arm-terminates	jump-misses-read exit:7408	C6.5#2 A8 F1	active-execution-engine.ts:7400 -> 7489
+DISAGREE	322	R1-G6	guard-arm-terminates	jump-misses-read exit:7408	C6.5#2 A8 F3 (setting row absent)	active-execution-engine.ts:7400 -> 7489
+PASS	332	R1-G7	guard-arm-terminates	arm-leaves exit:1214	C7.9#1 A3 F5	active-execution-engine.ts:1214 -> 1239
+PASS	336	G2-6	guard-arm-terminates	arm-leaves exit:1206	C7.9#1 A4 F4	active-execution-engine.ts:1206 -> 1316
+PASS	404	G2-7	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A33 F1	active-execution-engine.ts:8055 -> 8335
+PASS	509	R1-G8	guard-arm-terminates	arm-leaves exit:8060	C7.9#2 A85 F27 (snapshot null/verdict undefined)	active-execution-engine.ts:8055 -> 9025
+DISAGREE	547	R1-G9	guard-arm-terminates	other-function	C9.1#2 A2 F1 (read throws other error)	active-execution-engine.ts:3270 -> 3334
+DISAGREE	551	G2-8	guard-arm-terminates	other-function	C9.1#2 A4 F1 (read throws other error)	active-execution-engine.ts:3270 -> 3346
+PASS	558	G2-9	guard-arm-terminates	arm-leaves exit:849	X1.2#1 A3 F4	scanner.ts:849 -> 864
+PASS	571	R1-G10	guard-arm-terminates	arm-leaves exit:851	X1.2#1 A5 F6	scanner.ts:851 -> 878
+PASS	573	G2-10	guard-arm-terminates	arm-leaves exit:930	X2.5#1 A2 F10	eval-cycle.ts:895 -> 1234
+PASS	575	R1-G11	guard-arm-terminates	arm-leaves exit:1087	X2.5#1 A2 F13	eval-cycle.ts:1054 -> 1234
+PASS	578	R1-G12	guard-arm-terminates	arm-leaves exit:279	X3.4#1 A20 F3	active-dispatch.ts:279 -> 292
+PASS	580	G2-11	guard-arm-terminates	arm-leaves exit:279	X3.4#1 A22 F3	active-dispatch.ts:279 -> 294
+PASS	582	G2-12	guard-arm-terminates	arm-leaves exit:1297	X3.9#2 A2 F1	signal-orchestrator.ts:1261 -> 1702
+PASS	617	R1-H1	head-contains	inside-arm	C1.5#1 A1 F2	fx5-scanner.ts:1082 -> 1087
+PASS	618	H2-1	head-contains	inside-arm	C1.5#1 A2 F2	fx5-scanner.ts:1082 -> 1094
+PASS	619	H2-2	head-contains	inside-arm	C2.1#2 A4 F4	signal-orchestrator.ts:2942 -> 2943
+PASS	621	R1-H2	head-contains	inside-arm	C2.16#2 A36 F2	signal-orchestrator.ts:3610 -> 3626
+PASS	622	H2-3	head-contains	inside-arm	C2.16#2 A36 F3	signal-orchestrator.ts:3610 -> 3626
+PASS	630	H2-4	head-contains	inside-arm	C3.2#1 A11 F19	signal-orchestrator.ts:996 -> 1006
+PASS	652	H2-5	head-contains	inside-arm	C3.3#2 A4 F3	signal-orchestrator.ts:808 -> 832
+DISAGREE	653	R1-H3 shape	head-contains	sibling-arm	C3.3#2 A5 F1	signal-orchestrator.ts:808 -> 838
+PASS	655	H2-6	head-contains	inside-arm	C3.5#1 A2 F4	active-position-sizing.ts:197 -> 198
+PASS	661	H2-7	head-contains	inside-arm	C3.10#2 A6 F9	signal-orchestrator.ts:1601 -> 1602
+PASS	662	R1-H4	head-contains	inside-arm	C3.10#2 A6 F10	signal-orchestrator.ts:1601 -> 1602
+PASS	666	H2-8	head-contains	inside-arm	C4.5#2 A3 F2	signal_quality_evaluator.ts:234 -> 236
+DISAGREE	670	R1-H5 shape	head-contains	arm-leaves exit:2403	C5.8#1 A5 F3	ready_to_buy_service.ts:2403 -> 2404
+PASS	671	H2-9	head-contains	inside-arm	C5.8#2 A2 F1	ready_to_buy_service.ts:2418 -> 2419
+PASS	672	R1-H6	head-contains	inside-arm	C6.5#1 A2 F3/F4	ready_to_buy_service.ts:1904 -> 1905
+PASS	674	H2-10	head-contains	inside-arm	C6.5#1 A2 F6	ready_to_buy_service.ts:1904 -> 1905
+PASS	680	H2-11	head-contains	inside-arm	C6.7#1 A2 F2	active-execution-engine.ts:7652 -> 7653
+PASS	682	R1-H7	head-contains	inside-arm	C7.2#1 A7 F3	expectancy.ts:585 -> 586
+PASS	683	H2-12	head-contains	inside-arm	C7.2#1 A7 F4	expectancy.ts:585 -> 586
+PASS	730	R1-H8	head-contains	inside-arm	C9.2#3 A1 F3	active-execution-engine.ts:5020 -> 5230
+PASS	741	R1-H9	head-contains	inside-arm	C10.3#1 A12 F1	active-execution-engine.ts:6094 -> 6101
+PASS	748	R1-H10	head-contains	inside-arm	C10.3#3 A1 F1	active-execution-engine.ts:6142 -> 6148
+DISAGREE	750	R1-H11 shape	head-contains	arm-leaves exit:849	X1.2#1 A1 F1	scanner.ts:849 -> 850
+DISAGREE	751	- shape	head-contains	arm-leaves exit:849	X1.2#1 A1 F4	scanner.ts:849 -> 850
+PASS	758	R1-H12	head-contains	inside-arm	X3.4#1 A16 F5	active-dispatch.ts:278 -> 280
+DISAGREE	759	- shape	head-contains	arm-leaves exit:279	X3.4#1 A16 F3	active-dispatch.ts:279 -> 280
+DISAGREE	761	- shape	head-contains	arm-leaves exit:279	X3.4#1 A17 F3	active-dispatch.ts:279 -> 280
+DISAGREE	764	- shape	head-contains	arm-leaves exit:59	X4.2#1 A3 F1	rtb-retirement-ask.ts:59 -> 60
+DISAGREE	765	- shape	head-contains	arm-leaves exit:60	X4.2#1 A4 F2	rtb-retirement-ask.ts:60 -> 61
+DISAGREE	766	- shape	head-contains	arm-leaves exit:62	X4.2#1 A5 F3	rtb-retirement-ask.ts:62 -> 63
+DISAGREE	767	- shape	head-contains	arm-leaves exit:62	X4.2#1 A6 F3	rtb-retirement-ask.ts:62 -> 63
+DISAGREE	768	- shape	head-contains	arm-leaves exit:63	X4.2#1 A7 F4	rtb-retirement-ask.ts:63 -> 64
+DISAGREE	793	- shape	head-contains	arm-leaves exit:892	N3#1 A1 F1	fx5-scanner.ts:892 -> 893
+DISAGREE	794	- shape	head-contains	arm-leaves exit:892	N3#1 A1 F2	fx5-scanner.ts:892 -> 893
+
+ROWS 65 (tagged); PASS 40; DISAGREE 25
+  guard-arm-terminates -> arm-leaves: 19
+  guard-arm-terminates -> jump-misses-read: 2
+  guard-arm-terminates -> other-function: 2
+  guard-arm-terminates -> same-line: 8
+  head-contains -> arm-leaves: 12
+  head-contains -> inside-arm: 21
+  head-contains -> sibling-arm: 1
+
+SEEDED FAILURES, set 2 (original must PASS; mutant must DISAGREE in its expected class):
+  CAUGHT	H2-5 read moved out of the arm (:832 -> :894)	original inside-arm (PASS)	mutated arm-does-not-leave (expected arm-leaves|arm-does-not-leave|sibling-arm|all-branches-leave|read-before-cut|in-head)
+  CAUGHT	H2-9 read moved out of the arm (:2419 -> :2421)	original inside-arm (PASS)	mutated arm-does-not-leave (expected arm-leaves|arm-does-not-leave|sibling-arm|all-branches-leave|read-before-cut|in-head)
+  CAUGHT	H2-11 read moved out of the arm (:7653 -> :7674)	original inside-arm (PASS)	mutated arm-leaves (expected arm-leaves|arm-does-not-leave|sibling-arm|all-branches-leave|read-before-cut|in-head)
+  CAUGHT	G2-4 exit at :2397 put under if (__seed)	original arm-leaves (PASS)	mutated arm-does-not-leave (expected arm-does-not-leave)
+  CAUGHT	G2-9 exit at :849 put under if (__seed)	original arm-leaves (PASS)	mutated arm-does-not-leave (expected arm-does-not-leave)
+  CAUGHT	G2-11 exit at :279 put under if (__seed)	original arm-leaves (PASS)	mutated arm-does-not-leave (expected arm-does-not-leave)
+  MISSED	G2-1 read moved into the arm (:1481 -> :706)	original arm-leaves (PASS)	mutated same-line (expected inside-arm)
+  MISSED	G2-6 read moved into the arm (:1316 -> :1206)	original arm-leaves (PASS)	mutated same-line (expected inside-arm)
+SEEDS 8; CAUGHT 6

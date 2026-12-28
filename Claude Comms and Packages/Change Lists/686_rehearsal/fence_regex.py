@@ -122,7 +122,14 @@ assert len(CONTROLS) == 19, len(CONTROLS)
 # leave each unfenced so a later route is never silently blocked.
 FUTURE = ["/api/schedulers/run-history", "/api/schedulers/runs", "/api/calibration/ml/recalibration/trigger-log",
           "/api/calibration/ml/recalibration/trigger-dry-run", "/api/schedulers/running",
-          "/api/vts/regime-archive/triggers"]
+          "/api/vts/regime-archive/triggers",
+          # dot-suffix neighbours (Langston 1585213211815313411): $uri keeps the dot, so (/|$) must not match
+          "/api/schedulers/run.", "/api/calibration/ml/recalibration/trigger.",
+          # the third arm's dot-suffix neighbour, for symmetry (Langston 1585230091347165286; not a kill change)
+          "/api/vts/regime-archive/trigger."]
+# The sole proof carrier for the run./trigger. dot-suffix rows (procedure section 2, F1 caveat): fenced by count so an
+# entry deleted from it turns this run red (Langston 2026-12-23 11:42Z).
+assert len(FUTURE) == 9, len(FUTURE)
 for c in FUTURE:
     if fenced(c):
         fails.append(("OVERBLOCK", "future-sibling", c, nginx_uri(c)))
@@ -142,5 +149,47 @@ print(f"spellings generated {checked}; reach a fenced handler in Express {reach}
 print(f"harness control: a case-sensitive, no-trailing-slash pattern misses {len(hole)} reachable spellings (must be > 0)")
 for f in fails:
     print(" | ".join(f))
+
+# r3 follow-up (Langston 1585206818173616200): each arm must be shown FAILING on a named mutant, so a passing run
+# cannot be a fixture whose key stopped matching. A mutant is KILLED when the same checks above report at least
+# one failure of the expected kind for that arm's own spellings.
+ARM_TARGET = ["recal", "sched", "archive"]
+ARM_FUTURE = {"recal": ["/api/calibration/ml/recalibration/trigger-log", "/api/calibration/ml/recalibration/trigger-dry-run"],
+              "sched": ["/api/schedulers/run-history", "/api/schedulers/runs", "/api/schedulers/running"],
+              "archive": ["/api/vts/regime-archive/triggers"]}
+ARM_FUTURE["sched"].append("/api/schedulers/run."); ARM_FUTURE["recal"].append("/api/calibration/ml/recalibration/trigger."); ARM_FUTURE["archive"].append("/api/vts/regime-archive/trigger.")
+def check(patterns):
+    comp = [re.compile(p, f) for p, f in patterns]
+    fz = lambda raw: any(c.match(nginx_uri(raw)) for c in comp)
+    miss = {t: 0 for t in TARGETS}; over = {t: 0 for t in TARGETS}
+    for name, (mounts, route) in TARGETS.items():
+        for raw in variants("".join(mounts) + route):
+            if express_routes(raw, mounts, route) and not fz(raw): miss[name] += 1
+    for name, fut in ARM_FUTURE.items():
+        over[name] += sum(1 for c in fut if fz(c))
+    ctl = sum(1 for c in CONTROLS if fz(c))
+    return miss, over, ctl
+base = [(p, re.I) for p in FENCE]
+m0 = check(base)
+assert all(v == 0 for v in m0[0].values()) and all(v == 0 for v in m0[1].values()) and m0[2] == 0, m0
+killed, survived = 0, []
+for i, t in enumerate(ARM_TARGET):
+    p = FENCE[i]
+    mutants = [
+        ("arm removed", [x for j, x in enumerate(base) if j != i], "miss"),
+        ("boundary (/|$) removed", [(p.replace("(/|$)", ""), re.I) if j == i else x for j, x in enumerate(base)], "over"),
+        ("boundary narrowed to $", [(p.replace("(/|$)", "$"), re.I) if j == i else x for j, x in enumerate(base)], "miss"),
+        ("case-insensitive flag removed", [(p, 0) if j == i else x for j, x in enumerate(base)], "miss"),
+        ("start anchor ^ removed, boundary removed", [(p[1:].replace("(/|$)", ""), re.I) if j == i else x for j, x in enumerate(base)], "over"),
+        ("slash runs /+ narrowed to /", [(p.replace("/+", "/"), re.I) if j == i else x for j, x in enumerate(base)], "miss"),
+    ]
+    for label, pats, kind in mutants:
+        miss, over, ctl = check(pats)
+        n = miss[t] if kind == "miss" else over[t]
+        if n > 0:
+            killed += 1; print(f"MUTANT KILLED  arm {t}: {label} -> {kind} {n}")
+        else:
+            survived.append((t, label)); print(f"MUTANT SURVIVED arm {t}: {label} -> {kind} 0")
+print(f"mutants killed {killed}, survived {len(survived)}")
 print(f"FAILED {len(fails)}")
 sys.exit(1 if fails or not hole else 0)

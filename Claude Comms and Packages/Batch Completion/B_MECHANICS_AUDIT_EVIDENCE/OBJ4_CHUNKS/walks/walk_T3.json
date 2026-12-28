@@ -1,0 +1,777 @@
+{
+ "tool": "obj4_callwalk.mjs",
+ "root": "C:\\Users\\kyleg\\AppData\\Local\\Temp\\claude\\082dc79f682c0b74\\66dbb030-b3cb-4448-8086-39344c645007\\scratchpad\\pin101m",
+ "head": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+ "alias_links": [],
+ "ts_version": "5.6.3",
+ "program_files": 1469,
+ "program_by_dir": {
+  "client/src .tsx": 164,
+  "client/src .ts": 21,
+  "shared .ts": 13,
+  "server/db-outage.ts .ts": 1,
+  "server/db-pool-alerts.ts .ts": 1,
+  "server/db-pool-guards.ts .ts": 1,
+  "server/db-pool-instrument.ts .ts": 1,
+  "server/db-reachability-probe.ts .ts": 1,
+  "server/db-tls-boot-check.ts .ts": 1,
+  "server/db-tls-boot-gate.ts .ts": 1,
+  "server/db.ts .ts": 1,
+  "server/debug-canonical.ts .ts": 1,
+  "server/index.ts .ts": 1,
+  "server/routes.ts .ts": 1,
+  "server/storage.ts .ts": 1,
+  "server/test-commands.ts .ts": 1,
+  "server/test-resilience-phases3-6.ts .ts": 1,
+  "server/test-symbol-canonicalizer.ts .ts": 1,
+  "server/types.ts .ts": 1,
+  "server/unhandled-rejection-backstop.ts .ts": 1,
+  "server/vite.ts .ts": 1,
+  "server/agent .ts": 4,
+  "server/api .ts": 1,
+  "server/asset_classes .ts": 53,
+  "server/audit .ts": 1,
+  "server/bootstrap .ts": 1,
+  "server/config .ts": 20,
+  "server/core .ts": 91,
+  "server/db .ts": 2,
+  "server/diagnostics .ts": 3,
+  "server/exchanges .ts": 6,
+  "server/jobs .ts": 3,
+  "server/lib .ts": 1,
+  "server/markets .ts": 6,
+  "server/middleware .ts": 2,
+  "server/optimization .ts": 1,
+  "server/routes .ts": 14,
+  "server/scripts .ts": 53,
+  "server/services .ts": 377,
+  "server/services .mts": 3,
+  "server/startup .ts": 14,
+  "server/strategies .ts": 13,
+  "server/tests .ts": 553,
+  "server/types .ts": 4,
+  "server/utils .ts": 23,
+  "server/__tests__ .ts": 3,
+  "server/legacy .ts": 1
+ },
+ "excluded_files": 178,
+ "excluded_by_dir": {
+  ".claude .mjs": 21,
+  "1-system-manual .tsx": 1,
+  "Claude Comms and Packages .cjs": 2,
+  "Claude Comms and Packages .ts": 1,
+  "attached_assets .tsx": 1,
+  "audit .js": 1,
+  "audit .mjs": 1,
+  "chaplet .ts": 1,
+  "(root) .js": 2,
+  "comms-infra .mjs": 2,
+  "comms-infra .js": 1,
+  "diagnostics .ts": 1,
+  "docs .ts": 11,
+  "docs .tsx": 6,
+  "(root) .ts": 6,
+  "e2e .ts": 2,
+  "(root) .cjs": 1,
+  "(root) .mjs": 2,
+  "logs .cjs": 1,
+  "logs .js": 1,
+  "scripts .mjs": 78,
+  "scripts .ts": 28,
+  "server/scripts .mjs": 2,
+  "server/services .mjs": 3,
+  "tests .ts": 1,
+  "types .ts": 1
+ },
+ "stop_tally": {
+  "NO REFERENCES in the program": 4,
+  "INTERFACE MEMBER DECLARATION": 1,
+  "INSIDE TRY WITH CATCH": 14,
+  "TEST FILE": 5,
+  "SEEN": 7,
+  "ANONYMOUS": 7,
+  "TOP LEVEL": 1
+ },
+ "results": [
+  {
+   "id": "U50",
+   "site": "exchanges/kraken/kraken.ts:490",
+   "own_try": null,
+   "walk": {
+    "fn": "getOpenOrders",
+    "at": "server/exchanges/kraken/kraken.ts:473",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+    "excluded_sweep": [],
+    "excluded_sweep_verdict": "absent from all 178 excluded files (textual)"
+   }
+  },
+  {
+   "id": "U51",
+   "site": "exchanges/kraken/kraken.ts:521",
+   "own_try": null,
+   "walk": {
+    "fn": "getClosedOrders",
+    "at": "server/exchanges/kraken/kraken.ts:504",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+    "excluded_sweep": [],
+    "excluded_sweep_verdict": "absent from all 178 excluded files (textual)"
+   }
+  },
+  {
+   "id": "U52",
+   "site": "exchanges/kraken/kraken.ts:551",
+   "own_try": null,
+   "walk": {
+    "fn": "addOrder",
+    "at": "server/exchanges/kraken/kraken.ts:535",
+    "text_only_member_uses": {
+     "count": 2,
+     "first": [
+      "server/services/execution/venue-validate.ts:109",
+      "server/services/execution/venue-validate.ts:148"
+     ]
+    },
+    "callers": [
+     {
+      "ref": "server/services/active-execution-engine.ts:8201",
+      "text": "addOrder: (p) => this.krakenService.addOrder(p),",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "addOrder",
+       "at": "server/services/active-execution-engine.ts:8201",
+       "text_only_member_uses": {
+        "count": 5,
+        "first": [
+         "server/services/execution/venue-validate.ts:109",
+         "server/services/trading-engine.ts:327",
+         "server/services/trading-engine.ts:542",
+         "server/services/trading-engine.ts:554",
+         "server/services/trading-engine.ts:633"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "server/services/execution/venue-validate.ts:110",
+         "text": "addOrder: (params: {",
+         "test": false,
+         "try_at": null,
+         "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+        },
+        {
+         "ref": "server/services/execution/venue-validate.ts:148",
+         "text": "req.addOrder({ pair: entry.krakenRestPair, type: 'buy', ordertype: 'limit', volume, price, validate: true }),",
+         "test": false,
+         "try_at": "server/services/execution/venue-validate.ts:146",
+         "stop": "INSIDE TRY WITH CATCH at server/services/execution/venue-validate.ts:146: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        },
+        {
+         "ref": "server/tests/unit/p19-b8-5-venue-validate.test.ts:71",
+         "text": "addOrder: async (p) => { sent = p; return {}; },",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/p19-b8-5-venue-validate.test.ts:82",
+         "text": "addOrder: async () => { throw new Error('Kraken API error: EOrder:Order minimum not met'); },",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/p19-b8-5-venue-validate.test.ts:90",
+         "text": "addOrder: async () => { throw new Error('fetch failed: ETIMEDOUT'); },",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/p19-b8-5-venue-validate.test.ts:95",
+         "text": "addOrder: async () => ({}),",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/services/trading-engine.ts:327",
+      "text": "const orderResult = await this.kraken.addOrder({",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "executeTrade",
+       "at": "server/services/trading-engine.ts:305",
+       "text_only_member_uses": {
+        "count": 2,
+        "first": [
+         "server/routes.ts:5164",
+         "server/routes.ts:5168"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "server/services/trading-engine.ts:282",
+         "text": "const trade = await this.executeTrade(signal, quantity, riskAmount);",
+         "test": false,
+         "try_at": "server/services/trading-engine.ts:231",
+         "stop": "INSIDE TRY WITH CATCH at server/services/trading-engine.ts:231: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/services/trading-engine.ts:542",
+      "text": "const stopOrderResult = await this.kraken.addOrder({",
+      "test": false,
+      "try_at": "server/services/trading-engine.ts:522",
+      "stop": "INSIDE TRY WITH CATCH at server/services/trading-engine.ts:522: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/services/trading-engine.ts:554",
+      "text": "const targetOrderResult = await this.kraken.addOrder({",
+      "test": false,
+      "try_at": "server/services/trading-engine.ts:522",
+      "stop": "INSIDE TRY WITH CATCH at server/services/trading-engine.ts:522: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/services/trading-engine.ts:633",
+      "text": "await this.kraken.addOrder({",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "closeTrade",
+       "at": "server/services/trading-engine.ts:599",
+       "text_only_member_uses": {
+        "count": 2,
+        "first": [
+         "server/services/vts-service.ts:348",
+         "server/services/trading-engine.ts:649"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "server/services/trading-engine.ts:703",
+         "text": "await this.closeTrade(trade.id, 'strategy_exit');",
+         "test": false,
+         "try_at": "server/services/trading-engine.ts:689",
+         "stop": "INSIDE TRY WITH CATCH at server/services/trading-engine.ts:689: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        },
+        {
+         "ref": "server/services/command-router.ts:240",
+         "text": "await engine.closeTrade(trade.id, 'user_command');",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "handleAction",
+          "at": "server/services/command-router.ts:150",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "callers": [
+           {
+            "ref": "server/services/command-router.ts:128",
+            "text": "return this.handleAction(intent, userId, warnings);",
+            "test": false,
+            "try_at": "server/services/command-router.ts:125",
+            "stop": "INSIDE TRY WITH CATCH at server/services/command-router.ts:125: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/routes.ts:4646",
+         "text": "const closedTrade = await engine.closeTrade(id, 'manual');",
+         "test": false,
+         "try_at": "server/routes.ts:4638",
+         "stop": "INSIDE TRY WITH CATCH at server/routes.ts:4638: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "U53",
+   "site": "exchanges/kraken/kraken.ts:556",
+   "own_try": null,
+   "walk": {
+    "fn": "addOrder",
+    "at": "server/exchanges/kraken/kraken.ts:535",
+    "stop": "SEEN: expanded earlier at server/exchanges/kraken/kraken.ts:535"
+   }
+  },
+  {
+   "id": "U54",
+   "site": "exchanges/kraken/obj5-reconnect-host.ts:31",
+   "own_try": null,
+   "walk": {
+    "fn": "parseGrant",
+    "at": "server/exchanges/kraken/obj5-reconnect-host.ts:23",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/exchanges/kraken/obj5-reconnect-host.ts:94",
+      "text": "grant = parseGrant(raw.subarray(0, bytesRead).toString('utf8'));",
+      "test": false,
+      "try_at": "server/exchanges/kraken/obj5-reconnect-host.ts:87",
+      "up": {
+       "fn": "poll",
+       "at": "server/exchanges/kraken/obj5-reconnect-host.ts:79",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/exchanges/kraken/obj5-reconnect-host.ts:117",
+         "text": ".then(() => setInterval(() => { void poll(armState); }, 250).unref()).catch(() => {});",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "anonymous function passed to setInterval",
+          "at": "server/exchanges/kraken/obj5-reconnect-host.ts:117",
+          "stop": "ANONYMOUS: no name to search; the reader walks it"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "U55",
+   "site": "exchanges/kraken/obj5-reconnect-host.ts:39",
+   "own_try": null,
+   "walk": {
+    "fn": "verifyDirectory",
+    "at": "server/exchanges/kraken/obj5-reconnect-host.ts:36",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/exchanges/kraken/obj5-reconnect-host.ts:70",
+      "text": "await verifyDirectory(State, 0, 0o710, gid);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "verifyPaths",
+       "at": "server/exchanges/kraken/obj5-reconnect-host.ts:69",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/exchanges/kraken/obj5-reconnect-host.ts:75",
+         "text": "void verifyPaths().then(() => atomicOutput(join(output, grant.id + '.jsonl'), bytes)).catch(() => {});",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "anonymous function (NewExpression)",
+          "at": "server/exchanges/kraken/obj5-reconnect-host.ts:74",
+          "stop": "ANONYMOUS: no name to search; the reader walks it"
+         }
+        },
+        {
+         "ref": "server/exchanges/kraken/obj5-reconnect-host.ts:84",
+         "text": "await verifyPaths();",
+         "test": false,
+         "try_at": "server/exchanges/kraken/obj5-reconnect-host.ts:82",
+         "stop": "INSIDE TRY WITH CATCH at server/exchanges/kraken/obj5-reconnect-host.ts:82: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        },
+        {
+         "ref": "server/exchanges/kraken/obj5-reconnect-host.ts:116",
+         "text": "void verifyPaths().then(() => atomicOutput(join(output, 'boot.json'), JSON.stringify(boot), true))",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "start",
+          "at": "server/exchanges/kraken/obj5-reconnect-host.ts:114",
+          "text_only_member_uses": {
+           "count": 99,
+           "first": [
+            "client/src/hooks/useAudioRecorder.ts:49",
+            "server/services/market-context-engine.ts:347",
+            "server/services/market-context-engine.ts:365",
+            "server/services/market-context-engine.ts:1181",
+            "server/services/market-context-engine.ts:1327",
+            "server/services/market-context-engine.ts:1335",
+            "server/services/market-context-engine.ts:1370",
+            "server/services/market-context-engine.ts:1391",
+            "server/services/market-context-engine.ts:1423",
+            "server/services/market-context-engine.ts:1913",
+            "server/services/market-context-engine.ts:1922",
+            "server/core/observability/entry-gate-evidence.ts:31",
+            "server/core/observability/entry-gate-evidence.ts:102",
+            "server/core/observability/entry-gate-evidence.ts:105",
+            "server/core/observability/entry-gate-evidence.ts:106"
+           ]
+          },
+          "callers": [
+           {
+            "ref": "server/exchanges/kraken/kraken-websocket-adapter.ts:4734",
+            "text": "obj5Host?.start(() => krakenWebSocketAdapter.obj5ArmState());",
+            "test": false,
+            "try_at": null,
+            "stop": "TOP LEVEL: module load or registration"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/exchanges/kraken/obj5-reconnect-host.ts:71",
+      "text": "await verifyDirectory(inbox, 0, 0o750, gid);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "verifyPaths",
+       "at": "server/exchanges/kraken/obj5-reconnect-host.ts:69",
+       "stop": "SEEN: expanded earlier at server/exchanges/kraken/obj5-reconnect-host.ts:69"
+      }
+     },
+     {
+      "ref": "server/exchanges/kraken/obj5-reconnect-host.ts:72",
+      "text": "await verifyDirectory(output, uid, 0o700);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "verifyPaths",
+       "at": "server/exchanges/kraken/obj5-reconnect-host.ts:69",
+       "stop": "SEEN: expanded earlier at server/exchanges/kraken/obj5-reconnect-host.ts:69"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "U56",
+   "site": "exchanges/kraken/obj5-reconnect-host.ts:90",
+   "own_try": "server/exchanges/kraken/obj5-reconnect-host.ts:87",
+   "walk": {
+    "fn": "poll",
+    "at": "server/exchanges/kraken/obj5-reconnect-host.ts:79",
+    "stop": "SEEN: expanded earlier at server/exchanges/kraken/obj5-reconnect-host.ts:79"
+   }
+  },
+  {
+   "id": "U57",
+   "site": "exchanges/kraken/obj5-reconnect-host.ts:93",
+   "own_try": "server/exchanges/kraken/obj5-reconnect-host.ts:87",
+   "walk": {
+    "fn": "poll",
+    "at": "server/exchanges/kraken/obj5-reconnect-host.ts:79",
+    "stop": "SEEN: expanded earlier at server/exchanges/kraken/obj5-reconnect-host.ts:79"
+   }
+  },
+  {
+   "id": "U61",
+   "site": "routes.ts:132",
+   "own_try": null,
+   "walk": {
+    "fn": "anonymous function (ParenthesizedExpression)",
+    "at": "server/routes.ts:126",
+    "stop": "ANONYMOUS: no name to search; the reader walks it"
+   }
+  },
+  {
+   "id": "U62",
+   "site": "routes.ts:141",
+   "own_try": null,
+   "walk": {
+    "fn": "anonymous function (ParenthesizedExpression)",
+    "at": "server/routes.ts:135",
+    "stop": "ANONYMOUS: no name to search; the reader walks it"
+   }
+  },
+  {
+   "id": "U63",
+   "site": "routes.ts:148",
+   "own_try": null,
+   "walk": {
+    "fn": "issueTokens",
+    "at": "server/routes.ts:146",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/routes.ts:978",
+      "text": "const { accessToken, refreshToken } = issueTokens({ id: user.id, username: user.username, role: user.role });",
+      "test": false,
+      "try_at": "server/routes.ts:947",
+      "stop": "INSIDE TRY WITH CATCH at server/routes.ts:947: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/routes.ts:1036",
+      "text": "const { accessToken, refreshToken } = issueTokens({ id: user.id, username: user.username });",
+      "test": false,
+      "try_at": "server/routes.ts:1022",
+      "stop": "INSIDE TRY WITH CATCH at server/routes.ts:1022: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U65",
+   "site": "routes.ts:4185",
+   "own_try": null,
+   "walk": {
+    "fn": "anonymous function passed to coalesce",
+    "at": "server/routes.ts:4170",
+    "stop": "ANONYMOUS: no name to search; the reader walks it"
+   }
+  },
+  {
+   "id": "U68",
+   "site": "routes.ts:8027",
+   "own_try": "server/routes.ts:8003",
+   "walk": {
+    "fn": "anonymous function passed to apiRouter.get",
+    "at": "server/routes.ts:8002",
+    "stop": "ANONYMOUS: no name to search; the reader walks it"
+   }
+  },
+  {
+   "id": "U69",
+   "site": "routes.ts:21680",
+   "own_try": "server/routes.ts:21641",
+   "walk": {
+    "fn": "handleUpdateTradingPace",
+    "at": "server/routes.ts:21640",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/routes.ts:1329",
+      "text": "apiRouter.put('/system/trading-pace', authenticateToken, handleUpdateTradingPace);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "registerRoutes",
+       "at": "server/routes.ts:364",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/tests/unit/b-xstock-paper-reset-routes.test.ts:130",
+         "text": "const routes = await registerRoutes(app);",
+         "test": true,
+         "via": "alias at server/tests/unit/b-xstock-paper-reset-routes.test.ts:127",
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/index.ts:566",
+         "text": "const { httpServer: server, apiRouter } = await registerRoutes(app);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "anonymous function (ParenthesizedExpression)",
+          "at": "server/index.ts:293",
+          "stop": "ANONYMOUS: no name to search; the reader walks it"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "U70",
+   "site": "services/active-engine-service.ts:730",
+   "own_try": null,
+   "walk": {
+    "fn": "closeLeftoverSessionRow",
+    "at": "server/services/active-engine-service.ts:704",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/services/active-engine-service.ts:854",
+      "text": "await closeLeftoverSessionRow(existingSession.id, existingSession.sessionId);",
+      "test": false,
+      "try_at": "server/services/active-engine-service.ts:774",
+      "stop": "INSIDE TRY WITH CATCH at server/services/active-engine-service.ts:774: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U83",
+   "site": "services/active-portfolio-manager.ts:198",
+   "own_try": null,
+   "walk": {
+    "fn": "start",
+    "at": "server/services/active-portfolio-manager.ts:164",
+    "text_only_member_uses": {
+     "count": 97,
+     "first": [
+      "client/src/hooks/useAudioRecorder.ts:49",
+      "server/exchanges/kraken/kraken-websocket-adapter.ts:4734",
+      "server/services/market-context-engine.ts:347",
+      "server/services/market-context-engine.ts:365",
+      "server/services/market-context-engine.ts:1181",
+      "server/services/market-context-engine.ts:1327",
+      "server/services/market-context-engine.ts:1335",
+      "server/services/market-context-engine.ts:1370",
+      "server/services/market-context-engine.ts:1391",
+      "server/services/market-context-engine.ts:1423",
+      "server/services/market-context-engine.ts:1913",
+      "server/services/market-context-engine.ts:1922",
+      "server/core/observability/entry-gate-evidence.ts:31",
+      "server/core/observability/entry-gate-evidence.ts:102",
+      "server/core/observability/entry-gate-evidence.ts:105"
+     ]
+    },
+    "callers": [
+     {
+      "ref": "server/services/active-engine-service.ts:867",
+      "text": "await manager.start('api', paperResetPermit);",
+      "test": false,
+      "try_at": "server/services/active-engine-service.ts:774",
+      "stop": "INSIDE TRY WITH CATCH at server/services/active-engine-service.ts:774: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/services/active-engine-service.ts:958",
+      "text": "await manager.start('api', paperResetPermit);",
+      "test": false,
+      "try_at": "server/services/active-engine-service.ts:956",
+      "stop": "INSIDE TRY WITH CATCH at server/services/active-engine-service.ts:956: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/services/active-engine-service.ts:1718",
+      "text": "await manager.start('internal');",
+      "test": false,
+      "try_at": "server/services/active-engine-service.ts:1717",
+      "stop": "INSIDE TRY WITH CATCH at server/services/active-engine-service.ts:1717: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U84",
+   "site": "services/active-portfolio-manager.ts:677",
+   "own_try": null,
+   "walk": {
+    "fn": "getPortfolioMetrics",
+    "at": "server/services/active-portfolio-manager.ts:657",
+    "text_only_member_uses": {
+     "count": 3,
+     "first": [
+      "server/routes.ts:4931",
+      "server/routes.ts:4961",
+      "server/routes.ts:12900"
+     ]
+    },
+    "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+    "excluded_sweep": [
+     "docs/current_state/screeners_export/backend/routes.ts:3116"
+    ],
+    "excluded_sweep_verdict": "PRESENT in the excluded set: reader walks it"
+   }
+  },
+  {
+   "id": "U85",
+   "site": "services/active-portfolio-manager.ts:838",
+   "own_try": null,
+   "walk": {
+    "fn": "calculateMaxDrawdown",
+    "at": "server/services/active-portfolio-manager.ts:835",
+    "text_only_member_uses": {
+     "count": 1,
+     "first": [
+      "server/services/strategy-analytics.ts:143"
+     ]
+    },
+    "callers": [
+     {
+      "ref": "server/services/active-portfolio-manager.ts:730",
+      "text": "const maxDrawdown = this.calculateMaxDrawdown(trades, startingCapital);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "checkPortfolioHealth",
+       "at": "server/services/active-portfolio-manager.ts:713",
+       "text_only_member_uses": {
+        "count": 1,
+        "first": [
+         "server/routes.ts:12977"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "server/services/active-portfolio-manager.ts:186",
+         "text": "const health = await this.checkPortfolioHealth();",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "start",
+          "at": "server/services/active-portfolio-manager.ts:164",
+          "stop": "SEEN: expanded earlier at server/services/active-portfolio-manager.ts:164"
+         }
+        },
+        {
+         "ref": "server/services/active-portfolio-manager.ts:194",
+         "text": "const health = await this.checkPortfolioHealth();",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "start",
+          "at": "server/services/active-portfolio-manager.ts:164",
+          "stop": "SEEN: expanded earlier at server/services/active-portfolio-manager.ts:164"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "U86",
+   "site": "services/active-position-sizing.ts:353",
+   "own_try": null,
+   "walk": {
+    "fn": "validateActivePortfolioValue",
+    "at": "server/services/active-position-sizing.ts:343",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+    "excluded_sweep": [],
+    "excluded_sweep_verdict": "absent from all 178 excluded files (textual)"
+   }
+  }
+ ]
+}

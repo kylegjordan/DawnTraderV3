@@ -14,6 +14,7 @@
  * Never moves a stop or a target; never re-derives levels.
  */
 import { refuseTakerBooking, type TakerBookingRefusal } from '../trading/entry-booking.js';
+import type { ClockBasis } from '../calculations/touch-price.js';
 
 /**
  * `readAtMs` + `ceilingMs` (Langston Step-4 CONDITION 1): the ask is judged fresh at READ time but acted on later — the refresh
@@ -22,7 +23,10 @@ import { refuseTakerBooking, type TakerBookingRefusal } from '../trading/entry-b
  * but stale when acted on is `unpriced` (`ask_expired`), never a retirement.
  */
 export type RetirementAsk =
-  | { ok: true; ask: number; bid: number; ageMs: number; basis: string; readAtMs: number; ceilingMs: number }
+  // `clock` (B-DISPLAY-TRIGGER-PRICE row 3c, Langston F-2): which clock `ageMs` is measured on. `'venue'` only where the
+  // source carried the venue's own stamp (crypto ticker leg with `venueObservedAtMs`, `touch-price.ts`), else `'receipt'`
+  // (crypto book leg, declared in `crypto-touch.ts`; xStock, `nowMs − tick.tsMs`). Carried so the stored ask keeps it.
+  | { ok: true; ask: number; bid: number; ageMs: number; basis: string; readAtMs: number; ceilingMs: number; clock: ClockBasis }
   | { ok: false; reason: string };
 
 /** A refusal carried from the previous pass of the same signal (xStock needs two in a row on the same level). */
@@ -65,4 +69,25 @@ export function decideRetirement(input: {
   const passes = input.prior && input.prior.reason === refusal ? input.prior.passes + 1 : 1;
   if (passes >= required) return { decision: { action: 'retire', reason: refusal, passes }, nextBreach: null };
   return { decision: { action: 'hold_breach', reason: refusal, passes }, nextBreach: { reason: refusal, passes } };
+}
+
+/**
+ * `B-ENTRY-GATE` increment E (P1, pre-audit A-1/A-4): THE ASK THE DECISION RULED USABLE, or null. Every consumer in the refresh
+ * that ACTS on the ask (the priced-hour count, the SQE's EntryWindow price and the promotion stamp, the at-ask re-price) reads
+ * this, never `ask.ok`: an ask that was fresh when read can be `unpriced` (`ask_expired`) when decided, and before E those
+ * consumers still used it (17 `xstock_spot:unpriced:ask_expired` passes in 40 out-logs, 2026-12-08 → 12-16).
+ * Gated on the decision's ACTION, never on a reason string, so a new `unpriced` reason needs no edit here (C-1).
+ * `hold_breach` is usable — LEFT INTENTIONALLY (pre-audit P1): it preserves today's behaviour, although it hands the re-price
+ * a price already through the plan's own stop. `retire` never reaches a consumer (the caller deletes and returns first).
+ * The shadow archive is NOT a consumer of this: it measures, never acts, and keeps writing with the decision's reason (Δ7).
+ */
+export function usableAsk(ask: RetirementAsk, decision: RetirementDecision): Extract<RetirementAsk, { ok: true }> | null {
+  if (!ask.ok) return null;
+  return decision.action === 'inside' || decision.action === 'hold_breach' ? ask : null;
+}
+
+/** Why the ask is not usable, for the SQE's refused-price input: the decision's own reason when it ruled `unpriced`. */
+export function unusableReason(ask: RetirementAsk, decision: RetirementDecision): string {
+  if (decision.action === 'unpriced') return decision.reason;
+  return ask.ok ? `not_usable_${decision.action}` : ask.reason;
 }

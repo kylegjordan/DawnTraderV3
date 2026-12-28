@@ -137,13 +137,11 @@ export function computeMultiTfAgreement(
     };
   }
 
-  // Higher-TF classification — Path A only (DBS=0, slope=0). macroModifier=1.0
-  // so the higher-TF result isn't compounded with the active-TF macro signal.
+  // Higher-TF classification — Path A only (DBS=0, slope=0).
   const higherTfResult = calculatePairRegime(
     higherTfOhlc,
     0, // higherTfDbsScore — Path A only in v1
     0, // higherTfDbsSlope — Path A only in v1
-    1.0, // macroModifier — no compounding
     regimeConfig,
     assetClass, // B79.0n.MCE: pair's asset class threaded into the higher-TF re-classification.
   );

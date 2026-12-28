@@ -129,7 +129,8 @@
           },
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-push-tsc-baseline.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-push-tsc-baseline.mjs\"",
+            "timeout": 420
           }
         ]
       },

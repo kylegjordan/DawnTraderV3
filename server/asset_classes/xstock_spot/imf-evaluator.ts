@@ -42,6 +42,8 @@ export interface FamilyIMFResult {
     failedVN: number;
     failedCorr: number;
     failedDI: number;
+    // B-PROVENANCE-LOSS-CENSUS P6 (row 123, F5): family rows refused because a threshold was missing.
+    refusedNullThreshold: number;
     passed: number;
     total: number;
   };
@@ -53,6 +55,7 @@ export interface FamilyIMFResult {
     failedVN: number;
     failedCorr: number;
     failedDI: number;
+    refusedNullThreshold: number;
     passed: number;
   }>;
   // Live metric values for telemetry / debug.
@@ -60,6 +63,35 @@ export interface FamilyIMFResult {
 }
 
 const FAMILY_PATHS = ['vts_trend', 'vts_reversal', 'vts_breakout', 'vts_oscillator', 'vts_strong_trend'] as const;
+
+/**
+ * B-PROVENANCE-LOSS-CENSUS P6 (row 123, census lead F5; CLAUDE.md rule 15, no hard-coded fallback for a
+ * database setting). A family row's five thresholds come from `screener_filters`. They used to fall back to
+ * literals (`lqMin ?? '0'`, `vnMax ?? '999'`, `corrMax ?? '0.95'`, `diMin ?? '0'`, `diMax ?? '100'`), and every
+ * one of those makes its gate pass, so a missing setting silently switched the filter off. Now a threshold
+ * that is missing or not a finite number refuses that family: it is counted on its own arm
+ * (`refusedNullThreshold`, and `<path>_refused_null_threshold` in the counters) and warned once per path per
+ * process, never folded into the not-evaluated (`!row`) bucket. Outcome-neutral against today's rows: no
+ * family-path row holds a NULL threshold (the six NULL xStock rows sit on other paths).
+ */
+const FAMILY_THRESHOLD_FIELDS = ['lqMin', 'vnMax', 'corrMax', 'diMin', 'diMax'] as const;
+type FamilyThresholds = Record<(typeof FAMILY_THRESHOLD_FIELDS)[number], number>;
+
+export function readFamilyThresholds(
+  row: Record<string, unknown>,
+): { ok: true; thresholds: FamilyThresholds } | { ok: false; missing: string[] } {
+  const thresholds = {} as FamilyThresholds;
+  const missing: string[] = [];
+  for (const field of FAMILY_THRESHOLD_FIELDS) {
+    const raw = row[field];
+    const value = raw === null || raw === undefined || raw === '' ? NaN : Number(raw);
+    if (!Number.isFinite(value)) missing.push(field);
+    else thresholds[field] = value;
+  }
+  return missing.length > 0 ? { ok: false, missing } : { ok: true, thresholds };
+}
+
+const warnedNullThresholdPaths = new Set<string>();
 
 /**
  * Compute Directional Integrity score from OHLC bars.
@@ -106,8 +138,8 @@ export async function evaluateXstockFamilyIMF(
   }
 
   const passedFamilies: string[] = [];
-  const perMetric = { failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, passed: 0, total: 0 };
-  const perFamily: Record<string, { evaluated: number; failedLQ: number; failedVN: number; failedCorr: number; failedDI: number; passed: number }> = {};
+  const perMetric = { failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, refusedNullThreshold: 0, passed: 0, total: 0 };
+  const perFamily: FamilyIMFResult['perFamily'] = {};
 
   // Pre-compute metrics ONCE per pair — the LQ/VN/Correlation/DI values don't
   // depend on the family path; only the thresholds do.
@@ -141,15 +173,25 @@ export async function evaluateXstockFamilyIMF(
     counters[`${filterPath}_evaluated`]++;
     perMetric.total++;
     if (!perFamily[filterPath]) {
-      perFamily[filterPath] = { evaluated: 0, failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, passed: 0 };
+      perFamily[filterPath] = { evaluated: 0, failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, refusedNullThreshold: 0, passed: 0 };
     }
     perFamily[filterPath].evaluated++;
 
-    const lqMin = parseFloat(row.lqMin ?? '0');
-    const vnMax = parseFloat(row.vnMax ?? '999');
-    const corrMax = parseFloat(row.corrMax ?? '0.95');
-    const diMin = parseFloat(row.diMin ?? '0');
-    const diMax = parseFloat(row.diMax ?? '100');
+    const read = readFamilyThresholds(row);
+    if (!read.ok) {
+      perMetric.refusedNullThreshold++;
+      perFamily[filterPath].refusedNullThreshold++;
+      counters[`${filterPath}_refused_null_threshold`] = (counters[`${filterPath}_refused_null_threshold`] ?? 0) + 1;
+      if (!warnedNullThresholdPaths.has(`${mode}:${filterPath}`)) {
+        warnedNullThresholdPaths.add(`${mode}:${filterPath}`);
+        console.warn(
+          `[B-PROVENANCE-LOSS-CENSUS][xstock-imf][refused-null-threshold] mode=${mode} path=${filterPath} ` +
+            `missing=${read.missing.join(',')}: family refused (no fallback; warned once per path per process)`,
+        );
+      }
+      continue;
+    }
+    const { lqMin, vnMax, corrMax, diMin, diMax } = read.thresholds;
 
     // Per-metric attribution — order matters for counter accounting; we
     // attribute to the FIRST failing metric so each fail counts once.

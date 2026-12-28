@@ -9,6 +9,7 @@ import {
   parseLifecycleNumber,
   DATA_LIFECYCLE_SCOPE_SQL,
   HOT_HORIZON_SQL,
+  CLOSED_TRADES_HOT_RETENTION_WHERE,
 } from '../../services/data-archive/hot-horizon.js';
 
 // B-DB-SIZE-RELIEF OBJ-3 (pre-audit P6 / F8): a by-hand reader of the HOT tables states what it read and refuses an
@@ -122,10 +123,26 @@ describe('increment 4 — the ENFORCER and the READERS share one scope filter an
 
   it('the two surviving enforcing readers use the shared value test, and wildcard readers use the shared scope predicate', () => {
     const guardrail = fs.readFileSync(path.join(ROOT, 'server/services/guardrail-settings.ts'), 'utf8');
-    expect(guardrail).toContain("import { parseLifecycleNumber } from './data-archive/hot-horizon.js';");
-    expect(guardrail).toMatch(/const days = parseLifecycleNumber\(row\?\.value\);[\s\S]{0,80}days === null/);
-    // Deliberately NOT scope-pinned: its limit(2) duplicate guard must keep refusing any second scoped row.
-    expect(guardrail).toMatch(/constantName, 'closed_trades\.hot_retention_days'\)\)\)[\s\S]{0,40}\.limit\(2\)/);
+    expect(guardrail).toContain("import { CLOSED_TRADES_HOT_RETENTION_WHERE, parseLifecycleNumber } from './data-archive/hot-horizon.js';");
+    expect(guardrail).toMatch(/const days = parseLifecycleNumber\(rows\[0\]\.value\);[\s\S]{0,80}days === null/);
+    // SCOPE-PINNED since B-BALANCE-CORRECTNESS-PROOF OBJ-5 (Langston P7 ruling 1586588088765784127), narrowing this
+    // batch's gate-4 C-1, which had kept the money-held reader any-scope with a limit(2) refusal. With all four scope
+    // columns pinned the predicate is the table's full key, so the row-order ambiguity C-1 guarded against cannot arise;
+    // limit(2) + the >1 refusal stay as a cheap assertion. WHY A NARROW ROW IS NOT A REFUSAL (the inertness derivation):
+    // nothing that removes hot closed_trades rows reads a retention row at all except the sweep, whose map is built from
+    // DATA_LIFECYCLE_SCOPE_SQL (asserted above), so a narrow row cannot change what is deleted and cannot make money held
+    // wrong; the sweep's narrow-scope alert reports it. IF ANY FUTURE COMPONENT REMOVES HOT closed_trades ROWS OFF AN
+    // ANY-SCOPE READ, THIS RULING RE-OPENS.
+    expect(CLOSED_TRADES_HOT_RETENTION_WHERE).toBe(`${DATA_LIFECYCLE_SCOPE_SQL} AND constant_name = 'closed_trades.hot_retention_days'`);
+    // Gate B C-1: the line above compares against the same imported constant, so it passes for any value of it. Pin the
+    // constant's own text: drop a scope term and the reader can match more than one row (money held refuses on the entry
+    // path) while the sweep's map changes silently.
+    for (const term of ["module_name = 'data_lifecycle'", "exchange = '*'", "asset_class = '*'", "strategy = '*'", "regime = '*'"]) {
+      expect(DATA_LIFECYCLE_SCOPE_SQL, term).toContain(term);
+    }
+    expect(guardrail).toMatch(/\.where\(sql\.raw\(CLOSED_TRADES_HOT_RETENTION_WHERE\)\)\s*\.limit\(2\);/);
+    expect(guardrail).toMatch(/if \(rows\.length > 1\) \{\s*throw new MoneyHeldUnavailable\('data_lifecycle\/closed_trades\.hot_retention_days matches more than one row'\)/);
+    expect(guardrail).not.toMatch(/eq\(moduleConstants\.constantName, 'closed_trades\.hot_retention_days'\)/);
 
     const capacity = fs.readFileSync(path.join(ROOT, 'server/scripts/b-xstock-bar-availability-capacity-gate.ts'), 'utf8');
     expect(capacity).toContain('DATA_LIFECYCLE_SCOPE_SQL, parseLifecycleNumber');
@@ -200,5 +217,101 @@ describe('wiring', () => {
     expect(src).toContain('sql.raw(HOT_HORIZON_SQL)');
     expect(src).toContain('parseHorizonRows(');
     expect(src).not.toContain("LIKE '%.hot_retention_days'");
+  });
+  // #1281 (B-DB-SIZE-RELIEF Step 9): every installed data_lifecycle reader goes through the sweep's own scope. Before
+  // this, b-disk-file-tiering, b75-cold-rotator and context-bridge-log-ttl built their settings map from EVERY row of the
+  // module (a narrow row under a '*' name would win or lose by row order), and b75-cold-bind / -proof / -liveness took
+  // rows[0] of an unscoped cold_bucket read. The fence is on the PATTERN, over every non-test .ts file under server/ AND
+  // scripts/ (Langston Step-4 C-1: the last reader to join this class landed in top-level scripts/), so a seventh reader
+  // in either tree is caught too. OUT OF REACH, by design: .sql files. scripts/analysis/b_xstock_fee_contract_deploy_baselines.sql
+  // is pinned to all five terms by the gate-4 C-2 test above; scripts/analysis/paper_standard/s5_query.sql:344 is a
+  // registered by-hand read that enforces nothing and is not this batch's to amend.
+  // KNOWN FALSE-POSITIVE DIRECTION (C-4): the window looks FORWARD only (the module_name line and the three after it), so
+  // a correctly scoped read whose '*' terms are written ABOVE the module_name line reads as unscoped. That fails red,
+  // the safe way; write the terms after it, or use DATA_LIFECYCLE_SCOPE_SQL.
+  const SCOPE_TERMS = ["exchange = '*'", "asset_class = '*'", "strategy = '*'", "regime = '*'"];
+  function scanLifecycleReads(text: string): { hits: number[]; narrowDetectors: number[] } {
+    const hits: number[] = [];
+    const narrowDetectors: number[] = [];
+    const lines = text.split(/\r?\n/);
+    const re = /module_name\s*=\s*'data_lifecycle'/;
+    lines.forEach((line, i) => {
+      const t = line.trim();
+      if (!re.test(line) || t.startsWith('//') || t.startsWith('*')) return;
+      const window = lines.slice(i, i + 4).join(' ');
+      if (SCOPE_TERMS.every((term) => window.includes(term))) return;
+      // A narrow-row DETECTOR selects the non-'*' rows on purpose. It is exempt from the fence, and (C-3) the exempt set
+      // is PINNED below, so an unscoped read that merely sits near an IS DISTINCT FROM cannot be waved through unseen.
+      if (window.includes("exchange IS DISTINCT FROM '*'")) narrowDetectors.push(i + 1);
+      else hits.push(i + 1);
+    });
+    return { hits, narrowDetectors };
+  }
+  // A reader SITE, not a mention (C-2): a non-comment line that queries the module, by literal, by the shared predicate,
+  // or through the constants service. Comment-only and error-string files do not count.
+  function lifecycleReaderSites(text: string): number {
+    const re = /module_name\s*=\s*'data_lifecycle'|\$\{DATA_LIFECYCLE_SCOPE_SQL\}|\(\s*'data_lifecycle'\s*,/;
+    return text.split(/\r?\n/).filter((l) => {
+      const t = l.trim();
+      return re.test(l) && !t.startsWith('//') && !t.startsWith('*');
+    }).length;
+  }
+
+  it('the fence flags an unscoped data_lifecycle read and passes a scoped one (control for the repo-wide fence below)', () => {
+    expect(scanLifecycleReads("const r = await q(`SELECT constant_name, value FROM module_constants WHERE module_name = 'data_lifecycle'`);").hits).toEqual([1]);
+    expect(scanLifecycleReads("`SELECT value FROM module_constants WHERE module_name='data_lifecycle' AND constant_name='cold_bucket' LIMIT 1`").hits).toEqual([1]);
+    expect(scanLifecycleReads(`x WHERE ${DATA_LIFECYCLE_SCOPE_SQL} AND constant_name = 'cold_bucket'`).hits).toEqual([]);
+    expect(scanLifecycleReads("  // under module_name='data_lifecycle'. Absent by default").hits).toEqual([]);
+    const detector = scanLifecycleReads("WHERE module_name = 'data_lifecycle'\n  AND (exchange IS DISTINCT FROM '*' OR regime IS DISTINCT FROM '*')");
+    expect(detector).toEqual({ hits: [], narrowDetectors: [1] });
+    expect(lifecycleReaderSites("// module_name = 'data_lifecycle'\nthrow new Error('missing data_lifecycle.x')\nWHERE ${DATA_LIFECYCLE_SCOPE_SQL}")).toBe(1);
+  });
+
+  it("no non-test .ts file under server/ or scripts/ reads data_lifecycle outside the wildcard scope (#1281)", () => {
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) {
+          if (e.name !== 'tests' && e.name !== 'node_modules') walk(full);
+        } else if (e.name.endsWith('.ts')) files.push(full);
+      }
+    };
+    walk(path.join(ROOT, 'server'));
+    const serverFiles = files.length;
+    walk(path.join(ROOT, 'scripts'));
+    expect(serverFiles).toBeGreaterThan(100); // positive control: the walk reached the server tree
+    expect(files.length).toBeGreaterThan(serverFiles); // and the scripts tree
+    const offenders: string[] = [];
+    const detectors: string[] = [];
+    let sites = 0;
+    for (const f of files) {
+      const text = fs.readFileSync(f, 'utf8');
+      const rel = path.relative(ROOT, f).split(path.sep).join('/');
+      sites += lifecycleReaderSites(text);
+      const { hits, narrowDetectors } = scanLifecycleReads(text);
+      for (const line of hits) offenders.push(`${rel}:${line}`);
+      for (const _ of narrowDetectors) detectors.push(rel);
+    }
+    expect(sites).toBeGreaterThanOrEqual(15); // reader sites seen, so an empty offender list means something
+    expect(offenders).toEqual([]);
+    // C-3: the only exempt lines are the two deliberate narrow-row detectors, one each.
+    expect(detectors.sort()).toEqual(['scripts/b-new-34b-prewarm-snapshot.ts', 'server/scripts/b75-retention-sweep.ts']);
+  });
+
+  it('the six #1281 readers import the shared predicate and use it in their data_lifecycle query', () => {
+    const sites: Array<[string, RegExp]> = [
+      ['server/scripts/b-disk-file-tiering.ts', /SELECT constant_name, value FROM module_constants WHERE \$\{DATA_LIFECYCLE_SCOPE_SQL\}/],
+      ['server/scripts/b75-cold-rotator.ts', /SELECT constant_name, value FROM module_constants WHERE \$\{DATA_LIFECYCLE_SCOPE_SQL\}/],
+      ['server/scripts/context-bridge-log-ttl.ts', /SELECT constant_name, value FROM module_constants WHERE \$\{DATA_LIFECYCLE_SCOPE_SQL\}/],
+      ['server/scripts/b75-cold-bind.ts', /WHERE \$\{DATA_LIFECYCLE_SCOPE_SQL\} AND constant_name = 'cold_bucket'/],
+      ['server/scripts/b75-cold-proof.ts', /WHERE \$\{DATA_LIFECYCLE_SCOPE_SQL\} AND constant_name = 'cold_bucket'/],
+      ['server/scripts/b75-cold-liveness.ts', /WHERE \$\{DATA_LIFECYCLE_SCOPE_SQL\} AND constant_name='cold_bucket' LIMIT 1/],
+    ];
+    for (const [file, use] of sites) {
+      const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
+      expect(src, file).toContain("import { DATA_LIFECYCLE_SCOPE_SQL } from '../services/data-archive/hot-horizon.js';");
+      expect(src, file).toMatch(use);
+    }
   });
 });

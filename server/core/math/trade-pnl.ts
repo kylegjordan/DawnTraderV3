@@ -95,6 +95,16 @@ export interface RealizedPnlInput {
  * close endpoint — the two paths MUST produce identical numbers for identical
  * economics, which is the whole point of a single implementation.
  */
+/**
+ * The capital ACTUALLY deployed in a position: actual entry fill × quantity. The one implementation of the entry basis —
+ * `computeRealizedPnl` (and so `computeOpenPnl`) use it, and the Open Trades route ships it as the `$ Value` column for
+ * every row, priced or not (B-DISPLAY-TRIGGER-PRICE, Langston ruling 2026-12-27: the column is fixed entry exposure on
+ * both mounts, and it is the literal denominator of the two percent columns beside it). Price-independent by definition.
+ */
+export function entryBasisValue(actualEntryPrice: number, quantity: number): number {
+  return actualEntryPrice * quantity;
+}
+
 export function computeRealizedPnl(input: RealizedPnlInput): RealizedPnl {
   const { actualEntryPrice, actualExitPrice, quantity, entryFee, exitFee } = input;
 
@@ -106,7 +116,7 @@ export function computeRealizedPnl(input: RealizedPnlInput): RealizedPnl {
   // Denominator is the capital ACTUALLY deployed, consistent with the actual-fill
   // gross above. The `> 0` guard is preserved from all three original sites: a
   // zero/absent basis yields 0, never NaN or Infinity.
-  const entryValue = actualEntryPrice * quantity;
+  const entryValue = entryBasisValue(actualEntryPrice, quantity);
   const netPnlPercent = entryValue > 0 ? (netPnl / entryValue) * 100 : 0;
 
   return { grossPnl, totalCost, netPnl, netPnlPercent, entryValue };
@@ -174,4 +184,19 @@ export function closeFillCosts(i: { fillPrice: number; quantity: number; request
 } {
   const notional = i.fillPrice * i.quantity;
   return { exitFee: notional * (i.feePercent / 100), exitSlippage: (i.requestedPrice - i.fillPrice) * i.quantity };
+}
+
+/**
+ * B-BALANCE-CORRECTNESS-PROOF OBJ-2 [C1] — the persisted net of a just-written `closed_trades` row, read the way MONEY
+ * HELD reads it: the JS form of `storage.ts` `HONEST_PNL` = `COALESCE(reconstructed_net_pnl, pnl)`. Comparing the engine
+ * net against the bare `net_pnl` column would prove a column money held never sums. A fence test ties the two spellings. Lives here, in
+ * the one P&L module, because it is pure and no test replaces this module with a stand-in.
+ * Undefined only when there is no row or neither column holds a value; a non-numeric value parses to NaN and so FAILS
+ * the round-trip rather than being skipped.
+ */
+export function persistedHonestNetPnl(
+  row: { reconstructedNetPnl?: string | number | null; pnl?: string | number | null } | null | undefined,
+): number | undefined {
+  const v = row?.reconstructedNetPnl ?? row?.pnl;
+  return v == null ? undefined : parseFloat(v.toString());
 }

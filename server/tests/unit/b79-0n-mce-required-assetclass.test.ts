@@ -48,7 +48,7 @@ describe('[B79.0n.MCE] core signatures require assetClass', () => {
   it('TYPE LOCK — calling calculatePairRegime without assetClass MUST be a compile error', () => {
     function callerMissingAssetClass() {
       // @ts-expect-error — assetClass is REQUIRED per B79.0n.MCE
-      return calculatePairRegime(FLAT_OHLC, 0, 0, 1.0, DEFAULT_REGIME_CONFIG);
+      return calculatePairRegime(FLAT_OHLC, 0, 0, DEFAULT_REGIME_CONFIG);
     }
     expect(typeof callerMissingAssetClass).toBe('function');
   });
@@ -71,7 +71,7 @@ describe('[B79.0n.MCE] core signatures require assetClass', () => {
 
   it('TYPE LOCK — calling calculatePairRegime WITH assetClass compiles cleanly', () => {
     function callerWithAssetClass() {
-      return calculatePairRegime(FLAT_OHLC, 0, 0, 1.0, DEFAULT_REGIME_CONFIG, 'crypto_spot' as const);
+      return calculatePairRegime(FLAT_OHLC, 0, 0, DEFAULT_REGIME_CONFIG, 'crypto_spot' as const);
     }
     expect(typeof callerWithAssetClass).toBe('function');
   });

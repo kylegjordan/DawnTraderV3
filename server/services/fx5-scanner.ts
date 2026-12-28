@@ -54,7 +54,9 @@ import { getTelemetryAggregator } from './telemetry-aggregator.js';
 import { SCANNER_PARAMS } from '../config/system-guards.js';
 import { normalizeToInternalSymbol, getSymbolMappingDetails } from '../markets/kraken-symbol-resolver.js';
 import { setCostMetrics, getCostMetrics } from '../core/cache/cost-cache.js';
+import { resolveFx5Spread, type Fx5SpreadInput } from '../core/cache/scanner-spread.js';
 import { ohlcCache } from './ohlc-cache.js';
+import { toOHLCSeries } from './ohlc-bars.js'; // B-ORCH-BAR-TIME (row 99c)
 // B63: DBS pre-filter computation
 import { computeDirectionalBias } from '../core/metrics/directional-bias.js';
 import type { OHLCData } from '../types/market-regime.types.js';
@@ -75,6 +77,102 @@ function computeATRFromOHLC(ohlcData: OHLCData[], period: number = 14): number {
 
 // B63: Strong DBS threshold for Path D routing (positive, LONG-only).
 const B63_STRONG_DBS_THRESHOLD = 0.35;
+
+/**
+ * Batch 22 / Batch 43: the per-family IMF filter and the family-qualified union, run once per
+ * FX5 scan pass. LIFTED UNCHANGED out of `scanMode` by B-TRADE-RECORD-JOINABILITY (row 114,
+ * P5(b) + C-10) so one real pass through the loop can be exercised by a test: the same pair can
+ * FAIL one family here (a `family_imf_*` pre_filter row, `continue` to the NEXT family) and PASS
+ * another, joining the union and so the active pool. Every pre_filter row this writes carries
+ * the pass's `scanPassId`, the same id the pool entry is stamped with (P4a/P4b).
+ * Behaviour is byte-for-byte the old inline block: same routing exclusion (B63), same
+ * thresholds, same capture-on-fail gated by `isEngineActive`, same union order.
+ */
+export interface FamilyImfPair {
+  symbol: string;
+  LQ?: number | null;
+  VolNoise?: number | null;
+  DI?: number | null;
+}
+export type FamilyImfThresholds = Record<string, { LQ_MIN: number; VN_MAX: number; DI_MIN: number; DI_MAX: number } | null>;
+export type FamilyImfDiagnostics = Record<string, { failedLQ: number; failedVN: number; failedDI: number; passed: number; total: number; excludedByRouting?: number }>;
+
+export function runFamilyImf<T extends FamilyImfPair>(args: {
+  classifiedSurvivors: T[];
+  familyFilterPaths: readonly string[];
+  familyImfThresholds: FamilyImfThresholds;
+  isEngineActive: boolean;
+  mode: 'paper' | 'live';
+  scanPassId: string;
+}): { familyPoolSurvivors: Record<string, T[]>; familyImfDiagnostics: FamilyImfDiagnostics; familyQualifiedUnion: T[] } {
+  const { classifiedSurvivors, familyFilterPaths, familyImfThresholds, isEngineActive, mode, scanPassId } = args;
+  // Batch 22: Run family-specific IMF filters on all classified survivors
+  const familyPoolSurvivors: Record<string, T[]> = {};
+  const familyImfDiagnostics: Record<string, { failedLQ: number; failedVN: number; failedDI: number; passed: number; total: number; excludedByRouting?: number }> = {};
+
+  for (const family of familyFilterPaths) {
+    const thresholds = familyImfThresholds[family];
+    // B54 Fix 4: If DB row was missing, thresholds is null — skip family entirely (fail loud)
+    if (!thresholds) {
+      console.error(`[B54][CRITICAL] Family '${family}' thresholds null (DB row missing) — entire family skipped from scan`);
+      familyPoolSurvivors[family] = [];
+      familyImfDiagnostics[family] = { failedLQ: 0, failedVN: 0, failedDI: 0, passed: 0, total: 0, excludedByRouting: 0 };
+      continue;
+    }
+    let failedLQ = 0, failedVN = 0, failedDI = 0, passed = 0, excludedByRouting = 0, evaluated = 0;
+    const survivors: T[] = [];
+
+    for (const s of classifiedSurvivors) {
+      // B63: Exclusive routing. Pairs with |DBS|>=0.35 AND positive DBS route ONLY to strong_trend family.
+      // - For 'strong_trend' family: accept ONLY strong-DBS pairs (DBS>=0.35 positive).
+      // - For other 4 families: REJECT strong-DBS pairs (they belong exclusively to path 6).
+      const pairDbs = (s as any).dbsScore ?? 0;
+      const isStrongBullDbs = pairDbs >= B63_STRONG_DBS_THRESHOLD;
+      if (family === 'strong_trend') {
+        if (!isStrongBullDbs) { excludedByRouting++; continue; }
+      } else {
+        if (isStrongBullDbs) { excludedByRouting++; continue; }
+      }
+      evaluated++;
+
+      const lq = s.LQ ?? 0;
+      const vn = s.VolNoise ?? 1;
+      const di = s.DI ?? 50;
+
+      // P19-B5a: active-path pre_filter reject capture (dormant in VTS/passive).
+      // The family loop is the operative quant-IMF gate (the global stage was
+      // removed in Batch 43); `strategy` carries the FAMILY name at pre_filter.
+      if (lq < thresholds.LQ_MIN) { failedLQ++; if (isEngineActive) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: s.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'fx5-scanner', scanPassId, strategy: family, label: 'family_imf_lq', gateDetail: { observed: lq, threshold: thresholds.LQ_MIN } }); continue; }
+      if (vn > thresholds.VN_MAX) { failedVN++; if (isEngineActive) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: s.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'fx5-scanner', scanPassId, strategy: family, label: 'family_imf_vn', gateDetail: { observed: vn, threshold: thresholds.VN_MAX } }); continue; }
+      if (di < thresholds.DI_MIN || di > thresholds.DI_MAX) { failedDI++; if (isEngineActive) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: s.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'fx5-scanner', scanPassId, strategy: family, label: 'family_imf_di', gateDetail: { observed: di, diMin: thresholds.DI_MIN, diMax: thresholds.DI_MAX } }); continue; }
+
+      passed++;
+      survivors.push(s);
+    }
+
+    familyPoolSurvivors[family] = survivors;
+    // B63 fix: `total` now reflects pairs ACTUALLY evaluated by this family's IMF thresholds
+    // (post-routing exclusion). `excludedByRouting` tracks how many were skipped to the other lane.
+    // This removes the misleading "0/55" display for strong_trend when 0 strong-DBS pairs exist.
+    familyImfDiagnostics[family] = { failedLQ, failedVN, failedDI, passed, total: evaluated, excludedByRouting };
+    console.log(`[22][FX5] Family '${family}' IMF: ${passed} passed / ${evaluated} evaluated (LQ=${failedLQ} VN=${failedVN} DI=${failedDI} failed; ${excludedByRouting} excluded by DBS routing)`);
+  }
+
+  // Batch 43: Build family-qualified union = unique pairs that passed at least one family IMF
+  // This replaces the old metricFilteredSurvivors (global quant IMF gate)
+  const familyQualifiedSymbolSet = new Set<string>();
+  const familyQualifiedUnion: T[] = [];
+  for (const survivors of Object.values(familyPoolSurvivors)) {
+    for (const s of survivors) {
+      if (!familyQualifiedSymbolSet.has(s.symbol)) {
+        familyQualifiedSymbolSet.add(s.symbol);
+        familyQualifiedUnion.push(s);
+      }
+    }
+  }
+
+  return { familyPoolSurvivors, familyImfDiagnostics, familyQualifiedUnion };
+}
 
 /**
  * Directive 11.4H.6 Task 1A: Benchmark Symbol Regex Correction
@@ -653,6 +751,15 @@ export class Fx5ScannerService {
    */
   private async scanMode(mode: 'paper' | 'live'): Promise<ScanResult | null> {
     try {
+      // REB 2.8.4: unique scan cycle ID (survives server restarts).
+      // B-TRADE-RECORD-JOINABILITY P4 (row 114, OBJ-2): minted HERE, at the start of the pass,
+      // instead of after the pool writes, so ONE id names the whole pass. It is the pass's
+      // `scanPassId`: every pre_filter capture of this pass (the market scanner's global
+      // filters via collectAdaptiveBatch, the pattern IMF and the per-family IMF below)
+      // writes it at gate_decision.scanPassId, and the active and pattern pool entries this
+      // pass creates carry it, so the signal orchestrator's sqe/admitted rows join on it.
+      // Same value the Stage-3 cache and the 24h metrics already record as the cycle id.
+      const scanCycleId = `cycle_${mode}_${nanoid(12)}`;
       // Batch 19G: Load quant filters (primary) — backward compatible default path
       // B79.0n.STORAGE (2026-05-21): FX5 is the crypto scanner; assetClass is explicit.
       const filters = await storage.getScreenerFilters({ mode, assetClass: 'crypto_spot', filterPath: 'active_quant' });
@@ -826,6 +933,7 @@ export class Fx5ScannerService {
           passiveLearning: isPassiveLearningMode, // Directive 11.4H.4 Task 5: Pass passive learning flag
           patternFilters: activePatternGlobalFilters, // Batch 19G: Pattern global filters from DB
           strongTrendFilters, // B63.3: DBS-aware pre-global routing
+          scanPassId: scanCycleId, // B-TRADE-RECORD-JOINABILITY P4a: this pass's id on its pre_filter rows
         }
       );
       
@@ -887,7 +995,9 @@ export class Fx5ScannerService {
       // Sequential fetches avoid Kraken rate limiting.
       // First scan after restart: ~60-70 API calls (~17s). Subsequent: mostly cache hits (<1s).
       // B63: ohlcData (full OHLC) stored alongside closes for pre-filter DBS computation.
-      const ohlcDataMap = new Map<string, { prices: number[], avgVolumeUSD: number, ohlcFull: OHLCData[] }>();
+      // B-ORCH-BAR-TIME (row 99c, P2): `ohlcFull` is absent when the shared converter refused the series (pre-audit §5.3); every
+      // reader already tests for it, and the closes and average volume (which read no time) are kept.
+      const ohlcDataMap = new Map<string, { prices: number[], avgVolumeUSD: number, ohlcFull?: OHLCData[] }>();
       for (const s of survivors) {
         if (s.volume24h == null || s.dailyRange == null) continue;
         const sym = normalizeToInternalSymbol(s.symbol);
@@ -903,15 +1013,10 @@ export class Fx5ScannerService {
               totalPriceVolume += tp * parseFloat(c.volume || '0');
             }
             const avgVolumeUSD = totalPriceVolume / ohlc.length;
-            // B63: Convert Kraken OHLC (string-valued) to typed OHLCData[] for DBS compute.
-            const ohlcFull: OHLCData[] = ohlc.map((c: any) => ({
-              open: parseFloat(c.open),
-              high: parseFloat(c.high),
-              low: parseFloat(c.low),
-              close: parseFloat(c.close),
-              volume: parseFloat(c.volume || '0'),
-              timestamp: typeof c.time === 'number' ? c.time : (c.time ? Date.parse(c.time) : 0),
-            }));
+            // B63: typed OHLCData[] for DBS compute. B-ORCH-BAR-TIME (row 99c, P2, F-6): the shared converter (this map
+            // wrote epoch seconds into the millisecond field).
+            const fullConverted = toOHLCSeries(ohlc, { site: 'fx5_scanner', symbol: sym, interval: 60 });
+            const ohlcFull = fullConverted.ok ? fullConverted.series : undefined;
             ohlcDataMap.set(sym, { prices: closePrices, avgVolumeUSD, ohlcFull });
           }
         } catch {
@@ -941,15 +1046,9 @@ export class Fx5ScannerService {
                 totalPriceVolume += tp * parseFloat(c.volume || '0');
               }
               const avgVolumeUSD = totalPriceVolume / ohlc.length;
-              // B63: Full OHLC for pattern-only pairs too — DBS compute path parity.
-              const ohlcFull: OHLCData[] = ohlc.map((c: any) => ({
-                open: parseFloat(c.open),
-                high: parseFloat(c.high),
-                low: parseFloat(c.low),
-                close: parseFloat(c.close),
-                volume: parseFloat(c.volume || '0'),
-                timestamp: typeof c.time === 'number' ? c.time : (c.time ? Date.parse(c.time) : 0),
-              }));
+              // B63: Full OHLC for pattern-only pairs too — DBS compute path parity. B-ORCH-BAR-TIME (row 99c, P2, F-6).
+              const fullConverted = toOHLCSeries(ohlc, { site: 'fx5_scanner', symbol: sym, interval: 60 });
+              const ohlcFull = fullConverted.ok ? fullConverted.series : undefined;
               ohlcDataMap.set(sym, { prices: closePrices, avgVolumeUSD, ohlcFull });
               patternOhlcFetched++;
             }
@@ -1014,28 +1113,14 @@ export class Fx5ScannerService {
         const prices = s.priceHistory || s.history || [];
         const tradeCount = s.trades24h || s.tradeCount || 100; // Default trade count if unavailable
         
-        // Directive 11.4H.3: Compute spread from ask/bid prices if available
-        // Kraken returns ask/bid but not pre-calculated spread
-        let spread = 0.001; // Default fallback
-        const ask = (s as any).ask || (s as any).askPrice;
-        const bid = (s as any).bid || (s as any).bidPrice;
-        if (ask && bid && bid > 0) {
-          // Calculate spread as decimal (e.g., 0.1% = 0.001)
-          spread = (ask - bid) / bid;
-        } else if (s.spread) {
-          // If spread is provided in percentage form, convert to decimal
-          spread = s.spread > 1 ? s.spread / 100 : s.spread;
-        } else if ((s as any).bidAskSpread !== undefined) {
-          // Directive 11.4H.3: bidAskSpread from market-scanner is ALWAYS in percentage form
-          // (e.g., 0.1 means 0.1%, calculated as ((ask-bid)/bid)*100)
-          // Always divide by 100 to convert to decimal format
-          const bap = (s as any).bidAskSpread;
-          spread = bap / 100;
-        }
+        // Directive 11.4H.3: Compute spread from ask/bid prices if available (Kraken returns ask/bid
+        // but not a pre-calculated spread). B-PROVENANCE-LOSS-CENSUS P3: the branch logic moved
+        // unchanged to scanner-spread.ts so the cost cache learns which branch produced the value.
+        const { spread, source: spreadSrc } = resolveFx5Spread(s as Fx5SpreadInput);
         
         // Directive 11.4H.3: Populate cost cache with spread data during scanning
         // This ensures friction scores vary based on actual market data
-        setCostMetrics('crypto_spot', normalizedSymbol, { spread });
+        setCostMetrics('crypto_spot', normalizedSymbol, { spread }, { spread: spreadSrc, slippage: 'default' });
         
         // Batch 18F+18G: Use pre-fetched OHLC data for ALL IMF metrics.
         // ohlcDataMap provides ~720 60-min candles per symbol: close prices for VN/σ/DI,
@@ -1270,7 +1355,7 @@ export class Fx5ScannerService {
             vn <= activePatternThresholds.VN_MAX &&
             di >= activePatternThresholds.DI_TRENDING_MIN;
           if (!passed && isEngineActive) {
-            capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: (s as any).symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'fx5-scanner', label: 'pattern_imf', gateDetail: { lq, vn, di, lqMin: activePatternThresholds.LQ_MIN, vnMax: activePatternThresholds.VN_MAX, diMin: activePatternThresholds.DI_TRENDING_MIN } });
+            capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: (s as any).symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'fx5-scanner', scanPassId: scanCycleId, label: 'pattern_imf', gateDetail: { lq, vn, di, lqMin: activePatternThresholds.LQ_MIN, vnMax: activePatternThresholds.VN_MAX, diMin: activePatternThresholds.DI_TRENDING_MIN } });
           }
           return passed;
         });
@@ -1303,70 +1388,16 @@ export class Fx5ScannerService {
       }
 
 
-    // Batch 22: Run family-specific IMF filters on all classified survivors
-    const familyPoolSurvivors: Record<string, typeof classifiedSurvivors> = {};
-    const familyImfDiagnostics: Record<string, { failedLQ: number; failedVN: number; failedDI: number; passed: number; total: number; excludedByRouting?: number }> = {};
-
-    for (const family of familyFilterPaths) {
-      const thresholds = familyImfThresholds[family];
-      // B54 Fix 4: If DB row was missing, thresholds is null — skip family entirely (fail loud)
-      if (!thresholds) {
-        console.error(`[B54][CRITICAL] Family '${family}' thresholds null (DB row missing) — entire family skipped from scan`);
-        familyPoolSurvivors[family] = [];
-        familyImfDiagnostics[family] = { failedLQ: 0, failedVN: 0, failedDI: 0, passed: 0, total: 0, excludedByRouting: 0 };
-        continue;
-      }
-      let failedLQ = 0, failedVN = 0, failedDI = 0, passed = 0, excludedByRouting = 0, evaluated = 0;
-      const survivors: typeof classifiedSurvivors = [];
-
-      for (const s of classifiedSurvivors) {
-        // B63: Exclusive routing. Pairs with |DBS|>=0.35 AND positive DBS route ONLY to strong_trend family.
-        // - For 'strong_trend' family: accept ONLY strong-DBS pairs (DBS>=0.35 positive).
-        // - For other 4 families: REJECT strong-DBS pairs (they belong exclusively to path 6).
-        const pairDbs = (s as any).dbsScore ?? 0;
-        const isStrongBullDbs = pairDbs >= B63_STRONG_DBS_THRESHOLD;
-        if (family === 'strong_trend') {
-          if (!isStrongBullDbs) { excludedByRouting++; continue; }
-        } else {
-          if (isStrongBullDbs) { excludedByRouting++; continue; }
-        }
-        evaluated++;
-
-        const lq = s.LQ ?? 0;
-        const vn = s.VolNoise ?? 1;
-        const di = s.DI ?? 50;
-
-        // P19-B5a: active-path pre_filter reject capture (dormant in VTS/passive).
-        // The family loop is the operative quant-IMF gate (the global stage was
-        // removed in Batch 43); `strategy` carries the FAMILY name at pre_filter.
-        if (lq < thresholds.LQ_MIN) { failedLQ++; if (isEngineActive) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: s.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'fx5-scanner', strategy: family, label: 'family_imf_lq', gateDetail: { observed: lq, threshold: thresholds.LQ_MIN } }); continue; }
-        if (vn > thresholds.VN_MAX) { failedVN++; if (isEngineActive) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: s.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'fx5-scanner', strategy: family, label: 'family_imf_vn', gateDetail: { observed: vn, threshold: thresholds.VN_MAX } }); continue; }
-        if (di < thresholds.DI_MIN || di > thresholds.DI_MAX) { failedDI++; if (isEngineActive) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: s.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'fx5-scanner', strategy: family, label: 'family_imf_di', gateDetail: { observed: di, diMin: thresholds.DI_MIN, diMax: thresholds.DI_MAX } }); continue; }
-
-        passed++;
-        survivors.push(s);
-      }
-
-      familyPoolSurvivors[family] = survivors;
-      // B63 fix: `total` now reflects pairs ACTUALLY evaluated by this family's IMF thresholds
-      // (post-routing exclusion). `excludedByRouting` tracks how many were skipped to the other lane.
-      // This removes the misleading "0/55" display for strong_trend when 0 strong-DBS pairs exist.
-      familyImfDiagnostics[family] = { failedLQ, failedVN, failedDI, passed, total: evaluated, excludedByRouting };
-      console.log(`[22][FX5] Family '${family}' IMF: ${passed} passed / ${evaluated} evaluated (LQ=${failedLQ} VN=${failedVN} DI=${failedDI} failed; ${excludedByRouting} excluded by DBS routing)`);
-    }
-
-      // Batch 43: Build family-qualified union = unique pairs that passed at least one family IMF
-      // This replaces the old metricFilteredSurvivors (global quant IMF gate)
-      const familyQualifiedSymbolSet = new Set<string>();
-      const familyQualifiedUnion: typeof classifiedSurvivors = [];
-      for (const survivors of Object.values(familyPoolSurvivors)) {
-        for (const s of survivors) {
-          if (!familyQualifiedSymbolSet.has(s.symbol)) {
-            familyQualifiedSymbolSet.add(s.symbol);
-            familyQualifiedUnion.push(s);
-          }
-        }
-      }
+    // Batch 22 / Batch 43: per-family IMF + the family-qualified union — `runFamilyImf` (lifted
+    // unchanged by row 114 so a test can run one real pass through it).
+    const { familyPoolSurvivors, familyImfDiagnostics, familyQualifiedUnion } = runFamilyImf({
+      classifiedSurvivors,
+      familyFilterPaths,
+      familyImfThresholds,
+      isEngineActive,
+      mode,
+      scanPassId: scanCycleId,
+    });
 
       // Batch 35: Compute quant-level DI failures = unique pairs that failed DI in ALL families
       const pairsFailedDiAllFamilies = classifiedSurvivors.filter(s => {
@@ -1405,7 +1436,8 @@ export class Fx5ScannerService {
       // rather than feeding the orchestrator past the entry gate.
       if (cryptoActivePoolEligible) {
         // Batch 43: Active pool built from family-qualified union (not global quant IMF)
-        const poolStats = activeFilterPool.addSurvivors(mode, familyQualifiedUnion);
+        // B-TRADE-RECORD-JOINABILITY P4b: stamp this pass's id on NEW / re-added entries only.
+        const poolStats = activeFilterPool.addSurvivors(mode, familyQualifiedUnion, false, scanCycleId);
         console.log(`[REB 2.8.7][ActivePool] Pool populated: added=${poolStats.added}, updated=${poolStats.updated}, skipped=${poolStats.skipped} (refusedQuote=${poolStats.refusedQuote}), survivors=${familyQualifiedUnion.length} (family-qualified)`);
         // Phase 14.5: Add pattern pool survivors
         if (patternPoolSurvivors.length > 0) {
@@ -1423,7 +1455,7 @@ export class Fx5ScannerService {
             dbsSlope: (s as any).dbsSlope,
             DI: (s as any).DI,
             poolType: (s as any).poolType,  // P19-B8.12: ideal/rotational carry (same rider shape)
-          })));
+          })), scanCycleId);  // B-TRADE-RECORD-JOINABILITY P4b
           console.log(`[14.5][PATTERN_POOL] Pattern pool populated: added=${patternStats.added}, skipped=${patternStats.skipped} (refusedQuote=${patternStats.refusedQuote})`);
         }
       } else {
@@ -1686,8 +1718,7 @@ export class Fx5ScannerService {
       // VTS gets pairs directly from FX5's current scan batch via getCurrentScanBatch()
       this.updateCurrentBatch(mode, taggedVtsSurvivors);
       
-      // REB 2.8.4: Generate unique scan cycle ID (survives server restarts)
-      const scanCycleId = `cycle_${mode}_${nanoid(12)}`;
+      // REB 2.8.4: the scan cycle ID was minted at the start of this pass (row 114 P4).
 
       // REB 2.8.5A: Get real cycles per hour from tracking (not hard-coded)
       const cyclesPerHour = getCyclesPerHour(mode);

@@ -1,0 +1,16 @@
+per-cell not-reached clauses by mechanism: {'other': 17, 'head-contains': 171, 'guard-arm-terminates': 616, 'call-stated': 110, 'terminator': 475, 'head-outside': 40, 'own-line': 10} total 1439
+-- head-outside 40 [('C10.3#3', 13), ('C3.3#2', 6), ('X2.9#1', 6), ('X4.8#1', 5), ('C10.3#2', 3), ('C6.5#1', 2)]
+    ('C3.2#1', 'A5', 'F19', 'signal-orchestrator.ts:846', "if (_decision.reason === 'venue_pairs_service_unready') {")
+    ('C3.3#2', 'A6', 'F1', 'signal-orchestrator.ts:808', "if (_decision.action === 'passthrough') {")
+    ('C3.3#2', 'A7', 'F1', 'signal-orchestrator.ts:808', "if (_decision.action === 'passthrough') {")
+    ('C3.3#2', 'A8', 'F1', 'signal-orchestrator.ts:808', "if (_decision.action === 'passthrough') {")
+-- other 17 [('C1.3#1', 11), ('C4.5#2', 3), ('X2.3#1', 3)]
+    ('C1.3#1', 'A3', 'F1/F2', 'server/services/fx5-scanner.ts:724', 'const activePatternGlobalFilters = patternDbRow ? {')
+    ('C1.3#1', 'A4', 'F1/F2', 'server/services/fx5-scanner.ts:724', 'const activePatternGlobalFilters = patternDbRow ? {')
+    ('C1.3#1', 'A5', 'F1/F2', 'server/services/fx5-scanner.ts:724', 'const activePatternGlobalFilters = patternDbRow ? {')
+    ('C1.3#1', 'A6', 'F1/F2', 'server/services/fx5-scanner.ts:724', 'const activePatternGlobalFilters = patternDbRow ? {')
+-- guard-arm-terminates 616 [('C3.2#1', 226), ('C7.9#2', 204), ('C5.8#1', 76), ('X4.11#5', 22), ('X1.2#1', 21), ('C7.9#1', 17)]
+    ('C1.6#1', 'A2', 'F2', 'server/services/fx5-scanner.ts:1342', 'if (lq < thresholds.LQ_MIN) { failedLQ++; if (isEngineActive) captureP')
+    ('C1.6#1', 'A2', 'F3', 'server/services/fx5-scanner.ts:1342', 'if (lq < thresholds.LQ_MIN) { failedLQ++; if (isEngineActive) captureP')
+    ('C1.6#1', 'A2', 'F4', 'server/services/fx5-scanner.ts:1342', 'if (lq < thresholds.LQ_MIN) { failedLQ++; if (isEngineActive) captureP')
+    ('C3.2#1', 'A1', 'F2', 'signal-orchestrator.ts:676', 'try { _cbKnobs = readCryptoLevelBuildKnobs(); } catch { return _cbRefu')

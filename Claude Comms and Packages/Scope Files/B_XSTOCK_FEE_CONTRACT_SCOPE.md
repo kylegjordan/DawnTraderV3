@@ -148,7 +148,7 @@ Kyle was told on 2026-09-06 this would be scoped inside the batch. **Measurement
 - **Per-class fee dimension exists and is honoured** (`cost-model.ts:114-119`, primary-key `asset_class`). ⇒ no schema change.
 - **Tier automation deliberately deferred to Phase 21** (B-4.5 objective 4). Unchanged → `B-FEE-TIER-RESOLUTION`, POST_AUDIT_ROADMAP Phase 21, ahead of live-mode enablement (Langston 2026-09-06).
 - **Fee watcher** → `B-KRAKEN-FEE-WATCH`, row 2.4-FEE-b, immediately after this batch.
-- **Reward-to-risk from cost** → `B-R-FROM-COST`, CC-C, after row 3n.
+- **Reward-to-risk from cost** → `B-R-FROM-COST`, CC-C, after row 3n. *(Annotated 2026-12-27, B-BATCH-ID-ALIAS-GRAMMAR P-10: that name is RETIRED. The work was renamed `B-EXIT-POLICY-EVALUATOR`, P19 plan row 2.4h, and Langston retired the old name at the rename — `Langston Design Asks/B_EXIT_POLICY_EVALUATOR_PROBLEM_FRAMING_r3.md:3`. Do not cite it as a placement.)*
 
 ---
 

@@ -57,7 +57,7 @@ describe('B68.5 — Path B sustainability gate', () => {
     // fires before Path B. Negative slope should NOT reject Path A.
     const ohlc = makeOhlc({ count: 60, endPrice: 110, perStepNoise: 0.001 });
     const cfg = cfgWithSlope(0.5); // strict slope min
-    const result = calculatePairRegime(ohlc, 0.0, -1.0, 1.0, cfg, 'crypto_spot' as const);
+    const result = calculatePairRegime(ohlc, 0.0, -1.0, cfg, 'crypto_spot' as const);
     // Either Path A admits (TFS) or doesn't apply at all (vol/mom regions);
     // the key invariant is that slope=-1.0 doesn't determine the outcome
     // when Path A is the deciding criterion.
@@ -75,7 +75,7 @@ describe('B68.5 — Path B sustainability gate', () => {
     // Positive slope satisfies the gate.
     const ohlc = makeOhlc({ count: 60, endPrice: 101, perStepNoise: 0.001 });
     const cfg = cfgWithSlope(0.0);
-    const result = calculatePairRegime(ohlc, 0.5, 0.05, 1.0, cfg, 'crypto_spot' as const);
+    const result = calculatePairRegime(ohlc, 0.5, 0.05, cfg, 'crypto_spot' as const);
     // Path B should admit when slope ≥ slopeMin. Confidence range per B67.3.5.
     if (result.regime === REGIMES.TREND_FRIENDLY_STABLE) {
       expect(result.confidence).toBeGreaterThanOrEqual(0.50);

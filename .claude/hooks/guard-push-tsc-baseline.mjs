@@ -47,7 +47,7 @@
  * • NO SECOND ESCAPE HATCH. `--regen-acknowledged` already exists on the comparator. Inventing a
  *   hook-specific bypass would create a second door with different semantics.
  */
-import { execSync, spawnSync } from 'node:child_process';
+import { execSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -71,9 +71,35 @@ const COMPARATOR = join(process.env.CLAUDE_PROJECT_DIR || process.cwd(), 'script
 //   { tool_name | toolName, tool_input | toolInput: { command } }
 let raw = '';
 process.stdin.on('data', (c) => (raw += c));
-process.stdin.on('end', () => main(raw));
+process.stdin.on('end', () => main(raw).catch((e) => {
+  console.error(`PUSH REFUSED - the tsc push gate itself failed: ${e?.stack ?? e}`);   // fail closed, never exit 1 (non-blocking)
+  process.exit(2);
+}));
 
-function main(rawPayload) {
+// 360 s, inside the 420 s this hook registers in .claude/settings.local.json, so THIS file's refusal is the one that prints.
+// A full check measured 224 to 274 s on this laptop under load (2026-12-23): 86 s of headroom. If it stops fitting, raise
+// both numbers together. On a timeout the whole tree is stopped (Windows; every clone is Windows): npx and tsc are
+// grandchildren and outlived a plain kill, which slowed the next attempt (Langston 1585247859115163750).
+const COMPARATOR_MS = 360 * 1000;
+function runComparator(env) {
+  return new Promise((done) => {
+    const c = spawn('node', [COMPARATOR], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '', stderr = '', error;
+    c.stdout.setEncoding('utf8').on('data', (d) => (stdout += d));
+    c.stderr.setEncoding('utf8').on('data', (d) => (stderr += d));
+    const finish = (status) => { clearTimeout(timer); done({ status, stdout, stderr, error }); };
+    const timer = setTimeout(() => {
+      error = new Error(`timed out after ${COMPARATOR_MS / 1000} s`);
+      if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore' });
+      c.kill('SIGKILL');
+      finish(null);
+    }, COMPARATOR_MS);
+    c.on('error', (e) => { error = e; finish(null); });
+    c.on('close', finish);
+  });
+}
+
+async function main(rawPayload) {
 let payload;
 try {
   payload = JSON.parse(rawPayload);
@@ -181,11 +207,7 @@ try {
   touchedPayload = '__UNCOMPUTABLE__';
 }
 
-const res = spawnSync('node', [COMPARATOR], {
-  encoding: 'utf8',
-  timeout: 5 * 60 * 1000,
-  env: { ...process.env, TSC_GATE_TOUCHED_FILES: touchedPayload },
-});
+const res = await runComparator({ ...process.env, TSC_GATE_TOUCHED_FILES: touchedPayload });
 
 if (res.error || res.status === null) {
   refuse(

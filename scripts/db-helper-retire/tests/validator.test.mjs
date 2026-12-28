@@ -100,7 +100,8 @@ const amrPath = resolve(REPO, 'scripts/b5-amr-correctness-audit.ts');
 const amrOriginal = await readFile(amrPath, 'utf8');
 const amrMutants = [
   ['approved API route removed', amrOriginal.replace("'/usr/local/bin/dt-api'", "'/usr/local/bin/not-dt-api'"), /approved dt-api account/],
-  ['caller-held login restored', `${amrOriginal}\n// /api/auth/login testuser123 SecurePass123! Authorization: Bearer \${token}\n`, /caller-held credential/],
+  ['caller-held login restored', `${amrOriginal}\n// /api/auth/login testuser123 Authorization: Bearer \${token}\n`, /caller-held credential/],
+  ['caller-held password restored', `${amrOriginal}\nconst password = process.env.X;\n`, /caller-held credential/],
 ];
 for (const [name, source, expected] of amrMutants) {
   try {

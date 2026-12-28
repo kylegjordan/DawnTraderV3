@@ -590,3 +590,1345 @@ ANALYST Claude (S10, KD-254; Langston reviews while Coltrane is off) took the of
 REVIEWER: claim-only · Node repeat rescheduling, one scheduler per cache, no other cleanup/shutdown caller · hits: serving Node is v20.20.0, not v22; the prewarm script also runs in-process; the xStock timer arms lazily; a callback shorter than the cadence does not move the phase · re-derived y (staging runtime source, staging bundle, `session-lifecycle-controller.ts:146-148`).
 
 In plain language: each cache tidies itself every ten minutes, but Node counts the next ten minutes from when the last tidy-up actually started, so one delayed tidy-up pushes every later one back. The live run therefore has to record every tidy-up as it happens, rather than predicting them from the first one. Timing collection, serving instrumentation, the full sweep and the pilot keep their separate gates. KD-226 follows row 124b closure.
+
+
+##### Dec 23 Langston ruling on 124b-A2 — approved, amended text r2
+
+**Ruling.** Langston, 11:00:27 UTC, Discord `1585250731785453610`, replying to the re-sent request `1585225838054482073`: **APPROVED, items 1 and 2.** He re-read both constructor lines and the caller census at `339f245ddeb47e6a6e8b738c61b014165b2fbb6a`, with a positive control (18 and 14 member references; `this.cleanup()` matched three other classes). He ran Node v22.22.1 himself. A 450 ms block at a 200 ms cadence gave starts 201, 651, 851, 1,052, 1,252. **A stall longer than one period produces no catch-up fires:** a 1,000 ms block gave 201, 1,201, 1,401, 1,602, 1,802, 2,002, one late fire and then a new anchor. He set four conditions on the text, none blocking, and tagged the v20.20.0 source read `RULED ON REPORTED FACT` for the serving runtime. ANALYST Claude folds them below. The proposed text in the checkpoint above stays as written, as the pre-registration record.
+
+**Condition 1, the 205 ms, reconciled.** Both numbers measure start to start, and both follow one rule: the next fire is due one cadence after the previous fire's start, and fires on return when the callback itself runs past that. In `row124b-interval-probe.mjs` the loop is blocked *before* fire 1 (`busy(450)` outside the callback), so fire 1 starts at about 450 ms with a short callback and fire 2 starts 205 ms later (450 → 655). In Langston's shape the 450 ms block runs *inside* fire 1's callback, which starts on time at 201, so fire 2 fires on return at 651. The chain arithmetic in items 1–4 uses **start-to-start**. Item 1 captures both start and end; the end is used only for the completion rule (item 4) and the callback-outlasts-cadence case.
+
+**Condition 2, the start clock.** Node takes `start` from the event loop's cached time immediately before the callback, so a reading taken inside the callback is later than that by an amount that grows under load. Load is the quantity graded here. Two consequences: lateness read from the in-callback value is overstated, and the 1 ms early tolerance can falsely refuse a real occurrence whenever the previous callback's in-callback lag exceeded the next one's. Local probe (Node v22.18.0, scratch, not a registered run): inside callback *n*, the interval handle's `_idleStart` held the event-loop start of callback *n*−1 (fire 1 read in-callback at 405 ms on `performance.now()`; callback 2 saw `_idleStart` 396 on the loop clock). Those are two clocks with different origins, so the 9 ms difference is not a measured lag. Resulting rule: **capture the loop time** (the handle's `_idleStart`, read at the next callback) **if the instrumentation review accepts an undocumented internal field pinned to the serving Node version; it is unverified on v20.20.0.** Otherwise the in-callback monotonic reading is declared a proxy. The early-start tolerance becomes a declared proxy bound fixed before the read, not 1 ms, and an occurrence outside it stays inconclusive.
+
+**Condition 3, one chain per process instance.** No caller reaches `shutdown()`, so a process restart is the only event that breaks a chain. A restart inside the read window starts new chains for both caches, each from its own constructor arm (item 6), and the two sides of a restart are never bridged. The instance is pinned from the deploy record, the PM2 restart counter and PID, and the reflog of the deployed sha, never inferred from the window.
+
+**Condition 4, the two chains are independent.** Each cache arms its own timer at its own constructor. The crypto cache arms during other modules' startup; the xStock cache arms on its first dynamic import, possibly after boot. The two-cleanup sweep may not assume the chains are in phase or keep a fixed offset. Each carries its own lateness.
+
+**Library behaviour added to item 2 (Langston's run).** A stall longer than one cadence produces a single late fire and no catch-up fires. **A stall therefore lowers the number of cleanup footprints in a window, so no footprint floor or expected count may be derived from window length ÷ 600 s.** The count comes off the observed chain alone.
+
+**Amended 124b-A2 text (r2), as approved.**
+1. The due time of every cleanup after the first is the previous actual start plus 600 s, start to start. Serving evidence captures every callback's start, end and eviction count, zero included. One arm receipt locates only the first occurrence.
+2. The two-cleanup sweep under 124b-A1 item 2 and (100')/(103') uses the observed start chains of both caches, each with its own measured lateness, and assumes no phase relation between them. A fixed-phase placement may illustrate a possibility but may not grade a window. A stall produces no catch-up fires, so no count is derived from window length. The 120-per-arm and 600-per-side floors and the stall-band union prediction apply to the chain-derived footprints.
+3. A callback one full cadence or more after its due time is refused as indistinguishable from a skipped occurrence. Such a stall would also void the hour under the existing timeout rule.
+4. The read extends past the last due occurrence until that callback completes, or the result stays `inconclusive — timer-unlocated`. Early-start tolerance: 1 ms on captured loop time, the chain's only clock (Step 2 fold F-2/F-3; the proxy grades nothing).
+5. `shutdown()` cancellation needs no serving capture while the serving build has no caller. A build that adds one reopens this item.
+6. Each arm is captured in its constructor, because the xStock timer can arm after boot. All times are on the one monotonic clock 124b-A1 already requires. Behaviour across a wall-clock step or process suspension is not established.
+7. Chains are partitioned by process instance. A restart inside the read starts new chains, and the two sides are never bridged (condition 3).
+
+**Line drift since the census (re-read at shared `7b7413e81`).** B-ORCH-BAR-TIME `0919b7be8` changed `ohlc-cache.ts` today, types only: the cached bar type was exported and renamed and its index signature removed. The crypto timer moves from `:63` to `:66` and `shutdown()` to `:150-153`; their text is unchanged. `xstock-ohlc-cache.ts:197` is unchanged. The serving build `bf656884c` keeps the census lines. Before booking, the timing read re-checks the serving build of the chosen hour against these lines.
+
+**Fixture follow-up, owed before any timing booking.** `locateCleanupChain` applied a 1 ms early tolerance by default (no caller overrode it) and recognized only boot identity as an instance. Before the timing method is booked, it takes a declared tolerance parameter and a restart-in-window refusal, each mutation-proved like the checkpoint's six. This is offline work under this row.
+
+**Done, December 23 (offline, synthetic inputs).** `scripts/analysis/row124b-observation-fixture.mjs`:
+- **Declared tolerance.** The bound has no default. A missing, non-integer or negative bound refuses the read as `undeclared-tolerance`, and the output records the bound used. A start 4 ms before due is refused at 1 ms and located under a declared 5 ms proxy bound.
+- **One instance per chain.** The caller passes restart instants pinned from the deploy record and PM2 counter. Any restart in (0, read cutoff] refuses the read as `restart-in-window`. That includes one exactly at the cutoff; one 1 ms after the cutoff leaves the read intact. An unreadable restart list refuses as `restarts-unreadable`. A callback from another boot inside the read is now `restart-in-window`, not `wrong-identity`. Each instance is graded by its own call, with the read cut at the restart.
+- **Mutation proof.** Seven temporary copies each fail an assertion: default tolerance restored, negative tolerance accepted, restart check removed, restart at cutoff excluded, other boot read as a stray identity, unreadable restart list ignored, and the tolerance ignored in favor of a fixed 1 ms. The checkpoint's original chain checks and the observation and timing checks still pass.
+
+| Run | Actual start → end, Dec 23 UTC | Command | Receipt SHA-256 | Observed |
+|---|---|---|---|---|
+| 124b-A2-T6 | 19:54:16.369 → 19:54:16.689 | `node scripts/analysis/row124b-observation-fixture.mjs` (Node v22.18.0, working tree on `2e6ffd443` plus this change) | `822014bd1ea3267b7e84489ad8859d9333d7f11c92e5bda960b8c5e327966253` | Exit 0. Seven new refusals with the reasons above; `proxyBound` and `restartAfterRead` located. |
+
+Not established: how a real restart's last callback appears in serving evidence (the killed callback is expected to read `unfinished`), and the proxy bound's value, which is set at the instrumentation review.
+
+**Noted, not placed (Langston's §13 disposition).** The crypto cache has a `shutdown()` that clears the interval (`ohlc-cache.ts:147-150` at `339f245dd` and the serving `bf656884c`; `:150-153` at shared `7b7413e81`); the xStock cache has none, and nothing calls either. Disposition: **no work.** An unexercised `clearInterval` guard on a module singleton is not legacy, and this study depends on it staying uncalled (item 5).
+
+##### Dec 23 Step 2 offline checkpoint — the start clock settled, the serving-instrumentation plan, and the paper pre-SQE question
+
+ANALYST Claude (S10, KD-254), on PM Claude's 21:07 UTC instruction: offline only, no staging read, booking or instrumentation. For Langston as one item. Three parts.
+
+**1. Condition 2, the start clock — settled by the implementing line on the serving Node v20.20.0; measured on v22.18.0 as corroboration.**
+- **Source, Node v20.20.0 tag, `lib/internal/timers.js` (read verbatim from the tag):** `listOnTimeout` reads `start = binding.getLibuvNow()` for a repeat timer immediately before `timer._onTimeout()`, with only `emitBefore` between; the `finally` block runs `insert(timer, timer._idleTimeout, start)`, and `insert` assigns `item._idleStart = start`. `runNextTicks()` runs before each later timer in the same list, so a `process.nextTick` queued inside a callback runs after that callback's `finally`. `src/timers.cc` `GetLibuvNowImpl` returns `env()->GetNowUint64()`. **Mechanism (Langston re-read at the v20.20.0 tag, `src/env.cc:1487-1488`):** `uv_update_time(event_loop())` is the first statement of `GetNowUint64`, then `uv_now` minus `timer_base`. So the start is a fresh read under every load shape, by the line, not by the sample below.
+- **Measured, `scripts/analysis/row124b-loop-time-probe.mjs` (new), Node v22.18.0, 200 ms cadence.** (a) Inside callback *n*, `_idleStart` holds start *n*−1 — the one-occurrence lag condition 2 recorded. (b) **A `process.nextTick` queued inside callback *n* reads start *n*, in the same turn**, so the instrument does not need the next callback (and the last callback before a restart is not lost to the lag). (c) On the loop clock every start-to-start gap is ≥ the cadence, exactly, so a 1 ms early tolerance on loop time is safe. (d) **Corroboration of the mechanism, at one load shape only:** in 10 of 10 paired rounds a sibling timer in the same list blocked 150 ms first; the timer under test started 152–166 ms late (positive control: the block preceded it), yet its offset (in-callback `performance.now()` minus loop start) stayed within 0.6 ms of the unloaded median (v22.18.0). The loaded offsets span 1.00 ms (8.23–9.23) against 0.96 ms unloaded; this sample does not show that load leaves the spread unchanged. (e) Over 30 unloaded fires the offset spread is 0.96 ms (min 8.19, median 8.70, max 9.15, v22.18.0); with an `AsyncLocalStorage` context active, 0.98 ms (v22.18.0). (f) Negative control: clearing the timer inside its callback skips the re-insert, so that fire's nextTick read returns the previous start.
+- **What that changes in condition 2.** Its premise was that an in-callback reading trails the loop start by an amount that grows under load. The fresh read at `env.cc:1487-1488` means it does not: load makes the start late and both clocks see the same lateness. **SUPERSEDED BY THE STEP 2 FOLD BELOW** (the 2 ms declared bound was sent back): loop time through the nextTick read is the chain's only clock; the in-callback monotonic start is logged beside it as a cross-check. The probe still runs once on Node v20.20.0 (standalone, not the application) before the booking read; it now confirms the line rather than choosing the method.
+- **Mutation proof.** Three temporary copies each fail: no block (assertion 4, lateness 4 ms < 150), the current start read in-callback instead of through the nextTick (assertion 1/2 at fire 2), and the clear deferred out of the callback (assertion 5).
+
+| Run | Actual start → end, Dec 23 UTC | Command | Output SHA-256 | Observed |
+|---|---|---|---|---|
+| 124b-A2-T7 | 21:09:40.327 → 21:09:51.174 | `node scripts/analysis/row124b-loop-time-probe.mjs` (Node v22.18.0) | `8229623eda775cb001090012bb56fe36b9b0e629e6e7d097e73352afaf5aefda` | Exit 0. Offset spread 0.96 ms; paired lateness 152–166 ms, offsets 8.23–9.23 ms |
+| 124b-A2-T8 | 21:09:53.328 → 21:10:04.178 | same, `--hooks` | `cde751ebacded2b13ad8010af301fa2d7fbda242913f9e5185aef3e2ba4c4721` | Exit 0. Offset spread 0.98 ms; paired lateness 152–176 ms |
+
+**2. The serving-instrumentation plan the timing read needs (a plan, not a build; it ships only through its own reviewed increment).**
+- **Arm receipt, in each constructor** (`ohlc-cache.ts:66` at shared, `:63` on serving `bf656884c`; `xstock-ohlc-cache.ts:197`), immediately after `setInterval`: one line `[ROW124B-TIMER] event=arm kind=<crypto|xstock> instance=<pid>:<performance.timeOrigin> loop=<handle._idleStart> mono=<performance.now()>`. The pair gives the instance's loop-to-monotonic offset at arm.
+- **Every cleanup:** the callback becomes `mono0 = performance.now(); n = this.cleanup(); mono1 = performance.now(); process.nextTick(() => log(event=run, kind, instance, loop=handle._idleStart, mono0, mono1, evictions=n))`. `cleanup()` returns its removal count; **zero is logged**, where today both caches log only when something was removed (`ohlc-cache.ts:135-137`, `xstock-ohlc-cache.ts:885-887` at shared), so a quiet cleanup is invisible. *(The `loop=unavailable` guard that stood here detected a failure that does not occur; replaced in the fold below.)*
+- **One chain per process instance:** `instance` is the pid plus the process's time origin, pinned at read time against the deploy record, the PM2 restart counter and the reflog (condition 3). The chain check already refuses a restart inside the read.
+- **Stream:** `console.warn`, so the lines land in the long-retained error stream, not the short-lived output stream.
+- **Cost to the running app:** per cache, one extra line every 600 s (about 144 a day, ~150 B each: ~43 KB a day for both caches together), two monotonic clock reads and one nextTick per 10 minutes. No new timer, no database write, no change to what either cache evicts.
+- **Removal:** the lines are study instrumentation. They are removed at this batch's close through rule 18 unless the reviewed close keeps them, and that is decided then, not now.
+
+**3. Paper rejections before the SQE — covered by the decided capture, no widening needed.** For xStock there is one evaluation and it is the VTS (§0 above): market hours, the global and pattern filters, MCE, the family IMF, the strategies, the target/fill/net-EV checks and TCL all run before the hand-off to the active engine, where the SQE first applies. So every xStock pair that paper trading could have taken and did not, short of the SQE, was refused inside that one shared evaluation. Its later stages are already written (24 h to Dec 23 ~21:00Z: `strategy_internal` 813,123 rows, the `sqe`-labelled target/fill/net-EV refusals 9,491, `tcl` 6,464); **the pre-filter refusals are the only stage with no record (capture pack §3), and the reason is in the code: all seven `capturePreFilterReject` sites (`market-scanner.ts:869, 876, 883, 1024, 1032, 1040, 1048` at `17f6dea84`) hardcode `assetClass: 'crypto_spot'` — the capture was built for crypto and never extended (Langston re-read). KD-225 option B's mandatory part (i) builds exactly that, keyed by the evaluation id + lane.** Capture is gated on the engine being active (am.6, `!isPassiveLearning`), which is the state the paper run is in. **A requirement on part (i), not a construction fact:** the xStock pre-filter refusal record stamps `mode` the way the crypto sites do, `tradingModeToRunMode(mode)` from the engine's run mode (`market-scanner.ts:869`), so in paper active trading it reads paper. Row 124c joins these rows on the evaluation id + lane, never on `mode`. The xStock evaluation-id mint site is still owed at this row's Step 2 (capture pack §5, `NOT RE-READ`).
+
+**AUDIT AIDS RUN — the probe.** HEAD `44db299e0`; the probe is a new untracked file at the time of the runs. `census.mjs --path` refuses untracked paths, so direct inspection: a standalone script, no importers, run by hand. The cache constructors and `cleanup()` bodies were re-read at shared for item 2. Blind-spot lines: (1) value lists N/A — no enum; (2) literal copies: the 600,000 ms literal at the two constructor lines only, unchanged; (3) fields: `_idleStart` is an undocumented Node field, version-pinned in item 1; (4) sibling labels: the two kinds logged separately; (5) observation meaning: a zero-eviction run is a logged zero, a missing line is not; (6) error paths: an unavailable loop read is logged and falls to the proxy; (7) library behaviour: Node timers read at the v20.20.0 tag (fresh read confirmed at `env.cc:1487-1488`) and measured on v22.18.0; (8) scripts: the probe is outside the TypeScript programs and was read and run directly.
+
+In plain language: the ten-minute tidy-ups can be timed on the event loop's own clock, read straight after each tidy-up rather than at the next one, and an ordinary clock reading inside the tidy-up turns out to be almost as good, within about a millisecond. The live app would need one extra log line per tidy-up. And the paper-trading rejections before the SQE are already covered by the capture the group agreed: for xStock they all happen in the one shared evaluation, and the only missing piece, the pre-filter refusals, is the part that capture builds.
+
+##### Dec 23 Step 2 ruling (Langston 21:39Z, Discord `1585410876377141354`, at `17f6dea84`): PROCEED on items 1 and 3, CHANGES on the 2 ms bound — folded
+
+Disposition: all folds into the work in hand. His re-reads at the v20.20.0 tag: `env.cc:1487-1492`, `timers.cc:40-42`, `timers.js:366-369, 544-547, 570-575, 584-587`.
+
+| # | his point | fold |
+|---|---|---|
+| F-1 | Freshness rests on `env.cc:1487-1488`, not the n=10 sample; drop the `NOT RE-READ` | done in item 1 above; (d) is corroboration; the loaded spread (1.00 ms) is stated, not called unchanged |
+| F-2 | The 2 ms bound came from the wrong population (standalone, 200 ms, v22.18.0) and named no quantity | **no declared bound, and no tolerance on the proxy (option (a), Langston confirmation round).** The per-instance spread of in-callback start minus loop start is a **reported cross-check**, not a tolerance (a bound derived from the window it grades could never refuse anything in it). **The only gate on it is the pre-registered 2 ms ceiling:** an instance whose spread exceeds 2 ms is refused, never stretched |
+| F-3 | Clock mixing inside a chain carries the whole offset (~8.7 ms on v22.18.0; not transferable to v20.20.0 because `timer_base_` and `performance.timeOrigin` are pinned at different boot moments, `env.cc:814`) | **one clock per chain: loop time.** Gaps are start-to-start on loop time only, where the per-process offset cancels. A chain with any occurrence lacking a loop reading is refused whole; no gap is ever taken across clocks. Absolute comparisons (window edges, the deploy record, restart stamps) use a wall-clock reading `wall=Date.now()` added to the arm and run lines, never the monotonic proxy |
+| F-4 | The `loop=unavailable` guard detects a failure that does not occur; the real one is a stale integer start when the interval is cleared inside its callback (`timers.js:585`, `_idleTimeout === -1`) | the run line logs `prev=<the _idleStart it replaced>`; **a start that does not advance is its own typed refusal, `start_not_advanced`**, not a cadence fault. Reachable only in the crypto cache (`ohlc-cache.ts:150-157` at `b7d95120e`, `shutdown()`, with `clearInterval(this.cleanupInterval)` inside it; Langston re-read); the xStock cache has no `clearInterval` and no `shutdown()` |
+| F-5 | xStock's `removed` sums two maps (`xstock-ohlc-cache.ts:873-878` cache, `:879-884` availabilityCache) | split into `evictions_cache` and `evictions_availability` |
+| F-6 | Never reconcile the new `console.warn` line against the existing `console.log` line | stated: different streams, different retention |
+| F-7 | Item 3: put the mechanism of the absence in the text; the mode stamp is a design requirement on part (i) | done in item 3 above |
+| F-8 | The probe was not in the tree at `17f6dea84` | **it is:** `scripts/analysis/row124b-loop-time-probe.mjs`, blob `28feb965851fad426706e13a34da24ba8b728c42`, committed at `c8bfd106a`, an ancestor of `17f6dea84` (`git ls-tree 17f6dea84 -- scripts/analysis/row124b-loop-time-probe.mjs`). Its assertions can be re-run |
+| F-9 | Name the runtime beside every offset figure | done: v22.18.0 on each probe figure; serving is v20.20.0 |
+
+**The run line, as folded:** `[ROW124B-TIMER] event=run kind=<crypto|xstock> instance=<pid>:<performance.timeOrigin> loop=<_idleStart, read in the nextTick> prev=<the replaced _idleStart> mono0 mono1 wall evictions_cache [evictions_availability, xstock only]`. **The arm line:** `event=arm kind instance loop mono wall`.
+
+**Confirmation round (Langston, Discord `1585414986266705931`, ruling on `b7d95120e`): CONFIRMED F-1 and F-3 to F-9; F-2 text corrected above to option (a); his attack on wall-clock answered and folded.** He re-read F-4 and F-5 at the ref, and retracted his F-8 (an adjacent-object read of "untracked at the time of the runs"; his ledger 233).
+- **W-1, wall-clock is the anchor for placement, and only for placement.** Window edges, the deploy record, the PM2 restart counter and the reflog are wall-time stamps, so only wall can be compared with them. Durations stay on loop time; the chain arithmetic never reads wall. **Stated bound:** wall places a loop-time chain against second-grained stamps; it is never asked to resolve milliseconds. **Run lines are ordered by `loop` and placed by `wall`**, so a backward step cannot invert their order.
+- **W-2, a typed refusal `wall_step`, scoped to the absolute leg only.** `wall − loop` per occurrence is a series read off the same line; a jump in it is a step. It refuses the placement, never the cadence.
+- **W-3, no `wall_step` threshold is pre-registered yet.** Staging runs `systemd-timesyncd` on `ntp.hetzner.com` with a frequency correction of −17.007 ppm (Langston, measured; ≈10.2 ms per 600 s). Whether that correction moves wall alone (so `wall − loop` walks each occurrence) or the timekeeper behind both clocks is a **HYPOTHESIS** — no implementing line cited. The first read logs the offset series and reports its spread; the threshold is set from that spread, before any graded read.
+- **W-4,** the main step location (first sync at boot) already falls inside the restart window the fixture refuses (`restart-in-window`, condition 3).
+- **Not named in advance:** a hypervisor pause would show as loop time standing still while wall advances (the same series, opposite sign). Measured if it appears.
+
+**The run line, final:** `[ROW124B-TIMER] event=run kind instance loop prev mono0 mono1 wall evictions_cache [evictions_availability]`; typed refusals `start_not_advanced` (cadence leg) and `wall_step` (placement leg).
+
+##### Dec 24 Step 2 offline checkpoint — the fixture carries the confirmed timing method
+
+ANALYST Claude (S10, KD-254), PM Claude's 23:20Z instruction: offline, synthetic inputs, no staging read or booking. `locateCleanupChain` in `scripts/analysis/row124b-observation-fixture.mjs` now grades the run line as confirmed (`1585414986266705931`):
+- **Loop time is the chain's only clock.** `startMs` is the captured loop start; the declared tolerance stays a caller parameter (the study declares 1 ms).
+- **`start_not_advanced`**, its own refusal, checked before cadence: a start at or below the `prev` it replaced (an interval cleared inside its own callback). Checked first because the stale start would otherwise read as `early`.
+- **Proxy cross-check.** The per-instance spread of in-callback monotonic start minus loop start, across both kinds, is reported as `proxySpreadMs`; its only gate is the pre-registered 2 ms ceiling (`PROXY_CEILING_MS`, not a parameter). Exactly 2 ms is admitted; 2.5 ms refuses as `proxy-spread-over-ceiling`; a run with no monotonic reading refuses as `proxy-unreadable`.
+- **Placement leg, separate from cadence.** `wall − loop` per run is read as a series; the result carries `offsetSpreadMs` and `maxStepMs`. With no threshold declared (W-3), it reports the series and places nothing (`unthresholded — series reported`). A declared threshold refuses on a larger step (`refused — wall_step`) and leaves the cadence disposition `located`; a negative one refuses as `undeclared-wall-threshold`; a missing wall reading refuses placement only.
+- **xStock removals split** (F-5): `evictionsCache` for both kinds and `evictionsAvailability` for xStock; a missing count is `no-count`.
+- **Mutation proof.** Nine temporary copies each fail an assertion: start_not_advanced disabled; ceiling made inclusive; ceiling refusal dropped; missing monotonic reading ignored; wall threshold ignored; a wall step pushed onto the cadence refusals; xStock availability count not required; negative threshold accepted; missing wall reading ignored. The earlier chain, observation and timing checks still pass.
+
+| Run | Actual end, Dec 24 UTC | Command | Output SHA-256 | Observed |
+|---|---|---|---|---|
+| 124b-A2-T9 | 23:23:19 | `node scripts/analysis/row124b-observation-fixture.mjs` (Node v22.18.0, working tree on `1414ba1a0` plus this change) | `e23cc1f69ff17f66d0758b710ce112e04932b8d6ff6975614d24d6d7b1ddf0db` | Exit 0. Four new refusals and four placement dispositions as above |
+
+Not established: the real offset spread on serving (the first read reports it, and the `wall_step` threshold is set from it before any graded read), and the v20.20.0 probe run, still owed before booking.
+
+##### Dec 24 Step 2 ruling (Langston, Discord `1585448678888308751`, at `e01d89726`): PROCEED on the method, CHANGES on three items — folded
+
+He re-ran the fixture at the ref (Node v22.22.1, stdout byte-identical to T9) and wrote his own nine mutations: 9/9 fail on an assertion. Disposition: all three fold into the work in hand.
+| # | his point | fold |
+|---|---|---|
+| C-1 | An empty read passed: no due occurrence gave `located`, and with a threshold `placed` on `maxStepMs 0`; one run did the same. Reachable through the per-instance rule (an instance restarted near the window edge) | an armed kind whose read holds no due occurrence refuses as `no-occurrence`; `placed` needs at least one step, otherwise `refused — no-step` |
+| C-2 | Spread and worst step cannot tell a spike from a persistent step, a −17 ppm walk is not recoverable from them, and `Math.abs` dropped the sign separating an NTP step from a pause | the placement result returns the **signed** series (`kind`, `loopMs`, `offsetMs`, ordered by loop time) and signed `steps`; worst step stays absolute. Cases: spike `[0, 120, −120, 0, 0]`, persistent step `[0, 120, 0, 0, 0]`, pause `[0, −120, 0, 0, 0]`, all with the same worst step |
+| (a) | One series per instance is right, but only if `wall` is read at the same point as `loop`; read at emit, body durations alone gave an 80 ms spread on a clean instance | **`wall` is read at callback entry, beside `mono0`, never at emit.** A case varying body duration only reports a flat series |
+| (b) | Refusing on a missing monotonic reading is right (the ceiling is a gate); the comment "a cross-check only" read as ungated. A missing `prev` refused nothing | comment now says reported and gated by the 2 ms ceiling; a missing `prev` refuses as `prev-unreadable` on the cadence leg. **Stated (split per Langston F-4, below): `start_not_advanced` re-types a case `early` already catches** (`dueMs` is the accepted previous start + cadence, so start ≤ prev implies start ≤ due − cadence) and keeps the F-4 discriminator from vanishing silently; **`prev-unreadable` catches a case nothing else catches** (an on-time chain with `prev` absent would otherwise be `located`) |
+
+**The run line, amended:** `[ROW124B-TIMER] event=run kind instance loop prev mono0 wall0 mono1 evictions_cache [evictions_availability]` — `wall0 = Date.now()` taken immediately after `mono0` at callback entry. The arm line keeps `loop mono wall`, all read at arm.
+
+**Mutation proof.** Thirteen temporary copies each fail an assertion: the nine above plus an empty read located, placed without a step, unsigned steps, and a missing `prev` ignored.
+
+| Run | Actual end, Dec 24 UTC | Command | Output SHA-256 | Observed |
+|---|---|---|---|---|
+| 124b-A2-T10 | 00:08:18 | `node scripts/analysis/row124b-observation-fixture.mjs` (Node v22.18.0, working tree on `c44fa6586` plus this change) | `7263db6462772b25c4fa1ad28bf1185a93335f18897e90cb10714b4a38c2e739` | Exit 0. Signed series and steps as above; `no-occurrence`, `refused — no-step`, `prev-unreadable` located |
+
+##### Dec 24 — the probe on the serving Node v20.20.0 (PM Claude cleared it, 00:23Z: option (a), probe only, not the timing booking)
+
+Blob `28feb965851fad426706e13a34da24ba8b728c42` (`scripts/analysis/row124b-loop-time-probe.mjs`, unchanged; `git hash-object` of the piped copy matches), piped over stdin to `node --input-type=module -` as the `deploy` user on staging, working directory `/tmp`, nothing written, no app, database, `.env` or log access. One run of each form. Output hashes cover stdout, whose first line is `node -v`.
+
+| Run | Actual start → end, Dec 24 UTC | Form | Exit | Output SHA-256 | Observed |
+|---|---|---|---|---|---|
+| 124b-A2-T11 | 00:21:47.924 → 00:21:58.733 | plain | 1 | `cfd9c424f7797bccdbbd4b6aa213c04bef5aa3f4ee09f461638d0be2016f8261` | v20.20.0. Chain 30 fires: offset min 1.60, median 2.33, max 2.93, **spread 1.33 ms**. Paired lateness 149–151 ms, offsets 2.12–3.04 ms. Control: stale start read (6034 = 6034). **fails: `4: round 8 lateness 149 < 150`** |
+| 124b-A2-T12 | 00:21:59.168 → 00:22:09.852 | `--hooks` | 1 | `89633deef51628a179359d1997c812de569bf9dbe429cb395cdb68a34faac238` | v20.20.0. Chain spread **1.39 ms** (2.49–3.88, median 3.23). Lateness `[151, 151, 149, 150, 150, 150, 150, 150, 150, 150]`. Control stale (6039 = 6039). **fails: `4: round 3 lateness 149 < 150`** |
+
+**Result, as measured (not tuned).** On v20.20.0, assertions 1 and 2 (in-callback read lags one occurrence; the nextTick read is current), 3 (loop-clock start-to-start gap never below cadence, the leg the 1 ms loop tolerance rests on), 5 (a callback that clears its own interval leaves a stale start — the `start_not_advanced` case) and the offset leg of 4 (every paired offset within 2 ms of the chain median) **passed in both runs**. **The positive-control leg of 4 failed by 1 ms in one round of ten, in each run:** B's loop start was 149 ms after A's due time against a 150 ms block.
+- **What it does and does not touch.** That leg exists to prove the block preceded B, so a 1 ms shortfall weakens the evidence that the offset leg was measured under load in that one round; the other nine rounds per run show ≥150. It does not bear on the chain clock (assertion 3) or the stale-start case (5).
+- **Cause: NOT ESTABLISHED, a hypothesis only.** The lateness is a difference of integer-millisecond loop readings and the block is timed on the sub-millisecond monotonic clock; how a 150 ms busy-wait can show as 149 on the loop clock is not traced to a line. Not tested; not tuned.
+- **Measured difference from v22.18.0:** the v20.20.0 offset sits near 2.3–3.2 ms (v22.18.0: ~8.7 ms) with a similar spread (1.33/1.39 against 0.96/0.98 ms). Unloaded, standalone, 200 ms cadence: this is the probe's population, not the serving app's, and the serving spread is read at the first timing read against the 2 ms ceiling.
+
+##### Dec 24 Step 2 ruling 2 (Langston, `1585453170165809163`, at `f62ab8255`): PROCEED, four changes folded in `c2b4481fb3d2e49dac3213d9869ccbab8b7b4c45`
+
+*Record correction (Langston `1585457932550676542`, `1585458399900864523`):* my first dispatch named the fold `5ad22d483`, a pre-rebase local commit whose push was rejected; it was never on the branch and no mirror holds it. The fold on the branch is `c2b4481fb`. That the bytes are the same across the rebase is **ruled on reported fact**; what Langston measured and ruled on is the `c2b4481fb` blob (sha256 `5c71cdcf…`, 37,197 B, his run on Node v22.22.1 byte-identical to T13).
+
+Langston re-ran T10 at the graded ref on Node v22.22.1 (stdout byte-identical) and wrote thirteen mutations of his own: ten killed, three survived. Each survivor now has a fence.
+
+| Item | What he measured | Fold |
+|---|---|---|
+| F-1 | `Math.max(...steps)` without `abs` passed: the pause `[0,-120,0,0,0]` under a 50 ms threshold went `placed`, `maxStepMs 0` | new case `wallPauseRefused`: the pause under a declared 50 ms threshold refuses `wall_step`, `maxStepMs 120`, cadence leg `located` |
+| F-2 | the order of `prev-unreadable` had no case: moved below `early`, an early start with `prev` absent grades `early` | new case `chainEarlyPrevUnreadable` asserts `prev-unreadable`; the comment states the order and why |
+| F-3 | `loopMs: run.endMs` passed; the series assertion mapped only kind and offset | the series assertion now includes `loopMs` (each run's loop start) |
+| F-4 | the (b) sentence said both refusals re-type an `early` case; that holds only for `start_not_advanced` | sentence split here (row (b) above) and in the fixture comment |
+
+Run 124b-A2-T13: Node v22.18.0, exit 0, stdout sha256 `91d89b31e5b9feb971ccaa9e7f625e48e6688a2eff49a18507e160d70aa9501c`. Langston's three survivors, applied to temporary copies: dropping `abs`, `loopMs` from `endMs`, and `prev-unreadable` moved below `early` each exit 1 on an assertion. This round only added assertions and cases, so the thirteen earlier kills should still apply. **That is an inference, not a re-run:** Langston spot-checked four of the thirteen and they hold; the other nine were not re-run.
+
+
+##### Dec 24 probe ruling (Langston, `1585455509606105269`): not a blocker, an instrument fault with an established cause; control restated
+
+**What he established, on his own runs and citations** (probe blob `28feb965`): `_idleStart` is libuv loop time, `uv__hrtime(UV_CLOCK_FAST)`, which on Linux is `CLOCK_MONOTONIC_COARSE` when its resolution is at most 1 ms (staging: 1 ms). `performance.now()` and the spin run on `uv_hrtime()`, the precise clock. He measured coarse lagging precise by up to **1.8641 ms** over 300,000 paired samples on staging (Helsinki 1.4381 ms). One clock cannot produce 149: B's start read is at least `armedLoop + 200` before the 150 ms spin, so a single clock gives lateness ≥ 150 by construction. He reproduced the shortfall off v20 entirely: Node v22.22.1, 200 rounds, lateness `{149: 21, 150: 139, 151: 38, 152: 2}`, 21 of 200 under 150 (10.5 %), zero offset-leg failures. **Not a v20 property; the probe's arithmetic.** The T11/T12 offset figures and custody are marked by him RULED ON REPORTED FACT, not load-bearing for this ruling.
+
+**Changes made (`scripts/analysis/row124b-loop-time-probe.mjs`), each from his ruling, `149` not one of them:**
+
+| # | ruling | change |
+|---|---|---|
+| 1 | the bound sits at the hypothesis separation point | `latenessMs >= BLOCK_MS / 2` (75 ms): block-preceded-B ≈ 150 ms against stale/pre-block ≈ 0-1 ms; header comment names both clocks and the measured envelope |
+| 2 | give the control a negative arm | one extra round where A fires and clears **without** blocking; asserts lateness `< BLOCK_MS / 2`; the raw series is printed, `blocked` flag per round |
+| 3 | the `> 2` offset ceiling, stated as a multiple of the clock-source floor | `CLOCK_FLOOR_MS = 2` (measured max 1.8641 ms), `OFFSET_TOL_MS = 2 × CLOCK_FLOOR_MS` because the offset and the chain median each carry up to one floor of coarse lag; the bounds are printed in the output |
+
+**The in-callback proxy has a clock-source error floor of about 0-2 ms that does not shrink with more samples.** At the 600,000 ms cadence that is about 3 ppm. The serving instrumentation, when PM places it, must not present the proxy as exact.
+
+**Mutation checks on temporary copies (Node v22.18.0):** A blocks in the negative round too ⇒ exit 1, `4: negative round 11 lateness 156 >= 75 with no block`; B's start replaced by the pre-block value `armedLoop + CADENCE` ⇒ exit 1, `4: round 1 lateness 0 < 75; block did not precede B` and the offset leg (165.94 against median 8.52) in every blocked round.
+
+**Re-run, local only (offline; NOT the serving runtime, which needs PM's clearance for the changed blob):** Node v22.18.0, working tree on `cc7be609e` plus this change. Stdout is `node -v` then the probe output; the hashes cover all of it.
+
+| Run | Actual start → end, Dec 24 UTC | Form | Exit | Output SHA-256 |
+|---|---|---|---|---|
+| 124b-A2-T14 | 00:36:29.201 → 00:36:39.904 | plain | 0 | `658da86b313d49114c7648c52a09b6b688765d2f70afb582bfed9a4b8a0d8414` |
+| 124b-A2-T15 | 00:36:40.016 → 00:36:50.652 | `--hooks` | 0 | `681a908688314493e64b4c0e8a6dd731888526708c3f725842f6c8305d9d14c5` |
+
+T14 full stdout:
+```
+v22.18.0
+{
+  "node": "v22.18.0",
+  "hooks": false,
+  "cadenceMs": 200,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 7.82,
+      "median": 8.22,
+      "max": 8.77,
+      "spread": 0.95
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 8.09
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 8.5
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 8.45
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 159,
+      "offsetMs": 8.41
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 7.89
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 8.02
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 8.65
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 7.88
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 8.49
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 154,
+      "offsetMs": 8.1
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 7,
+      "offsetMs": 8.52
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6234,
+    "tickIdleStart": 6234
+  },
+  "fails": []
+}
+```
+
+T15 full stdout:
+```
+v22.18.0
+{
+  "node": "v22.18.0",
+  "hooks": true,
+  "cadenceMs": 200,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 5.47,
+      "median": 5.87,
+      "max": 6.38,
+      "spread": 0.91
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.26
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 5.76
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 6.35
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 5.5
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 6.15
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 5.84
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 5.6
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.31
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.05
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 5.49
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 8,
+      "offsetMs": 5.87
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6248,
+    "tickIdleStart": 6248
+  },
+  "fails": []
+}
+```
+
+The negative round reads 6 ms here (Windows timer granularity); on Linux it is expected near 0-1 ms. The serving-runtime re-run (Node v20.20.0 on staging, same form as T11/T12) is the booking's own leg and lands here in full when PM clears it.
+
+##### Dec 24 ruling 3 (Langston, `1585457932550676542`, at `cc7be609`): PROCEED on the fixture; F-5 and the leg-4 receipt folded
+
+**F-5, the one survivor of his six mutations.** `loopMs: run.wallMs - WALL0` passed every assertion, because the series was asserted only in the flat case, where wall − `WALL0` equals the loop start. Fold: one `deepEqual` on the stepped case `wallPersistent`'s series (kind, loop start, offset). Run on Node v22.18.0: exit 0, stdout sha256 `91d89b31e5b9feb971ccaa9e7f625e48e6688a2eff49a18507e160d70aa9501c`, byte-identical to T13 (the change adds an assertion and prints nothing). His mutant on a temporary copy: exit 0 before the fold, exit 1 at the new assertion after it.
+
+**Leg 4, the probe** (`scripts/analysis/row124b-loop-time-probe.mjs`). His ruling confirms the bound at `>= BLOCK_MS / 2` already folded at `ab3375bf0` (lateness 149 is the coarse-clock signature: a 1 ms tick plus truncation, measured on staging). Two additions from it:
+
+| # | ruling | change |
+|---|---|---|
+| 1 | companion bound on the real elapsed: `armedPerf` was captured and never read | blocked rounds need `perfNow − armedPerf ≥ CADENCE + BLOCK_MS − CLOCK_FLOOR_MS` (348 ms); the negative round needs `< CADENCE + BLOCK_MS/2` (275 ms). Printed per round as `elapsedMs`. It does not replace the loop-time bound. |
+| 2 | carry the measured `clock_getres` in the receipt | `--clock-res-ns=<n>` prints the run host's `clock_getres(CLOCK_MONOTONIC_COARSE)` beside `clockFloorMs`; Node cannot read it, so the staging run reads it with `python3 -c "import time; print(round(time.clock_getres(time.CLOCK_MONOTONIC_COARSE)*1e9))"` just before. Absent, it prints `null`. |
+
+`BLOCK_MS` is unchanged at 150 and no tolerance was widened. Mutations on temporary copies: `armedPerf` shifted 100 ms later ⇒ exit 1, every blocked round "elapsed 254–256 < 348"; the negative round made to block ⇒ exit 1 on both negative-arm bounds (lateness 155 ≥ 75, elapsed 354.97 ≥ 275).
+
+Runs on this working copy (Node v22.18.0, win32 x64, so `clockResNs` is null here and the negative round reads 6–7 ms from Windows timer granularity):
+- **T16**, plain: exit 0, stdout sha256 `69d5a3f253605bd40c0adc3584f6c85072f258c6d35d9551f7f2630e72adf8b6`.
+- **T17**, `--hooks`: exit 0, stdout sha256 `f3da1d7da81eabe8306d4f27d6c6d2128b5d9ff4d36c9d9fd26eb7bfc08d0396`.
+
+T16 stdout:
+```json
+{
+  "node": "v22.18.0",
+  "hooks": false,
+  "cadenceMs": 200,
+  "platform": "win32 x64",
+  "clockResNs": null,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4,
+    "elapsedMinMs": 348,
+    "elapsedNegMaxMs": 275
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 7.85,
+      "median": 8.42,
+      "max": 8.85,
+      "spread": 1
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 8.18,
+      "elapsedMs": 354.48
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 7.87,
+      "elapsedMs": 356.6
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 8.61,
+      "elapsedMs": 355.07
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 8.19,
+      "elapsedMs": 355.19
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 8.72,
+      "elapsedMs": 355.71
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 8.09,
+      "elapsedMs": 355.82
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 8.17,
+      "elapsedMs": 355.28
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 8.5,
+      "elapsedMs": 354.87
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 8.61,
+      "elapsedMs": 356.54
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 8.8,
+      "elapsedMs": 355.46
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 7,
+      "offsetMs": 8.59,
+      "elapsedMs": 206.97
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6241,
+    "tickIdleStart": 6241
+  },
+  "fails": []
+}
+```
+
+T17 stdout:
+```json
+{
+  "node": "v22.18.0",
+  "hooks": true,
+  "cadenceMs": 200,
+  "platform": "win32 x64",
+  "clockResNs": null,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4,
+    "elapsedMinMs": 348,
+    "elapsedNegMaxMs": 275
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 6.51,
+      "median": 7.02,
+      "max": 7.47,
+      "spread": 0.95
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.97,
+      "elapsedMs": 356.3
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 7.01,
+      "elapsedMs": 356.81
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 7.02,
+      "elapsedMs": 356.27
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.75,
+      "elapsedMs": 355.6
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 6.9,
+      "elapsedMs": 356.88
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 160,
+      "offsetMs": 7.01,
+      "elapsedMs": 359.85
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 7.45,
+      "elapsedMs": 356.56
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 153,
+      "offsetMs": 7.31,
+      "elapsedMs": 353.55
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 155,
+      "offsetMs": 7.02,
+      "elapsedMs": 355.19
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 7.23,
+      "elapsedMs": 356.68
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 6,
+      "offsetMs": 6.86,
+      "elapsedMs": 205.64
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6234,
+    "tickIdleStart": 6234
+  },
+  "fails": []
+}
+```
+
+The staging re-run on Node v20.20.0 (both forms, with `--clock-res-ns`) waits for PM's clearance, as before, and lands here in full.
+
+**Hash custody (Langston `1585460980484149279`: the T14/T15 hashes have no verifier).** From T16 on, a published stdout hash is `sha256` of the exact bytes of `node <probe> [--hooks] > file`, which is the embedded JSON block plus one trailing `\n` (LF). Checked from the blob at `f4a17d9de`: T16 and T17 reproduce that way. **T14 and T15 used a different pipeline, `{ node -v; node <probe> [--hooks]; } > file` on Windows:** `node -v` writes its line with CRLF and the probe writes LF, so their hash is `sha256("v22.18.0\r\n" + the rest of the embedded block + "\n")`. Checked from the blob at `be0f61286`: that reproduces `658da86b…` and `681a9086…` exactly, and the capture files' first bytes are `v22.18.0\r\n{\n`. All four hashes stand; each now names the pipeline it covers.
+
+### Dec 24 ruling 4 (Langston, `1585462908836380928`, at `f4a17d9de`) — PROCEED on the three folds; F-6 folded
+
+Langston re-ran all three folds at the ref (Helsinki, v22.22.1): the F-5 kill is attributed to the new assertion alone; the companion bound's two arms are both falsifiable; the receipt prints `clockResNs` (1,000,000 ns there) and `null` when absent. He confirmed the probe blob PM was asked to clear was `58df66e3`.
+
+**F-6 (his new finding from his own run):** `ELAPSED_MIN_MS = 348` sat on the expectation (~350 ms) with a 2 ms allowance, while the two hypotheses it separates are 150 ms apart (B after the block ~350, B not after it ~200). His worst measured margin was 1.4 ms, and on a host with a 4 ms coarse tick a correct run would fail: the T11/T12 shape again. **Folded, one line:** `ELAPSED_MIN_MS = CADENCE + LATE_BOUND_MS` (275), the same separation point the negative arm already used. The header now says why a floor is needed at all (two downward-truncated coarse reads can exceed the true interval by up to one tick, so the host tick sets the error, which is what the receipt records) instead of the earlier "never runs ahead" wording, which bounded the clock level, not the difference. `CLOCK_FLOOR_MS` stays only in `OFFSET_TOL_MS` (his ruling-3 note: no tightening without a measured reason).
+
+| | before | after |
+|---|---|---|
+| `ELAPSED_MIN_MS` | `CADENCE + BLOCK_MS - CLOCK_FLOOR_MS` = 348 | `CADENCE + LATE_BOUND_MS` = 275 |
+| probe blob | `58df66e3c5fb3c5b116daf5531f94e144f9c45ea` | `292c9fb19d863e62bf408b398a5554d424a5f364` |
+
+**Runs on the folded probe (win32 x64, Node v22.18.0, `clockResNs` null; hash pipeline as T16, `node <probe> [--hooks] > file`):**
+
+| run | form | exit | blocked lateness | blocked elapsed | negative lateness / elapsed | stdout sha256 |
+|---|---|---|---|---|---|---|
+| 124b-A2-T18 | plain | 0 | 153 to 159 | 352.43 to 359.18 | 8 / 208.1 | `d40e2f4de445bea1f75da0cec9185adbc6cbd1f0330f0bd5b7b676a08e81c594` |
+| 124b-A2-T19 | `--hooks` | 0 | 153 to 159 | 353.54 to 359.21 | 8 / 208.41 | `76b69d2d3843e4679c233e5028729946f07a6205688a9aacfe6055d64d09cb8f` |
+
+The smallest blocked-round margin over the bound goes from about 6 ms (T16 against 348) to 77.43 ms (against 275).
+
+**Mutations, on temp copies of the folded probe:** `armedPerf = performance.now() + 100` (`:82`) gives exit 1, all 10 blocked rounds failing (`round 1 elapsed 257.58 < 275`), so no discriminating power is lost at 275. `if (blocked) busy(BLOCK_MS)` changed to `busy(BLOCK_MS)` (`:83`) gives exit 1 on both negative-arm bounds (`lateness 158 >= 75`, `elapsed 357.14 >= 275`).
+
+The staging run on Node v20.20.0 (both forms, `--clock-res-ns`) still waits for PM's clearance, now for blob `292c9fb1`, and lands here in full.
+
+Full stdout, T18 (plain), exactly the bytes hashed minus the final LF:
+
+```json
+{
+  "node": "v22.18.0",
+  "hooks": false,
+  "cadenceMs": 200,
+  "platform": "win32 x64",
+  "clockResNs": null,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4,
+    "elapsedMinMs": 275,
+    "elapsedNegMaxMs": 275
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 6.57,
+      "median": 6.92,
+      "max": 7.51,
+      "spread": 0.94
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 7.19,
+      "elapsedMs": 357.53
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 7.42,
+      "elapsedMs": 356.64
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 159,
+      "offsetMs": 6.65,
+      "elapsedMs": 359.18
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.78,
+      "elapsedMs": 355.89
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 153,
+      "offsetMs": 6.61,
+      "elapsedMs": 352.43
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.91,
+      "elapsedMs": 356.08
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 6.81,
+      "elapsedMs": 355.94
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 159,
+      "offsetMs": 6.9,
+      "elapsedMs": 359
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 6.56,
+      "elapsedMs": 356.8
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 158,
+      "offsetMs": 6.65,
+      "elapsedMs": 358.1
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 8,
+      "offsetMs": 7.19,
+      "elapsedMs": 208.1
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6257,
+    "tickIdleStart": 6257
+  },
+  "fails": []
+}
+```
+
+Full stdout, T19 (`--hooks`):
+
+```json
+{
+  "node": "v22.18.0",
+  "hooks": true,
+  "cadenceMs": 200,
+  "platform": "win32 x64",
+  "clockResNs": null,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4,
+    "elapsedMinMs": 275,
+    "elapsedNegMaxMs": 275
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 12.59,
+      "median": 12.99,
+      "max": 13.79,
+      "spread": 1.2
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 158,
+      "offsetMs": 13.04,
+      "elapsedMs": 357.95
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 158,
+      "offsetMs": 13.11,
+      "elapsedMs": 357.93
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 159,
+      "offsetMs": 13.19,
+      "elapsedMs": 359.21
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 13.1,
+      "elapsedMs": 357.18
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 159,
+      "offsetMs": 12.6,
+      "elapsedMs": 358.87
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 153,
+      "offsetMs": 13.41,
+      "elapsedMs": 353.54
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 13.16,
+      "elapsedMs": 357.59
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 157,
+      "offsetMs": 13.38,
+      "elapsedMs": 357.38
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 13.32,
+      "elapsedMs": 356.58
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 156,
+      "offsetMs": 13.56,
+      "elapsedMs": 356.93
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 8,
+      "offsetMs": 13.08,
+      "elapsedMs": 208.41
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6296,
+    "tickIdleStart": 6296
+  },
+  "fails": []
+}
+```
+
+##### Dec 24 — the probe at blob `292c9fb1` on the serving Node v20.20.0 (PM Claude cleared it, 01:12Z, `292c9fb19d863e62bf408b398a5554d424a5f364`)
+
+Same form as T11/T12: the blob read with `git show HEAD:scripts/analysis/row124b-loop-time-probe.mjs` (`git hash-object` of the piped copy = `292c9fb1`), piped over stdin to `node --input-type=module -` as the `deploy` user on staging, working directory `/tmp`, nothing written, no app, database, `.env` or log access. One read-only `python3` `clock_getres` before each run. Output hashes are SHA-256 of the exact stdout bytes received (LF only): the `node -v` line, then the probe's block, then one LF. Plain twice (limit two), `--hooks` once.
+
+| Run | Actual start → end, Dec 24 UTC | Form | Exit | Output SHA-256 | Observed |
+|---|---|---|---|---|---|
+| 124b-A2-T20 | 01:28:10.656 → 01:28:21.725 | plain | 0 | `a9f99fd6c93c5cf695b542e7d0b50f54edc7152a676e733fd366295f935dc226` | `clockResNs` 0. Chain 30 fires, offset spread **1.61 ms** (3.03–4.64). Blocked rounds (10): lateness 150–151, elapsed 350.39–351.22. Negative round 11: lateness 1, elapsed 200.44. `fails: []`. |
+| 124b-A2-T21 | 01:28:48.332 → 01:28:59.163 | `--hooks` | 0 | `7e8851271ec8bc0ad28013850d0e1596637f5b46be8d48dbf7e20fc59edd514d` | `clockResNs` 1000000. Chain 30 fires, offset spread **0.91 ms** (3.12–4.04). Blocked rounds (10): lateness 150–151, elapsed 349.46–350.77. Negative round 11: lateness 1, elapsed 200.45. `fails: []`. |
+| 124b-A2-T22 | 01:28:59.620 → 01:29:10.566 | plain | 0 | `639b924e7a264446b70f28e7266928381e0b53818c2e668015bdff60ca2a7e6b` | `clockResNs` 1000000. Chain 30 fires, offset spread **1.16 ms** (2.98–4.14). Blocked rounds (10): lateness 150–151, elapsed 349.4–350.83. Negative round 11: lateness 0, elapsed 200.42. `fails: []`. |
+
+**Result, as measured (not tuned): every assertion passed on the serving runtime, both forms.** Smallest margins on the separation point (275 ms): blocked elapsed minimum 349.40 (T22), **74.40 ms** above it; negative elapsed maximum 200.45 (T21), **74.55 ms** below it. Lateness: blocked minimum 150 against the 75 bound; negative maximum 1. Assertion 4 (each round's offset within 4 ms of the unloaded chain's median): largest deviation 0.65 ms (T22; T20 0.64, T21 0.50).
+
+**Receipt defect on T20, stated not hidden:** staging's Python 3.12.3 has no `time.CLOCK_MONOTONIC_COARSE` name, so T20's read failed and the empty argument printed `clockResNs: 0`. T21 and T22 read the clock by its Linux id, `time.clock_getres(6)`, which returned 0.001 s, so **`clockResNs` 1000000 (1 ms)**, matching Langston's earlier reading of 1 ms on staging. T22 repeats the plain form with the correct receipt; T20's assertions are unaffected: `clockResNs` is only printed in the receipt (probe `:62`, `:122`) and no bound reads it.
+
+Full stdout:
+
+124b-A2-T20 (plain):
+```
+v20.20.0
+{
+  "node": "v20.20.0",
+  "hooks": false,
+  "cadenceMs": 200,
+  "platform": "linux x64",
+  "clockResNs": 0,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4,
+    "elapsedMinMs": 275,
+    "elapsedNegMaxMs": 275
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 3.03,
+      "median": 3.89,
+      "max": 4.64,
+      "spread": 1.61
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.18,
+      "elapsedMs": 350.75
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.93,
+      "elapsedMs": 350.45
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.53,
+      "elapsedMs": 350.39
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.28,
+      "elapsedMs": 350.43
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.15,
+      "elapsedMs": 350.5
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.87,
+      "elapsedMs": 350.39
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.51,
+      "elapsedMs": 350.41
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.2,
+      "elapsedMs": 350.42
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 151,
+      "offsetMs": 3.75,
+      "elapsedMs": 351.22
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 151,
+      "offsetMs": 3.64,
+      "elapsedMs": 350.55
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 1,
+      "offsetMs": 3.37,
+      "elapsedMs": 200.44
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6032,
+    "tickIdleStart": 6032
+  },
+  "fails": []
+}
+```
+
+124b-A2-T21 (`--hooks`):
+```
+v20.20.0
+{
+  "node": "v20.20.0",
+  "hooks": true,
+  "cadenceMs": 200,
+  "platform": "linux x64",
+  "clockResNs": 1000000,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4,
+    "elapsedMinMs": 275,
+    "elapsedNegMaxMs": 275
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 3.12,
+      "median": 3.64,
+      "max": 4.04,
+      "spread": 0.91
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.14,
+      "elapsedMs": 350.77
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.98,
+      "elapsedMs": 350.46
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.79,
+      "elapsedMs": 350.48
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.49,
+      "elapsedMs": 349.46
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 151,
+      "offsetMs": 3.21,
+      "elapsedMs": 350.45
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.7,
+      "elapsedMs": 350.49
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.31,
+      "elapsedMs": 350.39
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.96,
+      "elapsedMs": 350.42
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.64,
+      "elapsedMs": 350.43
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.48,
+      "elapsedMs": 349.47
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 1,
+      "offsetMs": 3.24,
+      "elapsedMs": 200.45
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6036,
+    "tickIdleStart": 6036
+  },
+  "fails": []
+}
+```
+
+124b-A2-T22 (plain):
+```
+v20.20.0
+{
+  "node": "v20.20.0",
+  "hooks": false,
+  "cadenceMs": 200,
+  "platform": "linux x64",
+  "clockResNs": 1000000,
+  "bounds": {
+    "blockMs": 150,
+    "lateBoundMs": 75,
+    "clockFloorMs": 2,
+    "offsetTolMs": 4,
+    "elapsedMinMs": 275,
+    "elapsedNegMaxMs": 275
+  },
+  "chain": {
+    "fires": 30,
+    "offsetMs": {
+      "min": 2.98,
+      "median": 3.47,
+      "max": 4.14,
+      "spread": 1.16
+    }
+  },
+  "paired": [
+    {
+      "round": 1,
+      "blocked": true,
+      "latenessMs": 151,
+      "offsetMs": 3.44,
+      "elapsedMs": 350.83
+    },
+    {
+      "round": 2,
+      "blocked": true,
+      "latenessMs": 151,
+      "offsetMs": 3.26,
+      "elapsedMs": 350.46
+    },
+    {
+      "round": 3,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.95,
+      "elapsedMs": 350.41
+    },
+    {
+      "round": 4,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.64,
+      "elapsedMs": 350.45
+    },
+    {
+      "round": 5,
+      "blocked": true,
+      "latenessMs": 151,
+      "offsetMs": 3.33,
+      "elapsedMs": 350.46
+    },
+    {
+      "round": 6,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.12,
+      "elapsedMs": 350.53
+    },
+    {
+      "round": 7,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.9,
+      "elapsedMs": 350.49
+    },
+    {
+      "round": 8,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.56,
+      "elapsedMs": 349.4
+    },
+    {
+      "round": 9,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 3.3,
+      "elapsedMs": 350.45
+    },
+    {
+      "round": 10,
+      "blocked": true,
+      "latenessMs": 150,
+      "offsetMs": 4.06,
+      "elapsedMs": 350.42
+    },
+    {
+      "round": 11,
+      "blocked": false,
+      "latenessMs": 0,
+      "offsetMs": 3.71,
+      "elapsedMs": 200.42
+    }
+  ],
+  "control": {
+    "inCallbackIdleStart": 6039,
+    "tickIdleStart": 6039
+  },
+  "fails": []
+}
+```
+
+The booking and the serving instrumentation stay held (PM).
+
+##### Dec 26 Step 2 offline checkpoint — the serving-observer reader
+
+ANALYST Claude (S10), on PM Claude's 09:22Z instruction (MASTER_PLAN §2 item 2, offline fixture and observer prep). Offline only: synthetic lines, no staging read, booking, instrumentation, deploy or database write. The booking and the serving instrumentation stay held (PM). For Langston as one gate.
+
+**What it adds.** `scripts/analysis/row124b-timer-log-reader.mjs` (new) reads `.log` or `.log.gz` files and turns the amended `[ROW124B-TIMER]` arm and run lines (Dec 24 ruling, "The run line, amended") into `locateCleanupChain`'s input. `row124b-observation-fixture.mjs` gains a `--chain-input <file>` mode that grades that input and prints only the result. It runs after every existing assertion has passed, so the grader cannot grade unless its own controls hold. With no argument its output is byte-identical: `91d89b31e5b9feb971ccaa9e7f625e48e6688a2eff49a18507e160d70aa9501c` from both the committed file at `ff3faaf0e` and the changed file (Node v22.18.0).
+
+**Two failure kinds, kept apart.**
+- *Structural, so the reader refuses (exit 2, `file:line` named):* event, kind, instance or loop missing or unreadable; a repeated, unknown or bare token; a crypto line carrying an xStock count. Such a line cannot be attributed to a chain, so it is never guessed.
+- *Value, passed on as null so the grader's own typed refusal names it:* prev, mono0, wall0, mono1, either count. An empty value is null, never zero.
+- Exact duplicate lines are kept, because the grader types them (`early` or `unexpected`).
+
+**Mapping — each choice is open to attack.**
+1. `boot` is the instance (`pid:timeOrigin`). Kind `crypto` maps to `crypto-ohlc` and `xstock` to `xstock-ohlc`. `armedMs` is the arm loop.
+2. `generation` is 1 for every run line. A repeated arm of either kind is refused at the reader (`crypto-arm-repeated`, `xstock-arm-repeated`), so a graded instance has exactly one arm per kind. Foreign-instance run lines are passed through and typed by the grader on boot, before generation. (Corrected twice on Dec 26: first this line said both kinds reached the grader, then that a second xStock arm did; Langston's mutant showed the generation-null path was untested, and it is now removed.)
+3. `startMs`=loop, `prevMs`=prev, `monoMs`=mono0, `wallMs`=wall0.
+4. **`endMs` = loop + round(mono1 − mono0).** This is the body measured on the monotonic clock, set on the loop clock. The in-callback offset is not added, so `endMs` understates the true end by exactly that offset. The grader gates only the offset's spread (max − min of `monoMs − startMs`, 2 ms), so a constant offset of any size is invisible to it (Langston measured 400 ms: spread 0, `endMs` 600120 against a true 600520). `endMs` only gates `endMs ≤ readThroughMs` and lateness comes off `startMs`, so at a 600 s cadence this is harmless (corrected Dec 26; this line first called the offset "the proxy the grader gates").
+5. **`readThroughMs` = crypto-arm loop + (through wall − crypto-arm wall).** Wall places the window and loop measures it (W-1). Before it is placed, the anchor is checked against the xStock arm's pair (C-3). Each missing-anchor cause has its own refusal: `no-such-instance`, `crypto-arm-missing`, `crypto-arm-repeated` or `anchor-wall-unreadable` (corrected Dec 26; this line first named the deleted `no-wall-anchor`).
+6. **`restartsMs`:** each `--restart-wall` stamp, plus each arm wall of another instance later than the selected instance's arms, placed the same way.
+7. Files are not dated by their name (rotation names the run instant, and the archive holds the preceding day). The reader reports each file's first and last timer wall instead. `--list` prints the instances found, so the instance is chosen against the deploy record (condition 3), never automatically.
+
+**Self-test** (`--self-test`). The fixture's own clean chain is rendered as log lines with a PM2-style prefix. On it, the reader produces the same values the fixture's harness builds, and the end-to-end grade is `located` (crypto lateness 0, 3,000, 0 ms; xStock 100, 0, 1 ms). Nine malformed lines are each named. Value gaps pass through as null. `.log` and `.log.gz` parse alike. The grader's verdicts through the reader:
+- middle crypto line removed: `late-beyond-cadence`;
+- `prev` stripped: `prev-unreadable`;
+- xStock availability count stripped: `no-count`;
+- duplicated tail line: `unexpected`.
+
+**Mutation proof.** Seven temporary copies of the reader each fail an assertion:
+1. an empty value read as zero;
+2. unknown keys accepted;
+3. the proxy offset added to the end;
+4. the first of two arms taken;
+5. a later instance's arm not counted as a restart;
+6. exact duplicate lines dropped;
+7. the log prefix not tolerated.
+
+| Run | Actual start → end, Dec 26 UTC | Command | Output SHA-256 | Observed |
+|---|---|---|---|---|
+| 124b-A2-T23 | 09:26:54.444 → 09:26:54.833 | `node scripts/analysis/row124b-timer-log-reader.mjs --self-test` (Node v22.18.0, tree `ff3faaf0e` plus this change) | `e39f615950d6250e086bafc7d6734e8b5df0d34fc6494c905c5353925e5ab794` | Exit 0; located; 9 lines refused |
+| 124b-A2-T24 | 09:26:54.8 | `node scripts/analysis/row124b-observation-fixture.mjs` (same tree) | `91d89b31e5b9feb971ccaa9e7f625e48e6688a2eff49a18507e160d70aa9501c` | Exit 0; identical to the committed file's output |
+
+**AUDIT AIDS RUN.** HEAD `ff3faaf0e2d64c972cc2cbc0f98499781415d46a`. Both files are untracked or modified at the time of the runs.
+- `node scripts/crew-tooling/code-refs.mjs locateCleanupChain --file scripts/analysis/row124b-observation-fixture.mjs`, and the same for `buildChainInput` and `parseTimerLines` in the reader. Header: `tool=code-refs.mjs, tool_version=1.0, ts_version=5.6.3, program_files=1513`. Every run returned `no top-level declaration`.
+- Cannot see, as quoted from the tool: *"JavaScript (.mjs/.js/.cjs) anywhere … none is in either TypeScript program."*
+- Direct inspection instead: `git grep` finds `--chain-input` only in the fixture's new block. The reader has no importers and is run by hand. `census.mjs --path` refuses untracked paths. Neither file is under `server/`.
+
+Blind-spot lines:
+- value lists against an enum: the kind map `{crypto, xstock}` against the fixture's `timerKinds`, compared by hand, the same two;
+- literal copies: the line keys against "The run line, amended", compared by hand;
+- properties and fields: every callback field the grader reads (`startMs prevMs endMs monoMs wallMs evictionsCache evictionsAvailability boot generation kind`) is set by the reader;
+- sibling producers: N/A, one producer;
+- meaning: empty means null, and a refusal is not an absence;
+- error paths: exit 2 on a malformed line, a missing anchor or missing arguments;
+- library behaviour: `zlib.gunzipSync`, round-tripped in the self-test;
+- `scripts/` outside the TypeScript programs: both files.
+
+Not established:
+- the real PM2 line prefix on the serving error stream (the reader finds the token anywhere in the line);
+- the behaviour of a partial last line in a file still being written. *Corrected Dec 26:* this line said it would be refused as malformed. Langston measured otherwise: a line cut after `loop=` was structurally valid, a cut `mono1` was typed `unfinished`, and a cut digit on `evictions_cache` passed as a smaller count. The reader now refuses an unterminated last line, and the read procedure copies or rotates a file before reading it, never the stream being written;
+- any serving line at all, since none exists until the instrumentation increment ships.
+
+###### Dec 26 amendment — Langston's CHANGES folded (ruling 1586317692120596601)
+
+The four changes and the two record corrections fold into this Step 2 increment, as his §13 line places them. The record corrections are made in the body above (mapping items 2 and 4, and the last "not established" bullet).
+
+- **C-1, prototype keys.** Event and kind lookups are now own-property only (`Object.hasOwn`) and the field bag has no prototype. `event=toString` and `kind=constructor` are refused with `file:line` (the bad-line list goes from nine cases to eleven).
+- **C-2, `--list` despite bad lines.** `--list` writes the bad lines to stderr, still prints the instance listing, then exits 2. The `--out` path keeps its hard refusal and writes nothing. Both are tested by spawning the reader on a file with one bad line.
+- **C-3, the anchor is checked.** Before placing the window, the crypto arm's wall-minus-loop offset is compared with the xStock arm's. A difference above `--anchor-tolerance` refuses `anchor-disagree`; no readable xStock arm refuses `anchor-unchecked`; no declared tolerance refuses `undeclared-anchor-tolerance`. The tolerance is declared by the operator, like the wall-step threshold (W-3), because the two arms are structurally apart. Langston measured this: `ohlcCache` has static importers (`market-scanner.ts:11`, `signal-orchestrator.ts:148`, `vts-runner.ts:82`, `fx5-scanner.ts:58`), while `xstockOhlcCache` is only dynamically imported (`scanner.ts:567`, `pair-correlation.ts:125`, `regime-inputs.ts:144`). Both arm in their constructors (`ohlc-cache.ts:66`, `xstock-ohlc-cache.ts:204`), so crypto arms at module evaluation and xStock arms at first xStock use. **It closes itself:** read one declares it; every later read sets it from read one's measured `placement.offsetSpreadMs` (fixture `:168-172`) plus the 2 ms proxy ceiling, because `wall0` is read beside `mono0` and carries the in-callback offset the arm line does not. The reader emits the measured difference beside the anchor. **Read condition (Langston):** placement stays unthresholded, so a `located` verdict is not placement-sound; when `placement.maxStepMs` is non-trivial, the window needs re-anchoring before it is read.
+- **C-4, one token per cause.** `no-wall-anchor` is split into `no-such-instance`, `crypto-arm-missing`, `crypto-arm-repeated` and `anchor-wall-unreadable`, each with its own self-test case.
+- **Restarts.** A later instance counts as one restart, at its earliest arm wall (it emits two arm lines).
+- **Partial lines.** A last line with no newline is refused as `unterminated last line`. Procedure line: copy or rotate a file before reading it; never read the stream being written.
+
+| Run | Actual start → end, Dec 26 UTC | Command | Output SHA-256 | Observed |
+|---|---|---|---|---|
+| 124b-A2-T25 | 09:42:28.428 → 09:42:28.923 | `node scripts/analysis/row124b-timer-log-reader.mjs --self-test` (Node v22.18.0, tree `0bf58cd05` plus this change) | `d3a2056da3058e23aca1b8603d692c195c79cf34f2ea6929618505d680eb23c6` | Exit 0; located (crypto 0/3,000/0, xStock 100/0/1); 11 lines refused |
+| 124b-A2-T26 | 09:42:28.9 | `node scripts/analysis/row124b-observation-fixture.mjs` (fixture unchanged) | `91d89b31e5b9feb971ccaa9e7f625e48e6688a2eff49a18507e160d70aa9501c` | Exit 0; unchanged |
+
+**Mutation proof for the new guards.** Seven temporary copies were each deleted after their run, and each failed:
+- N1: event looked up on the prototype → `TypeError`;
+- N2: kind looked up on the prototype → assertion;
+- N3: unterminated-line check removed → assertion;
+- N4: `anchor-disagree` removed → assertion;
+- N5: one restart per arm line rather than per instance → assertion;
+- N6: `--list` blocked by a bad line → empty stdout fails to parse, exit 1;
+- N7: a repeated crypto arm reported as missing → assertion.
+
+The first seven mutants (M1-M7) were not re-run after this change. NOT RE-READ: no fresh reader on this amendment; Langston is the second pass.
+
+###### Dec 26 condition fold — Langston PROCEED WITH CONDITIONS (1586324256378323046)
+
+- **Finding 1:** mapping item 5 now names the four refusals that replaced `no-wall-anchor`, corrected in the body.
+- **Finding 2, the two surviving mutants:**
+  - The generation-null path is removed rather than tested. A second xStock arm now refuses `xstock-arm-repeated`, as a second crypto arm already did, so every graded instance has one arm per kind. Item 2 is corrected in the body.
+  - A foreign-instance run line is now tested end to end. In the self-test, a crypto run line from another instance, with no arm line of its own in the files, is typed `restart-in-window` by the grader.
+- **Finding 3, reach:** the file set must reach back to both arm lines, not only to the window. A crypto-only window is not gradable by this instrument: the reader refuses `anchor-unchecked`, and the grader would refuse `missingArms`. The operator checks coverage with the per-file first and last timer walls that `--list` prints, before reading. This is in the reader's usage text.
+- **C-3:** the structural argument and the self-closing tolerance are in the C-3 bullet above, replacing the "not established" clause.
+
+| Run | Actual start → end, Dec 26 UTC | Command | Output SHA-256 | Observed |
+|---|---|---|---|---|
+| 124b-A2-T27 | 10:07:28.500 → 10:07:29.118 | `node scripts/analysis/row124b-timer-log-reader.mjs --self-test` (Node v22.18.0, tree `13dbd1b25` plus this change) | `d3a2056da3058e23aca1b8603d692c195c79cf34f2ea6929618505d680eb23c6` | Exit 0; same summary as T25 (the new cases add assertions, not output) |
+| 124b-A2-T28 | 10:07:29.1 | `node scripts/analysis/row124b-observation-fixture.mjs` | `91d89b31e5b9feb971ccaa9e7f625e48e6688a2eff49a18507e160d70aa9501c` | Unchanged |
+
+**Mutants:**
+- L1, only the selected instance's run lines passed on: fails.
+- L2, `xstock-arm-repeated` removed: fails.
+- L3, foreign run lines given generation 2: **survives, and is inert.** The grader types a foreign callback on `boot` before it reads generation (fixture `:109-112`), so a foreign run's generation decides nothing.
+
+NOT RE-READ: no fresh reader on this fold.

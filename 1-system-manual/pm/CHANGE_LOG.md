@@ -1565,3 +1565,116 @@
 | 2026-12-23T05:37Z | decision | KD-234/238/241 folded into EDGE_FINDING_METHOD and its skill, from Coltrane's final text of Dec 15; Langston to confirm the committed bytes. | KD-234, KD-238, KD-241 | - |
 | 2026-12-23T06:06Z | note | KD-253 access record written for the one-time #686 backup and restore check: ANALYST Claude, read-only, 15 minutes, Dec 23 15:35-16:00Z slot | KD-253, KD-250; Langston 1585175761868820632; Discord 1585176580546756629 | - |
 | 2026-12-23T08:02Z | plan | Row 120 archive drain order moved from NEW to ANALYST as offline wait-fill | MASTER_PLAN change log 2026-12-23 08:03Z | - |
+| 2026-12-23T09:27Z | plan | Row 119 B-ARCHIVE-WRITER-LIFECYCLE moves from NEW item 6 to ANALYST item 6 as offline wait-fill, Step 1 only until 14:15Z Dec 23; row 119a now waits on ANALYST | KD-215, KD-229; slot-checks 20261223T092430Z_CC-C, 20261223T092436Z_CC-B | - |
+| 2026-12-23T11:39Z | decision | KD-258: B-RTB-REFRESH-INCARNATION placed at row 99b, NEW | KD-258 | - |
+| 2026-12-23T11:39Z | decision | KD-259: row 118 price recorder fix kept | KD-259 | - |
+| 2026-12-23T12:09Z | decision | KD-260: B-ORCH-BAR-TIME placed at row 99c, NEW, before row 100 | KD-260 | - |
+| 2026-12-23T12:54Z | decision | KD-261: one Token Watch P10 measured replay on a private copy of its real data, INFRA | KD-261 | - |
+| 2026-12-23T14:20Z | decision | One-off holiday preparation for Dec 25 and Jan 1; note HOLIDAY_NOTE_2026-12.md; all four sessions acked | KD-262 | - |
+| 2026-12-23T14:34Z | decision | Token Watch P10 test may make four copies, about 4.2 GB; corrects the size given for KD-261 | KD-263 | - |
+| 2026-12-23T15:27Z | plan | KD-183 drill taken off Dec 24, which goes to the first staging release; next Dec 28, then Jan 5 (Jan 5 pending Langston) | 1585317754469228554, slot-check 20261223T152350Z_CC-C | - |
+| 2026-12-23T15:38Z | plan | KD-183 drill dates final: Dec 28, Jan 4, Jan 5, first pass ends it; Dec 24 off | 1585320395102355478, 1585320536836280472 | - |
+| 2026-12-23T19:07Z | plan | NEW wait-fill overnight: row 107 Steps 1-2 offline, then rows 123 and 114 Step 1; OLD, ANALYST and INFRA stay on 101m, 119B/112/124b and P10/77. No order change for row 100. | Kyle 2026-12-23 19:02Z Desktop; PM 1585371261494886542 | - |
+| 2026-12-23T19:43Z | plan | INFRA wait-fill: B-CREDENTIALS-PRIVATE-REPO OBJ-2 offline to Step 5, return point set behind P10, 19c, 5h2 and 77 | Kyle 2026-12-23 19:02Z; KD-229; INFRA 1585381960816009290 | - |
+| 2026-12-23T20:04Z | plan | ANALYST wait-fill: row 124c B-NEWS-ALTDATA-LAYER Step 1 scope, offline, after the 124b audit; capture waits for Kyle on source and cost | KD-215, KD-207; Kyle 2026-12-23 19:02Z | - |
+| 2026-12-23T21:19Z | plan | INFRA next offline item: B-CONVERSATION-INDEX Step 2 (row 5b, return point cleared by 5h1); row 1m closed, delivered by row 1w1 | KD-88, KD-102, KD-229; Langston 1585403411329712180 | - |
+| 2026-12-23T21:19Z | batch-close | Row 108 (#515) closed, no work; dropped from NEW's queue | Langston 1585404769973833800; 3802f7aaa | - |
+| 2026-12-23T21:52Z | plan | B-ENTRY-GATE increment E (stale-ask re-price in RTB refresh) added; NEW Step 2 offline after 107 Step 3, before 107a | Langston 1585413437242998846; KD-125; slot-check 20261223T215128Z_CC-B | - |
+| 2026-12-24T00:23Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | slot-check 20261224T002127Z_CC-C | 1-system-manual/pm/archive/plan/2026-12.md (f0d7921dd) |
+| 2026-12-24T00:23Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | slot-check 20261224T002127Z_CC-C | 1-system-manual/pm/archive/plan/2026-12.md (f0d7921dd) |
+| 2026-12-24T00:23Z | plan | Row 107a B-FEE-BASIS-STAMP moved from NEW to ANALYST at Step 2, offline wait-fill while row 124b waits | ANALYST 1585451961677906033; KD-215; slot-check 20261224T002127Z_CC-C | - |
+| 2026-12-24T10:45Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | KD-264 checker cleanup fix | 1-system-manual/pm/archive/plan/2026-12.md (de3f09619) |
+| 2026-12-24T10:45Z | decision | KD-264: fix the governance checker's cut-off cleanup first; leftover files decided later | KD-264 | - |
+| 2026-12-24T10:45Z | plan | Row 1j2 B-CHECKER-REPACK-KILL added for CC-INFRA, master plan item 7b | KD-264 | - |
+| 2026-12-24T11:02Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | KD-266 and KD-267 open ANALYST items 3 and 7 | 1-system-manual/pm/archive/plan/2026-12.md (1afec4608) |
+| 2026-12-24T11:02Z | decision | KD-265..268: P10 today, scan stalls investigation, SEC filings for 124c, first release Dec 25 | KD-265..268 | - |
+| 2026-12-24T11:02Z | plan | ANALYST items 3 and 7 opened (KD-266, KD-267) | KD-266, KD-267 | - |
+| 2026-12-24T12:10Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | KD-269: row 124c design covers crypto and a rating method first | 1-system-manual/pm/archive/plan/2026-12.md (fbfdfed6f) |
+| 2026-12-24T12:10Z | decision | KD-269: row 124c needs one design for both classes (crypto outside sources, numeric rating, value test) before any capture; KD-267 conditional | KD-269 | - |
+| 2026-12-24T12:38Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | KD-270: 124c names crypto sources analysts rely on and retests the April sources | 1-system-manual/pm/archive/plan/2026-12.md (2ef534a54) |
+| 2026-12-24T12:38Z | decision | KD-270: crypto outside sources chosen by what reputable analysts rely on, no proof needed to choose; April sources retested with the edge-finding method | KD-270 | - |
+| 2026-12-24T14:05Z | decision | Kyle approves installing the Token Watch memory fix after the Dec 25 staging release | KD-271 | - |
+| 2026-12-24T17:42Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | row 124c Step 3 (objective 9 code) starts as wait-fill | 1-system-manual/pm/archive/plan/2026-12.md (a95f73fb9) |
+| 2026-12-24T17:43Z | plan | Row 124c Step 3: objective 9 code starts as wait-fill behind the freeze investigation; no release until Kyle answers on the outside-data design | Langston 1585711384375726231; slot check 20261224T173931Z_CC-C | - |
+| 2026-12-26T09:17Z | decision | KD-272 restart the crew after the Dec 24 usage stop | KD-272 | - |
+| 2026-12-26T09:32Z | decision | KD-273 first staging release approved for Dec 27 09:00-10:00Z, conditional | KD-273 | - |
+| 2026-12-26T10:45Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | row 100 Step 1 scope starts as wait-fill for NEW | 1-system-manual/pm/archive/plan/2026-12.md (97e154eba) |
+| 2026-12-26T10:45Z | plan | Row 100 Step 1 scope only, offline wait-fill for NEW until the release; return: row 107 Step 9 on the release-done post | KD-215; slot check 20261226T104325Z_CC-B | - |
+| 2026-12-26T11:05Z | plan | #441 xStock freshness umbrella: home recorded as MASTER_PLAN section 3 (was wrongly row 158); rows 33 and 87 records corrected to closed | NEW 1586338864962998335; Langston 1532542898351116309, 1562125749543116811 | - |
+| 2026-12-26T11:06Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Interrupted and open batches | #441 line cited sprint row 158, which is B-SEC-HARDEN; taken from HEAD just after the edit | 1-system-manual/pm/archive/plan/2026-12.md (69f5667d9) |
+| 2026-12-26T11:57Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | row 100 Step 2 stable parts added as NEW's wait-fill | 1-system-manual/pm/archive/plan/2026-12.md (3c09e7214) |
+| 2026-12-26T11:57Z | plan | Row 100: Step 1 PROCEED; Step 2 parts that prerequisites cannot change run offline as NEW's wait-fill, held from review; return unchanged, row 107 Step 9 on the release-done post | KD-215; slot check 20261226T115521Z; Langston 1586350609140031539 | - |
+| 2026-12-26T12:15Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | row 52a offline Steps 1-2 added as NEW's wait-fill | 1-system-manual/pm/archive/plan/2026-12.md (3c09e7214) |
+| 2026-12-26T12:15Z | plan | Row 52a B-NULL-REASON-LOCAL Steps 1-2 added as NEW's offline wait-fill (MASTER_PLAN section 2 NEW item 5c); return unchanged, row 107 Step 9 on the release-done post | Kyle 12-23 19:02Z; slot check 20261226T121339Z; KD-229 | - |
+| 2026-12-26T15:04Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | row 52a goes on to Steps 3-5 offline (Langston cleared Step 2) | 1-system-manual/pm/archive/plan/2026-12.md (ed07efd69) |
+| 2026-12-26T15:04Z | plan | Row 52a B-NULL-REASON-LOCAL goes on to Steps 3-5 offline as wait-fill; no deploy; pushes done by 08:00Z Dec 27 | Langston 1586398360938614879; NEW 1586398913164873920; Kyle 2026-12-23 19:02Z | - |
+| 2026-12-26T16:33Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | NEW wait-fill: row 115 Step 1 offline after row 52a parks | 1-system-manual/pm/archive/plan/2026-12.md (1179c572e) |
+| 2026-12-26T16:33Z | plan | NEW: row 115 Step 1 scope is the offline wait-fill after row 52a parks (MASTER_PLAN item 5d) | Kyle 12-23 19:02Z; slot check 20261226T121339Z | - |
+| 2026-12-26T17:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | NEW row 115: Step 1 done, goes on to Step 2 offline with a read window | 1-system-manual/pm/archive/plan/2026-12.md (b18896e6a) |
+| 2026-12-26T17:31Z | plan | NEW: row 115 goes on to Step 2 offline with a read-only window to 21:30Z Dec 26 (MASTER_PLAN item 5d) | Kyle 12-23 19:02Z; slot check 20261226T121339Z | - |
+| 2026-12-26T18:58Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | row 115 to Steps 3-5 offline | 1-system-manual/pm/archive/plan/2026-12.md (c3172dff2) |
+| 2026-12-26T18:58Z | plan | NEW: row 115 goes on to Steps 3 to 5 offline, parks before Step 6 (MASTER_PLAN item 5d) | Kyle 12-23 19:02Z; slot check 20261226T185733Z | - |
+| 2026-12-26T19:26Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | Wait-fill until the first release: OLD back to row 19a, ANALYST row 65 | 1-system-manual/pm/archive/plan/2026-12.md (d45df8d7c) |
+| 2026-12-26T19:26Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | Wait-fill until the first release: OLD back to row 19a, ANALYST row 65 | 1-system-manual/pm/archive/plan/2026-12.md (d45df8d7c) |
+| 2026-12-26T19:26Z | plan | Wait-fill until the first release: OLD resumes row 19a offline Step 2 design; ANALYST takes row 65 Steps 1-2 offline | Kyle 12-23 19:02Z; slot checks 20261226T192442Z_CC-A, 20261226T192448Z_CC-C | - |
+| 2026-12-26T19:26Z | batch-open | B-EXIT-TICKER-LEG-ADAPTER-SIDES (row 65) Step 1, ANALYST | PM 1586465210112409701 | - |
+| 2026-12-26T20:32Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | row 65 Steps 3-5 cleared offline after Step 2 approval (1586481083472678985) | 1-system-manual/pm/archive/plan/2026-12.md (417a9943b) |
+| 2026-12-26T20:32Z | plan | Row 65 B-EXIT-TICKER-LEG-ADAPTER-SIDES extended to Steps 3-5 offline after Step 2 approval; parks before Step 6 | PM 1586481734344642711; Langston 1586481083472678985 | - |
+| 2026-12-26T20:33Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | NEW item 5e: row 2a0f R-XSTOCK-PATTERN-TYPE review offline until the release | 1-system-manual/pm/archive/plan/2026-12.md (417a9943b) |
+| 2026-12-26T20:33Z | plan | NEW item 5e: row 2a0f R-XSTOCK-PATTERN-TYPE review, offline wait-fill once row 115 parks | slot-check 20261226T203130Z_CC-B | - |
+| 2026-12-26T20:41Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 2a0f verdict in; NEW item 5f row 2a0j Step 1 offline | 1-system-manual/pm/archive/plan/2026-12.md (e25a6f6e7) |
+| 2026-12-26T20:41Z | plan | NEW item 5f: row 2a0j B-SYSTEM-CONTEXT-ROW-INVARIANT Step 1 offline; 2a0f review done (gap) | PM 1586484107939024917 | - |
+| 2026-12-26T20:47Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | row 19a Step 3 opened offline for the cleared parts | 1-system-manual/pm/archive/plan/2026-12.md (e25a6f6e7) |
+| 2026-12-26T20:47Z | plan | Row 19a Step 3 opened offline for the cleared parts | PM 1586485503161671752; Langston 1586484461267329165 | - |
+| 2026-12-26T21:10Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | row 3b slotted as ANALYST offline wait-fill after row 65 parks; row 62 follows row 4b's read | 1-system-manual/pm/archive/plan/2026-12.md (9a4533371) |
+| 2026-12-26T21:10Z | plan | Row 3b is ANALYST's next offline item after row 65; row 62 waits on row 4b | PM 1586491247747670157 | - |
+| 2026-12-26T21:12Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | row 2a0j Step 2 opened offline | 1-system-manual/pm/archive/plan/2026-12.md (9a4533371) |
+| 2026-12-26T21:12Z | plan | Row 2a0j Step 2 opened offline | PM 1586491938348212239; Langston 1586491833201066025 | - |
+| 2026-12-26T21:48Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | row 2a0j Step 3 opened offline | 1-system-manual/pm/archive/plan/2026-12.md (1ddc77f90) |
+| 2026-12-26T21:48Z | plan | Row 2a0j Step 3 opened offline | PM 1586501062037344338; Langston 1586499956196249745 | - |
+| 2026-12-26T23:51Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | NEW wait-fill: row 3c Steps 1 and 2 offline after 2a0j parked | 1-system-manual/pm/archive/plan/2026-12.md (5ee3289b3) |
+| 2026-12-26T23:51Z | plan | Row 2a0j parked before Step 6; row 3c Step 1 opened offline for NEW | slot check 20261226T234918Z_CC-B; PM session message | - |
+| 2026-12-27T01:14Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | NEW wait-fill: row 3c Step 3 opened offline on the cleared parts | 1-system-manual/pm/archive/plan/2026-12.md (1db7dd619) |
+| 2026-12-27T01:14Z | plan | Row 3c Step 3 opened offline for the parts Langston cleared | Langston 1586551512866365632; PM 1586552721866100808 | - |
+| 2026-12-27T01:19Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | ANALYST wait-fill: row 87a Step 1 offline after row 3b parked | 1-system-manual/pm/archive/plan/2026-12.md (4882a1faf) |
+| 2026-12-27T01:19Z | plan | Row 3b parked before Step 6; row 87a Step 1 opened offline for ANALYST | slot-check: 1-system-manual/pm/slot-checks/20261227T011646Z_CC-C_offline-wait-fill-after-row-3b-parks-bef.md; Kyle 2026-12-23 19:02Z | - |
+| 2026-12-27T02:32Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | Row 87a Step 2 opened offline | 1-system-manual/pm/archive/plan/2026-12.md (f3c15377a) |
+| 2026-12-27T02:32Z | plan | Row 87a Step 2 opened offline for ANALYST | Langston 1586563802969940040; PM 1586572384281043075 | - |
+| 2026-12-27T03:32Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | Row 87a Step 3 opened offline | 1-system-manual/pm/archive/plan/2026-12.md (ff7589ebb) |
+| 2026-12-27T03:32Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | Row 3c Step 4 with Langston | 1-system-manual/pm/archive/plan/2026-12.md (ff7589ebb) |
+| 2026-12-27T03:32Z | plan | Row 87a Step 3 opened offline; row 3c built except P3, to Step 4 | Langston 1586579014418694303, 1586557308190720106; PM 1586580055826632707 | - |
+| 2026-12-27T04:11Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | #1281 item on B-DB-SIZE-RELIEF | 1-system-manual/pm/archive/plan/2026-12.md (c105e58a8) |
+| 2026-12-27T04:11Z | plan | #1281 added to B-DB-SIZE-RELIEF (CC-A), after the Dec 27 release; deploy after Jan 6 21:17Z | Langston 1586588088765784127; OLD 1586596769180155996; PM 1586597197066146043; slot-check 20261227T040931Z_CC-A | - |
+| 2026-12-27T04:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | Row 3c Step 5 | 1-system-manual/pm/archive/plan/2026-12.md (b3b8e19ec) |
+| 2026-12-27T04:31Z | plan | Row 3c B-DISPLAY-TRIGGER-PRICE to Step 5 | Langston 1586597437731246214 | - |
+| 2026-12-27T05:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | Row 87a Step 4 | 1-system-manual/pm/archive/plan/2026-12.md (a5cff0b3c) |
+| 2026-12-27T05:31Z | plan | Row 87a B-BALANCE-CORRECTNESS-PROOF to Step 4 | ANALYST 1586609331414241422; Langston 1586611306327445716, 1586613588628607068, 1586616621106077717 | - |
+| 2026-12-27T06:32Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | Row 3c parked before Step 6 | 1-system-manual/pm/archive/plan/2026-12.md (478bd93f8) |
+| 2026-12-27T06:33Z | plan | Row 3c B-DISPLAY-TRIGGER-PRICE Step 5 done, parked before Step 6; row 87a Step 4 gates all PROCEED | NEW 1586632560723755100; Langston 1586628339572146348 | - |
+| 2026-12-27T07:43Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | Row 87a Step 5 done, parked before Step 6 | 1-system-manual/pm/archive/plan/2026-12.md (503de3d31) |
+| 2026-12-27T07:44Z | plan | Row 87a B-BALANCE-CORRECTNESS-PROOF Step 5 done, parked before Step 6; row 5b Step 4 closed | Langston 1586650080566575155, 1586648313254645863 | - |
+| 2026-12-27T09:53Z | plan | First staging release live (KD-273); staging reads sequenced one at a time; no app deploy before Jan 6 21:17Z | PM 1586682503610245264, 1586683336321925162 | - |
+| 2026-12-27T10:28Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | Release live; KD-274; OLD offline order | 1-system-manual/pm/archive/plan/2026-12.md (94fb6a9b0) |
+| 2026-12-27T10:28Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | Release live; KD-274; OLD offline order | 1-system-manual/pm/archive/plan/2026-12.md (94fb6a9b0) |
+| 2026-12-27T10:28Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | Release live; KD-274; OLD offline order | 1-system-manual/pm/archive/plan/2026-12.md (94fb6a9b0) |
+| 2026-12-27T10:28Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | Release live; KD-274; OLD offline order | 1-system-manual/pm/archive/plan/2026-12.md (94fb6a9b0) |
+| 2026-12-27T10:28Z | plan | Token Watch P10 ahead of 1j2, Linux tests right after the 107 pilot; OLD offline order 1b, 1c, 1d, 1e | KD-274; OLD 1586690186383855640 | - |
+| 2026-12-27T10:28Z | decision | KD-274: adjusted Token Watch install terms | DECISIONS.md KD-274 | - |
+| 2026-12-27T10:51Z | decision | KD-275: outside-data scale needs a sourced baseline and monitoring; design not approved | KD-275 | - |
+| 2026-12-27T10:58Z | note | Opened vs closed since 09-28: batches 162/86, issues 193/96; no staging release Dec 7 to Dec 27; at least 28 batches wait for staging | reviews/2026-12-27_OPENED_VS_CLOSED.md | - |
+| 2026-12-27T11:29Z | decision | KD-276: both B-XSTOCK-SCAN-STALLS fixes approved | DECISIONS.md KD-276 | - |
+| 2026-12-27T11:29Z | decision | KD-277: price-history downloads allowed, nothing left in hot storage | DECISIONS.md KD-277 | - |
+| 2026-12-27T15:31Z | plan | Ten sprint rows no longer say the item waits for row 100 | SPRINT_TO_LIVE_PLAN; Langston 1586763816451055787, KD-186 r4 :140 | - |
+
+| 2026-12-27T15:39Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | row 1b status: Steps 1-10 done | 1-system-manual/pm/archive/plan/2026-12.md (c8d5de81b) |
+| 2026-12-27T15:39Z | plan | MASTER_PLAN OLD item 2a: row 1b status set, Steps 1-10 done | OLD 1586770115595342152 | - |
+| 2026-12-27T17:32Z | batch-open | B-INVENTORY-SCRIPT-ROOT-REDIRECT (row 1c) Step 1, OLD, scope r0 0cf0d321b | MASTER_PLAN OLD item 2a | - |
+| 2026-12-27T19:33Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | row 1c close status set (workflow-10 ledger) | 1-system-manual/pm/archive/plan/2026-12.md (782dba288) |
+| 2026-12-27T19:51Z | batch-close | B-INVENTORY-SCRIPT-ROOT-REDIRECT (row 1c), OLD, Langston confirmed 1586833565847519315; #1119 stays open for OBJ-6 only (alert 7d01ae6b, Jan 3) | report 782dba288 | - |
+| 2026-12-27T19:51Z | batch-open | B-PLAN-WINDOW-EXPIRY (row 1d) Step 1, OLD, scope r1 a02fdca0c | MASTER_PLAN OLD item 2a | - |
+| 2026-12-28T10:12Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | KD-279 to KD-282 (Kyle 2026-12-28) | 1-system-manual/pm/archive/plan/2026-12.md (ca1ddb7d9) |
+| 2026-12-28T10:12Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | KD-279 to KD-282 (Kyle 2026-12-28) | 1-system-manual/pm/archive/plan/2026-12.md (ca1ddb7d9) |
+| 2026-12-28T10:12Z | plan | NEW: 2a-2d in one release, new item 5h (#707 bar window fix), row 107 paused at Step 9; ANALYST: freeze repair starts now | KD-279, KD-280, KD-281; 1587049916663070771 | - |
+| 2026-12-28T10:54Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | KD-284 (Kyle 2026-12-28) | 1-system-manual/pm/archive/plan/2026-12.md (867b2f056) |
+| 2026-12-28T10:54Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | KD-284 (Kyle 2026-12-28) | 1-system-manual/pm/archive/plan/2026-12.md (867b2f056) |
+| 2026-12-28T10:55Z | batch-open | B-MEASUREMENT-BUILD-STAMP (CC-B, after the #707 bar fix); B-DEPLOY-WINDOW-DEPENDENCIES (CC-INFRA, after the Token Watch memory repair) | KD-284; relay 1587060999721320449 | - |

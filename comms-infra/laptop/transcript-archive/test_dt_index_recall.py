@@ -224,6 +224,27 @@ ok("the secret itself returns NO hit (exit 1)", rc == 1 and "0 hit(s)" in out an
 rc, out = recall("walrus credential")
 ok("...while the SAME line's other words DO hit - so that zero is redaction, not a broken query",
    rc == 0 and "1 hit(s)" in out and SECRET not in out, out)
+print("7. B-CONVERSATION-INDEX: recall never searches a raw store (dt_index.RAW_STORES), in either arm")
+for store in ("codex-raw", "other-raw"):
+    os.makedirs(os.path.join(root, store, "sub", "p1"), exist_ok=True)
+    with open(os.path.join(root, store, "2026-12-20_abcdef12.md"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("**[10:00:00] User:** okapi%s day\n" % store.split("-")[0])
+    with open(os.path.join(root, store, "sub", "p1", "n.md"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("**[10:00:00] User:** okapi%s nested\n" % store.split("-")[0])
+rc, out = recall("okapicodex")
+ok("a codex-raw day file and a codex-raw nested file return NO hit", rc == 1 and "0 hit(s)" in out, out)
+rc, out = recall("okapiother")
+ok("...while the same shapes under an unlisted folder DO hit (positive control)", rc == 0 and "2 hit(s)" in out, out)
+sys.path.insert(0, HERE)
+import dt_recall  # noqa: E402
+saved = di.RAW_STORES
+di.RAW_STORES = frozenset(saved | {"other-raw"})
+try:
+    listed = [r for r, *_ in dt_recall.files(root, None, None)]
+finally:
+    di.RAW_STORES = saved
+ok("a second raw store added to RAW_STORES is skipped too (the list, not a literal)",
+   not any(r.startswith(("other-raw/", "codex-raw/")) for r in listed) and len(listed) > 0, listed)
 shutil.rmtree(base)
 print("\n%d failed" % len(FAILS))
 sys.exit(1 if FAILS else 0)

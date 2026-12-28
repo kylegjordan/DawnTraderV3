@@ -170,10 +170,13 @@ export function OpenTradesTable({
                   xStock → ask-side order-book depth USD ("$… · OB");
                   crypto → native 24h coin-unit volume ("… QTY"). */}
               <th className="px-3 py-2 text-left font-medium text-muted-foreground" title="Liquidity at trade-open. xStock: ask-side order-book depth in USD ($… · OB). Crypto: native 24h volume in coin units (… QTY). '—' for trades opened before this column existed.">Volume / Order Book</th>
-              <SortableHeader label="$ Value / Qty" field="dollarValue" currentSort={sortField} direction={sortDirection} onSort={handleSort} align="right" />
+              {/* B-DISPLAY-TRIGGER-PRICE (Langston 2026-12-27, condition (ii)): the basis, stated. */}
+              <SortableHeader label="$ Value / Qty" field="dollarValue" currentSort={sortField} direction={sortDirection} onSort={handleSort} align="right" title="The money put into the position at entry: the entry price times the quantity. It does not move with the price." />
               <SortableHeader label="Entry/Current" field="entryPrice" currentSort={sortField} direction={sortDirection} onSort={handleSort} align="right" />
               <th className="px-3 py-2 text-right font-medium text-muted-foreground">Target/Stop</th>
-              <th className="px-3 py-2 text-right font-medium text-muted-foreground">Dist. T/S</th>
+              {/* B-DISPLAY-TRIGGER-PRICE Q-4 (i): the cell is computed from ENTRY (never the current price); the label says so.
+                  Per unit and directional (Langston 2026-12-27) - a price difference, not money on the position. */}
+              <th className="px-3 py-2 text-right font-medium text-muted-foreground" title="Distance from the entry price to the target (top) and from the entry price to the stop (bottom), per share or coin. A price difference, not money on the position, and it does not move with the current price.">Dist. T/S (from entry)</th>
               <SortableHeader label="Gross P/L" field="grossProfitValue" currentSort={sortField} direction={sortDirection} onSort={handleSort} align="right" />
               {/* P19-B8.7 Step-9 (Kyle cost-transparency ruling): Costs is now a
                   5-col split — entry fee/slip + estimated exit fee/slip + total.
@@ -354,8 +357,13 @@ export function OpenTradesTable({
                         <VenueQuietPrice price={trade.currentPrice} ageMs={trade.priceAgeMs} decimals={4} className="text-xs" />
                       ) : (
                         <span className={`font-mono text-xs ${trade.currentPrice === null ? 'text-yellow-500' : 'text-muted-foreground'}`}>
-                          {trade.currentPrice !== null ? `$${trade.currentPrice.toFixed(4)}` : 'Stale'}
+                          {trade.currentPrice !== null ? `$${trade.currentPrice.toFixed(4)}` : (trade.currentPriceNote ?? 'Stale')}
                         </span>
+                      )}
+                      {/* B-DISPLAY-TRIGGER-PRICE P5: a shown price's note (labelled mark, held, stale) rides under it in
+                          BOTH arms; a missing price's note is the text above, so it is not repeated. */}
+                      {trade.currentPrice !== null && trade.currentPriceNote && (
+                        <span className="text-[10px] text-muted-foreground" data-testid="current-price-note">{trade.currentPriceNote}</span>
                       )}
                     </div>
                   </td>
@@ -399,8 +407,10 @@ export function OpenTradesTable({
                   <td className="px-3 py-2 text-right font-mono text-xs text-muted-foreground">
                     {trade.costExitSlippage != null ? `$${trade.costExitSlippage.toFixed(4)}` : '—'}
                   </td>
+                  {/* B-DISPLAY-TRIGGER-PRICE (Langston 2026-12-27): the total includes the estimated exit fee, which exists
+                      only with a current price - the same guard Gross and Net use, never a second predicate. */}
                   <td className="px-3 py-2 text-right font-mono text-xs text-muted-foreground">
-                    ${trade.costs.toFixed(4)}
+                    {trade.currentPrice !== null ? `$${trade.costs.toFixed(4)}` : '—'}
                   </td>
                   <td className="px-3 py-2 text-right">
                     {trade.currentPrice !== null ? (

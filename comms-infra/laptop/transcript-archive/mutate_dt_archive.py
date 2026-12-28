@@ -11,7 +11,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(HERE, "dt_archive.py"), encoding="utf-8").read()
-COPIED = ("test_dt_archive.py", "dt_transcript.py")
+COPIED = ("test_dt_archive.py", "dt_transcript.py", "dt_index.py")   # dt_archive imports dt_index (RAW_STORES)
 
 
 def replace(a, b):

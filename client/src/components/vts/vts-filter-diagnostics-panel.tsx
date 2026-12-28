@@ -9,6 +9,7 @@ import { apiFetch } from "@/lib/api";
 import type { FilterDiagnosticsData } from "./vts-shared";
 import { gateAggregateColumns, type GateDisposition } from "./gate-columns";
 import { ActiveSqeAndRtbSections } from './fd-sqe-rtb-sections';
+import { BookingRefusalAndTwinSections, windowLabel } from './vts-booking-refusal-sections';
 import { VPG_WIRING_BUG_VERDICTS, VPG_NOT_A_FAILURE_VERDICTS } from '@shared/venue-grid-verdicts';
 
 /**
@@ -1395,13 +1396,19 @@ export function FilterDiagnosticsPanel({ data, isLoading, gateDisposition = 'tag
           <CardTitle className="text-lg flex items-center justify-between">
             <span>VTS Evaluation Detail</span>
             <span className="text-sm font-normal text-muted-foreground">
-              {data?.vtsEvaluation ? '24-Hour Rolling — Strategy & Null Reason Breakdown' : 'No VTS data yet'}
+              {/* #1130 Step-4 finding 1: the header names the same lane window as the rows beneath it. */}
+              {data?.vtsEvaluation
+                ? `${windowLabel(data.bookingRefusals?.window ?? (assetClass === 'xstock_spot' ? 'since_process_start' : 'rolling_24h'))} — Strategy & Null Reason Breakdown`
+                : 'No VTS data yet'}
             </span>
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           {data?.vtsEvaluation ? (() => {
             const ve = data.vtsEvaluation!;
+            // #1130 P6 (FOLD-1/FOLD-3): the window these rows cover is the LANE's — crypto's restart-durable rolling
+            // 24 h, xStock's in-process lifetime. The server states it (P5); an older build falls back by class.
+            const rollWin = windowLabel(data.bookingRefusals?.window ?? (assetClass === 'xstock_spot' ? 'since_process_start' : 'rolling_24h'));
             return (
               <div className="space-y-4">
                 {/* Source Pool Summary */}
@@ -1464,19 +1471,19 @@ export function FilterDiagnosticsPanel({ data, isLoading, gateDisposition = 'tag
                         </td>
                       </tr>
                       <tr className="border-b hover:bg-muted/30">
-                        <td className="p-2">Total Strategy Evaluations <span className="text-xs text-muted-foreground">(since process start — in-memory, resets on PM2 restart)</span></td>
+                        <td className="p-2">Total Strategy Evaluations <span className="text-xs text-muted-foreground">({rollWin})</span></td>
                         <td className="p-2 text-right">{fmt((ve as any).quantStrategyEvaluations ?? 0)}</td>
                         <td className="p-2 text-right">{fmt((ve as any).patternStrategyEvaluations ?? 0)}</td>
                         <td className="p-2 text-right font-semibold">{fmt(ve.totalStrategyEvaluations)}</td>
                       </tr>
                       <tr className="border-b hover:bg-muted/30">
-                        <td className="p-2">True Strategy Nulls <span className="text-xs text-muted-foreground">(since process start — no setup found, excludes post-signal rejections)</span></td>
+                        <td className="p-2">True Strategy Nulls <span className="text-xs text-muted-foreground">({rollWin} — no setup found, excludes post-signal rejections)</span></td>
                         <td className="p-2 text-right text-orange-500">{fmt(ve.quantStrategyNulls)}</td>
                         <td className="p-2 text-right text-orange-500">{fmt((ve as any).patternStrategyNulls ?? 0)}</td>
                         <td className="p-2 text-right font-semibold text-orange-500">{fmt(ve.quantStrategyNulls + ((ve as any).patternStrategyNulls ?? 0))}</td>
                       </tr>
                       <tr className="border-b hover:bg-muted/30">
-                        <td className="p-2">Signals Rejected (Net EV Below Floor) <span className="text-xs text-muted-foreground">(since process start — strategy fired but signal failed EV check)</span></td>
+                        <td className="p-2">Post-Signal Rejections <span className="text-xs text-muted-foreground">({rollWin} — a signal fired, then was refused)</span></td>
                         <td className="p-2 text-right text-red-500">{fmt((ve as any).quantSignalsRejected ?? 0)}</td>
                         <td className="p-2 text-right text-red-500">{fmt((ve as any).patternSignalsRejected ?? 0)}</td>
                         <td className="p-2 text-right font-semibold text-red-500">{fmt((ve as any).signalsRejected ?? 0)}</td>
@@ -1579,7 +1586,10 @@ export function FilterDiagnosticsPanel({ data, isLoading, gateDisposition = 'tag
                         'unknown': 'Not Yet Instrumented',
                         'insufficient_data': 'Insufficient Price Data / Candles',
                         'no_pattern': 'No Pattern Detected',
-                        'abcd_structure_not_found': 'ABCD Structure Not Found',
+                        'abcd_structure_not_found': 'ABCD Structure Not Found (retired reason, history only)',
+                        'abcd_a_point_not_found': 'ABCD A-Point (volume spike) Not Found',
+                        'abcd_b_point_not_found': 'ABCD B-Point (pullback after A) Not Found',
+                        'abcd_c_point_not_found': 'ABCD C-Point (higher low after B) Not Found',
                         'weak_pattern': 'Pattern Too Weak (below strength threshold)',
                         'indicator_filter': 'Indicator Out of Range (RSI/ADX/momentum)',
                         'volume_insufficient': 'Volume Confirmation Failed',
@@ -1595,9 +1605,9 @@ export function FilterDiagnosticsPanel({ data, isLoading, gateDisposition = 'tag
                       };
                       const groupDefs: { label: string; keys: string[] }[] = [
                         { label: 'A — Data & Setup', keys: ['insufficient_data', 'unknown'] },
-                        { label: 'B — Pattern Detection', keys: ['no_pattern', 'abcd_structure_not_found', 'weak_pattern', 'breakout_fail'] },
+                        { label: 'B — Pattern Detection', keys: ['no_pattern', 'abcd_structure_not_found', 'abcd_a_point_not_found', 'abcd_b_point_not_found', 'weak_pattern', 'breakout_fail'] },
                         { label: 'C — Indicator & Volatility', keys: ['indicator_filter', 'volatility_filter'] },
-                        { label: 'D — Volume & Price', keys: ['volume_insufficient', 'price_position', 'range_not_found'] },
+                        { label: 'D — Volume & Price', keys: ['volume_insufficient', 'abcd_c_point_not_found', 'price_position', 'range_not_found'] },
                         { label: 'E — Risk Guards', keys: ['guard_fail', 'correlation_fail'] },
                         { label: 'F — Regime & Spread', keys: ['regime_alignment', 'toxicity_high', 'spread_wide'] },
                       ];
@@ -1887,6 +1897,10 @@ export function FilterDiagnosticsPanel({ data, isLoading, gateDisposition = 'tag
           the SQE, so its Net-EV row belongs here — while the VTS tab keeps its Net-EV under Post-Signal
           Rejections above, because that is where the VTS actually applies it (`vts-runner.ts:4917`).
           Same metric, same label, different section — the pipeline's real shape, not a display choice. */}
+      {/* B-VTS-BOOKING-REFUSAL-VISIBILITY (#1130) P6: Booking refusals + Twin outcomes — on every tab, outside the
+          Setup Nulls Section Total. Paper/Live render the explicit not-instrumented / not-applicable state. */}
+      <BookingRefusalAndTwinSections data={data} modeTail={isEnforce ? modeTail : null} assetClass={assetClass} />
+
       {isEnforce && modeTail && <ActiveSqeAndRtbSections modeTail={modeTail} assetClass={assetClass} />}
 
     </div>

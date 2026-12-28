@@ -1,0 +1,1520 @@
+{
+ "tool": "obj4_callwalk.mjs",
+ "root": "C:\\Users\\kyleg\\AppData\\Local\\Temp\\claude\\082dc79f682c0b74\\66dbb030-b3cb-4448-8086-39344c645007\\scratchpad\\pin101m",
+ "head": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+ "ts_version": "5.6.3",
+ "program_files": 1469,
+ "program_by_dir": {
+  "client/src .tsx": 164,
+  "client/src .ts": 21,
+  "shared .ts": 13,
+  "server/db-outage.ts .ts": 1,
+  "server/db-pool-alerts.ts .ts": 1,
+  "server/db-pool-guards.ts .ts": 1,
+  "server/db-pool-instrument.ts .ts": 1,
+  "server/db-reachability-probe.ts .ts": 1,
+  "server/db-tls-boot-check.ts .ts": 1,
+  "server/db-tls-boot-gate.ts .ts": 1,
+  "server/db.ts .ts": 1,
+  "server/debug-canonical.ts .ts": 1,
+  "server/index.ts .ts": 1,
+  "server/routes.ts .ts": 1,
+  "server/storage.ts .ts": 1,
+  "server/test-commands.ts .ts": 1,
+  "server/test-resilience-phases3-6.ts .ts": 1,
+  "server/test-symbol-canonicalizer.ts .ts": 1,
+  "server/types.ts .ts": 1,
+  "server/unhandled-rejection-backstop.ts .ts": 1,
+  "server/vite.ts .ts": 1,
+  "server/agent .ts": 4,
+  "server/api .ts": 1,
+  "server/asset_classes .ts": 53,
+  "server/audit .ts": 1,
+  "server/bootstrap .ts": 1,
+  "server/config .ts": 20,
+  "server/core .ts": 91,
+  "server/db .ts": 2,
+  "server/diagnostics .ts": 3,
+  "server/exchanges .ts": 6,
+  "server/jobs .ts": 3,
+  "server/lib .ts": 1,
+  "server/markets .ts": 6,
+  "server/middleware .ts": 2,
+  "server/optimization .ts": 1,
+  "server/routes .ts": 14,
+  "server/scripts .ts": 53,
+  "server/services .ts": 377,
+  "server/services .mts": 3,
+  "server/startup .ts": 14,
+  "server/strategies .ts": 13,
+  "server/tests .ts": 553,
+  "server/types .ts": 4,
+  "server/utils .ts": 23,
+  "server/__tests__ .ts": 3,
+  "server/legacy .ts": 1
+ },
+ "excluded_files": 178,
+ "excluded_by_dir": {
+  ".claude .mjs": 21,
+  "1-system-manual .tsx": 1,
+  "Claude Comms and Packages .cjs": 2,
+  "Claude Comms and Packages .ts": 1,
+  "attached_assets .tsx": 1,
+  "audit .js": 1,
+  "audit .mjs": 1,
+  "chaplet .ts": 1,
+  "(root) .js": 2,
+  "comms-infra .mjs": 2,
+  "comms-infra .js": 1,
+  "diagnostics .ts": 1,
+  "docs .ts": 11,
+  "docs .tsx": 6,
+  "(root) .ts": 6,
+  "e2e .ts": 2,
+  "(root) .cjs": 1,
+  "(root) .mjs": 2,
+  "logs .cjs": 1,
+  "logs .js": 1,
+  "scripts .mjs": 78,
+  "scripts .ts": 28,
+  "server/scripts .mjs": 2,
+  "server/services .mjs": 3,
+  "tests .ts": 1,
+  "types .ts": 1
+ },
+ "stop_tally": {
+  "INSIDE TRY WITH CATCH": 1,
+  "TEST FILE": 145,
+  "ANONYMOUS": 3,
+  "SEEN": 5,
+  "TOP LEVEL": 5,
+  "NO REFERENCES in the program": 1
+ },
+ "results": [
+  {
+   "id": "U177",
+   "site": "shared/asset-classes.ts:793",
+   "own_try": null,
+   "walk": {
+    "fn": "resolveAssetClass",
+    "at": "shared/asset-classes.ts:704",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "shared/asset-classes.ts:850",
+      "text": "return resolveAssetClass(symbol, exchange);",
+      "test": false,
+      "try_at": "shared/asset-classes.ts:849",
+      "stop": "INSIDE TRY WITH CATCH at shared/asset-classes.ts:849: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:81",
+      "text": "expect(resolveAssetClass('BTC/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:85",
+      "text": "expect(resolveAssetClass('ETH/EUR', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:89",
+      "text": "expect(resolveAssetClass('XXBTZUSD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:93",
+      "text": "expect(resolveAssetClass('XETHZEUR', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:97",
+      "text": "expect(resolveAssetClass('SOLUSD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:101",
+      "text": "expect(resolveAssetClass('SOL/USDT', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:109",
+      "text": "expect(resolveAssetClass('AAPL/USD', 'kraken-equities')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:113",
+      "text": "expect(resolveAssetClass('TSLA/USD', 'kraken-equities')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:117",
+      "text": "expect(resolveAssetClass('GOOGL/USD', 'kraken-equities')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:118",
+      "text": "expect(resolveAssetClass('XYZ/USD', 'kraken-equities')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:123",
+      "text": "expect(resolveAssetClass('AAPLx/USD', 'kraken')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:131",
+      "text": "expect(resolveAssetClass('PI_XBTUSD', 'kraken-futures')).toBe('crypto_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:137",
+      "text": "expect(resolveAssetClass('PF_XBTUSD', 'kraken-futures')).toBe('crypto_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:143",
+      "text": "expect(resolveAssetClass('PF_AAPLXUSD', 'kraken-futures')).toBe('xstock_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:147",
+      "text": "expect(resolveAssetClass('PF_TSLAXUSD', 'kraken-futures')).toBe('xstock_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:151",
+      "text": "expect(resolveAssetClass('PF_GOOGLXUSD', 'kraken-futures')).toBe('xstock_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:155",
+      "text": "expect(resolveAssetClass('PF_AAPLXEUR', 'kraken-futures')).toBe('xstock_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:161",
+      "text": "expect(() => resolveAssetClass('', 'kraken')).toThrow(/empty symbol/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:165",
+      "text": "expect(() => resolveAssetClass('BTC/USD', 'binance')).toThrow(/unknown exchange/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/asset-classes.test.ts:169",
+      "text": "expect(() => resolveAssetClass('!!notvalid!!', 'kraken')).toThrow(/did not match/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b3a-139-classify.test.ts:30",
+      "text": "expect(resolveAssetClass('LONGTOKEN11/USD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b3a-139-classify.test.ts:34",
+      "text": "expect(resolveAssetClass('FIFTEENCHARBASE/USD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b3a-139-classify.test.ts:38",
+      "text": "expect(() => resolveAssetClass('SIXTEENCHARBASES/USD', 'kraken')).toThrow();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:99",
+      "text": "const result = resolveAssetClass(sym, 'kraken');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:109",
+      "text": "const result = resolveAssetClass(sym, 'kraken');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:117",
+      "text": "expect(resolveAssetClass('SUIx/USD', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:121",
+      "text": "expect(resolveAssetClass('PEPx/USD', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:125",
+      "text": "expect(resolveAssetClass('SUI/USD', 'kraken-equities')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:131",
+      "text": "expect(resolveAssetClass('AAPL/USD', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:135",
+      "text": "expect(resolveAssetClass('TSLA/USD', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:139",
+      "text": "expect(resolveAssetClass('NVDA/USD', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:143",
+      "text": "expect(resolveAssetClass('GLD/USD', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:149",
+      "text": "expect(resolveAssetClass('BTC/USD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:153",
+      "text": "expect(resolveAssetClass('ETH/USD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:157",
+      "text": "expect(resolveAssetClass('SOLUSD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0f-asset-class-collisions.test.ts:161",
+      "text": "expect(resolveAssetClass('XXBTZUSD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0n-rtb-schema-legacy.test.ts:48",
+      "text": "assetClass = resolveAssetClass(symbol, 'kraken');",
+      "test": true,
+      "try_at": "server/tests/unit/b79-0n-rtb-schema-legacy.test.ts:47",
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:170",
+      "text": "expect(resolveAssetClass('PF_TRXUSD', 'kraken-futures')).toBe('crypto_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:171",
+      "text": "expect(resolveAssetClass('PF_AAPLXUSD', 'kraken-futures')).toBe('xstock_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:172",
+      "text": "expect(() => resolveAssetClass('FF_XBTUSD_260925', 'kraken-futures')).toThrow(/UNCLASSIFIED/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:173",
+      "text": "expect(() => resolveAssetClass('PI_XBTUSD', 'kraken-futures')).toThrow(/UNCLASSIFIED/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:283",
+      "text": "expect(resolveAssetClass('PF_XBTUSD', 'kraken-futures')).toBe('crypto_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:286",
+      "text": "expect(resolveAssetClass('PF_AMZNXUSD', 'kraken-futures')).toBe('xstock_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b-perpfeed-classification.test.ts:289",
+      "text": "expect(resolveAssetClass('FF_XBTUSD_260925', 'kraken-futures')).toBe('crypto_perp');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:107",
+      "text": "expect(resolveAssetClass('SUI/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:34",
+      "text": "expect(resolveAssetClass('A/EUR', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:39",
+      "text": "expect(resolveAssetClass('A/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:40",
+      "text": "expect(resolveAssetClass('T/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:44",
+      "text": "expect(resolveAssetClass('BTC/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:45",
+      "text": "expect(resolveAssetClass('SOL/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:49",
+      "text": "expect(() => resolveAssetClass('/USD', 'kraken')).toThrow();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:56",
+      "text": "expect(resolveAssetClass(ok, 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:57",
+      "text": "expect(() => resolveAssetClass(tooLong, 'kraken')).toThrow();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:64",
+      "text": "expect(resolveAssetClass('Z/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:71",
+      "text": "expect(resolveAssetClass('T/USD', 'kraken')).toBe('crypto_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:75",
+      "text": "expect(resolveAssetClass('Ax/USD', 'kraken')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:76",
+      "text": "expect(resolveAssetClass('Tx/USD', 'kraken')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:80",
+      "text": "expect(resolveAssetClass('Tx/USD', 'kraken')).toBe('xstock_spot'); // DISPLAY gate (1st)",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:81",
+      "text": "expect(resolveAssetClass('T/USD', 'kraken')).toBe('crypto_spot'); // COLLISIONS gate (2nd)",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:85",
+      "text": "expect(resolveAssetClass('AX/USD', 'kraken')).toBe('crypto_spot'); // \"AX\" base, no lowercase x → canonical",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:86",
+      "text": "expect(resolveAssetClass('Ax/USD', 'kraken')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5d-asset-class-integrity.test.ts:90",
+      "text": "expect(resolveAssetClass('A/USD', 'kraken-equities')).toBe('xstock_spot');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:36",
+      "text": "expect(resolveAssetClass('ETH/EUROP', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:37",
+      "text": "expect(resolveAssetClass('ETH/PYUSD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:38",
+      "text": "expect(resolveAssetClass('XRP/RLUSD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:39",
+      "text": "expect(resolveAssetClass('ETH/USD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT); // control",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:45",
+      "text": "expect(resolveAssetClass('ETHEUROP', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:67",
+      "text": "expect(resolveAssetClass('FOOZZ', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT); // rebuilt RAW_2 matches",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:74",
+      "text": "expect(resolveAssetClass('AAPLx/EUROP', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:75",
+      "text": "expect(resolveAssetClass('AAPLx/USD', 'kraken')).toBe(ASSET_CLASSES.XSTOCK_SPOT); // control",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b6-5f-recognition.test.ts:97",
+      "text": "expect(resolveAssetClass('SUI/USD', 'kraken')).toBe(ASSET_CLASSES.CRYPTO_SPOT);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "K1",
+   "site": "asset_classes/xstock_spot/availability-aggregator.ts:390",
+   "own_try": null,
+   "walk": {
+    "fn": "anonymous function passed to db.transaction",
+    "at": "server/asset_classes/xstock_spot/availability-aggregator.ts:179",
+    "stop": "ANONYMOUS: no name to search; the reader walks it"
+   }
+  },
+  {
+   "id": "K2",
+   "site": "asset_classes/xstock_spot/book-state-config.ts:63",
+   "own_try": null,
+   "walk": {
+    "fn": "assertBookStateKnobsAtBoot",
+    "at": "server/asset_classes/xstock_spot/book-state-config.ts:54",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/startup/b72-warmup.ts:415",
+      "text": "const r = assertBookStateKnobsAtBoot();",
+      "test": false,
+      "via": "alias at server/startup/b72-warmup.ts:414",
+      "try_at": null,
+      "up": {
+       "fn": "warmModuleConstantsForSyncCallers",
+       "at": "server/startup/b72-warmup.ts:222",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/index.ts:312",
+         "text": "await withBootRetry('settings warm-up (B72)', () => warmModuleConstantsForSyncCallers(), bootWaitDeps);",
+         "test": false,
+         "via": "alias at server/index.ts:310",
+         "try_at": null,
+         "up": {
+          "fn": "anonymous function passed to withBootRetry",
+          "at": "server/index.ts:312",
+          "stop": "ANONYMOUS: no name to search; the reader walks it"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "K3",
+   "site": "asset_classes/xstock_spot/book-state-config.ts:66",
+   "own_try": null,
+   "walk": {
+    "fn": "assertBookStateKnobsAtBoot",
+    "at": "server/asset_classes/xstock_spot/book-state-config.ts:54",
+    "stop": "SEEN: expanded earlier at server/asset_classes/xstock_spot/book-state-config.ts:54"
+   }
+  },
+  {
+   "id": "K4",
+   "site": "config/canonical-regime-strategy-map.ts:461",
+   "own_try": null,
+   "walk": {
+    "fn": "findStrategyDefinition",
+    "at": "server/config/canonical-regime-strategy-map.ts:456",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/config/canonical-regime-strategy-map.ts:478",
+      "text": "const added = adds.filter(k => !keptKeys.has(k)).map(findStrategyDefinition);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "materializeClassMap",
+       "at": "server/config/canonical-regime-strategy-map.ts:469",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/config/canonical-regime-strategy-map.ts:491",
+         "text": "crypto_spot: materializeClassMap('crypto_spot'),",
+         "test": false,
+         "try_at": null,
+         "stop": "TOP LEVEL: module load or registration"
+        },
+        {
+         "ref": "server/config/canonical-regime-strategy-map.ts:492",
+         "text": "xstock_spot: materializeClassMap('xstock_spot'),",
+         "test": false,
+         "try_at": null,
+         "stop": "TOP LEVEL: module load or registration"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "K5",
+   "site": "config/canonical-regime-strategy-map.ts:699",
+   "own_try": null,
+   "walk": {
+    "fn": "getTypeForStrategy",
+    "at": "server/config/canonical-regime-strategy-map.ts:693",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/routes.ts:751",
+      "text": "signalType: p.strategy && p.strategy !== '—' ? getTypeForStrategy(p.strategy) : p.signalType,",
+      "test": false,
+      "via": "alias at server/routes.ts:696",
+      "try_at": null,
+      "up": {
+       "fn": "anonymous function passed to rawPairs.map",
+       "at": "server/routes.ts:744",
+       "stop": "ANONYMOUS: no name to search; the reader walks it"
+      }
+     },
+     {
+      "ref": "server/middleware/canonical-validation.ts:107",
+      "text": "const expectedSignalType = getTypeForStrategy(normalizedStrategy);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "validateAndNormalizeTrade",
+       "at": "server/middleware/canonical-validation.ts:78",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/tests/unit/canonical-validation.test.ts:29",
+         "text": "const result = validateAndNormalizeTrade(input, 'test');",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/canonical-validation.test.ts:46",
+         "text": "const result = validateAndNormalizeTrade(input, 'test');",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/canonical-validation.test.ts:61",
+         "text": "const result = validateAndNormalizeTrade(input, 'test');",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/canonical-validation.test.ts:76",
+         "text": "const result = validateAndNormalizeTrade(input, 'test');",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/canonical-validation.test.ts:90",
+         "text": "const result = validateAndNormalizeTrade(input, 'test');",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/canonical-validation.test.ts:105",
+         "text": "const result = validateAndNormalizeTrade(input, 'test');",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/canonical-validation.test.ts:121",
+         "text": "const result = validateAndNormalizeTrade(input, 'test');",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/canonical-validation.test.ts:136",
+         "text": "const result = validateAndNormalizeTrade(input, 'test');",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/tests/unit/canonical-validation.test.ts:146",
+      "text": "expect(getTypeForStrategy('sma_trend_ride')).toBe('QUANT');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/canonical-validation.test.ts:147",
+      "text": "expect(getTypeForStrategy('morning_star')).toBe('PATTERN');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/canonical-validation.test.ts:148",
+      "text": "expect(getTypeForStrategy('pivot_shift')).toBe('HYBRID');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/canonical-validation.test.ts:152",
+      "text": "expect(() => getTypeForStrategy('unknown_xyz', true)).toThrow('[11.4F.1] Unknown strategy');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/canonical-validation.test.ts:156",
+      "text": "expect(getTypeForStrategy('unknown_xyz', false)).toBe('HYBRID');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/runtime_signal_consistency.test.ts:27",
+      "text": "const derived = getTypeForStrategy(stratDef.strategyKey);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/runtime_signal_consistency.test.ts:34",
+      "text": "expect(getTypeForStrategy('unknown_strategy')).toBe('HYBRID');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/runtime_signal_consistency.test.ts:35",
+      "text": "expect(getTypeForStrategy('')).toBe('HYBRID');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/runtime_signal_consistency.test.ts:36",
+      "text": "expect(getTypeForStrategy('legacy_deprecated_strategy')).toBe('HYBRID');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/runtime_signal_consistency.test.ts:67",
+      "text": "const derivedType = getTypeForStrategy(stratDef.strategyKey);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/runtime_signal_consistency.test.ts:80",
+      "text": "expect(getTypeForStrategy(stratDef.strategyKey)).toBe(stratDef.signalType);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/runtime_signal_consistency.test.ts:102",
+      "text": "signalType: p.strategy && p.strategy !== '—' ? getTypeForStrategy(p.strategy) : p.signalType",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/runtime_signal_consistency.test.ts:116",
+      "text": "? getTypeForStrategy(placeholderPair.strategy)",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/signal_mapping_integrity.test.ts:49",
+      "text": "expect(getTypeForStrategy(strategy)).toBe(expected);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/signal_mapping_integrity.test.ts:73",
+      "text": "const signalType = getTypeForStrategy(normalized);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/signal_mapping_integrity.test.ts:80",
+      "text": "const signalType = getTypeForStrategy(normalized);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/signal_mapping_integrity.test.ts:87",
+      "text": "const signalType = getTypeForStrategy(normalized);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/signal_mapping_integrity.test.ts:109",
+      "text": "expect(getTypeForStrategy('unknown_strategy')).toBe('HYBRID');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/signal_mapping_integrity.test.ts:110",
+      "text": "expect(getTypeForStrategy('')).toBe('HYBRID');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "K6",
+   "site": "core/metrics/outcome-feedback-store.ts:217",
+   "own_try": null,
+   "walk": {
+    "fn": "loadFromDisk",
+    "at": "server/core/metrics/outcome-feedback-store.ts:169",
+    "text_only_member_uses": {
+     "count": 1,
+     "first": [
+      "server/core/metrics/regime-phase.ts:150"
+     ]
+    },
+    "callers": [
+     {
+      "ref": "server/core/metrics/outcome-feedback-store.ts:121",
+      "text": "this.loadFromDisk();",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "new OutcomeFeedbackStore",
+       "at": "server/core/metrics/outcome-feedback-store.ts:120",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/core/metrics/outcome-feedback-store.ts:431",
+         "text": "export const outcomeFeedbackStore = new OutcomeFeedbackStore();",
+         "test": false,
+         "try_at": null,
+         "stop": "TOP LEVEL: module load or registration"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "K7",
+   "site": "core/metrics/regime-phase.ts:165",
+   "own_try": null,
+   "walk": {
+    "fn": "loadFromDisk",
+    "at": "server/core/metrics/regime-phase.ts:153",
+    "text_only_member_uses": {
+     "count": 1,
+     "first": [
+      "server/core/metrics/outcome-feedback-store.ts:121"
+     ]
+    },
+    "callers": [
+     {
+      "ref": "server/core/metrics/regime-phase.ts:150",
+      "text": "this.loadFromDisk();",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "new RegimePhaseStore",
+       "at": "server/core/metrics/regime-phase.ts:149",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/core/metrics/regime-phase.ts:494",
+         "text": "export const regimePhaseStore = new RegimePhaseStore();",
+         "test": false,
+         "try_at": null,
+         "stop": "TOP LEVEL: module load or registration"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "K8",
+   "site": "core/metrics/regime-phase.ts:179",
+   "own_try": null,
+   "walk": {
+    "fn": "loadFromDisk",
+    "at": "server/core/metrics/regime-phase.ts:153",
+    "stop": "SEEN: expanded earlier at server/core/metrics/regime-phase.ts:153"
+   }
+  },
+  {
+   "id": "K9",
+   "site": "core/trading/level-build-config.ts:50",
+   "own_try": "server/core/trading/level-build-config.ts:47",
+   "walk": {
+    "fn": "assertLevelBuildKnobsAtBoot",
+    "at": "server/core/trading/level-build-config.ts:46",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/startup/b72-warmup.ts:433",
+      "text": "const k = assertLevelBuildKnobsAtBoot();",
+      "test": false,
+      "via": "alias at server/startup/b72-warmup.ts:432",
+      "try_at": null,
+      "up": {
+       "fn": "warmModuleConstantsForSyncCallers",
+       "at": "server/startup/b72-warmup.ts:222",
+       "stop": "SEEN: expanded earlier at server/startup/b72-warmup.ts:222"
+      }
+     },
+     {
+      "ref": "server/tests/unit/b8c-off-removal-boot.test.ts:22",
+      "text": "expect(assertLevelBuildKnobsAtBoot()).toEqual({ maxAgeMs: 60_000, maxSpreadFraction: 0.5, driftRef60s: 0.00429 });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b8c-off-removal-boot.test.ts:40",
+      "text": "expect(() => assertLevelBuildKnobsAtBoot()).toThrow(message);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "K10",
+   "site": "core/trading/level-build-config.ts:62",
+   "own_try": null,
+   "walk": {
+    "fn": "assertLevelBuildKnobsAtBoot",
+    "at": "server/core/trading/level-build-config.ts:46",
+    "stop": "SEEN: expanded earlier at server/core/trading/level-build-config.ts:46"
+   }
+  },
+  {
+   "id": "K11",
+   "site": "db.ts:10",
+   "top_level": true
+  },
+  {
+   "id": "K12",
+   "site": "db.ts:84",
+   "top_level": true
+  },
+  {
+   "id": "K13",
+   "site": "exchanges/kraken/kraken-websocket-adapter.ts:349",
+   "own_try": null,
+   "walk": {
+    "fn": "readAssetPairsPrecision",
+    "at": "server/exchanges/kraken/kraken-websocket-adapter.ts:347",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/exchanges/kraken/kraken-websocket-adapter.ts:494",
+      "text": "private precisionReader: (internalSymbol: string) => Promise<{ price: number; qty: number } | null> = readAssetPairsPrecision;",
+      "test": false,
+      "try_at": null,
+      "stop": "TOP LEVEL: module load or registration"
+     }
+    ]
+   }
+  },
+  {
+   "id": "K14",
+   "site": "services/active-position-sizing.ts:346",
+   "own_try": null,
+   "walk": {
+    "fn": "validateActivePortfolioValue",
+    "at": "server/services/active-position-sizing.ts:343",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+    "excluded_sweep": [],
+    "excluded_sweep_verdict": "absent from all 178 excluded files (textual)"
+   }
+  },
+  {
+   "id": "K15",
+   "site": "services/asset-class-instances.ts:235",
+   "own_try": null,
+   "walk": {
+    "fn": "assertNever",
+    "at": "server/services/asset-class-instances.ts:234",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/services/asset-class-instances.ts:278",
+      "text": "return assertNever(assetClass, String(assetClass));",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "getAssetClassInstances",
+       "at": "server/services/asset-class-instances.ts:253",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/tests/unit/b79-0b-asset-class-instances.test.ts:66",
+         "text": "expect(getAssetClassInstances('crypto_spot')).toBeNull();",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0b-asset-class-instances.test.ts:70",
+         "text": "const triad = getAssetClassInstances('xstock_spot');",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0b-asset-class-instances.test.ts:85",
+         "text": "expect(() => getAssetClassInstances('equity_spot' as any)).toThrow(/CLASS_NOT_WIRED/);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0b-asset-class-instances.test.ts:86",
+         "text": "expect(() => getAssetClassInstances('equity_futures' as any)).toThrow(/CLASS_NOT_WIRED/);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0b-asset-class-instances.test.ts:87",
+         "text": "expect(() => getAssetClassInstances('commodity_futures' as any)).toThrow(/CLASS_NOT_WIRED/);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0b-asset-class-instances.test.ts:88",
+         "text": "expect(() => getAssetClassInstances('fx_spot' as any)).toThrow(/CLASS_NOT_WIRED/);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0b-asset-class-instances.test.ts:95",
+         "text": "const cryptoPerpTriad = getAssetClassInstances('crypto_perp' as any);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0b-asset-class-instances.test.ts:96",
+         "text": "const xstockPerpTriad = getAssetClassInstances('xstock_perp' as any);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-rtb-class-not-wired.test.ts:51",
+         "text": "expect(() => getAssetClassInstances(cls as AssetClass)).toThrow(/CLASS_NOT_WIRED/);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-rtb-class-not-wired.test.ts:57",
+         "text": "getAssetClassInstances(ASSET_CLASSES.FX_SPOT as AssetClass);",
+         "test": true,
+         "try_at": "server/tests/unit/b79-0n-rtb-class-not-wired.test.ts:56",
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-rtb-class-not-wired.test.ts:69",
+         "text": "expect(() => getAssetClassInstances(ASSET_CLASSES.CRYPTO_SPOT)).not.toThrow();",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-rtb-class-not-wired.test.ts:70",
+         "text": "expect(() => getAssetClassInstances(ASSET_CLASSES.CRYPTO_PERP)).not.toThrow();",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-rtb-class-not-wired.test.ts:71",
+         "text": "expect(() => getAssetClassInstances(ASSET_CLASSES.XSTOCK_SPOT)).not.toThrow();",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-rtb-class-not-wired.test.ts:72",
+         "text": "expect(() => getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP)).not.toThrow();",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-factory.test.ts:48",
+         "text": "const triad = getAssetClassInstances(ASSET_CLASSES.CRYPTO_SPOT);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-factory.test.ts:53",
+         "text": "const triad = getAssetClassInstances(ASSET_CLASSES.XSTOCK_SPOT);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-factory.test.ts:63",
+         "text": "const triad = getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-factory.test.ts:73",
+         "text": "const triad = getAssetClassInstances(ASSET_CLASSES.CRYPTO_PERP);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-factory.test.ts:83",
+         "text": "const triad = getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-factory.test.ts:90",
+         "text": "const xstockSpot = getAssetClassInstances(ASSET_CLASSES.XSTOCK_SPOT)!.telemetry;",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-factory.test.ts:91",
+         "text": "const xstockPerp = getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP)!.telemetry;",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-factory.test.ts:92",
+         "text": "const cryptoPerp = getAssetClassInstances(ASSET_CLASSES.CRYPTO_PERP)!.telemetry;",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-factory.test.ts:99",
+         "text": "const first = getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-factory.test.ts:100",
+         "text": "const second = getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-factory.test.ts:116",
+         "text": "expect(() => getAssetClassInstances(cls as AssetClass)).toThrow(/CLASS_NOT_WIRED/);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-factory.test.ts:122",
+         "text": "getAssetClassInstances(ASSET_CLASSES.EQUITY_SPOT as AssetClass);",
+         "test": true,
+         "try_at": "server/tests/unit/b79-0n-telemetry-factory.test.ts:121",
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-isolation.test.ts:56",
+         "text": "const xstockPerpTriad = getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP)!;",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-isolation.test.ts:87",
+         "text": "const cryptoPerpTriad = getAssetClassInstances(ASSET_CLASSES.CRYPTO_PERP)!;",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-isolation.test.ts:103",
+         "text": "const xstockPerpTriad = getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP)!;",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-isolation.test.ts:104",
+         "text": "const cryptoPerpTriad = getAssetClassInstances(ASSET_CLASSES.CRYPTO_PERP)!;",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-m70.test.ts:44",
+         "text": "const triad = getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP)!;",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-m70.test.ts:61",
+         "text": "const triad = getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP)!;",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-m70.test.ts:82",
+         "text": "const triad = getAssetClassInstances(ASSET_CLASSES.CRYPTO_PERP)!;",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-m70.test.ts:99",
+         "text": "const triad = getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP)!;",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-stats.test.ts:68",
+         "text": "getAssetClassInstances(ASSET_CLASSES.XSTOCK_SPOT);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-stats.test.ts:69",
+         "text": "getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-stats.test.ts:70",
+         "text": "getAssetClassInstances(ASSET_CLASSES.CRYPTO_PERP);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b79-0n-telemetry-stats.test.ts:89",
+         "text": "const xstockPerpTriad = getAssetClassInstances(ASSET_CLASSES.XSTOCK_PERP)!;",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "K16",
+   "site": "services/asset-class-instances.ts:272",
+   "own_try": null,
+   "walk": {
+    "fn": "getAssetClassInstances",
+    "at": "server/services/asset-class-instances.ts:253",
+    "stop": "SEEN: expanded earlier at server/services/asset-class-instances.ts:253"
+   }
+  },
+  {
+   "id": "K17",
+   "site": "services/asset-class-instances.ts:370",
+   "own_try": null,
+   "walk": {
+    "fn": "getTelemetryInstanceStats",
+    "at": "server/services/asset-class-instances.ts:309",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/tests/unit/b79-0n-telemetry-stats.test.ts:48",
+      "text": "const stats = getTelemetryInstanceStats();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0n-telemetry-stats.test.ts:62",
+      "text": "const stats = getTelemetryInstanceStats();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0n-telemetry-stats.test.ts:71",
+      "text": "const stats = getTelemetryInstanceStats();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0n-telemetry-stats.test.ts:78",
+      "text": "const stats = getTelemetryInstanceStats();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0n-telemetry-stats.test.ts:99",
+      "text": "const stats = getTelemetryInstanceStats();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0n-telemetry-stats.test.ts:113",
+      "text": "const stats = getTelemetryInstanceStats();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b79-0n-telemetry-stats.test.ts:123",
+      "text": "const stats = getTelemetryInstanceStats();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "K18",
+   "site": "services/external-macro-feed.ts:248",
+   "top_level": true
+  }
+ ]
+}

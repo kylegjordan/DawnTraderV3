@@ -15,6 +15,7 @@
 
 import type { SignalType, PatternType } from '../types';
 import { CanonicalRegimeType, CanonicalSignalType } from '../config/canonical-regime-strategy-map';
+import type { NullReasonProvenanceCounters } from '../utils/null-reason-tracker.js';
 
 export type MarketRegimeType = CanonicalRegimeType;
 export type { CanonicalSignalType };
@@ -106,6 +107,10 @@ export interface VTSEvalSnapshot {
    *  aggregator is a fixed list and a new top-level key would be silently dropped on the way to
    *  the diagnostics route. */
   gridTags?: Record<string, number>;
+  /** `B-VTS-BOOKING-REFUSAL-VISIBILITY` (#1130): twin attempt outcomes (`attempted`, `opened`, `disabled`, `skip:<reason>`,
+   *  `failed:<class>`). A record for the same reason as `gridTags`; optional because the restart-durable history holds
+   *  snapshots written before it existed. */
+  twinOutcomes?: Record<string, number>;
   timestamp: number;
   quantPairsEvaluated: number;
   patternPairsEvaluated: number;
@@ -117,6 +122,9 @@ export interface VTSEvalSnapshot {
   patternStrategyNulls?: number;  // Batch 25: Pattern pool null counter (was lumped into quantStrategyNulls)
   patternNoDetection: number;
   patternDetected: number;
+  /** Quant-pool pattern detections (written since Batch 44; declared by #1130 C-1, which typed the counters parameter). */
+  quantPatternDetected?: number;
+  quantPatternNoDetection?: number;
   signalsGenerated: number;
   // Batch 24: Pool-level counter split
   quantStrategyEvaluations?: number;
@@ -136,4 +144,7 @@ export interface VTSEvalSnapshot {
   nullReasonDetail?: Record<string, number>;  // Batch 31: granular strategy null reason counts
   quantNullReasonDetail?: Record<string, number>;  // Batch 57: pool-level null reason breakdown
   patternNullReasonDetail?: Record<string, number>;  // Batch 57: pool-level null reason breakdown
+  /** B-NULL-REASON-LOCAL (#1178): crypto VTS strategy-null reads, and how many returned a reason
+   *  this evaluation did not write. Optional: snapshots persisted before it existed lack it. */
+  nullReasonProvenance?: NullReasonProvenanceCounters;
 }

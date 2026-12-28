@@ -145,7 +145,6 @@ vi.mock('../../services/market-context-engine.js', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   getMarketContextEngine: () => ({
     getCachedContext: () => null,
-    getCurrentMacroContext: () => null,
     getCurrentPhaseWeights: () => null,
   }),
 }));

@@ -26,6 +26,15 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
 const cfg = await import(pathToFileURL(join(ROOT, 'scripts/governance-checker/config.mjs')).href);
 const { DOCS, CLASS_DOCSET, REQUIRED_IF, LEDGER_ROWS, PLAN_LINE, batchIdToFileRegex, CHANGE_CLASS_MARKER } = cfg;
+// B-BATCH-ID-ALIAS-GRAMMAR P-7: a batch's documents may be filed under any of its names, so --batch lookups match them all.
+// The alias file is read from the same working tree as config.mjs above, through the checker's own parser; a missing or
+// malformed file REFUSES, naming the file, rather than grading as if the batch had one name.
+function batchFileRegex(id) {
+  let aliases;
+  try { aliases = cfg.parseAliasFile(readFileSync(join(ROOT, cfg.ALIAS_FILE), 'utf8')); }
+  catch (e) { fail(`cannot read the batch-id alias file ${cfg.ALIAS_FILE}: ${e.message.split('\n')[0]}`); }
+  return cfg.batchNamesToFileRegex(id, aliases);
+}
 
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
@@ -178,7 +187,7 @@ if (batchId) {
   changed = new Set(ns.map(([, p]) => p)); deleted = ns.filter(([s]) => s === 'D').map(([, p]) => p);
   headFiles = git('ls-tree', '-r', '--name-only', head).split('\n').filter(Boolean);
   // The declared class, read from the scope header with the checker's own marker (imported, never copied); undeclared -> the default class, flagged.
-  const sel = selectScope(headFiles, batchIdToFileRegex(batchId), (p) => git('show', `${head}:${p}`));
+  const sel = selectScope(headFiles, batchFileRegex(batchId), (p) => git('show', `${head}:${p}`));
   const { scope, declared } = sel;
   if (cls && declared && cls !== declared) console.log(`WARNING: --class ${cls} differs from the scope's declared class ${declared} (${scope}); grading --class as asked`);
   if (!cls) { cls = declared || cfg.DEFAULT_CLASS; classSource = declared ? `declared in ${scope}` : `${WHY_TEXT[sel.why](sel)} - graded as the default class, as the checker does`; }
@@ -190,7 +199,7 @@ const codeTouched = changed ? [...changed].filter((p) => /^(server|shared)\//.te
 
 function verdict(key, c) {
   if (!batchId) return null;
-  const re = batchIdToFileRegex(batchId);
+  const re = batchFileRegex(batchId);
   const d = DOCS[key];
   if (d && d.kind === 'file-glob') {
     const hits = headFiles.filter((f) => f.startsWith(`${d.dir}/`) && d.match.test(f.split('/').pop()) && re.test(f.split('/').pop()));

@@ -360,6 +360,49 @@ check("B11 a requeue streak beside a backlog page exits 1", ec({"pages": aged + 
 check("B11 requeue_ratio and buckets_behind still exit 1",
       ec({"pages": ["requeue_ratio:5/100"]}) == 1 and ec({"pages": ["buckets_behind:3"]}) == 1)
 
+print(NL + "=== B12. THE OUTCOME RECORD (Langston C-1/C-2): written after the last stage, carries the starting cursor")
+store.save_state("follow_up_cursor", {"last_bucket": "2026-12-01T09", "consumed_from": "2026-11-01T00"})
+st = run_with([], T0, lambda m: None)
+check("B12 POSITIVE CONTROL: a run on a live cursor records where it started", st.get("cursor_before") == "2026-12-01T09",
+      st.get("cursor_before"))
+os.unlink(os.path.join(ROOT, "state", "follow_up_cursor.json"))
+st = run_with([], T0 + timedelta(hours=1), lambda m: None)
+check("B12 a run with no cursor records None (the lost-cursor case the grade must catch)",
+      "cursor_before" in st and st["cursor_before"] is None, st.get("cursor_before", "ABSENT"))
+_oroot = tempfile.mkdtemp(prefix="tw-outcome-", dir=os.path.expanduser("~"))
+try:
+    _env = {"INVOCATION_ID": "0123456789abcdef0123456789abcdef", "TOKEN_WATCH_ROOT": _oroot}
+    _st = dict(st, pages=["buckets_behind:47", "deferral_age:1h:10801s"], buckets_behind=47, stage_errors=[],
+               cursor_before="2026-12-15T13")
+    _path = follow_up.write_outcome(_st, 1, env=_env)
+    with open(_path, "r", encoding="ascii") as fh:
+        _rec = json.load(fh)
+    check("B12 the record lands at measure/<invocation>.outcome, as JSON",
+          _path == os.path.join(_oroot, "measure", _env["INVOCATION_ID"] + ".outcome"), _path)
+    check("B12 it carries the invocation, the exit code and every decisive field",
+          _rec["invocation"] == _env["INVOCATION_ID"] and _rec["exit_code"] == 1
+          and set(follow_up.OUTCOME_KEYS) <= set(_rec) and _rec["pages"] == _st["pages"]
+          and _rec["cursor_before"] == "2026-12-15T13" and _rec["buckets_behind"] == 47, _rec)
+    check("B12 the decisive fields include all four C-1 names",
+          {"pages", "stage_errors", "tombstone_bad_lines", "error_abandoned"} <= set(follow_up.OUTCOME_KEYS))
+    check("B12 no temporary file is left", not os.path.exists(_path + ".tmp"))
+    check("B12 outside systemd (no INVOCATION_ID) nothing is written",
+          follow_up.write_outcome(_st, 0, env={"TOKEN_WATCH_ROOT": _oroot}) is None
+          and follow_up.write_outcome(_st, 0, env={"INVOCATION_ID": "x"}) is None)
+    _blocker = os.path.join(_oroot, "afile")
+    open(_blocker, "w").close()
+    check("B12 a write fault is logged and returns None, never raises",
+          follow_up.write_outcome(_st, 1, env={"INVOCATION_ID": "y" * 32, "TOKEN_WATCH_ROOT": _blocker}) is None)
+finally:
+    shutil.rmtree(_oroot, ignore_errors=True)
+import ast  # noqa: E402
+_main = [n for n in ast.parse(open(follow_up.__file__, encoding="utf-8").read()).body
+         if isinstance(n, ast.If) and "__main__" in ast.unparse(n.test)]
+_calls = [ast.unparse(c.func) for c in ast.walk(_main[0]) if isinstance(c, ast.Call)] if _main else []
+check("B12 the entry point writes the record after the exit code is computed and before it exits",
+      _calls.index("exit_code") < _calls.index("write_outcome") < _calls.index("sys.exit") if
+      {"exit_code", "write_outcome", "sys.exit"} <= set(_calls) else False, _calls)
+
 shutil.rmtree(ROOT, ignore_errors=True)
 print(NL + "%d passed, %d failed" % (PASS, FAIL))
 sys.exit(1 if FAIL else 0)

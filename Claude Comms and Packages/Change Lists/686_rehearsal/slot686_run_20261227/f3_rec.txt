@@ -1,0 +1,25 @@
+== F3 at 2026-12-27T09:06:53Z
+== members
+cb4e7dd2ada9292f6e88e02b512a76396e7ba1484f6f7fd6dbdad71423be1264  bridge/canonical/phase9_predictive-learning.json
+0b7319003aa8fc0cfdb66592a89dcbb8051a320663ff9cb77aafc28c89ab56f4  bridge/canonical/backups/phase9_predictive-learning_2026-11-03T23-13-13-361Z.json
+95c5a05b5673684f7f5a42855f60f5ec9a584792324d9c78b28ef3add12c9036  bridge/canonical/backups/phase9_predictive-learning_2026-12-14T08-39-43-267Z.json
+c9b1d48d79df066819e8434a3f1274f2be095a28cf45f9ad897fc2089b191aee  bridge/canonical/backups/phase9_predictive-learning_2026-12-21T08-39-43-273Z.json
+== windows dry-run (no --now) with the F0 list
+7951b76843e58ab548df07cde54fb958166f229a
+7ed9605900358d4bb14a17599e56f6524b23fa65
+exit=0
+IN_WINDOW B-DB-REACHABILITY-ALERT/cc-b/open,B-DB-UNREACHABLE-POSTURE/cc-b/open,B-ENTRY-GATE-INC-D/cc-b/open,B-ENTRY-GATE-INC-E/cc-b/open,B-EXCURSION-RECORD/cc-b/open,B-ORCH-BAR-TIME/cc-b/open,B-OUTCOME-CORPUS-CAPTURE/cc-b/open,B-PAPER-LANE-PROVENANCE/cc-b/open,B-RECORDER-BOOT-SET/cc-c/open,B-RTB-PROMOTION-RETRY-STORM/cc-b/open,B-RTB-REFRESH-INCARNATION/cc-b/open,B-TEC-PRIME-BOOT-RACE/cc-b/open,B-VTS-CRYPTO-DI-CARRY/cc-b/open,B-VTS-REPLAY-GAPS/cc-a/open,B-WORKFLOW-TRIM/pm-claude/stale,B-WS-RECONNECT-BACKOFF-RESET/cc-b/open,B-XSTOCK-INTAKE-SELF-RECOVERY/cc-c/open
+17
+== tracked identity
+bf656884c9523498dafe1428f7a2ea5bf43d88ba
+14
+14
+TREES IDENTICAL
+a41c58b88830163bd69b7f5f1156b2a7bda1f40cfc8731cd28c2f858e195e71c  -
+== pool read
+2026-12-27 08:27:31 +00:00: [B
+2026-12-27 09:06:31 +00:00: [B
+lines 40
+     40 acquire_timeouts=0
+connect-timeout lines: 0
+== F3 end 2026-12-27T09:06:55Z

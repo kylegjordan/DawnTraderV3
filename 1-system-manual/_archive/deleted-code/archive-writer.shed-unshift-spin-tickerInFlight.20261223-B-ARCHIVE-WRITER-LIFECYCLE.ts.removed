@@ -1,0 +1,88 @@
+// Removed by B-ARCHIVE-WRITER-LIFECYCLE (row 119) increment A, 2026-12-23, CC-C. Copied verbatim from 948c8924e.
+// Not compilable; git history is the authoritative archive.
+
+// ---- server/services/passive-archive/ohlc-batch-writer.ts @948c8924e lines 1113-1124: the non-xStock shed of the OLDEST rows
+    } else if (buf.length > RETRY_BUFFER_MAX) {
+      const excess = buf.length - RETRY_BUFFER_MAX;
+      const shed = excess;
+      if (shed > 0) {
+        buf.splice(0, shed);
+      }
+      console.error(
+        `[B74][batch-writer] ${assetClass} retry buffer at cap ${RETRY_BUFFER_MAX} — SHED ${shed} `
+        + `oldest rows. The retry is not keeping up; this is data loss and it is being reported, not hidden.`,
+      );
+      void alertWriterShed('ohlc', assetClass, shed, buf.length);
+    }
+
+// ---- ohlc-batch-writer.ts @948c8924e lines 1210-1215: the one-millisecond spin after the residue mark
+  // C-1 re-gate (Langston): the crypto and futures feeds are NOT stopped here, so rows keep arriving
+  // through the ~2 s of the final flushes. The residue page must count only rows held from BEFORE them.
+  const residueMarkMs = Date.now();
+  // Hold the event loop until the millisecond turns (≤ 1 ms): any row stamped from here on carries a time
+  // strictly AFTER the mark, so `<= mark` cannot catch a late arrival that shared the mark's millisecond.
+  while (Date.now() === residueMarkMs) { /* spin */ }
+
+// ---- ohlc-batch-writer.ts @948c8924e: alertWriterShed, renamed and rewritten as alertWriterRefusal (cap = intake bound, counts refused NEW rows)
+export async function alertWriterShed(writer: 'ohlc' | 'ticker', assetClass: ArchiveAssetClass, shed: number, bufferLen: number): Promise<void> {
+  const _latchKey = `${writer}:${assetClass}`;
+  const _last = _shedAlerted[_latchKey];
+  if (_last != null && Date.now() - _last < ALERT_RE_ARM_MS) return;
+  _shedAlerted[_latchKey] = Date.now();
+  const refetchable = SHED_REFETCHABLE[_latchKey] === true;
+  try {
+    const { addAlert } = await import('../system-alerts.js');
+    await addAlert({
+      triggers_at: new Date(),
+      category: 'breakage',
+      severity: 'critical',
+      title: `${writer.toUpperCase()} archive writer SHEDDING rows at its buffer cap — ${assetClass}`,
+      body: `The ${writer} writer's retry buffer for ${assetClass} reached its cap of ${RETRY_BUFFER_MAX} rows while `
+        + `its writes kept failing with an error classed transient, and dropped the oldest ${shed} rows `
+        + `(buffer now ${bufferLen}). ${refetchable
+          ? 'This class is re-fetched by the futures REST poller, so the dropped bars can be refilled.'
+          : 'This class has NO re-fetch path: the dropped rows are gone for good.'} `
+        + `Further sheds on this class do NOT raise this alert again while it is unresolved. RESOLVE it (never `
+        + `acknowledge it) once writes succeed; a later shed raises it again after that, or after the re-arm window. `
+        + `How long each buffer can ride out an outage is measured in the System Impact Map's archived-bar writer `
+        + `entry (B-ARCHIVE-NETWORK-RETRY). Owner CC-A until a writer owner is named.`,
+      metadata: { assetClass, writer, shed, bufferLen, cap: RETRY_BUFFER_MAX, refetchable, source: `${writer}-batch-writer`, issue: '#705' },
+      dedupe_key: `${writer}-writer-shed-${assetClass}`,
+    });
+  } catch (e) {
+    delete _shedAlerted[_latchKey];
+    console.error(`[B74][${writer === 'ohlc' ? 'batch-writer' : 'ticker-writer'}] ${assetClass} FAILED TO RAISE ALERT for a buffer shed:`,
+      e instanceof Error ? e.message : e);
+  }
+}
+
+/**
+
+// ---- server/services/passive-archive/ticker-batch-writer.ts @948c8924e lines 175-186: put the whole batch back, then shed the OLDEST
+    const buf = tickerBuffers[assetClass];
+    buf.unshift(...rows);
+    if (buf.length > RETRY_BUFFER_MAX) {
+      const shed = buf.length - RETRY_BUFFER_MAX;
+      buf.splice(0, shed);
+      console.error(
+        `[B74][ticker-writer] ${assetClass} retry buffer at cap ${RETRY_BUFFER_MAX} — SHED ${shed} oldest rows. `
+        + `⛔ THESE ARE UNRECOVERABLE: ticker snapshots have no re-fetch path. Reported, not hidden.`,
+      );
+      // B-ARCHIVE-NETWORK-RETRY OBJ-2: and raised, not only logged (resolve-only, never ack).
+      void alertWriterShed('ticker', assetClass, shed, buf.length);
+    }
+
+// ---- ticker-batch-writer.ts @948c8924e lines 218-230: tickerInFlight set + trackedTickerFlush (replaced by single-flight per class)
+// buffer before the insert and only puts them back in the transient catch, and `clearInterval` does not cancel a
+// timer callback already running. So a flush still awaiting the database when the shutdown drain counts holds its
+// rows in NO buffer, and the residue page could not see them — worst exactly when inserts are slow, which is the
+// condition the page exists for. Every flush is tracked here and `stopTickerWriter` waits them out before its final
+// flush, as `stopBatchWriter` does for the bar writer. Concurrency is unchanged (no coalescing is added).
+const tickerInFlight = new Set<Promise<void>>();
+function trackedTickerFlush(assetClass: ArchiveAssetClass): Promise<void> {
+  const p = flushTickerAssetClass(assetClass);
+  tickerInFlight.add(p);
+  const done = () => { tickerInFlight.delete(p); };
+  p.then(done, done);
+  return p;
+}

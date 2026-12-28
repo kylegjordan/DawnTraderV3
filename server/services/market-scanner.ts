@@ -6,8 +6,10 @@ import { ScanYielder } from './scan-yield.js';
 import { getAdaptiveScanManager, type AdaptiveScanBatch } from './adaptive-scan-manager.js';
 import { SCANNER_PARAMS } from '../config/system-guards.js';
 import { setCostMetrics } from '../core/cache/cost-cache.js';
+import { marketScannerSpreadSource } from '../core/cache/scanner-spread.js';
 // B63.3: OHLC + DBS pre-compute imports (for pre-global DBS routing)
 import { ohlcCache } from './ohlc-cache.js';
+import { toOHLCSeries } from './ohlc-bars.js'; // B-ORCH-BAR-TIME (row 99c)
 import { computeDirectionalBias } from '../core/metrics/directional-bias.js';
 import type { OHLCData } from '../types/market-regime.types.js';
 // P19-B5a: active-path pre_filter reject capture (gated on !isPassiveLearning).
@@ -523,9 +525,16 @@ export async function collectAdaptiveBatch(
       minLiquidity: number;
       minMarketCap: number;
     };
+    // B-TRADE-RECORD-JOINABILITY P4a (row 114): the FX5 scan pass that owns this batch.
+    // Every pre_filter capture below writes it at gate_decision.scanPassId, so a pair this
+    // batch rejects joins the orchestrator's scored row for the same pass (OBJ-2). Passed by
+    // ARGUMENT, never a module global: two modes scan concurrently. The only caller
+    // (fx5-scanner.ts scanMode) always supplies it; absent => null, written as null.
+    scanPassId?: string | null;
   }
 ): Promise<BatchResult> {
   const startTime = Date.now();
+  const scanPassId = options?.scanPassId ?? null;
   const cycleId = `adaptive_${mode}_${Date.now()}`;
   const isPassiveLearning = options?.passiveLearning ?? false;
   const patternFilters = options?.patternFilters ?? null;
@@ -733,14 +742,12 @@ export async function collectAdaptiveBatch(
           const { ohlc } = await ohlcCache.getOHLCData(pair.symbol, 60);
           if (!ohlc || ohlc.length < 20) return;
           const _ss46b = syncSpanStart();
-          const ohlcFull: OHLCData[] = ohlc.map((c: any) => ({
-            open: parseFloat(c.open),
-            high: parseFloat(c.high),
-            low: parseFloat(c.low),
-            close: parseFloat(c.close),
-            volume: parseFloat(c.volume || '0'),
-            timestamp: typeof c.time === 'number' ? c.time : (c.time ? Date.parse(c.time) : 0),
-          }));
+          // B-ORCH-BAR-TIME (row 99c, P2, F-6): the shared converter (this map wrote epoch seconds into the millisecond
+          // field). A refused series writes no dbsCache entry, the same outcome as the "OHLC unavailable" catch below:
+          // the pair takes the standard filter profile, not the strong-trend one (pre-audit §5.3).
+          const fullConverted = toOHLCSeries(ohlc, { site: 'market_scanner', symbol: pair.symbol, interval: 60 });
+          if (!fullConverted.ok) { _chunkSyncMs += recordSyncSpan('crypto_prefetch_pair', _ss46b, pair.symbol); return; }
+          const ohlcFull: OHLCData[] = fullConverted.series;
           const atr = computeATR14(ohlcFull);
           if (atr <= 0) { _chunkSyncMs += recordSyncSpan('crypto_prefetch_pair', _ss46b, pair.symbol); return; }
           const dbsResult = computeDirectionalBias(ohlcFull, atr);
@@ -794,7 +801,9 @@ export async function collectAdaptiveBatch(
     
     // Directive 11.4H.4 Task 1: Populate cost cache for ALL evaluated pairs (not just survivors)
     // This eliminates the "50 Moderate Liquidity" artifact caused by cache-miss defaults
-    setCostMetrics('crypto_spot', pair.symbol, { spread: bidAskSpread / 100 }); // Convert percentage to decimal
+    setCostMetrics('crypto_spot', pair.symbol, { spread: bidAskSpread / 100 }, // Convert percentage to decimal
+      // B-PROVENANCE-LOSS-CENSUS P3: with no bid the 0 above is this writer's fallback, not a measurement.
+      { spread: marketScannerSpreadSource(bidPrice), slippage: 'default' });
     
     let rejected = false;
     
@@ -864,21 +873,21 @@ export async function collectAdaptiveBatch(
         breakdown.failed_min_volume++;
         rejected = true;
         // P19-B5a: active-path pre_filter reject capture (dormant in VTS/passive).
-        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', label: 'low_volume', gateDetail: { observed: volume24h, threshold: activeMinVolume } });
+        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', scanPassId, label: 'low_volume', gateDetail: { observed: volume24h, threshold: activeMinVolume } });
       }
 
       // Filter: Min price (B63.3: uses strong_trend threshold for strong-DBS pairs)
       if (!rejected && currentPrice < activeMinPrice) {
         breakdown.failed_min_price++;
         rejected = true;
-        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', label: 'low_price', gateDetail: { observed: currentPrice, threshold: activeMinPrice } });
+        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', scanPassId, label: 'low_price', gateDetail: { observed: currentPrice, threshold: activeMinPrice } });
       }
 
       // Filter: Bid-ask spread (B63.3: strong-DBS pairs use strong_trend spread threshold)
       if (!rejected && bidAskSpread > activeMaxBidAskSpread) {
         breakdown.failed_spread++;
         rejected = true;
-        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', label: 'wide_spread', gateDetail: { observed: bidAskSpread, threshold: activeMaxBidAskSpread } });
+        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', scanPassId, label: 'wide_spread', gateDetail: { observed: bidAskSpread, threshold: activeMaxBidAskSpread } });
       }
 
       // Filter: History (async, B63.3: strong-DBS pairs use strong_trend history requirement)
@@ -1019,7 +1028,7 @@ export async function collectAdaptiveBatch(
         console.log(`[DIAG_PATTERN] REJECTED ${pair.symbol}: price ${currentPrice} < ${patternMinPrice}`);
         priceRejects++;
         // P19-B5a: active-path pre_filter reject capture (dormant in VTS/passive).
-        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', label: 'pattern_low_price', gateDetail: { observed: currentPrice, threshold: patternMinPrice } });
+        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', scanPassId, label: 'pattern_low_price', gateDetail: { observed: currentPrice, threshold: patternMinPrice } });
         continue;
       }
 
@@ -1027,7 +1036,7 @@ export async function collectAdaptiveBatch(
       if (currentPrice > patternMaxPrice) {
         console.log(`[DIAG_PATTERN] REJECTED ${pair.symbol}: price ${currentPrice} > maxPrice ${patternMaxPrice}`);
         maxPriceRejects++;
-        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', label: 'pattern_high_price', gateDetail: { observed: currentPrice, threshold: patternMaxPrice } });
+        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', scanPassId, label: 'pattern_high_price', gateDetail: { observed: currentPrice, threshold: patternMaxPrice } });
         continue;
       }
 
@@ -1035,7 +1044,7 @@ export async function collectAdaptiveBatch(
       if (volume24h < patternMinVolume) {
         console.log(`[DIAG_PATTERN] REJECTED ${pair.symbol}: volume ${volume24h} < ${patternMinVolume}`);
         volumeRejects++;
-        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', label: 'pattern_low_volume', gateDetail: { observed: volume24h, threshold: patternMinVolume } });
+        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', scanPassId, label: 'pattern_low_volume', gateDetail: { observed: volume24h, threshold: patternMinVolume } });
         continue;
       }
 
@@ -1043,7 +1052,7 @@ export async function collectAdaptiveBatch(
       if (bidAskSpread > patternMaxSpread) {
         console.log(`[DIAG_PATTERN] REJECTED ${pair.symbol}: spread ${bidAskSpread}% > ${patternMaxSpread}%`);
         spreadRejects++;
-        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', label: 'pattern_wide_spread', gateDetail: { observed: bidAskSpread, threshold: patternMaxSpread } });
+        if (!isPassiveLearning) capturePreFilterReject({ mode: tradingModeToRunMode(mode), symbol: pair.symbol, exchange: 'kraken', assetClass: 'crypto_spot', source: 'market-scanner', scanPassId, label: 'pattern_wide_spread', gateDetail: { observed: bidAskSpread, threshold: patternMaxSpread } });
         continue;
       }
 

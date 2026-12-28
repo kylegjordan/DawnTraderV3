@@ -316,6 +316,19 @@ installUnhandledRejectionBackstop();
     throw b72Err;
   }
 
+  // B-SYSTEM-CONTEXT-ROW-INVARIANT (row 2a0j, #1166, P-5; Langston ruling 1586496475351744605): exactly one
+  // system_context row per trading mode, checked HERE — above every step that acts on the engine flag (the VTS start,
+  // the paper-engine resume, tradingStateSync.initialize) and NOT behind SINGLE_TENANT. Duplicate rows or a missing
+  // unique key throw [SystemContextRowViolation] and the app exits; a missing row raises a critical alert and boot
+  // continues (that mode stays refused). The single-tenant site's pattern, reused — not its function.
+  try {
+    const { assertSystemContextRows } = await import('./startup/invariants.js');
+    await withBootRetry('system-context rows check', () => assertSystemContextRows(), bootWaitDeps);
+  } catch (error) {
+    console.error('[BOOT] ❌ system_context row check failed:', error);
+    process.exit(1);
+  }
+
   // ─── B79.TEC: TEC bootstrap sequence (HARD-FAIL gates) ──────────────────
   // Sequence (Langston Q3 review): primeTECConfig BEFORE loadTrailingStates,
   // and BOTH BEFORE the first exit pass — the VTS start
@@ -1714,19 +1727,44 @@ installUnhandledRejectionBackstop();
     // R1 (B-XSTOCK-BAR-AVAILABILITY): which step was running when shutdown failed.
     let shutdownStep: 'shutdown-archive-handoff' | 'shutdown-after-handoff' = 'shutdown-archive-handoff';
     const shutdownStartedAt = Date.now();
+    // B-ARCHIVE-WRITER-LIFECYCLE P3 (OBJ-3): each step's elapsed time, logged in one line on either exit path, so
+    // the next restart measures what PM2's one-second whole-stop time could not (Step 2 C-3).
+    const stepTimes: string[] = [];
+    let stepStartedAt = shutdownStartedAt;
+    const endStep = (name: string) => {
+      const now = Date.now();
+      stepTimes.push(`${name}=${now - stepStartedAt}ms`);
+      stepStartedAt = now;
+    };
+    const logStepTimes = (outcome: string) => console.log(
+      `[B-ARCHIVE-WRITER-LIFECYCLE][SHUTDOWN-TIMING] ${outcome} total=${Date.now() - shutdownStartedAt}ms ${stepTimes.join(' ')}`,
+    );
     try {
       // B-XSTOCK-BAR-AVAILABILITY: this is the shutdown owner that reaches
       // process.exit. Stop intake, drain, and persist the writer handoff here
       // so another signal listener cannot claim success while this one exits
       // first and kills an unfinished drain.
+      // P3: the drain gets two deadlines from the budget table — flushes, then the handoff's own slice.
+      const { SHUTDOWN_STEP_BUDGET_MS: budget, OPERATION_QUEUE_SHUTDOWN_WAIT_MS } = await import('./services/passive-archive/xstock-bar-availability.js');
       const { drainArchiveBuffersForShutdown } = await import('./services/passive-archive/ohlc-batch-writer.js');
-      await drainArchiveBuffersForShutdown();
+      const flushDeadlineAt = shutdownStartedAt + budget.archiveDrainFlushes;
+      await drainArchiveBuffersForShutdown({ flushDeadlineAt, handoffDeadlineAt: flushDeadlineAt + budget.archiveDrainHandoff });
+      endStep('archiveDrain');
       console.log('[B-XSTOCK-BAR-AVAILABILITY][SHUTDOWN] archive handoff persisted');
       shutdownStep = 'shutdown-after-handoff';
 
+      // B-ARCHIVE-WRITER-LIFECYCLE row 119 P9 (OBJ-5): the B70 archive writer's drain, its capture ledgers' close and its
+      // residue page, after the xStock handoff (not alongside the B74 flushes, whose step exits 1 on a miss). The deadline
+      // is absolute, so this step can use time the earlier steps did not need and never ends later than their sum plus
+      // its own row. It never throws: a throw here would be logged as an xStock lifecycle failure.
+      const { shutdownDataArchive } = await import('./startup/data-archive-bootstrap.js');
+      await shutdownDataArchive(shutdownStartedAt + budget.archiveDrainFlushes + budget.archiveDrainHandoff + budget.b70Drain);
+      endStep('b70Drain');
+
       // Phase 41F: Shutdown operation queues
       const { shutdownAllQueues } = await import('./utils/operation-queue.js');
-      await shutdownAllQueues();
+      await shutdownAllQueues(OPERATION_QUEUE_SHUTDOWN_WAIT_MS);
+      endStep('operationQueues');
       
       // A4.R10R-4: Shutdown core services in order
       const { rtbRefreshService } = await import('./services/rtb-refresh-service.js');
@@ -1736,7 +1774,9 @@ installUnhandledRejectionBackstop();
       const { dataAggregator } = await import('./services/data-aggregator.js');
       
       rtbRefreshService.stop();
-      await dataAggregator.shutdown(); // 8.8.4-L1: Flush pending data before shutdown
+      // 8.8.4-L1: Flush pending data before shutdown. P5 (F10a): bounded by its slice; resolves on a miss.
+      await dataAggregator.shutdown(budget.aggregatorFlush);
+      endStep('aggregatorFlush');
       centralClock.stop();
       priceCache.shutdown();
       systemHealth.stop();
@@ -1755,6 +1795,7 @@ installUnhandledRejectionBackstop();
       } catch (err) {
         console.error('[B65.2][SHUTDOWN] Failed to flush trailing states:', err);
       }
+      endStep('synchronousStopsAndTrailingStates');
 
       // 3n.q8 (#1066): flush the xStock book-state rings — the graceful path of the durable store. Bounded
       // inside (5 s) and never throws, so it cannot hold the exit.
@@ -1764,14 +1805,18 @@ installUnhandledRejectionBackstop();
       } catch (err) {
         console.error('[3n.q8][SHUTDOWN] ring flush import failed:', err);
       }
+      endStep('ringFlush');
 
       console.log('[A4.R10R-4][SHUTDOWN] All core services stopped');
       console.log('[A4.R10R-4][SHUTDOWN] Graceful shutdown complete');
+      logStepTimes('clean');
       process.exit(0);
     } catch (error) {
       // R1 r2: the failing step is in the line that ALWAYS runs, so the log carries it even when the
       // durable row below cannot be written.
       console.error(`[A4.R10R-4][SHUTDOWN] Shutdown error (step=${shutdownStep}):`, error);
+      endStep('failedStep');
+      logStepTimes(`failed(step=${shutdownStep})`);
       // R1: a durable trace of WHICH step failed and why, bounded by what is left of the shutdown
       // budget (at most 6 s) and never throwing, so it cannot hold or replace the exit.
       try {

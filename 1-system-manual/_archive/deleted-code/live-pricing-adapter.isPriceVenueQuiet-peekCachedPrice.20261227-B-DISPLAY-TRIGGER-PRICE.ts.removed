@@ -1,0 +1,35 @@
+// B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P7 — removed from server/services/live-pricing-adapter.ts, verbatim at e97e870dd.
+// Non-compilable archive copy (rule 18). Git history at the removing commit is authoritative.
+
+/**
+ * P19-B8.9 (OBJ-5) — the SINGLE definition of "venue quiet", so the Open Trades and
+ * Ready-to-Buy display surfaces cannot drift (Langston Step-4 item 2). Quiet = the price
+ * in hand is NOT a fresh venue read: either its source is not a Kraken venue feed, or it
+ * is older than the quiet threshold. Each surface feeds its best-available data (Open
+ * Trades: the served getPriceWithFallback source+age; RTB: a cache peek — no cache entry
+ * at all is quiet by construction, handled by the caller). One predicate, two call sites.
+ */
+export const VENUE_QUIET_MS = 60_000;
+export function isPriceVenueQuiet(source: string, ageMs: number | null | undefined): boolean {
+  return !isKrakenVenueSource(source) || (ageMs != null && ageMs > VENUE_QUIET_MS);
+}
+
+
+
+  /**
+   * P19-B8.9 (OBJ-5): TTL-free cache peek — read-only, NEVER fetches. Serves the
+   * venue-quiet display state (RTB current column): the caller sees what we hold,
+   * how old it is, and from which source, and renders honesty instead of a bare
+   * number. Distinct from getPrice (1s TTL gate) and getPriceWithFallback (fetches).
+   */
+  peekCachedPrice(symbol: string, assetClass: AssetClass): { price: number; source: CachedPrice['source']; ageMs: number } | null {
+    const cached = this.priceCache.get(this.keyOf(symbol, assetClass));
+    // row 33 P3: an entry whose observation time is not finite has no statable age ⇒ no peek ⇒ the caller's
+    // `!_peek` reads it as venue-quiet (the safe direction; a NaN age would read NOT quiet, a false-fresh badge).
+    if (!cached || !(cached.price > 0) || !Number.isFinite(cached.observedAt)) {
+      return null;
+    }
+    // row 33 P3: the age a reader sees is the OBSERVATION age. `cachedAt` is a receipt time every cache write renews —
+    // a re-served price read "fresh" here (the RTB "Current" column) while it was minutes old.
+    return { price: cached.price, source: cached.source, ageMs: Date.now() - cached.observedAt };
+  }

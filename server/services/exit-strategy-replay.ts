@@ -107,9 +107,14 @@ export interface ReplayInputs {
   // variants do or don't fire.
   atrLive?: number;
   atrBarDerived?: number;
+  // B-VPNL-WRITER-BOUND P2 (row 115, Langston ruling 1586450620087533682): which side of
+  // `atrBarDerived > 0 ? atrBarDerived : atr` produced `atr` above. The two ATRs differ by
+  // a median factor of about 4-5, so any reader that divides by the trigger ATR must be able
+  // to split the population by branch.
+  atrBranch?: 'bar_derived' | 'live_fallback';
 }
 
-const VARIANT_NAMES: Record<VariantId, string> = {
+export const VARIANT_NAMES: Record<VariantId, string> = {
   A: 'current_BE_stop_baseline',
   B: 'atr_padded_BE_plus',
   C: 'higher_BE_trigger',
@@ -571,5 +576,110 @@ function withAtrMetadata(
     atr_live: inputs.atrLive ?? null,
     atr_bar_derived: inputs.atrBarDerived ?? null,
     atr_used_for_triggers: inputs.atr,
+    atr_branch: inputs.atrBranch ?? null,
   };
+}
+
+// ─── B-VPNL-WRITER-BOUND P2 — the spike-distance RECORDER (row 115) ─────────
+//
+// Langston Step-2 PROCEED 1586452681814446277: on every FIRED row (a variant whose own logic
+// set the exit on a bar — not variant A, not an inherited or insufficient row) store how far
+// the exit bar's wick reaches beyond its own body AND beyond its neighbouring bars, in two
+// units: a multiple of the trigger ATR and a percent of the entry price. NOTHING IS MARKED:
+// no threshold exists, `peak_isolated_spike` is not armed, `metadata.validity` is untouched.
+// A threshold is chosen later, from this recorded distribution, split by `atr_branch`.
+//
+// The distance (pre-audit §7a instrument Q-M, as measured):
+//   up   = min(high − max(open, close), high − neighbour.high for each neighbour present)
+//   down = min(min(open, close) − low,  neighbour.low − low  for each neighbour present)
+//   distance = max(0, up, down)       — direction-agnostic; floored at 0 ("beyond" is never negative)
+// Neighbours are the adjacent bars within NEIGHBOUR_WINDOW_MS; an absent neighbour drops out of
+// the min, so with none the distance is the wick beyond the bar's own body only — a weaker
+// rule, which is why `neighbors` is recorded and must be read before comparing rows.
+// Limit (stated in §7a): for TRAIL_hit the bar recorded is the one that hit the trail, not
+// the bar that set the trailing peak.
+
+export const SPIKE_NEIGHBOUR_WINDOW_MS = 10 * 60_000;
+
+export type SpikeNeighbours = 'both' | 'earlier' | 'later' | 'none';
+
+export interface SpikeDistance {
+  price: number;
+  atr_multiple: number | null;
+  atr_multiple_refused?: 'degenerate_denominator';
+  pct_of_entry: number | null;
+  neighbors: SpikeNeighbours;
+  direction: 'up' | 'down' | 'none';
+  bar_ts: number;
+}
+
+/** The distance for the bar at `idx` of a time-ordered bar list. Pure. */
+export function computeSpikeDistance(
+  bars: OHLCData[],
+  idx: number,
+  atrUsedForTriggers: number,
+  entryPrice: number,
+): SpikeDistance {
+  const b = bars[idx];
+  const prev = idx > 0 && b.timestamp - bars[idx - 1].timestamp <= SPIKE_NEIGHBOUR_WINDOW_MS
+    ? bars[idx - 1] : undefined;
+  const next = idx < bars.length - 1 && bars[idx + 1].timestamp - b.timestamp <= SPIKE_NEIGHBOUR_WINDOW_MS
+    ? bars[idx + 1] : undefined;
+  let up = b.high - Math.max(b.open, b.close);
+  let down = Math.min(b.open, b.close) - b.low;
+  for (const n of [prev, next]) {
+    if (!n) continue;
+    up = Math.min(up, b.high - n.high);
+    down = Math.min(down, n.low - b.low);
+  }
+  const price = Math.max(0, up, down);
+  const neighbors: SpikeNeighbours = prev && next ? 'both' : prev ? 'earlier' : next ? 'later' : 'none';
+  const direction = price === 0 ? 'none' : up >= down ? 'up' : 'down';
+  // A non-positive or non-finite trigger ATR cannot be a denominator: the multiple is REFUSED
+  // (stored null with the reason), never published as a huge quotient. `computeBarDerivedAtr`
+  // has no floor above zero, so a tiny positive ATR still yields a number; `atr_branch` and the
+  // stored ATR let a reader judge it.
+  const atrOk = Number.isFinite(atrUsedForTriggers) && atrUsedForTriggers > 0;
+  return {
+    price,
+    atr_multiple: atrOk ? price / atrUsedForTriggers : null,
+    ...(atrOk ? {} : { atr_multiple_refused: 'degenerate_denominator' as const }),
+    pct_of_entry: Number.isFinite(entryPrice) && entryPrice > 0 ? (price / entryPrice) * 100 : null,
+    neighbors,
+    direction,
+    bar_ts: b.timestamp,
+  };
+}
+
+/** True for a row whose own logic set the exit on a bar (mkExit), i.e. a fired row. */
+export function isFiredExit(e: VirtualExit): boolean {
+  return e.variantId !== 'A'
+    && e.exitTime != null
+    && e.exitReason !== 'INSUFFICIENT_DATA'
+    && e.metadata.source === undefined;
+}
+
+/**
+ * Attach `metadata.spike_distance` to every fired row. `bars` is the FULL time-ordered list the
+ * replay fetched (pre-entry bars included, so the first replay bar has its earlier neighbour).
+ * A fired row whose exit bar is not found in `bars` records `spike_distance: null` with
+ * `spike_distance_refused: 'exit_bar_not_found'` — never silently omitted.
+ */
+export function attachSpikeDistances(
+  exits: VirtualExit[],
+  bars: OHLCData[],
+  entryPrice: number,
+): VirtualExit[] {
+  return exits.map(e => {
+    if (!isFiredExit(e)) return e;
+    const idx = bars.findIndex(b => b.timestamp === e.exitTime);
+    const atr = Number(e.metadata.atr_used_for_triggers);
+    const spike = idx >= 0 ? computeSpikeDistance(bars, idx, atr, entryPrice) : null;
+    return {
+      ...e,
+      metadata: spike
+        ? { ...e.metadata, spike_distance: spike }
+        : { ...e.metadata, spike_distance: null, spike_distance_refused: 'exit_bar_not_found' },
+    };
+  });
 }

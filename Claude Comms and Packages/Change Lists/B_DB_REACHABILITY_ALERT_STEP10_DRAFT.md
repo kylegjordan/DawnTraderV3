@@ -1,0 +1,21 @@
+# B-DB-REACHABILITY-ALERT (row 59g4, #1217) — STEP 10 GOVERNANCE TEXT, DRAFT
+
+> **DRAFT — NOT APPLIED. Lands only after 59g4 is live (held, KD-87/185), its Step 7 read is done and its 7-day observation has its result.** Written offline 2026-12-24 at PM's request. Code cited per the change list at `0cb86c2b8` plus the Step 9 fold `3d0bada8a`; re-read at the deploy ref. Change-class: **non_architecture**, with the System Impact Map and the System Manual judged APPLICABLE in the scope (§2) — so both rows are `✅`, never `N/A`.
+
+## 1. System Impact Map — §9.6 (System Health Monitor) and the `B-DB-POOL-GUARD` family entry (scope OBJ-7)
+- **§9.6, replace "Blast Radius: LOW — monitoring only, no control actions" context with:** the heartbeat's database probe now **pages** through `db-pool-alerts`: the probe publishes every result (`server/db-reachability-probe.ts`, subscribe/last), and the family turns it into a level alert. Blast radius stays LOW (no control action); the new downstream is the crew alert queue.
+- **Family entry, new key `db-unreachable:<label>` (critical, "Database not answering on <label>"):** minted after **3 consecutive counted failures** (refused, authentication, TLS, connect timeout, terminated, query timeout, other); self-clears after **6 consecutive good probes** through the deferred clear, recording the outage span (first failure → first success) and the failed-beat count. A **pool acquire timeout is inconclusive** — it neither counts nor resets (70 of 718 failures in the 11-16 outage were acquire timeouts). Results are handled one at a time (single-flight chain); an older result arriving late is discarded; the row's metadata is folded at most once per 25 s and at the clear.
+- **Blind key `db-unreachable:blind` (warning):** its own 30 s timer inside the family (not the heartbeat, which never runs when switched off or when its start throws); fires when no result for 2 minutes, naming "never reported", "stale" or "switched off". **Stated limit:** on a switched-off monitor the blind row mints once and has no in-process clear — a human resolve silences it for the life of the process.
+- **Inherited limit:** an outage that crashes or wedges the app is not reported from inside it (the liveness watch's job). Symptom alerts (archive writers, pool, idle monitor, cron claims) still follow and share this cause; `db-pool-idle-in-tx:blind` is unchanged.
+
+## 2. System Manual — Chapter 7 §15 (Health Monitor), the Database row
+Add the paging note: "A failed `SELECT 1` (the query threw — not a slow answer, which is the latency leg) is counted; three in a row raise the critical `db-unreachable` alert, six good probes clear it with the measured span (B-DB-REACHABILITY-ALERT, live <SHA, DATE>). **Delivery is not immediate:** every row waits for the alert dispatcher's 15-minute promotion (≈10 min on 11-16); making critical rows promote within a minute is a proposal on Kyle's list, not built." No change to the simulated recovery framework (RISK-046).
+
+## 3. Observation result and the F-1 positive control (from the pre-registered criterion — quote it, then the outcome)
+- Criterion (scope, before data): *"7 days of normal operation with 0 `db-unreachable:*` rows other than a real outage … A fire with the database answering is a FAIL and reopens OBJ-1."*
+- **F-1 (Langston):** a real `db-unreachable:` row through the real `addAlert` path at or before window open, OR the close states the live mint arm is UNEXERCISED and the 7-day zero is not evidence it fires. Write whichever happened; never the second as a pass.
+
+## 4. Other rows
+- `RUNNING_ISSUES` `#1217`: close with the record. New proposal line (OBJ-6, disposition "decision required"): *"critical alert rows promote within a minute"*, owner to be slotted by Kyle; it would also shrink the deferred-clear complexity.
+- `DEPLOY_WINDOWS` (line 106 at Step 4): close with its reason code at window end. `GOVERNANCE_EXCEPTIONS`: the declared-open row filed when the 7-day observation starts flips to open-retired at close.
+- `SPRINT_TO_LIVE_PLAN` row 59g4: live state. Note for 2d's reader: 2d's outage predicate (`isDbConnectionClassError`) and this family's counted classes are separate lists — compare them by hand at 2d's Step 10.

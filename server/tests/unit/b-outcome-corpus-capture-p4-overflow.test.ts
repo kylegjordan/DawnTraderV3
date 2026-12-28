@@ -10,7 +10,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // which is after beforeEach has already reset the mock.
 const h = vi.hoisted(() => ({ execute: vi.fn((..._args: unknown[]) => Promise.resolve({ rows: [] as unknown[] })) }));
 
-vi.mock('../../db', () => ({ db: { execute: h.execute }, pool: {} }));
+// Row 119 P6: each chunk checks out its own client and runs on `drizzle({ client })`; both are faked onto `h.execute`.
+const fakeClient = vi.hoisted(() => () => ({
+  once: () => undefined,
+  removeListener: () => undefined,
+  release: () => undefined,
+}));
+vi.mock('../../db', () => ({ db: { execute: h.execute }, pool: { connect: () => Promise.resolve(fakeClient()) } }));
+vi.mock('drizzle-orm/node-postgres', () => ({ drizzle: () => ({ execute: h.execute }) }));
 vi.mock('../../services/data-archive/archive-config', () => ({
   getArchiveConfig: vi.fn(() => ({ exitDecisionEnabled: true })),
 }));
@@ -66,7 +73,7 @@ describe('the real batch writer reports every outcome to the ledger', () => {
   it('positive control: a flushed row is written and its minute complete', async () => {
     exit('t-1', M0 + 10_000);
     expect(engineRow(M0)).toMatchObject({ attempted: 1, enqueued: 1, written: 0, pending: 1, complete: false });
-    await m.writer.stopArchiveBatchWriter(); // flushes every buffer once
+    await m.writer._runFlushTickForTests(); // flushes every buffer once
     expect(h.execute).toHaveBeenCalledTimes(1);
     expect(engineRow(M0)).toMatchObject({ written: 1, pending: 0, complete: true });
   });
@@ -76,7 +83,7 @@ describe('the real batch writer reports every outcome to the ledger', () => {
     exit('t-1', M0 + 10_000);
     exit('t-2', M0 + 20_000); // the queue is full: t-1 is dropped to make room
     expect(engineRow(M0)).toMatchObject({ attempted: 2, enqueued: 2, lostOverflow: 1, pending: 1, complete: false });
-    await m.writer.stopArchiveBatchWriter();
+    await m.writer._runFlushTickForTests();
     expect(engineRow(M0)).toMatchObject({ attempted: 2, written: 1, lostOverflow: 1, pending: 0, complete: false });
   });
 
@@ -85,7 +92,7 @@ describe('the real batch writer reports every outcome to the ledger', () => {
     h.execute.mockImplementation(() => Promise.reject(new Error('db down')));
     exit('t-1', M0 + 10_000);
     exit('t-2', M0 + 70_000); // a different minute: each loss is charged to its own row's minute
-    await m.writer.stopArchiveBatchWriter();
+    await m.writer._runFlushTickForTests();
     expect(engineRow(M0)).toMatchObject({ written: 0, lostFlush: 1, pending: 0, complete: false });
     expect(engineRow(M0 + 60_000)).toMatchObject({ written: 0, lostFlush: 1, complete: false });
     errSpy.mockRestore();

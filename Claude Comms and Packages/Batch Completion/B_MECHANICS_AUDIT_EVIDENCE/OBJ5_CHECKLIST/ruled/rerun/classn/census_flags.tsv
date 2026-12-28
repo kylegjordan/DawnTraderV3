@@ -1,0 +1,363 @@
+R1	R1_PERITEM_P1_FILLED.md	115	catch server/services/signal-orchestrator.ts:3781	SINK
+R1	R1_PERITEM_P1_FILLED.md	115	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	118	catch server/services/signal-orchestrator.ts:3781	SINK
+R1	R1_PERITEM_P1_FILLED.md	118	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	121	catch server/services/signal-orchestrator.ts:3781	SINK
+R1	R1_PERITEM_P1_FILLED.md	121	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	124	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	127	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	130	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	133	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	136	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	139	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	142	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	145	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	148	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	151	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	154	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	157	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	160	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	163	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	166	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	169	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	172	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	175	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	178	catch server/services/signal-orchestrator.ts:3781	SINK
+R1	R1_PERITEM_P1_FILLED.md	178	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	181	catch server/services/signal-orchestrator.ts:3781	SINK
+R1	R1_PERITEM_P1_FILLED.md	181	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	184	catch server/services/signal-orchestrator.ts:3781	SINK
+R1	R1_PERITEM_P1_FILLED.md	184	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	187	catch server/services/signal-orchestrator.ts:3781	SINK
+R1	R1_PERITEM_P1_FILLED.md	187	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	190	catch server/services/signal-orchestrator.ts:3781	SINK
+R1	R1_PERITEM_P1_FILLED.md	190	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	193	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	196	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	199	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	202	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	205	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	208	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	211	catch server/services/signal-orchestrator.ts:3781	R6
+R1	R1_PERITEM_P1_FILLED.md	307	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P1_FILLED.md	310	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P1_FILLED.md	316	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P1_FILLED.md	319	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P1_FILLED.md	325	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P1_FILLED.md	328	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P1_FILLED.md	334	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P1_FILLED.md	337	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P1_FILLED.md	343	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P1_FILLED.md	346	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P1_FILLED.md	352	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P1_FILLED.md	358	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P1_FILLED.md	361	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P1_FILLED.md	367	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P1_FILLED.md	370	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R1	R1_PERITEM_P2_FILLED.md	397	catch server/services/active-execution-engine.ts:9161	R6
+R1	R1_PERITEM_P2_FILLED.md	400	catch server/services/active-execution-engine.ts:9161	R6
+R1	R1_PERITEM_P2_FILLED.md	403	catch server/services/active-execution-engine.ts:9161	R6
+R1	R1_PERITEM_P2_FILLED.md	406	catch server/services/active-execution-engine.ts:9161	R6
+R1	R1_PERITEM_P2_FILLED.md	409	catch server/services/active-execution-engine.ts:9161	R6
+R1	R1_PERITEM_P3_FILLED.md	7	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	7	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	10	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	10	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	28	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	28	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	31	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	31	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	46	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	46	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	64	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	64	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	79	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	79	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	82	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	82	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	91	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	91	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	109	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	109	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	124	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	124	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	127	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	127	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	136	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	136	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	139	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	139	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	142	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	142	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	160	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	160	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	175	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	175	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	178	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	178	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	187	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	187	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	205	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	205	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	220	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	220	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	223	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	223	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	232	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	232	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	235	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	235	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	238	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	238	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	241	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	241	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	259	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	259	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	265	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	265	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	268	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	268	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	286	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	286	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	301	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	301	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P3_FILLED.md	304	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R1	R1_PERITEM_P3_FILLED.md	304	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	R6
+R1	R1_PERITEM_P4_FILLED.md	7	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	10	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	13	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	16	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	19	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	22	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	25	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	28	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	31	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	40	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	43	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	46	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	49	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	52	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	61	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	64	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	67	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	70	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	73	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	76	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	79	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	82	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	85	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	94	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	97	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	100	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	103	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	109	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	112	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	121	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	124	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	127	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	130	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	133	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	142	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	145	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	148	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	151	catch server/asset_classes/xstock_spot/scanner.ts:1156	SINK
+R1	R1_PERITEM_P4_FILLED.md	238	catch server/asset_classes/xstock_spot/active-dispatch.ts:278	SINK
+R2	R2_PERITEM_P1_FILLED.md	307	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	310	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	313	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	316	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	319	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	322	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	325	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	328	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	331	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	334	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	337	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	340	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	343	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	346	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	349	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	352	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	355	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	358	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	361	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	364	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	367	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P1_FILLED.md	370	catch server/services/signal-orchestrator.ts:2746	R6
+R2	R2_PERITEM_P2_FILLED.md	7	catch server/services/signal-orchestrator.ts:3781	SINK
+R2	R2_PERITEM_P2_FILLED.md	64	catch server/services/signal-orchestrator.ts:3781	SINK
+R2	R2_PERITEM_P2_FILLED.md	121	catch server/services/signal-orchestrator.ts:3781	SINK
+R2	R2_PERITEM_P2_FILLED.md	178	catch server/services/signal-orchestrator.ts:3781	SINK
+R2	R2_PERITEM_P2_FILLED.md	235	catch server/services/signal-orchestrator.ts:3781	SINK
+R2	R2_PERITEM_P2_FILLED.md	292	catch server/services/signal-orchestrator.ts:3781	SINK
+R2	R2_PERITEM_P2_FILLED.md	349	catch server/services/signal-orchestrator.ts:3781	SINK
+R2	R2_PERITEM_P2_FILLED.md	466	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	472	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	475	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	478	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	484	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	487	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	493	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	496	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	502	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	505	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	508	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	511	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	517	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	520	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	526	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	529	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	535	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	538	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	541	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P2_FILLED.md	544	boundary buildSizedSignalForStrategy @ server/services/signal-orchestrator.ts:639	SINK
+R2	R2_PERITEM_P3_FILLED.md	58	boundary getFrictionForAssetClass @ server/core/math/cost-model.ts:72	SINK
+R2	R2_PERITEM_P3_FILLED.md	58	boundary getFrictionForAssetClass @ server/core/math/cost-model.ts:72	R6
+R2	R2_PERITEM_P3_FILLED.md	61	boundary getFrictionForAssetClass @ server/core/math/cost-model.ts:72	SINK
+R2	R2_PERITEM_P3_FILLED.md	61	boundary getFrictionForAssetClass @ server/core/math/cost-model.ts:72	R6
+R2	R2_PERITEM_P4_FILLED.md	7	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	10	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	13	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	16	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	19	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	22	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	25	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	28	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	31	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	34	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	37	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	40	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	43	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	46	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	49	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	52	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	55	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	58	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	61	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	64	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	67	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	70	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	73	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	76	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	79	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	82	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	85	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	88	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	91	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	94	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	97	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	100	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	103	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	106	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	109	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	112	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	115	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	118	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	121	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	124	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	127	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	130	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	133	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	136	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	139	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	142	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	145	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	148	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	151	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	154	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	157	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	160	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	163	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	166	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	169	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	172	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	175	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	178	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	181	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	184	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	187	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	190	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	193	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	196	catch server/services/active-execution-engine.ts:9161	R6
+R2	R2_PERITEM_P4_FILLED.md	202	catch server/services/active-execution-engine.ts:8803	R6
+R2	R2_PERITEM_P4_FILLED.md	205	catch server/services/active-execution-engine.ts:8803	R6
+R2	R2_PERITEM_P4_FILLED.md	208	catch server/services/active-execution-engine.ts:8803	R6
+R2	R2_PERITEM_P4_FILLED.md	211	catch server/services/active-execution-engine.ts:8803	R6
+R2	R2_PERITEM_P4_FILLED.md	214	catch server/services/active-execution-engine.ts:8803	R6
+R2	R2_PERITEM_P4_FILLED.md	217	catch server/services/active-execution-engine.ts:8803	R6
+R2	R2_PERITEM_P4_FILLED.md	220	catch server/services/active-execution-engine.ts:8803	R6
+R2	R2_PERITEM_P4_FILLED.md	223	catch server/services/active-execution-engine.ts:8803	R6
+R2	R2_PERITEM_P4_FILLED.md	226	catch server/services/active-execution-engine.ts:8803	R6
+R2	R2_PERITEM_P4_FILLED.md	229	catch server/services/active-execution-engine.ts:8803	R6
+R2	R2_PERITEM_P4_FILLED.md	232	catch server/services/active-execution-engine.ts:8803	R6
+R2	R2_PERITEM_P4_FILLED.md	235	catch server/services/active-execution-engine.ts:8803	R6
+R2	R2_PERITEM_P4_FILLED.md	238	catch server/services/active-execution-engine.ts:8803	R6
+R2	R2_PERITEM_P4_FILLED.md	241	catch server/services/active-execution-engine.ts:8803	R6
+R2	R2_PERITEM_P6_FILLED.md	25	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	40	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	43	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	55	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	58	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	64	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	79	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	82	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	94	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	97	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	106	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	109	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	121	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	124	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	133	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	136	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	148	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	151	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	172	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	187	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	190	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	202	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	205	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	223	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	226	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	238	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	241	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	253	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	256	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	262	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	265	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	271	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	274	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	280	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	283	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	307	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	322	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	325	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	337	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	340	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	352	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	367	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	370	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	382	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	385	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	397	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	412	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	415	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	427	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	430	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	445	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	448	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	460	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	463	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	478	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	481	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	487	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	490	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	511	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	526	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	529	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	541	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	544	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	550	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	565	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	568	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	580	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK
+R2	R2_PERITEM_P6_FILLED.md	583	boundary _closePositionBody @ server/services/active-execution-engine.ts:5812	SINK

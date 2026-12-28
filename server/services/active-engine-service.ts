@@ -23,7 +23,7 @@ import { asValidAssetClass } from '../../shared/asset-classes.js';
 import { resolveFillDepthGateConfig } from './execution/depth-gate-config.js';
 import { withModeShared, withPositionClose } from './execution/position-close-latch.js';
 import { getFrictionForAssetClass } from '../core/math/cost-model.js';
-import { computeRealizedPnl, referenceFillPrice, closeFillCosts } from '../core/math/trade-pnl.js';
+import { computeRealizedPnl, referenceFillPrice, closeFillCosts, persistedHonestNetPnl } from '../core/math/trade-pnl.js';
 import { rtbMetricsService } from './rtb-metrics-service.js';
 import { krakenWebSocketAdapter } from '../exchanges/kraken/kraken-websocket-adapter.js';
 import { c5FinancialDiagnostics } from './c5-financial-diagnostics.js';
@@ -123,8 +123,10 @@ export async function healOrphanManagerQueued(): Promise<boolean> {
  *  a genuine failure followed by a legitimate opposite flip re-reads the NEW value, and every body is phrased about the
  *  flag's current value ("is not true" / "reads … as intended"), so no body gives a wrong instruction. Do not turn it
  *  into an outcome claim. Callers pass their own `mode` (condition 1) so the re-read and the key follow the write.
- *  KNOWN LIMIT: `storage.updateSystemContext` is a bare UPDATE — with no row for the mode it writes nothing and does not
- *  throw, so no alert fires (#1166, row 2a0j). */
+ *  Since B-SYSTEM-CONTEXT-ROW-INVARIANT (#1166, row 2a0j, P-7) `storage.updateSystemContext` THROWS
+ *  `[SystemContextRowMissing]` when the mode has no row, so a write to a missing row reaches this alert in its
+ *  conservative form ("no system_context row was found on re-read") — and the row's absence also raises its own
+ *  `system-context-row-missing:<mode>` alert at boot. */
 async function raiseEngineFlagWriteAlert(which: 'start' | 'stop', err: unknown, mode: ActiveEngineMode = 'paper'): Promise<void> {
   const msg = (err as any)?.message ?? String(err);
   const intended = which === 'start';
@@ -561,17 +563,26 @@ async function closeStaleRecordAtReferenceBody(
           exitObservedAtMs: quote.observedAt,
           exitFillArm: 'synthetic_reference',
         };
+        let persisted;
         if (guarded) {
           const result = await storage.closePaperXstockTrade(trade, position, close);
           if (!result.committed) return result.trade?.closedAt ? 'already_closed' : 'left_open';
+          persisted = result.trade;
         } else {
           // ⛔ B-DB-UNREACHABLE-POSTURE PL-7 (#1260): the write only matches an OPEN record, so no row means another writer
           // booked it between this pass's read and its write — report it as already closed, exactly as the guarded arm does.
-          if (!(await storage.updateClosedTrade(mode, trade.id, close))) {
+          persisted = await storage.updateClosedTrade(mode, trade.id, close);
+          if (!persisted) {
             console.warn(`[B-DB-UNREACHABLE-POSTURE][PATH11_ALREADY_BOOKED:${mode}] ${trade.symbol} trade=${trade.id}: record closed by another writer before this pass wrote it — nothing booked`);
             return 'already_closed';
           }
         }
+        // B-BALANCE-CORRECTNESS-PROOF OBJ-2 (Langston ruling on coverage): this close computes a real net, so it gets the
+        // same round-trip check as the engine's own close — engine net against the row's persisted net as money held reads it.
+        c5FinancialDiagnostics.logPnlReconciliation(
+          mode, trade.id, trade.symbol, grossPnl, entryFee, entrySlippage, exitFee, exitSlippage, netPnl,
+          persistedHonestNetPnl(persisted),
+        );
 
         // Emit trade lifecycle event for diagnostics
         const strategy = trade.strategyName || 'unknown';

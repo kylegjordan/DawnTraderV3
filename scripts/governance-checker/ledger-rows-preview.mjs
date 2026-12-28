@@ -14,13 +14,14 @@
 //    grep that file for the batch and row before pre-registering.
 import { execFileSync } from 'node:child_process';
 import { computeBatchStates, anchorClosedBatches, applyCutoff } from './poller.mjs';
-import { gitLog, completionReportCommitTime, scopeCommitTime, checkLedgerRows, findGlobDoc, REPO_ROOT } from './checker.mjs';
+import { gitLog, completionReportCommitTime, scopeCommitTime, checkLedgerRows, findGlobDoc, REPO_ROOT, loadAliasesAtGovRef } from './checker.mjs';
 import { ENFORCEMENT_CUTOFF_MS, LEDGER_ROWS, GOV_REF } from './config.mjs';
 
 const ref = GOV_REF; // P58 (6): the one GOV_REF/GOV_BRANCH resolution, config.mjs
 const commits = gitLog(300);
 const sha = execFileSync('git', ['rev-parse', '--short', ref], { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
-const { batches } = computeBatchStates(commits);
+const aliases = loadAliasesAtGovRef(); // B-BATCH-ID-ALIAS-GRAMMAR: refuses (throws) if the alias file cannot be read
+const { batches } = computeBatchStates(commits, aliases);
 for (const b of batches) {
   b.completionAddTime = completionReportCommitTime(b.batchId);
   b.scopeAddTime = scopeCommitTime(b.batchId);

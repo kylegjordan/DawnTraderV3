@@ -224,7 +224,12 @@ function makeEngine(): Stub {
     _coldMarkTicks: 0,
     _coldMarkPending: new Map(),
     // Stubbed on the instance (see header).
-    _recordPriceSkip: vi.fn(async (..._a: unknown[]) => undefined),
+    // B-DISPLAY-TRIGGER-PRICE P1: the stub keeps the real recorder's one synchronous side effect this harness depends
+    // on — the tick's skip note — so a price-skip tick is not read as an exit path with no record.
+    _recordPriceSkip: vi.fn(async function (this: Stub, ...a: unknown[]) {
+      const [position, reason, detail] = a as [{ id: string }, string, string | undefined];
+      this._noteExitSkip(position.id, reason, detail ?? null);
+    }),
     _recordBookStateEvent: vi.fn(async (..._a: unknown[]) => undefined),
     closePosition: vi.fn(async (..._a: unknown[]) => undefined),
   });
@@ -507,7 +512,12 @@ async function replayRecovery(tape: RecoveryEvent[], requireMovement: boolean, h
   eng.checkExitConditions = (position: { id: string }, ...args: unknown[]) => {
     reached = true;
     admitted = !requireMovement || position.id !== owner || movementReady;
-    return admitted ? evaluate(position, ...args) : null;
+    if (admitted) return evaluate(position, ...args);
+    // B-DISPLAY-TRIGGER-PRICE P1: the candidate hold this harness models is a no-decision tick, so it says so — the
+    // engine logs a tick with neither a decision nor a skip reason as an uncovered exit path, and the real evaluator
+    // (skipped here) is what writes the decision note in production.
+    eng._noteExitSkip(position.id, 'test_candidate_hold');
+    return null;
   };
   let previous: Frame | undefined;
   let moves = 0;

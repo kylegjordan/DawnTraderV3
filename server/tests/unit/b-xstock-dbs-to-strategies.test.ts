@@ -150,11 +150,15 @@ describe('source fences — the wiring the unit tests above cannot reach', () =>
   });
 
   it('every one of the eight post-detect archive sites records detectDbsScore', () => {
-    const sites = evalCycle.split('archiveSignalEval({').length - 1;
+    // Two call shapes: a direct `archiveSignalEval({ … });`, and (row 114 P4(d)) the admitted row, built by a thunk handed
+    // to `archiveAdmittedThenOpen(xOpenTrade, counters, archiveSignalEval, () => ({ … }));`. Both are sites.
+    const SITE = /archiveSignalEval\(\{|archiveSignalEval, \(\) => \(\{/;
+    const sites = evalCycle.split(SITE).length - 1;
     expect(sites).toBe(8);
+    expect(evalCycle.split('archiveSignalEval, () => ({').length - 1).toBe(1);
     // Comments are stripped first: a comment naming the key must not satisfy the fence.
     const stripComments = (t: string) => t.replace(/\/\/[^\n]*/g, '');
-    const blocks = evalCycle.split('archiveSignalEval({').slice(1).map((b) => stripComments(b.slice(0, b.indexOf('});'))));
+    const blocks = evalCycle.split(SITE).slice(1).map((b) => stripComments(b.slice(0, b.search(/\}\)\)?;/))));
     for (const b of blocks) expect(b).toMatch(/\bdetectDbsScore\s*[,}]/);
   });
 

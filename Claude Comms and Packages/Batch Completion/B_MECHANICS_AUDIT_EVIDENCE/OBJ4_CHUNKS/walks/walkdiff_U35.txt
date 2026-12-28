@@ -1,0 +1,28 @@
+U35 core/metrics/calibration-epoch.ts:68 fn=getCalibrationEpoch refs=41 uncited=26 stops=["ANONYMOUS (anonymous function passed to startCryptoSpotArchiver()\r\n        .catch(err => {\r\n          console.error('[B7)", 'INSIDE TRY WITH CATCH at server/index.ts', 'INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts', 'INSIDE TRY WITH CATCH at server/services/cron-occurrence-runner.ts', 'INSIDE TRY WITH CATCH at server/services/data-archive/refusal-capture.ts', 'INSIDE TRY WITH CATCH at server/services/vts-runner.ts', 'INSIDE TRY WITH CATCH at server/services/vts-service.ts', 'INSIDE TRY WITH CATCH at server/services/vts-trade-persistence.ts', 'INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)', 'SEEN (initializeAwarenessScheduler)', 'SEEN (runCronMissedCatchupHarness)', 'SEEN (runExcursionJob)', 'TOP LEVEL']
+    UNCITED server/services/excursion/excursion-job.ts:140  calibrationEpoch: (lane: 'vts' | 'paper', assetClass: string) => number;
+    UNCITED server/services/excursion/excursion-job.ts:386  await write(io, exec, result, c, { fillAtMs: d.fillAtMs, fillBasis: d.fillBasis }, refused
+    UNCITED server/services/excursion/excursion-cron.ts:57  const result = await runExcursionJob({
+    UNCITED server/services/cron-registry.ts:89  run: (context: CronScheduledRunContext) => Promise<CronJobRunResult | void>;
+    UNCITED server/jobs/formula-auto-audit.ts:235  run: async () => {
+    UNCITED server/index.ts:803  await registerFormulaAuditJob();
+    UNCITED server/jobs/feed-integrity-auto-check.ts:321  run: async () => {
+    UNCITED server/jobs/feed-integrity-auto-check.ts:383  await initFeedIntegrityAutoCheck();
+    UNCITED server/index.ts:804  await registerFeedIntegrityJob();
+    UNCITED server/services/xstock-universe-cron.ts:51  run: async () => {
+    UNCITED server/index.ts:113  await registerXstockUniverseCron();
+    UNCITED server/services/xstock-qd-probe-cron.ts:86  run: async (context) => {
+    UNCITED server/index.ts:128  await registerXstockQdProbeCron();
+    UNCITED server/services/crypto-universe-refresh-cron.ts:53  run: async (ctx) => {
+    UNCITED server/startup/passive-archive-bootstrap.ts:293  .then(() => registerCryptoUniverseRefreshCron())
+    UNCITED server/services/awareness-scheduler.ts:49  run: async () => {
+    UNCITED server/index.ts:1611  await initializeAwarenessScheduler();
+    UNCITED server/services/awareness-scheduler.ts:69  run: async () => {
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:69  run: async (context) => {
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:117  registerSynthetic(job, job === oldJob ? 'xstock_qd_probe_cron' : 'formula_audit_cron', asy
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:339  runCronMissedCatchupHarness(process.argv.slice(2))
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:119  registerSynthetic(failureJob, 'formula_audit_cron', async (at) => {
+    UNCITED server/scripts/b-cron-missed-catchup-harness.ts:124  registerSynthetic(laneJob, 'formula_audit_cron', async () => {
+    UNCITED server/services/excursion/excursion-job.ts:408  await write(io, exec, result, c, { fillAtMs: null, fillBasis: 'bar_through_limit' }, refus
+    UNCITED server/services/excursion/excursion-job.ts:427  await write(io, exec, result, c, { fillAtMs: fill, fillBasis: d.fillBasis }, res, now);
+    UNCITED server/storage.ts:701  createClosedTrade(mode: TradingMode, trade: ClosedTradeWrite<Omit<InsertClosedTrade, 'mode
+TOTAL distinct non-test caller refs 41, cited 15, uncited 26

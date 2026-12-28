@@ -30,6 +30,7 @@ import { buildWriteKeyLedger, formatWriteKeyLedger, WriteKeyAccumulator, type Re
 import { krakenAssetPairsService } from '../markets/kraken-asset-pairs-service.js';
 import { pairwiseStatedSides } from './market-data/stated-sides.js';
 import { krakenPriceSourceDiagnostics } from './market-data/kraken-price-source-diagnostics.js';
+import { restRttSend, restRttOk, restRttFailed, restRttNeverSent, type RestRttTicket } from './market-data/rest-rtt-telemetry.js';
 
 export type PriceSourceTag = 'kraken_ws' | 'kraken_rest';
 
@@ -374,13 +375,21 @@ class UnifiedPriceCache {
 
     for (let i = 0; i < pairs.length; i += this.BATCH_SIZE) {
       const chunk = pairs.slice(i, i + this.BATCH_SIZE);
+      // Row 65 OBJ-3 P7 (Langston C-1): the poll is counted at the SEND instant, the first line inside `fn`, and the
+      // wait for a send slot is measured from here. `rtt` being set tells the catch below which of its two objects it holds:
+      // `safeFetch`'s rate-budget refusal (nothing went out) or a failure after the send. Counting only; no stamp moves.
+      const queuedAtMono = performance.now();
+      let rtt: RestRttTicket | null = null;
       try {
         await this.safeFetch(1, async () => {
+          rtt = restRttSend('rest_poller', queuedAtMono);
           const data = await this.krakenService.getTicker(chunk.join(','));
           unresolved += this.fileRestResponse(data, sent, 'rest_poller', now, writes);
+          restRttOk(rtt, chunk);
           console.log(`[A4.R10R-1][PriceCache][${bucket.type}] refreshed ${chunk.length} symbols`);
         });
       } catch (err: any) {
+        if (rtt) restRttFailed(rtt); else restRttNeverSent('rest_poller');
         console.warn(`[A4.R10R-1][PriceCache][${bucket.type}] Batch fetch error:`, err.message);
       }
     }

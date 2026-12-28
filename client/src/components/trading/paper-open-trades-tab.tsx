@@ -64,13 +64,22 @@ interface IntegrityStatus {
   status: 'OK' | 'OVER_LIMIT';
 }
 
+// B-DISPLAY-TRIGGER-PRICE P5 (pre-audit F-11, Q-1): the header's unrealized figure is the SERVER's midpoint total
+// over the open rows — not a sum of the rows, which now carry the exit-decision price. A row with no midpoint is
+// excluded and counted, never valued at entry. The four fields this type used to declare (currentBalance,
+// totalPositionValue, netPnl, netPnlPercent) were never rendered and are gone from the route.
+interface MidpointUnrealized {
+  netPnl: number;
+  positionsCounted: number;
+  positionsOpen: number;
+  excludedNoPrice: number;
+  pendingEntries: number;
+}
+
 interface PortfolioSummaryLite {
   startingBalance: number;
-  currentBalance: number;
   realizedBalance?: number;
-  totalPositionValue: number;
-  netPnl: number;
-  netPnlPercent: number;
+  midpointUnrealized?: MidpointUnrealized;
 }
 
 interface ActiveTradesResponse {
@@ -86,7 +95,6 @@ function IntegrityBanner({
   integrity,
   uiCount,
   portfolio,
-  openTradesNetPnlSum,
   onCloseAll,
   isClosingAll,
   onResetAll,
@@ -95,7 +103,6 @@ function IntegrityBanner({
   integrity: IntegrityStatus;
   uiCount: number;
   portfolio: PortfolioSummaryLite;
-  openTradesNetPnlSum: number;
   onCloseAll: () => void;
   isClosingAll: boolean;
   onResetAll: () => void;
@@ -136,13 +143,34 @@ function IntegrityBanner({
               {integrity.slotsAvailable}
             </span>
           </div>
-          {/* Phase 8.8.4-A.2: Portfolio Value (unrealized) = Current Balance + Unrealized Net P/L */}
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground">Portfolio Value (unrealized):</span>
-            <span className={cn("font-bold", ((portfolio.realizedBalance ?? 0) + openTradesNetPnlSum) >= (portfolio.startingBalance ?? 0) ? "text-green-600" : "text-red-600")}>
-              ${((portfolio.realizedBalance ?? 0) + openTradesNetPnlSum).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-          </div>
+          {/* Phase 8.8.4-A.2: Portfolio Value (unrealized) = realized balance + unrealized net P/L. B-DISPLAY-TRIGGER-PRICE
+              P5: the unrealized part is the server's MIDPOINT valuation (Q-1 — a total estimates equity, so it uses the
+              midpoint; each row shows the exit-decision price). Labelled, with how many positions it covers. */}
+          {(() => {
+            const mid = portfolio.midpointUnrealized;
+            if (!mid) {
+              return (
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">Portfolio Value (unrealized, midpoint):</span>
+                  <span className="font-bold text-muted-foreground">unavailable</span>
+                </div>
+              );
+            }
+            const value = (portfolio.realizedBalance ?? 0) + mid.netPnl;
+            return (
+              <div className="flex items-center gap-2" data-testid="portfolio-value-midpoint">
+                <span className="text-muted-foreground" title="Realized balance plus the open positions' unrealized net P/L valued at the MIDPOINT price (between bid and ask), after estimated fees. Each row below shows the price the exit check compares to the stop and target instead, so the rows do not add up to this figure. A position with no midpoint is left out and counted, never valued at its entry price; pending entries are not positions yet.">
+                  Portfolio Value (unrealized, midpoint):
+                </span>
+                <span className={cn("font-bold", value >= (portfolio.startingBalance ?? 0) ? "text-green-600" : "text-red-600")}>
+                  ${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {mid.positionsCounted} of {mid.positionsOpen} positions{mid.excludedNoPrice > 0 ? `; ${mid.excludedNoPrice} without a price excluded` : ''}
+                </span>
+              </div>
+            );
+          })()}
         </div>
 
         <div className="flex items-center gap-3">
@@ -378,8 +406,8 @@ export default function PaperOpenTradesTab({ mode }: { mode?: 'paper' | 'live' }
   }
 
   const integrity = data?.integrity || { systemCount: 0, maxOpenTrades: 0, slotsAvailable: 0, status: 'OK' as const };
-  const portfolio = data?.portfolio || { startingBalance: 0, currentBalance: 0, realizedBalance: 0, totalPositionValue: 0, netPnl: 0, netPnlPercent: 0 };
-  const openTradesNetPnlSum = rows.reduce((sum, pos) => sum + (Number(pos.netPnl) || 0), 0);
+  // No payload yet ⇒ no midpoint block, and the banner says "unavailable" rather than inventing a zero.
+  const portfolio: PortfolioSummaryLite = data?.portfolio || { startingBalance: 0, realizedBalance: 0 };
 
   return (
     <section data-testid="paper-open-trades-tab">
@@ -408,7 +436,6 @@ export default function PaperOpenTradesTab({ mode }: { mode?: 'paper' | 'live' }
         integrity={integrity}
         uiCount={rows.length}
         portfolio={portfolio}
-        openTradesNetPnlSum={openTradesNetPnlSum}
         onCloseAll={() => closeAllMutation.mutate()}
         isClosingAll={closeAllMutation.isPending}
         onResetAll={() => resetSessionMutation.mutate()}
@@ -460,7 +487,8 @@ export default function PaperOpenTradesTab({ mode }: { mode?: 'paper' | 'live' }
           extraHeaders={
             <>
               {/* Lane MOVED to the after-Symbol group (Kyle 2026-07-29) — see the comment there. */}
-              <th className="px-3 py-2 text-left font-medium text-muted-foreground" title="Price feed this row's Current value came from (WS = live Kraken WebSocket; REST = polling fallback).">Source</th>
+              {/* B-DISPLAY-TRIGGER-PRICE P5: Current is now the exit-decision price, so this cell names what it is. */}
+              <th className="px-3 py-2 text-left font-medium text-muted-foreground" title="What the Current price is: BID = the bid the exit check compares to the stop and target; MARK = the mid-market mark it uses where the bid is not armed (shown with why). '—' when no price is shown — the Current cell says why.">Source</th>
               <th className="px-3 py-2 text-left font-medium text-muted-foreground">Actions</th>
             </>
           }

@@ -43,8 +43,8 @@ MUTATIONS = [
                                                     '    print("%d hit(s)%s" % (len(hits), FOOTER if hits else ""))')),
     ("recall: ANY word instead of every word", mut("dt_recall.py", "            if all(w in l.lower() for w in ws):",
                                                    "            if any(w in l.lower() for w in ws):")),
-    ("recall: --alias ignored", mut("dt_recall.py", "        if a.startswith(\".\") or not os.path.isdir(adir) or (alias and a != alias):",
-                                    "        if a.startswith(\".\") or not os.path.isdir(adir):")),
+    ("recall: --alias ignored", mut("dt_recall.py", "        if a.startswith(\".\") or a in dt_index.RAW_STORES or not os.path.isdir(adir) or (alias and a != alias):",
+                                    "        if a.startswith(\".\") or a in dt_index.RAW_STORES or not os.path.isdir(adir):")),
     ("recall: --since ignored", mut("dt_recall.py", "            if m and (not since or m.group(1) >= since):", "            if m:")),
     ("recall: --batch ignored", mut("dt_recall.py", "    if batch:\n        keep = set()", "    if False:\n        keep = set()")),
     ("recall: --actions searches the text instead", mut("dt_recall.py", "    if actions:\n        tsv", "    if False:\n        tsv")),
@@ -85,6 +85,13 @@ MUTATIONS = [
         "            if batch and batch.lower() not in r.lower():", "            if batch and batch not in r:")),
     ("recall: the date check reduced to a Unicode-wide shape test (no reality check)", mut("dt_recall.py",
         're.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", v) and _real_date(v)', 're.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", v)')),
+    # B-CONVERSATION-INDEX, Langston Step 4 part B: one raw-store set, imported at every site
+    ("recall: searches a raw store", mut("dt_recall.py",
+        '        if a.startswith(".") or a in dt_index.RAW_STORES or not os.path.isdir(adir) or (alias and a != alias):',
+        '        if a.startswith(".") or not os.path.isdir(adir) or (alias and a != alias):')),
+    ("recall: skips codex-raw by a literal, not the list", mut("dt_recall.py",
+        '        if a.startswith(".") or a in dt_index.RAW_STORES or not os.path.isdir(adir) or (alias and a != alias):',
+        '        if a.startswith(".") or a == "codex-raw" or not os.path.isdir(adir) or (alias and a != alias):')),
 ]
 
 

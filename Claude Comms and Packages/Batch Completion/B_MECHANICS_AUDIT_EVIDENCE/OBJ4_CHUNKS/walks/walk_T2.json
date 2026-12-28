@@ -1,0 +1,4209 @@
+{
+ "tool": "obj4_callwalk.mjs",
+ "root": "C:\\Users\\kyleg\\AppData\\Local\\Temp\\claude\\082dc79f682c0b74\\66dbb030-b3cb-4448-8086-39344c645007\\scratchpad\\pin101m",
+ "head": "8c8b46bf6ca88ab29d0cc719d508b5a646192ded",
+ "alias_links": [
+  "server/services/vts-runner.ts:1207",
+  "server/services/vts-runner.ts:2737",
+  "server/services/vts-runner.ts:5410",
+  "server/services/vts-runner.ts:5562"
+ ],
+ "ts_version": "5.6.3",
+ "program_files": 1469,
+ "program_by_dir": {
+  "client/src .tsx": 164,
+  "client/src .ts": 21,
+  "shared .ts": 13,
+  "server/db-outage.ts .ts": 1,
+  "server/db-pool-alerts.ts .ts": 1,
+  "server/db-pool-guards.ts .ts": 1,
+  "server/db-pool-instrument.ts .ts": 1,
+  "server/db-reachability-probe.ts .ts": 1,
+  "server/db-tls-boot-check.ts .ts": 1,
+  "server/db-tls-boot-gate.ts .ts": 1,
+  "server/db.ts .ts": 1,
+  "server/debug-canonical.ts .ts": 1,
+  "server/index.ts .ts": 1,
+  "server/routes.ts .ts": 1,
+  "server/storage.ts .ts": 1,
+  "server/test-commands.ts .ts": 1,
+  "server/test-resilience-phases3-6.ts .ts": 1,
+  "server/test-symbol-canonicalizer.ts .ts": 1,
+  "server/types.ts .ts": 1,
+  "server/unhandled-rejection-backstop.ts .ts": 1,
+  "server/vite.ts .ts": 1,
+  "server/agent .ts": 4,
+  "server/api .ts": 1,
+  "server/asset_classes .ts": 53,
+  "server/audit .ts": 1,
+  "server/bootstrap .ts": 1,
+  "server/config .ts": 20,
+  "server/core .ts": 91,
+  "server/db .ts": 2,
+  "server/diagnostics .ts": 3,
+  "server/exchanges .ts": 6,
+  "server/jobs .ts": 3,
+  "server/lib .ts": 1,
+  "server/markets .ts": 6,
+  "server/middleware .ts": 2,
+  "server/optimization .ts": 1,
+  "server/routes .ts": 14,
+  "server/scripts .ts": 53,
+  "server/services .ts": 377,
+  "server/services .mts": 3,
+  "server/startup .ts": 14,
+  "server/strategies .ts": 13,
+  "server/tests .ts": 553,
+  "server/types .ts": 4,
+  "server/utils .ts": 23,
+  "server/__tests__ .ts": 3,
+  "server/legacy .ts": 1
+ },
+ "excluded_files": 178,
+ "excluded_by_dir": {
+  ".claude .mjs": 21,
+  "1-system-manual .tsx": 1,
+  "Claude Comms and Packages .cjs": 2,
+  "Claude Comms and Packages .ts": 1,
+  "attached_assets .tsx": 1,
+  "audit .js": 1,
+  "audit .mjs": 1,
+  "chaplet .ts": 1,
+  "(root) .js": 2,
+  "comms-infra .mjs": 2,
+  "comms-infra .js": 1,
+  "diagnostics .ts": 1,
+  "docs .ts": 11,
+  "docs .tsx": 6,
+  "(root) .ts": 6,
+  "e2e .ts": 2,
+  "(root) .cjs": 1,
+  "(root) .mjs": 2,
+  "logs .cjs": 1,
+  "logs .js": 1,
+  "scripts .mjs": 78,
+  "scripts .ts": 28,
+  "server/scripts .mjs": 2,
+  "server/services .mjs": 3,
+  "tests .ts": 1,
+  "types .ts": 1
+ },
+ "stop_tally": {
+  "TEST FILE": 119,
+  "SEEN": 48,
+  "INSIDE TRY WITH CATCH": 123,
+  "ANONYMOUS": 9,
+  "NO REFERENCES in the program": 6,
+  "INTERFACE MEMBER DECLARATION": 6,
+  "TOP LEVEL": 4
+ },
+ "results": [
+  {
+   "id": "U21",
+   "site": "asset_classes/xstock_spot/availability-aggregator.ts:635",
+   "own_try": null,
+   "walk": {
+    "fn": "buildEligibleXstockWindowEvidence",
+    "at": "server/asset_classes/xstock_spot/availability-aggregator.ts:624",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/tests/unit/b-xstock-bar-availability-aggregate.test.ts:179",
+      "text": "const exact = await buildEligibleXstockWindowEvidence([settled, forming]);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-xstock-bar-availability-aggregate.test.ts:258",
+      "text": "buildEligibleXstockWindowEvidence([settled, forming]),",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U22",
+   "site": "asset_classes/xstock_spot/availability-aggregator.ts:640",
+   "own_try": null,
+   "walk": {
+    "fn": "buildEligibleXstockWindowEvidence",
+    "at": "server/asset_classes/xstock_spot/availability-aggregator.ts:624",
+    "stop": "SEEN: expanded earlier at server/asset_classes/xstock_spot/availability-aggregator.ts:624"
+   }
+  },
+  {
+   "id": "U23",
+   "site": "asset_classes/xstock_spot/availability-aggregator.ts:654",
+   "own_try": null,
+   "walk": {
+    "fn": "buildEligibleXstockWindowEvidence",
+    "at": "server/asset_classes/xstock_spot/availability-aggregator.ts:624",
+    "stop": "SEEN: expanded earlier at server/asset_classes/xstock_spot/availability-aggregator.ts:624"
+   }
+  },
+  {
+   "id": "U24",
+   "site": "asset_classes/xstock_spot/book-state-ring-boot.ts:22",
+   "own_try": null,
+   "walk": {
+    "fn": "timeLeft",
+    "at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:20",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:33",
+      "text": "timeLeft(deadline);",
+      "test": false,
+      "try_at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:28",
+      "up": {
+       "fn": "beforeDeadline",
+       "at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:26",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:52",
+         "text": "return await beforeDeadline(pending, deadline);",
+         "test": false,
+         "try_at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:51",
+         "stop": "INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/book-state-ring-boot.ts:51: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        },
+        {
+         "ref": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:66",
+         "text": "return beforeDeadline(client.query(sql, parameters), deadline);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "query",
+          "at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:64",
+          "text_only_member_uses": {
+           "count": 520,
+           "first": [
+            "client/src/components/system/enhanced-system-monitoring.tsx:4054",
+            "server/db-pool-instrument.ts:15",
+            "server/db-pool-instrument.ts:21",
+            "server/db-pool-instrument.ts:75",
+            "server/db-pool-instrument.ts:181",
+            "server/db-pool-instrument.ts:204",
+            "server/db-pool-instrument.ts:206",
+            "server/db-pool-guards.ts:14",
+            "server/db-pool-guards.ts:28",
+            "server/db-pool-alerts.ts:716",
+            "server/services/passive-archive/xstock-db-snapshot.ts:73",
+            "server/services/state-awareness.ts:213",
+            "server/services/state-awareness.ts:227",
+            "server/services/state-awareness.ts:244",
+            "server/services/state-awareness.ts:245"
+           ]
+          },
+          "callers": [
+           {
+            "ref": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:69",
+            "text": "await query('BEGIN ISOLATION LEVEL READ COMMITTED');",
+            "test": false,
+            "try_at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:68",
+            "up": {
+             "fn": "transaction",
+             "at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:61",
+             "text_only_member_uses": {
+              "count": 17,
+              "first": [
+               "server/storage.ts:1074",
+               "server/storage.ts:3369",
+               "server/storage.ts:3397",
+               "server/storage.ts:3535",
+               "server/storage.ts:3600",
+               "server/storage.ts:3646",
+               "server/storage.ts:4165",
+               "server/storage.ts:5263",
+               "server/services/passive-archive/xstock-bar-availability.ts:48",
+               "server/services/passive-archive/xstock-bar-availability.ts:80",
+               "server/asset_classes/xstock_spot/availability-aggregator.ts:179",
+               "server/asset_classes/xstock_spot/availability-aggregator.ts:568",
+               "server/services/portfolio-anchor-service.ts:167",
+               "server/services/task-queue.ts:90",
+               "server/services/drift-dashboard-aggregator.ts:955"
+              ]
+             },
+             "callers": [
+              {
+               "ref": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:86",
+               "text": "return await transaction(async query => {",
+               "test": false,
+               "try_at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:85",
+               "stop": "INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/book-state-ring-boot.ts:85: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:102",
+               "text": "return transaction(async query => {",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "claimAndRestoreRings",
+                "at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:41",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/asset_classes/xstock_spot/book-state-ring-store.ts:396",
+                  "text": "let restored: Awaited<ReturnType<typeof claimAndRestoreRings>>;",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "restoreFromClaim",
+                   "at": "server/asset_classes/xstock_spot/book-state-ring-store.ts:389",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/asset_classes/xstock_spot/book-state-ring-store.ts:386",
+                     "text": "return bootRestore ??= restoreFromClaim();",
+                     "test": false,
+                     "try_at": null,
+                     "up": {
+                      "fn": "restoreRingsAtBoot",
+                      "at": "server/asset_classes/xstock_spot/book-state-ring-store.ts:385",
+                      "text_only_member_uses": {
+                       "count": 0,
+                       "first": []
+                      },
+                      "callers": [
+                       {
+                        "ref": "server/index.ts:603",
+                        "text": "await restoreRingsAtBoot();",
+                        "test": false,
+                        "via": "alias at server/index.ts:602",
+                        "try_at": "server/index.ts:601",
+                        "stop": "INSIDE TRY WITH CATCH at server/index.ts:601: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                       },
+                       {
+                        "ref": "server/tests/integration/fixtures/xstock-retained-ring-process.ts:25",
+                        "text": "if (await restoreRingsAtBoot() !== 1) throw new Error('Expected one ring to restore');",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/integration/b-xstock-retained-ring-boot.test.ts:215",
+                        "text": "const restore = restoreRingsAtBoot();",
+                        "test": true,
+                        "try_at": "server/tests/integration/b-xstock-retained-ring-boot.test.ts:161",
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/integration/b-xstock-retained-ring-boot.test.ts:216",
+                        "text": "expect(restoreRingsAtBoot()).toBe(restore);",
+                        "test": true,
+                        "try_at": "server/tests/integration/b-xstock-retained-ring-boot.test.ts:161",
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:310",
+                        "text": "await expect(restoreRingsAtBoot()).resolves.toBe(0);",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:319",
+                        "text": "await expect(restoreRingsAtBoot()).resolves.toBe(0);",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:325",
+                        "text": "const restore = restoreRingsAtBoot();",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:326",
+                        "text": "expect(restoreRingsAtBoot()).toBe(restore);",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:346",
+                        "text": "await restoreRingsAtBoot();",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:364",
+                        "text": "await restoreRingsAtBoot();",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:371",
+                        "text": "await restoreRingsAtBoot();",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:388",
+                        "text": "await expect(restoreRingsAtBoot()).resolves.toBe(0);",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:393",
+                        "text": "await expect(restoreRingsAtBoot()).resolves.toBe(0);",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:400",
+                        "text": "await expect(restoreRingsAtBoot()).resolves.toBe(0);",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:405",
+                        "text": "await restoreRingsAtBoot();",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:413",
+                        "text": "await expect(restoreRingsAtBoot()).resolves.toBe(0);",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:420",
+                        "text": "await restoreRingsAtBoot();",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       }
+                      ]
+                     }
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/asset_classes/xstock_spot/book-state-ring-store.ts:398",
+                  "text": "restored = await claimAndRestoreRings();",
+                  "test": false,
+                  "try_at": "server/asset_classes/xstock_spot/book-state-ring-store.ts:397",
+                  "stop": "INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/book-state-ring-store.ts:397: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 },
+                 {
+                  "ref": "server/tests/unit/b-xstock-retained-ring-boot.test.ts:21",
+                  "text": "const boot = claimAndRestoreRings(checkout, 100);",
+                  "test": true,
+                  "try_at": null,
+                  "stop": "TEST FILE (listed, not walked)"
+                 },
+                 {
+                  "ref": "server/tests/unit/b-xstock-retained-ring-boot.test.ts:43",
+                  "text": "const boot = claimAndRestoreRings(checkout, 100);",
+                  "test": true,
+                  "try_at": null,
+                  "stop": "TEST FILE (listed, not walked)"
+                 },
+                 {
+                  "ref": "server/tests/unit/b-xstock-retained-ring-boot.test.ts:75",
+                  "text": "const boot = claimAndRestoreRings(checkout, 100);",
+                  "test": true,
+                  "try_at": null,
+                  "stop": "TEST FILE (listed, not walked)"
+                 }
+                ]
+               }
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:70",
+            "text": "const result = await work(query);",
+            "test": false,
+            "try_at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:68",
+            "up": {
+             "fn": "transaction",
+             "at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:61",
+             "stop": "SEEN: expanded earlier at server/asset_classes/xstock_spot/book-state-ring-boot.ts:61"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:75",
+         "text": "const commit = await beforeDeadline(client.query('COMMIT'), deadline - reserve);",
+         "test": false,
+         "try_at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:68",
+         "up": {
+          "fn": "transaction",
+          "at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:61",
+          "stop": "SEEN: expanded earlier at server/asset_classes/xstock_spot/book-state-ring-boot.ts:61"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:49",
+      "text": "timeLeft(deadline);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "connect",
+       "at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:48",
+       "text_only_member_uses": {
+        "count": 57,
+        "first": [
+         "server/db-pool-instrument.ts:5",
+         "server/db-pool-instrument.ts:15",
+         "server/db-pool-instrument.ts:19",
+         "server/db-pool-instrument.ts:20",
+         "server/db-pool-instrument.ts:32",
+         "server/db-pool-instrument.ts:181",
+         "server/db-pool-instrument.ts:203",
+         "server/db-pool-instrument.ts:216",
+         "server/db-pool-guards.ts:15",
+         "server/db-pool-alerts.ts:714",
+         "server/exchanges/kraken/kraken-websocket-adapter.ts:705",
+         "server/exchanges/kraken/kraken-websocket-adapter.ts:1811",
+         "server/exchanges/kraken/kraken-websocket-adapter.ts:3947",
+         "server/exchanges/kraken/kraken-websocket-adapter.ts:4677",
+         "server/services/passive-archive/xstock-db-snapshot.ts:72"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:62",
+         "text": "const client = await connect();",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "transaction",
+          "at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:61",
+          "stop": "SEEN: expanded earlier at server/asset_classes/xstock_spot/book-state-ring-boot.ts:61"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:65",
+      "text": "timeLeft(deadline);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "query",
+       "at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:64",
+       "stop": "SEEN: expanded earlier at server/asset_classes/xstock_spot/book-state-ring-boot.ts:64"
+      }
+     },
+     {
+      "ref": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:71",
+      "text": "const remaining = timeLeft(deadline);",
+      "test": false,
+      "try_at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:68",
+      "up": {
+       "fn": "transaction",
+       "at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:61",
+       "stop": "SEEN: expanded earlier at server/asset_classes/xstock_spot/book-state-ring-boot.ts:61"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "U26",
+   "site": "asset_classes/xstock_spot/book-state-ring-boot.ts:76",
+   "own_try": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:68",
+   "walk": {
+    "fn": "transaction",
+    "at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:61",
+    "stop": "SEEN: expanded earlier at server/asset_classes/xstock_spot/book-state-ring-boot.ts:61"
+   }
+  },
+  {
+   "id": "U27",
+   "site": "asset_classes/xstock_spot/book-state-ring-boot.ts:94",
+   "own_try": null,
+   "walk": {
+    "fn": "anonymous function passed to transaction",
+    "at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:86",
+    "stop": "ANONYMOUS: no name to search; the reader walks it"
+   }
+  },
+  {
+   "id": "U29",
+   "site": "asset_classes/xstock_spot/book-state-ring-boot.ts:109",
+   "own_try": null,
+   "walk": {
+    "fn": "anonymous function passed to transaction",
+    "at": "server/asset_classes/xstock_spot/book-state-ring-boot.ts:102",
+    "stop": "ANONYMOUS: no name to search; the reader walks it"
+   }
+  },
+  {
+   "id": "U30",
+   "site": "asset_classes/xstock_spot/book-state-tracker.ts:767",
+   "own_try": null,
+   "walk": {
+    "fn": "restoreRetainedRings",
+    "at": "server/asset_classes/xstock_spot/book-state-tracker.ts:765",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/asset_classes/xstock_spot/book-state-ring-store.ts:335",
+      "text": "const loadedSymbols = new Set(restoreRetainedRings(v.entries));",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "applyRestoredRings",
+       "at": "server/asset_classes/xstock_spot/book-state-ring-store.ts:334",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/asset_classes/xstock_spot/book-state-ring-store.ts:410",
+         "text": "const loaded = applyRestoredRings(v);",
+         "test": false,
+         "try_at": "server/asset_classes/xstock_spot/book-state-ring-store.ts:409",
+         "stop": "INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/book-state-ring-store.ts:409: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        },
+        {
+         "ref": "server/tests/integration/b-xstock-retained-ring-writer-baseline.test.ts:104",
+         "text": "expect(applyRestoredRings(validateRingRows(rows, 10))).toBe(1);",
+         "test": true,
+         "try_at": "server/tests/integration/b-xstock-retained-ring-writer-baseline.test.ts:61",
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:209",
+         "text": "const n = applyRestoredRings(validateRingRows([",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:226",
+         "text": "const n = applyRestoredRings(validateRingRows([good('KEEP/USD'), good('NEW/USD')], 20), 3_000_000);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:244",
+         "text": "applyRestoredRings(validateRingRows([",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/tests/integration/fixtures/xstock-retained-ring-process.ts:29",
+      "text": "restoreRetainedRings([{ ...restored, spreads: [0.04], writtenAtMs: 3_000, persistedAtMs: 2_000 }]);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:234",
+      "text": "expect(() => restoreRetainedRings([{",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-book-state-restart-durable.test.ts:291",
+      "text": "restoreRetainedRings([{",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-xstock-bid-trigger-reland-inc2-chain.test.ts:497",
+      "text": "expect(restoreRetainedRings(rings)).toEqual([SYMBOL]);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-xstock-bid-trigger-reland-inc2-chain.test.ts:701",
+      "text": "restoreRetainedRings([{",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U32",
+   "site": "core/calculations/level-basis.ts:283",
+   "own_try": null,
+   "walk": {
+    "fn": "priceForLevelRole",
+    "at": "server/core/calculations/level-basis.ts:266",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/core/trading/crypto-birth-levels.ts:53",
+      "text": "return s === null ? null : priceForLevelRole(basisOf(s), 'entry_maker_resting');",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "makerEntryOf",
+       "at": "server/core/trading/crypto-birth-levels.ts:50",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/core/rtb/ready_to_buy_service.ts:853",
+         "text": "const _mtMaker = makerEntryOf(signal.metadata);",
+         "test": false,
+         "try_at": "server/core/rtb/ready_to_buy_service.ts:848",
+         "stop": "INSIDE TRY WITH CATCH at server/core/rtb/ready_to_buy_service.ts:848: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        },
+        {
+         "ref": "server/core/rtb/ready_to_buy_service.ts:1225",
+         "text": "const _rpxMaker = makerEntryOf(signal.metadata);",
+         "test": false,
+         "try_at": "server/core/rtb/ready_to_buy_service.ts:1221",
+         "stop": "INSIDE TRY WITH CATCH at server/core/rtb/ready_to_buy_service.ts:1221: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        },
+        {
+         "ref": "server/services/signal-orchestrator.ts:1215",
+         "text": "const _mtMakerEntry = makerEntryOf(rawSignal.metadata);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "buildSizedSignalForStrategy",
+          "at": "server/services/signal-orchestrator.ts:639",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "callers": [
+           {
+            "ref": "server/services/signal-orchestrator.ts:607",
+            "text": "return this.buildSizedSignalForStrategy(rawSignal, strategyId, sizingContext, marketContext);",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "dispatchExternalSignal",
+             "at": "server/services/signal-orchestrator.ts:601",
+             "text_only_member_uses": {
+              "count": 1,
+              "first": [
+               "server/asset_classes/xstock_spot/active-dispatch.ts:296"
+              ]
+             },
+             "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+             "excluded_sweep": [],
+             "excluded_sweep_verdict": "absent from all 178 excluded files (textual)"
+            }
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:616",
+            "text": "if (!evaluation) return this.buildSizedSignalForStrategy(rawSignal, strategy, sizingContext);",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "buildObservedSizedSignal",
+             "at": "server/services/signal-orchestrator.ts:610",
+             "text_only_member_uses": {
+              "count": 0,
+              "first": []
+             },
+             "callers": [
+              {
+               "ref": "server/services/signal-orchestrator.ts:2724",
+               "text": "const sizedSignal = await this.buildObservedSizedSignal(",
+               "test": false,
+               "try_at": "server/services/signal-orchestrator.ts:2546",
+               "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2546: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/signal-orchestrator.ts:3449",
+               "text": "const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'inside_bar_reversal' as any, sizingContext, evaluation);",
+               "test": false,
+               "try_at": "server/services/signal-orchestrator.ts:2806",
+               "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/signal-orchestrator.ts:3512",
+               "text": "const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'reverse_impulse' as any, sizingContext, evaluation);",
+               "test": false,
+               "try_at": "server/services/signal-orchestrator.ts:2806",
+               "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/signal-orchestrator.ts:3598",
+               "text": "const sizedSignal = await this.buildObservedSizedSignal(rawSignal, 'strong_bull_trend' as any, sizingContext, evaluation);",
+               "test": false,
+               "try_at": "server/services/signal-orchestrator.ts:2806",
+               "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/signal-orchestrator.ts:3709",
+               "text": "const sizedHybridSignal = await this.buildObservedSizedSignal(rawHybridSignal as any, hybrid.strategy as StrategyType, sizingContext, evalua",
+               "test": false,
+               "try_at": "server/services/signal-orchestrator.ts:2806",
+               "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:618",
+            "text": "return this.buildSizedSignalForStrategy(rawSignal, strategy, sizingContext, undefined, evaluation).then(",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "buildObservedSizedSignal",
+             "at": "server/services/signal-orchestrator.ts:610",
+             "stop": "SEEN: expanded earlier at server/services/signal-orchestrator.ts:610"
+            }
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3147",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'vwap_pullback', sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3166",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'abcd_long', sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3185",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'sma_trend_ride', sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3205",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'breakout', sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3225",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'mean_reversion', sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3251",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'range_trading', sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3271",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'vwap_bounce', sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3299",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'dhma', sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3424",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'morning_star' as any, sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3468",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'support_bounce' as any, sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3487",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'pivot_shift' as any, sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3533",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'defensive_hedge' as any, sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3552",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'adaptive_flow' as any, sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3571",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'volatility_edge' as any, sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/signal-orchestrator.ts:3629",
+            "text": "const sizedSignal = await this.buildSizedSignalForStrategy(rawSignal, 'orb' as any, sizingContext);",
+            "test": false,
+            "try_at": "server/services/signal-orchestrator.ts:2806",
+            "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/services/active-execution-engine.ts:8109",
+         "text": "const _b72cLimit = makerEntryOf(signal.metadata) ?? signal.entryPrice;",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "executeSimulatedTrade",
+          "at": "server/services/active-execution-engine.ts:7618",
+          "text_only_member_uses": {
+           "count": 1,
+           "first": [
+            "server/services/active-execution-engine.ts:8020"
+           ]
+          },
+          "callers": [
+           {
+            "ref": "server/services/active-execution-engine.ts:9506",
+            "text": "const _r = await this.executeSimulatedTrade(signal, settings, admittingRun, i3);",
+            "test": false,
+            "try_at": "server/services/active-execution-engine.ts:9282",
+            "stop": "INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts:9282: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/tests/unit/b8c-switch-on-wiring.test.ts:62",
+         "text": "expect(makerEntryOf({ levelGeometry: 'sided', levelBasisAtBirth: { bid: 99.9, ask: 100.1, capturedAtMs: 0, ageMs: 0, producer: 'x' } })).toB",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b8c-switch-on-wiring.test.ts:63",
+         "text": "expect(makerEntryOf({ levelBasisAtBirth: { bid: 99.9, ask: 100.1, capturedAtMs: 0, ageMs: 0, producer: 'x' } })).toBeNull();",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b8c-switch-on-wiring.test.ts:64",
+         "text": "expect(makerEntryOf({ levelGeometry: 'sided' })).toBeNull();",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b8c-switch-on-wiring.test.ts:65",
+         "text": "expect(makerEntryOf({ levelGeometry: 'sided', levelBasisAtBirth: { bid: 100.2, ask: 100.1, capturedAtMs: 0, ageMs: 0, producer: 'x' } })).to",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b8c-switch-on-wiring.test.ts:197",
+         "text": "expect(makerEntryOf(reloaded)).toBe(99.9);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/core/trading/crypto-birth-levels.ts:70",
+      "text": "const entry = priceForLevelRole(basisOf(s), arm === 'maker' ? 'entry_maker_resting' : 'entry_taker');",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "sidedRewardToRisk",
+       "at": "server/core/trading/crypto-birth-levels.ts:66",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/tests/unit/b8c-birth-levels.test.ts:136",
+         "text": "const t = sidedRewardToRisk(meta, r.stopPrice, r.targetPrice, 'taker')!;",
+         "test": true,
+         "via": "alias at server/tests/unit/b8c-birth-levels.test.ts:132",
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b8c-birth-levels.test.ts:137",
+         "text": "const m = sidedRewardToRisk(meta, r.stopPrice, r.targetPrice, 'maker')!;",
+         "test": true,
+         "via": "alias at server/tests/unit/b8c-birth-levels.test.ts:132",
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b8c-birth-levels.test.ts:143",
+         "text": "expect(sidedRewardToRisk({}, 98, 104, 'taker')).toBeNull(); // not sided ⇒ the caller refuses",
+         "test": true,
+         "via": "alias at server/tests/unit/b8c-birth-levels.test.ts:132",
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/services/signal-orchestrator.ts:1307",
+         "text": "const _flRr = sidedRewardToRisk(rawSignal.metadata, rawSignal.stopPrice, rawSignal.targetPrice, _flArm);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "buildSizedSignalForStrategy",
+          "at": "server/services/signal-orchestrator.ts:639",
+          "stop": "SEEN: expanded earlier at server/services/signal-orchestrator.ts:639"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/core/trading/crypto-birth-levels.ts:156",
+      "text": "entryPrice: i.planEntry, entryPriceMaker: priceForLevelRole(basisOf(prior), 'entry_maker_resting'), stopPrice: i.planStop, targetPrice: i.pl",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "baseCryptoLevelsAtBirth",
+       "at": "server/core/trading/crypto-birth-levels.ts:141",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/tests/unit/b8c-switch-on-wiring.test.ts:182",
+         "text": "const born = baseCryptoLevelsAtBirth({",
+         "test": true,
+         "via": "alias at server/tests/unit/b8c-switch-on-wiring.test.ts:181",
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b8c-switch-on-wiring.test.ts:199",
+         "text": "const again = baseCryptoLevelsAtBirth({",
+         "test": true,
+         "via": "alias at server/tests/unit/b8c-switch-on-wiring.test.ts:181",
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/services/signal-orchestrator.ts:697",
+         "text": "const _cb = baseCryptoLevelsAtBirth({",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "buildSizedSignalForStrategy",
+          "at": "server/services/signal-orchestrator.ts:639",
+          "stop": "SEEN: expanded earlier at server/services/signal-orchestrator.ts:639"
+         }
+        },
+        {
+         "ref": "server/tests/unit/b8c-birth-levels.test.ts:14",
+         "text": "baseCryptoLevelsAtBirth({ ...plan, ...over, metadata: spec === undefined ? {} : { levelSpec: spec }, quote: q, knobs });",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b8c-birth-levels.test.ts:103",
+         "text": "const second = baseCryptoLevelsAtBirth({",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b8c-birth-levels.test.ts:116",
+         "text": "expect(baseCryptoLevelsAtBirth({ ...plan, metadata: { levelGeometry: 'sided' }, quote, knobs }))",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/core/trading/crypto-birth-levels.ts:166",
+      "text": "const levelSide = priceForLevelRole(basis, 'stop'); // both exits of a long: the bid",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "baseCryptoLevelsAtBirth",
+       "at": "server/core/trading/crypto-birth-levels.ts:141",
+       "stop": "SEEN: expanded earlier at server/core/trading/crypto-birth-levels.ts:141"
+      }
+     },
+     {
+      "ref": "server/core/trading/crypto-birth-levels.ts:167",
+      "text": "const takerEntry = priceForLevelRole(basis, 'entry_taker');",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "baseCryptoLevelsAtBirth",
+       "at": "server/core/trading/crypto-birth-levels.ts:141",
+       "stop": "SEEN: expanded earlier at server/core/trading/crypto-birth-levels.ts:141"
+      }
+     },
+     {
+      "ref": "server/core/trading/crypto-birth-levels.ts:168",
+      "text": "const makerEntry = priceForLevelRole(basis, 'entry_maker_resting');",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "baseCryptoLevelsAtBirth",
+       "at": "server/core/trading/crypto-birth-levels.ts:141",
+       "stop": "SEEN: expanded earlier at server/core/trading/crypto-birth-levels.ts:141"
+      }
+     },
+     {
+      "ref": "server/tests/unit/level-basis.test.ts:111",
+      "text": "expect(priceForLevelRole(basisOrThrow(), 'entry_taker')).toBe(102);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/level-basis.test.ts:117",
+      "text": "expect(priceForLevelRole(basisOrThrow(), 'entry_maker_resting')).toBe(100);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/level-basis.test.ts:121",
+      "text": "expect(priceForLevelRole(basisOrThrow(), 'stop')).toBe(100);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/level-basis.test.ts:122",
+      "text": "expect(priceForLevelRole(basisOrThrow(), 'target')).toBe(100);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/level-basis.test.ts:127",
+      "text": "const taker = priceForLevelRole(b, 'entry_taker');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/level-basis.test.ts:128",
+      "text": "const maker = priceForLevelRole(b, 'entry_maker_resting');",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/level-basis.test.ts:134",
+      "text": "expect(priceForLevelRole(b, 'entry_taker')).toBe(b.ask);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/level-basis.test.ts:135",
+      "text": "expect(priceForLevelRole(b, 'stop')).toBe(b.bid);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/level-basis.test.ts:144",
+      "text": "expect(priceForLevelRole(b, role)).not.toBe(b.mid);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/level-basis.test.ts:154",
+      "text": "expect(() => priceForLevelRole(basisOrThrow(), 'entry_short' as unknown as LevelRole)).toThrow();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U34",
+   "site": "core/math/maker-taker-decision.ts:225",
+   "own_try": null,
+   "walk": {
+    "fn": "applyMakerTakerFillPolicy",
+    "at": "server/core/math/maker-taker-decision.ts:200",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/core/trading/fill-economics.ts:268",
+      "text": "const pd = applyMakerTakerFillPolicy({ ...d, takerNetEV: windowRefused ? Number.NEGATIVE_INFINITY : takerNetEvAtAsk }, r.policy, 0);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "repriceAtAsk",
+       "at": "server/core/trading/fill-economics.ts:242",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/core/rtb/ready_to_buy_service.ts:1227",
+         "text": "_rpx = repriceAtAsk({",
+         "test": false,
+         "try_at": "server/core/rtb/ready_to_buy_service.ts:1221",
+         "stop": "INSIDE TRY WITH CATCH at server/core/rtb/ready_to_buy_service.ts:1221: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        },
+        {
+         "ref": "server/tests/unit/b-entry-gate-reprice.test.ts:23",
+         "text": "repriceAtAsk({ inputs: { ...inputs, ...over }, planEntry: 100, planEntryMaker: 100, ask, worseSideFrac: 0.25, policy });",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-entry-gate-reprice.test.ts:68",
+         "text": "expect(() => repriceAtAsk({ inputs: { ...inputs, targetPrice: Number.NaN }, planEntry: 100, planEntryMaker: 100, ask: 100, worseSideFrac: 0.",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-entry-gate-reprice.test.ts:74",
+         "text": "const mid = repriceAtAsk({ inputs, planEntry: 100, planEntryMaker: 100, ask: 100, worseSideFrac: 0.25, policy: 'maker_preferred' });",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-entry-gate-reprice.test.ts:75",
+         "text": "const sided = repriceAtAsk({ inputs: { ...inputs, levelGeometry: 'sided' }, planEntry: 100, planEntryMaker: 99.95, ask: 100, worseSideFrac: ",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-entry-gate-reprice.test.ts:79",
+         "text": "const sidedAt = (makerEntry: number) => repriceAtAsk({ inputs: { ...inputs, levelGeometry: 'sided' }, planEntry: 100, planEntryMaker: makerE",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-entry-gate-reprice.test.ts:84",
+         "text": "expect(() => repriceAtAsk({ inputs, planEntry: 100, planEntryMaker: Number.NaN, ask: 100, worseSideFrac: 0.25, policy: 'maker_only' })).toTh",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/services/vts-runner.ts:2237",
+      "text": "const _vtsPolicyDecision = applyMakerTakerFillPolicy(_vtsMtDecision, _vtsEntryFillPolicy, VTS_NET_EV_FLOOR);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "generatePhase10Signal",
+       "at": "server/services/vts-runner.ts:1634",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/services/vts-runner.ts:6121",
+         "text": "const result = await generatePhase10Signal(pair.symbol, priceData, ohlcData, pair.pool, stratDef, pair.filterTier, pair.sourcePool, vtsEvalC",
+         "test": false,
+         "try_at": "server/services/vts-runner.ts:5813",
+         "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5813: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/core/rtb/ready_to_buy_service.ts:880",
+      "text": "const _effective = applyMakerTakerFillPolicy(_mt, _policy, 0);",
+      "test": false,
+      "try_at": "server/core/rtb/ready_to_buy_service.ts:848",
+      "stop": "INSIDE TRY WITH CATCH at server/core/rtb/ready_to_buy_service.ts:848: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/services/signal-orchestrator.ts:1260",
+      "text": "const _mtPolicyDecision = applyMakerTakerFillPolicy(_mtDecision, _entryFillPolicy, 0);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "buildSizedSignalForStrategy",
+       "at": "server/services/signal-orchestrator.ts:639",
+       "stop": "SEEN: expanded earlier at server/services/signal-orchestrator.ts:639"
+      }
+     },
+     {
+      "ref": "server/asset_classes/xstock_spot/eval-cycle.ts:894",
+      "text": "const _xPolicyDecision = applyMakerTakerFillPolicy(_xMtDecision, _xEntryFillPolicy, VTS_NET_EV_FLOOR);",
+      "test": false,
+      "try_at": "server/asset_classes/xstock_spot/eval-cycle.ts:365",
+      "stop": "INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/eval-cycle.ts:365: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/tests/unit/b-class-leg-fill-mode.test.ts:38",
+      "text": "expect(applyMakerTakerFillPolicy(decision({ hardFloorFired: true }), 'maker_only', -0.01))",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-class-leg-fill-mode.test.ts:43",
+      "text": "expect(applyMakerTakerFillPolicy(",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-class-leg-fill-mode.test.ts:51",
+      "text": "expect(applyMakerTakerFillPolicy(",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-class-leg-fill-mode.test.ts:59",
+      "text": "expect(applyMakerTakerFillPolicy(decision(), 'maker_preferred', 0)).toMatchObject({ admitted: true, chosenMode: 'maker' });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-class-leg-fill-mode.test.ts:60",
+      "text": "expect(applyMakerTakerFillPolicy(",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-class-leg-fill-mode.test.ts:65",
+      "text": "expect(applyMakerTakerFillPolicy(",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-class-leg-fill-mode.test.ts:74",
+      "text": "expect(applyMakerTakerFillPolicy(marginal, 'maker_preferred', 0).admitted).toBe(false);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-class-leg-fill-mode.test.ts:75",
+      "text": "expect(applyMakerTakerFillPolicy(marginal, 'maker_preferred', -0.01))",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U35",
+   "site": "core/metrics/calibration-epoch.ts:68",
+   "own_try": null,
+   "walk": {
+    "fn": "getCalibrationEpoch",
+    "at": "server/core/metrics/calibration-epoch.ts:60",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/services/vts-service.ts:1130",
+      "text": "getCalibrationEpoch('vts', _assetClass),",
+      "test": false,
+      "via": "alias at server/services/vts-service.ts:1119",
+      "try_at": "server/services/vts-service.ts:1080",
+      "stop": "INSIDE TRY WITH CATCH at server/services/vts-service.ts:1080: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/services/active-execution-engine.ts:6764",
+      "text": "getCalibrationEpoch(_learnSource, _assetClass),",
+      "test": false,
+      "via": "alias at server/services/active-execution-engine.ts:6752",
+      "try_at": "server/services/active-execution-engine.ts:6729",
+      "stop": "INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts:6729: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/services/excursion/excursion-cron.ts:60",
+      "text": "calibrationEpoch: (lane, assetClass) => getCalibrationEpoch(lane === 'vts' ? 'vts' : 'paper_sim', assetClass),",
+      "test": false,
+      "via": "alias at server/services/excursion/excursion-cron.ts:52",
+      "try_at": null,
+      "up": {
+       "fn": "calibrationEpoch",
+       "at": "server/services/excursion/excursion-cron.ts:60",
+       "text_only_member_uses": {
+        "count": 10,
+        "first": [
+         "server/storage.ts:4192",
+         "server/services/data-archive/switch-on-evidence-sink.ts:82",
+         "server/services/vts-trade-persistence.ts:209",
+         "server/services/vts-trade-persistence.ts:514",
+         "server/services/vts-runner.ts:1209",
+         "server/services/vts-runner.ts:2739",
+         "server/services/vts-runner.ts:5412",
+         "server/services/vts-runner.ts:5566",
+         "server/services/active-execution-engine.ts:8924",
+         "server/services/data-archive/refusal-outcome-resolver.ts:721"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "server/services/excursion/excursion-job.ts:140",
+         "text": "calibrationEpoch: (lane: 'vts' | 'paper', assetClass: string) => number;",
+         "test": false,
+         "try_at": null,
+         "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+        },
+        {
+         "ref": "server/services/excursion/excursion-job.ts:436",
+         "text": "const epoch = io.calibrationEpoch(c.lane, c.assetClass);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "write",
+          "at": "server/services/excursion/excursion-job.ts:433",
+          "text_only_member_uses": {
+           "count": 12,
+           "first": [
+            "server/core/observability/entry-gate-evidence.ts:72",
+            "server/services/aj17-diagnostic-runner.ts:211",
+            "server/routes/vts.ts:321",
+            "server/routes/vts.ts:326",
+            "server/routes/vts.ts:329",
+            "server/routes/vts.ts:343",
+            "server/routes/vts.ts:366",
+            "server/routes/vts.ts:371",
+            "server/scripts/b-xstock-bar-availability-capacity-gate.ts:875",
+            "server/scripts/b70-table-export.ts:107",
+            "server/services/data-archive/partition-exporter.ts:236",
+            "server/services/data-archive/partition-exporter.ts:374"
+           ]
+          },
+          "callers": [
+           {
+            "ref": "server/services/excursion/excursion-job.ts:386",
+            "text": "await write(io, exec, result, c, { fillAtMs: d.fillAtMs, fillBasis: d.fillBasis }, refusedResult(d.reason), now);",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "runExcursionJob",
+             "at": "server/services/excursion/excursion-job.ts:348",
+             "text_only_member_uses": {
+              "count": 0,
+              "first": []
+             },
+             "callers": [
+              {
+               "ref": "server/services/excursion/excursion-cron.ts:57",
+               "text": "const result = await runExcursionJob({",
+               "test": false,
+               "via": "alias at server/services/excursion/excursion-cron.ts:52",
+               "try_at": null,
+               "up": {
+                "fn": "run",
+                "at": "server/services/excursion/excursion-cron.ts:51",
+                "text_only_member_uses": {
+                 "skipped": "name under 4 chars"
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/cron-registry.ts:89",
+                  "text": "run: (context: CronScheduledRunContext) => Promise<CronJobRunResult | void>;",
+                  "test": false,
+                  "try_at": null,
+                  "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+                 },
+                 {
+                  "ref": "server/services/cron-occurrence-runner.ts:861",
+                  "text": "resultMeta = (await recovery.run({",
+                  "test": false,
+                  "try_at": "server/services/cron-occurrence-runner.ts:860",
+                  "stop": "INSIDE TRY WITH CATCH at server/services/cron-occurrence-runner.ts:860: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 },
+                 {
+                  "ref": "server/jobs/formula-auto-audit.ts:235",
+                  "text": "run: async () => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "registerFormulaAuditJob",
+                   "at": "server/jobs/formula-auto-audit.ts:212",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/index.ts:803",
+                     "text": "await registerFormulaAuditJob();",
+                     "test": false,
+                     "via": "alias at server/index.ts:798",
+                     "try_at": "server/index.ts:784",
+                     "stop": "INSIDE TRY WITH CATCH at server/index.ts:784: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/jobs/feed-integrity-auto-check.ts:321",
+                  "text": "run: async () => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "initFeedIntegrityAutoCheck",
+                   "at": "server/jobs/feed-integrity-auto-check.ts:278",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/jobs/feed-integrity-auto-check.ts:383",
+                     "text": "await initFeedIntegrityAutoCheck();",
+                     "test": false,
+                     "try_at": null,
+                     "up": {
+                      "fn": "registerFeedIntegrityJob",
+                      "at": "server/jobs/feed-integrity-auto-check.ts:382",
+                      "text_only_member_uses": {
+                       "count": 0,
+                       "first": []
+                      },
+                      "callers": [
+                       {
+                        "ref": "server/index.ts:804",
+                        "text": "await registerFeedIntegrityJob();",
+                        "test": false,
+                        "via": "alias at server/index.ts:799",
+                        "try_at": "server/index.ts:784",
+                        "stop": "INSIDE TRY WITH CATCH at server/index.ts:784: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                       }
+                      ]
+                     }
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/services/xstock-universe-cron.ts:51",
+                  "text": "run: async () => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "registerXstockUniverseCron",
+                   "at": "server/services/xstock-universe-cron.ts:29",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/index.ts:113",
+                     "text": "await registerXstockUniverseCron();",
+                     "test": false,
+                     "via": "alias at server/index.ts:112",
+                     "try_at": null,
+                     "stop": "TOP LEVEL: module load or registration"
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/services/xstock-qd-probe-cron.ts:86",
+                  "text": "run: async (context) => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "registerXstockQdProbeCron",
+                   "at": "server/services/xstock-qd-probe-cron.ts:53",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/index.ts:128",
+                     "text": "await registerXstockQdProbeCron();",
+                     "test": false,
+                     "via": "alias at server/index.ts:127",
+                     "try_at": "server/index.ts:126",
+                     "stop": "TOP LEVEL: module load or registration"
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/services/crypto-universe-refresh-cron.ts:53",
+                  "text": "run: async (ctx) => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "registerCryptoUniverseRefreshCron",
+                   "at": "server/services/crypto-universe-refresh-cron.ts:32",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/tests/unit/b-universe-refresh-acts-refresh.test.ts:514",
+                     "text": "await cronMod.registerCryptoUniverseRefreshCron();",
+                     "test": true,
+                     "try_at": null,
+                     "stop": "TEST FILE (listed, not walked)"
+                    },
+                    {
+                     "ref": "server/startup/passive-archive-bootstrap.ts:293",
+                     "text": ".then(() => registerCryptoUniverseRefreshCron())",
+                     "test": false,
+                     "try_at": null,
+                     "up": {
+                      "fn": "anonymous function passed to startCryptoSpotArchiver()\r\n        .catch(err => {\r\n          console.error('[B7",
+                      "at": "server/startup/passive-archive-bootstrap.ts:293",
+                      "stop": "ANONYMOUS: no name to search; the reader walks it"
+                     }
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/services/awareness-scheduler.ts:49",
+                  "text": "run: async () => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "initializeAwarenessScheduler",
+                   "at": "server/services/awareness-scheduler.ts:26",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/index.ts:1611",
+                     "text": "await initializeAwarenessScheduler();",
+                     "test": false,
+                     "via": "alias at server/index.ts:1610",
+                     "try_at": "server/index.ts:1609",
+                     "stop": "INSIDE TRY WITH CATCH at server/index.ts:1609: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/services/awareness-scheduler.ts:69",
+                  "text": "run: async () => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "initializeAwarenessScheduler",
+                   "at": "server/services/awareness-scheduler.ts:26",
+                   "stop": "SEEN: expanded earlier at server/services/awareness-scheduler.ts:26"
+                  }
+                 },
+                 {
+                  "ref": "server/scripts/b-cron-missed-catchup-harness.ts:69",
+                  "text": "run: async (context) => {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "registerSynthetic",
+                   "at": "server/scripts/b-cron-missed-catchup-harness.ts:55",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/scripts/b-cron-missed-catchup-harness.ts:117",
+                     "text": "registerSynthetic(job, job === oldJob ? 'xstock_qd_probe_cron' : 'formula_audit_cron', async (at) => record(job, at));",
+                     "test": false,
+                     "try_at": null,
+                     "up": {
+                      "fn": "runCronMissedCatchupHarness",
+                      "at": "server/scripts/b-cron-missed-catchup-harness.ts:86",
+                      "text_only_member_uses": {
+                       "count": 0,
+                       "first": []
+                      },
+                      "callers": [
+                       {
+                        "ref": "server/scripts/b-cron-missed-catchup-harness.ts:339",
+                        "text": "runCronMissedCatchupHarness(process.argv.slice(2))",
+                        "test": false,
+                        "try_at": null,
+                        "stop": "TOP LEVEL: module load or registration"
+                       }
+                      ]
+                     }
+                    },
+                    {
+                     "ref": "server/scripts/b-cron-missed-catchup-harness.ts:119",
+                     "text": "registerSynthetic(failureJob, 'formula_audit_cron', async (at) => {",
+                     "test": false,
+                     "try_at": null,
+                     "up": {
+                      "fn": "runCronMissedCatchupHarness",
+                      "at": "server/scripts/b-cron-missed-catchup-harness.ts:86",
+                      "stop": "SEEN: expanded earlier at server/scripts/b-cron-missed-catchup-harness.ts:86"
+                     }
+                    },
+                    {
+                     "ref": "server/scripts/b-cron-missed-catchup-harness.ts:124",
+                     "text": "registerSynthetic(laneJob, 'formula_audit_cron', async () => {",
+                     "test": false,
+                     "try_at": null,
+                     "up": {
+                      "fn": "runCronMissedCatchupHarness",
+                      "at": "server/scripts/b-cron-missed-catchup-harness.ts:86",
+                      "stop": "SEEN: expanded earlier at server/scripts/b-cron-missed-catchup-harness.ts:86"
+                     }
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/tests/unit/b-cron-missed-catchup.test.ts:274",
+                  "text": "recovery: { policyKey, run, beforeRun },",
+                  "test": true,
+                  "try_at": null,
+                  "stop": "TEST FILE (listed, not walked)"
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/tests/unit/b-excursion-record-job.test.ts:186",
+               "text": "const r = await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-excursion-record-job.test.ts:201",
+               "text": "const r = await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-excursion-record-job.test.ts:214",
+               "text": "const r = await runExcursionJob(db.io, { deadlineMs: NOW });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-excursion-record-job.test.ts:223",
+               "text": "await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-excursion-record-job.test.ts:246",
+               "text": "const r = await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-excursion-record-job.test.ts:263",
+               "text": "const r = await runExcursionJob(db.io, { deadlineMs: NOW + 5 * MIN });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/excursion/excursion-job.ts:408",
+            "text": "await write(io, exec, result, c, { fillAtMs: null, fillBasis: 'bar_through_limit' }, refusedResult('fill_time_unrecoverable'), now);",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "runExcursionJob",
+             "at": "server/services/excursion/excursion-job.ts:348",
+             "stop": "SEEN: expanded earlier at server/services/excursion/excursion-job.ts:348"
+            }
+           },
+           {
+            "ref": "server/services/excursion/excursion-job.ts:427",
+            "text": "await write(io, exec, result, c, { fillAtMs: fill, fillBasis: d.fillBasis }, res, now);",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "runExcursionJob",
+             "at": "server/services/excursion/excursion-job.ts:348",
+             "stop": "SEEN: expanded earlier at server/services/excursion/excursion-job.ts:348"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/tests/unit/b-excursion-record-job.test.ts:171",
+         "text": "calibrationEpoch: () => 4,",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/storage.ts:3366",
+      "text": "const calibrationEpoch = getCalibrationEpoch(mode === 'paper' ? 'paper_sim' : 'live', trade.assetClass);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "createClosedTrade",
+       "at": "server/storage.ts:3350",
+       "text_only_member_uses": {
+        "count": 1,
+        "first": [
+         "shared/schema.ts:2114"
+        ]
+       },
+       "callers": [
+        {
+         "ref": "server/storage.ts:701",
+         "text": "createClosedTrade(mode: TradingMode, trade: ClosedTradeWrite<Omit<InsertClosedTrade, 'mode' | 'calibrationEpoch'>>): Promise<ClosedTrade>;",
+         "test": false,
+         "try_at": null,
+         "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+        },
+        {
+         "ref": "server/services/active-execution-engine.ts:8682",
+         "text": "const trade = await storage.createClosedTrade(this.mode, {",
+         "test": false,
+         "try_at": "server/services/active-execution-engine.ts:8578",
+         "stop": "INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts:8578: that handler decides (if the call is awaited or synchronous); the reader reads it"
+        },
+        {
+         "ref": "server/tests/integration/b-vts-rest-deadline-paper-maker-db.test.ts:32",
+         "text": "insertTrade: (id: string) => ReturnType<typeof storage.createClosedTrade>,",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/integration/b-vts-rest-deadline-paper-maker-db.test.ts:40",
+         "text": "const insertTrade = (id: string) => storage.createClosedTrade('paper', {",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-epoch-parity-fence-writers.test.ts:76",
+         "text": "await storage.createClosedTrade('paper', TRADE);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-epoch-parity-fence-writers.test.ts:79",
+         "text": "await storage.createClosedTrade('live', TRADE);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-epoch-parity-fence-writers.test.ts:85",
+         "text": "await expect(storage.createClosedTrade('paper', TRADE)).rejects.toThrow(/not warm/);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        },
+        {
+         "ref": "server/tests/unit/b-epoch-parity-fence-writers.test.ts:91",
+         "text": "await storage.createClosedTrade('paper', { ...(TRADE as object), calibrationEpoch: 77 } as never);",
+         "test": true,
+         "try_at": null,
+         "stop": "TEST FILE (listed, not walked)"
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/services/data-archive/refusal-capture.ts:261",
+      "text": "return getCalibrationEpoch(mode, assetClass);",
+      "test": false,
+      "try_at": "server/services/data-archive/refusal-capture.ts:260",
+      "stop": "INSIDE TRY WITH CATCH at server/services/data-archive/refusal-capture.ts:260: that handler decides (if the call is awaited or synchronous); the reader reads it"
+     },
+     {
+      "ref": "server/services/vts-trade-persistence.ts:71",
+      "text": "return { calibrationEpoch: getCalibrationEpoch(policy.resolve, trade.assetClass), calibrationSource: policy.resolve };",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "resolveVtsEpochStamp",
+       "at": "server/services/vts-trade-persistence.ts:66",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/services/vts-trade-persistence.ts:189",
+         "text": "const stamp = resolveVtsEpochStamp(trade, policy);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "insertOpenTrade",
+          "at": "server/services/vts-trade-persistence.ts:185",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "callers": [
+           {
+            "ref": "server/services/vts-runner.ts:1208",
+            "text": "const shadowStamp = await insertOpenTrade(shadowTrade as any, { resolve: tradingModeToRunMode(input.mode) });",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:1207",
+            "try_at": "server/services/vts-runner.ts:1199",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:1199: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:2738",
+            "text": "const stamp = await insertOpenTrade(openTrade as any, { resolve: 'vts' }); // B-EPOCH-PARITY-FENCE P6.4",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:1207",
+            "try_at": "server/services/vts-runner.ts:2736",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:2736: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:5411",
+            "text": "const stamp = await insertOpenTrade(openTrade as any, { resolve: 'vts' }); // B-EPOCH-PARITY-FENCE P6.4",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:1207",
+            "try_at": "server/services/vts-runner.ts:5409",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5409: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:5565",
+            "text": "const twinStamp = await insertOpenTrade(twinTrade as any, { resolve: 'vts' });",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:1207",
+            "try_at": "server/services/vts-runner.ts:5483",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5483: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:2738",
+            "text": "const stamp = await insertOpenTrade(openTrade as any, { resolve: 'vts' }); // B-EPOCH-PARITY-FENCE P6.4",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:2737",
+            "try_at": "server/services/vts-runner.ts:2736",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:2736: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:5411",
+            "text": "const stamp = await insertOpenTrade(openTrade as any, { resolve: 'vts' }); // B-EPOCH-PARITY-FENCE P6.4",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:2737",
+            "try_at": "server/services/vts-runner.ts:5409",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5409: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:5565",
+            "text": "const twinStamp = await insertOpenTrade(twinTrade as any, { resolve: 'vts' });",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:2737",
+            "try_at": "server/services/vts-runner.ts:5483",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5483: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:5411",
+            "text": "const stamp = await insertOpenTrade(openTrade as any, { resolve: 'vts' }); // B-EPOCH-PARITY-FENCE P6.4",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:5410",
+            "try_at": "server/services/vts-runner.ts:5409",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5409: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:5565",
+            "text": "const twinStamp = await insertOpenTrade(twinTrade as any, { resolve: 'vts' });",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:5410",
+            "try_at": "server/services/vts-runner.ts:5483",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5483: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-runner.ts:5565",
+            "text": "const twinStamp = await insertOpenTrade(twinTrade as any, { resolve: 'vts' });",
+            "test": false,
+            "via": "alias at server/services/vts-runner.ts:5562",
+            "try_at": "server/services/vts-runner.ts:5483",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5483: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/vts-trade-persistence.ts:513",
+            "text": "await insertOpenTrade(corrected, {",
+            "test": false,
+            "try_at": "server/services/vts-trade-persistence.ts:510",
+            "stop": "INSIDE TRY WITH CATCH at server/services/vts-trade-persistence.ts:510: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/tests/unit/b-epoch-parity-fence-vts-policy.test.ts:168",
+            "text": "await expect(insertOpenTrade(trade, policy as never)).rejects.toThrow(msg);",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/b79-0g-vts-trade-persistence.test.ts:89",
+            "text": "const stamp = await insertOpenTrade(trade, { carry: { epoch: 2, source: 'vts' } });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           },
+           {
+            "ref": "server/tests/unit/reorg-b4-shadow-table-isolation.test.ts:130",
+            "text": "await insertOpenTrade(shadowRecord, { carry: { epoch: 1, source: 'paper_sim' } });",
+            "test": true,
+            "try_at": null,
+            "stop": "TEST FILE (listed, not walked)"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-resolver.test.ts:65",
+      "text": "expect(getCalibrationEpoch('paper_sim')).toBe(3);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-resolver.test.ts:70",
+      "text": "expect(() => getCalibrationEpoch('paper_sim')).toThrow(/whole-number, >= 1.*No fallback/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-resolver.test.ts:80",
+      "text": "expect(getCalibrationEpoch('vts')).toBe(2);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-resolver.test.ts:81",
+      "text": "expect(() => getCalibrationEpoch('vts', 'xstock_spot')).toThrow(/whole-number/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-resolver.test.ts:86",
+      "text": "expect(() => getCalibrationEpoch('paper_sim')).toThrow(/source='paper_sim'/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b-epoch-parity-fence-resolver.test.ts:91",
+      "text": "expect(() => getCalibrationEpoch('paper_sim')).toThrow(/not warm/);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U36",
+   "site": "core/rtb/ready_to_buy_service.ts:2784",
+   "own_try": null,
+   "walk": {
+    "fn": "queueSQESignal",
+    "at": "server/core/rtb/ready_to_buy_service.ts:2738",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/services/signal-orchestrator.ts:1793",
+      "text": "readyToBuyService.queueSQESignal(sqeSignalInput).catch(err => {",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "buildSizedSignalForStrategy",
+       "at": "server/services/signal-orchestrator.ts:639",
+       "stop": "SEEN: expanded earlier at server/services/signal-orchestrator.ts:639"
+      }
+     },
+     {
+      "ref": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:93",
+      "text": "await readyToBuyService.queueSQESignal(baseInput('TSLA/USD', 'xstock_spot'));",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:101",
+      "text": "await readyToBuyService.queueSQESignal(baseInput('BTC/USD', 'crypto_spot'));",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:111",
+      "text": "await readyToBuyService.queueSQESignal(baseInput('SUI/USD', 'xstock_spot'));",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:116",
+      "text": "await readyToBuyService.queueSQESignal(baseInput('SUI/USD', 'crypto_spot'));",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:122",
+      "text": "readyToBuyService.queueSQESignal(baseInput('TSLA/USD', undefined)),",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:131",
+      "text": "readyToBuyService.queueSQESignal({ ...baseInput('BTC/USD', 'crypto_spot'), chosenNetEv }),",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:155",
+      "text": "expect(await readyToBuyService.queueSQESignal(observedInput())).toBeNull();",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:167",
+      "text": "await expect(readyToBuyService.queueSQESignal(observedInput())).rejects.toBe(laterError);",
+      "test": true,
+      "try_at": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:166",
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/p19-b4a-rtb-assetclass-resolve.test.ts:186",
+      "text": "await expect(readyToBuyService.queueSQESignal(observedInput())).rejects.toBe(error);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U38",
+   "site": "core/trading/level-build-config.ts:56",
+   "own_try": "server/core/trading/level-build-config.ts:47",
+   "walk": {
+    "fn": "assertLevelBuildKnobsAtBoot",
+    "at": "server/core/trading/level-build-config.ts:46",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/startup/b72-warmup.ts:433",
+      "text": "const k = assertLevelBuildKnobsAtBoot();",
+      "test": false,
+      "via": "alias at server/startup/b72-warmup.ts:432",
+      "try_at": null,
+      "up": {
+       "fn": "warmModuleConstantsForSyncCallers",
+       "at": "server/startup/b72-warmup.ts:222",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/index.ts:312",
+         "text": "await withBootRetry('settings warm-up (B72)', () => warmModuleConstantsForSyncCallers(), bootWaitDeps);",
+         "test": false,
+         "via": "alias at server/index.ts:310",
+         "try_at": null,
+         "up": {
+          "fn": "anonymous function passed to withBootRetry",
+          "at": "server/index.ts:312",
+          "stop": "ANONYMOUS: no name to search; the reader walks it"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/tests/unit/b8c-off-removal-boot.test.ts:22",
+      "text": "expect(assertLevelBuildKnobsAtBoot()).toEqual({ maxAgeMs: 60_000, maxSpreadFraction: 0.5, driftRef60s: 0.00429 });",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     },
+     {
+      "ref": "server/tests/unit/b8c-off-removal-boot.test.ts:40",
+      "text": "expect(() => assertLevelBuildKnobsAtBoot()).toThrow(message);",
+      "test": true,
+      "try_at": null,
+      "stop": "TEST FILE (listed, not walked)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U40",
+   "site": "exchanges/kraken/kraken-websocket-adapter.ts:350",
+   "own_try": null,
+   "walk": {
+    "fn": "readAssetPairsPrecision",
+    "at": "server/exchanges/kraken/kraken-websocket-adapter.ts:347",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/exchanges/kraken/kraken-websocket-adapter.ts:494",
+      "text": "private precisionReader: (internalSymbol: string) => Promise<{ price: number; qty: number } | null> = readAssetPairsPrecision;",
+      "test": false,
+      "try_at": null,
+      "stop": "TOP LEVEL: module load or registration"
+     }
+    ]
+   }
+  },
+  {
+   "id": "U41",
+   "site": "exchanges/kraken/kraken.ts:102",
+   "own_try": null,
+   "walk": {
+    "fn": "checkMaintenanceMode",
+    "at": "server/exchanges/kraken/kraken.ts:99",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/exchanges/kraken/kraken.ts:179",
+      "text": "this.checkMaintenanceMode();",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "makePublicRequest",
+       "at": "server/exchanges/kraken/kraken.ts:178",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/exchanges/kraken/kraken.ts:245",
+         "text": "return await this.makePublicRequest('Time');",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "getServerTime",
+          "at": "server/exchanges/kraken/kraken.ts:244",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "callers": [
+           {
+            "ref": "server/services/reb-2-14-historical-test.ts:217",
+            "text": "const serverTime = await this.krakenService.getServerTime();",
+            "test": false,
+            "try_at": "server/services/reb-2-14-historical-test.ts:216",
+            "stop": "INSIDE TRY WITH CATCH at server/services/reb-2-14-historical-test.ts:216: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/routes.ts:3471",
+            "text": "kraken.getServerTime(),",
+            "test": false,
+            "try_at": "server/routes.ts:3458",
+            "stop": "INSIDE TRY WITH CATCH at server/routes.ts:3458: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/exchanges/kraken/kraken.ts:249",
+         "text": "return await this.makePublicRequest('Assets');",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "getAssetInfo",
+          "at": "server/exchanges/kraken/kraken.ts:248",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+          "excluded_sweep": [],
+          "excluded_sweep_verdict": "absent from all 178 excluded files (textual)"
+         }
+        },
+        {
+         "ref": "server/exchanges/kraken/kraken.ts:253",
+         "text": "return await this.makePublicRequest('AssetPairs');",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "getTradablePairs",
+          "at": "server/exchanges/kraken/kraken.ts:252",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "callers": [
+           {
+            "ref": "server/exchanges/kraken/kraken.ts:257",
+            "text": "return await this.getTradablePairs();",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "getAssetPairs",
+             "at": "server/exchanges/kraken/kraken.ts:256",
+             "text_only_member_uses": {
+              "count": 0,
+              "first": []
+             },
+             "callers": [
+              {
+               "ref": "server/services/asset-capabilities.ts:67",
+               "text": "const pairsData = await this.krakenService.getAssetPairs();",
+               "test": false,
+               "try_at": "server/services/asset-capabilities.ts:63",
+               "stop": "INSIDE TRY WITH CATCH at server/services/asset-capabilities.ts:63: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/scripts/audit_friction_balance.ts:63",
+               "text": "const assetPairs = await kraken.getAssetPairs();",
+               "test": false,
+               "try_at": "server/scripts/audit_friction_balance.ts:62",
+               "stop": "INSIDE TRY WITH CATCH at server/scripts/audit_friction_balance.ts:62: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/scripts/audit_symbol_normalization.ts:77",
+               "text": "const assetPairs = await kraken.getAssetPairs();",
+               "test": false,
+               "try_at": "server/scripts/audit_symbol_normalization.ts:76",
+               "stop": "INSIDE TRY WITH CATCH at server/scripts/audit_symbol_normalization.ts:76: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/scripts/diagnostic-11.4G.ts:86",
+               "text": "const assets = await krakenService.getAssetPairs();",
+               "test": false,
+               "try_at": "server/scripts/diagnostic-11.4G.ts:85",
+               "stop": "INSIDE TRY WITH CATCH at server/scripts/diagnostic-11.4G.ts:85: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/exchanges/kraken/kraken.ts:710",
+            "text": "this.getTradablePairs()",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "getEligiblePairs",
+             "at": "server/exchanges/kraken/kraken.ts:675",
+             "text_only_member_uses": {
+              "count": 2,
+              "first": [
+               "server/services/active-engine-service.ts:239",
+               "server/services/unified-filter-gateway.ts:142"
+              ]
+             },
+             "callers": [
+              {
+               "ref": "server/services/active-engine-service.ts:256",
+               "text": "const eligiblePairs = await krakenService.getEligiblePairs({",
+               "test": false,
+               "try_at": "server/services/active-engine-service.ts:226",
+               "stop": "INSIDE TRY WITH CATCH at server/services/active-engine-service.ts:226: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/unified-filter-gateway.ts:152",
+               "text": "const eligiblePairs = await this.krakenService.getEligiblePairs({",
+               "test": false,
+               "try_at": "server/services/unified-filter-gateway.ts:140",
+               "stop": "INSIDE TRY WITH CATCH at server/services/unified-filter-gateway.ts:140: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/routes.ts:14518",
+               "text": "const eligiblePairs = await kraken.getEligiblePairs(testSettings);",
+               "test": false,
+               "try_at": "server/routes.ts:14481",
+               "stop": "INSIDE TRY WITH CATCH at server/routes.ts:14481: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/active-scan-diagnostic.ts:121",
+            "text": "this.krakenService.getTradablePairs()",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "performUniverseScan",
+             "at": "server/services/active-scan-diagnostic.ts:84",
+             "text_only_member_uses": {
+              "count": 0,
+              "first": []
+             },
+             "callers": [
+              {
+               "ref": "server/routes.ts:2440",
+               "text": "const scanResult = await activeScanDiagnosticService.performUniverseScan({",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "anonymous function passed to coalesce",
+                "at": "server/routes.ts:2434",
+                "stop": "ANONYMOUS: no name to search; the reader walks it"
+               }
+              },
+              {
+               "ref": "server/routes.ts:13263",
+               "text": "return await activeScanDiagnosticService.performUniverseScan({",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "anonymous function passed to coalesce",
+                "at": "server/routes.ts:13260",
+                "stop": "ANONYMOUS: no name to search; the reader walks it"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/market-scanner.ts:553",
+            "text": "krakenService.getTradablePairs()",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "collectAdaptiveBatch",
+             "at": "server/services/market-scanner.ts:497",
+             "text_only_member_uses": {
+              "count": 0,
+              "first": []
+             },
+             "callers": [
+              {
+               "ref": "server/services/fx5-scanner.ts:821",
+               "text": "const batchResult: BatchResult = await collectAdaptiveBatch(",
+               "test": false,
+               "try_at": "server/services/fx5-scanner.ts:655",
+               "stop": "INSIDE TRY WITH CATCH at server/services/fx5-scanner.ts:655: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/reb-2-12-test-harness.ts:126",
+            "text": "this.krakenService.getTradablePairs()",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "runControlledCycle",
+             "at": "server/services/reb-2-12-test-harness.ts:103",
+             "text_only_member_uses": {
+              "count": 0,
+              "first": []
+             },
+             "callers": [
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:433",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest1_VolumeHighCutoff",
+                "at": "server/services/reb-2-12-test-harness.ts:423",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:383",
+                  "text": "tests.push(await this.runTest1_VolumeHighCutoff(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "text_only_member_uses": {
+                    "count": 1,
+                    "first": [
+                     "server/routes.ts:14697"
+                    ]
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/routes.ts:6596",
+                     "text": "const results = await reb212TestHarness.runAllTests(mode);",
+                     "test": false,
+                     "try_at": "server/routes.ts:6589",
+                     "stop": "INSIDE TRY WITH CATCH at server/routes.ts:6589: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                    }
+                   ]
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:458",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest2_VolumeLowCutoff",
+                "at": "server/services/reb-2-12-test-harness.ts:453",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:384",
+                  "text": "tests.push(await this.runTest2_VolumeLowCutoff(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:368"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:486",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest3_LiquidityHighCutoff",
+                "at": "server/services/reb-2-12-test-harness.ts:478",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:385",
+                  "text": "tests.push(await this.runTest3_LiquidityHighCutoff(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:368"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:517",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest4_MinPrice",
+                "at": "server/services/reb-2-12-test-harness.ts:508",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:386",
+                  "text": "tests.push(await this.runTest4_MinPrice(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:368"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:548",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest5_MaxPrice",
+                "at": "server/services/reb-2-12-test-harness.ts:538",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:387",
+                  "text": "tests.push(await this.runTest5_MaxPrice(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:368"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:580",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest6_Spread",
+                "at": "server/services/reb-2-12-test-harness.ts:568",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:388",
+                  "text": "tests.push(await this.runTest6_Spread(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:368"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:611",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest7_VolatilityHighMax",
+                "at": "server/services/reb-2-12-test-harness.ts:601",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:389",
+                  "text": "tests.push(await this.runTest7_VolatilityHighMax(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:368"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:641",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest8_RSI",
+                "at": "server/services/reb-2-12-test-harness.ts:631",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:390",
+                  "text": "tests.push(await this.runTest8_RSI(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:368"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:669",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest9_ExcludeStablecoins",
+                "at": "server/services/reb-2-12-test-harness.ts:660",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:391",
+                  "text": "tests.push(await this.runTest9_ExcludeStablecoins(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:368"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:697",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest10_AllowRegulatedOnly",
+                "at": "server/services/reb-2-12-test-harness.ts:688",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:392",
+                  "text": "tests.push(await this.runTest10_AllowRegulatedOnly(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:368"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:726",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest11_ActiveTimeframes",
+                "at": "server/services/reb-2-12-test-harness.ts:717",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:393",
+                  "text": "tests.push(await this.runTest11_ActiveTimeframes(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:368"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:754",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest12_UniverseSize",
+                "at": "server/services/reb-2-12-test-harness.ts:745",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:394",
+                  "text": "tests.push(await this.runTest12_UniverseSize(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:368"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:784",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest13_MinimumHistory",
+                "at": "server/services/reb-2-12-test-harness.ts:774",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:395",
+                  "text": "tests.push(await this.runTest13_MinimumHistory(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:368"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:812",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest14_AlreadyActive",
+                "at": "server/services/reb-2-12-test-harness.ts:803",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:396",
+                  "text": "tests.push(await this.runTest14_AlreadyActive(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:368"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:844",
+               "text": "const result = await this.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "runTest15_MultiFilterInteraction",
+                "at": "server/services/reb-2-12-test-harness.ts:834",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/reb-2-12-test-harness.ts:397",
+                  "text": "tests.push(await this.runTest15_MultiFilterInteraction(mode));",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "runAllTests",
+                   "at": "server/services/reb-2-12-test-harness.ts:368",
+                   "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:368"
+                  }
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/routes.ts:6571",
+               "text": "const result = await reb212TestHarness.runControlledCycle(mode, overrides);",
+               "test": false,
+               "try_at": "server/routes.ts:6542",
+               "stop": "INSIDE TRY WITH CATCH at server/routes.ts:6542: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/reb-2-14-historical-test.ts:131",
+            "text": "const pairsObj = await this.krakenService.getTradablePairs();",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "runValidation",
+             "at": "server/services/reb-2-14-historical-test.ts:117",
+             "text_only_member_uses": {
+              "count": 0,
+              "first": []
+             },
+             "callers": [
+              {
+               "ref": "server/routes.ts:6623",
+               "text": "const result = await reb214HistoricalTest.runValidation(mode);",
+               "test": false,
+               "try_at": "server/routes.ts:6616",
+               "stop": "INSIDE TRY WITH CATCH at server/routes.ts:6616: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/routes.ts:6674",
+               "text": "const reb214Result = await reb214HistoricalTest.runValidation(mode);",
+               "test": false,
+               "try_at": "server/routes.ts:6665",
+               "stop": "INSIDE TRY WITH CATCH at server/routes.ts:6665: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/reb-2-15-certification.ts:253",
+            "text": "this.krakenService.getTradablePairs()",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "runSingleCycle",
+             "at": "server/services/reb-2-15-certification.ts:240",
+             "text_only_member_uses": {
+              "count": 0,
+              "first": []
+             },
+             "callers": [
+              {
+               "ref": "server/services/reb-2-15-certification.ts:153",
+               "text": "const cycleResult = await this.runSingleCycle(",
+               "test": false,
+               "try_at": "server/services/reb-2-15-certification.ts:152",
+               "stop": "INSIDE TRY WITH CATCH at server/services/reb-2-15-certification.ts:152: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              }
+             ]
+            }
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/exchanges/kraken/kraken.ts:262",
+         "text": "return await this.makePublicRequest('Ticker', params);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "getTicker",
+          "at": "server/exchanges/kraken/kraken.ts:260",
+          "text_only_member_uses": {
+           "count": 5,
+           "first": [
+            "server/services/monitoring/mini-book-integrity-monitor.ts:228",
+            "server/services/vts-runner.ts:5742",
+            "server/services/market-data/engine-rest-fallback.ts:5",
+            "server/services/market-data/engine-rest-fallback.ts:57",
+            "server/services/active-execution-engine.ts:4131"
+           ]
+          },
+          "callers": [
+           {
+            "ref": "server/exchanges/kraken/kraken.ts:266",
+            "text": "return await this.getTicker();",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "getTickers",
+             "at": "server/exchanges/kraken/kraken.ts:265",
+             "text_only_member_uses": {
+              "count": 0,
+              "first": []
+             },
+             "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+             "excluded_sweep": [],
+             "excluded_sweep_verdict": "absent from all 178 excluded files (textual)"
+            }
+           },
+           {
+            "ref": "server/exchanges/kraken/kraken.ts:709",
+            "text": "this.getTicker(),",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "getEligiblePairs",
+             "at": "server/exchanges/kraken/kraken.ts:675",
+             "stop": "SEEN: expanded earlier at server/exchanges/kraken/kraken.ts:675"
+            }
+           },
+           {
+            "ref": "server/services/price-cache.ts:379",
+            "text": "const data = await this.krakenService.getTicker(chunk.join(','));",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "anonymous function passed to this.safeFetch",
+             "at": "server/services/price-cache.ts:378",
+             "stop": "ANONYMOUS: no name to search; the reader walks it"
+            }
+           },
+           {
+            "ref": "server/services/price-cache.ts:746",
+            "text": "const data = await this.krakenService.getTicker(chunk.join(','));",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "anonymous function passed to this.safeFetch",
+             "at": "server/services/price-cache.ts:745",
+             "stop": "ANONYMOUS: no name to search; the reader walks it"
+            }
+           },
+           {
+            "ref": "server/services/monitoring/mini-book-integrity-monitor.ts:174",
+            "text": "const restTickers = await this.krakenService.getTicker(krakenPair);",
+            "test": false,
+            "try_at": "server/services/monitoring/mini-book-integrity-monitor.ts:153",
+            "stop": "INSIDE TRY WITH CATCH at server/services/monitoring/mini-book-integrity-monitor.ts:153: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/strategy-features.ts:134",
+            "text": "const tickers = await krakenService.getTicker(symbol);",
+            "test": false,
+            "try_at": "server/services/strategy-features.ts:133",
+            "stop": "INSIDE TRY WITH CATCH at server/services/strategy-features.ts:133: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/active-scan-diagnostic.ts:120",
+            "text": "this.krakenService.getTicker(),",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "performUniverseScan",
+             "at": "server/services/active-scan-diagnostic.ts:84",
+             "stop": "SEEN: expanded earlier at server/services/active-scan-diagnostic.ts:84"
+            }
+           },
+           {
+            "ref": "server/services/active-scan-diagnostic.ts:393",
+            "text": "const ticker = await this.krakenService.getTicker(symbol);",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "checkPairForSignals",
+             "at": "server/services/active-scan-diagnostic.ts:385",
+             "text_only_member_uses": {
+              "count": 0,
+              "first": []
+             },
+             "callers": [
+              {
+               "ref": "server/services/active-scan-diagnostic.ts:310",
+               "text": "const candidate = await this.checkPairForSignals(pair.symbol, tradingSettings as any, trace);",
+               "test": false,
+               "try_at": "server/services/active-scan-diagnostic.ts:308",
+               "stop": "INSIDE TRY WITH CATCH at server/services/active-scan-diagnostic.ts:308: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/market-scanner.ts:552",
+            "text": "krakenService.getTicker(),",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "collectAdaptiveBatch",
+             "at": "server/services/market-scanner.ts:497",
+             "stop": "SEEN: expanded earlier at server/services/market-scanner.ts:497"
+            }
+           },
+           {
+            "ref": "server/services/active-portfolio-manager.ts:610",
+            "text": "const tickerResponse = await this.kraken.getTicker(pair.symbol);",
+            "test": false,
+            "try_at": "server/services/active-portfolio-manager.ts:608",
+            "stop": "INSIDE TRY WITH CATCH at server/services/active-portfolio-manager.ts:608: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/active-execution-engine.ts:4105",
+            "text": "getTicker: (pair) => this.krakenService.getTicker(pair),",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "getTicker",
+             "at": "server/services/active-execution-engine.ts:4105",
+             "text_only_member_uses": {
+              "count": 23,
+              "first": [
+               "server/exchanges/kraken/kraken.ts:266",
+               "server/exchanges/kraken/kraken.ts:709",
+               "server/services/price-cache.ts:379",
+               "server/services/price-cache.ts:746",
+               "server/services/monitoring/mini-book-integrity-monitor.ts:174",
+               "server/services/monitoring/mini-book-integrity-monitor.ts:228",
+               "server/services/strategy-features.ts:134",
+               "server/services/active-scan-diagnostic.ts:120",
+               "server/services/active-scan-diagnostic.ts:393",
+               "server/services/market-scanner.ts:552",
+               "server/services/vts-runner.ts:5742",
+               "server/services/active-portfolio-manager.ts:610",
+               "server/services/market-data/engine-rest-fallback.ts:5",
+               "server/services/active-execution-engine.ts:4131",
+               "server/services/trading-engine.ts:609"
+              ]
+             },
+             "callers": [
+              {
+               "ref": "server/services/market-data/engine-rest-fallback.ts:49",
+               "text": "getTicker: (pair: string) => Promise<Record<string, any>>;",
+               "test": false,
+               "try_at": null,
+               "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+              },
+              {
+               "ref": "server/services/market-data/engine-rest-fallback.ts:57",
+               "text": "ticker = await deps.getTicker(restPair);",
+               "test": false,
+               "try_at": "server/services/market-data/engine-rest-fallback.ts:56",
+               "stop": "INSIDE TRY WITH CATCH at server/services/market-data/engine-rest-fallback.ts:56: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/tests/unit/b-price-side-p7h-engine-rest-limiter.test.ts:70",
+               "text": "const r = await resolveEngineRestFallback('XXBTZUSD', { takeToken: () => lim.takeToken(), getTicker });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-price-side-p7h-engine-rest-limiter.test.ts:80",
+               "text": "getTicker: async () => TICKER,",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-price-side-p7h-engine-rest-limiter.test.ts:91",
+               "text": "getTicker: async () => {",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-price-side-p7h-engine-rest-limiter.test.ts:104",
+               "text": "getTicker: async () => {",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-price-side-p7h-engine-rest-limiter.test.ts:109",
+               "text": "const empty = await resolveEngineRestFallback('X', { takeToken: () => true, getTicker: async () => ({}) });",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/b-price-side-p7h-engine-rest-limiter.test.ts:113",
+               "text": "getTicker: async () => ({ P: { a: ['101'], b: ['0'], c: ['100.5'] } }),",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/trading-engine.ts:609",
+            "text": "const ticker = await this.kraken.getTicker(targetTrade.symbol);",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "closeTrade",
+             "at": "server/services/trading-engine.ts:599",
+             "text_only_member_uses": {
+              "count": 2,
+              "first": [
+               "server/services/vts-service.ts:348",
+               "server/services/trading-engine.ts:649"
+              ]
+             },
+             "callers": [
+              {
+               "ref": "server/services/trading-engine.ts:703",
+               "text": "await this.closeTrade(trade.id, 'strategy_exit');",
+               "test": false,
+               "try_at": "server/services/trading-engine.ts:689",
+               "stop": "INSIDE TRY WITH CATCH at server/services/trading-engine.ts:689: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/command-router.ts:240",
+               "text": "await engine.closeTrade(trade.id, 'user_command');",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "handleAction",
+                "at": "server/services/command-router.ts:150",
+                "text_only_member_uses": {
+                 "count": 0,
+                 "first": []
+                },
+                "callers": [
+                 {
+                  "ref": "server/services/command-router.ts:128",
+                  "text": "return this.handleAction(intent, userId, warnings);",
+                  "test": false,
+                  "try_at": "server/services/command-router.ts:125",
+                  "stop": "INSIDE TRY WITH CATCH at server/services/command-router.ts:125: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/routes.ts:4646",
+               "text": "const closedTrade = await engine.closeTrade(id, 'manual');",
+               "test": false,
+               "try_at": "server/routes.ts:4638",
+               "stop": "INSIDE TRY WITH CATCH at server/routes.ts:4638: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/trading-engine.ts:711",
+            "text": "const ticker = await this.kraken.getTicker(symbol);",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "getCurrentPrice",
+             "at": "server/services/trading-engine.ts:710",
+             "text_only_member_uses": {
+              "count": 0,
+              "first": []
+             },
+             "callers": [
+              {
+               "ref": "server/services/trading-engine.ts:690",
+               "text": "const currentPrice = await this.getCurrentPrice(trade.symbol);",
+               "test": false,
+               "try_at": "server/services/trading-engine.ts:689",
+               "stop": "INSIDE TRY WITH CATCH at server/services/trading-engine.ts:689: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/reb-2-12-test-harness.ts:125",
+            "text": "this.krakenService.getTicker(),",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "runControlledCycle",
+             "at": "server/services/reb-2-12-test-harness.ts:103",
+             "stop": "SEEN: expanded earlier at server/services/reb-2-12-test-harness.ts:103"
+            }
+           },
+           {
+            "ref": "server/services/reb-2-14-historical-test.ts:132",
+            "text": "const tickers = await this.krakenService.getTicker();",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "runValidation",
+             "at": "server/services/reb-2-14-historical-test.ts:117",
+             "stop": "SEEN: expanded earlier at server/services/reb-2-14-historical-test.ts:117"
+            }
+           },
+           {
+            "ref": "server/services/reb-2-15-certification.ts:252",
+            "text": "this.krakenService.getTicker(),",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "runSingleCycle",
+             "at": "server/services/reb-2-15-certification.ts:240",
+             "stop": "SEEN: expanded earlier at server/services/reb-2-15-certification.ts:240"
+            }
+           },
+           {
+            "ref": "server/services/market-data/volume-classifier.ts:120",
+            "text": "const response = await this.krakenService.getTicker();",
+            "test": false,
+            "try_at": "server/services/market-data/volume-classifier.ts:119",
+            "stop": "INSIDE TRY WITH CATCH at server/services/market-data/volume-classifier.ts:119: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/exchanges/kraken/kraken-data-documenter.ts:181",
+            "text": "const ticker = await this.kraken.getTicker();",
+            "test": false,
+            "try_at": "server/exchanges/kraken/kraken-data-documenter.ts:180",
+            "stop": "INSIDE TRY WITH CATCH at server/exchanges/kraken/kraken-data-documenter.ts:180: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/routes.ts:4790",
+            "text": "const ticker = await kraken.getTicker(symbol);",
+            "test": false,
+            "try_at": "server/routes.ts:4787",
+            "stop": "INSIDE TRY WITH CATCH at server/routes.ts:4787: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/scripts/diagnostic-11.4G-2.ts:51",
+            "text": "const tickerResult = await krakenService.getTicker(symbol);",
+            "test": false,
+            "try_at": "server/scripts/diagnostic-11.4G-2.ts:50",
+            "stop": "INSIDE TRY WITH CATCH at server/scripts/diagnostic-11.4G-2.ts:50: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/exchanges/kraken/kraken.ts:300",
+         "text": "const result = await this.makePublicRequest('OHLC', params);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "fetchBatch",
+          "at": "server/exchanges/kraken/kraken.ts:296",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "callers": [
+           {
+            "ref": "server/exchanges/kraken/kraken.ts:334",
+            "text": "return await fetchBatch(since);",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "getOHLCData",
+             "at": "server/exchanges/kraken/kraken.ts:269",
+             "text_only_member_uses": {
+              "count": 17,
+              "first": [
+               "server/core/metrics/volume-regime.ts:38",
+               "server/core/metrics/pair-correlation.ts:116",
+               "server/core/metrics/pair-correlation.ts:129",
+               "server/core/metrics/regime-inputs.ts:145",
+               "server/core/metrics/regime-inputs.ts:149",
+               "server/services/exit-strategy-replay-service.ts:188",
+               "server/services/market-scanner.ts:733",
+               "server/services/market-scanner.ts:836",
+               "server/services/fx5-scanner.ts:895",
+               "server/services/fx5-scanner.ts:935",
+               "server/services/vts-runner.ts:1485",
+               "server/services/vts-runner.ts:3066",
+               "server/services/vts-runner.ts:5754",
+               "server/utils/adaptive-kalman.ts:44",
+               "server/services/signal-orchestrator.ts:2060"
+              ]
+             },
+             "callers": [
+              {
+               "ref": "server/exchanges/kraken/kraken.ts:636",
+               "text": "const { ohlc } = await this.getOHLCData(pair, 1440);",
+               "test": false,
+               "try_at": "server/exchanges/kraken/kraken.ts:634",
+               "stop": "INSIDE TRY WITH CATCH at server/exchanges/kraken/kraken.ts:634: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/exchanges/kraken/kraken.ts:864",
+               "text": "const { ohlc } = await this.getOHLCData(pair.symbol, 1440, sinceTimestamp); // 1440 = daily candles",
+               "test": false,
+               "try_at": "server/exchanges/kraken/kraken.ts:859",
+               "stop": "INSIDE TRY WITH CATCH at server/exchanges/kraken/kraken.ts:859: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/strategy-features.ts:331",
+               "text": "const { ohlc } = await krakenService.getOHLCData(symbol, interval);",
+               "test": false,
+               "try_at": "server/services/strategy-features.ts:329",
+               "stop": "INSIDE TRY WITH CATCH at server/services/strategy-features.ts:329: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/active-scan-diagnostic.ts:424",
+               "text": "const ohlcResponse = await this.krakenService.getOHLCData(symbol, 60); // 1-hour candles",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "checkPairForSignals",
+                "at": "server/services/active-scan-diagnostic.ts:385",
+                "stop": "SEEN: expanded earlier at server/services/active-scan-diagnostic.ts:385"
+               }
+              },
+              {
+               "ref": "server/services/ohlc-cache.ts:91",
+               "text": "return this.krakenService.getOHLCData(symbol, interval, since, options);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "getOHLCData",
+                "at": "server/services/ohlc-cache.ts:77",
+                "text_only_member_uses": {
+                 "count": 22,
+                 "first": [
+                  "server/exchanges/kraken/kraken.ts:636",
+                  "server/exchanges/kraken/kraken.ts:864",
+                  "server/services/strategy-features.ts:331",
+                  "server/services/active-scan-diagnostic.ts:424",
+                  "server/core/metrics/volume-regime.ts:38",
+                  "server/services/ohlc-cache.ts:91",
+                  "server/services/ohlc-cache.ts:103",
+                  "server/core/metrics/pair-correlation.ts:129",
+                  "server/core/metrics/regime-inputs.ts:145",
+                  "server/services/market-scanner.ts:836",
+                  "server/utils/adaptive-kalman.ts:44",
+                  "server/services/multi-timeframe-scanner.ts:142",
+                  "server/services/risk-concentration.ts:302",
+                  "server/services/active-execution-engine.ts:2144",
+                  "server/services/reb-2-12-test-harness.ts:340"
+                 ]
+                },
+                "callers": [
+                 {
+                  "ref": "server/core/metrics/pair-correlation.ts:116",
+                  "text": "const raw = await ohlcCache.getOHLCData(symbol, 60);",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "crypto",
+                   "at": "server/core/metrics/pair-correlation.ts:114",
+                   "text_only_member_uses": {
+                    "count": 9,
+                    "first": [
+                     "client/src/hooks/useBiometricAuth.ts:27",
+                     "client/src/hooks/useBiometricAuth.ts:76",
+                     "client/src/components/goals/portfolio-tab.tsx:98",
+                     "client/src/components/trading/portfolio-overview.tsx:193",
+                     "server/core/observability/entry-gate-evidence.ts:145",
+                     "server/core/observability/entry-gate-evidence.ts:151",
+                     "server/services/trading-state-sync.ts:722",
+                     "server/services/active-execution-engine.ts:4728",
+                     "server/scripts/b-xstock-bar-availability-capacity-gate.ts:99"
+                    ]
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/core/metrics/pair-correlation.ts:109",
+                     "text": "crypto(symbol: string): Promise<OHLCData[]>;",
+                     "test": false,
+                     "try_at": null,
+                     "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+                    },
+                    {
+                     "ref": "server/core/metrics/pair-correlation.ts:189",
+                     "text": "const refBars = await sources.crypto(config.btcReferenceSymbol);",
+                     "test": false,
+                     "try_at": null,
+                     "up": {
+                      "fn": "resolveCorrelationInputs",
+                      "at": "server/core/metrics/pair-correlation.ts:169",
+                      "text_only_member_uses": {
+                       "count": 0,
+                       "first": []
+                      },
+                      "callers": [
+                       {
+                        "ref": "server/services/vts-runner.ts:3021",
+                        "text": "const inputs = await resolveCorrelationInputs(_assetClass, ohlcData, _pairCorrelationConfig);",
+                        "test": false,
+                        "try_at": "server/services/vts-runner.ts:3020",
+                        "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:3020: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                       },
+                       {
+                        "ref": "server/services/signal-orchestrator.ts:1995",
+                        "text": "const inputs = await resolveCorrelationInputs(_pairAssetClass, ohlc, pairCorrelationConfig);",
+                        "test": false,
+                        "try_at": "server/services/signal-orchestrator.ts:1994",
+                        "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:1994: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                       },
+                       {
+                        "ref": "server/asset_classes/xstock_spot/eval-cycle.ts:1412",
+                        "text": "const inputs = await resolveCorrelationInputs(ASSET_CLASS, ohlc, pcCfg);",
+                        "test": false,
+                        "try_at": "server/asset_classes/xstock_spot/eval-cycle.ts:1403",
+                        "stop": "INSIDE TRY WITH CATCH at server/asset_classes/xstock_spot/eval-cycle.ts:1403: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:48",
+                        "text": "const r = await resolveCorrelationInputs('crypto_spot', pair, { ...CFG, btcReferenceSymbol: 'XXBTZUSD' }, sources);",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:57",
+                        "text": "const r = await resolveCorrelationInputs('xstock_spot', bars(range(0, 60), 3), CFG, sources);",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:66",
+                        "text": "const r = await resolveCorrelationInputs('xstock_spot', fiveMin, CFG, sources);",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:91",
+                        "text": "const r = await resolveCorrelationInputs('xstock_spot', pair, CFG, sourcesWithSpy);",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:103",
+                        "text": "const r = await resolveCorrelationInputs('xstock_spot', nanPair, CFG, { ...stubSources().sources, xstock: async () => spy });",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       },
+                       {
+                        "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:110",
+                        "text": "const r = await resolveCorrelationInputs('xstock_spot', thin, CFG, { ...stubSources().sources, xstock: async () => spy });",
+                        "test": true,
+                        "try_at": null,
+                        "stop": "TEST FILE (listed, not walked)"
+                       }
+                      ]
+                     }
+                    },
+                    {
+                     "ref": "server/tests/unit/b-xstock-correlation-collect.test.ts:38",
+                     "text": "async crypto(symbol) { calls.push(`crypto:${symbol}`); return bars(range(0, 60), 1); },",
+                     "test": true,
+                     "try_at": null,
+                     "stop": "TEST FILE (listed, not walked)"
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/core/metrics/regime-inputs.ts:149",
+                  "text": "const res = await ohlcCache.getOHLCData(symbol, 60);",
+                  "test": false,
+                  "try_at": "server/core/metrics/regime-inputs.ts:142",
+                  "stop": "INSIDE TRY WITH CATCH at server/core/metrics/regime-inputs.ts:142: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 },
+                 {
+                  "ref": "server/services/exit-strategy-replay-service.ts:188",
+                  "text": "const result = await ohlcCache.getOHLCData(symbol, 1, sinceSeconds, {",
+                  "test": false,
+                  "try_at": null,
+                  "up": {
+                   "fn": "fetchOhlcForReplay",
+                   "at": "server/services/exit-strategy-replay-service.ts:142",
+                   "text_only_member_uses": {
+                    "count": 0,
+                    "first": []
+                   },
+                   "callers": [
+                    {
+                     "ref": "server/services/exit-strategy-replay-service.ts:338",
+                     "text": "const allBars = await fetchOhlcForReplay(",
+                     "test": false,
+                     "try_at": null,
+                     "up": {
+                      "fn": "replayAndPersist",
+                      "at": "server/services/exit-strategy-replay-service.ts:324",
+                      "text_only_member_uses": {
+                       "count": 0,
+                       "first": []
+                      },
+                      "callers": [
+                       {
+                        "ref": "server/services/vts-service.ts:1168",
+                        "text": "replayAndPersist({",
+                        "test": false,
+                        "via": "alias at server/services/vts-service.ts:1147",
+                        "try_at": null,
+                        "up": {
+                         "fn": "anonymous function passed to import('./exit-strategy-replay-service').then",
+                         "at": "server/services/vts-service.ts:1147",
+                         "stop": "ANONYMOUS: no name to search; the reader walks it"
+                        }
+                       }
+                      ]
+                     }
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "ref": "server/services/market-scanner.ts:733",
+                  "text": "const { ohlc } = await ohlcCache.getOHLCData(pair.symbol, 60);",
+                  "test": false,
+                  "try_at": "server/services/market-scanner.ts:732",
+                  "stop": "INSIDE TRY WITH CATCH at server/services/market-scanner.ts:732: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 },
+                 {
+                  "ref": "server/services/fx5-scanner.ts:895",
+                  "text": "const { ohlc } = await ohlcCache.getOHLCData(sym, 60);",
+                  "test": false,
+                  "try_at": "server/services/fx5-scanner.ts:894",
+                  "stop": "INSIDE TRY WITH CATCH at server/services/fx5-scanner.ts:894: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 },
+                 {
+                  "ref": "server/services/fx5-scanner.ts:935",
+                  "text": "const { ohlc } = await ohlcCache.getOHLCData(sym, 60);",
+                  "test": false,
+                  "try_at": "server/services/fx5-scanner.ts:934",
+                  "stop": "INSIDE TRY WITH CATCH at server/services/fx5-scanner.ts:934: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 },
+                 {
+                  "ref": "server/services/vts-runner.ts:1485",
+                  "text": "const { ohlc } = await ohlcCache.getOHLCData(symbol, 60);",
+                  "test": false,
+                  "try_at": "server/services/vts-runner.ts:1482",
+                  "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:1482: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 },
+                 {
+                  "ref": "server/services/vts-runner.ts:3066",
+                  "text": "const higherRaw = await ohlcCache.getOHLCData(",
+                  "test": false,
+                  "try_at": "server/services/vts-runner.ts:3065",
+                  "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:3065: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 },
+                 {
+                  "ref": "server/services/vts-runner.ts:5754",
+                  "text": "const { ohlc: btcOhlc } = await ohlcCache.getOHLCData('XXBTZUSD', 60);",
+                  "test": false,
+                  "try_at": "server/services/vts-runner.ts:5752",
+                  "stop": "INSIDE TRY WITH CATCH at server/services/vts-runner.ts:5752: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 },
+                 {
+                  "ref": "server/services/signal-orchestrator.ts:2060",
+                  "text": "const higherRaw = await ohlcCache.getOHLCData(",
+                  "test": false,
+                  "try_at": "server/services/signal-orchestrator.ts:2058",
+                  "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2058: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 },
+                 {
+                  "ref": "server/services/signal-orchestrator.ts:2556",
+                  "text": "const { ohlc: ohlcData } = await ohlcCache.getOHLCData(symbol, 60);",
+                  "test": false,
+                  "try_at": "server/services/signal-orchestrator.ts:2546",
+                  "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2546: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 },
+                 {
+                  "ref": "server/services/signal-orchestrator.ts:2808",
+                  "text": "const ohlcResponse = await ohlcCache.getOHLCData(symbol, 60);",
+                  "test": false,
+                  "try_at": "server/services/signal-orchestrator.ts:2806",
+                  "stop": "INSIDE TRY WITH CATCH at server/services/signal-orchestrator.ts:2806: that handler decides (if the call is awaited or synchronous); the reader reads it"
+                 }
+                ]
+               }
+              },
+              {
+               "ref": "server/services/ohlc-cache.ts:103",
+               "text": "const result = await this.krakenService.getOHLCData(symbol, interval, undefined, options);",
+               "test": false,
+               "try_at": null,
+               "up": {
+                "fn": "getOHLCData",
+                "at": "server/services/ohlc-cache.ts:77",
+                "stop": "SEEN: expanded earlier at server/services/ohlc-cache.ts:77"
+               }
+              },
+              {
+               "ref": "server/services/multi-timeframe-scanner.ts:142",
+               "text": "const { ohlc } = await krakenService.getOHLCData(symbol, krakenInterval);",
+               "test": false,
+               "try_at": "server/services/multi-timeframe-scanner.ts:141",
+               "stop": "INSIDE TRY WITH CATCH at server/services/multi-timeframe-scanner.ts:141: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/risk-concentration.ts:302",
+               "text": "const ohlcResult = await krakenService.getOHLCData(symbol, 60);",
+               "test": false,
+               "try_at": "server/services/risk-concentration.ts:301",
+               "stop": "INSIDE TRY WITH CATCH at server/services/risk-concentration.ts:301: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/active-execution-engine.ts:2144",
+               "text": "const ohlcResult = await this.krakenService.getOHLCData(krakenPair, 60);",
+               "test": false,
+               "try_at": "server/services/active-execution-engine.ts:2141",
+               "stop": "INSIDE TRY WITH CATCH at server/services/active-execution-engine.ts:2141: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/reb-2-12-test-harness.ts:340",
+               "text": "const result = await this.krakenService.getOHLCData(pairCode, 1440);",
+               "test": false,
+               "try_at": "server/services/reb-2-12-test-harness.ts:339",
+               "stop": "INSIDE TRY WITH CATCH at server/services/reb-2-12-test-harness.ts:339: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/reb-2-14-historical-test.ts:256",
+               "text": "const result = await this.krakenService.getOHLCData(pairCode, config.interval);",
+               "test": false,
+               "try_at": "server/services/reb-2-14-historical-test.ts:255",
+               "stop": "INSIDE TRY WITH CATCH at server/services/reb-2-14-historical-test.ts:255: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/reb-2-14-historical-test.ts:488",
+               "text": "const ohlcResult = await this.krakenService.getOHLCData(pairCode, 1440);",
+               "test": false,
+               "try_at": "server/services/reb-2-14-historical-test.ts:487",
+               "stop": "INSIDE TRY WITH CATCH at server/services/reb-2-14-historical-test.ts:487: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/stage-b-validator.ts:102",
+               "text": "const ohlcData = await this.kraken.getOHLCData(symbol, 1, windowStart);",
+               "test": false,
+               "try_at": "server/services/stage-b-validator.ts:101",
+               "stop": "INSIDE TRY WITH CATCH at server/services/stage-b-validator.ts:101: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/stage-b-validator.ts:245",
+               "text": "const ohlcData = await this.kraken.getOHLCData(symbol, 1);",
+               "test": false,
+               "try_at": "server/services/stage-b-validator.ts:243",
+               "stop": "INSIDE TRY WITH CATCH at server/services/stage-b-validator.ts:243: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/services/historic-signal-generator.ts:133",
+               "text": "const ohlcData = await this.kraken.getOHLCData(",
+               "test": false,
+               "try_at": "server/services/historic-signal-generator.ts:122",
+               "stop": "INSIDE TRY WITH CATCH at server/services/historic-signal-generator.ts:122: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/routes.ts:14622",
+               "text": "const ohlcData = await kraken.getOHLCData(pair.symbol, 60);",
+               "test": false,
+               "try_at": "server/routes.ts:14621",
+               "stop": "INSIDE TRY WITH CATCH at server/routes.ts:14621: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/scripts/diagnostic-11.4G.ts:62",
+               "text": "const { ohlc } = await krakenService.getOHLCData(symbol, 15, undefined, { maxCandlesTotal: 50 });",
+               "test": false,
+               "try_at": "server/scripts/diagnostic-11.4G.ts:61",
+               "stop": "INSIDE TRY WITH CATCH at server/scripts/diagnostic-11.4G.ts:61: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/exchanges/kraken/kraken.ts:349",
+            "text": "const { ohlc, last } = await fetchBatch(currentSince);",
+            "test": false,
+            "try_at": "server/exchanges/kraken/kraken.ts:346",
+            "stop": "INSIDE TRY WITH CATCH at server/exchanges/kraken/kraken.ts:346: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/exchanges/kraken/kraken.ts:403",
+            "text": "const { ohlc, last } = await fetchBatch(currentSince);",
+            "test": false,
+            "try_at": "server/exchanges/kraken/kraken.ts:402",
+            "stop": "INSIDE TRY WITH CATCH at server/exchanges/kraken/kraken.ts:402: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/exchanges/kraken/kraken.ts:432",
+         "text": "return await this.makePublicRequest('Depth', { pair, count });",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "getOrderBook",
+          "at": "server/exchanges/kraken/kraken.ts:431",
+          "text_only_member_uses": {
+           "count": 1,
+           "first": [
+            "server/core/metrics/cost-metrics.ts:62"
+           ]
+          },
+          "callers": [
+           {
+            "ref": "server/exchanges/kraken/kraken.ts:916",
+            "text": "const orderBook = await this.getOrderBook(pair, 50);",
+            "test": false,
+            "try_at": "server/exchanges/kraken/kraken.ts:915",
+            "stop": "INSIDE TRY WITH CATCH at server/exchanges/kraken/kraken.ts:915: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/core/metrics/cost-metrics.ts:60",
+            "text": "const orderBookRecord = await kraken.getOrderBook(symbol, 1);",
+            "test": false,
+            "try_at": "server/core/metrics/cost-metrics.ts:57",
+            "stop": "INSIDE TRY WITH CATCH at server/core/metrics/cost-metrics.ts:57: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/scripts/audit_friction_balance.ts:70",
+            "text": "const orderBookRecord = await kraken.getOrderBook(symbol, 1);",
+            "test": false,
+            "try_at": "server/scripts/audit_friction_balance.ts:69",
+            "stop": "INSIDE TRY WITH CATCH at server/scripts/audit_friction_balance.ts:69: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/exchanges/kraken/kraken.ts:438",
+         "text": "return await this.makePublicRequest('Trades', params);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "getRecentTrades",
+          "at": "server/exchanges/kraken/kraken.ts:435",
+          "text_only_member_uses": {
+           "count": 1,
+           "first": [
+            "server/services/vts-service.ts:234"
+           ]
+          },
+          "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+          "excluded_sweep": [],
+          "excluded_sweep_verdict": "absent from all 178 excluded files (textual)"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "ref": "server/exchanges/kraken/kraken.ts:199",
+      "text": "this.checkMaintenanceMode();",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "makePrivateRequest",
+       "at": "server/exchanges/kraken/kraken.ts:198",
+       "text_only_member_uses": {
+        "count": 0,
+        "first": []
+       },
+       "callers": [
+        {
+         "ref": "server/exchanges/kraken/kraken.ts:463",
+         "text": "const result = await this.makePrivateRequest('Balance', {}, userId);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "getAccountBalance",
+          "at": "server/exchanges/kraken/kraken.ts:442",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "callers": [
+           {
+            "ref": "server/services/kraken-mirror-balance.ts:78",
+            "text": "raw = await kraken.getAccountBalance('default');",
+            "test": false,
+            "try_at": "server/services/kraken-mirror-balance.ts:77",
+            "stop": "INSIDE TRY WITH CATCH at server/services/kraken-mirror-balance.ts:77: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/trading-state-sync.ts:280",
+            "text": "const krakenBalance = await new KrakenService().getAccountBalance();",
+            "test": false,
+            "try_at": "server/services/trading-state-sync.ts:277",
+            "stop": "INSIDE TRY WITH CATCH at server/services/trading-state-sync.ts:277: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/routes.ts:4202",
+            "text": "const krakenBalance = await krakenService.getAccountBalance();",
+            "test": false,
+            "try_at": "server/routes.ts:4200",
+            "stop": "INSIDE TRY WITH CATCH at server/routes.ts:4200: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/routes.ts:14785",
+            "text": "const balances = await krakenService.getAccountBalance();",
+            "test": false,
+            "try_at": "server/routes.ts:14783",
+            "stop": "INSIDE TRY WITH CATCH at server/routes.ts:14783: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/startup/portfolio-initializer.ts:33",
+            "text": "const raw = await kraken.getAccountBalance('default');",
+            "test": false,
+            "try_at": "server/startup/portfolio-initializer.ts:31",
+            "stop": "INSIDE TRY WITH CATCH at server/startup/portfolio-initializer.ts:31: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/exchanges/kraken/kraken.ts:494",
+         "text": "const result = await this.makePrivateRequest('OpenOrders', {}, userId);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "getOpenOrders",
+          "at": "server/exchanges/kraken/kraken.ts:473",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+          "excluded_sweep": [],
+          "excluded_sweep_verdict": "absent from all 178 excluded files (textual)"
+         }
+        },
+        {
+         "ref": "server/exchanges/kraken/kraken.ts:525",
+         "text": "const result = await this.makePrivateRequest('ClosedOrders', {}, userId);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "getClosedOrders",
+          "at": "server/exchanges/kraken/kraken.ts:504",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "stop": "NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)",
+          "excluded_sweep": [],
+          "excluded_sweep_verdict": "absent from all 178 excluded files (textual)"
+         }
+        },
+        {
+         "ref": "server/exchanges/kraken/kraken.ts:562",
+         "text": "return await this.makePrivateRequest('AddOrder', params);",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "addOrder",
+          "at": "server/exchanges/kraken/kraken.ts:535",
+          "text_only_member_uses": {
+           "count": 2,
+           "first": [
+            "server/services/execution/venue-validate.ts:109",
+            "server/services/execution/venue-validate.ts:148"
+           ]
+          },
+          "callers": [
+           {
+            "ref": "server/services/active-execution-engine.ts:8201",
+            "text": "addOrder: (p) => this.krakenService.addOrder(p),",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "addOrder",
+             "at": "server/services/active-execution-engine.ts:8201",
+             "text_only_member_uses": {
+              "count": 5,
+              "first": [
+               "server/services/execution/venue-validate.ts:109",
+               "server/services/trading-engine.ts:327",
+               "server/services/trading-engine.ts:542",
+               "server/services/trading-engine.ts:554",
+               "server/services/trading-engine.ts:633"
+              ]
+             },
+             "callers": [
+              {
+               "ref": "server/services/execution/venue-validate.ts:110",
+               "text": "addOrder: (params: {",
+               "test": false,
+               "try_at": null,
+               "stop": "INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)"
+              },
+              {
+               "ref": "server/services/execution/venue-validate.ts:148",
+               "text": "req.addOrder({ pair: entry.krakenRestPair, type: 'buy', ordertype: 'limit', volume, price, validate: true }),",
+               "test": false,
+               "try_at": "server/services/execution/venue-validate.ts:146",
+               "stop": "INSIDE TRY WITH CATCH at server/services/execution/venue-validate.ts:146: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              },
+              {
+               "ref": "server/tests/unit/p19-b8-5-venue-validate.test.ts:71",
+               "text": "addOrder: async (p) => { sent = p; return {}; },",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/p19-b8-5-venue-validate.test.ts:82",
+               "text": "addOrder: async () => { throw new Error('Kraken API error: EOrder:Order minimum not met'); },",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/p19-b8-5-venue-validate.test.ts:90",
+               "text": "addOrder: async () => { throw new Error('fetch failed: ETIMEDOUT'); },",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              },
+              {
+               "ref": "server/tests/unit/p19-b8-5-venue-validate.test.ts:95",
+               "text": "addOrder: async () => ({}),",
+               "test": true,
+               "try_at": null,
+               "stop": "TEST FILE (listed, not walked)"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/trading-engine.ts:327",
+            "text": "const orderResult = await this.kraken.addOrder({",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "executeTrade",
+             "at": "server/services/trading-engine.ts:305",
+             "text_only_member_uses": {
+              "count": 2,
+              "first": [
+               "server/routes.ts:5164",
+               "server/routes.ts:5168"
+              ]
+             },
+             "callers": [
+              {
+               "ref": "server/services/trading-engine.ts:282",
+               "text": "const trade = await this.executeTrade(signal, quantity, riskAmount);",
+               "test": false,
+               "try_at": "server/services/trading-engine.ts:231",
+               "stop": "INSIDE TRY WITH CATCH at server/services/trading-engine.ts:231: that handler decides (if the call is awaited or synchronous); the reader reads it"
+              }
+             ]
+            }
+           },
+           {
+            "ref": "server/services/trading-engine.ts:542",
+            "text": "const stopOrderResult = await this.kraken.addOrder({",
+            "test": false,
+            "try_at": "server/services/trading-engine.ts:522",
+            "stop": "INSIDE TRY WITH CATCH at server/services/trading-engine.ts:522: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/trading-engine.ts:554",
+            "text": "const targetOrderResult = await this.kraken.addOrder({",
+            "test": false,
+            "try_at": "server/services/trading-engine.ts:522",
+            "stop": "INSIDE TRY WITH CATCH at server/services/trading-engine.ts:522: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/trading-engine.ts:633",
+            "text": "await this.kraken.addOrder({",
+            "test": false,
+            "try_at": null,
+            "up": {
+             "fn": "closeTrade",
+             "at": "server/services/trading-engine.ts:599",
+             "stop": "SEEN: expanded earlier at server/services/trading-engine.ts:599"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "ref": "server/exchanges/kraken/kraken.ts:566",
+         "text": "return await this.makePrivateRequest('CancelOrder', { txid });",
+         "test": false,
+         "try_at": null,
+         "up": {
+          "fn": "cancelOrder",
+          "at": "server/exchanges/kraken/kraken.ts:565",
+          "text_only_member_uses": {
+           "count": 0,
+           "first": []
+          },
+          "callers": [
+           {
+            "ref": "server/services/trading-engine.ts:583",
+            "text": "await this.kraken.cancelOrder(orderId);",
+            "test": false,
+            "try_at": "server/services/trading-engine.ts:582",
+            "stop": "INSIDE TRY WITH CATCH at server/services/trading-engine.ts:582: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/trading-engine.ts:619",
+            "text": "await this.kraken.cancelOrder(targetTrade.stopOrderId);",
+            "test": false,
+            "try_at": "server/services/trading-engine.ts:618",
+            "stop": "INSIDE TRY WITH CATCH at server/services/trading-engine.ts:618: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           },
+           {
+            "ref": "server/services/trading-engine.ts:626",
+            "text": "await this.kraken.cancelOrder(targetTrade.targetOrderId);",
+            "test": false,
+            "try_at": "server/services/trading-engine.ts:625",
+            "stop": "INSIDE TRY WITH CATCH at server/services/trading-engine.ts:625: that handler decides (if the call is awaited or synchronous); the reader reads it"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "U42",
+   "site": "exchanges/kraken/kraken.ts:128",
+   "own_try": null,
+   "walk": {
+    "fn": "checkRateLimitLockout",
+    "at": "server/exchanges/kraken/kraken.ts:121",
+    "text_only_member_uses": {
+     "count": 0,
+     "first": []
+    },
+    "callers": [
+     {
+      "ref": "server/exchanges/kraken/kraken.ts:200",
+      "text": "this.checkRateLimitLockout(userId);",
+      "test": false,
+      "try_at": null,
+      "up": {
+       "fn": "makePrivateRequest",
+       "at": "server/exchanges/kraken/kraken.ts:198",
+       "stop": "SEEN: expanded earlier at server/exchanges/kraken/kraken.ts:198"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "U44",
+   "site": "exchanges/kraken/kraken.ts:203",
+   "own_try": null,
+   "walk": {
+    "fn": "makePrivateRequest",
+    "at": "server/exchanges/kraken/kraken.ts:198",
+    "stop": "SEEN: expanded earlier at server/exchanges/kraken/kraken.ts:198"
+   }
+  },
+  {
+   "id": "U47",
+   "site": "exchanges/kraken/kraken.ts:315",
+   "own_try": null,
+   "walk": {
+    "fn": "fetchBatch",
+    "at": "server/exchanges/kraken/kraken.ts:296",
+    "stop": "SEEN: expanded earlier at server/exchanges/kraken/kraken.ts:296"
+   }
+  },
+  {
+   "id": "U49",
+   "site": "exchanges/kraken/kraken.ts:459",
+   "own_try": null,
+   "walk": {
+    "fn": "getAccountBalance",
+    "at": "server/exchanges/kraken/kraken.ts:442",
+    "stop": "SEEN: expanded earlier at server/exchanges/kraken/kraken.ts:442"
+   }
+  }
+ ]
+}

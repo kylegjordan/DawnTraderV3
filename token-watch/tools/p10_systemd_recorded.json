@@ -1,0 +1,68 @@
+{
+ "0_nothing": {
+  "at": "2026-12-23T19:15:42.591244+00:00",
+  "is_active": {
+   "token-watch-p10-replay-a-0123abcd.service": "inactive\n",
+   "token-watch-p10-replay-deadman.service": "inactive\n",
+   "token-watch-p10-replay-deadman.timer": "inactive\n"
+  },
+  "list_units": ""
+ },
+ "1_deadman_armed": {
+  "at": "2026-12-23T19:15:43.618113+00:00",
+  "is_active": {
+   "token-watch-p10-replay-a-0123abcd.service": "inactive\n",
+   "token-watch-p10-replay-deadman.service": "inactive\n",
+   "token-watch-p10-replay-deadman.timer": "active\n"
+  },
+  "list_units": "token-watch-p10-replay-deadman.service loaded inactive dead    /usr/bin/true\ntoken-watch-p10-replay-deadman.timer   loaded active   waiting /usr/bin/true\n"
+ },
+ "2_deadman_armed_arm_active": {
+  "at": "2026-12-23T19:15:44.653110+00:00",
+  "is_active": {
+   "token-watch-p10-replay-a-0123abcd.service": "active\n",
+   "token-watch-p10-replay-deadman.service": "inactive\n",
+   "token-watch-p10-replay-deadman.timer": "active\n"
+  },
+  "list_units": "token-watch-p10-replay-a-0123abcd.service loaded active   running /usr/bin/sleep 120\ntoken-watch-p10-replay-deadman.service    loaded inactive dead    /usr/bin/true\ntoken-watch-p10-replay-deadman.timer      loaded active   waiting /usr/bin/true\n"
+ },
+ "3_deadman_armed_arm_stopped": {
+  "at": "2026-12-23T19:15:45.683248+00:00",
+  "is_active": {
+   "token-watch-p10-replay-a-0123abcd.service": "inactive\n",
+   "token-watch-p10-replay-deadman.service": "inactive\n",
+   "token-watch-p10-replay-deadman.timer": "active\n"
+  },
+  "list_units": "token-watch-p10-replay-deadman.service loaded inactive dead    /usr/bin/true\ntoken-watch-p10-replay-deadman.timer   loaded active   waiting /usr/bin/true\n"
+ },
+ "4_deadman_fired_service_running": {
+  "at": "2026-12-23T19:15:49.742063+00:00",
+  "is_active": {
+   "token-watch-p10-replay-a-0123abcd.service": "inactive\n",
+   "token-watch-p10-replay-deadman.service": "active\n",
+   "token-watch-p10-replay-deadman.timer": "active\n"
+  },
+  "list_units": "token-watch-p10-replay-deadman.service loaded active running /usr/bin/sleep 15\ntoken-watch-p10-replay-deadman.timer   loaded active running /usr/bin/sleep 15\n"
+ },
+ "5_deadman_fired_service_done": {
+  "at": "2026-12-23T19:16:04.774402+00:00",
+  "is_active": {
+   "token-watch-p10-replay-a-0123abcd.service": "inactive\n",
+   "token-watch-p10-replay-deadman.service": "inactive\n",
+   "token-watch-p10-replay-deadman.timer": "inactive\n"
+  },
+  "list_units": ""
+ },
+ "6_clean": {
+  "at": "2026-12-23T19:16:05.844922+00:00",
+  "is_active": {
+   "token-watch-p10-replay-a-0123abcd.service": "inactive\n",
+   "token-watch-p10-replay-deadman.service": "inactive\n",
+   "token-watch-p10-replay-deadman.timer": "inactive\n"
+  },
+  "list_units": ""
+ },
+ "arm_deadman_rc": 0,
+ "arm_unit_rc": 0,
+ "systemd": "systemd 255 (255.4-1ubuntu8.18)"
+}

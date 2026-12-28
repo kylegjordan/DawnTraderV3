@@ -27,6 +27,12 @@
       }
     },
     {
+      "path": "comms-infra/laptop/conversation-index/ci_gate.py",
+      "markers": {
+        "database_url": 2
+      }
+    },
+    {
       "path": "comms-infra/laptop/transcript-archive/dt_secret_hashes.py",
       "markers": {
         "database_url": 1
@@ -221,6 +227,12 @@
       }
     },
     {
+      "path": "scripts/analysis/balance_proof/money_held_log_check.mjs",
+      "markers": {
+        "dt_sql": 1
+      }
+    },
+    {
       "path": "scripts/analysis/kd121_coverage.py",
       "markers": {
         "dt_sql": 3
@@ -230,6 +242,12 @@
       "path": "scripts/analysis/kd121_replay_extract.py",
       "markers": {
         "dt_sql": 3
+      }
+    },
+    {
+      "path": "scripts/analysis/s124c-macro-retest.py",
+      "markers": {
+        "dt_sql": 1
       }
     },
     {
@@ -332,6 +350,12 @@
       "path": "scripts/dt-deploy.sh",
       "markers": {
         "dt_sql": 13
+      }
+    },
+    {
+      "path": "scripts/kd183/entry-gate-preflight.sh",
+      "markers": {
+        "database_url": 1
       }
     },
     {
@@ -537,6 +561,31 @@
       }
     },
     {
+      "path": "server/scripts/w20c/dt-sql-client.ts",
+      "markers": {
+        "direct_psql": 1,
+        "dt_sql": 10
+      }
+    },
+    {
+      "path": "server/scripts/w20c/extract-sql.ts",
+      "markers": {
+        "dt_sql": 11
+      }
+    },
+    {
+      "path": "server/scripts/w20c/extract.ts",
+      "markers": {
+        "dt_sql": 12
+      }
+    },
+    {
+      "path": "server/scripts/w20c/replay.w20c.ts",
+      "markers": {
+        "dt_sql": 1
+      }
+    },
+    {
       "path": "server/services/crew-coordination.ts",
       "markers": {
         "database_url": 2,
@@ -573,6 +622,20 @@
       "path": "server/tests/integration/b-alert-insert-contract-db.test.ts",
       "markers": {
         "database_url": 2
+      }
+    },
+    {
+      "path": "server/tests/integration/b-balance-correctness-proof-fixtures-db.test.ts",
+      "markers": {
+        "database_url": 2,
+        "node_postgres_constructor": 2
+      }
+    },
+    {
+      "path": "server/tests/integration/b-balance-correctness-proof-retention-db.test.ts",
+      "markers": {
+        "database_url": 2,
+        "node_postgres_constructor": 2
       }
     },
     {
@@ -666,6 +729,13 @@
       }
     },
     {
+      "path": "server/tests/integration/b-system-context-row-invariant-migration-db.test.ts",
+      "markers": {
+        "database_url": 2,
+        "node_postgres_constructor": 2
+      }
+    },
+    {
       "path": "server/tests/integration/b-xstock-bar-availability-gate-read.test.ts",
       "markers": {
         "database_url": 1,
@@ -690,6 +760,13 @@
       "markers": {
         "database_url": 2,
         "node_postgres_constructor": 4
+      }
+    },
+    {
+      "path": "server/tests/integration/b-xstock-snapshot-upsert-collision-db.test.ts",
+      "markers": {
+        "database_url": 1,
+        "node_postgres_constructor": 1
       }
     },
     {
@@ -757,6 +834,19 @@
       "path": "server/tests/unit/b-xstock-snapshot-retention.test.ts",
       "markers": {
         "database_url": 1
+      }
+    },
+    {
+      "path": "server/tests/unit/t-w20c-extract.test.ts",
+      "markers": {
+        "dt_sql": 7
+      }
+    },
+    {
+      "path": "server/tests/unit/t-w20c-scalar-leg-harness-lib.test.ts",
+      "markers": {
+        "direct_psql": 1,
+        "dt_sql": 4
       }
     },
     {

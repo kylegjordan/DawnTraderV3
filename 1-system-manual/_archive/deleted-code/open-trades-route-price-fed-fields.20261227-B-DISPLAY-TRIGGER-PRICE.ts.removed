@@ -1,0 +1,175 @@
+// B-DISPLAY-TRIGGER-PRICE (row 3c, #1152) P4/P5/P6 — lines REMOVED from the paper Open Trades route and the paper open adapter.
+// Verbatim '-' lines of 'git diff -U0' against ae53e977e (server/routes.ts handler /active-engine/active-trades; client/src/lib/paper-trade-adapter.ts).
+// Non-compilable archive copy (rule 18). Git history at the removing commit is authoritative.
+@@ -41,5 +41,18 @@ export interface PaperActiveTradeRow {
+-  currentPrice: number;
+-  grossPnl: number;
+-  grossPnlPercent: number;
+-  netPnl: number;
+-  netPnlPercent: number;
+@@ -48,3 +61,3 @@ export interface PaperActiveTradeRow {
+-  estExitFee?: number;
+-  estExitSlippage?: number;
+-  estTotalCost: number;
+@@ -57 +70,2 @@ export interface PaperActiveTradeRow {
+-  positionValue: number;
+@@ -65 +78,0 @@ export interface PaperActiveTradeRow {
+-  health?: unknown;
+@@ -68,3 +81,3 @@ export interface PaperActiveTradeRow {
+-  sourceLabel?: string;
+-  // The server's age-aware venue-quiet verdict + price age (B8.9 carry,
+-  // b28cf7074: /active-engine/active-trades now serializes the boolean).
+@@ -72 +85 @@ export interface PaperActiveTradeRow {
+-  priceAgeMs?: number;
+@@ -188,0 +202,21 @@ function metaStr(meta: Record<string, unknown> | null | undefined, key: string):
+@@ -191,11 +225,6 @@ export function adaptPaperOpenTrade(row: PaperActiveTradeRow): AdaptedOpenTrade
+-  const priceForCalc = Number.isFinite(row.currentPrice) && row.currentPrice > 0 ? row.currentPrice : row.entryPrice;
+-  // Same formulas + formats as the VTS serializer (vts-runner buildOpenTradeRow).
+-  const distanceToTarget =
+-    row.takeProfit > 0 && priceForCalc > 0
+-      ? signedPct(((row.takeProfit - priceForCalc) / priceForCalc) * 100)
+-      : "N/A";
+-  const distanceToStop =
+-    row.stopLoss > 0 && priceForCalc > 0
+-      ? (((row.stopLoss - priceForCalc) / priceForCalc) * 100).toFixed(2) + "%"
+-      : "N/A";
+@@ -213 +242,5 @@ export function adaptPaperOpenTrade(row: PaperActiveTradeRow): AdaptedOpenTrade
+-    dollarValue: parseFloat(row.positionValue.toFixed(2)),
+@@ -219,3 +252,4 @@ export function adaptPaperOpenTrade(row: PaperActiveTradeRow): AdaptedOpenTrade
+-    currentPrice: Number.isFinite(row.currentPrice) ? row.currentPrice : null,
+-    distanceToTarget,
+-    distanceToStop,
+@@ -284 +318 @@ export function adaptPaperOpenTrade(row: PaperActiveTradeRow): AdaptedOpenTrade
+-    sourceLabel: row.sourceLabel,
+@@ -72 +72 @@ import { b5SizingAudit } from './services/b5-sizing-audit.js';
+-import { livePricingAdapter, isRestFallbackSource, isPriceVenueQuiet } from './services/live-pricing-adapter.js';
+@@ -83 +83 @@ import { getFrictionForAssetClass } from './core/math/cost-model.js';
+-import { computeRealizedPnl, computeOpenPnl } from './core/math/trade-pnl.js';
+@@ -11871,2 +11871,14 @@ total_active: auditResult.total,
+-      // Phase 8.8.3-I6: Enrich positions with LIVE prices from LivePricingAdapter
+-      const enrichedPositions = await Promise.all(positions.map(async (pos, index) => {
+@@ -11879,7 +11891,11 @@ total_active: auditResult.total,
+-        // Phase 8.8.3-I6 A1: Get LIVE price using getPriceWithFallback (includes 5s staleness guard + REST fallback)
+-        let currentPrice = entryPrice; // Fallback to entry price if all else fails
+-        let priceSource = 'entry_fallback';
+-        let priceAgeMs = 0;
+-        let fallbackType: 'none' | 'rest_fallback' | 'entry_fallback' = 'entry_fallback';
+-        
+-        // B-SYMBOL-CLASS-IDENTITY P6a: the position's stamp keys the price; no valid stamp = no price.
+@@ -11887,12 +11903,6 @@ total_active: auditResult.total,
+-        const liveQuote = _pxCls ? await livePricingAdapter.getPriceWithFallback(pos.symbol, _pxCls, 5000) : null;
+-        if (liveQuote && liveQuote.price !== null && liveQuote.source !== 'no_reliable_price') {
+-          currentPrice = liveQuote.price;
+-          priceSource = liveQuote.source;
+-          priceAgeMs = Date.now() - new Date(liveQuote.timestamp).getTime();
+-          // Track REST fallback vs WebSocket primary source
+-          // P19-B8.9: one shared membership + predicate (was 5 drifted inline copies).
+-          fallbackType = isRestFallbackSource(liveQuote.source) ? 'rest_fallback' : 'none';
+-        } else {
+-          // Log that we fell back to entry price due to no reliable live price
+-          fallbackType = 'entry_fallback';
+-          console.log(`[8.8.3-I6][FALLBACK_TO_ENTRY] symbol=${pos.symbol} reason=no_reliable_price`);
+@@ -11900,5 +11910,3 @@ total_active: auditResult.total,
+-        
+-        // Phase 8.8.3-I6 D2: Diagnostic logging for live price feed audit (includes fallback tracking)
+-        console.log(`[8.8.3-I6][LIVE_PRICE_FEED] symbol=${pos.symbol} price=${currentPrice} age=${priceAgeMs}ms source=${priceSource} fallbackType=${fallbackType}`);
+-        
+-        // Phase 8.8.3-I6 E1: Calculate P/L and distance using LIVE price
+@@ -11906,2 +11914,2 @@ total_active: auditResult.total,
+-        const unrealizedPnl = (currentPrice - entryPrice) * quantity;
+-        const unrealizedPnlPercent = entryPrice > 0 ? ((currentPrice - entryPrice) / entryPrice) * 100 : 0;
+@@ -11932 +11940 @@ total_active: auditResult.total,
+-        const currentValue = currentPrice * quantity;
+@@ -11935,4 +11943,6 @@ total_active: auditResult.total,
+-        // MUST stay in lockstep with the two close paths or the Open tab would disagree with the
+-        // Closed tab for the same trade. Gross on the ACTUAL entry fill; estimated cost line =
+-        // EXPLICIT fees only (entry slippage is already inside the actual entry price; the
+-        // estimated exit slippage is a modelled implicit cost, reported not deducted).
+@@ -11943,3 +11953,3 @@ total_active: auditResult.total,
+-        // Estimated exit costs (based on current price)
+-        const estExitFee = currentValue * (FEE_PCT / 100);
+-        const estExitSlippage = currentPrice * (SLIPPAGE_PCT / 100) * quantity;
+@@ -11951,41 +11961,18 @@ total_active: auditResult.total,
+-        const {
+-          grossPnl,
+-          grossPnlPercent,
+-          totalCost: estTotalCost,
+-          netPnl,
+-          netPnlPercent,
+-          entryValue: actualEntryValue,
+-        } = computeOpenPnl({
+-          actualEntryPrice: entryPrice,
+-          currentPrice,
+-          quantity,
+-          entryFee,
+-          estExitFee,
+-        });
+-        
+-        // Phase 8.8.3-I6 E1: Distance to TP/SL using live price (percentages)
+-        const distanceToTP = takeProfit > 0 ? ((takeProfit - currentPrice) / currentPrice) * 100 : 0;
+-        const distanceToSL = stopLoss > 0 ? ((currentPrice - stopLoss) / currentPrice) * 100 : 0;
+-        
+-        // CR-001: Distance in dollar values (absolute price difference * quantity)
+-        // For long positions: TP is above entry, SL is below entry
+-        // distanceToTPDollars = potential profit to TP, distanceToSLDollars = potential loss to SL
+-        const isLong = (pos.side || 'buy').toLowerCase() === 'buy';
+-        let distanceToTPDollars = 0;
+-        let distanceToSLDollars = 0;
+-        
+-        if (isLong) {
+-          // Long: TP above current (positive = profit potential), SL below current (positive = loss buffer)
+-          distanceToTPDollars = takeProfit > 0 ? (takeProfit - currentPrice) * quantity : 0;
+-          distanceToSLDollars = stopLoss > 0 ? (currentPrice - stopLoss) * quantity : 0;
+-        } else {
+-          // Short: TP below current (profit when price drops), SL above current (loss when price rises)
+-          distanceToTPDollars = takeProfit > 0 ? (currentPrice - takeProfit) * quantity : 0;
+-          distanceToSLDollars = stopLoss > 0 ? (stopLoss - currentPrice) * quantity : 0;
+-        }
+-        
+-        // Health indicator: green (profitable), yellow (near breakeven), red (losing)
+-        let health: 'green' | 'yellow' | 'red' = 'yellow';
+-        if (unrealizedPnlPercent >= 0.5) health = 'green';
+-        else if (unrealizedPnlPercent <= -0.5) health = 'red';
+-        
+@@ -12013,2 +12000,3 @@ total_active: auditResult.total,
+-        // Phase 8.8.3-I9: Derive source from actual priceSource (WS takes precedence)
+-        const sourceLabel = priceSource.includes('kraken_ws') ? 'WS' : frequencyInfo.source;
+@@ -12020 +12008 @@ total_active: auditResult.total,
+-        return {
+@@ -12036,0 +12025,2 @@ total_active: auditResult.total,
+@@ -12052,4 +12041,0 @@ total_active: auditResult.total,
+-          distanceToTP,
+-          distanceToSL,
+-          distanceToTPDollars, // CR-001: Dollar-based distance
+-          distanceToSLDollars, // CR-001: Dollar-based distance
+@@ -12059 +12044,0 @@ total_active: auditResult.total,
+-          health,
+@@ -12063,8 +12048,7 @@ total_active: auditResult.total,
+-          priceSource, // Phase 8.8.3-I6: Expose price source for debugging
+-          priceAgeMs,  // Phase 8.8.3-I6: Expose price age for staleness monitoring
+-          // P19-B8.9 (OBJ-5): the ONE server-side notion of venue-quiet, shared with the
+-          // RTB surface (routes.ts /trading-signals) so the two display surfaces cannot
+-          // drift — quiet = the served price is NOT a fresh venue read (non-Kraken-venue
+-          // source OR older than the quiet threshold). The client renders VenueQuietPrice
+-          // off this boolean; it does not re-decide quiet itself (Langston Step-4 item 2).
+-          priceVenueQuiet: isPriceVenueQuiet(priceSource, priceAgeMs),
+@@ -12077 +12061,4 @@ total_active: auditResult.total,
+-          positionValue: quantity * currentPrice, // Total value of position
+@@ -12090,0 +12078 @@ total_active: auditResult.total,
+@@ -12091,0 +12080 @@ total_active: auditResult.total,
+@@ -12158,9 +12147,16 @@ total_active: auditResult.total,
+-      // Calculate total position value (mark-to-market)
+-      const totalPositionValue = enrichedPositions.reduce((sum, pos) => {
+-        return sum + (pos.quantity * pos.currentPrice);
+-      }, 0);
+-      
+-      // Current balance = realized balance + open positions value
+-      const currentBalance = realizedBalance + totalPositionValue;
+-      const netPnl = currentBalance - startingBalance;
+-      const netPnlPercent = startingBalance > 0 ? (netPnl / startingBalance) * 100 : 0;
+@@ -12180 +12175,0 @@ total_active: auditResult.total,
+-          currentBalance,
+@@ -12182,3 +12177 @@ total_active: auditResult.total,
+-          totalPositionValue,
+-          netPnl,
+-          netPnlPercent

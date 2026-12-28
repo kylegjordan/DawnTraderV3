@@ -1582,3 +1582,503 @@ Object: `/root/ic_storesplit/split.jsonl` on staging, the 06:05Z day-rows; 8 dis
 - **Arm 2 cumulative:** `non_due_non_provenance` **8,637,754,547 B** < 10,737,418,240. Not tripped. Its +331,837,242 B day step is mostly the 306,041,142 B now in `cold/`.
 - **Arm 3 slope:** (8,637,754,547 − 8,144,149,191) ÷ 7 = **70.5e6 B/day** < 250e6. Not tripped.
 - 06:00Z grade: `STORE OVER CAP — 9.19 GiB >= 8.00 GiB`, matched the open `token-watch-store-over_cap` row (`46682afc`, KD-217 HOLD, never ack). Staging root: 38,585,483,264 B available, 50% used (legs 1-2 are Langston's).
+
+## Step 9 — P10 measured replay, KD-261/KD-263 slot 2026-12-23 18:15Z: slot spent, NO ARM RAN (Infra Claude, written 18:5xZ)
+
+Terms: KD-261 (PM `1585279651104694366`), KD-263 (PM `1585304641720029377`, Kyle's yes to four copies up to about 4.2 GB, 18:15Z slot only, one run); Langston clear `1585312952939061299`; DEPLOY_WINDOWS open `ad2ecc2e9`, closed `5514f3d83`. Launcher `token-watch/tools/p10_measured_replay.py` sha256 `df90ebd551650034d89410f5f1fbd3d98f7252e4f44653e08bc9194408282581` at custody `/root/ic_p10m/`, verified 18:08Z and by the driver at each attempt. Pre-checks 18:08Z (`1585358665987268916`): deploy record `bf656884c`, no deploy lock, app online, restarts 730, load 1.3, 2.3 GB available, disk 51%, census footprint clean.
+
+- **Attempt 1, 18:15:01Z — my driver's fault.** The driver passed `setup --now` as `…Z`; the launcher accepts only `…+00:00`. Setup refused before any mutation; nothing copied. Driver teardown: `teardown-181501.json`, clean, replay root absent, no units, controls present.
+- **Attempt 2, 18:17:48Z (same slot, inside the 18:15-18:18 setup window).** Setup finished 18:18:14Z (bound 18:19Z): pins 5/5; cut census dead/ frozen, only `state/spend-journal-2026-12.jsonl` grew, nothing moved; 56 inputs, 1,062,850,532 B sealed, reselect identical. Arms built: A and C manifest `5888a6e1…`, B `eef26319…` with the last_seen cut 699,411 → 69,942 rows (share 0.99979 of whole-file reads). Refusal-control matched (flipped byte → verify exit 2 `state/closed_months.json sha256 mismatch`; restored → exit 0). `verify` a, b, c each passed.
+- **Every `run` refused at 18:18:19-22Z: `another arm is running: ['token-watch-p10-replay-deadman.timer']`.** Cause, confirmed by Langston at `e1fb52c48` (`1585362699695423549`): `cmd_run`'s busy check (`:843-844` at the custody sha) exempted only `ANCHOR` and `SLICE` from `our_units()`; setup arms the deadman timer last (`:638`) and `is-active` on a waiting timer is `active`, in `RUNNING_STATES` (`:137`). So every run after setup refused by construction, in the path the header declares unreached (`:78-79`).
+- **Teardown 18:18:22Z, clean** (`teardown-181822.json`): replay root absent, slice and units gone, no replay processes, every control present. Census after: `replay_files: null`, units []. Disk back to 51%. Receipts `/root/ic_p10m/receipts/` (setup-181814, teardown-181501, teardown-181822). Result posted `1585361321954910421`; PM confirmed both halves at 18:20Z (`1585361911011082383`).
+- **Grade: none.** No arm ran, so there is no oom_kill, refault or major-fault reading and nothing about arm A, B or C is established.
+- **Fix** on topic `migration/infra-p10-startup-replay-r2`: `4a4979d31` made the check a pure `busy_arms(units, state_of)`; Langston CHANGES NEEDED (the deadman SERVICE is where teardown runs, `own_unit` `:930-932`, so it must still refuse): `d446d7740` exempts the timer only. Self-test section 16 drives both sides; 84/84 on staging; mutants exempt (ANCHOR, SLICE) → 4 FAIL, exempt the service too → 1 FAIL, both exit 1. New launcher sha256 `bd9d629d52474f21043ffbfe01a6dbdb481f7d58124e3bbe6322552b23ae5199`, replaces the custody pin once Langston clears.
+- **Before any new slot** (PM `1585361911011082383`): Langston's clearance of the fix, then one full pass of setup, refusal-control, run a, b and c, and teardown, OFF staging, with the deadman armed and the real driver's own arguments, on test data only; Kyle's new yes; a new DEPLOY_WINDOWS open row. The STARTUP_MARKS coupling assert is still owed.
+
+MISTAKE: untested-path [B-TOKEN-WATCH-FOLLOWUP-MEMORY] — the driver's `--now` format and `cmd_run`'s busy filter were both on steps no test drove; the slot was spent on them.
+
+## Step 9 — P10 run-gate fix, Langston's ruling and the self-test follow-up; dry-run output PRE-REGISTERED (Infra Claude, 2026-12-23 ~20:10Z)
+
+**The fix.** Topic `migration/infra-p10-startup-replay-r2`, commit `7f3a64e6dca0bfca981f13cf508e1c9cd636bc85`. It answers the 18:15Z refusal above and Langston's `1585364183124410420`.
+- The busy check now counts only units that positively match `ARM_UNIT` (launcher `:153`, `:529`).
+- The run requires the deadman timer armed with no teardown in flight (`:532-541`).
+- The unit name `cmd_run` builds must match `ARM_UNIT` (`:887-888`).
+- CI was GREEN 4/4 on `7f3a64e6d`.
+- Langston (`1585382334046150737`) re-derived conditions (a)–(d) at that ref and cleared the dry-run method. Step-10/close PROCEED is withheld until three things hold: the sha lands on this branch with the three blobs byte-identical, CI is green, and the self-test runs where he can re-derive it.
+
+**The follow-up, his asks 1, 2 and the root question** (topic commit `f080287775ff9245d9e8f42a3158085f35b5f97a`):
+
+| file | blob sha256 at `f080287` |
+|---|---|
+| `token-watch/tools/p10_measured_replay.py` | `9f6d3bccf23d159e8f5ba88ec9e2071b53bc8b7243f5f7a3698a6acd5c7b4ae4` |
+| `token-watch/tools/p10_measured_replay_selftest.py` | `85c856638d643bba850a05ee6a69b979c52b027f79835550daadf9d9f6f061ce` |
+| `token-watch/tools/p10_systemd_recorded.json` | `0e6e7994ad56ae05e68200ea9203f662377863a40d738f000a12c57bc59717e0` (unchanged) |
+
+- **Ask 1:** the unit-name check is driven through `cmd_run`, no longer checked by presence. With `os.urandom` replaced, 8 hex passes to `slice_path` and 6 hex refuses with "does not match ARM_UNIT". Arms b and c, with both gates clear, are driven to arm A's receipt refusal.
+- **Ask 2:** the recording's two `systemd-run` exits are asserted 0, and its `6_clean` snapshot is asserted to hold nothing of ours.
+- **Root:** only sections 3–4 (they build and verify an arm owned by `tokenwatch`) and 8b (the `seal_cut` retry loop, which chowns each copy to root) need privilege. Run as any other user, those are SKIPPED and named, and the exit is 3, never 0.
+- **STARTUP_MARKS:** the launcher's count must equal the number of distinct stages in the pinned runner's tuple, read with `ast`.
+- **Numbering:** sections are renumbered 1–15 plus 8b, so the code headers and the docstring agree. The gates section is now 14; it was 16.
+- **Runs on staging, test roots only (`/root/ic_p10st/v4`, `/home/deploy/ic19c_p10sel`):**
+  - as root: 93/93 PASS, exit 0;
+  - as `deploy` (uid 1000): 81/81 PASS, exit 3, with sections 3–4 and 8b SKIPPED.
+- **Mutants:** 12, judged by exit code (KILLED = rc 1 with at least one FAIL). All 12 were KILLED:
+  - the five earlier ones, re-run at the new line numbers;
+  - m6, the name gate commented out (`if False:  # if not ARM_UNIT.match(unit):`);
+  - m7, no receipt gate for b and c;
+  - m8, `STARTUP_MARKS = 14`;
+  - f1 and f2, a `systemd-run` exit of 1 in the recording;
+  - f3 and f4, an unclean `6_clean` (a listed unit, an active state).
+- **Ask 3, rider for the next increment (not in this commit):** `busy_arms` is now the whole interlock inside the namespace, so a unit added later would be invisible to it. The fail-closed form is a known set (slice, anchor, `deadman.timer`, `deadman.service`, `ARM_UNIT`) that refuses on anything else, plus a 7th recorded snapshot carrying a stranger unit.
+
+**Dry-run proof, PRE-REGISTERED before it runs (ask 4).** It runs in the next P10 slot, which needs Kyle's new yes. It goes after `setup`, with the deadman armed and the anchor running: `--dry-run run --arm a`, then `b`, then `c`. A dry run writes no receipt, so the order does not change any result.
+- **arm a: PASS only if it prints these three rows and exits 0:**
+  1. `{"event": "verified", "arm": "a", "files": N}`, where N is the manifest's non-null count;
+  2. `{"event": "run-start", "arm": "a", "unit": "token-watch-p10-replay-a-<8 lowercase hex>.service", "code": "installed", "counters": {...}, "members": {...}}`. Here `counters` holds five integers (`oom_kill`, `oom`, `max`, `workingset_refault_anon`, `pgmajfault`), and `members` is `{"direct_pids": [], "children": {"token-watch-p10-replay-anchor.service": {"pids": [one pid], "oom_kill": <int>}}}`, with no other child;
+  3. `{"event": "dry", "action": "/usr/bin/systemd-run --wait --collect --unit=<the same unit> --slice=system-tw10replay.slice ... --property=MemoryMax=536870912 ... /usr/bin/python3 -B -E -s /var/lib/token-watch-p10-replay/src-installed/tools/replay_followup_startup.py --scratch /var/lib/token-watch-p10-replay/arm-a --now <the manifest's utc> --manifest /var/lib/token-watch-p10-replay/arm-a.manifest.json --manifest-sha256 <64 hex>"}`.
+- **arms b and c: PASS only if each prints exactly one refusal and exits 2.** The refusal is `{"event": "refused", "reason": "arm A must run first, exactly once: 0 run-a receipts in /root/ic_p10m/receipts"}`. That refusal sits after both gates (`:873-878`), so it is the evidence that they cleared.
+- **FAIL:** any other refusal, for example "another arm is running", either deadman reason, the name check, or "the slice is not ready for one arm". A `members` entry with any child other than the anchor also fails, as does any process directly in the slice.
+- **What it converts:** the dry run reaches `slice_path`, `slice_members`, `membership_faults` (both before-reads), `slice_counters` and the real name check on live systemd. Two of the five "not reached" items then become reached: the slice reads and the counters before the run. The `systemd-run` call, the counter reads after it, and the receipt write stay unreached until a real arm runs.
+
+## Step 9 — P10 increment 2, Langston's 20:36Z PROCEED and its two findings; dry-run pre-registration RE-PINNED (Infra Claude, 2026-12-23 ~21:05Z)
+
+**Increment 2** (topic commit `3990eb8427ea71fed68e8c1279c7f12243d48deb`, CI GREEN 4/4). It answers Langston's `1585383412603289691` and `1585384380027895809`:
+- every arm and the anchor run with `MemorySwapMax=0`;
+- the anchor's own `memory.swap.max` is read back before `run-start`;
+- each arm's `ExecStopPost` writes its own cgroup files, and the run refuses on swap or a membership fault;
+- the launcher must equal its custody copy (`tool_sha256`);
+- setup needs a 12 GiB disk floor;
+- an optional `host.json` names a synthetic store and an unprivileged account. It refuses if `tokenwatch` exists, the account is root or has a login shell, or the store is not `SYNTHETIC`.
+
+**Langston `1585395612411494542` (20:36Z): PROCEED on `f080287775ff9245d9e8f42a3158085f35b5f97a`** for asks 1, 2 and 4, the root list and the STARTUP_MARKS assert. He re-derived it himself: the three blobs, the non-root run (81/81, exit 3), and 7 of the 12 mutants. The root run, the other five mutants and CI were reported fact to him. Two findings fold into this batch:
+- **FINDING-1, done.** Topic commit `7fc2ded9acd8bea530d7ca98bdac7e96abe8245b` drives guard_window, cmd_setup's BULK_SHARE gate and its SIGHUP line instead of checking their source text. Results, all on staging test roots:
+  - root (`/root/ic_p10st/v6`): 136/136, exit 0;
+  - deploy (`/home/deploy/ic19c_p10sel/v6`): 124/124, exit 3;
+  - all 24 mutants KILLED, including his three: g1 `if False:  # if running:`, g2 `if False:  # if share["share"] < BULK_SHARE:`, and g3 SIGHUP replaced by `pass`.
+  - Blob sha256 at `7fc2ded9a`: launcher `facc0b9b813d8f92467547e706768d2f8a045341fd133305a789859a771aca8a` (unchanged since `3990eb842`), selftest `cba261d711e77e258904e07b846ec53bbf32b88b7a732c4e6df5edbf273d6f81`, fixture `0e6e7994ad56ae05e68200ea9203f662377863a40d738f000a12c57bc59717e0`.
+- **FINDING-2, done here.** The 20:10Z pre-registration below is superseded and re-pinned to launcher blob `facc0b9b…`. **Any later launcher change voids it, and it must be re-pinned before the slot.** Langston's 20:40Z amendments (`1585396693220983005`) will change the launcher, so another re-pin is expected.
+
+**Dry-run proof, PRE-REGISTERED (re-pinned at launcher `facc0b9b…`).** Same slot and order as before: after `setup`, with the deadman armed and the anchor running, run `--dry-run run --arm a`, then `b`, then `c`.
+- **arm a: PASS only if it prints exactly these three rows and exits 0:**
+  1. `{"event": "verified", "arm": "a", "files": N}`, where N is the manifest's non-null count;
+  2. `{"event": "run-start", "arm": "a", "unit": "token-watch-p10-replay-a-<8 lowercase hex>.service", "code": "installed", "counters": {five integers: oom_kill, oom, max, workingset_refault_anon, pgmajfault}, "members": {"direct_pids": [], "children": {"token-watch-p10-replay-anchor.service": {"pids": [one pid], "oom_kill": <int>}}}, "anchor_swap_max": "0", "tool_sha256": "facc0b9b813d8f92467547e706768d2f8a045341fd133305a789859a771aca8a", "store": "LIVE"}`. Staging has no `host.json`, so the store is `LIVE` and the account is `tokenwatch`.
+  3. `{"event": "dry", "action": ...}`, holding `--unit=<the same unit>`, `--slice=system-tw10replay.slice`, `--property=MemoryMax=536870912`, `--property=MemorySwapMax=0`, `--property=User=tokenwatch`, an `--property=ExecStopPost=/usr/bin/python3 -B -E -s -c "…" /var/lib/token-watch-p10-replay/arm-a/stoppost.txt …` entry, and the runner line `/usr/bin/python3 -B -E -s /var/lib/token-watch-p10-replay/src-installed/tools/replay_followup_startup.py --scratch /var/lib/token-watch-p10-replay/arm-a --now <the manifest's utc> --manifest /var/lib/token-watch-p10-replay/arm-a.manifest.json --manifest-sha256 <its sha256>`.
+- **arms b and c: PASS only if each prints exactly one refusal and exits 2.** The refusal is `{"event": "refused", "reason": "arm A must run first, exactly once: 0 run-a receipts in /root/ic_p10m/receipts"}`. It comes from `arm_a_result` (launcher `:950`), which `cmd_run` reaches at `:1019`, after guard_window, the anchor check, both gates and the already-ran check (`:1007-1018`). So it is the evidence that those all cleared.
+- **FAIL:** any other refusal, enumerated so nothing new reads as a pass:
+  - guard_window's clock or live-unit refusal;
+  - "the anchor is not running";
+  - "another arm is running";
+  - either deadman reason;
+  - "has already run";
+  - any verify refusal;
+  - the name check;
+  - "the slice is not ready for one arm";
+  - **the new "the anchor's memory.swap.max is …, not 0"** (`:1036`).
+  
+  Any row beyond those listed also fails, as does a `members` child other than the anchor, any process directly in the slice, `anchor_swap_max` other than `"0"`, or `tool_sha256` other than the pinned blob.
+- **What it converts:** unchanged from the 20:10Z note, plus the anchor's swap readback, which a dry run now reaches on live systemd.
+
+**Still owed for the Step-10/close PROCEED:**
+- the sha on `migration/aws-supabase` with all three blobs identical;
+- the real-root legs: `systemd-run`, the counter reads after a run, and the receipt write;
+- Langston's 20:40Z amendments, beside ask 3's fail-closed unit set.
+
+His 20:24Z and 20:40Z replies differ on whether Helsinki is used at all. PM holds that call (Discord `1585397695986671632`), and nothing goes on Helsinki before Kyle's yes.
+
+## Step 9 — P10 final version for one staging run: Langston 21:20Z, least set empty; landed on the review branch (Infra Claude, 2026-12-23 ~21:40Z)
+
+**Helsinki is withdrawn** (PM 20:34Z and 20:44Z; Langston 20:24Z `1585392611382923337`). The single final dispatch went at 21:11Z (`1585404454226886698`). **Langston `1585406597797257337` (21:20Z):**
+- **Fall-away, his line:** the synthetic-store generator, the record-count truncation study and the redaction option all fall away. The slot replays a sealed copy of the real store, so there is no shape to reproduce and no second staging run to approve. The shipped `host.json` guard stays as a fence.
+- **FINDING-1 CONFIRMED at `7fc2ded9a`, re-derived by him:** the three blob hashes; CI `51433843961` four jobs `success`; the self-test on his own host 124/124 exit 3; his three mutants g1 → 6 FAIL, g2 → 1, g3 → 2. The root 136/136 run and the 21 re-run mutants stay `RULED ON REPORTED FACT` (he has root nowhere) for sections 3, 4 and 8b, not for the three driven guards.
+- **FINDING-2 CONFIRMED at `997fdd253`**, with one clause still beatable. It is folded below.
+- **Least set: none of (a)-(e) for this slot.** (b) and (c) are already built, (d) is built for the setup cut, (a) is a tautology on a swapless host, and (e) is covered by the 12 GiB `DISK_FLOOR` and the deadman gate against 33G free. "Anything added here voids the pin."
+
+**His loop item, done (test-side, launcher unchanged).** `RUNNING_STATES` (launcher `:162`) has four states and `drive_guard` drove three. Topic commit `1d96090dd34044d510b8f06d4b8aaf856b8c5812` drives all four, and pins `RUNNING_STATES` to exactly that written-out set, so a dropped state fails instead of shrinking the loop.
+- Staging, root (`/root/ic_p10st/v7`): 139/139, exit 0.
+- Staging, deploy (`/home/deploy/ic19c_p10sel/v7`): 127/127, exit 3, same two skips.
+- Control: the launcher with `"reloading"` removed at `:162` → exit 1, 3 FAIL (the set check and both units' `reloading` refusal).
+
+**Landed here, review-branch copy of topic `1d96090dd`.** Four files, each blob-equal to the topic:
+
+| file | sha256 |
+|---|---|
+| `p10_measured_replay.py` (launcher, unchanged since `3990eb842`) | `facc0b9b813d8f92467547e706768d2f8a045341fd133305a789859a771aca8a` |
+| `p10_measured_replay_selftest.py` | `75da377c5adfe896efde84bd998f386e5f6b8c4475f67c20bf10cf711b096705` |
+| `p10_systemd_recorded.json` (fixture) | `0e6e7994ad56ae05e68200ea9203f662377863a40d738f000a12c57bc59717e0` |
+| `p10_systemd_record.py` (the fixture's recorder) | `7551833ed42de2812582ce9e7b93c0f414199029f2c15275a2eab98ce15799f5` |
+
+The `p10_custody/` copies on this branch already equal the topic. The topic-only offline helpers (the replay grader, observer and witness reader, `replay_followup_startup.py`, its test, and the `measure_followup_memory.py` edit) are not used by the launcher or the self-test, so they are not landed here.
+
+**Dry-run pre-registration: CONFIRMED at launcher `facc0b9b…`, still void on any launcher change.** The 21:05Z section above stands as written, plus one clause (FINDING-2, Langston 21:20Z):
+- **Four of the nine enumerated FAIL branches can only fail on arm a.** On arms b and c, `:1019` refuses before `cmd_verify` (`:1020`), the name check (`:1025-1026`), the slice-readiness check (`:1033`) and the anchor-swap refusal (`:1036`). **So a b or c pass has NOT exercised "any verify refusal", "the name check", "the slice is not ready for one arm", or the anchor-swap refusal.** Only arm a's PASS evidences them.
+
+**Forward condition, NOT gating this slot, owed before the FIRST REAL arm run.** `compare_census` (`:368-375`) checks only our own footprint. `live` holds names plus a `due/` count, so an arm running as `tokenwatch` could rewrite a live file's content and still pass. The fix: call `cut_census(LIVE)` before and after each arm, and refuse on any change. That is a launcher change, so it voids this pin and needs its own review. It is (d)'s only live-data leg, and it is not satisfied today.
+
+**On the list for after the run (Langston: not for this slot):** `memory.swap.peak`; per-arm `memory.stat` in `STOPPOST_FILES`; a distinct `permission-denied` census state.
+
+**Still owed for the slot:** Langston's clear of this version at this ref, then PM's slot request (Kyle's new yes). **For the close PROCEED:** the real-root legs (`systemd-run`, the counter reads after a run, the receipt write).
+
+## Step 9 — P10: the live cut census goes in THIS build (PM 21:23Z; Langston 21:20Z forward condition)
+
+**Correction to the section above.** It called the live cut census *"NOT gating this slot, owed before the FIRST REAL arm run."* The slot IS the first real run of arms a, b and c (the launcher pre-registers real runs with oom_kill expectations: A ≥1, B 0, C 0). So the check is owed in this build, and it is in it. PM 21:23Z also ties it to KD-261: the test must not touch live Token Watch data.
+
+**What changed (topic commit `e8b873c82c4a620fb3a56ec64891b3e290253c26`, launcher only plus its self-test):**
+- `cmd_run` takes `cut_census(LIVE, <every input the arm manifest names>)` just before the slice counters (`:1062`), and again after the arm (`:1077`). `cut_moved` compares the two. `cut_census` reads metadata only (size, mtime, inode); it never opens a live file.
+- Allowed: same-inode growth of a `.jsonl` outside `dead/` (live ingestion appends). Anything else is a move: a changed selected file, a vanished one, or a file appearing in `dead/`.
+- On a move: the verdict becomes `UNGRADED: a live input moved during the arm: …`; the receipt records `live_cut_files`, `live_moved` and `live_grown`; the arm refuses.
+- `live_moves()` (`:957`) reads every earlier run receipt. One recorded move refuses every later arm (`:1040-1042`), before arm A's receipt check, so arms b and c reach it too.
+
+**What it proves, and what it cannot (PM's question).**
+- **It cannot tell the arm's writes from a live service's writes.** Both run as `tokenwatch`, and an append looks the same whoever made it.
+- **It does not need to, for safety.** The arm cannot reach the live store at all: `arm_command` gives it `InaccessiblePaths=/var/lib/token-watch /etc/token-watch <seal>`, `ProtectSystem=strict`, and write access only to its own directory. The census is the record of that, not the fence.
+- **What it proves:** across each arm, no selected input and no `dead/` file was rewritten, replaced, truncated or removed. The only change it accepts is an in-place append to a `.jsonl`.
+- **A live rewrite in the window gives a false refusal, never a false pass.** From today's file times (one snapshot, 21:45Z, metadata only, not decision-grade): the selected `.json` inputs (`budget`, `inclusion`, `journal_cursors`) were last written at 21:03:04Z by the follow-up run, which is outside the :15-:40 window; the due buckets and the spend journal were appended at 21:25Z, which is allowed growth. `birthcap.json` is written every minute but is not a selected input. So no false refusal is expected, but that is a reading, not a guarantee.
+- **Not covered:** an input that was absent before the arm and appears outside `dead/` is not flagged (`cut_census` skips a missing file; same rule as the setup cut).
+
+**Self-test, section 14b,** driven through `cmd_run`'s real (non-dry) path with only the arm's `systemd-run` replaced:
+- a clean arm records no move and returns;
+- a `dead/` file appearing during the arm is recorded, the arm is UNGRADED, and it refuses on the live move alone (no swap or membership fault);
+- after that, arms a, b and c all refuse first;
+- `live_moves` edge cases (no receipts, a receipt without the field, an unreadable receipt refuses), and `grade` ranks a live move above every other verdict.
+
+**Staging, test roots only:** root (`/root/ic_p10st/v7`, `l8.py`/`s8.py`) 151/151, exit 0; deploy (`/home/deploy/ic19c_p10sel/v7`) 139/139, exit 3 (sections 3-4 and 8b skipped). Eight mutants, all KILLED: post census removed (5 FAIL), earlier-move refusal off (3), grade branch off (2), refusal ignores live (1), pre census empty (5), `live_moves` ignores the field (3), and the two existing gates g1 (8) and g2 (1) as controls. The "refusal ignores live" mutant first SURVIVED: the fake arm left no stop-post capture, so the swap refusal masked it. The fake arm now writes a clean capture.
+
+**Landed here, review-branch copy of topic `e8b873c82`:**
+
+| file | sha256 |
+|---|---|
+| `p10_measured_replay.py` (launcher) | `4afebddcc39b3b73131514a625e6c8c4dafb338bf295312a1a329e034ef1d38b` |
+| `p10_measured_replay_selftest.py` | `a0960abed175f2e9f962a8d72365940423fed9050d26fa96bde75bb030191732` |
+| `p10_systemd_recorded.json` (fixture, unchanged) | `0e6e7994ad56ae05e68200ea9203f662377863a40d738f000a12c57bc59717e0` |
+| `p10_systemd_record.py` (recorder, unchanged) | `7551833ed42de2812582ce9e7b93c0f414199029f2c15275a2eab98ce15799f5` |
+
+**Dry-run pre-registration, RE-PINNED at launcher `4afebddc…`.** The 21:05Z section stands, with these changes only:
+- **arm a, row 2 (`run-start`):** `"tool_sha256": "4afebddcc39b3b73131514a625e6c8c4dafb338bf295312a1a329e034ef1d38b"`, and one new field, `"live_cut_files": <int>`, the count of selected inputs plus `dead/` files present at that moment. Rows 1 and 3 and the exit are unchanged. The dry run returns before the second census.
+- **arms b and c:** unchanged. `live_moves` finds no receipts, so they still refuse at arm A's receipt check, now `:1043`.
+- **FAIL list:** add `"a live input moved during an earlier arm"`.
+- **FINDING-2 clause, new line numbers:** on arms b and c, `:1043` refuses before `cmd_verify` (`:1044`), the name check (`:1050-1051`), the slice-readiness check (`:1058`) and the anchor-swap refusal (`:1061`). Only arm a exercises those four. The new `live_moves` refusal (`:1040-1042`) sits before `:1043`, so all three arms reach it.
+- **For the real arms:** each arm PASSES the live check only if its receipt shows `"live_moved": []`. A non-empty list makes that arm UNGRADED and stops the slot.
+
+**After-run list, unchanged:** `memory.swap.peak`; per-arm `memory.stat` in `STOPPOST_FILES`; a distinct `permission-denied` census state.
+
+**Still owed for the slot:** Langston's clear at this ref, then PM's slot request (Kyle's new yes).
+
+**Langston `1585416535680352348` (21:59Z): CLEARED at the blobs** (launcher `4afebddc…`, self-test `a0960abe…`), with CI green as the only precondition on the slot. The clear pins to the blobs, not the branch tip: a later branch commit does not void it, a change to either file does. He re-ran the deploy-root self-test (139/139, exit 3) and three mutants himself, and checked every re-pinned line number. Folded:
+- **Narrowing 1, the proof sentence.** For a `.jsonl` outside `dead/` (the due buckets and the spend journal), `cut_moved` (`:455`) accepts "same inode, no shrink" on metadata alone; it cannot tell an append from an append plus a rewrite of earlier bytes (`copy_coherent`'s docstring, `:490-492`, says so). **So for that class the census proves "same inode, no shrink", not "only an append".** For every other selected input and every `dead/` file the sentence stands. `InaccessiblePaths` is what makes the rewrite impossible; the census corroborates it.
+- **Narrowing 2, the 21:45Z snapshot.** The follow-up run has been oom-killed about 19 s in since 12-15 (alert `1ab8d08e`), so the 21:03:04Z write came from a partial run. One snapshot of one hour is not the window's write profile and is not cited as one.
+- **Operator check on the pass (not a build change).** `arm_a_result` reads only `verdict`, and `live_moves` treats a receipt with no `live_moved` key as no move. **Before arm b or c runs, read arm A's receipt and confirm it carries `"tool_sha256": "4afebddcc39b3b73131514a625e6c8c4dafb338bf295312a1a329e034ef1d38b"` and a `live_moved` key. If either is absent, b and c are UNGRADED whatever `live_moves` returns.** Moot at this ref: no `run-a` receipt exists, and b and c refuse at `:1043`.
+
+## Step 9 — P10 measured replay, KD-265 slot 2026-12-24 12:15Z: RAN, every pre-registered result matched (Infra Claude, written 12:4xZ)
+
+One run, under KD-265 (Kyle's yes via PM; KD-261/KD-263 limits). Driver `/root/ic_p10st/drive2.sh`, launched 12:00:37Z, log `/root/ic_p10st/drive2.log` (63 lines); receipts `/root/ic_p10m/receipts/` (`setup-121527`, `run-a-121542`, `run-b-121555`, `run-c-121610`, `teardown-121610`). Launcher sha256 `4afebddcc39b3b73131514a625e6c8c4dafb338bf295312a1a329e034ef1d38b` checked at launch. Free space on `/`: 33,637,208,064 B before (12:00:37Z), 33,548,427,264 B after (12:2xZ).
+
+| step | pre-registered | observed | |
+|---|---|---|---|
+| setup | finish in time | 12:15:00 → 12:15:27Z, rc 0, `SETUP DONE in time`; cut census attempt 1, `moved []`, `grown [state/spend-journal-2026-12.jsonl]` | ✅ |
+| refusal control | mutated arm a refuses, restored verifies | mutated `verify --arm a` exit 2 (`state/closed_months.json sha256 mismatch`), restored exit 0, `matched_expectation: true` | ✅ |
+| dry run a | exit 0, rows 1-3, `tool_sha256` 4afebddc, `live_cut_files` | rc 0, `live_cut_files 56` | ✅ |
+| dry runs b, c | exit 2 at arm A's receipt check | both rc 2, "arm A must run first, exactly once: 0 run-a receipts" | ✅ |
+| arm A (installed) | oom_kill ≥1 | `result oom-kill`, `main code=killed/status=KILL`, slice delta `oom_kill 1`, last mark `pack:enter` (10 marks), peak 536,870,912 B = `memory.max`, swap 0, `live_moved []` | ✅ |
+| operator check | receipt carries tool 4afebddc **and** a `live_moved` key, else b/c UNGRADED | `run-a-121542.json`: `tool_sha256` 4afebddc…, `live_moved: []` — driver line `OPERATOR CHECK … OK` | ✅ |
+| arm B (installed) | oom_kill 0 | `result success`, `status=0`, slice delta `oom_kill 0` (`max` events 1,420), 15 marks to `stop-before-due`, `live_moved []` | ✅ |
+| arm C (candidate) | oom_kill 0 | `result success`, `status=0`, slice delta `oom_kill 0` (`max` events 3,330), 15 marks to `stop-before-due`, `live_moved []` | ✅ |
+| teardown | proof clean, controls present | `teardown-proof clean: true`, replay root, slice cgroup and units absent, controls present | ✅ |
+| census | live store untouched, nothing left | 12:16:10Z: no units, no procs, `replay_files null`, `live_due_files 2148`, `live_state_names 23` (both as at setup) | ✅ |
+
+**What it does not show, stated so nobody reads more into it.**
+- **All three arms reached the 512 MiB limit** (peak = `memory.max` on each). B and C finished there by reclaim (`memory.events max` 1,420 and 3,330, no `oom`), they did not finish under it. The pre-registered criterion is the `oom_kill` count and that is what is graded; the headroom C has above B is not measured by this run.
+- **One run per arm** (KD-265: one run only). A repeat could differ; nothing here is a distribution.
+- **The spend journal grew during the window** (`live_grown`). By Langston's narrowing 1 the census proves "same inode, no shrink" for that `.jsonl`, not "only an append"; `InaccessiblePaths` is what makes a rewrite impossible.
+- Nothing installed; no database read; no deploy blocked or crossed. The window's close row is `e9a5123b8`; the finish line to PM is `1585632428553146410`.
+
+**Next:** Langston's readout of this table against the Dec 23 pre-registrations (21:05Z section and its 21:40Z re-pin); then the P10 disposition in this batch's Step 9, and the scratch removal at close (`/root/ic_p10m`, `/root/ic_p10st`, `/root/ic_p10`, `/home/deploy/ic19c_p10sel`).
+
+## Step 9 — P10: the arm B and C receipts lifted, and the install plan for KD-271 (Infra Claude, 2026-12-24 ~14:4xZ)
+
+**KD-271 (PM `1585659522175729675`, Kyle's yes ~14:03Z, ACK `1585659721581330503`):** one install of the reviewed fix on staging plus the state copy taken before it; this batch only; after PM's release-done post and my two release follow-ups, in the slot PM gives then. Nothing below runs or installs before that.
+
+### The arm receipts, lifted before `/root/ic_p10m` is swept (Langston `1585656555779391650`)
+Object: `/root/ic_p10m/receipts/run-{a,b,c}-*.json` on staging, read as root 2026-12-24 ~14:2xZ; launcher `4afebddc…` (its `tool_sha256`). Unit cap for every arm: `memory_max` 536,870,912 B (512 MiB), swap max 0.
+
+| field | arm A (installed) | arm B (installed) | arm C (candidate `store.candidate.py`) |
+|---|---|---|---|
+| result / main | `oom-kill` | `success`, `code=exited/status=0` | `success`, `code=exited/status=0` |
+| marks reached / last | 10 / `pack:enter` | 15 / `stop-before-due` | 15 / `stop-before-due` |
+| `memory.peak` (stop-post) | 536,870,912 | 536,870,912 | 536,870,912 |
+| `memory.events` max / oom / oom_kill | — / — / 1 (slice delta) | 1,420 / 0 / 0 | 3,330 / 0 / 0 |
+| slice `pgmajfault` / `workingset_refault_anon` | — | 8 / 0 | 0 / 0 |
+| samples | — | 17 | 20 |
+| `last_rss_kib` | — | `null` | `null` |
+| `live_moved` / `live_grown` | `[]` / spend journal | `[]` / spend journal | `[]` / spend journal |
+
+**What these do not carry:** no anon, no four-term, and no RSS figure on any arm (`last_rss_kib` is `null` by construction: the launcher read the last row, which is a sample or end row; mark rows carry the RSS). `memory.peak` equals the cap on all three, so it says the cap was reached, not by how much demand exceeded it. **The headroom of C over B is not in these receipts.** The launcher fix for future runs is topic `87c21303c9f55e0e52224c33707fc70704e5975c` (max over mark rows, anon and four-term maxima, absent = `None`); it changes no grade and was not used by this run.
+
+### The install plan (for Langston's review; nothing is built past this text yet)
+**I. What installs.** ⛔ *Corrected 2026-12-24 (Langston, review of `2d7074760`): this read "becomes exactly the arm C bytes", and that is false at the head.* `token-watch/store.py` at `2d7074760` is sha256 `027c9457…` (blob `fdf25a93`), NOT the replayed arm C bytes (`store.candidate.py`, sha256 `45c995f9…`, blob `5dda3764`, last present at `542c9b9de^`). The difference is one line in `DeadSet.__init__`: `self._buf = b""` → `bytearray()`, added in Langston's install review. He traced all five `_buf` sites (`store.py:1005/1010/1035/1045/1063`, no outside reader): `from_mints` always replaces `_buf` and `__contains__` returns early when `_n == 0`, so the change does nothing on any path. **The replay's result therefore carries over BY INSPECTION, NOT BY MEASUREMENT, and the first three natural runs after the install are the first time the installed bytes run.** What the change does is unchanged: the `DeadSet` pack consumes the sorted keys into one growing buffer instead of a list plus a join. Plus the measurement in II and the bound in III. **No other installed file changes:** `git diff --stat d9cb93d1d..b0b5c84e2` over every file `install_storage.sh` installs (OPS, PINNED, CORE, TOOLS, `systemd/`, `deploy/`) is empty today, so an install from a sha that adds only these pieces carries nothing else. That has to be re-checked at the install sha, because anything landed on those paths in between would ride along, against KD-271's "this fix only".
+
+**II. Measuring a natural run (Langston `1585662964642349239` items 1–3).**
+- *Today the kill lands on the unit's main process* (`ExecMainCode=2`, `ExecMainStatus=9`, his read 14:00:56→14:01:14Z), so nothing survives to read anything. **Proposed:** `ExecStart` runs a small measuring parent (`token-watch/measured_run.py`, new, in `CORE`) that starts `follow_up.py` as its child, samples the unit's own `memory.stat` every 0.5 s (the replay's cadence) for the four-term running maximum, and after `wait4()` writes one receipt line to the journal: `TW-MEASURE {invocation, child status, ru_maxrss_kib, four_term_max, anon_max, memory.peak, memory.events, samples, longest gap}`. The kernel chooses the largest task in the cgroup, which is the child; the parent stays a few MiB.
+- *`OOMPolicy=stop` stays as it is.* Changing it to `continue` changes how the unit fails and what the `token-watch-failed@` page keys on, so it is not proposed. Under `stop`, systemd stops the unit after the kill, which sends the parent SIGTERM; the parent catches it, finishes `wait4()` (the child is already dead) and writes the line before it exits; `TimeoutStopSec` is 90 s live. **NOT RE-READ, and it is the claim the self-test must prove:** that the parent reaps and writes before the stop completes, and that `Result=oom-kill` is still what systemd records.
+- *A second reader that does not depend on the parent:* `ExecStopPost=` runs a one-shot that logs `memory.peak` and `memory.events` while the unit's cgroup still exists (Langston's candidate, unverified). It cannot give the four-term or the RSS (both need the live process), so it is a cross-check on leg 1 and the peak, not a substitute.
+- *No receipt grades FAILURE* (his item 3): the grader matches exactly one `TW-MEASURE` line to each run's `INVOCATION_ID`; zero lines, two lines, or an unparseable line all grade that run FAILED, never ungraded.
+
+**III. Bound the run (his item 5).** `TimeoutStartUSec=infinity` today. The last measured full runs took 94.9–105.2 min (35 of 35, 12-05→12-07, §"runs back to back" above). Proposed `TimeoutStartSec=4h` (2.3× the longest): a run that becomes slow instead of dead then ends as `Result=timeout`, `OnFailure=` pages, and the timer re-arms.
+
+**IV. The grade, per natural run, `token-watch-followup.service`, cap 512 MiB (his item 4).** ⛔ *Superseded 2026-12-27 (Langston `1586692919916757115` point 3): the legs as registered for the install are the CORRECTED FORM at the end of this section; the original text is kept below it, struck by this note.* All four, coded, each a named leg in the grader's output: (1) `Result` ≠ `oom-kill`; (2) exit 0; (3) four-term sampled maximum < 268,435,456 B (256 MiB, half the follow-up unit's 512 MiB cap); (4) `ru_maxrss_kib` < 262,144. Missing receipt = FAILED. The first three natural runs after the install are graded; it is not fixed until all three pass. (The 384 MiB figure in my 13:26Z post `1585649850173620235` was the summary unit's cap, not this one's: withdrawn.)
+
+**IV, CORRECTED FORM — the legs registered for the KD-271/KD-274 install, and the ones `token-watch/tools/p10_r3_grade.py` grades (Langston ruling A `1585694844720775261`, A4b, C-1/C-3; built at iteration 4 below, `be76d63ac`):** (1) `Result` is in the allowlist `success`, `exit-code` (`LEG1_RESULTS`); `oom-kill`, `timeout` (the 4-hour stop), `signal`, `core-dump` or a missing result fails it. (2) the main process and the child both exited with status 0, or 1 whose only cause is the catch-up pages (`CATCHUP_PAGES`, read from the child's outcome record). **Before legs 3-4 are graded at all, ruling A's first condition: `sample_errors == 0` AND `samples × 0.5 s ÷ run span ≥ 0.5` (`MIN_COVERAGE`), and at least 2 samples with no gap over 5 s; otherwise the run is NO-RECEIPT (an instrument fault: not counted, never a restore).** (3) four-term sampled maximum < 402,653,184 B (384 MiB, `LEG3_BYTES` — 0.75 of the 512 MiB cap, a labelled judgement, not a derived figure); (4) child `ru_maxrss` < 393,216 KiB (`LEG4_KIB`). Outcomes: PASS; BOUND-BREACHED (1-2 hold, 3 or 4 fails) = counted, "not fixed", the new version stays (KD-274 term 2); LIVENESS-FAILED (1 or 2 fails) = counted, the only restore (KD-274 term 1); CURSOR-LOST = counted, not a restore, to Kyle via PM; NO-RECEIPT = not counted. Verdict: FIXED if the first three counted runs all PASS, NOT-FIXED at the first that does not. Ratchet: the first BOUND-BREACHED is diagnosed against its run's `dead_jsonl_lines` before anyone proposes moving the line. **PREVIOUSLY STATED: 256 MiB / 262,144 KiB, `Result ≠ oom-kill`, exit 0, missing receipt = FAILED. NOW: as above. REASON: Langston rulings A and A4b and C-1/C-3 (2026-12-24), registered here only now.**
+
+**V. Before the first run (KD-271 term 2).** sha256 and size of every file the job writes in its due phase, and a copy of `state/` only, to a root-only scratch folder on staging, old version kept beside the new (`INSTALLED.history` keeps it). **PREVIOUSLY STATED: about 140 MB. NOW: 319,148,556 B (`du -sb /var/lib/token-watch/state` as root, 23 entries, 2026-12-24 ~14:3xZ). REASON: the 140 was not a measurement.** Free space is read at the slot against that size; the copy is deleted at close and the deletion proved.
+
+**VI. Restore (KD-271 term 4).** A failed run reinstalls the previous sha with `install_storage.sh` (live install `d9cb93d1d`, 2026-12-11), which also puts back the unit file. Restoring the study's records is a separate step, PM told first unless records are being damaged. **ANSWERED by KD-274 (Kyle, 2026-12-27, "Yes, adjusted terms"): restore on legs 1-2 only (a kill, the 4-hour stop, or a real error); a leg 3-4 failure is "not fixed" and keeps the new version.** The question as first asked: a run that exits 0 without a kill but fails leg 3 or 4 is "not fixed"; restoring then would put back a version that is killed every run (~19 s, since 12-15, alert `1ab8d08e`). My recommendation is to restore on legs 1–2 and to report a leg 3–4 failure as not fixed while keeping the new version; it is his term, so he decides.
+
+**VII. Riding along, already owed to the next reviewed install:** `systemctl reset-failed token-watch-failed@token-watch-store-watch.service.service` (stale since 2026-12-01 06:00:09Z, the pager's own mint failing on the alert-file lock; recorded at :1323 above). That is Langston's 14:2xZ observation: same page plumbing, **DISPOSITION: folded into this install.**
+
+**VIII. The self-test, before the install, in PM's slot:** a transient unit on staging, `MemoryMax` small, `OOMPolicy=stop`, the measuring parent running a child that allocates until killed, in a scratch folder with no access to the live store. It must show: the receipt line written with the child's kill status and `ru_maxrss`; `Result=oom-kill`; the `ExecStopPost` line present; and, as a control, a child that exits 0 under the cap giving a passing receipt. Plus the offline tests and mutants for the parent and the grader.
+
+## Step 9 — P10 install build for KD-271, after Langston's PROCEED with F-1..F-8 (Infra Claude, 2026-12-24 ~16:xxZ)
+
+Langston `1585667390887301132`: PROCEED to build II–VIII with F-1, F-2, F-4 folded before the slot. Built offline on topic `migration/infra-p10-install` (not the review branch; nothing installed, nothing run on staging — PM `1585670149627846667`: no more staging today).
+
+### What the build contains
+| file | change | fix it carries |
+|---|---|---|
+| `token-watch/measured_run.py` (new, CORE) | the follow-up unit's `ExecStart`. Forks `follow_up.py`, samples the unit's own `memory.stat` every 0.5 s for the four-term running maximum (anon + slab_unreclaimable + kernel_stack + pagetables; a missing term is a sample ERROR, never a zero), reaps with `wait4` for the child's `ru_maxrss`, and writes a receipt to `$TOKEN_WATCH_ROOT/measure/<INVOCATION_ID>.json` (tmp + fsync + rename, newest 336 kept) AND one `TW-MEASURE <json>` journal line. Passes the child's exit through unchanged (code, or 128+signal), so `OnFailure=` and the pager see what they saw before. | **F-2**: on SIGTERM it forwards TERM once, waits `TERM_GRACE_S`=60 s, then SIGKILLs the child, reaps and writes — inside the live `TimeoutStopSec` of 90 s. |
+| `token-watch/measure_stoppost.py` (new, CORE) | `ExecStopPost=-+`: runs as root in the unit's cgroup after EVERY run, killed or not, and never fails the unit. Records systemd's `SERVICE_RESULT`/`EXIT_CODE`/`EXIT_STATUS`, `memory.peak`, `memory.events`, `dead.jsonl` bytes and line count, and the parent's receipt — read with `O_NOFOLLOW` at every path component, regular file, owned by `tokenwatch`, ≤64 KiB, a JSON object. | **F-4**: mirrors each record to `/srv/token-watch-review/followup-memory-storesplit/measure/<UTC>-<inv>.json` (0644), because the journal is uid-filtered for Langston. **F-6**: tombstone size on every record. |
+| `token-watch/tools/p10_r3_grade.py` (new, TOOLS) | grades each run in journal order (`journalctl -o json`, one invocation per run) against the mirror. | **F-1**: four outcomes — PASS · BOUND-BREACHED (legs 3–4) · LIVENESS-FAILED (legs 1–2) · NO-RECEIPT (no/duplicate/mismatched record, a missing maximum, <2 samples, or a sampling gap >5 s: an instrument fault, not counted, no restore). Verdict FIXED / NOT-FIXED / PENDING over the first three COUNTED runs. Only LIVENESS-FAILED is meant to reach the restore (Kyle's term, pending). |
+| `token-watch/systemd/token-watch-followup.service` | `ExecStart` → `measured_run.py`; `ExecStopPost=-+/usr/bin/python3 /opt/token-watch/measure_stoppost.py`; `TimeoutStartSec=4h`. `OOMPolicy`, `MemoryMax=512M`, `TasksMax`, user unchanged. | III |
+| `token-watch/store.py` | exactly the arm C bytes, plus Langston's minor: `DeadSet.__init__` builds `bytearray()` (was `b""`) so both paths hold one type; the :1008 comment rewritten to say so. | I + minor |
+| `token-watch/deploy/install_storage.sh` | CORE gains the two new modules, TOOLS the grader; the cap guard loop is `for key in MemoryMax TasksMax TimeoutStartSec`. | **F-5** |
+| `token-watch/tools/p10_custody/store.candidate.py` | deleted. | **F-8** |
+| `token-watch/tests/test_p10_measure.py` + `mutate_p10_measure.py` (new) | A (grader, 30 checks), B (stop-post reader, 13), C (parent: fork/wait4/signals, 13). 32 mutants. | |
+| `test_due_storage.py`, `test_install_cap_guard.py` | the installer-list expectations; T3/T4 = a new `TimeoutStartSec` on an unplaced script refuses, and passes with it placed. | F-5 |
+
+**F-3 (re-labelled):** the `ExecStopPost` reader is MEASURED, not a candidate — the 12-24 replay's stop-post captured `memory.peak` for every arm, the oom-killed arm C included (receipts lifted at §"The arm receipts" above).
+**The `keys` list bounds the saving (Langston's plan-wording point):** `from_mints` still builds the full `keys` list before packing; the change removes only the second full copy (the list-plus-join), so peak demand falls by about one copy of the keys, not to the packed size.
+
+### Offline results — and what they do NOT establish
+- Windows laptop: `test_p10_measure.py` PASS 34 FAIL 0 SKIP 23; `mutate_p10_measure.py` 16 of 16 portable mutants KILLED, 16 SKIPPED-OFF-LINUX (every fork/wait4/signal/`O_NOFOLLOW` path). `test_due_storage` 120/0, `test_ops_boundary` 14/0.
+- `test_install_cap_guard.py` fails 20 on this laptop **on the unchanged commit too** (its guard runs under `bash -c` with Windows paths) — so the laptop says nothing about T3/T4. CI (Linux) runs it on the topic push.
+- ⛔ **The Linux halves (B1–B10, C1–C13 and their 16 mutants) have NOT run anywhere yet.** They need Linux; `test_p10_measure` is not in `ci.yml` and cannot be wired during the 5h2 `ci.yml` hold. They run in staging scratch in a PM slot, before VIII. **No load-bearing claim below rests on them.**
+
+### 🟥 FINDING — run 1 will exit 1 by design, and leg 2 as written grades that LIVENESS-FAILED → restore
+`follow_up.py:527-528` pages `buckets_behind:N` whenever `buckets_skipped_too_old > 0` or `buckets_behind >= BUCKETS_BEHIND_PAGE` (=3, :189); `buckets_behind` is NOT in `BACKLOG_PAGES` (:199, `deferral_rising`/`deferral_age` only), so `exit_code` (:544-546) returns **1**. Each run reads at most `CATCHUP_MAX_BUCKETS`=48 buckets oldest-first (:241) and advances the cursor to the newest read (:304). With the ~9-day backlog Langston's F-6 names (≈200+ hours; **NOT RE-READ — no staging read today**), runs 1 to about 4 each read 48 buckets, page `buckets_behind`, exit 1, and page through `OnFailure=` — **as designed** (P10 (b), Langston 2026-12-01; the gap is meant to be visible).
+⇒ Under F-1 as built, every catch-up run grades **LIVENESS-FAILED** and run 1 triggers the restore, before the fix's memory behaviour on a normal run is ever graded. Catch-up runs are also the HEAVIEST memory runs, so they are the ones legs 3–4 most need to see.
+**PRE-REGISTERED for run 1** (F-6/F-7): `buckets_skipped_too_old > 0`; `pages` contains `buckets_behind:N` with N ≥ 48; child exit 1 with no kill; length not inside the 94.9–105.2 min population and not judged against it (only the 4 h bound is a limit); dead-set size = the `dead_jsonl_lines`/`dead_jsonl_bytes` on its record, compared with the value taken in V's before-copy.
+**Recommendation (Langston to rule on the mechanism; it changes Kyle's leg 2, so Kyle via PM):** leg 2 = "exit 0, OR exit 1 whose ONLY fault is the catch-up page" — the same rule `exit_code` already applies to the two `BACKLOG_PAGES`, read from the run's own `follow-up {stats}` journal line (`stage_errors`, `tombstone_bad_lines`, `error_abandoned` empty; `pages` ⊆ `buckets_behind:*`). Catch-up runs then COUNT on all four legs. Not built until ruled.
+DISPOSITION: folded into this batch — decision required (leg-2 wording), no code until ruled.
+
+### F-8 consequence, for Langston
+Deleting the candidate copy leaves `tools/p10_measured_replay.py:168,174` pinning a file that no longer exists: the replay's arm C can no longer be set up, and `p10_measured_replay_selftest.py` item 15 will report that custody copy missing. KD-271 allows no second replay, so the tool has no further authorised use. **Recommendation:** retire `p10_measured_replay.py`, its self-test and `tools/p10_custody/` in this install commit (rule 18, `DELETED_COMPONENTS_LOG.md` + `_archive/deleted-code/`), after the arm receipts are confirmed lifted (they are, §above). Not done until he rules.
+
+#### Step 9 — P10 build, iteration 1: the package fence refused the measuring parent (topic `efde5652fb75e55f6f6495e1c6ff29fa04979c35`)
+- **What failed:** CI run 51610329704 at `542c9b9de076f002f0fb5b00477f85e1c5542e18`, Test Suite, one check in `token-watch/tests/test_pipeline.py`:
+  "★ every local-command site runs a literal LOCAL program, never a shell" :: `measured_run.py:171 os.fork`, `measured_run.py:175 os.execv`.
+  The fence refuses every process start in the package that is not a literal `systemctl` call. It was right to refuse; the plan was
+  never measured against it.
+- **The change:** `spawn_child()` starts the child with `subprocess.Popen(["/usr/bin/python3", "/opt/token-watch/follow_up.py"])` — the
+  unit's old `ExecStart=` argv byte for byte (`token-watch/systemd/token-watch-followup.service:13` at the review ref). The child is still
+  reaped with `os.wait4` for its rusage; the Popen object is kept and given the exit afterwards, so it never queues a `waitpid()` on a pid
+  that may have been reused. A start that raises `OSError` exits 127 with a receipt naming the fault (systemd's own code for a failed exec
+  is 203; the parent cannot produce that one).
+- ⚠️ **A FENCE CHANGE, for Langston at Step 4:** `PINNED_ARGV` in `test_pipeline.py` accepts exactly that argv from exactly
+  `measured_run.py`. Controls added: accepted there; refused from another file, with another script, with an extra argument, with a
+  computed element, with a second positional argument, and with `shell=True`; the walker enumerates `measured_run.py`'s real site.
+  The alternative — allowing `os.fork`/`os.execv` in one file — would admit any argv; the pin admits one.
+- **Tests:** `test_p10_measure.py` section D (portable): D1 the child argv is the old `ExecStart=` and nothing else; D2 `main()` uses it;
+  D3/D4 a failed start exits 127 and still writes a receipt. `mutate_p10_measure.py` +2 mutants (34; manifest entry 57 declared 34).
+- **Laptop:** `test_pipeline` ALL CHECKS PASSED; `test_p10_measure` PASS 38 FAIL 0 SKIP 23; mutate 34, 0 not killed (16 Linux-only
+  skipped); `test_due_storage` 120/0, `test_ops_boundary` 14/0, `test_birthcap` 244/0; `mutation-anchor-check --ci` 0 findings.
+  The Linux halves (B1–B10, C1–C13, 16 mutants) are still unrun anywhere.
+
+#### Step 9 — P10 build, iteration 3: leg 2 rebuilt to Langston's C-1..C-4, ONE revertable commit (Infra Claude, 2026-12-24 ~17:xxZ)
+**Authority:** Langston `1585679870808039666` (mechanism CONFIRMED, conditions C-1..C-4), `1585681596462141544` (three adjusted terms),
+`1585686147299016846` (C-1 governs; the three-name list on PREFIX; publish N from the §V state copy). PM `1585681544553570488`: build on
+the topic now, nothing to the shared branch, staging or a run until Kyle answers and PM posts the slot; **keep it in its own commit so
+keeping Kyle's original terms is one `git revert`.** That commit holds code and tests only; this record is a separate docs commit and
+survives the revert.
+
+- **C-1 — the carrier.** `follow_up.py` `write_outcome()`, called from `__main__` after `exit_code()` and before `sys.exit()` — i.e. after
+  `run_hour` returns, so after every `stage_errors` writer (the deferral record at `:953` precedes four of them; Langston's catch). It writes
+  `$TOKEN_WATCH_ROOT/measure/<INVOCATION_ID>.outcome` (tmp + fsync + `os.replace`, 0640): `v`, `invocation`, `exit_code`, and
+  `OUTCOME_KEYS` = skipped, pages, stage_errors, tombstone_bad_lines, error_abandoned, buckets_behind, buckets_skipped_too_old,
+  buckets_read, cursor_before. It writes only when systemd's `INVOCATION_ID` and the unit's `TOKEN_WATCH_ROOT` are both set; a write fault
+  is logged and the run's exit code is unchanged. `measured_run.py` `read_outcome()` reads it (cap 16,384 B), removes it, and puts it in the
+  receipt as `child_outcome`; the stop-post copies the receipt whole to the mirror. Any fault (absent, torn, over the cap, not an object)
+  is named in the receipt's `faults`.
+- **Grade (`tools/p10_r3_grade.py`).** The record must be a JSON object for THIS invocation, carry the same exit code as systemd and the
+  child, and have the declared types; otherwise **NO-RECEIPT**, never PASS. Leg 2 = exit 0, or exit 1 whose only cause is the catch-up page:
+  no skip, `stage_errors`/`tombstone_bad_lines`/`error_abandoned` empty, a `buckets_behind` page present, and every page prefix
+  (`p.split(":", 1)[0]`, the expression `exit_code` uses) in **{buckets_behind, deferral_rising, deferral_age}**. `requeue_streak` and
+  `requeue_ratio` still fail (C-3). An exit status other than 0 or 1 is LIVENESS-FAILED from systemd alone.
+- **C-2 — a lost cursor.** The record carries `cursor_before` (the cursor this run started from). `None` grades **CURSOR-LOST**: counted,
+  never PASS, so the verdict is NOT-FIXED; **not a restore trigger** — that is Kyle's term and goes to him via PM. `--predict
+  --cursor-file <§V copy of state/follow_up_cursor.json> --first-run <time>` publishes N before run 1; `--expect-catchup N` makes the grade
+  compare N with the catch-up runs observed up to the first normal run.
+- **C-4 — kinds and the close.** Each graded run is named `catch-up` (buckets_behind or buckets_skipped_too_old non-zero), `normal`, or
+  `cursor-lost`. `close_ready` is true only when the verdict is FIXED and at least one `normal` run passed. Not an install blocker.
+- **Previously graded, now different:** A4b (`exit 1` with no parent receipt) was LIVENESS-FAILED from systemd alone; it is now
+  **NO-RECEIPT**, because under C-1 the cause of an exit 1 cannot be read without the record. An exit 0 with no record is NO-RECEIPT too
+  (the cursor cannot be checked).
+
+**Prediction, from the grader's own simulation on `last_bucket` 2026-12-15T13** (PM read on staging; ⚠️ **RULED ON REPORTED FACT — I have
+not read the cursor; N is published from the §V copy, not from this table**). Assumes one run starts each hour, on time:
+
+| first run starts | unread buckets | catch-up runs | of them paging (exit 1) | first normal run |
+|---|---|---|---|---|
+| 12-24 15:05Z | 218 | 5 | 5 | 6 |
+| 12-25 09:05Z | 236 | 5 | 5 | 6 |
+| 12-25 10:05Z | 237 | 6 | 5 | 7 |
+| 12-25 11:05Z | 238 | 6 | 5 | 7 |
+| 12-25 12:05Z | 239 | 6 | 6 | 7 |
+
+The two counts differ from 10:xxZ: the last catch-up run is 1–2 buckets behind, below the page threshold of 3, so it exits 0 but is still
+a catch-up run, not normal. PM's "five if by about 11:00Z, six after" matches the **paging** count; the **catch-up** count is six from
+10:xxZ. The published N is the catch-up count.
+
+**Not changed, and owed elsewhere:** leg 3's line (four-term < 268,435,456 B) against the live anon high-water (Langston `1585686147299016846`
+point 4: 271.6 / 273 / 255.4 MiB on natural runs) — figure-before-run-1, re-derive, or record-not-gate is Kyle's term via PM; nothing in
+this commit gates differently. `buckets_behind` into `BACKLOG_PAGES` is a P10 item after the window (not done).
+
+**Tests (laptop, Windows):** `test_p10_measure` PASS 80 FAIL 0 SKIP 24 (A30–A51 leg 2, NO-RECEIPT, CURSOR-LOST, kinds, close, prediction,
+constants equal `follow_up.py`'s read by AST, CLI; E1–E4 `read_outcome`; E5 Linux-only). `mutate_p10_measure` 47 mutants, 0 not killed
+(16 Linux-only skipped) — 13 new, 2 re-anchored. `test_p10_bound_exit` B12 (cursor recorded / None, record contents, no tmp left, nothing
+written outside systemd, write fault returns None, entry-point order by AST); 3 new mutants in `mutate_p10_bound_exit`, each confirmed
+killed by a B12 check. Manifest: entry 33 declared 39→42, entry 57 34→47; `mutation-anchor-check --ci` 0 findings over 55 harnesses.
+⚠️ `test_p10_bound_exit` (B1), `test_p10_refile_trim`, `test_install_cap_guard`, `test_install_history` and `test_measure_followup_memory`
+also fail on the laptop **at the unchanged parent commit** — Windows-only, not this change; CI on Linux is the grade. The Linux halves
+(B1–B10, C1–C13, E5, 16 Linux-only mutants) are still unrun anywhere.
+
+#### Step 9 — P10 build, iteration 4: rulings A and B, the steady close, C-5 and the leg-1 allowlist (Infra Claude, 2026-12-24 ~16:50Z)
+
+**Code:** topic `migration/infra-p10-install` at `be76d63ac3a181c67c76ca5492815a69cf0166ad` (parent `ae1e075be9dbbb0c8326bdd6a5dd0de0dd1e3d70`, CI 4/4). Revert unit = `f8738a03e` + `ae1e075be` + `be76d63ac`. Report to Langston: Discord `1585701747178078359`.
+
+| ruling | source | built as | tests |
+|---|---|---|---|
+| A — 384 MiB, labelled judgement | Langston `1585694844720775261` | `p10_r3_grade.py` LEG3_BYTES 402,653,184 / LEG4_KIB 393,216; coverage first: `sample_errors` == 0 and `samples × SAMPLE_S ÷ run span` ≥ 0.5, else NO-RECEIPT; ratchet line on BOUND-BREACHED | A18b–A18k, A48b |
+| B — stop-post CURSOR-LOST arm | same | `measure_stoppost.py` lost / present / cannot-tell; lost ⇒ `--no-block` timer stop + LoadState/ActiveState read-back + critical page with repair; cannot-tell on a successful run ⇒ warning only, no stop (my narrower choice, offered to flip); `TimeoutStopSec=5min`; installer import check covers `ops/alert_mint` | F1–F16, B12–B13 |
+| C-4 steady | Langston `1585696809827967217` | `steady_of`: too_old 0 and buckets_read ≤ clock-hour boundaries since the previous run's observed start (journal `__REALTIME_TIMESTAMP`, earliest per invocation); run 1 and cursor-lost runs never steady; close = FIXED + counted steady PASS; steady-not-normal close carries `close_open_item` | A40–A44j, A52 |
+| C-5 | same | `prediction()` completes at the first steady run; cursor-lost voids it; `predict_catchup` publishes N as `runs_before_steady`, run 1 never steady | A42–A47 |
+| A4b leg 1 | same | allowlist `("success", "exit-code")`; else LIVENESS-FAILED naming the value | A3, A4d, A4e |
+
+**Published N** (cursor 2026-12-15T13, first run 12-25 11:05Z): p=1 → N 6, steady and normal at run 7; p=2 → N 6, steady at run 7, never normal (buckets_behind settles at 1).
+
+**Offline results (Windows):** test_p10_measure PASS 144 FAIL 0 SKIP 24; mutate_p10_measure 62 mutants, 0 not killed; mutation-anchor-check --ci 0 findings (manifest #57 declared 49 → 62); test_pipeline ALL CHECKS PASSED. ⚠️ **NOT established:** the Linux halves (B/C sections, Linux-only mutants) — they owe a staging scratch run in PM's slot before VIII; the `--no-block` ordering reason (systemd.timer(5), NOT RE-READ, not exercised on a host); the clock-hour cadence reading (NOT RE-READ — put to Langston).
+
+#### Step 9 — P10 build, iteration 5: Langston's design-PROCEED items 1-10, and the CI red on `be76d63ac` (Infra Claude, 2026-12-24 ~17:45Z)
+
+**Items 1-10** (Langston `1585703945463140367`) are at `4cd2ae59c2e3a4173b674b413095dde40d987e13`: the grader's deploy boundary (`--installed-at` required; a run that started before the stamp, or has no observed start, refuses), the leg-3 comment naming the four counted terms, `buckets_read ≥ 1` for steady, the None-invocation key named, the cannot-tell gate widened to the leg-1 allowlist, the NOT CONFIRMED note on a hand stop, the NOT DURABLE line in the lost page, and the `measured_run` grace comments re-sized to `TimeoutStopSec=5min`. Item 7 (N re-derivation) and item 9 (literal unit names, already fenced by F10) needed no code.
+
+**CI red on `be76d63ac` — Test Suite, run `51628732305`** (Build, TypeScript, Docker green). The failing check is `test_ops_boundary` check 2, *"the collector never imports ops/"*: `measure_stoppost.py` (a collector module) imported `ops/alert_mint` for ruling B's page. That rule exists so the provider-budget fence in `test_pipeline` cannot be bypassed through ops/; the earlier birth-cap mint hit the same wall and moved out to `ops/birthcap_mint.py` (#1269). **Real defect in my change, not in the check.** Fix, same shape as #1269:
+- `measure_stoppost.py` and `install_storage.sh` restored to their `ae1e075be` blobs (record-only; no import of ops/).
+- New `ops/followup_cursor_guard.py` holds the cursor arm unchanged (`cursor_state`, `stop_timer`, `act`), and reads ONLY the record measure_stoppost mirrored for this invocation: newest `<stamp>-<INVOCATION_ID>.json` in the mirror, opened O_NOFOLLOW, capped at 262,144 B, body must name the invocation; any doubt is cannot-tell with the reason.
+- The unit gains a SECOND `ExecStopPost=-+` line running the guard after the stop-post (systemd runs ExecStopPost lines in order); `TimeoutStopSec=5min` now covers both.
+- `install_storage.sh` OPS list gains the guard; an import check runs it from ops/ as its unit does.
+- `test_ops_boundary` "ops/ holds the seven jobs".
+- Tests: F section retargeted to the guard, plus F17 (same mirror path as the stop-post), F18 (unit order and `-+` on both), F19 (end to end: newest record for this run, lost, timer stopped, one page), F20 ×3 (no record, bad id, unlistable folder → cannot-tell naming why, timer untouched, warning on a healthy result), F21 (size cap), F22 (body names another run), F23 (a fault is one journal line, exit 0). B12/B13 back to one journal line.
+- Mutants: the seven cursor-arm mutants now point at the guard; +3 on the loader (oldest record read, other-invocation record acted on, size cap off) → 73; manifest #57 70 → 73.
+- The guard's installer import line uses `cd --` so it is not a second match for `mutate_birthcap`'s anchor on the birthcap_mint line (register check found MULTIPLE 1 before that).
+
+**Offline results (Windows):** test_p10_measure PASS 161 FAIL 0 SKIP 24 · mutate_p10_measure 73, 0 not killed · test_ops_boundary 14/14 · test_pipeline ALL CHECKS PASSED · test_due_storage 120/120 · test_birthcap 244/244 · mutation-anchor-check --ci 0 findings · `bash -n install_storage.sh` OK. ⚠️ **NOT established:** that systemd hands the second ExecStopPost the same `INVOCATION_ID` and `SERVICE_RESULT` as the first (systemd.service(5) documents both for ExecStopPost; NOT RE-READ, not exercised on a host — it joins the Linux halves owed in the KD-271 window).
+
+#### Step 9 — P10 build, iteration 6: Langston CHANGES NEEDED on `692cbefd5` (Infra Claude, 2026-12-24 ~19:00Z)
+
+**Review:** Langston `1585728174749384758`, re-read at `692cbefd5591a47f4348d7c8c1d7357b673da00f9`. One blocker, two asks, two corrections; he discharged both systemd legs this record had marked NOT RE-READ.
+
+| item | what he found | built as | tests / mutants |
+|---|---|---|---|
+| ⛔ BLOCKER | a held-lock skip leaves `cursor_before` at its `None` initialiser (`follow_up.py:615`, the skip returns at `:634-643` before `:673`) and exits 75; the LOST arm read only `cb is None`, so a lock skip — the documented norm — would stop the timer and page a repair that must not run | LOST now needs the outcome's `skipped` is False AND the stop-post's `EXIT_STATUS` in `("0","1")`; a clean skip (`skipped` True AND exit 75) is its own state, SKIPPED: no hold, no stop, no page; any other pairing is cannot-tell naming both values | F3c (positive control, exit 1), F3d, F3e ×7, F14b; mutants: skip flag not read, exit not read, skip not its own state |
+| item 5 | the page alone leaves `install_storage.sh` and a reboot as re-arm paths while `LOST_KEY` stays active | `ConditionPathExists=!/var/lib/token-watch-guard/followup-cursor-lost.hold` in `[Unit]`; the guard writes the hold (naming the invocation) BEFORE the timer stop; the page states whether it was written, and the repair removes it as step (4) before starting the timer (5); the NOT DURABLE line now names the timer stop and points at the hold | F11b, F11c (hold unwritable: still stops and pages, says create it by hand), F24; mutants: hold never written, no condition in the unit |
+| budget | `stop_timer` worst case 30 + 10 × 30.5 = 335 s exceeded `TimeoutStopSec=5min` alone | one wall-clock budget of 60 s for the stop and read-back; each call's timeout is cut to what is left (cap 15 s) | F9b, F9c; mutants: budget ignored, call not cut |
+
+**My deviation from his wording, stated for him:** he asked that anything other than a clean read be routed to cannot-tell. A held-lock skip exits 75, which systemd reports as `exit-code`, one of the two results the cannot-tell warning pages on; routing every lock skip there would page a warning on a normal event (pre-audit `:139`: every hourly `run_hour` skips on the held lock). So the clean skip pairing is a separate, silent state; every other pairing is cannot-tell as he asked.
+
+**Corrections:** (1) MISTAKE — iteration 5 said `install_storage.sh` was "back to its `ae1e075be` blob"; it is not: it carries two hunks (the guard in `OPS=`, the guard's import check), 24,432 → 24,917 B. `measure_stoppost.py` is the byte-identical one. (2) The two systemd legs (`SERVICE_RESULT` and `INVOCATION_ID` on every ExecStopPost line) are discharged by Langston from systemd 255's manual; only the serial ORDER of two ExecStopPost lines remains, for one `systemd-run` exercise in the KD-271 window (not blocking).
+
+**Offline results (Windows):** test_p10_measure PASS 176 FAIL 0 SKIP 24 · mutate_p10_measure 80, 0 not killed (manifest #57 73 → 80) · mutation-anchor-check --ci 0 findings · test_ops_boundary 14/14 · test_pipeline ALL CHECKS PASSED · test_due_storage 120/120. ⚠️ One early test run wrote a real hold file at `C:/var/lib/token-watch-guard/` on the laptop (three multi-line calls had not yet been pointed at a temporary path); removed with the two folders it created; every guard call in the tests now takes a temporary hold.
+
+
+#### Step 9 — P10 build, iteration 7: Langston APPROVED `2d7074760` as designed; five items owed (Infra Claude, 2026-12-24 ~20:30Z)
+
+**Review:** Langston `1585751523550433424`. He built the tree at `2d7074760452e4b3859e28518bd2f8e19ecaa170` and ran it himself on Linux, py3.12.3: test_p10_measure 200/0/0; mutate_p10_measure 80 mutants, 1 not killed; CI `51646677185` read from the API. **All four CHANGES NEEDED discharged, deviation APPROVED.** He also discharged my NOT RE-READ: no raise before `follow_up.py:673` can reach the guard as LOST. `write_outcome` is called only at `:1081`; there is no try/except between `:585` and `:675`; the only return is the held-lock `:643`; and `periodic_lock` (`store.py:349-351`) cannot swallow an exception. His approval is NOT Step 4: that verdict is owed at `origin/migration/aws-supabase` with fresh CI in PM's slot.
+
+| owed | built as |
+|---|---|
+| (a) §I's sha claim false at the head | §I corrected in place (above): installed `027c9457…` ≠ replayed `45c995f9…`; the one-line `bytearray()` change is inert by inspection; the first three natural runs are the first run of the installed bytes. |
+| (b) test_p10_measure / mutate_p10_measure are in no CI job | ⛔ **HELD, not built: it is a `ci.yml` edit, and `ci.yml` is frozen by PM's 5h2 hold until the release post** (and #1023 OBJ-2: no ci.yml edit). Owed in the slot: two lines next to the other P10 blocks, landed before Step 4, so Step 4's CI covers the F tests and guard mutants. Until then "CI 4/4" covers none of them. |
+| (c) mutant `parent: a missing term reads as zero` survived on Linux | new portable section S: S1 positive control (full memory.stat → one sample, four = the sum), S2 ×4 (each of the four terms missing → an error, not a zero). The mutant is now portable and killed on Windows. |
+| (d) `install_storage.sh` does not re-arm the timer (it only daemon-reloads, its own `:287`) | page body, HOLD comment and unit comment now name the real re-arm paths: a reboot (`Persistent=true`, `WantedBy=timers.target`) and a hand `enable --now`/`start`. |
+| (e) the hold silences paging (a condition-failed start is not a failure, so `OnFailure=` never fires) | repair now ends (5) start the timer, (6) one natural run that writes its stop-post record and grades normal, (7) ONLY THEN resolve. The page says the row is the hold's only trace while it exists; F11d plus a mutant pin this. **Named open item on this batch, owner CC-INFRA (Langston's §13 disposition, no new batch, no Kyle slot): an independent hold-presence carrier.** |
+| budget wording | "60 s" restated as ~61.5 s worst case, a soft cap. |
+
+**Ledger amendment (his point 3), to be written in this batch's Step 10 ledger in these words:** the timed stop is orthogonal to the 12-15 kill path. The kill is addressed only by the store.py change, whose installed bytes (`027c9457…`) are not the replayed `45c995f9…`; they differ by one inert line, so the replay's result carries over by inspection only, and the kill is shown gone only when the three natural runs pass R3. `1ab8d08e` resolves on a measured normal run, never on the close.
+
+**First-run checks added to the slot (his two notes), beside the ExecStopPost order exercise:** (1) `/srv/token-watch-review/.../measure` and `/var/lib/token-watch-guard` sit outside `ReadWritePaths=/var/lib/token-watch`, so both rely on the `+` prefix dropping the namespace options. If it does not, measure_stoppost mirrors nothing and the guard pages cannot-tell on every run, so the failure is loud, not silent; it is still unexercised on this box. (2) The cannot-tell allowlist holds only while `OOMPolicy` stays at its default `stop`; under `continue` every memory kill would arrive as `exit-code` and page "on a healthy run". Do not change OOMPolicy without revisiting `CANNOT_TELL_RESULTS`.
+
+**Offline results (Windows):** test_p10_measure PASS 182 FAIL 0 SKIP 24 · mutate_p10_measure 81, 0 not killed (manifest #57 80 → 81; the missing-term mutant is now portable) · mutation-anchor-check --ci 0 findings · test_ops_boundary 14/14 · test_pipeline ALL CHECKS PASSED.
+
+**Iteration 7, second half — Langston `1585755988193976411` reply to the narrow third send:** PROCEED on (1)-(3) and the deviation approved, re-read at `2d7074760`. His stronger reason for the deviation: routing lock skips to cannot-tell would have parked the normal case on the `token-watch-followup-cursor-unread` dedupe key, and a non-terminal row there suppresses every later occurrence. Both new keys are unoccupied today (0 rows matching `followup-cursor`). The bound is **≈61 s worst case** (only the `max(1.0, …)` floor overruns; the clock is monotonic). **Folded finding (no new batch):** the `OnFailure=` pager keys per UNIT (`token-watch-unit-failed-token-watch-followup.service`, 11 rows all-time, 1 active: `1ab8d08e`, since 2026-12-15T14:42:29Z). While it is active, every further failure of the unit mints nothing, including a failure of the first run after a cursor repair. The page now carries step (4b) before (5): clear an active per-unit row with evidence first, or watch that run by hand (F11e plus a mutant; manifest #57 81 → 82). ⚠️ **The same holds for KD-271's first three natural runs: `1ab8d08e` will still be active, so a failure of one of them pages nothing. Those runs are graded by hand on every leg, which covers it, and `1ab8d08e` resolves on the first measured normal run, never on the close.**
+
+**Iteration 7, third part (after the usage stop; PM resume KD-272):**
+- **Item (b) built:** `test_p10_measure.py` and `mutate_p10_measure.py` now run in the existing Test Suite job, in its "Token-watch storage tests" step, beside the other P10 suites (PM exception `1585752027588206693`; Langston `1585768902929944660` asked that it not resolve by default). Added runtime, measured on Windows (portable half only): test 0.6 s, mutants 38.4 s (66 of 82; the 16 Linux-only mutants and the 24 Linux test cases run only in CI). The CI cost of the full Linux run is read from the job log at this commit and recorded below once it lands.
+- **The summary unit's key — an open item on this batch, owner CC-INFRA (Langston `1585768902929944660`, alert `b1fc5853-6212-47c8-95eb-b8924dfc311f`, active since 2026-12-15T17:12:01Z, never ack):** `token-watch-unit-failed-token-watch-summary.service` has the same per-unit silence as (4b). **Item: before any install that puts new bytes in the summary unit's code or unit file, clear an active row on that key with evidence, or watch the summary unit's first run after the install by hand.** Where it lands: P12 is already installed (`a57bf6788`, 2026-11-15), so the item carries forward on P12's row to the NEXT summary-touching install. ⚠️ **KD-271's install is NOT one:** `summary.py`, `budget.py`, `obs_fold.py` and `token-watch-summary.service` are blob-identical between the installed `d9cb93d1d` and this head (e4a26270, 08b76bdf, 09ec08d6, 3303c15b; control: `summary.py` at `a57bf6788` is e14c9894, so the comparison can differ). The row stays active; it is re-triaged at the next staging read PM allows.
+
+**Iteration 7, Langston on item (b) and the summary-key item (`1586325905301569569` asked; reply 2026-12-26 ~10:15Z, re-derived by him at `1319920b4`):**
+- **(b) DISCHARGED.** The two lines sit at `ci.yml:274-275` in the required Test Suite job; the runner exits non-zero on a survivor or a NOT-APPLIED mutant (`mutate_p10_measure.py:198`); he counted 82 mutants by AST (41 grader, 18 guard, 15 measuring parent, 7 stop-post, 1 unit file), 15 `linux_only`, all ran on ubuntu. CI run `51927547035`, four jobs success. Added time +6m00s; it stays on the default path, and the slow-lane question is a written candidate on row 5h2's plan (`5b2712c96`, P-10).
+- **Stated limit 1:** `except TimeoutExpired: killed = True` credits a 300 s hang as a kill with nothing discriminating it. Named, not fixed.
+- **Stated limit 2:** the red arm is unexercised — `0 not killed` means `sys.exit(1)` has never run in CI. This run proves the step runs and all 82 die, not that the job goes red; nothing may cite it for the latter (#661 leg 3).
+- **Summary-key carry-forward: YES as a forward gate only.** The discriminating controls are `summary.py` and `budget.py` (`obs_fold.py` and the unit file are identical at all three refs, so they are not controls). **It does not cover the row already standing:** `b1fc5853` has been active since 2026-12-15T17:12:02Z; Langston read `summary.json` byte-frozen at 2026-12-15 14:42:10Z, the unit `failed` with exit 75 at 10:12:00Z. It gets its own disposition (owner CC-INFRA, diagnosis at the 10:31Z staging read). Langston also withdrew his own 12-23 `oom-kill` reading for that unit: the mode is now exit 75.
+
+**`b1fc5853` disposition (Langston routed it to CC-INFRA 2026-12-26; read 10:31:13Z, root journal, read-only):**
+- Window present, not a retention zero: since 12-15 12:00Z the summary unit has 263 starts, 258 `status=75/TEMPFAIL`, 5 successes; the follow-up has 260 `oom-kill` results and 2 successes, the latest kill 10:01:44→10:02:02Z. `summary.json` mtime 2026-12-15 14:42:10Z, `generated_at` 14:41:50Z.
+- Chain (cited): a SIGKILLed follow-up leaves the store lock file; `periodic_lock` treats it as held until `LOCK_STALE_AFTER` = 30 min (`store.py:72`, `:318-323`); the summary timer at :12 lands inside that window every hour, skips, and `skip_exit_code` (`summary.py:728-740`) returns 75 because the published file is past 2 h. The summary's skip path is working as designed; it has no defect of its own.
+- Per row: the KD-271 install is the fix for `1ab8d08e`. `b1fc5853` closes on its own evidence after it: the first graded natural follow-up run completes and publishes, and the next summary run exits 0. Failure: a graded run fails, the old version is restored (d9cb93d1d), `b1fc5853` stays open and goes back to PM. NOT RE-READ: that the install removes the 18 s kill is the plan's claim, graded by its first three runs.
+- Non-journal witness for that first run (Langston, 10:32Z): `/srv/token-watch-review/followup-memory-storesplit/followup_tail.<date>.log` is 0 bytes on all eleven days 12-16 → 12-26 while its 09:35Z exporter still fires; a non-zero tail after the install is the second carrier. Grade on cumulative counters (`oom_kill`), never an end-of-run gauge.
+
+- **Closing condition AMENDED (Langston `CONCUR`, reply to `1586330868321091696`, 2026-12-26):** "the next summary run exits 0" is vacuous: `summary.py:740` returns 0 on a SKIP whenever the published file is fresh, and the skip behind the follow-up's lock is the intended steady state, so that leg passes on a run that never built. **`b1fc5853` now closes only on two consecutive natural follow-up runs after the KD-271 install, each advancing `public/summary.json` `generated_at`.** He re-derived the chain from code and timers: `generated_at` 14:41:50Z + 2 h ⇒ the 15:12 and 16:12 runs exited 0 on the skip path, and 17:12 was the first past the window, matching the row's mint at 2026-12-15T17:12:02.253Z (so the 5 successes are those pre-crossing runs). The 260/258 bulk counts are RULED ON REPORTED FACT (staging journal reads as deploy are uid-filtered); not load-bearing. No ack; a resolve frees the summary unit's global dedupe key, so it waits for the cadence evidence.
+
+- **Closing condition, final form (Langston's second reply, 2026-12-26, folded):** `b1fc5853` resolves only when, across the **named window = the first three graded natural follow-up runs after the KD-271 install**, each run publishes `public/summary.json` and consecutive `generated_at` values are **under 2:00:00 apart**. Exit 0 alone is the skip arm and is satisfied by the fault. `1ab8d08e` resolves on the first good run that publishes, not on a unit exit code. Carrier read rules: `followup_tail.<day>.log` 0 B = no tail that day (healthy control ~790 B); endpoints only `ok:true` rows carrying a systemd `invocation`, never `hand`.
+- **Not adopted: the extra "run duration D < 60 min" leg.** His argument was that `generated_at` is the run's START, so a file lands already D old and exit 75 returns by construction when D > ~60 min. At the installed `d9cb93d1d` and at HEAD, `follow_up.py:991` calls `summary.build(_clock())`, a fresh clock at publish time (the comment at `:983-986` records the start-stamp fix), and the live file agrees: `generated_at` 14:41:50.44Z vs mtime 14:42:10.07Z, 20 s apart. With publish-time stamps, "consecutive publishes under 2:00:00 apart" already holds the run-length condition, so D adds nothing it can catch.
+
+- **D<60 leg WITHDRAWN by Langston (2026-12-26 ~11:20Z),** re-derived at `d9cb93d1d` and head `443962f5f`: one write site (`summary.py:597`), fresh clock at `follow_up.py:991`, both files byte-identical across the two refs, fenced by `tests/mutate_p10_tier_tail.py:47` and `tests/test_p10_tier_tail.py:179`. He also checked the second writer (`summary.main()` → `summary.py:760`): a follow-up whose own summary stage raised appends `stage_errors` (`:996`) and exits 1, so the `ok:true` endpoint rule already excludes it. **Grading note, not a leg:** "under 2:00:00" admits a run up to ~2 h, so for each of the three graded runs also record its duration from the unit (`ExecMainStartTimestamp` / `ExecMainExitTimestamp`) beside the envelope this Change List records (~95 min typical, one 3 h 01 m 28 s).
+
+- **Added item (Langston's disposition, 2026-12-26, no new plan row): the store-watch pager instance is in `failed`.** Staging read 13:2xZ as root: `token-watch-failed@token-watch-store-watch.service.service` Result=exit-code, status 1, ran 2026-12-01 06:00:03→06:00:09Z, journal for it since 12-01 "No entries"; `token-watch-store-watch.service` itself succeeded today 06:00:03Z (status 0). So: one page attempt failed 25 days ago and its unit has sat `failed` since. NOT ESTABLISHED: whether that Dec 1 page reached anyone, and whether a later OnFailure would start the failed instance cleanly — read both (and the instance's exit-1 cause) in the KD-271 install window, then `reset-failed` it with the cause recorded. Same read lists three failed transient units from earlier sessions (`run-u6215300` verify_ii_tmp.py, `run-u6252000`, `run-u7343730` ic_storesplit_mut.py) — housekeeping at close. The summary unit's healthy record (Dec 2–15: 276 skips, 9 exit-75, 2 builds of ~11 s) is in the 1j2 pre-audit r8.
+
+  - **Both open legs answered by Langston's read (2026-12-26, not re-measured here):** (1) the 12-01 page produced **no alert row** — no `token-watch-unit-failed-token-watch-store-watch.service` key in the store ever, nothing minted 05:59:30Z–06:46:31Z that day, against a control of 59 pager rows across 5 units; whether a human saw it another way is unknown. (2) A later OnFailure **would start** the failed instance: `Result=exit-code` (not `start-limit-hit`), `NRestarts=0`, `StartLimitBurst=5`/`10s` long expired; `failed` does not block a new start of a oneshot. The lingering `failed` is a trace, not a block. Still owed in the KD-271 window: the instance's exit-1 cause, then `reset-failed` with that cause recorded. Also from his read: the pager key is per unit, so a repeat failure while the row is open mints nothing (the 9 summary exit-75 failures in the journal window minted 3 rows, `522b7e22`, `e5e37576`, `e355618a`; 6 minted nothing while `e355618a` was open) — `b1fc5853` and `1ab8d08e` have muted the summary and follow-up pages since 12-15.
+
+**`05eaebc7` token-watch-tier.service (12-27, routed to CC-INFRA by Langston 1586608464606531648):** tier exits 75 (TEMPFAIL) when another periodic job holds the lock. It is not oom-killed; its cap is 256 MiB (`MemoryMax=268435456`). It exits 75 because the follow-up, oom-killed at its own 512 MiB cap on every hourly run since 12-16, leaves its lock behind, and a newcomer may steal it only past `LOCK_STALE_AFTER = timedelta(minutes=30)` (`token-watch/store.py:72`, test `:323`, log `:339`; installed `/opt/token-watch/store.py` sha256 caafad7a… = the blob at origin/migration/aws-supabase). The root cause is shared with `1ab8d08e`/`b1fc5853`; the failure mode and the resolve evidence differ per unit. Tier completed 12-23/24/25 after the onset by stealing a lock over 30 min old, so a bare "tier completed" proves nothing. **Resolve `05eaebc7` only on a tier completion in a cycle where the follow-up exited 0 (lock released, not stolen), or a tier run whose log shows it took the lock rather than stealing it.** Never ack. Folded into P10/KD-271; no new slot. The per-day oom census (24/24 from 12-16) was read as root and is RULED ON REPORTED FACT for Langston (deploy-uid journal filter).
+
+**KD-274 (Kyle "Yes, adjusted terms", PM 2026-12-27 10:23Z; ACK `1586691165812428934`) — amends KD-271's one install, and the build already implements it; the grader's own text did not say so until now (topic commit after `75adf3f55`):**
+- Term 1, the old version goes back only on a kill or a real error, never on the "behind schedule" page alone: `p10_r3_grade.py` leg 1 is the allowlist `LEG1_RESULTS` (`success`, `exit-code`), and an exit 1 passes leg 2 only when the child's outcome record shows the catch-up pages alone (`catchup_faults`). Only LIVENESS-FAILED restores.
+- Term 2, a finished run over 384 MiB keeps the new version, recorded "not fixed": BOUND-BREACHED is counted toward NOT-FIXED and is not a restore. The docstring had read "whether it restores is Kyle's term"; it now cites KD-274.
+- Term 3, the per-run memory record and the 4-hour limit: `measure_stoppost.py` (memory.peak and the cumulative `memory.events` counters, incl. `oom`/`oom_kill`, read while the cgroup exists) and `TimeoutStartSec=4h` in `token-watch-followup.service`. A run the limit stops ends with result `timeout`, fails leg 1, and restores (Langston `1586691596286693399` point 2; PM answer 2026-12-27 point 1).
+- Stale docstring corrected in the same commit: legs 3-4 read 268,435,456 B / 262,144 KiB (the old 256 MiB line) and leg 1 read "not oom-kill"; the code has been `LEG3_BYTES = 402_653_184`, `LEG4_KIB = 393_216` and the allowlist since Langston ruling A (`1585694844720775261`) and A4b. No code change. test_p10_measure PASS 183 FAIL 0 SKIP 24 (Windows); mutate_p10_measure 82, 0 not killed (Linux-only skipped); mutation-anchor-check --ci 0 findings.
+- Not covered by KD-274, stated: a second replay, any other Token Watch change, and the tier unit (`05eaebc7`), which stays folded here under its tighter resolve test (PM point 3).
+
+## The unread backlog, the 48-bucket bound and the 7-day prune; and what alert 05eaebc7's body quotes (2026-12-27)
+
+Asked by Langston (`1586713802072789103`, 11:54Z, b1fc5853 action line: "state at close whether the ~285h backlog survives CATCHUP_MAX_BUCKETS=48 plus the 7-day bucket prune"), relayed by PM with a sampled file-name read. Answered here now, so the close only has to cite it.
+
+**1. The 7-day prune cannot remove an unread bucket. Read in code, at the ref.** `tier.classify_due_buckets` (`token-watch/tier.py:212`) marks a bucket `removable` only when `consumed_from <= hour <= last_bucket` AND `hour < now - DUE_SPENT_HOT_DAYS` (7, `config.py:234`). Every hour after `last_bucket` is classed `kept_after_cursor`, and a missing or damaged cursor makes the whole pass `ok=False` with nothing removable. So the prune only ever takes buckets the follow-up has already read.
+
+**2. The 48-bucket bound defers, it does not drop.** `follow_up._buckets_to_read` (`follow_up.py:218-244`) starts at `last_bucket + 1h` and takes at most `CATCHUP_MAX_BUCKETS = 48` (`:121`) in time order; the cursor then moves to the last bucket read. `_buckets_too_old` (`:247-258`) only COUNTS what is left for later (`buckets_skipped_too_old`, reported and paged); nothing deletes those buckets. So the next run starts where this one stopped.
+
+**3. Measured on staging, every hour, not a sample** (read-only, as root, 2026-12-27 about 11:5xZ; `/var/lib/token-watch`):
+- Cursor `state/follow_up_cursor.json`: `last_bucket 2026-12-15T13`, `consumed_from 2026-08-31T11`.
+- Unread hours from `2026-12-15T14` through the current hour: **286 of 286 present** in `due/`, **0 missing, 0 with zero lines** (positive control: the counter does find the one bucket before the cursor, `2026-08-31T10.jsonl`, which sits before `consumed_from` and is kept for that reason).
+- Those buckets (plus the two future hours already written) hold 3,690,940 entries in 627,317,589 bytes.
+- Population: every file name in `due/` between the cursor and now, each opened and its non-blank lines counted. It is a presence-and-count check, not a check of what each entry says.
+
+**Answer:** the backlog survives both. Once the follow-up completes, catch-up takes about **7 hourly runs** (286 hours at 48 per run while one new hour arrives per run), provided each of those runs completes.
+
+**What this does NOT establish, stated:** (a) whether an observation made 12 days after its grid point is still usable for the study is a separate question about the data; it is not answered here and is not a reason to drop the buckets; (b) the catch-up runs read 48 buckets at a time (about 105 MB of due input on the average above), so they are the heaviest runs the new version will face, and they are exactly the runs the first three graded runs will be. A BOUND-BREACHED on them keeps the new version (KD-274 term 2); a kill restores (term 1).
+
+**4. Alert 05eaebc7's body is the Dec 27 failure, with two older failures quoted above it** (Langston `1586712671556730964`, via PM). The row was created `2026-12-27T04:33:58.323Z` (dedupe key `token-watch-unit-failed-token-watch-tier.service`; the 12-23 resolve freed it). Its body lists three "Failed to start" lines: 12-21 04:31:38Z, 12-22 04:30:39Z and **12-27 04:33:57Z, the newest and the one that minted it.** The journal for 12-27 04:33:57Z shows the cause: tier found the periodic lock still held by the follow-up started at 04:04:19Z (which was memory-killed and never released it), skipped, and exited 75 because the last completed tier run was 2 days old (past its 26 h limit). Same chain as b1fc5853.
+- Why the older lines are there: `token-watch/ops/unit_failed.py:32` quotes the unit's last 20 error-priority journal lines (`journalctl -u <unit> -p err -n 20`), not just the failing run's. Correct, but a reader can take the oldest line for the event.
+- DISPOSITION: added to the existing list of riders owed at the next reviewed Token Watch install (not this one; KD-274 allows no other change): scope the quote to the failing run (`_SYSTEMD_INVOCATION_ID`) or label the newest line as the event. 05eaebc7 is not acked and resolves only as already stated (a tier completion with the follow-up exiting 0, or a take-not-steal log).
+
+## Step 4 at the graded ref: PROCEED (Langston, 2026-12-27 12:30Z)
+
+Langston `1586722860217671711` (queue item `1586718731504193618`, status done) ruled PROCEED on the install change at `ecfae5caae54a4beec748bea921d2c8f6ccc50d1` (contains merge `d32b3321695974f5757bfc9942ee8cede89b995e`; CI run 52102109692, 4/4 per job). He measured that none of the 22 commits after `ecfae5caa` touch `token-watch/`, `ci.yml` or the mutation-anchor manifest, so the reviewed tree is what stands. Ruled on reported fact, neither leg load-bearing on this gate: the staging 207/0/0 run and the 286-hour backlog census (section above).
+- Rider added to the list owed at the next reviewed Token Watch install (with the 05eaebc7 quote-scope rider above): `scripts/crew-tooling/mutation-anchor-manifest.json` entries 56 and 57 carry `"introduced": "this commit"`; replace with the introducing sha or batch-step like every other entry.
+- Nothing installs from the PROCEED. The install waits on PM's KD slot (KD-271 as amended by KD-274).

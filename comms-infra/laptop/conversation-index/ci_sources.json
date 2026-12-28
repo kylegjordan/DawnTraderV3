@@ -1,0 +1,6 @@
+{
+  "_what": "B-CONVERSATION-INDEX checked-in source configuration (pre-audit A62). reviewer_histories is off or on; on also needs decision = the PM decision row that records Kyle's yes, else the build refuses with exit 2.",
+  "reviewer_histories": "off",
+  "decision": "",
+  "shared_classes": ["claude_crew", "codex", "documents", "commits"]
+}

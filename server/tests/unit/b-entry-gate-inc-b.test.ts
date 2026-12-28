@@ -93,6 +93,6 @@ describe('P10 — each freshness checkpoint records the age and source it judged
   });
   it('the refresh re-price line carries the ask age and basis it judged', () => {
     const rtb = readFileSync('server/core/rtb/ready_to_buy_service.ts', 'utf-8');
-    expect(rtb).toMatch(/askAgeMs=\$\{_rpAsk\.ageMs\} basis=\$\{_rpAsk\.basis\}/);
+    expect(rtb).toMatch(/askAgeMs=\$\{_rpUse\.ageMs\} basis=\$\{_rpUse\.basis\}/);
   });
 });

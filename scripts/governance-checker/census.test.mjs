@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // B-PLAN-CURRENCY-CHECK P43 / P45 / P46 — the census and mistake-pass RULES on pinned fixture text (no git, no
@@ -9,10 +10,14 @@ import {
   statusWord, parseLedger, datedHomes, parsePlan, parseAfterLive, parseRoadmap, placement, cellClosed, listD, listE,
   listF, listA, planLines, recountS6, s6AlertDecision, s6UnknownLabel, runCensus, censusCounts, censusLists, censusMetadata, censusAlert,
   tallyMistakes, mistakePassAlert, ownerOfIssue, idsIn, hasId, headStatement, DATED_EXCLUSIONS, TITLE_MAX, gitReaders,
-  historyStruck, parseHandover, HANDOVER_FILE_RE, tailStatusWord, recountAfterLive,
+  historyStruck, parseHandover, HANDOVER_FILE_RE, tailStatusWord, recountAfterLive, closeDate, listW,
 } from './census.mjs';
-import { CENSUS_BODY_MAX } from './config.mjs';
-import { presprintRows, idsInCell, mapStatus, planRowsByBatch } from './checker.mjs';
+import { CENSUS_BODY_MAX, BATCH_ID_PATTERNS, parseAliasFile } from './config.mjs';
+import { presprintRows, idsInCell, mapStatus, planRowsByBatch, setAliasMap } from './checker.mjs';
+// B-BATCH-ID-ALIAS-GRAMMAR: hasId, planLines and the report lookups read the alias map; these fixtures name no aliased
+// batch except where an alias test sets its own map (and restores this one).
+setAliasMap(new Map());
+const ALIAS_FIXTURE = JSON.stringify({ aliases: [{ alias: 'B-OMEGA', canonical: 'B-ALPHA', ruling: 'fixture' }] });
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { if (cond) pass++; else { fail++; console.log(`  FAIL: ${name} ${extra}`); } };
@@ -24,7 +29,8 @@ const ok = (name, cond, extra = '') => { if (cond) pass++; else { fail++; consol
 // key, censusLists has none (hv/al/g are present-with-null), the P45 fixture carries hv, and removing it fails the fence.
 // ⚠️ THIS IS A KEY FENCE, NOT A WIDTH FENCE (Langston, Step 4 r3): counts.b is [...6 fixed, ...Object.values(byWhy)], so a
 // new reason code (a U7) WIDENS an existing key — the fence cannot see that, and P45's nines normalise values, not array
-// length. Headroom at r3: the counts object ends at metadata char 282/300 (≈3-4 array elements), the body 992/1000.
+// length. Headroom since B-PLAN-WINDOW-EXPIRY added counts.w: the counts object ends at metadata char 291/300 (9 characters,
+// about ONE array element), the body 992/1000.
 // A green fence does NOT mean the slice is covered: re-read the P45 lengths line when any count array grows.
 const LIVE_COUNT_KEYS = new Set(), LIVE_LIST_KEYS = new Set();
 let LIVE_SITES = 0, P45_KEYS = null;
@@ -134,7 +140,8 @@ const throws = (fn, re) => { try { fn(); return false; } catch (e) { return re.t
   ok('ids: a full name, not its prefix', idsIn('HOME: B-GOV-REPORTING (CC-A)').join() === 'B-GOV-REPORTING');
   ok('ids: bare B-GOV does not match inside B-GOV-REPORTING', !hasId('B-GOV-REPORTING', 'B-GOV') && hasId('see B-GOV here', 'B-GOV'));
   ok('ids: B-RULES-1e and T-W20C-SCALAR-LEG parse (P31)', idsIn('B-RULES-1e and T-W20C-SCALAR-LEG').join() === 'B-RULES-1e,T-W20C-SCALAR-LEG');
-  ok('ids: F-G-1 has no id (Q7: no F-G pattern)', idsIn('F-G-1 reopens').length === 0);
+  // B-BATCH-ID-ALIAS-GRAMMAR P-4 CHANGED this test: F-G-<n> is now a config.mjs form (it read no id under Q7).
+  ok('ids: F-G-1 is one id (P-4 grammar)', idsIn('F-G-1 reopens').join() === 'F-G-1');
 }
 
 // ── the plan fixture ──
@@ -180,6 +187,8 @@ const PLAN = [
   '## 7. end',
 ].join('\n');
 const plan = parsePlan(PLAN);
+// B-PLAN-WINDOW-EXPIRY P-1: every runCensus call here pins the run time; runCensus has no clock of its own.
+const T_RUN = Date.parse('2026-12-28T09:45:00Z');
 
 // ── R2-Q3 (b): the CLOSED test ──
 {
@@ -197,7 +206,11 @@ const plan = parsePlan(PLAN);
 {
   const d = listD(plan), rows = d.rows.map((x) => x.row);
   ok('(d) the row-107 shape (item cell is exactly one batch id) is listed', rows.includes('107'));
-  ok('(d) row 16 (F-G-1, no F-G pattern — Q7) is listed on its status leg', rows.includes('16'));
+  // P-4 CHANGED this test: row 16's batch cell F-G-1 now parses, so list (d) skips it (census.mjs listD). The status-leg
+  // positive it carried is re-pointed to the same row with an unparseable batch cell.
+  ok('(d) row 16 (batch cell F-G-1, an id under P-4) is NOT listed', !rows.includes('16'));
+  const dU = listD(parsePlan(PLAN.replace('| 16 | F-G-1 reopens | F-G-1 |', '| 16 | F-G-1 reopens | — batch named at Step 1 |'))).rows.map((x) => x.row);
+  ok('(d) a not-QUEUED row with no batch-cell id is listed on its status leg (re-pointed from row 16)', dU.includes('16'));
   ok('(d) a QUEUED unnamed row is not listed', !rows.includes('108'));
   ok('(d) a pointer row is EXCLUDED from the status leg, and recorded', !rows.includes('32') && d.excluded.some((x) => x.row === '32'));
   ok('(d) a closed unnamed row is EXCLUDED from the status leg, and recorded', !rows.includes('109') && d.excluded.some((x) => x.row === '109'));
@@ -283,6 +296,11 @@ const plan = parsePlan(PLAN);
   ok('(b) a #N in a batch cell places', p.get(302) === 'number');
   ok('(b) a HOME batch id in a §4 batch cell places (Q9 (b))', p.get(303) === 'homeBatch');
   ok('(b) a parked-list mention is placed, as its own sub-count', p.get(304) === 'parked' && p.get(314) === 'parked');
+  // B-BATCH-ID-ALIAS-GRAMMAR Step 9: a NUMBER on a parked line outranks a HOME-id match (#693), but not a plan placement (#392).
+  const pk = parseAfterLive(['## Parked by Kyle — 2', '- #303 — parked by Kyle', '- #302 — parked by Kyle, a stale line'].join('\n'));
+  const pp = placement(L, plan, pk, rm, names);
+  ok('(b) PK1 a number on a parked line outranks a HOME batch in §4 (#693: parked, not homeBatch)', pp.get(303) === 'parked', pp.get(303));
+  ok('(b) PK2 ...but not a number in a §4 batch cell (#392: a stale parked line reads number)', pp.get(302) === 'number', pp.get(302));
   ok('(b) a fake id is unplaced (U5)', p.get(305) === 'U5');
   ok('(b) a bare prefix B-GOV is unplaced (U5)', p.get(306) === 'U5');
   ok('(b) U1 no HOME line', p.get(307) === 'U1');
@@ -379,6 +397,7 @@ const WORLD = {
   [`1-system-manual/RUNNING_ISSUES.md`]: LEDGER, [`1-system-manual/SPRINT_TO_LIVE_PLAN.md`]: PLAN,
   [`Claude Comms and Packages/Scope Files/PRE_LIVE_SPRINT.md`]: '## After live — 1\n- B-AFTER — x\n## Parked by Kyle — 0\n',
   [`1-system-manual/POST_AUDIT_ROADMAP.md`]: '| 19-1 | a | b |',
+  ['scripts/governance-checker/batch-id-aliases.json']: ALIAS_FIXTURE,
 };
 const readers = (over = {}) => ({
   show: (ref, p) => (p in (over.files || {}) ? over.files[p] : WORLD[p]),
@@ -387,18 +406,18 @@ const readers = (over = {}) => ({
   planHistory: () => [], refBefore: () => 'p'.repeat(40), bodies: () => [],
 });
 {
-  const r = recordLive(runCensus({ ref: 'a'.repeat(40), prevRef: 'b'.repeat(40), readers: readers() }));
+  const r = recordLive(runCensus({ nowMs: T_RUN, ref: 'a'.repeat(40), prevRef: 'b'.repeat(40), readers: readers() }));
   ok('runCensus: self-check heads/numbers/OPEN', r.selfCheck.heads === 2 && r.selfCheck.numbers === 2 && r.selfCheck.open === 2);
   ok('runCensus: list (c) finds #400', r.c.issues.some((x) => x.n === 400));
-  ok('runCensus: REFUSES on an empty ledger read', throws(() => runCensus({ ref: 'a', prevRef: 'b', readers: readers({ files: { '1-system-manual/RUNNING_ISSUES.md': null } }) }), /returned nothing/));
-  ok('runCensus: REFUSES on zero heads', throws(() => runCensus({ ref: 'a', prevRef: 'b', readers: readers({ files: { '1-system-manual/RUNNING_ISSUES.md': 'no heads here' } }) }), /ZERO entry heads/));
-  ok('runCensus: REFUSES on an empty Batch Completion listing', throws(() => runCensus({ ref: 'a', prevRef: 'b', readers: readers({ names: [] }) }), /EMPTY/));
+  ok('runCensus: REFUSES on an empty ledger read', throws(() => runCensus({ nowMs: T_RUN, ref: 'a', prevRef: 'b', readers: readers({ files: { '1-system-manual/RUNNING_ISSUES.md': null } }) }), /returned nothing/));
+  ok('runCensus: REFUSES on zero heads', throws(() => runCensus({ nowMs: T_RUN, ref: 'a', prevRef: 'b', readers: readers({ files: { '1-system-manual/RUNNING_ISSUES.md': 'no heads here' } }) }), /ZERO entry heads/));
+  ok('runCensus: REFUSES on an empty Batch Completion listing', throws(() => runCensus({ nowMs: T_RUN, ref: 'a', prevRef: 'b', readers: readers({ names: [] }) }), /EMPTY/));
   const calls = [];
-  recordLive(runCensus({ ref: 'R', prevRef: 'P', readers: readers({ calls }) }));
+  recordLive(runCensus({ nowMs: T_RUN, ref: 'R', prevRef: 'P', readers: readers({ calls }) }));
   ok('runCensus: list (a) is windowed by REF (prevRef..ref), never by clock', calls.length === 1 && calls[0][1] === 'P' && calls[0][2] === 'R');
   // #1167 list (b′): #302 is placed by row 2's batch cell (owner CC-B) and has no owner of its own → listed as
   // `placing-line CC-B` (positive control); #300 is placed too but has a filer → not listed (negative control).
-  const r2 = runCensus({ ref: 'a'.repeat(40), prevRef: 'b'.repeat(40), readers: readers({ files: { '1-system-manual/RUNNING_ISSUES.md': [LEDGER, '### #302 OPEN 2026-01-01 nobody took it'].join(String.fromCharCode(10)) } }) });
+  const r2 = runCensus({ nowMs: T_RUN, ref: 'a'.repeat(40), prevRef: 'b'.repeat(40), readers: readers({ files: { '1-system-manual/RUNNING_ISSUES.md': [LEDGER, '### #302 OPEN 2026-01-01 nobody took it'].join(String.fromCharCode(10)) } }) });
   recordLive(r2);
   ok('(b′) a placed issue with no owner of its own is listed, labelled by its placing line', r2.b.placedOwnerless.length === 1 && r2.b.placedOwnerless[0].n === 302 && r2.b.placedOwnerless[0].owner === 'placing-line CC-B', JSON.stringify(r2.b.placedOwnerless));
   ok('(b′) a placed issue with a filer is not listed', !r2.b.placedOwnerless.some((x) => x.n === 300));
@@ -411,7 +430,7 @@ const readers = (over = {}) => ({
   const NL = String.fromCharCode(10);
   const plan3 = PLAN.replace('| 107 | T-W20C-SCALAR-LEG | — batch named at Step 1 | CC-B (New Claude) | QUEUED | — | after row 200 |',
     '| 107 | T-W20C-SCALAR-LEG | — batch named at Step 1 | CC-B (New Claude) | QUEUED | — | with B-NOTEONLY; after row 200 |');
-  const r3 = runCensus({ ref: 'a'.repeat(40), prevRef: 'b'.repeat(40), readers: readers({ files: {
+  const r3 = runCensus({ nowMs: T_RUN, ref: 'a'.repeat(40), prevRef: 'b'.repeat(40), readers: readers({ files: {
     '1-system-manual/RUNNING_ISSUES.md': [LEDGER, '### #303 OPEN 2026-01-01 homed by batch only', 'HOME: B-ALPHA',
       '### #304 OPEN 2026-01-01 homed by a note only', 'HOME: B-NOTEONLY'].join(NL),
     '1-system-manual/SPRINT_TO_LIVE_PLAN.md': plan3 } }) });
@@ -419,6 +438,78 @@ const readers = (over = {}) => ({
   const po3 = Object.fromEntries(r3.b.placedOwnerless.map((x) => [x.n, x.owner]));
   ok('(b′) HOME-id leg: an issue placed only by `HOME: <batch>` reads the batch row owner', po3[303] === 'placing-line CC-A', JSON.stringify(r3.b.placedOwnerless));
   ok('(b′) HOME-id leg via a note homing form (`with B-X`) reads that row owner', po3[304] === 'placing-line CC-B', JSON.stringify(r3.b.placedOwnerless));
+}
+
+// ── B-PLAN-WINDOW-EXPIRY (#1120): list (w) — closeDate on the five real §5 cells, listW's three legs, the refusals ──
+{
+  // The five §5 close cells at the scope ref, verbatim (SPRINT_TO_LIVE_PLAN.md §5).
+  const FEED = '300 taker closes or 2026-10-10 (paused for the sprint start, Kyle 2026-09-30)';
+  const FEE = '2026-10-02T20:09:47Z, not extended (Langston 2026-09-29)';
+  const INSTR = '✅ CLOSED 2026-10-01 — the usage measure was read early (verdict FAIL, fixed by the windows already closed)';
+  const COST = '2027-01-04 (retention read, alert `4a698c60`), after the 2026-12-05 weekend read (alert `f60f165a`) and the Step-11 straddle test';
+  const DBS = '2027-02-03 — reads 12-30 (`365e6ef5`), 01-04 (`ede55d8b`), 01-30 (`08425f0c`), 02-02 (`64255b7f`); criterion pre-registered in the report §3 (line added 2026-12-04 — it was in observation since 2026-11-29 with no line here, Langston measured, `B-COST-ENV-CAPTURE` Step 10)';
+  const cd = (c) => closeDate(c);
+  ok('W1 closeDate: FEED takes 2026-10-10 (the pause date inside the parentheses is attribution), other leg + paused', cd(FEED).iso === '2026-10-10' && cd(FEED).otherLeg && cd(FEED).paused, JSON.stringify(cd(FEED)));
+  ok('W2 closeDate: FEE takes the datetime whole (a bare-date \\b pattern misses it: T is a word character)', cd(FEE).iso === '2026-10-02T20:09:47Z' && cd(FEE).ms === Date.parse('2026-10-02T20:09:47Z') && !cd(FEE).otherLeg, JSON.stringify(cd(FEE)));
+  ok('W3 closeDate: COST takes the LATER of the two dates outside the parentheses', cd(COST).iso === '2027-01-04' && !cd(COST).otherLeg && !cd(COST).paused, JSON.stringify(cd(COST)));
+  ok('W4 closeDate: DBS takes 2027-02-03 — short dates ("12-30") are ignored, parenthetical 2026-12-04 / 2026-11-29 never win', cd(DBS).iso === '2027-02-03' && !cd(DBS).otherLeg, JSON.stringify(cd(DBS)));
+  ok('W5 closeDate: an attribution date LATER than the close does not move it (condition 3)', cd('2026-10-01 (re-dated by Kyle 2026-12-20)').iso === '2026-10-01');
+  ok('W6 closeDate: no full date ⇒ null', cd('when the 30th close lands') === null && cd('reads 12-30 (Kyle 2026-12-01)') === null);
+  ok('W7 closeDate: a bare date ends at 23:59:59Z of that day', cd('2026-12-28').ms === Date.parse('2026-12-28T23:59:59Z'));
+  ok('W8 closeDate: "or" inside a word or inside the parentheses is not a leg', !cd('2026-12-01 per the report (or later)').otherLeg && !cd('2026-12-01 for the record').otherLeg);
+  ok('W8b closeDate: an impossible date is not a date (2026-02-30 is skipped, not rolled to March 2); a real one beside it still counts',
+    cd('closes 2026-02-30') === null && cd('closes 2026-02-30 or 2026-02-28').iso === '2026-02-28' && cd('closes 2026-13-01') === null,
+    JSON.stringify([cd('closes 2026-02-30'), cd('closes 2026-02-30 or 2026-02-28')]));
+
+  const s5 = [['B-FEED-MISMATCH-FIX', 'CC-B', FEED], ['B-XSTOCK-FEE-CONTRACT', 'CC-B', FEE], ['B-INSTRUMENTS-OVER-RULES', 'CC-A', INSTR],
+    ['B-COST-ENV-CAPTURE', 'CC-C', COST], ['B-DB-SIZE-RELIEF', 'CC-A', DBS], ['B-NO-DATE', 'CC-A', 'when the 30th close lands']]
+    .map(([item, owner, closes], i) => ({ lineNo: 600 + i, item, owner, closes, report: '' }));
+  const s4 = [
+    { rowNo: '1', batch: 'B-DB-SIZE-RELIEF', owner: 'CC-A', status: 'OBSERVATION — to 2027-02-03' },          // declared, HAS a line
+    { rowNo: '2', batch: 'B-DECLARED-NO-LINE', owner: 'CC-C (Analyst Claude)', status: 'IN OBSERVATION' }, // declared, no line
+    { rowNo: '3', batch: 'B-MENTIONS-ONLY', owner: 'CC-B', status: 'IN FLIGHT — Step 9 observation' },        // the unseen class
+    { rowNo: '4', batch: 'B-CLOSED-MENTION', owner: 'CC-B', status: '✅ CLOSED — observation read' },
+  ];
+  const s0 = [{ session: 'Infra Claude', inFlight: 'B-S0-DECLARED #9', disposition: 'OBSERVATION — window open', rowBacked: false },
+    { session: 'CC-A', inFlight: 'B-S0-ROW-BACKED', disposition: 'row', rowBacked: true }];
+  const w = listW({ s0, s4, s5 }, T_RUN);
+  ok('W9 listW pastEnd at 2026-12-28T09:45Z: FEED, FEE, INSTR (closed marker) — 3 of the 5 real lines',
+    JSON.stringify(w.pastEnd.map((x) => x.id)) === JSON.stringify(['B-FEED-MISMATCH-FIX', 'B-XSTOCK-FEE-CONTRACT', 'B-INSTRUMENTS-OVER-RULES']), JSON.stringify(w.pastEnd));
+  ok('W10 listW pastEnd entries carry took / flags / owner', w.pastEnd[0].took === '2026-10-10' && w.pastEnd[0].otherLeg && w.pastEnd[0].paused && w.pastEnd[0].owner === 'CC-B'
+    && w.pastEnd[2].took === 'closed' && w.pastEnd[1].took === '2026-10-02T20:09:47Z');
+  ok('W11 listW undated: the line with no full date', JSON.stringify(w.undated.map((x) => x.id)) === '["B-NO-DATE"]');
+  ok('W12 listW declaredNoLine: §4 IN OBSERVATION with no line + §0a OBSERVATION; not the line-backed one, not the mention-only, not a closed row, not a row-backed §0a',
+    JSON.stringify(w.declaredNoLine.map((x) => [x.id, x.where, x.owner])) === JSON.stringify([['B-DECLARED-NO-LINE', '§4 row 2', 'CC-C'], ['B-S0-DECLARED', '§0a', 'CC-INFRA']]), JSON.stringify(w.declaredNoLine));
+  const before = listW({ s0, s4, s5 }, Date.parse('2026-10-01T00:00:00Z'));
+  ok('W13 listW is judged at the INJECTED clock: at 2026-10-01 only the closed line is past its end', JSON.stringify(before.pastEnd.map((x) => x.id)) === '["B-INSTRUMENTS-OVER-RULES"]', JSON.stringify(before.pastEnd));
+  ok('W14 listW at the exact datetime close: not yet past (strictly before the run time)', !listW({ s0: [], s4: [], s5: [s5[1]] }, Date.parse('2026-10-02T20:09:47Z')).pastEnd.length);
+  ok('W15 listW REFUSES without a run time', throws(() => listW({ s0, s4, s5 }, undefined), /run time/) && throws(() => listW({ s0, s4, s5 }, NaN), /run time/));
+  ok('W16 runCensus REFUSES without nowMs (P-1: no Date.now() default)', throws(() => runCensus({ ref: 'a', prevRef: 'b', readers: readers() }), /nowMs/));
+  // The real-shaped census result: counts.w is the three-leg total, lists.w carries the split, the body shows the line.
+  const rr = recordLive(runCensus({ nowMs: T_RUN, ref: 'a'.repeat(40), prevRef: 'b'.repeat(40), readers: readers() }));
+  const cc = censusCounts(rr), ll = censusLists(rr);
+  ok('W17 counts.w = pastEnd + undated + declaredNoLine, a single number', typeof cc.w === 'number' && cc.w === rr.w.pastEnd.length + rr.w.undated.length + rr.w.declaredNoLine.length, JSON.stringify(rr.w));
+  ok('W18 the fixture plan: B-WINDOW (2026-10-10) and F-G-1 are past their stated end at 2026-12-28', JSON.stringify(rr.w.pastEnd.map((x) => x.id).sort()) === '["B-WINDOW","F-G-1"]', JSON.stringify(rr.w.pastEnd));
+  ok('W19 lists.w carries the three legs', Array.isArray(ll.w.pastEnd) && Array.isArray(ll.w.undated) && Array.isArray(ll.w.declaredNoLine) && ll.w.pastEnd.some((x) => x[0] === 'B-WINDOW' && x[1] === '2026-10-10'));
+  // Langston gate B F-B-1: lists.w is where the flags are DELIVERED (the body line is counts-only, P-5), so its whole
+  // projection is pinned on a hand-built w that carries both flags, a closed line, an undated line and a declared one.
+  // Each leg and each flag tail fails this if dropped or emptied.
+  const wFix = {
+    pastEnd: [{ id: 'P1', owner: 'CC-B', took: '2026-10-10', otherLeg: true, paused: true }, { id: 'P2', owner: null, took: 'closed', otherLeg: false, paused: false }],
+    undated: [{ id: 'U1', owner: null }, { id: 'U2', owner: 'CC-A' }, { id: 'U3', owner: null }],
+    declaredNoLine: [{ id: 'D1', owner: null, where: '§0a' }, { id: 'D2', owner: 'CC-C', where: '§4 row 125' }, { id: 'D3', owner: null, where: '§0a' }, { id: 'D4', owner: 'CC-A', where: '§0a' }],
+  };
+  const llw = censusLists({ ...rr, w: wFix }).w;
+  ok('W19b lists.w projects every leg whole: [id, took, otherLeg?, paused?] / [id] / [id, where]',
+    JSON.stringify(llw) === JSON.stringify({ pastEnd: [['P1', '2026-10-10', 'otherLeg', 'paused'], ['P2', 'closed']], undated: ['U1', 'U2', 'U3'], declaredNoLine: [['D1', '§0a'], ['D2', '§4 row 125'], ['D3', '§0a'], ['D4', '§0a']] }),
+    JSON.stringify(llw));
+  // This fixture's body is 960 characters without (w), so the 84-character line does not fit: (w) is dropped and nothing else
+  // is (the three examples per list stay). With the (e) examples emptied there is room, and the line shows.
+  const full = censusAlert(rr, { week: '2026-W53', severity: 'info' });
+  ok('W20 a near-cap week (960 without (w)) DROPS the (w) line first and keeps the three examples', !/\n\(w\)/.test(full.body) && full.body.length === 960 && /— row 2 after #302 \(CC-B\); row 16 after B-LATER \(CC-C\); row 16 after B-NOWHERE/.test(full.body), `${full.body.length}`);
+  // F-B-2: the four numbers on the line are 2 / 3 / 4 / 5 (owner ? = 1 + 2 + 2), so none can be a constant and pass.
+  const roomy = censusAlert({ ...rr, e: { ...rr.e, unmatched: [], rowUnmatched: [] }, w: wFix }, { week: '2026-W53', severity: 'info' });
+  ok('W21 a week with room SHOWS the (w) line, after (f) and before (g), every number fenced', /\n\(f\)[^\n]*\n\(w\) §5 past stated end 2, undated 3; declared observation, no §5 line 4 \[owner \? 5\]\n\(g\)/.test(roomy.body), roomy.body);
 }
 
 // ── P45: body, title, metadata; the Discord render at maximum realistic sizes ──
@@ -456,10 +547,19 @@ function frameResurface(alert, d, nowMs) {
     e: { refs: big(999, () => ({})), rowRefs: 999, unmatched: big(999, (i) => ({ row: `${i}`, target: longId, owner: 'CC-A' })), rowUnmatched: [], viaS0: [] },
     f: { all: big(999, (i) => `§4:${i}:${longId}`), ids: [], new: big(999, (i) => ({ key: `§4:${i}:${longId}`, where: `§4 row ${i}`, id: longId, owner: 'CC-B' })) },
     g: { agree: false, diffs: [{ session: 'CC-A', recount: 9999, table: 1 }, { session: 'CC-B', recount: 9999, table: 1 }, { session: 'CC-C', recount: 9999, table: 1 }, { session: 'CC-INFRA', recount: 9999, table: 1 }], alert: true, statedTotal: null, cellSum: 99999, totalAgree: false },
+    // B-PLAN-WINDOW-EXPIRY: list (w) at maximum sizes (the FENCE requires every key a real census ships).
+    w: { pastEnd: big(999, (i) => ({ id: `${longId}-${i}`, owner: null, line: i, took: '2026-10-02T20:09:47Z', otherLeg: true, paused: true })),
+      undated: big(999, (i) => ({ id: `${longId}-U${i}`, owner: null, line: i })), declaredNoLine: big(999, (i) => ({ id: `${longId}-D${i}`, owner: null, where: `§4 row ${i}` })) },
   };
   const week = '2026-W40';
   const t = censusAlert(r, { week, severity: 'warning', storeUnreadable: true });
   ok(`P45 title ≤ ${TITLE_MAX}`, t.title.length <= TITLE_MAX, String(t.title.length));
+  // B-PLAN-WINDOW-EXPIRY, Langston's Step 2 condition 1: the maximum-size body is byte-identical to the PRE-(w) builder —
+  // compared against the sha256 of the body that builder produced at da0cbe897 (992 characters), never against the new
+  // builder's own output. (w) is dropped first, so at maximum sizes the body must not have changed by one byte.
+  const PRE_W_P45_SHA256 = '58e3f906b28116eb55a2f3a973365a1a1827fd2910d2fae3026808f8b85fa117';
+  ok('P45 the maximum-size body is byte-identical to the pre-(w) builder (pinned sha256 from da0cbe897; (w) dropped first)',
+    createHash('sha256').update(t.body).digest('hex') === PRE_W_P45_SHA256 && t.body.length === 992 && !/\n\(w\)/.test(t.body), String(t.body.length));
   ok(`P45 body ≤ ${CENSUS_BODY_MAX} at maximum sizes (examples dropped, counts kept)`, t.body.length <= CENSUS_BODY_MAX && /unplaced 999/.test(t.body), String(t.body.length));
   ok('P45 the body does not lead with Langston; it names owner CC-A and "do not ack"', !/^Langston/.test(t.body) && /owner=CC-A, do not ack\. action="run the weekly census worklist; resolve this row when the listed items are dispositioned"/.test(t.body));
   ok('P45 the unreadable-store sentence is in the body', /Alert store unreadable/.test(t.body));
@@ -469,8 +569,17 @@ function frameResurface(alert, d, nowMs) {
   const meta = censusMetadata({ counts: nines, dedupeKey: `gov-plancensus:${week}`, week, ref: r.ref, lists: censusLists(r) });
   const head = meta.slice(0, 300);
   let recovered = null;
-  try { recovered = JSON.parse(head.slice(head.indexOf('{"h"'), head.indexOf('},"dedupe_key"') + 1)); } catch { /* not in the slice → FAIL below */ }
+  // The counts object is recovered by BRACE BALANCE inside the slice. Until B-PLAN-WINDOW-EXPIRY this cut at the next key's
+  // name ('},"dedupe_key"'), which needed 13 characters after the object inside the 300: with `w` the object ends at 291 and
+  // that sentinel runs to 304, so the old cut failed while the object itself was whole (the deliberate widening census.mjs's
+  // slice warning asks for). A reader of the post needs the object, not the next key.
+  const objEnd = (s, from) => { let d = 0; for (let i = from; i < s.length; i++) { if (s[i] === '{') d++; else if (s[i] === '}' && --d === 0) return i + 1; } return -1; };
+  try { const st = head.indexOf('{"h"'), en = objEnd(head, st); if (st !== -1 && en !== -1) recovered = JSON.parse(head.slice(st, en)); } catch { /* not in the slice → FAIL below */ }
   ok('P45 the counts object, every count at 9,999, is recovered whole from the first 300 characters', JSON.stringify(recovered) === JSON.stringify(nines), head);
+  // Langston's Step 2 condition 2 (census.mjs's slice warning): the widening for `w` is asserted DELIBERATELY at 9,999s —
+  // w recovered from the slice and the counts object ending at exactly 291/300, so the next key cannot creep in unseen.
+  const countsEnd = meta.indexOf('},"dedupe_key"') + 1;
+  ok('P45 counts.w at 9,999 is recovered from the first 300 characters and the counts object ends at 291/300', recovered?.w === 9999 && countsEnd === 291, String(countsEnd));
   // #1180: print both lengths every run — the body against CENSUS_BODY_MAX, the counts object against the 300 slice.
   console.log(`  P45 lengths: body ${t.body.length}/${CENSUS_BODY_MAX} · counts object ${JSON.stringify(nines).length} chars, ends at metadata char ${meta.indexOf('},"dedupe_key"') + 1}/300`);
   ok('P45 the counts carry al and po (#1180, the keys runCensus ships)', 'al' in counts && 'po' in counts, JSON.stringify(Object.keys(counts)));
@@ -526,7 +635,7 @@ function frameResurface(alert, d, nowMs) {
     HANDOVER_FILE_RE.test('B_PLAN_CURRENCY_CHECK_CENSUS_2026-W40_HANDOVER.md') && !HANDOVER_FILE_RE.test('B_PLAN_CURRENCY_CHECK_CENSUS_2026-W40.json'));
   const SF = 'Claude Comms and Packages/Scope Files';
   const hr = readers({ namesByDir: { [SF]: ['X_CENSUS_2026-W40_HANDOVER.md', 'PRE_LIVE_SPRINT.md'] }, files: { [`${SF}/X_CENSUS_2026-W40_HANDOVER.md`]: HO } });
-  const r = recordLive(runCensus({ ref: 'a'.repeat(40), prevRef: 'b'.repeat(40), readers: hr }));
+  const r = recordLive(runCensus({ nowMs: T_RUN, ref: 'a'.repeat(40), prevRef: 'b'.repeat(40), readers: hr }));
   const u300 = r.b.unplaced.find((x) => x.n === 300);
   ok('A2 runCensus: one record, two handed ITEMS; #999 is in no ledger entry, so it is VANISHED, not closed (FINDING-2)',
     r.b.handover.handed === 2 && r.b.handover.vanishedSince.join() === '999' && r.b.handover.closedSince.length === 0 && !r.b.unplaced.some((x) => x.n === 999));
@@ -534,7 +643,7 @@ function frameResurface(alert, d, nowMs) {
     (u300 && u300.handedOver === '2026-09-30' && r.b.handover.stillUnplaced.includes(300)) || r.b.handover.placedSince.includes(300));
   ok('A2 runCensus: an item NOT in any record carries no handover date', r.b.unplaced.filter((x) => x.n !== 300).every((x) => x.handedOver === null));
   ok('A2 runCensus REFUSES an empty Scope Files listing (a failed read must not read as "never surfaced")',
-    throws(() => runCensus({ ref: 'a', prevRef: 'b', readers: readers({ namesByDir: { [SF]: [] } }) }), /listing .* is EMPTY/));
+    throws(() => runCensus({ nowMs: T_RUN, ref: 'a', prevRef: 'b', readers: readers({ namesByDir: { [SF]: [] } }) }), /listing .* is EMPTY/));
   const txt = censusAlert(r, { week: '2026-W40', severity: 'info' });
   ok('A2 the body carries the handover clause at normal sizes', /handed over 2: \d+ unplaced, \d+ placed, 0 closed, 1 vanished/.test(txt.body), txt.body.slice(0, 400));
   ok('A2 nit: the bold date form `**handed over** 2026-09-30` parses', parseHandover(HO.replace('handed over 2026-09-30', '**handed over** 2026-09-30'), 'fx').date === '2026-09-30');
@@ -662,12 +771,23 @@ function frameResurface(alert, d, nowMs) {
   ok('PS9 four rows read, one malformed, two one-copy conflicts, no throw', r.items.length === 3 && r.malformed.length === 1 && r.conflicts.length === 2);
   ok('PS10 `B-TOKEN-WATCH` is its own id, not a prefix of `B-TOKEN-WATCH-AUTH`',
     JSON.stringify(idsInCell('B-TOKEN-WATCH')) === '["B-TOKEN-WATCH"]' && !idsInCell('B-TOKEN-WATCH-AUTH').includes('B-TOKEN-WATCH'));
-  ok('PS11 F-G ids are seen (the config grammar cannot, config.mjs:30-31)', idsInCell('F-G-1 and F-G-2').length === 2);
+  // B-BATCH-ID-ALIAS-GRAMMAR P-5 (Q6 condition): PS10's fixture is held by TWO layers in the derived CELL_ID — the B- line's own
+  // multi-segment tail and CELL_ID's outer `(?!-[A-Za-z0-9])` — so dropping either alone leaves it green (step-3 mutation record).
+  // PS10b is the case the OUTER boundary alone holds: a line that stops at `\b` before `-<alnum>` (F-G-1, P19-B6).
+  ok('PS10b a shorter id is not read out of a longer hyphenated token (F-G-1-EXTRA, P19-B6-FOO)',
+    JSON.stringify(idsInCell('F-G-1-EXTRA and P19-B6-FOO')) === '[]', JSON.stringify(idsInCell('F-G-1-EXTRA and P19-B6-FOO')));
+  ok('PS11 F-G ids are seen (a config.mjs form since B-BATCH-ID-ALIAS-GRAMMAR P-4; CELL_ID is derived from it)', idsInCell('F-G-1 and F-G-2').length === 2);
   // Re-homed from status-board.test.mjs SB28 (B-STATUS-BOARD retirement, Langston Step-4 C-1): idsInCell is a checker.mjs
   // export the census and scripts/pm/slot-check.mjs still read. Every config id form is read in a table cell (B79.0n was
   // the form once missing, Langston Step-2 r5), plus F-G-* and PAPER-RESET-*.
-  ok('PS11b idsInCell reads every config id form, plus F-G-* and PAPER-RESET-*', ['P19-B6.5a', 'B-NEW-53a', 'B79.0n', 'B-RULES-1e', 'B-TEC-SELFHEAL', 'T-W20C-SCALAR-LEG', 'F-G-1', 'PAPER-RESET-3000']
-    .every((id) => idsInCell(`see ${id} here`).join() === id), JSON.stringify(['B79.0n', 'P19-B6.5a'].map((id) => idsInCell(`see ${id} here`))));
+  // B-BATCH-ID-ALIAS-GRAMMAR P-5: CELL_ID is DERIVED from BATCH_ID_PATTERNS, so this fence carries ONE example per pattern
+  // line and fails if a line is added with no example here (the count check) or any example is not read whole.
+  const PS11B = ['P19-B6.5a', 'P19-B-DROUGHT-2', 'P19-REORG-B3.3x', 'reorg-B3.3x', 'B-NEW-53a', 'B79.0n', 'B-TEC-SELFHEAL', 'T-W20C-SCALAR-LEG', 'R-SBT-SIM', 'F-G-1', 'F-G'];
+  ok('PS11b one example per BATCH_ID_PATTERNS line (add an example when you add a pattern)', PS11B.length === BATCH_ID_PATTERNS.length, `${PS11B.length} examples, ${BATCH_ID_PATTERNS.length} patterns`);
+  ok('PS11b each example is read whole by exactly the pattern line it stands for', PS11B.every((id, i) => new RegExp(`^(?:${BATCH_ID_PATTERNS[i].source})$`).test(id)),
+    JSON.stringify(PS11B.filter((id, i) => !new RegExp(`^(?:${BATCH_ID_PATTERNS[i].source})$`).test(id))));
+  ok('PS11b idsInCell reads every config id form, plus PAPER-RESET-*', [...PS11B, 'B-RULES-1e', 'PAPER-RESET-3000']
+    .every((id) => idsInCell(`see ${id} here`).join() === id), JSON.stringify([...PS11B, 'PAPER-RESET-3000'].map((id) => idsInCell(`see ${id} here`))));
   // Langston's pre-audit condition 4: a broken §0a must not freeze the §4/§5 rule.
   const broken = PLAN.replace('| stage | order | item |', '| stage | ordr | item |');
   let p4ok = true; try { planRowsByBatch(broken); } catch { p4ok = false; }
@@ -680,6 +800,26 @@ function frameResurface(alert, d, nowMs) {
     ['IN FLIGHT — Step 7', 'in_progress'], ['STEP 7 of 11', 'in_progress'], ['⏸ PAUSED', 'parked'], ['FOLDED into row 2', 'moved'],
     ['BUILT — deploy after', 'built'], ['—', 'unrecognised'], ['REOPENED — Step 3', 'unrecognised']];
   for (const [cell, want] of cases) ok(`PS14 status "${cell}" → ${want}`, mapStatus(cell).state === want, mapStatus(cell).state);
+}
+
+// ── B-BATCH-ID-ALIAS-GRAMMAR OBJ-4 (P-6): one batch under two names is ONE batch to the census ──
+{
+  setAliasMap(parseAliasFile(ALIAS_FIXTURE));                 // B-OMEGA → B-ALPHA (a name that is NOT a prefix-extension of the canonical, so the mutation discriminates)
+  const planOld = parsePlan(PLAN.replace('| 1 | first | B-ALPHA |', '| 1 | first | B-OMEGA |'));
+  const ids = planLines(planOld).filter((p) => p.where === '§4 row 1').map((p) => p.id);
+  ok('P-6 a plan line under the alias carries the CANONICAL id', JSON.stringify(ids) === '["B-ALPHA"]', JSON.stringify(ids));
+  const fA = listF(planOld, ['B_ALPHA_COMPLETION_REPORT.md'], null);
+  ok('P-6 a plan line under the alias and a report under the canonical name are one batch in list (f)', fA.ids.filter((x) => x === 'B-ALPHA').length === 1 && !fA.ids.includes('B-OMEGA'), JSON.stringify(fA.ids));
+  const fB = listF(plan, ['B_OMEGA_COMPLETION_REPORT.md'], null);
+  ok('P-6 a plan line under the canonical name finds a report filed under the alias', fB.ids.includes('B-ALPHA'), JSON.stringify(fB.ids));
+  ok('P-6 hasId finds a batch by either name', hasId('HOME: B-OMEGA (CC-A)', 'B-ALPHA') && hasId('HOME: B-ALPHA (CC-A)', 'B-OMEGA'));
+  ok('P-6 listA matches an alias-named report to the canonical plan line', listA(plan, ['B_OMEGA_COMPLETION_REPORT.md']).every((x) => x.verdict !== 'in-no-plan-line'));
+  setAliasMap(new Map());
+  ok('P-6 mutation: with no aliases the alias-named report is NOT found from the canonical line', !listF(plan, ['B_OMEGA_COMPLETION_REPORT.md'], null).ids.includes('B-ALPHA'));
+  ok('P-6 runCensus REFUSES when the alias file is absent at the ref (OBJ-1 missing-file fixture)',
+    throws(() => runCensus({ nowMs: T_RUN, ref: 'a', prevRef: 'b', readers: readers({ files: { 'scripts/governance-checker/batch-id-aliases.json': null } }) }), /batch-id-aliases\.json returned nothing/));
+  ok('P-6 runCensus REFUSES a malformed alias file', throws(() => runCensus({ nowMs: T_RUN, ref: 'a', prevRef: 'b', readers: readers({ files: { 'scripts/governance-checker/batch-id-aliases.json': '{"aliases": [' } }) }), /unparseable/));
+  setAliasMap(new Map());
 }
 
 // ── THE FENCE (#1180, Langston Step 4; at the END so every real runCensus result above is in the union) ──
@@ -713,7 +853,8 @@ function frameResurface(alert, d, nowMs) {
   ok('PS18 a struck parked line is not parked; a live one is', pk.parked.length === 1 && pk.parked[0].includes('#304'), JSON.stringify(pk.parked));
   const al = parseAfterLive(['## After live — 2', '### theme', '- ~~B-GONE — x~~ — WITHDRAWN: #1117 is added to B-OTHER', '- B-LIVE (CC-B) — y'].join('\n'));
   ok('PS19 a struck after-live line places nothing; a live one does (the same rule as the count, #1180)', al.afterLive.length === 1 && al.afterLive[0].includes('B-LIVE'), JSON.stringify(al.afterLive));
-  const gl = censusLists({ a: [], b: { unplaced: [], handover: null, selfContradicting: [], reused: [], placedOwnerless: [] }, afterLive: { al: 0 }, c: { issues: [], excluded: [] }, d: { rows: [], excluded: [] }, e: { unmatched: [], rowUnmatched: [] }, f: { all: [], new: [] }, g: { agree: false, diffs: [], commit: null, sameCommit: null, alert: true, unknownAt: 'abcdef1234' } });
+  // `w` is unconditional (B-PLAN-WINDOW-EXPIRY: runCensus always sets it), so a hand-built result carries it too, as `po` does since #1180.
+  const gl = censusLists({ w: { pastEnd: [], undated: [], declaredNoLine: [] }, a: [], b: { unplaced: [], handover: null, selfContradicting: [], reused: [], placedOwnerless: [] }, afterLive: { al: 0 }, c: { issues: [], excluded: [] }, d: { rows: [], excluded: [] }, e: { unmatched: [], rowUnmatched: [] }, f: { all: [], new: [] }, g: { agree: false, diffs: [], commit: null, sameCommit: null, alert: true, unknownAt: 'abcdef1234' } });
   ok('PS20 the undecidable section-6 result carries its sha into the lists', gl.g?.unknownAt === 'abcdef1234', JSON.stringify(gl.g));
   ok('PS20b the undecidable label: a sha gives its first 7, a null gives the window edge', s6UnknownLabel('abcdef1234') === 'abcdef1' && s6UnknownLabel(null) === 'the window edge', s6UnknownLabel(null));
 }

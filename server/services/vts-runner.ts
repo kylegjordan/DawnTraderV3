@@ -80,6 +80,7 @@ import { fx5Scanner, type ScanBatchPair } from './fx5-scanner.js';
 import { KrakenService } from '../exchanges/kraken/kraken.js';
 // Batch 18: OHLC cache (5-min TTL) eliminates redundant per-symbol OHLC fetches
 import { ohlcCache } from './ohlc-cache.js';
+import { toOHLCSeries, ohlcSeriesAsDetectBars } from './ohlc-bars.js'; // B-ORCH-BAR-TIME (row 99c)
 import { computeStrategyWeights, getWeightSync } from '../utils/strategyWeights.js';
 import { computeExposureBias, getExposureMultiplierSync } from '../utils/strategyBias.js';
 import { getCachedCostMetrics, computeNetGeometry, getFrictionForAssetClass, computePairFrictionIndex } from '../core/math/cost-model.js';
@@ -101,6 +102,7 @@ import { noteVtsCloseFriction, vtsFrictionSinceBoot } from './vts-friction-ledge
 import { stepNoTriggerStreak, type NoTriggerStreak } from '../core/trading/vts-no-trigger-streak.js';
 import { refuseTakerBooking, bookedQuantity } from '../core/trading/entry-booking.js';
 import { entryWindowRefusalAt } from '../core/trading/entry-window.js'; // B-ENTRY-GATE (#1224) P3v
+import { addTwinOutcomes, bookingRefusalGate, type TwinOutcomeKey, type VtsBookingRefusalFixed, type VtsBookingRefusalReason } from '../core/trading/vts-booking-refusal.js'; // #1130 P1-P2
 import { XsVtsInstrument, parseQuoteNumber, type XsQuoteRow } from '../asset_classes/xstock_spot/vts-xs-instrument.js';
 import { readXstockSigmaCacheConfig } from '../asset_classes/xstock_spot/mark-staleness-config.js';
 import { selectExitTrigger, exitTriggerClass, type ExitTriggerRefusal } from '../core/trading/exit-trigger.js';
@@ -293,7 +295,7 @@ import { logSkippedSignal as logGovernanceSkippedSignal } from '../core/logging/
 // B67.0 — Factor ablation framework: emit hook for replay-ablation telemetry
 import { emitAblationRecord } from './factor-ablation-emitter.js';
 // B76 — Two-pass stash-then-build dispatch
-import { buildAllAlternates, type FactorAlternateInput } from './factor-ablation-builders.js';
+import { buildAllAlternates, finalizeChainConfidence, chainRefusalModulators, type ChainRefusal, type FactorAlternateInput } from './factor-ablation-builders.js';
 // B67.2 — phase preference application
 import { applyPhasePreference, regimePhaseStore } from '../core/metrics/regime-phase.js';
 // B67.4 cheap-tier bundle (2026-05-01)
@@ -374,7 +376,11 @@ let patternRecognitionWarmedUp = false;
 
 // Batch 21: VTS evaluation diagnostics — imported from shared types
 import type { VTSEvalSnapshot, NullReasonBreakdown } from '../types/virtual-trade.interface.js';
-import { setNullReason, resetNullReason, getNullReason } from '../utils/null-reason-tracker.js';
+import {
+  setNullReason, resetNullReason, runWithNullReasonContext, markNullReasonAwaitReached,
+  readNullReasonWithProvenance, countNullReasonRead, emptyNullReasonProvenanceCounters, addNullReasonProvenanceCounters,
+  shouldLogMisattributedRead, MISATTRIBUTED_WARN_LINES_PER_CYCLE,
+} from '../utils/null-reason-tracker.js';
 import { stampInput, type InputProvenance } from './input-provenance.js';
 // B-5 AMR (scope delta 6): VTS dials stay PINNED to the legacy stability path
 // forever - the AMR contribution to VTS is the at-open weather/mode STAMP
@@ -492,9 +498,12 @@ export function getVTSEvalRolling24h(): VTSEvalSnapshot | null {
     nullReasonDetail: {},
     quantNullReasonDetail: {},
     patternNullReasonDetail: {},
+    nullReasonProvenance: emptyNullReasonProvenanceCounters(), // B-NULL-REASON-LOCAL (#1178)
   };
 
   for (const snap of vtsEvalHistory) {
+    // B-NULL-REASON-LOCAL (#1178): snapshots written before the counters existed add 0.
+    addNullReasonProvenanceCounters(aggregated.nullReasonProvenance!, snap.nullReasonProvenance);
     aggregated.quantPairsEvaluated += snap.quantPairsEvaluated;
     aggregated.patternPairsEvaluated += snap.patternPairsEvaluated;
     // Batch 51: Aggregate pair-pool evaluations
@@ -515,6 +524,8 @@ export function getVTSEvalRolling24h(): VTSEvalSnapshot | null {
         aggregated.gridTags[k] = (aggregated.gridTags[k] ?? 0) + (v as number);
       }
     }
+    // #1130 P4: twin outcomes, merged generically (gridTags shape). Snapshots written before the deploy carry none.
+    if (snap.twinOutcomes) addTwinOutcomes((aggregated.twinOutcomes ??= {}), snap.twinOutcomes);
     aggregated.signalsGenerated += snap.signalsGenerated;
     aggregated.totalStrategyEvaluations += snap.totalStrategyEvaluations;
     aggregated.quantStrategyEvaluations = (aggregated.quantStrategyEvaluations ?? 0) + (snap.quantStrategyEvaluations ?? 0);
@@ -594,6 +605,79 @@ export function getVTSEvalRolling24h(): VTSEvalSnapshot | null {
 
   return aggregated;
 }
+
+/**
+ * #1130 P6 — the per-evaluation null counting, moved VERBATIM out of the cycle loop (only the counters name changed) so
+ * the conservation identity is testable by behaviour: a reason the table classifies as post-signal moves out of the
+ * strategy nulls and `conditionsNotMet` and into `signalsRejected`, its pool split and the strategy's `rejected`.
+ * One call per null evaluation; the classification comes from `classifyVtsNullReason`.
+ */
+export function countVtsNullOutcome(
+  counters: Omit<VTSEvalSnapshot, 'timestamp'>,
+  ev: { detailReason: string; sourcePool: string | undefined; stratKey: string; isPostSignalRejection: boolean },
+): void {
+  const { detailReason, stratKey, isPostSignalRejection } = ev;
+  const pair = { sourcePool: ev.sourcePool };
+  if (!counters.byStrategy[stratKey]) {
+    counters.byStrategy[stratKey] = { evaluated: 0, nulls: 0, signals: 0, preRejectionSignals: 0, rejected: 0 };
+  }
+  if (isPostSignalRejection) {
+    // Batch 52 Fix 19: Signal WAS produced but rejected after — count as rejection, not null
+    // Batch 52 Fix 19C: Caller is single source of truth for all post-signal rejection counters
+    counters.byStrategy[stratKey].preRejectionSignals = (counters.byStrategy[stratKey].preRejectionSignals ?? 0) + 1;
+    counters.byStrategy[stratKey].rejected = (counters.byStrategy[stratKey].rejected ?? 0) + 1;
+    counters.signalsRejected = (counters.signalsRejected ?? 0) + 1;
+    if (pair.sourcePool === 'pattern') { counters.patternSignalsRejected = (counters.patternSignalsRejected ?? 0) + 1; } else { counters.quantSignalsRejected = (counters.quantSignalsRejected ?? 0) + 1; }
+    // Update reason-specific counters (previously done inside generatePhase10Signal, moved here)
+    if (detailReason === 'net_ev_rejected') {
+      if (!counters.rejectedReasons) { counters.rejectedReasons = { netEvBelowFloor: 0 }; }
+      counters.rejectedReasons.netEvBelowFloor++;
+    }
+    if (!counters.nullReasonDetail) { counters.nullReasonDetail = {}; }
+    counters.nullReasonDetail[detailReason] = (counters.nullReasonDetail[detailReason] ?? 0) + 1;
+    // Batch 57: Pool-keyed null reason detail
+    if (pair.sourcePool === 'pattern') {
+      if (!counters.patternNullReasonDetail) { counters.patternNullReasonDetail = {}; }
+      counters.patternNullReasonDetail[detailReason] = (counters.patternNullReasonDetail[detailReason] ?? 0) + 1;
+    } else {
+      if (!counters.quantNullReasonDetail) { counters.quantNullReasonDetail = {}; }
+      counters.quantNullReasonDetail[detailReason] = (counters.quantNullReasonDetail[detailReason] ?? 0) + 1;
+    }
+    // B63: Per-strategy null reason detail (Kyle's request — DBS diagnostic tab)
+    if (!(counters as any).byStrategyNullReasons) { (counters as any).byStrategyNullReasons = {}; }
+    const byStratReasonsR = (counters as any).byStrategyNullReasons;
+    if (!byStratReasonsR[stratKey]) { byStratReasonsR[stratKey] = {}; }
+    byStratReasonsR[stratKey][detailReason] = (byStratReasonsR[stratKey][detailReason] ?? 0) + 1;
+  } else {
+    // True strategy null — no setup found
+    counters.byStrategy[stratKey].nulls++;
+    if (pair.sourcePool === 'pattern') {
+      counters.patternStrategyNulls = (counters.patternStrategyNulls ?? 0) + 1;
+    } else {
+      counters.quantStrategyNulls++;
+    }
+    counters.nullReasons.conditionsNotMet++;
+    if (!counters.nullReasonDetail) { counters.nullReasonDetail = {}; }
+    counters.nullReasonDetail[detailReason] = (counters.nullReasonDetail[detailReason] ?? 0) + 1;
+    // Batch 57: Pool-keyed null reason detail
+    if (pair.sourcePool === 'pattern') {
+      if (!counters.patternNullReasonDetail) { counters.patternNullReasonDetail = {}; }
+      counters.patternNullReasonDetail[detailReason] = (counters.patternNullReasonDetail[detailReason] ?? 0) + 1;
+    } else {
+      if (!counters.quantNullReasonDetail) { counters.quantNullReasonDetail = {}; }
+      counters.quantNullReasonDetail[detailReason] = (counters.quantNullReasonDetail[detailReason] ?? 0) + 1;
+    }
+    // B63: Per-strategy null reason detail (Kyle's request — needed for
+    // strong_bull_trend-specific null breakdown in the DBS diagnostic tab).
+    if (!(counters as any).byStrategyNullReasons) { (counters as any).byStrategyNullReasons = {}; }
+    const byStratReasons = (counters as any).byStrategyNullReasons;
+    if (!byStratReasons[stratKey]) { byStratReasons[stratKey] = {}; }
+    byStratReasons[stratKey][detailReason] = (byStratReasons[stratKey][detailReason] ?? 0) + 1;
+  }
+}
+
+/** #1130 P4 test seam — replace the rolling window's snapshots (tests only; production fills it per cycle + hydration). */
+export function _setVtsEvalHistoryForTest(snaps: VTSEvalSnapshot[]): void { vtsEvalHistory = snaps; }
 
 // Keep backward compat for any other callers
 export function getLastVTSEvalCounters() {
@@ -924,16 +1008,17 @@ interface OpenVirtualTrade {
   // uncapped control). ⛔ The A/B was retired 2026-09-30 (B-SIZING-DEC-RESTORE 2e): the cap now covers every coin and
   // nothing branches on this value. It is still persisted on close — KEEP-AS-DATA, read by the CSV export only.
   pairIdHash?: number;
-  // B67.2.1 (2026-04-29): regime classifier confidence + macro modifier +
-  // phase persisted at trade-open per Kyle directive (master plan §0.11.D).
-  // Available throughout the trade lifecycle for UI rendering, CSV export,
-  // and serialized to JSONL on close for B70 archive ingestion.
+  // B67.2.1 (2026-04-29): regime classifier confidence + phase persisted at
+  // trade-open per Kyle directive (master plan §0.11.D). Available throughout
+  // the trade lifecycle for UI rendering, CSV export, and serialized to JSONL
+  // on close for B70 archive ingestion. (B67.1's macro modifier value retired,
+  // B-NEWS-ALTDATA-LAYER P9-3; the history column stays, written by nothing.)
   regimeConfidenceRaw?: number;
-  macroModifierValue?: number;
   phase?: 'EARLY' | 'PRIME' | 'LATE';
   phaseAgeSeconds?: number;
   strategyPhaseWeight?: number;
-  regimeConfidenceModulated?: number;
+  // null = the confidence chain was REFUSED (regime config missing, P9-6), never a stand-in number.
+  regimeConfidenceModulated?: number | null;
   // B-EPOCH-PARITY-FENCE (row 99) P6.4: the calibration epoch and the source whose epoch it is, set from the
   // stamp insertOpenTrade returns (never computed here) and carried through a restart by the rehydrate read.
   // Optional only because an in-memory trade exists for the instant before its insert resolves; write-once.
@@ -991,20 +1076,53 @@ const shadowOpenBySignal: Map<string, string> = new Map();
  * `_unavailable_` reasons of 2d inherited it), so a config outage read as "the strategy found nothing" in the population
  * `#1070` reads. They are a capacity gate, so `tcl` — the table's own semantics for `max_open_trades`.
  */
-const VTS_POST_SIGNAL_STAGE: ReadonlyMap<string, 'sqe' | 'tcl'> = new Map<string, 'sqe' | 'tcl'>([
-  ['net_ev_rejected', 'sqe'], // the EV gate is the SQE-equivalent in the VTS
-  ['duplicate_position', 'tcl'], // TCL semantics — already-have-position dedup
-  ['max_open_trades', 'tcl'], // TCL semantics — capacity gate
-  ['per_underlying_cap', 'tcl'],
-  ['per_underlying_cap_unavailable_config_missing', 'tcl'],
-  ['per_underlying_cap_unavailable_lookup_failed', 'tcl'],
+type VtsPostSignalStage = 'sqe' | 'tcl';
+type VtsPostSignalGate = VtsPostSignalStage | ReturnType<typeof bookingRefusalGate>;
+/**
+ * `B-VTS-BOOKING-REFUSAL-VISIBILITY` (#1130) P2 — each row carries the archived GATE as well as the stage, so a booking
+ * refusal (stage `tcl`) stays distinguishable from a capacity refusal (also `tcl`) in `gate_decision.gate`. The six rows
+ * above keep `gate = stage` (unchanged); the six crypto booking refusals take the xStock lane's gate labels
+ * (`bookingRefusalGate`). No booking reason maps to `sqe`.
+ * ⚠️ KNOWN-INCOMPLETE — still filed as strategy nulls, by scope (§6 call 3), each a proposal for Kyle's list: the
+ * pre-booking gates in `generatePhase10Signal` (`price_past_stop`, `price_past_target`, `reentry_cooldown`,
+ * `strong_trend_lane_conflict` and the other early returns before the booking block); the reasonless open-path returns
+ * (unresolved asset class before the pending-maker block; `PERSIST_FAIL`), which set no reason at all; and a missing
+ * settings row at booking, which throws to the per-pair catch in `runPhase10SimulationCycle` and is not counted.
+ */
+const VTS_CRYPTO_BOOKING_REFUSALS: readonly VtsBookingRefusalFixed[] = [
+  'maker_marketable_dropped',
+  'taker_no_entry_ask',
+  'ask_at_or_through_target',
+  'ask_at_or_through_stop',
+  'entry_window',
+  'booked_price_invalid',
+];
+const VTS_POST_SIGNAL_STAGE: ReadonlyMap<string, { stage: VtsPostSignalStage; gate: VtsPostSignalGate }> = new Map<
+  string,
+  { stage: VtsPostSignalStage; gate: VtsPostSignalGate }
+>([
+  ['net_ev_rejected', { stage: 'sqe', gate: 'sqe' }], // the EV gate is the SQE-equivalent in the VTS
+  ['duplicate_position', { stage: 'tcl', gate: 'tcl' }], // TCL semantics — already-have-position dedup
+  ['max_open_trades', { stage: 'tcl', gate: 'tcl' }], // TCL semantics — capacity gate
+  ['per_underlying_cap', { stage: 'tcl', gate: 'tcl' }],
+  ['per_underlying_cap_unavailable_config_missing', { stage: 'tcl', gate: 'tcl' }],
+  ['per_underlying_cap_unavailable_lookup_failed', { stage: 'tcl', gate: 'tcl' }],
+  ...VTS_CRYPTO_BOOKING_REFUSALS.map((r) => [r, { stage: 'tcl', gate: bookingRefusalGate(r) }] as [string, { stage: VtsPostSignalStage; gate: VtsPostSignalGate }]),
 ]);
 export function classifyVtsNullReason(detailReason: string): {
   isPostSignalRejection: boolean;
-  stage: 'sqe' | 'tcl' | 'strategy_internal';
+  stage: VtsPostSignalStage | 'strategy_internal';
+  gate: VtsPostSignalGate | 'strategy_internal';
 } {
-  const stage = VTS_POST_SIGNAL_STAGE.get(detailReason);
-  return stage ? { isPostSignalRejection: true, stage } : { isPostSignalRejection: false, stage: 'strategy_internal' };
+  const row = VTS_POST_SIGNAL_STAGE.get(detailReason);
+  return row
+    ? { isPostSignalRejection: true, stage: row.stage, gate: row.gate }
+    : { isPostSignalRejection: false, stage: 'strategy_internal', gate: 'strategy_internal' };
+}
+
+/** `B-VTS-BOOKING-REFUSAL-VISIBILITY` P1 — the crypto booking refusal: the reason slot, typed to the booking union. */
+function refuseVtsBooking(reason: VtsBookingRefusalReason): void {
+  setNullReason(reason);
 }
 
 /**
@@ -1488,24 +1606,11 @@ async function fetchOHLCForPair(symbol: string): Promise<OHLCData[]> {
       return [];
     }
     
-    const ohlcData = ohlc.map((candle: any) => ({
-      open: parseFloat(candle.open || candle[1]),
-      high: parseFloat(candle.high || candle[2]),
-      low: parseFloat(candle.low || candle[3]),
-      close: parseFloat(candle.close || candle[4]),
-      vwap: parseFloat(candle.vwap || candle[5] || 0) || undefined, // Batch 50: Kraken OHLC index [5]
-      volume: parseFloat(candle.volume || candle[6] || 0),
-      // B-NEW-53 fix: the cache candle (OHLCCandle) carries `time` in SECONDS, not
-      // `timestamp` — so the old `candle.timestamp || candle[0]*1000` produced NaN
-      // for crypto (object form, no `.timestamp`/`[0]`). Source it from `.time`.
-      timestamp:
-        candle.timestamp != null ? candle.timestamp
-        : candle.time != null ? candle.time * 1000
-        : candle[0] != null ? candle[0] * 1000
-        : NaN,
-    }));
-    
-    return ohlcData;
+    // B-ORCH-BAR-TIME (row 99c, P2, Q1): this converter (B-NEW-53's correct `time * 1000`) moved to `ohlc-bars.ts` as the
+    // one shared converter. A refused series returns [], which the caller's `< 10` test skips and counts
+    // (pairsSkippedInsufficientOHLC). Byte-identical output on readable bars is pinned by test.
+    const converted = toOHLCSeries(ohlc, { site: 'vts_pair_fetch', symbol, interval: 60 });
+    return converted.ok ? converted.series : [];
   } catch (error) {
     console.warn(`[11.0E.1][VTS] OHLC fetch failed for ${symbol}:`, error);
     return [];
@@ -1639,7 +1744,7 @@ async function generatePhase10Signal(
   strategyOverride?: StrategyDefinition,
   filterTier?: 'standard' | 'relaxed',
   sourcePool?: string, // Batch 37: Family-qualified source pool
-  counters?: any,
+  counters?: Omit<VTSEvalSnapshot, 'timestamp'>, // #1130 C-1: typed off `any` so the compiler carries the cycle-local object
   preDetectedPatterns?: any[], // Batch 44: Pre-detected patterns from outer loop (avoids duplicate scanPatterns)
   propagatedDbs?: { score: number; category: string; slope?: number }, // B63: DBS pre-filter propagation (hard contract)
   // P19-B8.5b (OBJ-2, #500): the REAL scanner-computed DI, carried from the scan-batch pair
@@ -1927,7 +2032,8 @@ async function generatePhase10Signal(
   } : null;
 
   // Call strategy-specific detect function (replaces generic volatility formula)
-  const ohlcAsAny = ohlcData as any[];
+  // B-ORCH-BAR-TIME (row 99c, P5): the one documented cast to the detects' input type (`ohlc-bars.ts`).
+  const detectBars = ohlcSeriesAsDetectBars(ohlcData);
   // B79.0j: thread symbol + assetClass for ORB (other strategies ignore them).
   // P19-B4a (C4 / #230): reuse the captured _assetClass (non-null past the :981
   // function-entry skip) instead of re-resolving with a `?? 'crypto_spot'` default —
@@ -1939,7 +2045,7 @@ async function generatePhase10Signal(
   // to close. This is what makes reorg-B3.2 stop being inert (the strategy was dropping upstream of it).
   // ACTIVE/LIVE (the orchestrator) omit the arg → default 'enforce' → suppression unchanged. (Option A:
   // xStock eval-cycle stays default-'enforce' this batch; un-strangled in reorg-B3.3x.)
-  const strategySignal = callStrategyDetect(strategy, stratDetectIndicators, ohlcAsAny, stratPatternInput, symbol, _resolvedAssetClass, 'tag');
+  const strategySignal = callStrategyDetect(strategy, stratDetectIndicators, detectBars, stratPatternInput, symbol, _resolvedAssetClass, 'tag');
 
   if (!strategySignal) {
     console.log(`[HF6][VTS] ${symbol}: Strategy ${strategy} returned null - conditions not met, skipping`);
@@ -2305,6 +2411,11 @@ async function generatePhase10Signal(
   // Note: Directive 11.7S mode overlay assigned after governance (lines 421-444)
   // If we reach here, strategy is eligible for execution with mode overlay applied
   
+  // B-NULL-REASON-LOCAL (#1178): the first await of this evaluation. A decline before it had no I/O
+  // wait inside the call, but the caller's read still follows the microtask hop at the call's
+  // resolution, where a queued writer can land — that is what `crossedUnexposed` counts. A decline
+  // after it also spans this I/O wait, so the read counts it as exposed.
+  markNullReasonAwaitReached();
   const portfolioValue = await getPortfolioValue();
   const riskPerTrade = await getRiskPerTrade();
   const basePositionSize = computePositionSize(portfolioValue, riskPerTrade, entryPrice, stopLoss, riskMultiplier);
@@ -2502,7 +2613,7 @@ async function generatePhase10Signal(
         console.log(`[P19-B7.2c][VTS][MARKETABLE_TAKER_FALLBACK] ${symbol}/${strategy} (${_assetClass}): maker limit ${entryPrice} already marketable (ask=${placementAsk}) — maker_preferred takerNetEV=${_vtsMtDecision.takerNetEV.toFixed(6)}>${VTS_NET_EV_FLOOR} → opening as taker now`);
       } else {
         console.log(`[P19-B7.2c][VTS][MAKER_MARKETABLE_DROPPED] ${symbol}/${strategy} (${_assetClass}): maker limit ${entryPrice} marketable (ask=${placementAsk}) policy=${_vtsEntryFillPolicy} takerNetEV=${_vtsMtDecision.takerNetEV.toFixed(6)} — policy forbids fallback or taker does not clear ${VTS_NET_EV_FLOOR}; dropped (non-trade)`);
-        setNullReason('maker_marketable_dropped');
+        refuseVtsBooking('maker_marketable_dropped');
         return null;
       }
     } else {
@@ -2522,7 +2633,7 @@ async function generatePhase10Signal(
   // The stop and target stay the signal's levels; the quantity is recomputed at the booked price.
   if (_vtsEffectiveMode === 'taker' && placementAsk === null) {
     console.log(`[8a-P4c][VTS][TAKER_NO_ASK_REFUSED] ${symbol}/${strategy} (${_assetClass}): taker entry at level ${entryPrice} — no usable ask, refused (non-trade)`);
-    setNullReason('taker_no_entry_ask');
+    refuseVtsBooking('taker_no_entry_ask');
     return null;
   }
   const _vtsBookedEntry = _vtsEffectiveMode === 'taker' ? (placementAsk as number) : entryPrice;
@@ -2531,7 +2642,7 @@ async function generatePhase10Signal(
     const _inv = refuseTakerBooking(_vtsBookedEntry, adjustedStopLoss, adjustedTakeProfit);
     if (_inv !== null) {
       console.log(`[8a-P4c][VTS][ENTRY_BOOKING_REFUSED] ${symbol}/${strategy} (${_assetClass}) reason=${_inv}: taker ask ${_vtsBookedEntry} vs stop ${adjustedStopLoss} / target ${adjustedTakeProfit} (non-trade)`);
-      setNullReason(_inv);
+      refuseVtsBooking(_inv);
       return null;
     }
     // B-ENTRY-GATE (#1224) P3v (KD-10): the VTS has no SQE or queue, so the worse-side entry window applies at its entry —
@@ -2540,7 +2651,7 @@ async function generatePhase10Signal(
     const _ew = entryWindowRefusalAt(_vtsBookedEntry, entryPrice, adjustedStopLoss, _ewW);
     if (_ew !== null) {
       console.log(`[B-ENTRY-GATE][VTS][ENTRY_WINDOW_REFUSED] ${symbol}/${strategy} (${_assetClass}): taker ask ${_vtsBookedEntry} vs plan ${entryPrice} / stop ${adjustedStopLoss}, window ${_ewW} (non-trade)`);
-      setNullReason(_ew);
+      refuseVtsBooking(_ew);
       return null;
     }
   }
@@ -2548,7 +2659,7 @@ async function generatePhase10Signal(
   const _vtsBookedQuantityOrNull = bookedQuantity(dollarValue, _vtsBookedEntry);
   if (_vtsBookedQuantityOrNull === null) {
     console.log(`[8a-P4c][VTS][ENTRY_BOOKING_REFUSED] ${symbol}/${strategy} (${_assetClass}) reason=booked_price_invalid: booked entry ${_vtsBookedEntry} (non-trade)`);
-    setNullReason('booked_price_invalid');
+    refuseVtsBooking('booked_price_invalid');
     return null;
   }
   const _vtsBookedQuantity = _vtsBookedQuantityOrNull;
@@ -2708,17 +2819,12 @@ async function generatePhase10Signal(
     rungTargetHistory: [],
     // B67.3 (2026-04-29): per-underlying-cap A/B cohort hash — DATA ONLY since 2026-09-30 (B-SIZING-DEC-RESTORE 2e retired the split; nothing branches on it).
     pairIdHash: assignCohortHash(symbol),
-    // B67.2.1 (2026-04-29): capture regime classifier confidence + macro
-    // modifier + phase at trade-open. Read from MCE cached context +
-    // macro context + phase weights. Phase weight looked up from the
-    // 54-cell blob via (strategy, phase) key.
+    // B67.2.1 (2026-04-29): capture regime classifier confidence + phase at
+    // trade-open. Phase weight looked up from the 54-cell blob via (strategy,
+    // phase) key. B-NEWS-ALTDATA-LAYER P9-3: with B67.1's multiply retired the
+    // classifier output IS the raw confidence — no back-derivation by division.
     regimeConfidenceModulated: mceContext.regime.confidence,
-    macroModifierValue: getMarketContextEngine().getCurrentMacroContext()?.modifier.value,
-    regimeConfidenceRaw: (() => {
-      const mod = getMarketContextEngine().getCurrentMacroContext()?.modifier.value;
-      const conf = mceContext.regime.confidence;
-      return mod && mod > 0 ? conf / mod : conf;
-    })(),
+    regimeConfidenceRaw: mceContext.regime.confidence,
     phase: mceContext.regime.phase,
     phaseAgeSeconds: mceContext.regime.phaseAgeSeconds,
     strategyPhaseWeight: (() => {
@@ -2773,6 +2879,7 @@ async function generatePhase10Signal(
     feeRateTaker: _vtsFriction.feeRateTaker,
     placementTransactablePrice: placementAsk,
     levelPrice: entryPrice, // `8a-P4c` 3b: the maker twin rests at the LEVEL, not at a taker leg's booked ask
+    outcomes: counters ? (counters.twinOutcomes ??= {}) : undefined, // #1130 P3: the cycle-local record (C-1)
   });
 
   // Batch 47f15: Record setup hash to prevent identical re-entry
@@ -2885,28 +2992,14 @@ async function generatePhase10Signal(
   // B76 (2026-05-06): two-pass stash-then-build (matches signal-orchestrator).
   const _alternateInputs: FactorAlternateInput[] = [];
   let _modulatedConfChain = predictiveConfidence ?? 0.5;
+  // B-NEWS-ALTDATA-LAYER P9-6: a missing regime config REFUSES the chain value (no 0.4 stand-in).
+  let _chainRefused: ChainRefusal | null = null;
   {
     const _mce = getMarketContextEngine();
-    const _macro = _mce.getCurrentMacroContext();
-    // B79.0n.CONFIDENCE-CHAIN: per-class accessor with global fallback for back-compat.
-    const _macroConfig = _mce.getMacroConfigForClass(_assetClass) ?? _mce.getCurrentMacroConfig();
     const _phaseWeights = _mce.getPhaseWeightsForClass(_assetClass) ?? _mce.getCurrentPhaseWeights();
     // B79.0n.MCE: append required assetClass — the cache is keyed by (symbol, assetClass).
     // Reuse the captured _assetClass instead of re-resolving (B79.0n.PATTERN-DETECT Step 9 capture-and-reuse).
     const _ctx = _mce.getCachedContext(symbol, _assetClass);
-
-    // B67.1 macro modifier — stash for chain-final dispatch
-    if (_macro === null || _macroConfig === null) {
-      console.warn('[B67.1][vts-runner] macro context/config null at ablation hook — cold-start race');
-    } else {
-      _alternateInputs.push({
-        kind: 'b67_1',
-        modifier: _macro.modifier,
-        admissionPossible: true,
-        config: _macroConfig,
-        assetClass: _assetClass,
-      });
-    }
 
     // B67.2 phase preference alternate
     const _outcomeFeedbackConfig = _mce.getCurrentOutcomeFeedbackConfig();
@@ -3067,14 +3160,12 @@ async function generatePhase10Signal(
           symbol,
           _multiTfConfig.higherTfIntervalMinutes,
         );
-        const higherTfOhlc = (higherRaw?.ohlc ?? []).map((c: any) => ({
-          open: parseFloat(c.open || c[1]),
-          high: parseFloat(c.high || c[2]),
-          low: parseFloat(c.low || c[3]),
-          close: parseFloat(c.close || c[4]),
-          volume: parseFloat(c.volume || c[6] || 0),
-          timestamp: c.timestamp || c[0] * 1000,
-        }));
+        // B-ORCH-BAR-TIME (row 99c, P2, F-5): the shared converter (this map produced NaN for every bar's time). A refused
+        // series is no higher-timeframe bars: the multi-timeframe cold-start arm (pre-audit §5.3).
+        const higherConverted = toOHLCSeries(higherRaw?.ohlc ?? [], {
+          site: 'vts_higher_tf', symbol, interval: _multiTfConfig.higherTfIntervalMinutes,
+        });
+        const higherTfOhlc = higherConverted.ok ? higherConverted.series : [];
         const result = computeMultiTfAgreement(
           _regimeLabel as MarketRegimeType,
           higherTfOhlc.length >= _multiTfConfig.minHigherTfSamples ? higherTfOhlc : null,
@@ -3106,14 +3197,12 @@ async function generatePhase10Signal(
       const ohlc = ohlcData;
       const dbsScore = _ctx.directionalBias?.score ?? 0;
       const dbsSlope = (_ctx.directionalBias as any)?.slope ?? 0;
-      const macroValue = _macro?.modifier.value ?? 1.0;
       if (ohlc && Array.isArray(ohlc) && ohlc.length >= 30) {
         _alternateInputs.push({
           kind: 'b68_5',
           ohlcData: ohlc,
           dbsScore,
           dbsSlope,
-          macroModifier: macroValue,
           regimeConfig: _fullRegimeConfig,
           // B79.0n.MCE: resolve the pair's asset class for the b68_5
           // label-counterfactual re-classification.
@@ -3132,58 +3221,64 @@ async function generatePhase10Signal(
 
     // ── Final clamp on modulated chain confidence ─────────────────────
     // B67.5-prep (2026-05-03): floor sourced from module_constant via
-    // _fullRegimeConfig.b67_5PostCompositionFloor (default 0.45). Falls back
-    // to 0.4 only if regime config not yet loaded — same cold-start race
-    // as other config consumers. Note: constant name carries B67.5 prefix
-    // for historical reasons; the consumer (this clamp) has been live since
-    // B70.3 / B72-family.
-    const _floor = _fullRegimeConfig?.b67_5PostCompositionFloor ?? 0.4;
-    _modulatedConfChain = Math.max(_floor, Math.min(1.0, _modulatedConfChain));
+    // _fullRegimeConfig.b67_5PostCompositionFloor. Note: constant name carries
+    // B67.5 prefix for historical reasons; the consumer (this clamp) has been
+    // live since B70.3 / B72-family.
+    // B-NEWS-ALTDATA-LAYER P9-6: no hard-coded 0.4 when the regime config is
+    // absent — the chain value is REFUSED (null + chain_refused + one warn).
+    // Record-only: no VTS decision reads this chain (pre-audit B3).
+    const _chainFinal = finalizeChainConfidence(_modulatedConfChain, _fullRegimeConfig, symbol, 'vts-runner');
+    _chainRefused = _chainFinal.refused;
+    if (_chainFinal.confidence !== null) _modulatedConfChain = _chainFinal.confidence;
     // Update the persisted regimeConfidenceModulated on the open trade so the
-    // closed-trade record carries the full chain (raw × macro × phase ×
-    // freshness × outcome) per pre-audit §B.3 step 5.
+    // closed-trade record carries the full chain (raw × phase × freshness ×
+    // outcome) per pre-audit §B.3 step 5 — or null when the chain was refused.
     const _openTrade = openVirtualTrades.get(tradeId);
     if (_openTrade) {
-      _openTrade.regimeConfidenceModulated = _modulatedConfChain;
+      _openTrade.regimeConfidenceModulated = _chainFinal.confidence;
     }
   }
 
   // ── B76 PASS 2: dispatch stashed inputs with chain-final reference ──
-  const _chainFinalConfidence = _modulatedConfChain;
-  const _regimeLabelForEmit = regime ?? 'UNKNOWN';
-  const _b67_1_alternates = buildAllAlternates(
-    _alternateInputs,
-    _chainFinalConfidence,
-    _regimeLabelForEmit,
-  );
+  // A refused chain (P9-6) has no chain-final reference to divide alternates
+  // by, so the ablation record is not emitted for it (the warn above counts it).
+  if (_chainRefused === null) {
+    const _chainFinalConfidence = _modulatedConfChain;
+    const _regimeLabelForEmit = regime ?? 'UNKNOWN';
+    const _chainAlternates = buildAllAlternates(
+      _alternateInputs,
+      _chainFinalConfidence,
+      _regimeLabelForEmit,
+    );
 
-  // BATCH_82 (2026-05-14): resolve assetClass for the ablation record. REQUIRED
-  // parameter — no default, no silent fallback. Compile fails if missed.
-  // P19-B4a (C4 / #230): PERSISTED learning sample — reuse the captured _assetClass
-  // (non-null past the :981 function-entry skip) so the ablation row carries the TRUE
-  // class, never a crypto_spot mislabel-by-construction (Langston's #230 hard-skip call).
-  const _assetClassForAblation = _assetClass; // P19-B3a #139 / P19-B4a (C4)
-  emitAblationRecord(
-    { kind: 'vts_trade', vtsTradeId: tradeId },
-    symbol,
-    {
-      regimeLabel: _regimeLabelForEmit,
-      // B76: chain-final, NOT raw classifier value. Raw preserved in metadata.
-      confidence: _chainFinalConfidence,
-      admissionPossible: true,
-      metadata: {
-        // #558 A3: finalScore dropped from the ablation-replay metadata (retired score; the local
-        // const is removed with the computeFinalScore call). The ablation record's own inputs stay.
-        regimeWeight, // pre-B67.5; replaced by regimeConfidence after Consumer #1 ships
-        sourcePool,
-        // B76: preserve raw classifier output for any downstream that wants raw semantics
-        predictiveConfidenceRaw: predictiveConfidence ?? 0.5,
+    // BATCH_82 (2026-05-14): resolve assetClass for the ablation record. REQUIRED
+    // parameter — no default, no silent fallback. Compile fails if missed.
+    // P19-B4a (C4 / #230): PERSISTED learning sample — reuse the captured _assetClass
+    // (non-null past the :981 function-entry skip) so the ablation row carries the TRUE
+    // class, never a crypto_spot mislabel-by-construction (Langston's #230 hard-skip call).
+    const _assetClassForAblation = _assetClass; // P19-B3a #139 / P19-B4a (C4)
+    emitAblationRecord(
+      { kind: 'vts_trade', vtsTradeId: tradeId },
+      symbol,
+      {
+        regimeLabel: _regimeLabelForEmit,
+        // B76: chain-final, NOT raw classifier value. Raw preserved in metadata.
+        confidence: _chainFinalConfidence,
+        admissionPossible: true,
+        metadata: {
+          // #558 A3: finalScore dropped from the ablation-replay metadata (retired score; the local
+          // const is removed with the computeFinalScore call). The ablation record's own inputs stay.
+          regimeWeight, // pre-B67.5; replaced by regimeConfidence after Consumer #1 ships
+          sourcePool,
+          // B76: preserve raw classifier output for any downstream that wants raw semantics
+          predictiveConfidenceRaw: predictiveConfidence ?? 0.5,
+        },
       },
-    },
-    _b67_1_alternates,
-    _assetClassForAblation, // BATCH_82
-    strategy, // B67.0.1 (2026-04-30): natural-key join in replay-ablation per Langston #864
-  );
+      _chainAlternates,
+      _assetClassForAblation, // BATCH_82
+      strategy, // B67.0.1 (2026-04-30): natural-key join in replay-ablation per Langston #864
+    );
+  }
 
   // B70 Step 3.6: signal-eval archive — admitted row alongside ablation emit.
   // Fire-and-forget, try/catch wrapped — must never block the VTS cycle.
@@ -3194,8 +3289,10 @@ async function generatePhase10Signal(
     const { archiveSignalEval, buildBarProvenance } = await import('./data-archive/signal-eval-archiver.js');
     const { safeResolveAssetClass } = await import('../../shared/asset-classes.js'); // P19-B3a #139: safe variant (alarms + crypto_spot fallback at use site)
     const persistedTrade = openVirtualTrades.get(tradeId);
-    const chainModulatedConfidence =
-      persistedTrade?.regimeConfidenceModulated ?? predictiveConfidence ?? undefined;
+    // B-NEWS-ALTDATA-LAYER P9-6 (r2 C-2): the chain-modulated field is the chain
+    // value or null — never predictiveConfidence, which is a different axis.
+    const chainModulatedConfidence: number | null =
+      _chainRefused === null ? (persistedTrade?.regimeConfidenceModulated ?? null) : null;
     archiveSignalEval({
       mode: 'vts', // ITEM-4 step 2 (D1): carried entry-stamp
       symbol,
@@ -3266,7 +3363,6 @@ async function generatePhase10Signal(
         globalDirectionalBiasScore: tradeRecord.globalDirectionalBiasScore,
         // Phase
         regimeConfidenceRaw: persistedTrade?.regimeConfidenceRaw ?? null,
-        macroModifierValue: persistedTrade?.macroModifierValue ?? null,
         phase: persistedTrade?.phase ?? null,
         phaseAgeSeconds: persistedTrade?.phaseAgeSeconds ?? null,
         strategyPhaseWeight: persistedTrade?.strategyPhaseWeight ?? null,
@@ -3277,10 +3373,19 @@ async function generatePhase10Signal(
       modulators: {
         chain_modulated_confidence: chainModulatedConfidence,
         regimeConfidenceModulated: persistedTrade?.regimeConfidenceModulated ?? null,
+        ...chainRefusalModulators(_chainRefused),
       },
       gateDecision: {
         gate: 'admitted',
         accepted: true,
+        // B-TRADE-RECORD-JOINABILITY P4d (row 114), CRYPTO: the VTS trade's own id — the same
+        // `tradeId` the open record carries as its `id`, and that `insertOpenTrade` persists as
+        // vts_open_trades.id before this write; a failed persist aborts the open (the `return null`
+        // right after the insertOpenTrade failure log), so this key never dangles. Same top-level key the paper lane's
+        // stage rows use, so this row's features and geometry join the VTS trade. xStock keys its
+        // admitted row too, but BEFORE its open (Langston (b), `1585528182436659261`): see
+        // `archiveAdmittedThenOpen` in the xStock eval cycle for its reader rule.
+        signalId: tradeId,
       },
     });
   } catch (b70Err) {
@@ -3520,7 +3625,6 @@ async function archiveVtsExit(
         regimeWeight: trade.regimeWeight,
         regimeConfidenceRaw: trade.regimeConfidenceRaw,
         regimeConfidenceModulated: trade.regimeConfidenceModulated,
-        macroModifierValue: trade.macroModifierValue,
         phase: trade.phase,
         phaseAgeSeconds: trade.phaseAgeSeconds,
         strategyPhaseWeight: trade.strategyPhaseWeight,
@@ -4624,9 +4728,8 @@ async function resolveOpenVirtualTrades(): Promise<{
         filterTier: trade.filterTier,
         // B67.3 (2026-04-29): per-underlying-cap A/B cohort hash — DATA ONLY since 2026-09-30 (B-SIZING-DEC-RESTORE 2e retired the split; nothing branches on it)
         pairIdHash: trade.pairIdHash,
-        // B67.2.1 (2026-04-29): regime confidence + macro modifier + phase
+        // B67.2.1 (2026-04-29): regime confidence + phase
         regimeConfidenceRaw: trade.regimeConfidenceRaw,
-        macroModifierValue: trade.macroModifierValue,
         phase: trade.phase,
         phaseAgeSeconds: trade.phaseAgeSeconds,
         strategyPhaseWeight: trade.strategyPhaseWeight,
@@ -5209,9 +5312,8 @@ export interface RegisterOpenVtsTradeInput {
   pairDirectionalBiasScore?: number | null;
   globalDirectionalBias?: string;
   globalDirectionalBiasScore?: number | null;
-  macroModifierValue?: number;
   regimeConfidenceRaw?: number;
-  regimeConfidenceModulated?: number;
+  regimeConfidenceModulated?: number | null;
   phase?: 'EARLY' | 'PRIME' | 'LATE';
   phaseAgeSeconds?: number;
   strategyPhaseWeight?: number;
@@ -5248,12 +5350,22 @@ export interface RegisterOpenVtsTradeInput {
 }
 
 /**
+ * B-TRADE-RECORD-JOINABILITY P4(d) (row 114, Langston (b) `1585528182436659261`): the ONE template for a registrar
+ * trade id. The registrar uses it when its caller passes no id, and the xStock eval cycle uses it to mint the id it
+ * writes on its `admitted` row before it opens (two copies of an id format drift apart). Crypto does not use it:
+ * `generatePhase10Signal` does not route through this registrar and mints its own id (:2407).
+ */
+export function mintVtsTradeId(assetClass: string): string {
+  return `vts_${assetClass}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+/**
  * INSERT a new open VTS trade into both persistence + in-memory Map +
  * setup-hash dedupe map. Returns the trade id on success, or null on
  * INSERT failure (caller treats as fatal trade-open and aborts).
  */
 export async function registerOpenVtsTrade(input: RegisterOpenVtsTradeInput): Promise<string | null> {
-  const tradeId = input.id ?? `vts_${input.assetClass}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  const tradeId = input.id ?? mintVtsTradeId(input.assetClass);
   const openedAt = Date.now();
 
   // row 2 increment C: no new xStock VTS trade inside a venue-transition pause (its entry would be priced off the transient
@@ -5397,7 +5509,6 @@ export async function registerOpenVtsTrade(input: RegisterOpenVtsTradeInput): Pr
     pairDirectionalBiasScore: input.pairDirectionalBiasScore ?? null,
     globalDirectionalBias: resolvedGlobalDirectionalBias,
     globalDirectionalBiasScore: resolvedGlobalDirectionalBiasScore,
-    macroModifierValue: input.macroModifierValue,
     regimeConfidenceRaw: input.regimeConfidenceRaw,
     regimeConfidenceModulated: input.regimeConfidenceModulated,
     phase: input.phase,
@@ -5477,13 +5588,78 @@ export interface MaybeOpenTwinInput {
   /** `8a-P4c` 3b: the signal's entry LEVEL — a maker twin's limit. Separate from the chosen leg's booked `entryPrice`,
    *  which is the ASK when the chosen leg is a taker. */
   levelPrice: number;
+  /** `B-VTS-BOOKING-REFUSAL-VISIBILITY` (#1130) P3 — the caller's CYCLE-LOCAL outcome record (crypto
+   *  `vtsEvalCounters.twinOutcomes`, xStock `cycleCounters.twinOutcomes`). Required-but-nullable so every caller states
+   *  it; `undefined` loses the count and NEVER the twin (C-1: normalised before the try). */
+  outcomes: Record<string, number> | undefined;
 }
 
-export async function maybeOpenTwin(input: MaybeOpenTwinInput): Promise<void> {
+/**
+ * #1130 P3 — every twin attempt ends in exactly ONE terminal key, so
+ * `attempted = opened + Σ skip:* + disabled + Σ failed:*` holds by construction:
+ *   `opened` · `disabled` (`twin_disabled`, the DB kill switch) · `skip:<reason>` (chosen leg missing, every other
+ *   `planTwin` skip, and the post-plan booking refusals) · `failed:settings_unresolved` (a fail-hard settings read
+ *   threw — classified by SITE, never by message) · `failed:other` (anything else in the catch).
+ */
+export const TWIN_OUTCOME_ATTEMPTED = 'attempted';
+
+/** #1130 P3 — a fail-hard settings read inside `maybeOpenTwin` threw. Module-private: only `twinSetting` builds it. Named
+ *  after the paper entry gate's settings failure (`ENTRY_GATE_SETTINGS_UNRESOLVED_PREFIX`) so the two can be joined. */
+class TwinSettingsUnresolved extends Error {
+  constructor(readonly setting: string, readonly settingCause: unknown) {
+    super(`twin setting ${setting} unresolved: ${settingCause instanceof Error ? settingCause.message : String(settingCause)}`);
+    this.name = 'TwinSettingsUnresolved';
+  }
+}
+/** #1130 P3 — EVERY settings read reachable inside `maybeOpenTwin` goes through here, so a missing row is classified by
+ *  where it threw. A new read added there must use it too. */
+function twinSetting<T>(setting: string, read: () => T): T {
   try {
-    const chosenTrade = openVirtualTrades.get(input.chosenTradeId);
+    return read();
+  } catch (cause) {
+    throw new TwinSettingsUnresolved(setting, cause);
+  }
+}
+
+/** #1130 P3 — the collaborators `maybeOpenTwin` reads and writes, as a seam so its outcome matrix is testable by
+ *  behaviour. Production always uses `LIVE_TWIN_DEPS`. */
+export interface TwinDeps {
+  getChosen(id: string): OpenVirtualTrade | undefined;
+  twinEnabled(assetClass: OpenVirtualTrade['assetClass']): boolean;
+  entryWindowWorseSideFrac(assetClass: OpenVirtualTrade['assetClass']): number;
+  makerMaxPendingMs(assetClass: OpenVirtualTrade['assetClass']): number;
+  /** Insert the twin and register it in the open-trade map. */
+  persistTwin(twin: OpenVirtualTrade): Promise<void>;
+  openTwinCount(): number;
+}
+const LIVE_TWIN_DEPS: TwinDeps = {
+  getChosen: (id) => openVirtualTrades.get(id),
+  twinEnabled: (ac) => resolveTwinEnabled(ac),
+  entryWindowWorseSideFrac: (ac) => getCachedNumberRequired('entry_gate', 'entry_window_worse_side_frac', { exchange: '*', assetClass: ac, strategy: '*', regime: '*' }),
+  makerMaxPendingMs: (ac) => resolveMakerMaxPendingMs(ac),
+  persistTwin: async (twinTrade) => {
+    const { insertOpenTrade } = await import('./vts-trade-persistence.js');
+    // B-EPOCH-PARITY-FENCE P6.4: the twin spreads the chosen trade, stamp included; the policy resolves a fresh
+    // stamp at the twin's own insert and the returned value replaces the inherited one.
+    const twinStamp = await insertOpenTrade(twinTrade as any, { resolve: 'vts' });
+    twinTrade.calibrationEpoch = twinStamp.calibrationEpoch;
+    twinTrade.calibrationSource = twinStamp.calibrationSource;
+    openVirtualTrades.set(twinTrade.id, twinTrade);
+  },
+  openTwinCount: () => Array.from(openVirtualTrades.values()).filter((t) => t.mtTwin === true).length,
+};
+
+export async function maybeOpenTwin(input: MaybeOpenTwinInput, deps: TwinDeps = LIVE_TWIN_DEPS): Promise<void> {
+  // ⛔ #1130 C-1 (Langston): normalised BEFORE the try — an absent record must never throw into TWIN_FAIL and stop a twin.
+  const out: Record<string, number> = input.outcomes ?? {};
+  // Step-4 F2 residual (Langston): typed, so a key minted at a new site here must be a labelled outcome.
+  const count = (key: TwinOutcomeKey): void => { out[key] = (out[key] ?? 0) + 1; };
+  count(TWIN_OUTCOME_ATTEMPTED);
+  try {
+    const chosenTrade = deps.getChosen(input.chosenTradeId);
     if (!chosenTrade) {
       console.warn(`[P19-B7.2d][VTS][TWIN] chosenTradeId=${input.chosenTradeId} not in openVirtualTrades — twin skipped`);
+      count('skip:chosen_missing');
       return;
     }
     // symbol/strategy/entryPrice/assetClass read off the chosen leg's record —
@@ -5492,7 +5668,7 @@ export async function maybeOpenTwin(input: MaybeOpenTwinInput): Promise<void> {
     const entryPrice = input.levelPrice; // the maker twin's limit is the LEVEL, not the chosen leg's booked price
     const tradeAssetClass = chosenTrade.assetClass;
     const plan = planTwin({
-      twinEnabled: resolveTwinEnabled(tradeAssetClass),
+      twinEnabled: twinSetting('maker_taker.twin_enabled', () => deps.twinEnabled(tradeAssetClass)),
       pendingMaker: input.pendingMaker,
       decisionChosenMode: input.decisionChosenMode,
       entryFillPolicy: input.entryFillPolicy,
@@ -5504,7 +5680,7 @@ export async function maybeOpenTwin(input: MaybeOpenTwinInput): Promise<void> {
       feeRateTaker: input.feeRateTaker,
       // Lazy — resolved only in the maker-twin open branch, exactly where the
       // inline block called the fail-hard resolver (behavior-identity).
-      makerMaxPendingMs: () => resolveMakerMaxPendingMs(tradeAssetClass),
+      makerMaxPendingMs: () => twinSetting('maker_taker.maker_max_pending_ms', () => deps.makerMaxPendingMs(tradeAssetClass)),
       // F-G-2 OBJ-5b: the twin's friction is priced INSIDE planTwin — the ONE seam both VTS lanes call (vts-runner +
       // eval-cycle), so xStock twins are covered here too. `8a-P4c` 3a-ii (BLOCKER-1): it COMPOSES its own friction
       // over its own leg from the chosen leg's slippage and spread, not a fee-delta of the chosen leg's friction.
@@ -5526,7 +5702,8 @@ export async function maybeOpenTwin(input: MaybeOpenTwinInput): Promise<void> {
       } else if (plan.reason === 'degenerate_fallback') {
         console.log(`[P19-B7.2c][VTS][TWIN_SKIPPED] ${symbol}/${strategy} (${tradeAssetClass}) reason=degenerate_fallback: chosen leg was the marketable taker-fallback — comparison degenerate`);
       }
-      // twin_disabled: silent, exactly as the inline `if (resolveTwinEnabled(...))` wrapper was.
+      // twin_disabled: silent, exactly as the inline `if (resolveTwinEnabled(...))` wrapper was — but counted (#1130).
+      count(plan.reason === 'twin_disabled' ? 'disabled' : `skip:${plan.reason}`);
       return;
     }
     // ⛔ `8a-P4c` 3b (Langston r1 BLOCKER-1): the overlay sets the twin's OWN entry price on BOTH arms — the maker twin at its
@@ -5536,18 +5713,21 @@ export async function maybeOpenTwin(input: MaybeOpenTwinInput): Promise<void> {
       const _inv = refuseTakerBooking(plan.overlay.entryPrice, chosenTrade.stopLoss, chosenTrade.takeProfit);
       if (_inv !== null) {
         console.log(`[8a-P4c][VTS][TWIN_SKIPPED] ${symbol}/${strategy} (${tradeAssetClass}) reason=${_inv}: taker twin ask ${plan.overlay.entryPrice} vs stop ${chosenTrade.stopLoss} / target ${chosenTrade.takeProfit}`);
+        count(`skip:${_inv}`);
         return;
       }
       // B-ENTRY-GATE (#1224) P3v: the taker twin is a taker entry too — same window against the plan's level.
-      const _twW = getCachedNumberRequired('entry_gate', 'entry_window_worse_side_frac', { exchange: '*', assetClass: tradeAssetClass, strategy: '*', regime: '*' });
+      const _twW = twinSetting('entry_gate.entry_window_worse_side_frac', () => deps.entryWindowWorseSideFrac(tradeAssetClass));
       if (entryWindowRefusalAt(plan.overlay.entryPrice, entryPrice, chosenTrade.stopLoss, _twW) !== null) {
         console.log(`[B-ENTRY-GATE][VTS][TWIN_SKIPPED] ${symbol}/${strategy} (${tradeAssetClass}) reason=entry_window: taker twin ask ${plan.overlay.entryPrice} vs plan ${entryPrice} / stop ${chosenTrade.stopLoss}, window ${_twW}`);
+        count('skip:entry_window');
         return;
       }
     }
     const _twinQty = bookedQuantity(chosenTrade.dollarValue, plan.overlay.entryPrice);
     if (_twinQty === null) {
       console.error(`[8a-P4c][VTS][TWIN_SKIPPED] ${symbol}/${strategy} (${tradeAssetClass}) reason=booked_price_invalid: twin entry ${plan.overlay.entryPrice}`);
+      count('skip:booked_price_invalid');
       return;
     }
     const twinId = `${input.chosenTradeId}_twin`;
@@ -5559,14 +5739,8 @@ export async function maybeOpenTwin(input: MaybeOpenTwinInput): Promise<void> {
       ...plan.overlay,
       quantity: _twinQty,
     };
-    const { insertOpenTrade } = await import('./vts-trade-persistence.js');
-    // B-EPOCH-PARITY-FENCE P6.4: the twin spreads the chosen trade, stamp included; the policy resolves a fresh
-    // stamp at the twin's own insert and the returned value replaces the inherited one.
-    const twinStamp = await insertOpenTrade(twinTrade as any, { resolve: 'vts' });
-    twinTrade.calibrationEpoch = twinStamp.calibrationEpoch;
-    twinTrade.calibrationSource = twinStamp.calibrationSource;
-    openVirtualTrades.set(twinId, twinTrade);
-    const _twinCount = Array.from(openVirtualTrades.values()).filter((t) => t.mtTwin === true).length;
+    await deps.persistTwin(twinTrade);
+    const _twinCount = deps.openTwinCount();
     // Placement-time honest-rest evidence (Langston #433 rider): for a maker twin,
     // log the SIGN + SIZE of the limit-vs-ASK gap AT PLACEMENT (`8a-P3`: the transactable side, not the mark;
     // `ask=none` / `n/a` is the permissive no-ask arm) so a rested limit sitting a rounding-hair off the market is
@@ -5576,8 +5750,10 @@ export async function maybeOpenTwin(input: MaybeOpenTwinInput): Promise<void> {
       ? ` limit=${entryPrice} ask=${_twinAsk ?? 'none'} gap=${_twinAsk !== null ? (_twinAsk - entryPrice).toExponential(4) : 'n/a'} gapBps=${_twinAsk !== null && entryPrice > 0 ? (((_twinAsk - entryPrice) / entryPrice) * 10000).toFixed(2) : 'n/a'}`
       : '';
     console.log(`[P19-B7.2c][VTS][TWIN_OPENED] ${symbol}/${strategy} (${tradeAssetClass}): ${plan.twinMode} twin ${twinId} paired to chosen ${input.effectiveMode} (open twins now: ${_twinCount})${_twinGapNote}`);
+    count('opened');
   } catch (twinErr) {
-    const t = openVirtualTrades.get(input.chosenTradeId);
+    count(twinErr instanceof TwinSettingsUnresolved ? 'failed:settings_unresolved' : 'failed:other');
+    const t = deps.getChosen(input.chosenTradeId);
     console.error(`[P19-B7.2c][VTS][TWIN_FAIL] ${t?.symbol ?? input.chosenTradeId}/${t?.strategy ?? '?'}: twin open failed (real trade unaffected):`, twinErr instanceof Error ? twinErr.message : twinErr);
   }
 }
@@ -5727,6 +5903,8 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
     nullReasonDetail: {} as Record<string, number>,
     quantNullReasonDetail: {} as Record<string, number>,
     patternNullReasonDetail: {} as Record<string, number>,
+    nullReasonProvenance: emptyNullReasonProvenanceCounters(), // B-NULL-REASON-LOCAL (#1178)
+    twinOutcomes: {} as Record<string, number>, // #1130 P4: per-cycle twin outcomes
   };
   
   // Directive 11.0E.2: Use isolated VTS cache bucket for sandboxing
@@ -5753,15 +5931,16 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
     // Batch 18: Use OHLC cache for BTC too — fetched at most once per 5 minutes
     const { ohlc: btcOhlc } = await ohlcCache.getOHLCData('XXBTZUSD', 60);
     if (btcOhlc && btcOhlc.length > 0) {
-      btcOhlcCache = btcOhlc.map((candle: any) => ({
-        open: parseFloat(candle.open || candle[1]),
-        high: parseFloat(candle.high || candle[2]),
-        low: parseFloat(candle.low || candle[3]),
-        close: parseFloat(candle.close || candle[4]),
-        volume: parseFloat(candle.volume || candle[6] || 0),
-        timestamp: candle.timestamp || candle[0] * 1000
-      }));
-      console.log(`[HF8][VTS] BTC OHLC cached: ${btcOhlcCache.length} candles for defensive_hedge`);
+      // B-ORCH-BAR-TIME (row 99c, P2, F-5): the shared converter (this map produced NaN for every bar's time).
+      const btcConverted = toOHLCSeries(btcOhlc, { site: 'vts_btc_reference', symbol: 'XXBTZUSD', interval: 60 });
+      if (btcConverted.ok) {
+        btcOhlcCache = btcConverted.series;
+        console.log(`[HF8][VTS] BTC OHLC cached: ${btcOhlcCache.length} candles for defensive_hedge`);
+      } else {
+        // NEW arm (pre-audit §5.3): a refusal must empty the cache. Without it the previous cycle's bars would stand,
+        // since only the catch below emptied it before.
+        btcOhlcCache = [];
+      }
     }
   } catch (err) {
     console.warn('[HF8][VTS] BTC OHLC fetch failed, defensive_hedge will degrade gracefully:', err);
@@ -6114,11 +6293,17 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
           continue; // Skip — ADX too low for trend-following strategy
         }
 
-        // Batch 31: Reset null reason tracker before each strategy call
-        resetNullReason();
-        // P19-B8.5b (OBJ-2, #500): real DI rides the same B63 hard contract as DBS — from the
-        // scan-batch pair, undefined-honest (never the retired predictiveConfidence×100 proxy).
-        const result = await generatePhase10Signal(pair.symbol, priceData, ohlcData, pair.pool, stratDef, pair.filterTier, pair.sourcePool, vtsEvalCounters, outerLoopDetectedPatterns, pairPropagatedDbs, pair.di);
+        // Batch 31: reset the null reason tracker before each strategy call — inside one provenance
+        // context per evaluation (B-NULL-REASON-LOCAL, #1178), read in the same context right after
+        // the call. The read's `reason` is the value getNullReason() would return; the read also says
+        // whether that value was this evaluation's own write (null-reason-tracker.ts).
+        const { result, nullReasonRead } = await runWithNullReasonContext(async () => {
+          resetNullReason();
+          // P19-B8.5b (OBJ-2, #500): real DI rides the same B63 hard contract as DBS — from the
+          // scan-batch pair, undefined-honest (never the retired predictiveConfidence×100 proxy).
+          const phase10Result = await generatePhase10Signal(pair.symbol, priceData, ohlcData, pair.pool, stratDef, pair.filterTier, pair.sourcePool, vtsEvalCounters, outerLoopDetectedPatterns, pairPropagatedDbs, pair.di);
+          return { result: phase10Result, nullReasonRead: readNullReasonWithProvenance() };
+        });
         // Batch 19I: Track strategy outcomes
         const stratKey = stratDef.strategyKey;
         if (!vtsEvalCounters.byStrategy[stratKey]) {
@@ -6129,9 +6314,17 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
         if (pair.sourcePool === 'pattern') { vtsEvalCounters.patternStrategyEvaluations = (vtsEvalCounters.patternStrategyEvaluations ?? 0) + 1; } else { vtsEvalCounters.quantStrategyEvaluations = (vtsEvalCounters.quantStrategyEvaluations ?? 0) + 1; }
         if (!result) {
           // Batch 50: Distinguish true strategy nulls from post-signal rejections
-          const detailReason = getNullReason();
+          const detailReason = nullReasonRead.reason;
+          // B-NULL-REASON-LOCAL (#1178): count every read; a misattributed read is one where the
+          // reason used below is not the one this evaluation wrote (another writer got there first).
+          const nullReasonCounters = (vtsEvalCounters.nullReasonProvenance ??= emptyNullReasonProvenanceCounters());
+          countNullReasonRead(nullReasonCounters, nullReasonRead);
+          // Examples only: the first few per cycle; the counters hold the full count.
+          if (nullReasonRead.misattributed && shouldLogMisattributedRead(nullReasonCounters)) {
+            console.warn(`[B-NULL-REASON-LOCAL][MISATTRIBUTED] ${pair.symbol} ${stratKey} read=${nullReasonRead.reason} own=${nullReasonRead.ownReason} exposed=${nullReasonRead.exposed} (example ${nullReasonCounters.misattributedExposed + nullReasonCounters.misattributedUnexposed} of at most ${MISATTRIBUTED_WARN_LINES_PER_CYCLE} this cycle)`);
+          }
           // One table decides both the counter and the archived stage (classifyVtsNullReason, above).
-          const { isPostSignalRejection, stage: mappedStage } = classifyVtsNullReason(detailReason);
+          const { isPostSignalRejection, stage: mappedStage, gate: mappedGate } = classifyVtsNullReason(detailReason);
 
           // B70.1 Step 3.6b: signal-eval reject archive, under the canonical reject_stage from classifyVtsNullReason.
           try {
@@ -6147,7 +6340,7 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
               regimeLabel: pairRegime ?? undefined,
               rejectStage: mappedStage,
               gateDecision: {
-                gate: mappedStage,
+                gate: mappedGate, // #1130 P2: from the table (= stage for the six capacity/EV rows)
                 accepted: false,
                 reason: detailReason,
                 isPostSignalRejection,
@@ -6163,59 +6356,7 @@ async function runPhase10SimulationCycle(): Promise<VTSCycleMetrics> {
             // Silent on hot path
           }
 
-          if (isPostSignalRejection) {
-            // Batch 52 Fix 19: Signal WAS produced but rejected after — count as rejection, not null
-            // Batch 52 Fix 19C: Caller is single source of truth for all post-signal rejection counters
-            vtsEvalCounters.byStrategy[stratKey].preRejectionSignals = (vtsEvalCounters.byStrategy[stratKey].preRejectionSignals ?? 0) + 1;
-            vtsEvalCounters.byStrategy[stratKey].rejected = (vtsEvalCounters.byStrategy[stratKey].rejected ?? 0) + 1;
-            vtsEvalCounters.signalsRejected = (vtsEvalCounters.signalsRejected ?? 0) + 1;
-            if (pair.sourcePool === 'pattern') { vtsEvalCounters.patternSignalsRejected = (vtsEvalCounters.patternSignalsRejected ?? 0) + 1; } else { vtsEvalCounters.quantSignalsRejected = (vtsEvalCounters.quantSignalsRejected ?? 0) + 1; }
-            // Update reason-specific counters (previously done inside generatePhase10Signal, moved here)
-            if (detailReason === 'net_ev_rejected') {
-              if (!vtsEvalCounters.rejectedReasons) { vtsEvalCounters.rejectedReasons = { netEvBelowFloor: 0 }; }
-              vtsEvalCounters.rejectedReasons.netEvBelowFloor++;
-            }
-            if (!vtsEvalCounters.nullReasonDetail) { vtsEvalCounters.nullReasonDetail = {}; }
-            vtsEvalCounters.nullReasonDetail[detailReason] = (vtsEvalCounters.nullReasonDetail[detailReason] ?? 0) + 1;
-            // Batch 57: Pool-keyed null reason detail
-            if (pair.sourcePool === 'pattern') {
-              if (!vtsEvalCounters.patternNullReasonDetail) { vtsEvalCounters.patternNullReasonDetail = {}; }
-              vtsEvalCounters.patternNullReasonDetail[detailReason] = (vtsEvalCounters.patternNullReasonDetail[detailReason] ?? 0) + 1;
-            } else {
-              if (!vtsEvalCounters.quantNullReasonDetail) { vtsEvalCounters.quantNullReasonDetail = {}; }
-              vtsEvalCounters.quantNullReasonDetail[detailReason] = (vtsEvalCounters.quantNullReasonDetail[detailReason] ?? 0) + 1;
-            }
-            // B63: Per-strategy null reason detail (Kyle's request — DBS diagnostic tab)
-            if (!(vtsEvalCounters as any).byStrategyNullReasons) { (vtsEvalCounters as any).byStrategyNullReasons = {}; }
-            const byStratReasonsR = (vtsEvalCounters as any).byStrategyNullReasons;
-            if (!byStratReasonsR[stratKey]) { byStratReasonsR[stratKey] = {}; }
-            byStratReasonsR[stratKey][detailReason] = (byStratReasonsR[stratKey][detailReason] ?? 0) + 1;
-          } else {
-            // True strategy null — no setup found
-            vtsEvalCounters.byStrategy[stratKey].nulls++;
-            if (pair.sourcePool === 'pattern') {
-              vtsEvalCounters.patternStrategyNulls = (vtsEvalCounters.patternStrategyNulls ?? 0) + 1;
-            } else {
-              vtsEvalCounters.quantStrategyNulls++;
-            }
-            vtsEvalCounters.nullReasons.conditionsNotMet++;
-            if (!vtsEvalCounters.nullReasonDetail) { vtsEvalCounters.nullReasonDetail = {}; }
-            vtsEvalCounters.nullReasonDetail[detailReason] = (vtsEvalCounters.nullReasonDetail[detailReason] ?? 0) + 1;
-            // Batch 57: Pool-keyed null reason detail
-            if (pair.sourcePool === 'pattern') {
-              if (!vtsEvalCounters.patternNullReasonDetail) { vtsEvalCounters.patternNullReasonDetail = {}; }
-              vtsEvalCounters.patternNullReasonDetail[detailReason] = (vtsEvalCounters.patternNullReasonDetail[detailReason] ?? 0) + 1;
-            } else {
-              if (!vtsEvalCounters.quantNullReasonDetail) { vtsEvalCounters.quantNullReasonDetail = {}; }
-              vtsEvalCounters.quantNullReasonDetail[detailReason] = (vtsEvalCounters.quantNullReasonDetail[detailReason] ?? 0) + 1;
-            }
-            // B63: Per-strategy null reason detail (Kyle's request — needed for
-            // strong_bull_trend-specific null breakdown in the DBS diagnostic tab).
-            if (!(vtsEvalCounters as any).byStrategyNullReasons) { (vtsEvalCounters as any).byStrategyNullReasons = {}; }
-            const byStratReasons = (vtsEvalCounters as any).byStrategyNullReasons;
-            if (!byStratReasons[stratKey]) { byStratReasons[stratKey] = {}; }
-            byStratReasons[stratKey][detailReason] = (byStratReasons[stratKey][detailReason] ?? 0) + 1;
-          }
+          countVtsNullOutcome(vtsEvalCounters, { detailReason, sourcePool: pair.sourcePool, stratKey, isPostSignalRejection });
           continue;
         }
         const { signal, tradeRecord } = result;
@@ -7067,11 +7208,10 @@ export async function getOpenVirtualTradesForML(): Promise<Array<{
       })(),
       // B67.3 (2026-04-29): per-underlying-cap A/B cohort hash — DATA ONLY since 2026-09-30 (B-SIZING-DEC-RESTORE 2e retired the split; nothing branches on it)
       pairIdHash: trade.pairIdHash ?? null,
-      // B67.2.1 (2026-04-29): regime confidence + macro modifier + phase persisted
+      // B67.2.1 (2026-04-29): regime confidence + phase persisted
       // at trade-open. Surfaced on the open-trades UI so daily monitoring can see
       // per-trade modulation values in real time.
       regimeConfidenceRaw: trade.regimeConfidenceRaw ?? null,
-      macroModifierValue: trade.macroModifierValue ?? null,
       phase: trade.phase ?? null,
       phaseAgeSeconds: trade.phaseAgeSeconds ?? null,
       strategyPhaseWeight: trade.strategyPhaseWeight ?? null,

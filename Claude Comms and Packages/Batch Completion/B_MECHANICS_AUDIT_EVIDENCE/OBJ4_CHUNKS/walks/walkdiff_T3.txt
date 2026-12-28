@@ -1,0 +1,27 @@
+U50 exchanges/kraken/kraken.ts:490 fn=getOpenOrders refs=0 uncited=0 stops=['NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)']
+U51 exchanges/kraken/kraken.ts:521 fn=getClosedOrders refs=0 uncited=0 stops=['NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)']
+U52 exchanges/kraken/kraken.ts:551 fn=addOrder refs=12 uncited=2 stops=['INSIDE TRY WITH CATCH at server/routes.ts', 'INSIDE TRY WITH CATCH at server/services/command-router.ts', 'INSIDE TRY WITH CATCH at server/services/execution/venue-validate.ts', 'INSIDE TRY WITH CATCH at server/services/trading-engine.ts', 'INTERFACE MEMBER DECLARATION (not a call; calls through the interface are listed separately)']
+    UNCITED server/services/execution/venue-validate.ts:110  addOrder: (params: {
+    UNCITED server/services/command-router.ts:128  return this.handleAction(intent, userId, warnings);
+U53 exchanges/kraken/kraken.ts:556 fn=addOrder refs=0 uncited=0 stops=['SEEN']
+U54 exchanges/kraken/obj5-reconnect-host.ts:31 fn=parseGrant refs=2 uncited=0 stops=['ANONYMOUS (anonymous function passed to setInterval)']
+U55 exchanges/kraken/obj5-reconnect-host.ts:39 fn=verifyDirectory refs=7 uncited=1 stops=['ANONYMOUS (anonymous function (NewExpression))', 'INSIDE TRY WITH CATCH at server/exchanges/kraken/obj5-reconnect-host.ts', 'SEEN (verifyPaths)', 'TOP LEVEL']
+    UNCITED server/exchanges/kraken/kraken-websocket-adapter.ts:4734  obj5Host?.start(() => krakenWebSocketAdapter.obj5ArmState());
+U56 exchanges/kraken/obj5-reconnect-host.ts:90 fn=poll refs=0 uncited=0 stops=['SEEN']
+U57 exchanges/kraken/obj5-reconnect-host.ts:93 fn=poll refs=0 uncited=0 stops=['SEEN']
+U61 routes.ts:132 fn=anonymous function (ParenthesizedExpression) refs=0 uncited=0 stops=['ANONYMOUS']
+U62 routes.ts:141 fn=anonymous function (ParenthesizedExpression) refs=0 uncited=0 stops=['ANONYMOUS']
+U63 routes.ts:148 fn=issueTokens refs=2 uncited=0 stops=['INSIDE TRY WITH CATCH at server/routes.ts']
+U65 routes.ts:4185 fn=anonymous function passed to coalesce refs=0 uncited=0 stops=['ANONYMOUS']
+U68 routes.ts:8027 fn=anonymous function passed to apiRouter.get refs=0 uncited=0 stops=['ANONYMOUS']
+U69 routes.ts:21680 fn=handleUpdateTradingPace refs=2 uncited=1 stops=['ANONYMOUS (anonymous function (ParenthesizedExpression))']
+    UNCITED server/index.ts:566  const { httpServer: server, apiRouter } = await registerRoutes(app);
+U70 services/active-engine-service.ts:730 fn=closeLeftoverSessionRow refs=1 uncited=0 stops=['INSIDE TRY WITH CATCH at server/services/active-engine-service.ts']
+U83 services/active-portfolio-manager.ts:198 fn=start refs=3 uncited=3 stops=['INSIDE TRY WITH CATCH at server/services/active-engine-service.ts']
+    UNCITED server/services/active-engine-service.ts:867  await manager.start('api', paperResetPermit);
+    UNCITED server/services/active-engine-service.ts:958  await manager.start('api', paperResetPermit);
+    UNCITED server/services/active-engine-service.ts:1718  await manager.start('internal');
+U84 services/active-portfolio-manager.ts:677 fn=getPortfolioMetrics refs=0 uncited=0 stops=['NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)']
+U85 services/active-portfolio-manager.ts:838 fn=calculateMaxDrawdown refs=3 uncited=0 stops=['SEEN (start)']
+U86 services/active-position-sizing.ts:353 fn=validateActivePortfolioValue refs=0 uncited=0 stops=['NO REFERENCES in the program (script zero; not an UNREACHED-ASSERTED by itself)']
+TOTAL distinct non-test caller refs 32, cited 25, uncited 7

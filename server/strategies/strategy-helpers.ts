@@ -11,6 +11,8 @@
  */
 
 import { atrOrZero } from '../core/calculations/true-range-atr.js';
+import type { OHLCData } from '../types/market-regime.types.js';
+import type { PriceData } from '../../shared/schema.js';
 
 // ═══════════════════════════════════════════════════════════════
 // Global Constants (from STRATEGY_SPECIFICATION_12.3.2_FINAL.md)
@@ -463,15 +465,27 @@ export function clampConfidence(value: number): number {
 /**
  * Parse candle data from various formats into OHLCCandle
  */
-export function parseCandles(rawCandles: any[]): OHLCCandle[] {
+/**
+ * B-ORCH-BAR-TIME (row 99c, P6, pre-audit §5.6): typed on what callers actually pass — the converted series
+ * (`OHLCData`, time in ms) or the price-data row (`PriceData`, a `Date`). The array-index fallbacks and the
+ * `Date.now()` arm are gone: a bar's time is never the wall clock. A number passes, a `Date` gives `getTime()`,
+ * anything else is `NaN`. (Honest limit: callers holding `any[]` still compile; they are fenced at the converter.)
+ */
+export function parseCandles(rawCandles: ReadonlyArray<OHLCData | PriceData>): OHLCCandle[] {
   return rawCandles.map(c => ({
-    open: parseFloat(c.open || c[1] || 0),
-    high: parseFloat(c.high || c[2] || 0),
-    low: parseFloat(c.low || c[3] || 0),
-    close: parseFloat(c.close || c[4] || 0),
-    volume: parseFloat(c.volume || c[6] || 0),
-    timestamp: parseFloat(c.timestamp || c[0] || Date.now())
+    open: parseFloat(String(c.open ?? 0)),
+    high: parseFloat(String(c.high ?? 0)),
+    low: parseFloat(String(c.low ?? 0)),
+    close: parseFloat(String(c.close ?? 0)),
+    volume: parseFloat(String(c.volume ?? 0)),
+    timestamp: toEpochMs(c.timestamp),
   }));
+}
+
+function toEpochMs(t: unknown): number {
+  if (typeof t === 'number') return t;
+  if (t instanceof Date) return t.getTime();
+  return NaN;
 }
 
 /**

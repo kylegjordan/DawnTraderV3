@@ -53,7 +53,6 @@ import { recordSyncSpan, syncSpanStart } from '../../services/scan-stall-instrum
 import {
   getStrategiesForRegime,
   isStrategyEnabledForAssetClass,
-  normalizePatternToCanonical,
   normalizeStrategy,
   STRATEGY_FAMILY_MAP,
   type StrategyFamily,
@@ -61,6 +60,8 @@ import {
 import {
   callStrategyDetect,
   registerOpenVtsTrade,
+  mintVtsTradeId,
+  type RegisterOpenVtsTradeInput,
   maybeOpenTwin,
   isIdenticalXstockSetupSuppressed,
   computeFinalScore,
@@ -81,6 +82,7 @@ import { evaluateXstockGlobalFilter } from './global-filter.js';
 import { evaluateXstockFamilyIMF } from './imf-evaluator.js';
 import { evaluateXstockPatternFilter } from './pattern-filter.js';
 import { scanPatterns } from '../../services/pattern-recognizer.js';
+import { buildXstockStrategyPatternInput } from './pattern-input.js'; // T-W20C-SCALAR-LEG: shared with the replay
 // reorg-B3.3x (2026-06-24): the SHARED VTS gate (reorg-B2 normalizer + reorg-B3.2 tag-don't-drop +
 // reorg-B3.3y target<=entry validity) — the same one crypto vts-runner runs. Unifies xStock VTS gating
 // onto the one SSOT instead of a hand-rolled second copy (Langston Option B).
@@ -103,8 +105,10 @@ import { refuseTakerBooking, bookedQuantity } from '../../core/trading/entry-boo
 import { rebaseLevels, type LevelSpec } from '../../core/trading/level-rebase.js'; // #1250 P5 — the VTS twin of the active re-base
 import { validateStopDistance } from '../../strategies/strategy-helpers.js'; // #1250 P5 — the plan's floor at the fill
 import { entryWindowRefusalAt } from '../../core/trading/entry-window.js'; // B-ENTRY-GATE (#1224) P3v
+import type { VtsBookingRefusalReason } from '../../core/trading/vts-booking-refusal.js'; // #1130 P1
 import type { XsQuoteRow } from './vts-xs-instrument.js';
 import { getCachedNumberRequired } from '../../services/module-constants-service.js';
+import type { SignalEvalArchiveInput } from '../../services/data-archive/signal-eval-archiver.js';
 import { buildBarProvenance } from '../../services/data-archive/signal-eval-archiver.js'; // B-NEW-53 shared forming-bar snapshot
 import { buildMacroSnapshot } from './macro-snapshot.js'; // P19-B5b (#94): xStock decision-time macro snapshot
 import { db } from '../../db.js';
@@ -232,8 +236,8 @@ export interface XstockEvalCycleCounters {
   globalFilterCounters: Record<string, number>;
   imfFilterCounters: Record<string, number>;
   patternFilterCounters: Record<string, number>;  // B79.0m.b2 — pattern-side merge target
-  imfPerMetric: { failedLQ: number; failedVN: number; failedCorr: number; failedDI: number; passed: number; total: number };
-  imfPerFamily: Record<string, { evaluated: number; failedLQ: number; failedVN: number; failedCorr: number; failedDI: number; passed: number }>;
+  imfPerMetric: { failedLQ: number; failedVN: number; failedCorr: number; failedDI: number; refusedNullThreshold: number; passed: number; total: number };
+  imfPerFamily: Record<string, { evaluated: number; failedLQ: number; failedVN: number; failedCorr: number; failedDI: number; refusedNullThreshold: number; passed: number }>;
   patternPerMetric: { failedLQ: number; failedVN: number; failedDI: number; passed: number; total: number };  // B79.0m.b2
   familyFanOutSum: number;
   familyQualifiedUnique: number;
@@ -248,6 +252,10 @@ export interface XstockEvalCycleCounters {
    *  batch did step 3 alone. The cast is what made steps 1 and 2 optional. Langston BLOCKER-10. */
   gridEvaluated: number;
   gridTags: Record<string, number>;
+  /** `B-VTS-BOOKING-REFUSAL-VISIBILITY` (#1130) P3-P4: twin attempt outcomes from `maybeOpenTwin` (`attempted`, `opened`,
+   *  `disabled`, `skip:<reason>`, `failed:<class>`). Declared + initialised here, accumulated per key in the scanner's
+   *  lifetime merge and initializer (C-2), exposed by the xStock filter-diagnostics route. */
+  twinOutcomes: Record<string, number>;
   // B-NEW-12.b (2026-05-13): per-lane null-reason aggregates so the panel's
   // Quant + Pattern columns can show their share of each reason against
   // their own evaluation total. Previously the panel rendered the combined
@@ -295,7 +303,7 @@ export function makeEmptyXstockCycleCounters(): XstockEvalCycleCounters {
     globalFilterCounters: {},
     imfFilterCounters: {},
     patternFilterCounters: {},
-    imfPerMetric: { failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, passed: 0, total: 0 },
+    imfPerMetric: { failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, refusedNullThreshold: 0, passed: 0, total: 0 },
     imfPerFamily: {},
     patternPerMetric: { failedLQ: 0, failedVN: 0, failedDI: 0, passed: 0, total: 0 },
     familyFanOutSum: 0,
@@ -306,10 +314,47 @@ export function makeEmptyXstockCycleCounters(): XstockEvalCycleCounters {
     nullReasonAggregate: {},
     gridEvaluated: 0,
     gridTags: {},
+    twinOutcomes: {}, // #1130
     quantNullReasonAggregate: {},
     patternNullReasonAggregate: {},
     byStrategy: {},
   };
+}
+
+/**
+ * B-TRADE-RECORD-JOINABILITY P4(d), xStock leg (row 114; Langston ruled option (b), `1585528182436659261`).
+ * Mints the VTS trade id FIRST (`mintVtsTradeId`, the registrar's own template), writes it on the `admitted` row at
+ * `gate_decision.signalId` (the key the crypto admitted row and the paper stage rows use), then opens the trade under
+ * that same id. So an opened xStock VTS trade's admitted row joins it on `vts_open_trades.id`.
+ *
+ * ORDER KEPT ON PURPOSE: archive, then register. B-NEW-53.2 (`#208`) placed the archive first so that
+ * "admitted-archival stays decoupled from open success" (comment at the call site): every net-EV pass keeps its
+ * `admitted` row, including the ones the registrar then refuses (venue-transition pause, duplicate id, persist
+ * failure: it returns null and writes no other row for them). Option (b) keeps that record; (a) would have dropped it.
+ *
+ * READER RULE, in the migration's own words for `exit_strategy_alternates.parent_open_trade_id`
+ * (`2026-12-24-b-trade-record-joinability.sql`): "A non-NULL value with no matching vts_open_trades row older than
+ * that table's retention is a swept parent, not a broken key." Applied here: an `admitted` row whose `signalId`
+ * matches no `vts_open_trades` row is a REFUSED OPEN when its `captured_at` is younger than that retention (a trade is
+ * swept only after it closed, so no younger parent can be gone), and refused-or-swept, indistinguishable, when older.
+ * Rows written before this batch's deploy carry no `signalId` at all.
+ *
+ * `buildAdmitted` is a thunk so building the row stays inside the try: a throw while building it counts an archive
+ * failure and the open still runs, exactly as before this change.
+ */
+export async function archiveAdmittedThenOpen(
+  xOpenTrade: Omit<RegisterOpenVtsTradeInput, 'id'>,
+  counters: Pick<XstockEvalCycleCounters, 'signalsArchived' | 'archiveFailures'>,
+  archive: (input: SignalEvalArchiveInput) => unknown,
+  buildAdmitted: () => SignalEvalArchiveInput,
+): Promise<string | null> {
+  const signalId = mintVtsTradeId(xOpenTrade.assetClass);
+  try {
+    const admitted = buildAdmitted();
+    archive({ ...admitted, gateDecision: { ...(admitted.gateDecision ?? {}), signalId } });
+    counters.signalsArchived++;
+  } catch { counters.archiveFailures++; /* hot path; counter increment only — no log spam */ }
+  return registerOpenVtsTrade({ ...xOpenTrade, id: signalId });
 }
 
 function mergeCounters(target: Record<string, number>, src: Record<string, number>): void {
@@ -441,12 +486,13 @@ export async function evaluateXstockPairForVTS(
       counters.imfPerMetric.failedVN += imfResult.perMetric.failedVN;
       counters.imfPerMetric.failedCorr += imfResult.perMetric.failedCorr;
       counters.imfPerMetric.failedDI += imfResult.perMetric.failedDI;
+      counters.imfPerMetric.refusedNullThreshold += imfResult.perMetric.refusedNullThreshold; // row 123 P6
       counters.imfPerMetric.passed += imfResult.perMetric.passed;
       counters.imfPerMetric.total += imfResult.perMetric.total;
       for (const fam of Object.keys(imfResult.perFamily)) {
         const src = imfResult.perFamily[fam];
         if (!counters.imfPerFamily[fam]) {
-          counters.imfPerFamily[fam] = { evaluated: 0, failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, passed: 0 };
+          counters.imfPerFamily[fam] = { evaluated: 0, failedLQ: 0, failedVN: 0, failedCorr: 0, failedDI: 0, refusedNullThreshold: 0, passed: 0 };
         }
         const dst = counters.imfPerFamily[fam];
         dst.evaluated += src.evaluated;
@@ -454,6 +500,7 @@ export async function evaluateXstockPairForVTS(
         dst.failedVN += src.failedVN;
         dst.failedCorr += src.failedCorr;
         dst.failedDI += src.failedDI;
+        dst.refusedNullThreshold += src.refusedNullThreshold; // row 123 P6
         dst.passed += src.passed;
       }
       counters.familyFanOutSum += imfResult.passedFamilies.length;
@@ -557,38 +604,9 @@ export async function evaluateXstockPairForVTS(
         }
         counters.byStrategy[strategyKey].evaluated++;
 
-        // Build patternInput for this strategy.
-        const canonicalPatternType = (stratDef.patternType as any) ?? null;
-        const matchingPatterns = canonicalPatternType
-          ? detectedPatterns.filter(p => normalizePatternToCanonical(p.pattern as any) === canonicalPatternType)
-          : detectedPatterns;
-        const bestDetectedPattern = matchingPatterns.length > 0
-          ? matchingPatterns.reduce((best, p) => p.strength > best.strength ? p : best, matchingPatterns[0])
-          : null;
-        const canonicalPatternName = bestDetectedPattern
-          ? normalizePatternToCanonical(bestDetectedPattern.pattern as any)
-          : null;
-        const stratPatternInput = bestDetectedPattern ? {
-          pattern: canonicalPatternName ?? bestDetectedPattern.pattern,
-          direction: bestDetectedPattern.direction as 'BUY' | 'SELL',
-          strength: bestDetectedPattern.strength,
-          metadata: {
-            ...(bestDetectedPattern as any),
-            parentHigh: (bestDetectedPattern as any).metadata?.parentHigh ?? (candles.length >= 2 ? candles[candles.length - 2].high : 0),
-            parentLow: (bestDetectedPattern as any).metadata?.parentLow ?? (candles.length >= 2 ? candles[candles.length - 2].low : 0),
-            compressionRatio: (bestDetectedPattern as any).metadata?.compressionRatio ?? 0.5,
-            pinbarLow: (bestDetectedPattern as any).metadata?.pinbarLow ?? (candles.length > 0 ? candles[candles.length - 1].low : 0),
-            engulfingLow: (bestDetectedPattern as any).metadata?.engulfingLow ??
-              (candles.length >= 2 ? Math.min(candles[candles.length - 1].low, candles[candles.length - 2].low) : 0),
-            engulfRatio: (bestDetectedPattern as any).metadata?.engulfRatio ?? 1.0,
-            hasGap: (bestDetectedPattern as any).metadata?.hasGap ?? false,
-            recoveryRatio: (bestDetectedPattern as any).metadata?.recoveryRatio ?? 0,
-            aPointLow: (bestDetectedPattern as any).metadata?.aPointLow,
-            bPointHigh: (bestDetectedPattern as any).metadata?.bPointHigh,
-            cPointLow: (bestDetectedPattern as any).metadata?.cPointLow,
-            cPointHigh: (bestDetectedPattern as any).metadata?.cPointHigh,
-          },
-        } : null;
+        // Build patternInput for this strategy (T-W20C-SCALAR-LEG: the build lives in `pattern-input.ts`, shared with
+        // the detect-replay harness so the two cannot drift).
+        const stratPatternInput = buildXstockStrategyPatternInput(detectedPatterns, stratDef.patternType, candles);
 
         // Strategy detect.
         resetNullReason();
@@ -1057,14 +1075,16 @@ export async function evaluateXstockPairForVTS(
               if (lane.kind === 'pattern') counters.patternSignalsRejected++;
               else counters.quantSignalsRejected++;
               counters.byStrategy[strategyKey].rejected++;
-              counters.nullReasonAggregate['maker_marketable_dropped'] =
-                (counters.nullReasonAggregate['maker_marketable_dropped'] ?? 0) + 1;
+              // #1130 P1: the literal is a member of the booking-refusal union (left inline — its archive gate differs).
+              const _xMarketableReason: VtsBookingRefusalReason = 'maker_marketable_dropped';
+              counters.nullReasonAggregate[_xMarketableReason] =
+                (counters.nullReasonAggregate[_xMarketableReason] ?? 0) + 1;
               if (lane.kind === 'pattern') {
-                counters.patternNullReasonAggregate['maker_marketable_dropped'] =
-                  (counters.patternNullReasonAggregate['maker_marketable_dropped'] ?? 0) + 1;
+                counters.patternNullReasonAggregate[_xMarketableReason] =
+                  (counters.patternNullReasonAggregate[_xMarketableReason] ?? 0) + 1;
               } else {
-                counters.quantNullReasonAggregate['maker_marketable_dropped'] =
-                  (counters.quantNullReasonAggregate['maker_marketable_dropped'] ?? 0) + 1;
+                counters.quantNullReasonAggregate[_xMarketableReason] =
+                  (counters.quantNullReasonAggregate[_xMarketableReason] ?? 0) + 1;
               }
               try {
                 archiveSignalEval({
@@ -1074,7 +1094,7 @@ export async function evaluateXstockPairForVTS(
                   gateDecision: {
                     gate: 'maker_marketable',
                     accepted: false,
-                    reason: 'maker_marketable_dropped',
+                    reason: _xMarketableReason,
                     takerNetEv: _xMtDecision.takerNetEV,
                   },
                   features: { sourcePool: lane.sourcePool, detectDbsScore, macro: buildMacroSnapshot() },
@@ -1095,7 +1115,7 @@ export async function evaluateXstockPairForVTS(
         }
         // ⛔ `8a-P4c` 3b (P9, C8; J4; Langston r1 FINDING-1 + RIDER-A) — ONE refusal path for every entry-booking reason,
         // mirroring `maker_marketable_dropped` (counters + archive), then `continue` at the call site.
-        const _xRefuseBooking = (reason: string, detail: string): void => {
+        const _xRefuseBooking = (reason: VtsBookingRefusalReason, detail: string): void => {
           console.log(`[8a-P4c][VTS][ENTRY_BOOKING_REFUSED] ${symbol}/${strategyKey} (xstock_spot) reason=${reason}: ${detail} (non-trade)`);
           counters.signalsRejectedBySQE++;
           if (lane.kind === 'pattern') counters.patternSignalsRejected++;
@@ -1294,7 +1314,6 @@ export async function evaluateXstockPairForVTS(
           globalFriction: getGlobalFriction(ASSET_CLASS) ?? undefined,
           globalDirectionalBias: getLastGlobalDBSCategory(ASSET_CLASS),
           globalDirectionalBiasScore: getLastGlobalDBSScore(ASSET_CLASS) ?? undefined,
-          macroModifierValue: getMarketContextEngine().getCurrentMacroContext()?.modifier.value,
           regimeConfidenceModulated: mceContext.regime.confidence,
           regimeConfidenceRaw: mceContext.regime.confidence,
           phase: mceContext.regime.phase,
@@ -1304,8 +1323,9 @@ export async function evaluateXstockPairForVTS(
           entryLiquidityValue: askDepthUsd >= 0 ? askDepthUsd : undefined,
           entryLiquidityKind: 'depth_usd' as const,
         };
-        try {
-          archiveSignalEval({
+        // Row 114 P4(d) xStock: the helper mints the trade id, writes it on this admitted row (gate_decision.signalId),
+        // then opens under it — archive before register, as B-NEW-53.2 placed it. Reader rule: `archiveAdmittedThenOpen`.
+        const tradeId = await archiveAdmittedThenOpen(xOpenTrade, counters, archiveSignalEval, () => ({
               mode: 'vts', // ITEM-4 step 2 (D1): xstock eval-cycle is VTS-side — carried stamp
             ...archiveCommon,
             rejectStage: 'admitted',
@@ -1366,7 +1386,6 @@ export async function evaluateXstockPairForVTS(
               globalDirectionalBiasScore: null,
               // Phase
               regimeConfidenceRaw: xOpenTrade.regimeConfidenceRaw ?? null,
-              macroModifierValue: xOpenTrade.macroModifierValue ?? null,
               phase: xOpenTrade.phase ?? null,
               phaseAgeSeconds: xOpenTrade.phaseAgeSeconds ?? null,
               strategyPhaseWeight: null, // no phase-preference modulation on xStock
@@ -1374,8 +1393,8 @@ export async function evaluateXstockPairForVTS(
               pairIdHash: null, // crypto-only cohort hash (B67.3; data only, A/B retired 2026-09-30)
               atrAtOpen: xOpenTrade.atrAtOpen ?? null,
               // P19-B5b #94: decision-time equity-macro snapshot (VIX/DXY z + raw +
-              // freshness). Distinct from `macroModifierValue` above (the AMR modifier
-              // scalar) — this is the backdrop Phase-25 25-7 trains on.
+              // freshness). Distinct from B67.1's retired crypto macro modifier scalar
+              // (B-NEWS-ALTDATA-LAYER P9) — this is the backdrop Phase-25 25-7 trains on.
               macro: buildMacroSnapshot(),
             },
             modulators: {
@@ -1386,11 +1405,7 @@ export async function evaluateXstockPairForVTS(
             provenance: _provBase
               ? { ..._provBase, resolvedStopPrice: stopLoss, resolvedTargetPrice: takeProfit }
               : undefined,
-          });
-          counters.signalsArchived++;
-        } catch { counters.archiveFailures++; /* hot path; counter increment only — no log spam */ }
-
-        const tradeId = await registerOpenVtsTrade(xOpenTrade);
+          }));
 
         // B-XSTOCK-CORRELATION-COLLECT (row 105, Kyle KD-14) P-5: RECORD this trade's correlation to the xStock reference
         // (SPY/USD), never apply it — this path has no confidence chain (`chain_modulated_confidence: null` below), so
@@ -1463,6 +1478,9 @@ export async function evaluateXstockPairForVTS(
           // :1037) so the active trade's "Volume / Order Book" cell fills for xStock too.
           entryLiquidityValue: askDepthUsd >= 0 ? askDepthUsd : undefined,
           entryLiquidityKind: 'depth_usd' as const,
+          // B-PAPER-LANE-PROVENANCE (row 106, P2): the same bars + detect indicator scalars the VTS rows above record
+          // (`_provBase`, built from the exact `detectIndicators` the detect consumed), carried to the paper archive rows.
+          decisionProvenance: _provBase,
         });
 
         if (tradeId) {
@@ -1489,6 +1507,7 @@ export async function evaluateXstockPairForVTS(
             feeRateTaker: _xFriction.feeRateTaker,
             placementTransactablePrice: _xEntryAsk, // `8a-P4c` 3b (P8c, X9): the guarded ask, the same one X4 read
             levelPrice: entryPrice,
+            outcomes: counters.twinOutcomes, // #1130 P3: the cycle-local record
           });
         }
       }
