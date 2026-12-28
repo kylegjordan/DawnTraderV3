@@ -19,3 +19,11 @@
 - **Compare with:** holding all scored companies equally, and holding SPYx.
 - **Worth a full study if:** undervalued beats expensive after a drop in both halves, beats at least 95% of the shuffles, makes money after costs in both halves, and does not hang on one setting.
 - **Known limits before starting:** at most 15 months of prices and about 50 companies until spring 2026; delisted xStocks missing; most xStocks trade under $2,000 a day on Kraken; a stock split between two filings would distort a score.
+
+## Plan amendment 1 (2026-12-28, still before any result)
+- **Data check found:** 112 companies get a 12-month sales and profit figure; many trade so rarely on Kraken that their price sits unchanged for weeks (AAOI, HUT, CLSK). A price that never moved cannot be bought, and its later jump looks like a drop. So a name can be scored only if it traded in the last 5 days, and can be bought only if its median daily value traded over 30 days is at least $2,000 (12 to 24 names on a typical day).
+- **Also left out:** STRC and SATA (preferred shares), TSM and ASML (other currency), any company whose share count jumps by more than 1.5 times between filings until checked by hand for a split.
+- **Main setting, named in advance:** score A; best third; 10% below the 20-day high; turning up; target 10%; losers never sold, and sold at 20% down. Everything else is a variation and is counted.
+- **Horizons** are 14, 28 and 56 calendar days, because these xStocks print a bar every day of the week.
+- **Shuffle:** each company is given another company's daily value rank for the whole period.
+- **Not used:** our own archived one-minute prices (from 2026-04-30, about 470 names, far better quality). They need a Supabase download, which Kyle's approval of Dec 27 does not cover; noted as the better data for a second pass.
