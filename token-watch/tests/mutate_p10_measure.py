@@ -210,6 +210,24 @@ MUTANTS = [
     ("parent: the outcome file is left behind", "measured_run.py", "        os.unlink(path)", "        pass", False),
     ("parent: an oversized outcome accepted", "measured_run.py", "    if len(data) > max_bytes:", "    if False:", False),
     ("parent: the outcome never reaches the receipt", "measured_run.py", '"child_outcome": outcome,', '"child_outcome": None,', True),
+    # the stop terms (KD-278; portable)
+    ("stop terms: a memory stop restores", "tools/p10_r3_grade.py", 'return "RETRY", "stopped for memory', 'return "RESTORE", "stopped for memory', False),
+    ("stop terms: the 4-hour stop retries", "tools/p10_r3_grade.py", 'return "PAUSE", "stopped at the 4-hour limit',
+     'return "RETRY", "stopped at the 4-hour limit', False),
+    ("stop terms: a second memory stop never pauses", "tools/p10_r3_grade.py",
+     'if prev.get("outcome") == "LIVENESS-FAILED" and prev.get("service_result") == MEMORY_STOP:', "if False:", False),
+    ("stop terms: the chain counts a lock skip as a break", "tools/p10_r3_grade.py",
+     "        j = real_predecessor(grades, i)" + NL + "        prev =", "        j = i - 1 if i else None" + NL + "        prev =", False),
+    ("stop terms: an unnamed systemd result restores", "tools/p10_r3_grade.py", 'return "READ-BY-HAND", ("systemd result %r is missing',
+     'return "RESTORE", ("systemd result %r is missing', False),
+    ("stop terms: a run with no record has no action", "tools/p10_r3_grade.py", 'return "READ-BY-HAND", "no usable run record',
+     'return None, "no usable run record', False),
+    ("stop terms: a signal death is not a real error", "tools/p10_r3_grade.py",
+     'REAL_ERROR_RESULTS = ("success", "exit-code", "signal", "core-dump")', 'REAL_ERROR_RESULTS = ("success", "exit-code", "core-dump")', False),
+    ("stop terms: only a pause is a first stop", "tools/p10_r3_grade.py", 'if g.get("action") in STOPPING_ACTIONS), None)',
+     'if g.get("action") == "PAUSE"), None)', False),
+    ("stop terms: runs past the stop include lock skips", "tools/p10_r3_grade.py", 'if g["outcome"] not in LOCK_SKIPS)', "if True)", False),
+    ("stop terms: a finished breach has no action", "tools/p10_r3_grade.py", 'return "KEEP", "finished over', 'return None, "finished over', False),
 ]
 
 failed = 0

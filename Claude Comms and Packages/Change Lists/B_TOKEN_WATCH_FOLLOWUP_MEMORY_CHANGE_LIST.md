@@ -2082,3 +2082,36 @@ Asked by Langston (`1586713802072789103`, 11:54Z, b1fc5853 action line: "state a
 Langston `1586722860217671711` (queue item `1586718731504193618`, status done) ruled PROCEED on the install change at `ecfae5caae54a4beec748bea921d2c8f6ccc50d1` (contains merge `d32b3321695974f5757bfc9942ee8cede89b995e`; CI run 52102109692, 4/4 per job). He measured that none of the 22 commits after `ecfae5caa` touch `token-watch/`, `ci.yml` or the mutation-anchor manifest, so the reviewed tree is what stands. Ruled on reported fact, neither leg load-bearing on this gate: the staging 207/0/0 run and the 286-hour backlog census (section above).
 - Rider added to the list owed at the next reviewed Token Watch install (with the 05eaebc7 quote-scope rider above): `scripts/crew-tooling/mutation-anchor-manifest.json` entries 56 and 57 carry `"introduced": "this commit"`; replace with the introducing sha or batch-step like every other entry.
 - Nothing installs from the PROCEED. The install waits on PM's KD slot (KD-271 as amended by KD-274).
+
+## Step 9 — P10 memory fix: the KD-278 stop terms written into the grade (Infra Claude, 2026-12-28 ~10:4xZ)
+
+**Why.** Kyle said yes to the memory repair on new terms (KD-278, relayed by PM `1587049468254228524`, 2026-12-28 10:07:59Z; Kyle on Desktop ~09:49Z: "I'm fine with your proposal for the token latch memory
+repair."). They replace KD-274 term 1. PM asked for them in the job's reporting, on one pushed sha, before Langston
+rules. Under KD-274 the grader's own docstring said LIVENESS-FAILED was "the ONLY outcome that restores the old
+version", and a memory kill was LIVENESS-FAILED, so the report would have read a memory stop as a restore.
+
+**What changed** (`token-watch/tools/p10_r3_grade.py`; the four outcomes and the verdict are unchanged):
+- Each run now carries `action` and `action_why`; the grade carries `stop_terms`.
+- `run_action`: a memory stop (systemd `oom-kill`) is **RETRY**, PM tells Kyle (term 1). The second memory stop in a
+  row, or any `timeout` (the 4-hour limit), is **PAUSE**: Infra pauses the job and PM takes it to Kyle (term 2). "In
+  a row" uses `real_predecessor`, the one predecessor rule its docstring had reserved for this chain: a lock skip
+  between two memory stops does not break it, any other run does. A LIVENESS-FAILED run whose result is `success`,
+  `exit-code`, `signal` or `core-dump` is **RESTORE** (a real error, term 3; PM told first). A NO-RECEIPT run, or a
+  LIVENESS-FAILED run with no systemd result or one the terms do not name, is **READ-BY-HAND** (term 3: a missing or
+  broken record is not a result). CURSOR-LOST stays TO-KYLE and BOUND-BREACHED stays KEEP.
+- `stop_terms`: `first_stop` (the first PAUSE or RESTORE in journal order), `ran_past_stop` (counted runs after it,
+  lock skips excluded), `memory_stops`, `tell_kyle`, `read_by_hand`, and `damage`.
+- ⚠️ **Not graded, stated on every grade:** term 3's other trigger, the new version damaging the study's files. The
+  stop-post record and the journal cannot show it; Infra checks it by hand.
+
+**Tests and mutants.** `test_p10_measure.py` section K, K1–K14 (K1 the positive control: three clean runs, no action,
+no stop). Laptop: PASS 232 FAIL 0 SKIP 24. `mutate_p10_measure.py`: ten new mutants (a memory stop restores; the
+4-hour stop retries; a second memory stop never pauses; the chain breaks on a lock skip; an unnamed result restores;
+a run with no record has no action; `signal` is not a real error; only a pause is a first stop; runs past the stop
+include lock skips; a finished breach has no action): **107 mutants, 0 not killed** (Linux-only ones skipped on the
+laptop). Manifest entry 57 `declared` 97 → 107; `mutation-anchor-check --ci`: 58 harnesses, ZERO 0, MULTIPLE 0, 0
+findings. `test_p10_last_seen_trim.py` 43/43.
+
+**Rides with** the local F-1/F-2/C-5 commit (`29cf17293`, Langston's two text items on `74de9e9b5`), so Langston rules
+one pushed sha covering F-1, F-2, C-5 and the stop terms. Nothing installs from this; PM sets the install time after
+the ruling, between two runs, clear of 14:30–15:30Z on 12-28.

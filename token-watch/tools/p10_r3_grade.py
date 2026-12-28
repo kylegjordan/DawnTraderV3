@@ -21,10 +21,9 @@ FOUR OUTCOMES (Langston F-1: only the liveness legs may reach the restore; an in
                   "not fixed", and NOT a restore: the new version stays and the repair continues (Kyle, KD-274
                   term 2, 2026-12-27).
   LIVENESS-FAILED leg 1 or 2 fails (killed for memory, stopped by the unit's 4-hour TimeoutStartSec, crashed, or a
-                  non-zero exit that is not the catch-up page alone). Counted; the ONLY outcome that restores the
-                  old version (KD-271 term 4 as amended by KD-274 term 1: a kill or a real error, never the
-                  "behind schedule" page). A run the 4-hour limit stops was killed, so it restores (KD-274 terms 1+3;
-                  PM 2026-12-27). Read from systemd's own verdict, never from the parent.
+                  non-zero exit that is not the catch-up page alone). Counted. Read from systemd's own verdict, never
+                  from the parent. What it LEADS TO is the stop terms below, not the outcome name: a memory stop is
+                  NOT a restore (KD-278 replaces KD-274 term 1).
   NO-RECEIPT      legs 1-2 hold but the memory legs cannot be graded: no stop-post record, no parent receipt, a
                   duplicate, a mismatched invocation, a missing maximum, or sampling too thin to trust (fewer
                   than MIN_SAMPLES samples, or a gap longer than MAX_GAP_S). An instrument fault: NOT counted, never
@@ -47,6 +46,27 @@ FOUR OUTCOMES (Langston F-1: only the liveness legs may reach the restore; an in
   CURSOR-LOST     legs 1-2 hold but the run started with no cursor (Langston C-2): it read only its own hour, paged
                   nothing and exited 0 while the backlog went unread. Counted, never a PASS; not a restore (the old
                   version would read the same lost cursor) -- it goes to Kyle through PM.
+
+THE STOP TERMS (KD-278, Kyle 2026-12-28 ~09:49Z, relayed by PM; they replace KD-274 term 1). Each run carries an
+`action`, and the grade carries `stop_terms`, so the report says what to do, not only what happened:
+  RETRY        a run stopped for memory (systemd result "oom-kill"): the new version stays and tries again. PM tells
+               Kyle each time (term 1). The run's runs-after are still graded.
+  PAUSE        the SECOND memory stop in a row, or ANY stop at the 4-hour limit (result "timeout"): Infra pauses the
+               job and PM takes it to Kyle (term 2). "In a row" uses the one predecessor rule (real_predecessor): a
+               lock skip between two memory stops does not break the chain; any other run does.
+  RESTORE      a real error (term 3): a LIVENESS-FAILED run whose systemd result is "success", "exit-code",
+               "signal" or "core-dump" -- it crashed, or exited non-zero on a fault that is not the catch-up page.
+               PM is told before any restore (KD-274 standing order).
+  READ-BY-HAND a NO-RECEIPT run, or a LIVENESS-FAILED run whose systemd result is missing or not one named here: a
+               missing or broken run record is not a result, so Infra reads that run by hand (term 3). Never a
+               restore by itself.
+  TO-KYLE      a CURSOR-LOST run (C-2; unchanged).
+  KEEP         a BOUND-BREACHED run: "not fixed", the new version stays (KD-274 term 2; unchanged).
+  (none)       PASS and the two lock skips.
+  ⚠️ NOT GRADED HERE: term 3's other trigger, the new version DAMAGING THE STUDY'S FILES. Nothing in the stop-post
+     record or the journal can show it, so `stop_terms.damage` says so on every grade and Infra checks it by hand.
+  `stop_terms.first_stop` is the first run whose action is PAUSE or RESTORE, in journal order: under the terms the
+  job should not have run past it, so a population that continues past one is named (`ran_past_stop`).
 
 THE LEGS, per run, cap 512 MiB (`MemoryMax=512M`): (1) SERVICE_RESULT is in the allowlist LEG1_RESULTS ("success",
 "exit-code"); "oom-kill", "timeout", "signal", "core-dump" or a missing result fails it; (2) the main process and the
@@ -113,6 +133,13 @@ SKIP_EXIT = 75
 KILL_RESULTS = ("oom-kill", "timeout", "signal", "core-dump")
 MAX_SKIPS_AFTER_KILL = 2
 LOCK_SKIPS = ("LOCK-SKIPPED", "LOCK-BUSY")
+# THE STOP TERMS (KD-278). MEMORY_STOP leads to RETRY, a second in a row to PAUSE; TIME_STOP to PAUSE at once. A
+# LIVENESS-FAILED run with a REAL_ERROR result leads to RESTORE; any other result (missing, or one systemd adds later)
+# is read by hand, because a broken record is not a result (term 3).
+MEMORY_STOP = "oom-kill"
+TIME_STOP = "timeout"
+REAL_ERROR_RESULTS = ("success", "exit-code", "signal", "core-dump")
+STOPPING_ACTIONS = ("PAUSE", "RESTORE")
 COUNTED = ("PASS", "BOUND-BREACHED", "LIVENESS-FAILED", "CURSOR-LOST")
 # The pages an exit 1 may carry and still pass leg 2. `buckets_behind` is the catch-up page; the two backlog arms
 # never cause exit 1 (`follow_up.BACKLOG_PAGES`) but fire on most backlog runs, so leaving them out would fail every
@@ -396,8 +423,8 @@ def journal_starts(lines, unit=UNIT):
 def real_predecessor(grades, i):
     """THE ONE PREDECESSOR RULE (Langston 1586991008292274310 finding, PM 1586990247487602760): the index of the nearest
     run before run i whose outcome is not a lock skip, or None. A lock skip read nothing and moved no cursor, so it is
-    never the run another run is judged against. Used by the kill lookback and by the cadence; the two-stops chain of
-    the restore term uses it too when Kyle's answer is committed.
+    never the run another run is judged against. Used by the kill lookback, by the cadence, and by the two-stops
+    chain of the stop terms (run_action, KD-278).
     Passing a run over LENGTHENS the cadence, the side that can make a run read steady and close the batch, so the rule
     rests on one invariant (Langston 1586998279575572593 point 1): every run in LOCK_SKIPS consumed no bucket and left
     the cursor untouched. Child half: follow_up.py:659-668 takes the periodic lock before anything else in the cycle
@@ -552,6 +579,50 @@ def longest_skip_run(grades):
     return best
 
 
+def run_action(grades, i):
+    """(action, why) for run i under the stop terms (KD-278; see the module docstring). Reads the outcome and
+    systemd's own result only; the chain of memory stops passes over lock skips by the one predecessor rule."""
+    g = grades[i]
+    o, res = g["outcome"], g.get("service_result")
+    if o == "NO-RECEIPT":
+        return "READ-BY-HAND", "no usable run record: not a result, Infra reads this run by hand (KD-278 term 3)"
+    if o == "CURSOR-LOST":
+        return "TO-KYLE", "the run lost its cursor; the old version would read the same lost cursor (C-2)"
+    if o == "BOUND-BREACHED":
+        return "KEEP", "finished over the memory line: not fixed, the new version stays (KD-274 term 2)"
+    if o != "LIVENESS-FAILED":
+        return None, None
+    if res == TIME_STOP:
+        return "PAUSE", "stopped at the 4-hour limit: Infra pauses the job, PM takes it to Kyle (KD-278 term 2)"
+    if res == MEMORY_STOP:
+        j = real_predecessor(grades, i)
+        prev = grades[j] if j is not None else {}
+        if prev.get("outcome") == "LIVENESS-FAILED" and prev.get("service_result") == MEMORY_STOP:
+            return "PAUSE", ("second memory stop in a row (after %s): Infra pauses the job, PM takes it to Kyle "
+                             "(KD-278 term 2)" % prev["invocation"])
+        return "RETRY", "stopped for memory: the new version stays and tries again; PM tells Kyle (KD-278 term 1)"
+    if res in REAL_ERROR_RESULTS:
+        return "RESTORE", ("a real error (systemd result %r): the old version comes back, PM told first "
+                           "(KD-278 term 3)" % (res,))
+    return "READ-BY-HAND", ("systemd result %r is missing or not one the terms name: not a result, Infra reads this "
+                            "run by hand (KD-278 term 3)" % (res,))
+
+
+def stop_terms(grades):
+    """The grade-level summary of the stop terms (KD-278)."""
+    first = next((g for g in grades if g.get("action") in STOPPING_ACTIONS), None)
+    after = 0 if first is None else sum(1 for g in grades[grades.index(first) + 1:] if g["outcome"] not in LOCK_SKIPS)
+    return {"first_stop": None if first is None else {"invocation": first["invocation"], "action": first["action"],
+                                                      "why": first["action_why"]},
+            "ran_past_stop": after,
+            "memory_stops": sum(g["outcome"] == "LIVENESS-FAILED" and g.get("service_result") == MEMORY_STOP
+                                for g in grades),
+            "tell_kyle": [g["invocation"] for g in grades if g.get("action") == "RETRY"],
+            "read_by_hand": [g["invocation"] for g in grades if g.get("action") == "READ-BY-HAND"],
+            "damage": "NOT GRADED: whether the new version damaged the study's files (KD-278 term 3) is not in the "
+                      "stop-post record or the journal; Infra checks it by hand"}
+
+
 def grade(invocations, mirror, expected_catchup=None, starts=None, installed_at=None):
     boundary = None if installed_at is None else deploy_boundary(invocations, starts, installed_at)
     grades = [grade_run(inv, mirror.get(inv, [])) for inv in invocations]
@@ -570,6 +641,7 @@ def grade(invocations, mirror, expected_catchup=None, starts=None, installed_at=
     for i, g in enumerate(grades):
         g["observed_start"] = (starts or {}).get(g["invocation"])
         g["steady"], g["cadence_hours"], g["steady_why"] = steady_of(grades, i, starts)
+        g["action"], g["action_why"] = run_action(grades, i)
     unmatched = sorted(k for k in mirror if k not in set(invocations))
     v, why = verdict(grades)
     ready, ready_why, open_item = close_condition(grades, v)
@@ -578,7 +650,8 @@ def grade(invocations, mirror, expected_catchup=None, starts=None, installed_at=
            "no_receipt": sum(g["outcome"] == "NO-RECEIPT" for g in grades),
            "lock_skipped": sum(g["outcome"] == "LOCK-SKIPPED" for g in grades),
            "lock_busy": sum(g["outcome"] == "LOCK-BUSY" for g in grades),
-           "lock_skip_longest_run": longest_skip_run(grades), "deploy_boundary": boundary}
+           "lock_skip_longest_run": longest_skip_run(grades), "deploy_boundary": boundary,
+           "stop_terms": stop_terms(grades)}
     if expected_catchup is not None:
         out["prediction"] = prediction(grades, expected_catchup)
     return out
