@@ -418,8 +418,8 @@ jobs:
     # P-5: probe 8-worker wall 471 s, default-worker 803 s; 2x the fallback ceiling. Re-read at Step 7.
     timeout-minutes: 20
     env:
-      # P-7 (Langston 1585194058626760756): 8 only after P-7a, the port handshake, is green (P-7b).
-      MUTANT_WORKERS: 4
+      # P-7b (Langston 1585194058626760756): 8, after P-7a (the port handshake, 4e69a6624) ran green in Test Suite.
+      MUTANT_WORKERS: 8
     steps:
       - name: Checkout
         uses: actions/checkout@v4
