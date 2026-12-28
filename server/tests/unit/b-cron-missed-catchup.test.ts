@@ -303,7 +303,7 @@ function fixture(options: {
   const writeFireRow = vi.fn(async () => undefined);
   const addAlert = vi.fn(async () => null);
   const resolveByKey = vi.fn(async () => ['resolved-alert-id'] as string[]);
-  const dedupeStateByKey = vi.fn((): 'absent' | 'nonterminal' | 'resolved' => 'absent');
+  const dedupeStateByKey = vi.fn((): 'absent' | 'nonterminal' | 'resolved' | 'indeterminate' => 'absent');
   const deps: CronOccurrenceRunnerDeps = {
     store,
     getJob: (jobName) => jobs.get(jobName),
@@ -1128,6 +1128,22 @@ describe('B-CRON-MISSED-CATCHUP occurrence runner', () => {
     const f = fixture();
     f.resolveByKey.mockResolvedValue([]);
     f.dedupeStateByKey.mockReturnValue('nonterminal');
+
+    await f.runner.runNatural(
+      f.job.name,
+      new Date('2026-11-12T12:01:00.000Z'),
+    );
+
+    expect([...f.store.rows.values()][0].metadata).toMatchObject({
+      stale_resolve_pending: true,
+    });
+    expect([...f.store.rows.values()][0].metadata).not.toHaveProperty('stale_resolve_outcome');
+  });
+
+  it('keeps the durable marker when the alert archive is unreadable (design B r2 §2: indeterminate fails closed like nonterminal)', async () => {
+    const f = fixture();
+    f.resolveByKey.mockResolvedValue([]);
+    f.dedupeStateByKey.mockReturnValue('indeterminate');
 
     await f.runner.runNatural(
       f.job.name,

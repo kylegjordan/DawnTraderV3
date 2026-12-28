@@ -121,14 +121,28 @@ export function runnerFailureKey(windowStart: Date): string {
 export type RunnerDecision =
   | { action: 'not-due'; finalGateAt: Date }
   | { action: 'verdict-exists'; key: string }
+  | { action: 'refused'; reason: string }
   | { action: 'run'; finalGateAt: Date };
 
-/** Any stored verdict row — open or resolved — ends the runner's work for that window (one-shot key). */
+/**
+ * Any stored verdict row — open or resolved — ends the runner's work for that window (one-shot key).
+ * `indeterminate` (design B r2 §2: the alert archive could not be read) REFUSES the run: whether a verdict was already
+ * recorded is unknown, so neither running nor skipping is safe.
+ */
 export function decide(now: Date, windowStart: Date, verdictState: AlertDedupeState): RunnerDecision {
   const due = finalGateAt(windowStart);
   if (now.getTime() < due.getTime()) return { action: 'not-due', finalGateAt: due };
-  if (verdictState !== 'absent') return { action: 'verdict-exists', key: verdictKey(windowStart) };
-  return { action: 'run', finalGateAt: due };
+  switch (verdictState) {
+    case 'absent': return { action: 'run', finalGateAt: due };
+    case 'nonterminal':
+    case 'resolved': return { action: 'verdict-exists', key: verdictKey(windowStart) };
+    case 'indeterminate':
+      return { action: 'refused', reason: `verdict key ${verdictKey(windowStart)} state indeterminate: alert archive unreadable` };
+    default: {
+      const unhandled: never = verdictState;
+      throw new Error(`unhandled alert dedupe state: ${String(unhandled)}`);
+    }
+  }
 }
 
 const RESET_LINE = /^[0-9a-f]+ HEAD@\{([^}]+)\}: reset: moving to ([0-9a-f]{40})\s*$/i;
@@ -401,7 +415,7 @@ export interface RunnerDeps {
   log: (line: string) => void;
 }
 
-export type RunnerResult = 'ran-and-wrote' | 'ran-no-verdict' | 'skipped-not-due' | 'skipped-verdict-exists';
+export type RunnerResult = 'ran-and-wrote' | 'ran-no-verdict' | 'skipped-not-due' | 'skipped-verdict-exists' | 'refused-archive-unreadable';
 
 export async function runVerdictRunner(deps: RunnerDeps): Promise<RunnerResult> {
   const windowStart = await deps.readGovernedWindowStart();
@@ -422,6 +436,10 @@ export async function runVerdictRunner(deps: RunnerDeps): Promise<RunnerResult> 
   if (decision.action === 'verdict-exists') {
     deps.log(`${LOG} SKIPPED verdict-exists key=${key}`);
     return 'skipped-verdict-exists';
+  }
+  if (decision.action === 'refused') {
+    deps.log(`${LOG} REFUSED ${decision.reason}`);
+    return 'refused-archive-unreadable';
   }
 
   const runAt = deps.now();
@@ -617,7 +635,7 @@ async function main(): Promise<void> {
     resolveByKey: (key, evidence) => resolveAlertsByDedupeKey(key, VERDICT_RUNNER_ACTOR, evidence, 'timer-script'),
     log: (line) => console.log(line),
   });
-  process.exitCode = result === 'ran-no-verdict' ? 1 : 0;
+  process.exitCode = result === 'ran-no-verdict' || result === 'refused-archive-unreadable' ? 1 : 0;
   console.log(`${LOG} DONE result=${result} failed=${result === 'ran-no-verdict' ? 1 : 0}`);
 }
 

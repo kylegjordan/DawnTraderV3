@@ -44,6 +44,9 @@ import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import { withAlertFileLock } from './system-alert-file-lock.mjs';
 import { recoverWatchdogAttempt, writeDurably } from './watchdog-alert-store.mjs';
+import { AlertArchiveUnreadable, lookupArchive, readArchiveRows, type ArchiveLookup } from './system-alert-archive.mjs';
+
+export { AlertArchiveUnreadable };
 
 // B-NEW-51: env-overridable for unit tests (defaults to the staging path —
 // SYSTEM_ALERTS_FILE is never set in staging/prod, so behavior is unchanged).
@@ -565,18 +568,97 @@ export function readAllAlerts(): readonly AlertView[] {
   }
 }
 
-export type AlertDedupeState = 'absent' | 'nonterminal' | 'resolved';
+export type AlertDedupeState = 'absent' | 'nonterminal' | 'resolved' | 'indeterminate';
 
 /**
  * Classify the durable history for one exact dedupe key. Callers that already
  * attempted resolution use this to distinguish "no alert ever existed" from
  * "a prior attempt resolved it but its downstream provenance write failed".
+ *
+ * Design B r2 §2: resolved rows older than the compaction age live in the archive, so a key absent from the live file
+ * is looked up there. `'indeterminate'` means the archive could not be read: the key's history is unknown, and every
+ * caller must decide what that means for it (each caller is an exhaustive switch, so a new state fails the build).
  */
 export function getAlertDedupeState(dedupeKey: string): AlertDedupeState {
   const matching = readAllAlerts().filter((alert) => alert.dedupe_key === dedupeKey);
   if (matching.some((alert) => alert.state !== 'resolved')) return 'nonterminal';
   if (matching.some((alert) => alert.state === 'resolved')) return 'resolved';
-  return 'absent';
+  const archived = lookupArchive<SystemAlert>(ALERTS_FILE, { key: dedupeKey });
+  switch (archived.kind) {
+    case 'found': return 'resolved';
+    case 'absent': return 'absent';
+    case 'indeterminate':
+      noteArchiveUnreadable(archived.reason);
+      return 'indeterminate';
+    default: return assertNever(archived);
+  }
+}
+
+function assertNever(x: never): never {
+  throw new Error(`unhandled case: ${JSON.stringify(x)}`);
+}
+
+/**
+ * Design B r2 §1 + ruling C2: look an id up in the archive (a by-id write found no live row). The CLI and the route
+ * use it to say "archived (resolved <date>)" or "could not determine" instead of "not found".
+ */
+export function findArchivedAlert(id: string): ArchiveLookup<AlertView> {
+  const archived = lookupArchive<SystemAlert>(ALERTS_FILE, { id });
+  if (archived.kind === 'found') return { kind: 'found', row: deepFreeze(archived.row) as AlertView };
+  if (archived.kind === 'indeterminate') noteArchiveUnreadable(archived.reason);
+  return archived;
+}
+
+/**
+ * The shared two-file reader (design B r2 §1): every row in the archive, then the live file; the last row per id wins.
+ * For readers of WHOLE history only (the resolved list, evidence scripts). Throws AlertArchiveUnreadable when the
+ * archive cannot be read — a whole-history reader must not silently report the live file alone.
+ */
+export function readAlertsWithArchive(): readonly AlertView[] {
+  let archived: SystemAlert[];
+  try {
+    archived = readArchiveRows<SystemAlert>(ALERTS_FILE);
+  } catch (err) {
+    if (err instanceof AlertArchiveUnreadable) noteArchiveUnreadable(err.reason);
+    throw err;
+  }
+  const live = readAllAlerts();
+  const liveIds = new Set(live.map((a) => a.id));
+  const lastArchived = new Map<string, SystemAlert>();
+  for (const row of archived) if (!liveIds.has(row.id)) lastArchived.set(row.id, row);
+  return Object.freeze([...[...lastArchived.values()].map((r) => deepFreeze(r) as AlertView), ...live]);
+}
+
+// Ruling C3: an unreadable archive raises a durable keyed page. It is NOT one_shot, so writing it never reads the
+// archive (its dedupe reads live rows only) and cannot recurse. One attempt per process per 10 minutes; the dedupe
+// key collapses repeats across processes. Raised after the current call returns, never inside a store write.
+export const ARCHIVE_UNREADABLE_KEY = 'alert-archive-unreadable';
+const ARCHIVE_UNREADABLE_DEBOUNCE_MS = 10 * 60_000;
+let archiveUnreadableNotedAt = -Infinity;
+
+function noteArchiveUnreadable(reason: string): void {
+  console.warn(`[ALERT_ARCHIVE][UNREADABLE] reason=${reason}`);
+  const now = Date.now();
+  if (now - archiveUnreadableNotedAt < ARCHIVE_UNREADABLE_DEBOUNCE_MS) return;
+  archiveUnreadableNotedAt = now;
+  setImmediate(() => {
+    addAlert({
+      triggers_at: new Date(now),
+      category: 'breakage',
+      severity: 'critical',
+      title: 'Alert archive unreadable — one-shot suppression and cron catch-up decisions are refusing',
+      body: `The resolved-alert archive could not be read (${reason}). While it stays unreadable: one_shot alert ` +
+        `creation throws, the cron catch-up runner holds its carrier (fails closed), and the #707 verdict runner and ` +
+        `the b75 retention sweep refuse their runs, so retention stops. Owner CC-C. Resolve once a lookup succeeds.`,
+      metadata: { owner: 'cc-c', reason, source: 'system-alert-archive' },
+      dedupe_key: ARCHIVE_UNREADABLE_KEY,
+    }).catch((err) => console.error(`[ALERT_ARCHIVE][UNREADABLE] page write failed: ${String(err)}`));
+  });
+}
+
+/** Test hook: let the next unreadable lookup raise the page again. */
+export function __resetArchiveUnreadableDebounce__(): void {
+  archiveUnreadableNotedAt = -Infinity;
 }
 
 /**
@@ -707,6 +789,7 @@ export async function addAlert(opts: AddAlertOptions): Promise<AlertView> {
     dedupe_key: opts.dedupe_key ?? null,
   };
   let result: AlertView | null = null;
+  let unreadable: string | null = null;
   await withLock('add', () => {
     const all = readAllAlerts();
     if (opts.dedupe_key) {
@@ -720,11 +803,29 @@ export async function addAlert(opts: AddAlertOptions): Promise<AlertView> {
         result = existing;
         return;
       }
+      // Design B r2 §2: a one-shot key's resolved row may have been archived. Absent from the live file ⇒ look in
+      // the archive; found ⇒ suppressed exactly as a live resolved row; unreadable ⇒ refuse (never write a duplicate
+      // of an event that may already have been recorded).
+      if (opts.one_shot === true) {
+        const archived = lookupArchive<SystemAlert>(ALERTS_FILE, { key: opts.dedupe_key });
+        if (archived.kind === 'found') {
+          result = deepFreeze(archived.row) as AlertView;
+          return;
+        }
+        if (archived.kind === 'indeterminate') {
+          unreadable = archived.reason;
+          return;
+        }
+      }
     }
     const written = materialize(entry);
     writeAllAlertsAtomic([...all, written]);
     result = written;
   });
+  if (unreadable !== null) {
+    noteArchiveUnreadable(unreadable);
+    throw new AlertArchiveUnreadable(unreadable);
+  }
   return result as unknown as AlertView;
 }
 

@@ -224,6 +224,23 @@ describe('R7b settle step — settleRevisionHold', () => {
     expect(f.otherWindows).toEqual([]);
   });
 
+  it('archive indeterminate (design B r2 §2): refuses through window-unreadable — every eligible partition held, critical raised', async () => {
+    const f = fakeDeps({ verdictState: () => 'indeterminate' });
+    const plan = await settleRevisionHold(XSTOCK_REVISION_PARENT, [day('2026-10-01'), day('2026-11-23')], f.deps);
+    expect(plan.kind).toBe('window-unreadable');
+    expect(plan.kind === 'window-unreadable' && plan.reason).toContain('state indeterminate: alert archive unreadable');
+    expect(heldChildren(plan).size).toBe(2);
+    expect(f.raised).toEqual([expect.objectContaining({ severity: 'critical', key: WINDOW_UNREADABLE_ALERT_KEY })]);
+    expect(f.resolved).toEqual([]);
+  });
+
+  it('its twin: the same partitions with the verdict resolved release the hold (the indeterminate arm is what holds them)', async () => {
+    const f = fakeDeps({ verdictState: () => 'resolved' });
+    const plan = await settleRevisionHold(XSTOCK_REVISION_PARENT, [day('2026-10-01'), day('2026-11-23')], f.deps);
+    expect(plan.kind).toBe('no-hold');
+    expect(heldChildren(plan).size).toBe(0);
+  });
+
   it('alert store unreadable: treated as no verdict, so the in-window partitions stay held', async () => {
     const f = fakeDeps({ verdictState: () => { throw new Error('EACCES'); } });
     const plan = await settleRevisionHold(XSTOCK_REVISION_PARENT, [day('2026-11-23')], f.deps);

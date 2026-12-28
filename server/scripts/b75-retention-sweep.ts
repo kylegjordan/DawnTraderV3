@@ -1649,7 +1649,7 @@ export async function processPartitionAndSettle(
 
 export interface RevisionHoldDependencies {
   readWindowStart: () => Promise<{ ok: true; start: Date } | { ok: false; reason: string }>;
-  verdictState: (key: string) => VerdictKeyState;
+  verdictState: (key: string) => VerdictKeyState | 'indeterminate';
   raiseAlert: typeof raiseSweepAlert;
   resolveAlerts: typeof resolveSweepAlerts;
   /** Resolve every open row under `prefix` except `keepKey`: the orphans an older window left (#1074 class). */
@@ -1717,7 +1717,7 @@ export async function settleRevisionHold(
   const read = await deps.readWindowStart();
   let window: RevisionHoldInput['window'];
   if (read.ok) {
-    let verdictState: VerdictKeyState;
+    let verdictState: VerdictKeyState | 'indeterminate';
     try {
       verdictState = deps.verdictState(verdictKey(read.start));
     } catch (err) {
@@ -1727,7 +1727,15 @@ export async function settleRevisionHold(
       );
       verdictState = 'absent';
     }
-    window = { ok: true, start: read.start, verdictState };
+    if (verdictState === 'indeterminate') {
+      // Design B r2 §2 + ruling C3: the alert archive could not be read, so whether the verdict was recorded is
+      // unknown. Any state other than 'absent' would RELEASE the hold (fail-open); refuse instead through the
+      // window-unreadable arm, which holds every eligible partition of this table and raises the critical row.
+      // Retention of this table stops until the archive reads again; other tables are unaffected.
+      window = { ok: false, reason: `verdict key ${verdictKey(read.start)} state indeterminate: alert archive unreadable` };
+    } else {
+      window = { ok: true, start: read.start, verdictState };
+    }
   } else {
     window = read;
   }

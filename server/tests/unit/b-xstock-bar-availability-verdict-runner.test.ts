@@ -90,6 +90,11 @@ describe('decide (C-3: daily and idempotent from final_gate_at until a verdict e
   it('at and after final_gate_at with no verdict it runs', () => {
     expect(decide(due, START, 'absent').action).toBe('run');
     expect(decide(new Date(due.getTime() + 5 * 86_400_000), START, 'absent').action).toBe('run');
+    // design B r2 §2: an unreadable archive refuses rather than runs or skips; resolved and nonterminal both skip.
+    expect(decide(due, START, 'indeterminate')).toEqual({ action: 'refused', reason: expect.stringContaining('alert archive unreadable') });
+    expect(decide(due, START, 'resolved').action).toBe('verdict-exists');
+    expect(decide(due, START, 'nonterminal').action).toBe('verdict-exists');
+    expect(decide(new Date(due.getTime() - 1), START, 'indeterminate').action).toBe('not-due');
   });
   it('any stored verdict — open or resolved — ends the work', () => {
     expect(decide(due, START, 'nonterminal').action).toBe('verdict-exists');

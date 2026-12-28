@@ -1130,15 +1130,32 @@ export class CronOccurrenceRunner {
           outcome = 'resolved_open_alert';
         } else {
           const alertState = this.deps.dedupeStateByKey(key);
-          if (alertState === 'nonterminal') {
-            // Fail closed if the resolver ever reports no IDs while a live row
-            // still exists. Keep the durable carrier for the next lock holder.
-            console.warn(
-              `[CRON-RECOVERY][STALE_RESOLVE_INCOMPLETE] job=${row.jobName} occurrence=${row.id} key=${key}`,
-            );
-            continue;
+          switch (alertState) {
+            case 'nonterminal':
+              // Fail closed if the resolver ever reports no IDs while a live row
+              // still exists. Keep the durable carrier for the next lock holder.
+              console.warn(
+                `[CRON-RECOVERY][STALE_RESOLVE_INCOMPLETE] job=${row.jobName} occurrence=${row.id} key=${key}`,
+              );
+              continue;
+            case 'indeterminate':
+              // Design B r2 §2: the alert archive could not be read, so whether a row for this key was ever
+              // resolved is unknown. Same branch as nonterminal: fail closed, keep the carrier for the next holder.
+              console.warn(
+                `[CRON-RECOVERY][STALE_RESOLVE_INDETERMINATE] job=${row.jobName} occurrence=${row.id} key=${key}`,
+              );
+              continue;
+            case 'resolved':
+              outcome = 'already_resolved_alert';
+              break;
+            case 'absent':
+              outcome = 'no_open_alert';
+              break;
+            default: {
+              const unhandled: never = alertState;
+              throw new Error(`unhandled alert dedupe state: ${String(unhandled)}`);
+            }
           }
-          outcome = alertState === 'resolved' ? 'already_resolved_alert' : 'no_open_alert';
         }
         // The verifier's final history read and alert write use this same
         // per-job advisory lock. Therefore an absent alert is terminal, while
