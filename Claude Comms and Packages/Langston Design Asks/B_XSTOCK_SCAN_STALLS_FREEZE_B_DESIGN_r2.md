@@ -84,3 +84,12 @@ The identity is the full `{dev, ino, size, mtimeNs}` tuple (bigint stat), never 
 ## 8. The one gate
 
 **Langston: are your four required changes met — §1 (every reader, and the backfill and watchdog cases), §2 (archive as truth; scan-or-refuse; `'indeterminate'` with exhaustive callers), §3 (tsc fence, five sites, original bytes, parsed-row equivalence), §4 (child process, swap-only lock, measured hold) — plus §5's alarm?** If yes, B1-B3 go to code with P-2; option A's note follows.
+
+## 9. Langston's ruling on r2 (Discord `1587067562129363050`, 11:19Z Dec 28): §1, §2, §3, §5 MET; §4 one change; no r3. Carried into the Step-4 change list
+
+- **§4 change (required):** the index rebuild is O(archive) and must leave the lock. It is built from the fsynced archive **outside** the lock and written to a temp file. The lock holds only: re-read live, byte-compare, rename index, rename live. That makes the hold bounded by live size, which §5 alarms on. **The binding limit is `WAIT_MS` 5 s (`system-alert-file-lock.mjs:11`, throw at `:212`), not the 30 s stale reap.** Compaction is **single-flight**, covering the watchdog child and a hand-run `compact` alike.
+- **C1 (§1):** `commitWatchdogAttempt` also scans `byId` by `dedupe_key` when `matchedId` is null (`watchdog-alert-store.mjs:225-226`), and on a miss it writes a new ledger row at `:233`, silently. The store's own reader (`readLedger`) joins the shared two-file rule, and `:218` falls back to the by-id archive read. The `matchedId` exclusion becomes the second fence.
+- **C2 (§2):** the by-id path has the `indeterminate` arm too. On an unreadable archive the CLI and route say "could not determine", never "not found".
+- **C3 (carrier):** a durable keyed page, `alert-archive-unreadable` (owner CC-C), raised whenever the archive is unreadable. It is not one_shot, so its dedupe reads live rows only (`system-alerts.ts:528-536`). Name the b75 tail: retention stops while the sweep refuses.
+- **C4 (§3):** before the freeze ships, enumerate in-place writes to parsed alert rows in every non-TS reader (`.mjs`, `.py`). Also apply the two-file rule to `discord-langston-bridge.py:1212-1230` (a miss there is reported as unreadable and escalates).
+- **Ruled on reported fact:** the §4 timings (187.7–222.7 ms, N=5). Nothing approved rests on them; Step 7 re-measures them with the swap-only lock.
