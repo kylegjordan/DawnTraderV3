@@ -81,10 +81,10 @@ def stop(inv=INV, result="success", ec="exited", es="0", rc="default"):
 print(NL + "=== A. THE GRADER: four outcomes, legs read from the right source, the population is the journal")
 g = gr.grade_run(INV, [stop()])
 check("A1 POSITIVE CONTROL: a clean run under both lines is PASS", g["outcome"] == "PASS" and all(g["legs"].values()), g)
-g = gr.grade_run(INV, [stop(result="oom-kill", ec="killed", es="9", rc=None)])
+g = gr.grade_run(INV, [stop(result="oom-kill", ec="killed", es="KILL", rc=None)])
 check("A2 a memory kill is LIVENESS-FAILED from systemd's verdict even with no parent receipt",
       g["outcome"] == "LIVENESS-FAILED" and g["legs"][1] is False, g)
-g = gr.grade_run(INV, [stop(result="timeout", ec="killed", es="15", rc=receipt(how="killed", code=15))])
+g = gr.grade_run(INV, [stop(result="timeout", ec="killed", es="TERM", rc=receipt(how="killed", code=15))])
 check("A3 a timeout fails legs 1 (not an allowed result) and 2, and is LIVENESS-FAILED",
       g["outcome"] == "LIVENESS-FAILED" and g["legs"][2] is False and g["legs"][1] is False, g)
 for _res in (None, "timeout", "signal", "core-dump", "watchdog", "start-limit-hit", "resources"):
@@ -230,8 +230,14 @@ def skip_stop(inv, **oc_over):
                 rc=dict(receipt(inv=inv, code=gr.SKIP_EXIT), child_outcome=o))
 
 
-def kill_stop(inv, result="oom-kill"):
-    return stop(inv=inv, result=result, ec="killed", es="9", rc=None)
+# What systemd 255 writes for each stop (measured on Helsinki 2026-12-28; see the grader's constants): the signal NAME.
+SYSTEMD_STOP = {"oom-kill": ("killed", "KILL"), "timeout": ("killed", "TERM"), "signal": ("killed", "KILL"),
+                "core-dump": ("dumped", "SEGV")}
+
+
+def kill_stop(inv, result="oom-kill", ec=None, es=None):
+    d_ec, d_es = SYSTEMD_STOP.get(result, ("killed", "KILL"))
+    return stop(inv=inv, result=result, ec=ec or d_ec, es=es or d_es, rc=None)
 
 
 I3 = "a" * 32
@@ -397,7 +403,7 @@ res = gr.grade(_I[:2], {_I[0]: [_mrun(0, 0)], _I[1]: [_mrun(1, 0)]}, starts=_sta
 check("A44d C-4 (ii): run 1 is never steady, even caught up; run 2 is", res["runs"][0]["steady"] is False
       and "run 1 of the population has no predecessor" in res["runs"][0]["steady_why"]
       and res["runs"][1]["steady"] is True, res)
-_kill = {_I[0]: [_mrun(0, **_cu)], _I[1]: [stop(inv=_I[1], result="oom-kill", ec="killed", es="9", rc=None)],
+_kill = {_I[0]: [_mrun(0, **_cu)], _I[1]: [stop(inv=_I[1], result="oom-kill", ec="killed", es="KILL", rc=None)],
          _I[2]: [_mrun(2, 0)]}
 res = gr.grade(_I[:3], _kill, starts=_starts(0, 1, 2))
 check("A44e C-4 (i): the cadence comes from the previous OBSERVED start, a killed run's included (1 h, steady)",
@@ -1122,20 +1128,30 @@ res = gr.grade([INV, INV2, I3], {INV: [kill_stop(INV)], INV2: [stop(inv=INV2)], 
 check("K5 a run that finished between two memory stops breaks the chain: both RETRY",
       acts(res) == ["RETRY", None, "RETRY"] and res["stop_terms"]["first_stop"] is None
       and res["stop_terms"]["tell_kyle"] == [INV, I3], res)
-res = gr.grade([INV], {INV: [kill_stop(INV, "timeout")]})
-check("K6 one stop at the 4-hour limit is PAUSE at once (term 2)",
-      acts(res) == ["PAUSE"] and res["stop_terms"]["first_stop"]["action"] == "PAUSE", res)
-check("K7 the real-error results are exactly these four",
-      set(gr.REAL_ERROR_RESULTS) == {"success", "exit-code", "signal", "core-dump"}, gr.REAL_ERROR_RESULTS)
-for _res in ("signal", "core-dump"):
-    res = gr.grade([INV], {INV: [kill_stop(INV, _res)]})
-    check("K8 a %s death is a real error: RESTORE (term 3)" % _res,
+for _es in ("TERM", "KILL"):
+    res = gr.grade([INV], {INV: [kill_stop(INV, "timeout", es=_es)]})
+    check("K6 one stop at the 4-hour limit (killed/%s, as measured) is PAUSE at once (term 2)" % _es,
+          acts(res) == ["PAUSE"] and res["stop_terms"]["first_stop"]["action"] == "PAUSE", res)
+check("K7 the restore and read-by-hand sets are exactly these",
+      set(gr.EXITED_ERROR_RESULTS) == {"success", "exit-code"} and set(gr.CRASH_SIGNALS) == {"SEGV", "ABRT", "BUS"}
+      and set(gr.OUTSIDE_SIGNALS) == {"KILL", "TERM"}, (gr.EXITED_ERROR_RESULTS, gr.CRASH_SIGNALS, gr.OUTSIDE_SIGNALS))
+for _sig in ("SEGV", "ABRT", "BUS"):
+    res = gr.grade([INV], {INV: [kill_stop(INV, "core-dump", es=_sig)]})
+    check("K8 a crash on SIG%s (core-dump, dumped) is a real error: RESTORE (term 3)" % _sig,
           acts(res) == ["RESTORE"] and res["stop_terms"]["first_stop"]["action"] == "RESTORE", res)
+for _res, _sig in (("signal", "KILL"), ("success", "TERM")):
+    res = gr.grade([INV], {INV: [kill_stop(INV, _res, es=_sig)]})
+    check("K8b an outside SIG%s (systemd result %r, killed, as measured) is READ-BY-HAND, never a restore" % (_sig, _res),
+          res["runs"][0]["outcome"] == L and acts(res) == ["READ-BY-HAND"] and res["stop_terms"]["first_stop"] is None
+          and res["stop_terms"]["read_by_hand"] == [INV], res)
+res = gr.grade([INV], {INV: [kill_stop(INV, "signal", es="9")]})
+check("K8c a signal written as a number (systemd writes the name) is READ-BY-HAND, never a restore",
+      acts(res) == ["READ-BY-HAND"] and res["stop_terms"]["first_stop"] is None, res)
 res = gr.grade([INV], {INV: [stop(es="1", result="exit-code", rc=receipt(code=1))]})
 check("K9 an exit 1 on a fault (not the catch-up page) is a real error: RESTORE",
       res["runs"][0]["outcome"] == L and acts(res) == ["RESTORE"], res)
 for _res in (None, "watchdog"):
-    res = gr.grade([INV], {INV: [stop(result=_res, ec="killed", es="9", rc=None)]})
+    res = gr.grade([INV], {INV: [stop(result=_res, ec="killed", es="KILL", rc=None)]})
     check("K10 systemd result %r is not a result: READ-BY-HAND, never a stop" % (_res,),
           res["runs"][0]["outcome"] == L and acts(res) == ["READ-BY-HAND"]
           and res["stop_terms"]["first_stop"] is None and res["stop_terms"]["read_by_hand"] == [INV], res)
@@ -1152,6 +1168,23 @@ check("K13 runs after the first stop are counted (lock skips excluded); the firs
       res["stop_terms"]["first_stop"]["invocation"] == INV and res["stop_terms"]["ran_past_stop"] == 2, res)
 check("K14 every grade says the damage check is not graded here and is read by hand",
       res["stop_terms"]["damage"].startswith("NOT GRADED") and "by hand" in res["stop_terms"]["damage"], res)
+for _mid, _label in (([stop(inv=INV2), stop(inv=INV2)], "two stop-post records"), (None, "no stop-post record")):
+    _m = {INV: [kill_stop(INV)], I3: [kill_stop(I3)]}
+    if _mid is not None:
+        _m[INV2] = _mid
+    res = gr.grade([INV, INV2, I3], _m)
+    check("K15 a memory stop straight after a NO-RECEIPT run (%s) is READ-BY-HAND, not RETRY: the chain cannot be "
+          "read across a broken record (Langston BLOCKER-1)" % _label,
+          acts(res) == ["RETRY", "READ-BY-HAND", "READ-BY-HAND"] and res["runs"][1]["outcome"] == "NO-RECEIPT"
+          and res["stop_terms"]["memory_stops"] == 2 and res["stop_terms"]["read_by_hand"] == [INV2, I3]
+          and res["stop_terms"]["tell_kyle"] == [INV], res)
+res = gr.grade([INV, INV2, I3, I5], {INV: [kill_stop(INV)], I3: [kill_stop(I3)], I5: [kill_stop(I5)]})
+check("K16 after a read-by-hand memory stop, the next memory stop in a row is PAUSE",
+      acts(res) == ["RETRY", "READ-BY-HAND", "READ-BY-HAND", "PAUSE"]
+      and res["stop_terms"]["first_stop"]["invocation"] == I5, res)
+res = gr.grade([INV, INV2], {INV: [kill_stop(INV, "timeout")]})
+check("K17 runs past the stop are runs other than lock skips: a NO-RECEIPT run after it counts (not the COUNTED set)",
+      res["runs"][1]["outcome"] == "NO-RECEIPT" and res["stop_terms"]["ran_past_stop"] == 1, res)
 
 print(NL + "PASS %d FAIL %d SKIP %d" % (PASS, FAIL, SKIP))
 sys.exit(1 if FAIL else 0)
