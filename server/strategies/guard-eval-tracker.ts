@@ -138,7 +138,7 @@ function _normalise(k: string, raw: unknown): GuardEvalRecord | null {
     console.error(`[guard-eval-tracker] checkpoint bucket "${k}" is not <strategy>::<registered asset class> with a record body — DISCARDING that bucket.`);
     return null;
   }
-  const r: GuardEvalRecord = { ..._blank(), ...((raw && typeof raw === 'object' ? raw : {}) as Partial<GuardEvalRecord>) };
+  const r: GuardEvalRecord = { ..._blank(), ...(raw as Partial<GuardEvalRecord>) };
   // Infinity does NOT survive JSON (serializes to null) — restore the min/max sentinels.
   r.rrMin = Number.isFinite(r.rrMin) ? r.rrMin : Infinity;
   r.rrMax = Number.isFinite(r.rrMax) ? r.rrMax : -Infinity;

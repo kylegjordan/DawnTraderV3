@@ -328,7 +328,12 @@ function _normalise(k: string, raw: unknown): ActiveFunnelRecord | null {
     return null;
   }
   // An array body is not a record: spreading it would copy its index keys into the bucket (Langston gate B fold check).
-  const v = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Partial<ActiveFunnelRecord>;
+  // It folds as a blank bucket, logged loudly: the log is the only carrier of the lost counts.
+  const isRecord = !!raw && typeof raw === 'object' && !Array.isArray(raw);
+  if (raw != null && !isRecord) {
+    console.error(`[active-funnel-tracker] checkpoint bucket "${k}" has a non-record body (${Array.isArray(raw) ? 'array' : typeof raw}) — folding it as a BLANK bucket.`);
+  }
+  const v = (isRecord ? raw : {}) as Partial<ActiveFunnelRecord>;
   const b = _blank();
   return {
     ...b, ...v,

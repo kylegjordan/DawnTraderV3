@@ -434,7 +434,9 @@ describe('active funnel normaliser — an array body is not spread into a bucket
       segmentStartedAt: '2026-12-27T00:00:00.000Z', savedAt: new Date().toISOString(),
       counts: { 'paper::crypto_spot': [7, 8] },
     }));
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     t.reloadCheckpointFromDisk();
+    expect(err.mock.calls.some(c => String(c[0]).includes('non-record body (array)'))).toBe(true);
     const s = t.getActiveFunnelStats('paper', 'crypto_spot') as Record<string, unknown>;
     expect('0' in s || '1' in s).toBe(false);
     expect(s.signalsGenerated).toBe(0);
