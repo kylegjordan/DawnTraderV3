@@ -19,6 +19,7 @@
 
 ## 3. Other rows
 - `STORAGE_POLICY` F.2: the file sink's size and "no backup" line updated, and its tiering recorded.
+- `STORAGE_POLICY` §3 (and §9A if it applies): a row for `outcome_corpus_capture_ledger`. It is registered `archive: true` in the retention sweep (`server/scripts/b75-retention-sweep.ts:306`, `minute_start`, `outcome_corpus_capture_ledger.hot_retention_days`) but has no STORAGE_POLICY row (absent at `a7021a89c`; the same search finds `signal_eval_archive` 6 times). Under §2.5 a table absent from §3 is unreviewed, and a missing retention key aborts the whole sweep, so the row states the key, its seeded value and the archive tier. Routed by Langston at row 1e Step 1 (`1587110162781708299`, disposition 2), relayed by OLD (`1587112318536388762`, 14:17:44Z).
 - `PHASE_19_PLAN` 2.4g-4 member (iii): annotate the xStock `realDiAtOpen` fill and the C-10 formula difference.
 - `RUNNING_ISSUES` `#596`: settled per P7 (the exit archive is authoritative for filled non-twin closes; the file sink for twins and never-filled).
 - `SPRINT_TO_LIVE_PLAN` row 103 (line 455 when drafted): QUEUED → the live state.
