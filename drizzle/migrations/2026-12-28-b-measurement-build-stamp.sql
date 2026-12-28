@@ -11,6 +11,9 @@
 --   2. writer_boot_id uuid on every table in ADDED_TABLES (server/core/build-stamp-population.ts, the ONE list; its test
 --      reads this file and fails if the two disagree). Nullable, NO default: every writer states it (A-2.6), and rows
 --      written before this release stay NULL, which is what they are (unknown writer), never a guessed boot.
+--   2a. writer_boot(uuid) (P-7): a study query's one-call lookup from a record's writer_boot_id to its process_boots
+--      row. A function, not per-table views: a view over a population table would freeze its column list and block
+--      every later DROP COLUMN or ALTER TYPE on 27 tables (pre-audit §0 item 7).
 --   3. Post-conditions RAISE unless every table in ADDED_TABLES and CARRIED_TABLES has writer_boot_id as uuid, the added
 --      ones nullable with no default, and process_boots has its key and checks.
 --
@@ -54,6 +57,18 @@ COMMENT ON COLUMN process_boots.build_sha IS
   'The 40-character commit the process ran: the bundle''s build define for the server, git rev-parse HEAD at script start for a script. NULL when the process carried no valid identity; never a guessed value.';
 COMMENT ON COLUMN process_boots.dirty IS
   'Scripts only: true when git status --porcelain was non-empty at script start, so build_sha does not name the code that ran. NULL for the server (its code is the bundle).';
+COMMIT;
+
+-- P-7: the reader's lookup. Three outcomes a study must keep apart, and the function keeps them apart:
+--   (writer_boot(t.writer_boot_id)).boot_id IS NULL      -> no boot row: a NULL stamp, or a boot row that never landed
+--   ... boot_id present, build_sha NULL                   -> the process ran with no build identity
+--   ... boot_id present, build_sha set                    -> the build that wrote the record (check dirty for scripts)
+BEGIN;
+CREATE OR REPLACE FUNCTION writer_boot(p_boot_id uuid) RETURNS process_boots
+  LANGUAGE sql STABLE PARALLEL SAFE
+  AS $fn$ SELECT * FROM process_boots WHERE boot_id = p_boot_id $fn$;
+COMMENT ON FUNCTION writer_boot(uuid) IS
+  'B-MEASUREMENT-BUILD-STAMP (KD-284) P-7: the process_boots row a record''s writer_boot_id names, e.g. (writer_boot(writer_boot_id)).build_sha. Test boot_id IS NULL for "no boot row", never build_sha: build_sha is also NULL for a boot that carried no build.';
 COMMIT;
 
 BEGIN;
@@ -316,5 +331,8 @@ BEGIN
          AND conname IN ('process_boots_pkey', 'process_boots_build_sha_shape', 'process_boots_kind_shape',
                          'process_boots_dirty_for_scripts', 'process_boots_pid_positive')) <> 5 THEN
     RAISE EXCEPTION 'B-MEASUREMENT-BUILD-STAMP: process_boots is missing its key or a check';
+  END IF;
+  IF to_regprocedure('public.writer_boot(uuid)') IS NULL THEN
+    RAISE EXCEPTION 'B-MEASUREMENT-BUILD-STAMP: the writer_boot(uuid) lookup (P-7) was not created';
   END IF;
 END $$;

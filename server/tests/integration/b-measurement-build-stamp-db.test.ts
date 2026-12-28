@@ -85,5 +85,19 @@ describe.skipIf(!DB)('B-MEASUREMENT-BUILD-STAMP on real PostgreSQL', () => {
       expect(await insert({ boot_id: id })).toBe('ok');
       expect(await insert({ boot_id: id })).toContain('process_boots_pkey');
     });
+
+    // P-7: the reader's lookup keeps "no boot row" apart from "a boot with no build".
+    it('writer_boot(uuid) returns the boot row, and tells a missing row from a boot with no build', async () => {
+      const withBuild = randomUUID();
+      const noBuild = randomUUID();
+      expect(await insert({ boot_id: withBuild })).toBe('ok');
+      expect(await insert({ boot_id: noBuild, build_sha: null })).toBe('ok');
+      const read = async (id: string | null) => (await client.query(
+        `SELECT (writer_boot($1::uuid)).boot_id::text AS boot_id, (writer_boot($1::uuid)).build_sha AS build_sha`, [id])).rows[0];
+      expect(await read(withBuild)).toEqual({ boot_id: withBuild, build_sha: SHA });
+      expect(await read(noBuild)).toEqual({ boot_id: noBuild, build_sha: null });
+      expect(await read(randomUUID())).toEqual({ boot_id: null, build_sha: null });
+      expect(await read(null)).toEqual({ boot_id: null, build_sha: null });
+    });
   });
 });

@@ -153,6 +153,8 @@ COMMIT;
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
+-- P-7's lookup returns the table's row type, so it goes first: the table cannot be dropped while it exists.
+DROP FUNCTION IF EXISTS writer_boot(uuid);
 DROP TABLE IF EXISTS process_boots;
 DELETE FROM _migrations WHERE name = '2026-12-28-b-measurement-build-stamp.sql';
 COMMIT;
