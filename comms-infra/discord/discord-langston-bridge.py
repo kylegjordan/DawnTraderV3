@@ -1217,7 +1217,13 @@ def read_live_rows(ids):
     pats = ["-e %s" % i for i in ids if re.fullmatch(al.UUID, i)]
     if not pats:                              # Langston r2 record 3: never run a grep with no pattern
         return {}
-    cmd = "grep -F " + " ".join(pats) + " /var/log/dawntrader/system-alerts.jsonl"
+    # B-XSTOCK-SCAN-STALLS design B r2 C4: the two-file rule. Compaction moves resolved rows older than 7 days to
+    # the archive, so the archive is read FIRST and the live file second, and parse_live_rows keeps the LAST row per
+    # id. Before the first compaction the archive does not exist and is skipped; one that exists but cannot be read
+    # makes grep exit 2, which reports every row unreadable (escalated), never a silent live-only answer.
+    archive = "/var/log/dawntrader/system-alerts.archive.jsonl"
+    cmd = ("f=; [ -e %s ] && f=%s; grep -h -F " % (archive, archive)) + " ".join(pats) + \
+        " $f /var/log/dawntrader/system-alerts.jsonl"
     try:
         r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "staging", cmd],
                            env=dict(os.environ, HOME=WORK_DIR), capture_output=True, text=True, timeout=60)
