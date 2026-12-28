@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   BUCKET_MS, LIVE_WINDOW_MS, aggregate, armA, armAPrime, armB, atrWindowBounds, bucketOf, confusion, gradePrediction, mergeNewestWins, minutesAt,
-  minutesSql, positiveControl, classifyRecount, recountSql, storedSql, summarizeRecount, wholeSql, type Bar, type RecountRow, type Row1m,
+  minutesSql, positiveControl, classifyRecount, controlStillWhole, predictionGradable, recountSql, storedSql, summarizeRecount, wholeSql, type Bar, type RecountRow, type Row1m,
 } from '../../scripts/w20c/regime-ab-707';
 
 const MIN = 60_000;
@@ -183,57 +183,92 @@ describe('the named prediction — graded on fixed thresholds', () => {
   });
 });
 
-describe("KD-286's recount — match, cut, revised, no-source", () => {
-  it('classes a whole-bucket reproduction as match, a tail-only one as cut, none as revised, no minutes as no-source', () => {
-    expect(classifyRecount({ minutes: 15, tailJ: 15 })).toBe('match');
-    expect(classifyRecount({ minutes: 15, tailJ: 7 })).toBe('cut');
-    expect(classifyRecount({ minutes: 15, tailJ: null })).toBe('revised');
-    expect(classifyRecount({ minutes: null, tailJ: null })).toBe('no-source');
-    expect(classifyRecount({ minutes: 0, tailJ: null })).toBe('no-source');
+describe("KD-286's recount — match, cut, head, unexplained, no-source (design r2)", () => {
+  it('classes whole as match, tail-only as cut, head-only as head, neither as unexplained, no minutes as no-source', () => {
+    expect(classifyRecount({ minutes: 15, tailJ: 15, headJ: 15 })).toBe('match');
+    expect(classifyRecount({ minutes: 15, tailJ: 7, headJ: null })).toBe('cut');
+    expect(classifyRecount({ minutes: 15, tailJ: null, headJ: 9 })).toBe('head');
+    expect(classifyRecount({ minutes: 15, tailJ: null, headJ: null })).toBe('unexplained');
+    expect(classifyRecount({ minutes: null, tailJ: null, headJ: null })).toBe('no-source');
+    expect(classifyRecount({ minutes: 0, tailJ: null, headJ: null })).toBe('no-source');
   });
-  it('summarises counts per outcome with symbols and the certified share, and samples cut bars deterministically', () => {
-    const row = (symbol: string, i: number, minutes: number | null, tailJ: number | null, certified = false): RecountRow => ({
-      symbol, timestamp: T0 + i * BUCKET_MS, storedVolume: 7, storedHigh: 1, storedLow: 0, certified, wholeVolume: 15, wholeHigh: 1, wholeLow: 0, minutes, tailJ,
-    });
-    const rows = [row('A', 0, 15, 15, true), row('A', 1, 15, 8), row('B', 0, 15, 3), row('B', 1, 15, null), row('C', 0, null, null)];
+  const row = (symbol: string, i: number, minutes: number | null, tailJ: number | null, headJ: number | null = null, certified = false): RecountRow => ({
+    symbol, timestamp: T0 + i * BUCKET_MS, storedVolume: 7, storedHigh: 1, storedLow: 0, certified, wholeVolume: 15, wholeHigh: 1, wholeLow: 0, minutes, tailJ, headJ,
+  });
+  it('summarises counts per outcome with symbols and the certified share, and samples cut, head and unexplained bars', () => {
+    const rows = [row('A', 0, 15, 15, 15, true), row('A', 1, 15, 8), row('B', 0, 15, 3), row('B', 1, 15, null), row('C', 0, null, null), row('C', 1, 15, null, 4)];
     const s = summarizeRecount(rows, 1);
-    expect(s).toMatchObject({ bars: 5, symbols: 3 });
+    expect(s).toMatchObject({ bars: 6, symbols: 3 });
     expect(s.byOutcome.match).toEqual({ bars: 1, symbols: 1, certified: 1 });
     expect(s.byOutcome.cut).toEqual({ bars: 2, symbols: 2, certified: 0 });
-    expect(s.byOutcome.revised.bars).toBe(1);
+    expect(s.byOutcome.head.bars).toBe(1);
+    expect(s.byOutcome.unexplained.bars).toBe(1);
     expect(s.byOutcome['no-source'].bars).toBe(1);
-    expect(s.cutSample).toHaveLength(1);
-    expect(s.cutSample[0]).toMatchObject({ symbol: 'A', lostMinutes: 7 });
+    expect(s.samples.cut).toHaveLength(1);
+    expect(s.samples.cut[0]).toMatchObject({ symbol: 'A', lostMinutes: 7 });
+    expect(s.samples.head[0]).toMatchObject({ symbol: 'C', lostMinutes: 11 });
+    expect(s.samples.unexplained[0]).toMatchObject({ symbol: 'B', lostMinutes: null });
+    expect(s.knownGood).toEqual({ verdict: 'NOT RUN' });
+  });
+  it('the known-good arm is summarised apart: PASS when the recent bars all match, CHECK BROKEN on one cut, EMPTY with none', () => {
+    const good = summarizeRecount([row('A', 0, 15, 8), row('A', 5, 15, 15), row('B', 5, 15, 15)], 50, T0 + 5 * BUCKET_MS);
+    expect(good.bars).toBe(1);
+    expect(good.byOutcome.cut.bars).toBe(1);
+    expect(good.knownGood).toMatchObject({ verdict: 'PASS', bars: 2, matchShare: 1 });
+    const bad = summarizeRecount([row('A', 5, 15, 15), row('B', 5, 15, 8)], 50, T0 + 5 * BUCKET_MS);
+    expect(bad.knownGood).toMatchObject({ verdict: 'CHECK BROKEN' });
+    expect(summarizeRecount([row('A', 0, 15, 15)], 50, T0 + 5 * BUCKET_MS).knownGood).toMatchObject({ verdict: 'EMPTY' });
+  });
+  it('splits the graded bars at the first write-back after the last prewarm (bucketOf(P) - 23 buckets)', () => {
+    const P = T0 + 30 * BUCKET_MS + 5 * MIN;
+    const s = summarizeRecount([row('A', 6, 15, 8), row('A', 7, 15, 8), row('B', 7, 15, 15), row('B', 2, 15, 15)], 50, null, P);
+    expect(s.byExposure).toMatchObject({ exposedFromIso: new Date(T0 + 7 * BUCKET_MS).toISOString() });
+    const e = s.byExposure as any;
+    expect(e.sincePrewarm.byOutcome.cut.bars).toBe(1);
+    expect(e.sincePrewarm.bars).toBe(2);
+    expect(e.beforePrewarm.byOutcome.cut.bars).toBe(1);
+    expect(summarizeRecount([row('A', 0, 15, 15)]).byExposure).toMatchObject({ verdict: expect.stringMatching(/NOT SPLIT/) });
   });
   it('reads the 1m record newest-version-first, compares on the tail, never reads source_bar_count, and refuses an off-boundary window', () => {
     const sql = recountSql(['AAPLx/USD'], '2026-12-28T00:00:00Z', '2026-12-28T15:00:00Z');
     expect(sql).toMatch(/captured_at DESC, id DESC/);
     expect(sql).toMatch(/ORDER BY interval_begin DESC/);
     expect(sql).toMatch(/1e-9 \* greatest/);
+    expect(sql).toMatch(/ORDER BY interval_begin ASC/);
+    expect(sql).toMatch(/AS head_j/);
     expect(sql).not.toMatch(/source_bar_count/);
     expect(() => recountSql(['A'], '2026-12-28T00:01:00Z', '2026-12-28T15:00:00Z')).toThrow(/15m boundary/);
   });
 });
 
+describe('control timing and the seen moments', () => {
+  it('a control window is whole only while it starts at or after bucketOf(read) - 22 buckets', () => {
+    const read = Date.parse('2026-12-29T05:44:00Z');
+    expect(controlStillWhole(Date.parse('2026-12-29T00:00:00Z'), read)).toBe(true);
+    expect(controlStillWhole(Date.parse('2026-12-29T00:00:00Z'), Date.parse('2026-12-29T05:45:00Z'))).toBe(false);
+  });
+  it('the Dec 22 smoke moments are never graded against the prediction; others are', () => {
+    expect(predictionGradable(Date.parse('2026-12-22T22:52:00Z'))).toBe(false);
+    expect(predictionGradable(Date.parse('2026-12-22T23:52:00Z'))).toBe(false);
+    expect(predictionGradable(Date.parse('2026-12-29T01:00:00Z'))).toBe(true);
+  });
+});
+
 describe('the read driver (offline parts)', async () => {
-  const { oneResult, windows, symbolsSql, spanSql, parseServing, toRecountRows, latestRecountEnd } = await import('../../scripts/w20c/regime-ab-707-read');
+  const { oneResult, windows, symbolsSql, parseServing, toRecountRows, latestRecountEnd } = await import('../../scripts/w20c/regime-ab-707-read');
   it('parses recount rows with an empty cell as null, never zero, and leaves 20 minutes of arrival lag', () => {
-    const [r] = toRecountRows([{ symbol: 'A', timestamp: '1', stored_volume: '7', stored_high: '1', stored_low: '0', certified: 'f', whole_volume: '', whole_high: '', whole_low: '', minutes: '', tail_j: '' }]);
-    expect(r).toMatchObject({ certified: false, wholeVolume: null, minutes: null, tailJ: null });
+    const [r] = toRecountRows([{ symbol: 'A', timestamp: '1', stored_volume: '7', stored_high: '1', stored_low: '0', certified: 'f', whole_volume: '', whole_high: '', whole_low: '', minutes: '', tail_j: '', head_j: '' }]);
+    expect(r).toMatchObject({ certified: false, wholeVolume: null, minutes: null, tailJ: null, headJ: null });
     expect(latestRecountEnd(Date.parse('2026-12-28T15:34:00Z'))).toBe(Date.parse('2026-12-28T15:00:00Z'));
     expect(latestRecountEnd(Date.parse('2026-12-28T15:35:00Z'))).toBe(Date.parse('2026-12-28T15:15:00Z'));
   });
-  it('reads the serving build only in the expected shape', () => {
-    expect(parseServing('cb572666b0000000000000000000000000000000\n153873\n')).toEqual({ sha: 'cb572666b0000000000000000000000000000000', pid: '153873' });
-    expect(() => parseServing('cb572666b\n153873\n')).toThrow(/unexpected output/);
-    expect(() => parseServing('cb572666b0000000000000000000000000000000\n')).toThrow(/unexpected output/);
-  });
-  it('bounds the span query to the two raw-ATR strategies, the 15 newest stored bars and a 15-minute decision search', () => {
-    const sql = spanSql('2026-12-07T00:00:00Z', '2026-12-28T00:00:00Z');
-    expect(sql).toMatch(/strategy IN \('strong_bull_trend', 'vwap_pullback'\)/);
-    expect(sql).toMatch(/LIMIT 15/);
-    expect(sql).toMatch(/interval '15 minutes'/);
-    expect(sql).not.toMatch(/\\/);
+  it('reads the RUNNING build (BUILD_SHA, pm2 pid, its start time) only in the expected shape', () => {
+    const sha = 'cb572666b0000000000000000000000000000000';
+    expect(parseServing(`${sha}\n153873\nSun Dec 27 09:12:30 2026\n`)).toEqual({ sha, pid: '153873', startedAt: new Date(Date.parse('Sun Dec 27 09:12:30 2026')).toISOString() });
+    expect(() => parseServing('cb572666b\n153873\nSun Dec 27 09:12:30 2026\n')).toThrow(/unexpected output/);
+    expect(() => parseServing(`${sha}\n153873\n`)).toThrow(/unexpected output/);
+    expect(() => parseServing(`${sha}\n0\nSun Dec 27 09:12:30 2026\n`)).toThrow(/unexpected output/);
+    expect(() => parseServing(`${sha}\n153873\nnot a time\n`)).toThrow(/unexpected output/);
   });
   it('takes the result block only after the statement timeout reads back as set', () => {
     const ok = 'statement_timeout\n2min\nsymbol\nAAPLx/USD\n';

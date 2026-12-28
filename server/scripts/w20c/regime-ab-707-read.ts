@@ -5,21 +5,27 @@
  *
  *   npx tsx server/scripts/w20c/regime-ab-707-read.ts --out <dir> --moments-from <iso> --moments-to <iso> --step-minutes 15 \
  *     --history-days <n> --chunk <symbols per call> --max-calls <n> [--atr-end <iso>] \
- *     [--control-from <iso> --control-to <iso>] [--span-from <iso> --span-to <iso>] [--expect-serving <40-char sha>] \
- *     [--recount-from <iso> --recount-to <iso>]
+ *     [--control-from <iso> --control-to <iso>] (--expect-serving <40-char sha> | --ungraded) \
+ *     [--recount-from <iso> --recount-to <iso> --last-prewarm <iso>]
  *
  *   --recount-from/--recount-to  KD-286's before-fix control (PM 1587076909437554743): every stored 15m bar starting in the
- *     window, recounted from the 1m record and classed match / cut / revised / no-source (`recountSql`, `classifyRecount`);
- *     writes recount.csv and recount-summary.json (hit counts, symbols and bars compared, a sample of cut bars). The window
- *     ends at least 20 minutes before the run starts, so no graded bucket is still inside the arrival lag.
+ *     window, recounted from the 1m record and classed match / cut / head / unexplained / no-source (`recountSql`,
+ *     `classifyRecount`); writes recount.csv and recount-summary.json (hit counts, symbols and bars compared, samples of
+ *     cut, head and unexplained bars, the known-good arm, and the split at the last prewarm). The window ends at least 20
+ *     minutes before the run starts, so no graded bucket is still inside the arrival lag.
+ *   --last-prewarm  REQUIRED with a recount: the instant of the last SHUTDOWN/RESTART prewarm, read from the app log
+ *     (`[PREWARM_RESTART] OK` / `[PREWARM_SHUTDOWN] OK`); it must precede the run.
  *
- *   --control-from/--control-to  the positive-control window (15m boundaries, inside the history window): buckets that
- *     were still inside the live overlay when the read ran; the engine step checks stored == recount there.
- *   --span-from/--span-to  one more call (Langston 1587072945212104767): per strong_bull_trend / vwap_pullback xStock
- *     paper open in that window, the hours the 15 stored bars ending at its settled bucket span (`spanSql`).
- *   --expect-serving  the serving build is read at the start and at the end (git HEAD of the app checkout and the pm2
- *     pid); both shas must equal this one or the run is NOT a before-fix run (PM 1587074053020188713 guard). A restart
- *     on the same build is recorded, not refused.
+ *   --control-from/--control-to  the positive-control window (15m boundaries, inside the history window): buckets the
+ *     store still held WHOLE when the stored bars were read. Valid only while control-from >= bucketOf(stored-read time)
+ *     - 22 buckets (`controlStillWhole`; ANALYST): checked before the run and before every stored call; a breach voids the
+ *     control (moments.json `controlVoid`), never the run, and the engine step reports it VOID, not FAIL.
+ *   --expect-serving  REQUIRED for a graded run (else pass --ungraded): the running build is read at the start and at the
+ *     end (`dist/BUILD_SHA`, the pm2 pid and its start time; not git HEAD, which dt-deploy moves before it builds, ANALYST);
+ *     both shas must equal this one or the run is NOT a before-fix run (PM 1587074053020188713 guard). A restart on the
+ *     same build is recorded, not refused.
+ *   (Langston's span question, 1587072945212104767, is answered by ANALYST's committed query `3512c42d6`, 262 of 262
+ *     opens matched; this harness carries no copy of it.)
  *
  * Writes into --out (refuses a directory that already holds files): snapshot.json, stored.csv, whole.csv, minutes.csv,
  * moments.json, run.json (every call: label, wall time, rows, sha256 of what it wrote). The engine step is
@@ -37,7 +43,7 @@ import { execFileSync } from 'child_process';
 import { DtSqlClient, DT_SQL_BUSY_DEFAULTS, csvBlocks, parseCsv } from './dt-sql-client';
 import { SETTINGS_SNAPSHOT_SQL, sshPoolCheck, sshTransport, toSnapshotRows } from './extract';
 import { assertNoBackslash, isoLiteral, pgDurationMs, statementTimeoutSeconds, timeoutStatement } from './extract-sql';
-import { BUCKET_MS, LIVE_WINDOW_MS, bucketOf, minutesSql, recountSql, storedSql, summarizeRecount, wholeSql, type RecountRow } from './regime-ab-707';
+import { BUCKET_MS, LIVE_WINDOW_MS, bucketOf, controlStillWhole, minutesSql, recountSql, storedSql, summarizeRecount, wholeSql, type RecountRow } from './regime-ab-707';
 
 function arg(name: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -66,14 +72,13 @@ export const SYMBOLS_HEADER = ['symbol'] as const;
 export const STORED_HEADER = ['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume', 'captured_ms', 'aggregate_revision_id'] as const;
 export const WHOLE_HEADER = ['symbol', 'timestamp', 'open', 'high', 'low', 'close', 'volume', 'minutes'] as const;
 export const MINUTES_HEADER = ['symbol', 'id', 'ib_ms', 'captured_ms', 'visible_ms', 'open', 'high', 'low', 'close', 'volume'] as const;
-export const SPAN_HEADER = ['trade_id', 'symbol', 'strategy', 'entry_time', 'decided_at', 'settled_bucket_ts', 'stop_matched', 'ind_atr', 'bars', 'oldest_bucket', 'newest_bucket', 'span_hours'] as const;
-export const RECOUNT_HEADER = ['symbol', 'timestamp', 'stored_volume', 'stored_high', 'stored_low', 'certified', 'whole_volume', 'whole_high', 'whole_low', 'minutes', 'tail_j'] as const;
+export const RECOUNT_HEADER = ['symbol', 'timestamp', 'stored_volume', 'stored_high', 'stored_low', 'certified', 'whole_volume', 'whole_high', 'whole_low', 'minutes', 'tail_j', 'head_j'] as const;
 /** Parses recount.csv rows into the engine's shape; an empty cell is null, never zero. */
 export function toRecountRows(rows: Array<Record<string, string>>): RecountRow[] {
   const n = (v: string) => (v === '' ? null : Number(v));
   return rows.map((r) => ({
     symbol: r.symbol, timestamp: Number(r.timestamp), storedVolume: Number(r.stored_volume), storedHigh: Number(r.stored_high), storedLow: Number(r.stored_low),
-    certified: r.certified === 't' || r.certified === 'true', wholeVolume: n(r.whole_volume), wholeHigh: n(r.whole_high), wholeLow: n(r.whole_low), minutes: n(r.minutes), tailJ: n(r.tail_j),
+    certified: r.certified === 't' || r.certified === 'true', wholeVolume: n(r.whole_volume), wholeHigh: n(r.whole_high), wholeLow: n(r.whole_low), minutes: n(r.minutes), tailJ: n(r.tail_j), headJ: n(r.head_j),
   }));
 }
 /** The latest recount end a run starting at nowMs may grade: 20 minutes of arrival lag, floored to a bucket boundary. */
@@ -87,52 +92,19 @@ export function symbolsSql(toIso: string): string {
 }
 
 /**
- * Langston's span query: per strong_bull_trend / vwap_pullback xStock paper open with entry_time in [fromIso, toIso), its
- * decision row (the newest provenance row for the same symbol and strategy in the 15 minutes before the entry, preferring
- * one whose stop equals the trade's) and the hours from the oldest of the 15 stored bars ending at that decision's settled
- * bucket to the settled bucket. 15 x 15m is 3.5 h between the first and last bar start, so a longer span is the thin-name
- * signature. LIMITS: the stored bars are TODAY's rows (a bucket created or rewritten later reads as it is now); a trade
- * with no decision row in the 15 minutes reads with empty decision columns, counted, never dropped.
+ * Reads the RUNNING build on staging: `dist/BUILD_SHA` (written by dt-deploy, `scripts/dt-deploy.sh`), the pm2 pid and that
+ * process's start time. Throws when any line is not the expected shape: a failed read refuses, never passes.
  */
-export function spanSql(fromIso: string, toIso: string): string {
-  return assertNoBackslash(`WITH opens AS (
-  SELECT t.id, t.symbol, t.strategy, t.entry_time, t.stop_price
-    FROM trades t
-   WHERE t.asset_class = 'xstock' AND t.mode = 'paper' AND t.strategy IN ('strong_bull_trend', 'vwap_pullback')
-     AND t.entry_time >= ${isoLiteral(fromIso)} AND t.entry_time < ${isoLiteral(toIso)}
-), dec AS (
-  SELECT o.*, p.captured_at AS decided_at, p.settled_bucket_ts, p.ind_atr, p.resolved_stop_price
-    FROM opens o
-    LEFT JOIN LATERAL (
-      SELECT q.captured_at, q.settled_bucket_ts, q.ind_atr, q.resolved_stop_price
-        FROM signal_eval_provenance q
-       WHERE q.symbol = o.symbol AND q.strategy = o.strategy AND q.asset_class = 'xstock'
-         AND q.captured_at <= o.entry_time AND q.captured_at > o.entry_time - interval '15 minutes'
-       ORDER BY (q.resolved_stop_price = o.stop_price) DESC NULLS LAST, q.captured_at DESC
-       LIMIT 1) p ON true
-)
-SELECT d.id AS trade_id, d.symbol, d.strategy, d.entry_time, d.decided_at, d.settled_bucket_ts,
-       (d.resolved_stop_price = d.stop_price) AS stop_matched, d.ind_atr,
-       w.bars, w.oldest_bucket, w.newest_bucket,
-       round((extract(epoch from (d.settled_bucket_ts - w.oldest_bucket)) / 3600)::numeric, 3) AS span_hours
-  FROM dec d
-  LEFT JOIN LATERAL (
-    SELECT count(*) AS bars, min(z.bucket_ts) AS oldest_bucket, max(z.bucket_ts) AS newest_bucket
-      FROM (SELECT s.bucket_ts FROM xstock_spot_ohlc_15m_snapshot s
-             WHERE s.symbol = d.symbol AND s.bucket_ts <= d.settled_bucket_ts
-             ORDER BY s.bucket_ts DESC LIMIT 15) z) w ON d.settled_bucket_ts IS NOT NULL
- ORDER BY d.entry_time, d.id;`);
-}
-
-/** Reads the serving build on staging: the app checkout's HEAD and the pm2 pid. Throws when either line is not the expected shape. */
-export function parseServing(out: string): { sha: string; pid: string } {
-  const lines = out.trim().split(/\r?\n/);
-  if (lines.length !== 2 || !/^[0-9a-f]{40}$/.test(lines[0]) || !/^[0-9]+$/.test(lines[1])) throw new Error(`serving read: unexpected output ${JSON.stringify(out.slice(0, 200))}`);
-  return { sha: lines[0], pid: lines[1] };
+export function parseServing(out: string): { sha: string; pid: string; startedAt: string } {
+  const lines = out.trim().split(/\r?\n/).map((l) => l.trim());
+  if (lines.length !== 3 || !/^[0-9a-f]{40}$/.test(lines[0]) || !/^[1-9][0-9]*$/.test(lines[1]) || !Number.isFinite(Date.parse(lines[2])))
+    throw new Error(`serving read: unexpected output ${JSON.stringify(out.slice(0, 200))}`);
+  return { sha: lines[0], pid: lines[1], startedAt: new Date(Date.parse(lines[2])).toISOString() };
 }
 const STAGING_DEPLOY = 'deploy@188.245.193.8';
 function readServing(): { sha: string; pid: string; at: string } {
-  const out = execFileSync('ssh', ['-o', 'BatchMode=yes', STAGING_DEPLOY, 'git -C /home/deploy/dawntrader rev-parse HEAD && pm2 pid dawntrader'], { encoding: 'utf8' });
+  const out = execFileSync('ssh', ['-o', 'BatchMode=yes', STAGING_DEPLOY,
+    'cat /home/deploy/dawntrader/dist/BUILD_SHA && P=$(pm2 pid dawntrader) && echo "$P" && LC_ALL=C ps -o lstart= -p "$P"'], { encoding: 'utf8' });
   return { ...parseServing(out), at: iso(Date.now()) };
 }
 
@@ -167,9 +139,8 @@ async function main(): Promise<void> {
     if (!(ct > cf) || cf % BUCKET_MS !== 0 || ct % BUCKET_MS !== 0) throw new Error('the control window must be non-empty and on 15m boundaries');
     if (cf < Date.parse(w.histFrom) || ct > Date.parse(w.histTo)) throw new Error('the control window must sit inside the history window');
   }
-  const span = [opt('span-from'), opt('span-to')];
-  if ((span[0] === null) !== (span[1] === null)) throw new Error('--span-from and --span-to go together');
-  if (span[0] !== null && !(Date.parse(span[1] as string) > Date.parse(span[0] as string))) throw new Error('--span-from must be before --span-to');
+  if (control[0] !== null && !controlStillWhole(Date.parse(control[0] as string), Date.now()))
+    throw new Error(`the control window starts before ${iso(bucketOf(Date.now()) - 22 * BUCKET_MS)}: the store no longer holds it whole`);
   const recount = [opt('recount-from'), opt('recount-to')];
   if ((recount[0] === null) !== (recount[1] === null)) throw new Error('--recount-from and --recount-to go together');
   if (recount[0] !== null) {
@@ -177,8 +148,13 @@ async function main(): Promise<void> {
     if (!(rt > rf) || rf % BUCKET_MS !== 0 || rt % BUCKET_MS !== 0) throw new Error('the recount window must be non-empty and on 15m boundaries');
     if (rt > latestRecountEnd(Date.now())) throw new Error(`the recount window must end by ${iso(latestRecountEnd(Date.now()))} (20 minutes of arrival lag)`);
   }
+  const lastPrewarm = opt('last-prewarm');
+  if ((recount[0] === null) !== (lastPrewarm === null)) throw new Error('--last-prewarm goes with --recount-from/--recount-to, and is required there');
+  if (lastPrewarm !== null && !(Date.parse(lastPrewarm) < Date.now())) throw new Error('--last-prewarm must be a time before now');
   const expectServing = opt('expect-serving');
   if (expectServing !== null && !/^[0-9a-f]{40}$/.test(expectServing)) throw new Error('--expect-serving takes a full 40-character sha');
+  const ungraded = process.argv.includes('--ungraded');
+  if ((expectServing === null) === !ungraded) throw new Error('pass exactly one of --expect-serving <sha> (a graded run) or --ungraded');
   const client = new DtSqlClient(sshTransport(), { maxQueryCalls: int('max-calls'), ...DT_SQL_BUSY_DEFAULTS });
   const pool = sshPoolCheck();
   const startMs = Date.now();
@@ -210,7 +186,10 @@ async function main(): Promise<void> {
     for (let i = 0; i < symbols.length; i += chunk) {
       const s = symbols.slice(i, i + chunk);
       const tag = `${i / chunk + 1}/${Math.ceil(symbols.length / chunk)}`;
+      if (control[0] !== null && !run.controlVoid && !controlStillWhole(Date.parse(control[0] as string), Date.now()))
+        run.controlVoid = `stored ${tag} read at ${iso(Date.now())}, after the control window left the whole part of the store`;
       parts.stored.push(await call(`stored ${tag}`, storedSql(s, w.histFrom, w.histTo), STORED_HEADER));
+      if (run.storedFirstMs === undefined) run.storedFirstMs = Date.now();
       parts.whole.push(await call(`whole ${tag}`, wholeSql(s, w.histFrom, w.histTo), WHOLE_HEADER));
       parts.minutes.push(await call(`minutes ${tag}`, minutesSql(s, w.minFrom, w.minTo), MINUTES_HEADER));
       if (recount[0] !== null) parts.recount.push(await call(`recount ${tag}`, recountSql(s, recount[0] as string, recount[1] as string), RECOUNT_HEADER));
@@ -222,11 +201,13 @@ async function main(): Promise<void> {
     if (recount[0] !== null) {
       const rows = toRecountRows(parseCsv(fs.readFileSync(path.join(out, 'recount.csv'), 'utf8')) as any);
       run.recount = { from: recount[0], to: recount[1], lagMinutes: 20 };
-      fs.writeFileSync(path.join(out, 'recount-summary.json'), JSON.stringify({ ...run.recount, ...summarizeRecount(rows) }, null, 1));
+      // Known-good arm: the store still held these whole when the FIRST stored chunk was read (conservative for later chunks).
+      const knownGoodFrom = bucketOf(run.storedFirstMs) - 22 * BUCKET_MS;
+      fs.writeFileSync(path.join(out, 'recount-summary.json'), JSON.stringify({ ...run.recount, ...summarizeRecount(rows, 50, knownGoodFrom, Date.parse(lastPrewarm as string)) }, null, 1));
     }
-    if (span[0] !== null) fs.writeFileSync(path.join(out, 'span.csv'), await call('span', spanSql(span[0] as string, span[1] as string), SPAN_HEADER));
-    fs.writeFileSync(path.join(out, 'moments.json'), JSON.stringify({ fromIso: iso(fromMs), toIso: iso(toMs), stepMinutes: step, atrEndIso: atrEnd, controlFromIso: control[0], controlToIso: control[1] }));
+    fs.writeFileSync(path.join(out, 'moments.json'), JSON.stringify({ fromIso: iso(fromMs), toIso: iso(toMs), stepMinutes: step, atrEndIso: atrEnd, controlFromIso: control[0], controlToIso: control[1], controlVoid: run.controlVoid ?? null }));
     run.servingAtEnd = readServing();
+    run.graded = !ungraded;
     if (expectServing !== null) {
       const ok = run.servingAtStart.sha === expectServing && run.servingAtEnd.sha === expectServing;
       run.servingGuard = { expected: expectServing, verdict: ok ? 'PASS' : 'FAIL — not a before-fix run' };

@@ -221,6 +221,24 @@ export const PREDICTION = {
   minCells: 10,
 } as const;
 export type PredictionVerdict = 'CONFIRMED' | 'REFUTED' | 'UNDECIDED' | 'UNDERPOWERED';
+/**
+ * Moments whose A vs B regimes were SEEN before `PREDICTION` was written (ANALYST 1587083...: the Dec 22 engine smoke printed
+ * an A -> B transition table, 15 moments, one off-diagonal). They are never graded against the prediction. Inclusive.
+ */
+export const PREDICTION_SEEN = [{ fromIso: '2026-12-22T22:52:00Z', toIso: '2026-12-22T23:52:00Z' }] as const;
+export function predictionGradable(tMs: number): boolean {
+  return !PREDICTION_SEEN.some((w) => tMs >= Date.parse(w.fromIso) && tMs <= Date.parse(w.toIso));
+}
+
+/**
+ * The newest bucket start the store still holds WHOLE at time t: the write-back rewrites the newest 24 buckets every cycle
+ * (`xstock-ohlc-cache.ts:132`, `:370`) and the oldest of them is built from minutes after t - 6 h, i.e. cut. So a control
+ * window is valid only if it starts at or after bucketOf(t) - 22 buckets at the moment the stored bars are read (ANALYST).
+ */
+export function controlStillWhole(controlFromMs: number, storedReadMs: number): boolean {
+  return controlFromMs >= bucketOf(storedReadMs) - 22 * BUCKET_MS;
+}
+
 /** Grades the prediction on a matrix whose rows are the CUT arm and columns the WHOLE arm. */
 export function gradePrediction(cutByWhole: Record<string, Record<string, number>>): { predicted: number; reverse: number; verdict: PredictionVerdict } {
   const cell = (x: string, y: string) => cutByWhole[x]?.[y] ?? 0;
@@ -287,7 +305,8 @@ SELECT symbol, (floor(extract(epoch from interval_begin) / 900) * 900 * 1000)::b
 /**
  * KD-286's recount, before the fix (Langston 1587076697902026874): per stored 15m bar starting in [fromIso, gradeToIso), the
  * whole recount from the deduped 1m record and `tail_j`, the largest j for which the bucket's LAST j minutes reproduce the
- * stored volume, high and low (to compareToWhole's 1e-9 relative tolerance). Never reads `source_bar_count` (the legacy overlay writes a literal 0 there).
+ * stored volume, high and low (to compareToWhole's 1e-9 relative tolerance), and `head_j`, the same for the FIRST j minutes
+ * (ANALYST design review point 1: a bar written mid-bucket and never rewritten). Never reads `source_bar_count` (the legacy overlay writes a literal 0 there).
  * `gradeToIso` must leave the arrival lag behind it (the caller passes a boundary at least 20 minutes after the last graded
  * bucket closed); the forming bucket is never graded. Classified by `classifyRecount`.
  */
@@ -302,9 +321,12 @@ export function recountSql(symbols: readonly string[], fromIso: string, gradeToI
 ), tails AS (
   SELECT symbol, to_timestamp(floor(extract(epoch from interval_begin) / 900) * 900) AS bucket_ts,
          row_number() OVER w AS j, sum(volume) OVER w AS tail_volume, max(high) OVER w AS tail_high, min(low) OVER w AS tail_low,
+         row_number() OVER h AS hj, sum(volume) OVER h AS head_volume, max(high) OVER h AS head_high, min(low) OVER h AS head_low,
          count(*) OVER (PARTITION BY symbol, floor(extract(epoch from interval_begin) / 900)) AS minutes
     FROM deduped
   WINDOW w AS (PARTITION BY symbol, floor(extract(epoch from interval_begin) / 900) ORDER BY interval_begin DESC
+               ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),
+         h AS (PARTITION BY symbol, floor(extract(epoch from interval_begin) / 900) ORDER BY interval_begin ASC
                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
 )
 SELECT s.symbol, (extract(epoch from s.bucket_ts) * 1000)::bigint AS timestamp,
@@ -314,7 +336,12 @@ SELECT s.symbol, (extract(epoch from s.bucket_ts) * 1000)::bigint AS timestamp,
          WHERE t.symbol = s.symbol AND t.bucket_ts = s.bucket_ts
            AND abs(t.tail_volume - s.volume) <= 1e-9 * greatest(1, abs(t.tail_volume), abs(s.volume))
            AND abs(t.tail_high - s.high) <= 1e-9 * greatest(1, abs(t.tail_high), abs(s.high))
-           AND abs(t.tail_low - s.low) <= 1e-9 * greatest(1, abs(t.tail_low), abs(s.low))) AS tail_j
+           AND abs(t.tail_low - s.low) <= 1e-9 * greatest(1, abs(t.tail_low), abs(s.low))) AS tail_j,
+       (SELECT max(t.hj) FROM tails t
+         WHERE t.symbol = s.symbol AND t.bucket_ts = s.bucket_ts
+           AND abs(t.head_volume - s.volume) <= 1e-9 * greatest(1, abs(t.head_volume), abs(s.volume))
+           AND abs(t.head_high - s.high) <= 1e-9 * greatest(1, abs(t.head_high), abs(s.high))
+           AND abs(t.head_low - s.low) <= 1e-9 * greatest(1, abs(t.head_low), abs(s.low))) AS head_j
   FROM xstock_spot_ohlc_15m_snapshot s
   LEFT JOIN tails w ON w.symbol = s.symbol AND w.bucket_ts = s.bucket_ts AND w.j = w.minutes
  WHERE s.symbol IN (${plainList(symbols)})
@@ -322,44 +349,75 @@ SELECT s.symbol, (extract(epoch from s.bucket_ts) * 1000)::bigint AS timestamp,
  ORDER BY s.symbol, s.bucket_ts;`);
 }
 
-export type RecountOutcome = 'match' | 'cut' | 'revised' | 'no-source';
+export type RecountOutcome = 'match' | 'cut' | 'head' | 'unexplained' | 'no-source';
+export const RECOUNT_OUTCOMES: readonly RecountOutcome[] = ['match', 'cut', 'head', 'unexplained', 'no-source'];
 /**
- * KD-286's three outcomes plus the one the recount cannot judge. match: the whole bucket reproduces the stored bar. cut: only
- * the bucket's last j < minutes minutes do (the #707 thinning signature, the one fault). revised: no tail reproduces it
- * (revision drift or a late minute, innocent). no-source: the 1m record holds no minute for that bucket.
+ * KD-286's classes (design r2, ANALYST review): match: the whole bucket reproduces the stored bar. cut: only the bucket's LAST
+ * j < minutes minutes do (the #707 thinning signature). head: only its FIRST j < minutes do (written mid-bucket, never
+ * rewritten; also a fault). unexplained: nothing reproduces it (late minutes, vendor revision, anything else; NOT presumed
+ * innocent, sampled like cut). no-source: the 1m record holds no minute for the bucket. LIMIT: a cut or head whose lost
+ * minutes had zero volume and stayed inside the kept range reproduces the stored bar exactly and classes as match; it
+ * changed nothing the engine reads, so it is harmless, but it is not counted.
  */
-export function classifyRecount(r: { minutes: number | null; tailJ: number | null }): RecountOutcome {
+export function classifyRecount(r: { minutes: number | null; tailJ: number | null; headJ?: number | null }): RecountOutcome {
   if (r.minutes === null || r.minutes === 0) return 'no-source';
-  if (r.tailJ === r.minutes) return 'match';
+  if (r.tailJ === r.minutes || r.headJ === r.minutes) return 'match';
   if (r.tailJ !== null && r.tailJ > 0 && r.tailJ < r.minutes) return 'cut';
-  return 'revised';
+  if (r.headJ != null && r.headJ > 0 && r.headJ < r.minutes) return 'head';
+  return 'unexplained';
 }
 
-export interface RecountRow { symbol: string; timestamp: number; storedVolume: number; storedHigh: number; storedLow: number; certified: boolean; wholeVolume: number | null; wholeHigh: number | null; wholeLow: number | null; minutes: number | null; tailJ: number | null }
+export interface RecountRow { symbol: string; timestamp: number; storedVolume: number; storedHigh: number; storedLow: number; certified: boolean; wholeVolume: number | null; wholeHigh: number | null; wholeLow: number | null; minutes: number | null; tailJ: number | null; headJ: number | null }
 /**
- * The before-fix control record: counts per outcome (bars and symbols), split certified / uncertified, and a deterministic
- * sample of cut bars (every k-th in symbol, time order, at most `sampleSize`) with stored and recounted values.
+ * The control record: counts per class (bars, symbols, certified), a deterministic sample (every k-th in symbol, time order,
+ * at most `sampleSize`) of each fault-or-unknown class (cut, head, unexplained) with stored and recounted values, and the
+ * KNOWN-GOOD ARM (ANALYST design review point 3): bars starting at or after `knownGoodFromMs` were still inside the overlay
+ * when the stored bars were read, so the store holds them whole; they must class match (no cut, no head, match share at
+ * least 0.95) or the run reports the CHECK as broken, not the store. Known-good bars are summarised apart, never pooled.
+ * EXPOSURE SINCE THE LAST PREWARM (ANALYST 3(c) read, ABT, 12:40Z): the SHUTDOWN/RESTART prewarm rebuilds 14 days whole
+ * (`session-lifecycle-controller.ts` RESTART, lookbackDays 14), so the cut re-accumulates only through the session after it.
+ * The first write-back after a prewarm at P rewrites from bucketOf(P) - 23 buckets, so buckets at or after that boundary are
+ * EXPOSED; older graded buckets were last written whole by the prewarm. The graded set is also split there, so the clean
+ * pre-prewarm history never dilutes the cut rate.
  */
-export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50): {
-  bars: number; symbols: number; byOutcome: Record<RecountOutcome, { bars: number; symbols: number; certified: number }>; cutSample: Array<RecountRow & { iso: string; lostMinutes: number }>;
-} {
-  const outcomes: RecountOutcome[] = ['match', 'cut', 'revised', 'no-source'];
-  const byOutcome = Object.fromEntries(outcomes.map((o) => [o, { bars: 0, symbols: 0, certified: 0 }])) as Record<RecountOutcome, { bars: number; symbols: number; certified: number }>;
-  const symSets = Object.fromEntries(outcomes.map((o) => [o, new Set<string>()])) as Record<RecountOutcome, Set<string>>;
-  const cuts: RecountRow[] = [];
-  for (const r of rows) {
-    const o = classifyRecount(r);
-    byOutcome[o].bars++;
-    if (r.certified) byOutcome[o].certified++;
-    symSets[o].add(r.symbol);
-    if (o === 'cut') cuts.push(r);
-  }
-  for (const o of outcomes) byOutcome[o].symbols = symSets[o].size;
-  const sorted = [...cuts].sort((a, b) => (a.symbol < b.symbol ? -1 : a.symbol > b.symbol ? 1 : a.timestamp - b.timestamp));
-  const step = Math.max(1, Math.ceil(sorted.length / sampleSize));
-  const cutSample = sorted.filter((_, i) => i % step === 0).slice(0, sampleSize)
-    .map((r) => ({ ...r, iso: new Date(r.timestamp).toISOString(), lostMinutes: (r.minutes ?? 0) - (r.tailJ ?? 0) }));
-  return { bars: rows.length, symbols: new Set(rows.map((r) => r.symbol)).size, byOutcome, cutSample };
+export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, knownGoodFromMs: number | null = null, lastPrewarmMs: number | null = null) {
+  const tally = (rs: readonly RecountRow[]) => {
+    const byOutcome = Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, { bars: 0, symbols: 0, certified: 0 }])) as Record<RecountOutcome, { bars: number; symbols: number; certified: number }>;
+    const syms = Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, new Set<string>()])) as Record<RecountOutcome, Set<string>>;
+    const of: Record<string, RecountRow[]> = { cut: [], head: [], unexplained: [] };
+    for (const r of rs) {
+      const o = classifyRecount(r);
+      byOutcome[o].bars++;
+      if (r.certified) byOutcome[o].certified++;
+      syms[o].add(r.symbol);
+      if (o in of) of[o].push(r);
+    }
+    for (const o of RECOUNT_OUTCOMES) byOutcome[o].symbols = syms[o].size;
+    const sample = (list: RecountRow[], kept: (r: RecountRow) => number | null) => {
+      const sorted = [...list].sort((a, b) => (a.symbol < b.symbol ? -1 : a.symbol > b.symbol ? 1 : a.timestamp - b.timestamp));
+      const step = Math.max(1, Math.ceil(sorted.length / sampleSize));
+      return sorted.filter((_, i) => i % step === 0).slice(0, sampleSize)
+        .map((r) => ({ ...r, iso: new Date(r.timestamp).toISOString(), lostMinutes: kept(r) === null ? null : (r.minutes ?? 0) - (kept(r) as number) }));
+    };
+    return {
+      bars: rs.length, symbols: new Set(rs.map((r) => r.symbol)).size, byOutcome,
+      samples: { cut: sample(of.cut, (r) => r.tailJ), head: sample(of.head, (r) => r.headJ), unexplained: sample(of.unexplained, () => null) },
+    };
+  };
+  const graded = knownGoodFromMs === null ? rows : rows.filter((r) => r.timestamp < knownGoodFromMs);
+  const good = knownGoodFromMs === null ? [] : rows.filter((r) => r.timestamp >= knownGoodFromMs);
+  const g = tally(good);
+  const share = g.bars === 0 ? null : g.byOutcome.match.bars / g.bars;
+  const knownGood = knownGoodFromMs === null
+    ? { verdict: 'NOT RUN' as const }
+    : { fromIso: new Date(knownGoodFromMs).toISOString(), ...g, matchShare: share,
+        verdict: g.bars === 0 ? ('EMPTY' as const) : g.byOutcome.cut.bars === 0 && g.byOutcome.head.bars === 0 && (share as number) >= 0.95 ? ('PASS' as const) : ('CHECK BROKEN' as const) };
+  const boundary = lastPrewarmMs === null ? null : bucketOf(lastPrewarmMs) - (RECENT_RECOUNT_BUCKETS - 1) * BUCKET_MS;
+  const byExposure = boundary === null
+    ? { verdict: 'NOT SPLIT: no last-prewarm time given' as const }
+    : { lastPrewarmIso: new Date(lastPrewarmMs as number).toISOString(), exposedFromIso: new Date(boundary).toISOString(),
+        sincePrewarm: tally(graded.filter((r) => r.timestamp >= boundary)), beforePrewarm: tally(graded.filter((r) => r.timestamp < boundary)) };
+  return { ...tally(graded), knownGood, byExposure };
 }
 
 /** The stored 15m snapshot bars per symbol in [fromIso, toIso), with the columns that say whether a row is certified. */

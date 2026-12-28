@@ -27,7 +27,7 @@ import { _seedModuleCacheForTests, clearModuleConstantsCache } from '../../servi
 import { parseCsv } from './dt-sql-client';
 import { prepareEngine, realReplayDeps, resolveXstockDbsSettings } from './real-deps';
 import { computeAtr } from '../../core/calculations/true-range-atr';
-import { PREDICTION, armA, armAPrime, armB, atrWindowBounds, confusion, gradePrediction, momentsOf, positiveControl, type Bar, type Row1m } from './regime-ab-707';
+import { PREDICTION, PREDICTION_SEEN, predictionGradable, armA, armAPrime, armB, atrWindowBounds, confusion, gradePrediction, momentsOf, positiveControl, type Bar, type Row1m } from './regime-ab-707';
 
 const DIR = process.env.REGIME_AB_DIR;
 
@@ -86,7 +86,7 @@ describe.skipIf(!DIR)('#707 regime A/B — the read', () => {
     const stored = loadBars(path.join(dir, 'stored.csv'));
     const whole = loadBars(path.join(dir, 'whole.csv'));
     const minutes = loadMinutes(path.join(dir, 'minutes.csv'));
-    const spec = JSON.parse(fs.readFileSync(path.join(dir, 'moments.json'), 'utf8')) as { fromIso: string; toIso: string; stepMinutes: number; atrEndIso?: string | null; controlFromIso?: string | null; controlToIso?: string | null };
+    const spec = JSON.parse(fs.readFileSync(path.join(dir, 'moments.json'), 'utf8')) as { fromIso: string; toIso: string; stepMinutes: number; atrEndIso?: string | null; controlVoid?: string | null; controlFromIso?: string | null; controlToIso?: string | null };
     const moments = momentsOf(Date.parse(spec.fromIso), Date.parse(spec.toIso), spec.stepMinutes * 60_000);
 
     const symbols = [...new Set([...stored.keys(), ...whole.keys()])].sort();
@@ -142,15 +142,21 @@ describe.skipIf(!DIR)('#707 regime A/B — the read', () => {
     const agree = both.filter((r) => (r.A as any).regime === (r.B as any).regime).length;
     // The three matrices, each over the moments where BOTH of its arms produced a regime (never pooled with refusals).
     const pairsOf = (x: string, y: string) => rows.filter((r) => (r as any)[x].ok && (r as any)[y].ok).map((r) => ({ x: (r as any)[x].regime as string, y: (r as any)[y].regime as string }));
+    const gradable = (x: string, y: string) => rows.filter((r) => predictionGradable(Date.parse(String(r.t))) && (r as any)[x].ok && (r as any)[y].ok)
+      .map((r) => ({ x: (r as any)[x].regime as string, y: (r as any)[y].regime as string }));
     const pApB = pairsOf('Aprime', 'B');
     const pAB = pairsOf('A', 'B');
+    const gApB = gradable('Aprime', 'B');
+    const gAB = gradable('A', 'B');
     const pAAp = pairsOf('A', 'Aprime');
-    const control = spec.controlFromIso && spec.controlToIso
+    const control = !spec.controlVoid && spec.controlFromIso && spec.controlToIso
       ? positiveControl(stored, whole, Date.parse(spec.controlFromIso), Date.parse(spec.controlToIso))
       : null;
     const out = {
       population: { symbols: symbols.length, moments: moments.length, pairs: rows.length, bothArms: both.length, refused: refused.length, rowsTouchingTheDatabase: touched },
-      positiveControl: control === null
+      positiveControl: spec.controlVoid
+        ? { verdict: 'VOID', why: spec.controlVoid }
+        : control === null
         ? { verdict: 'NOT RUN', why: 'moments.json names no control window' }
         : { window: [spec.controlFromIso, spec.controlToIso], ...control,
             short: control.short.map((d) => ({ ...d, timestamp: new Date(d.timestamp).toISOString() })),
@@ -158,8 +164,9 @@ describe.skipIf(!DIR)('#707 regime A/B — the read', () => {
       resultStanding: control?.verdict === 'PASS' ? 'instrument passed its control' : 'NOT about the cut until a control PASSES: the instrument is unproven',
       prediction: {
         rule: PREDICTION,
-        headline_AprimeByB: { of: pApB.length, ...gradePrediction(confusion(pApB)) },
-        AByB: { of: pAB.length, ...gradePrediction(confusion(pAB)) },
+        excludedSeen: PREDICTION_SEEN,
+        headline_AprimeByB: { of: gApB.length, ...gradePrediction(confusion(gApB)) },
+        AByB: { of: gAB.length, ...gradePrediction(confusion(gAB)) },
       },
       matrices: { AprimeByB: confusion(pApB), AByB: confusion(pAB), AByAprime: confusion(pAAp) },
       agreement: { agree, of: both.length, share: both.length ? agree / both.length : null },
