@@ -115,7 +115,8 @@ describe('P-14b — the restore writer is type-checked end to end (Langston Step
   // with `as any` on the caller's literal, deleting `assetClass` from it compiles (tsc 324); without, it fails (325).
   it('storage spreads the record typed, and the builder returns its literal uncast', () => {
     const storageSrc = read('server/storage.ts');
-    expect(storageSrc).toContain('...record, symbol: canonicalSymbol, assetClass, mode, calibrationEpoch: current.calibrationEpoch })');
+    // B-MEASUREMENT-BUILD-STAMP P-6 appends the writer's boot stamp to the same typed literal (no cast added).
+    expect(storageSrc).toContain('...record, symbol: canonicalSymbol, assetClass, mode, calibrationEpoch: current.calibrationEpoch, writerBootId })');
     const restore = read('server/services/trade-record-restore.ts');
     const start = restore.indexOf('function makeRestoredRecord(');
     expect(start).toBeGreaterThan(-1);
