@@ -437,12 +437,23 @@ export interface RecountRow { symbol: string; timestamp: number; storedVolume: n
  * so the rebuilt boundary is a bucket COUNT. Its scan edge is the same unfloored arithmetic as #707, so the prewarm's own
  * oldest bucket can be a tail cut (Langston 1587103154460430581 item 1): a beforePrewarm cut at a symbol's oldest prewarm
  * bucket is the prewarm's, not the write-back's. The first write-back after a prewarm at P rewrites from bucketOf(P) - 23
- * buckets, so buckets at or after that boundary are EXPOSED. `hoursSincePrewarm` is recorded; write-back PASSES since the
- * prewarm are not visible to a database read and are not counted.
+ * buckets, so buckets at or after that boundary are EXPOSED. `hoursSincePrewarm` is recorded.
+ * PREWARM EDGE, PER SYMBOL (Langston 1587140913673785404 BLOCK-2): the scan edge is per (symbol, interval) and is decided
+ * from each symbol's own prewarm rows (`prewarmEdgeMs`); a symbol whose oldest prewarm bucket sits on its 14-day scan edge
+ * holds the prewarm's own tail cut there, and that one bar is EXCLUDED from every graded tally and reported apart. At 15m
+ * the 240 cap never bound on Dec 28 (the oldest bucket is the data start or the scan edge); at 60m 414 of 471 sat at the 60
+ * cap, so the scan edge cannot arise there (Langston's measure). This harness grades 15m only; 60m is deferred.
+ * WRITE-BACK PASSES ARE VISIBLE (Langston CHANGES-3): the upsert sets captured_at = NOW() (`xstock-snapshot-upsert.ts:69`),
+ * so each pass shows as a (symbol, minute) cluster, counted per symbol with the symbols touched (`writeBack`). What is NOT
+ * recoverable is how many times one bucket was rewritten: the last write wins.
  * KNOWN-GOOD LIVENESS (Langston, non-blocking): the arm counts only if a write-back pass wrote inside it — at least one
  * known-good bar captured at or after its start — else NOT LIVE (a quiet store reads match without testing anything).
+ * The arm takes UNCERTIFIED bars only (Langston non-blocking (c)): the legacy upsert's `WHERE cur.aggregate_revision_id IS
+ * NULL` does not guarantee a certified row is whole, so pooling them would turn the arm's verdict into CHECK BROKEN the day
+ * the certified writer goes live (P8). Certified bars in the arm's span are counted, never graded there.
  */
-export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, knownGoodFromMs: number | null = null, lastPrewarmMs: number | null = null, readMs: number | null = null, firstWriteBackMs: number | null = null) {
+export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, knownGoodFromMs: number | null = null, lastPrewarmMs: number | null = null, readMs: number | null = null, firstWriteBackMs: number | null = null,
+  prewarm: readonly PrewarmSymbol[] | null = null) {
   const tally = (rs: readonly RecountRow[]) => {
     const byOutcome = Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, { bars: 0, symbols: 0, certified: 0 }])) as Record<RecountOutcome, { bars: number; symbols: number; certified: number }>;
     const syms = Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, new Set<string>()])) as Record<RecountOutcome, Set<string>>;
@@ -468,14 +479,20 @@ export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, k
       samples: { cut: sample(of.cut, (r) => r.tailJ), head: sample(of.head, (r) => r.headJ), unexplained: sample(of.unexplained, () => null) },
     };
   };
-  const graded = knownGoodFromMs === null ? rows : rows.filter((r) => r.timestamp < knownGoodFromMs);
-  const good = knownGoodFromMs === null ? [] : rows.filter((r) => r.timestamp >= knownGoodFromMs);
+  const edges = new Map<string, number>();
+  for (const p of prewarm ?? []) { const e = prewarmEdgeMs(p); if (e !== null) edges.set(p.symbol, e); }
+  const isEdge = (r: RecountRow) => edges.get(r.symbol) === r.timestamp;
+  const excluded = rows.filter(isEdge);
+  const all = rows.filter((r) => !isEdge(r));
+  const graded = knownGoodFromMs === null ? all : all.filter((r) => r.timestamp < knownGoodFromMs);
+  const inArm = knownGoodFromMs === null ? [] : all.filter((r) => r.timestamp >= knownGoodFromMs);
+  const good = inArm.filter((r) => !r.certified);
   const g = tally(good);
   const share = g.bars === 0 ? null : g.byOutcome.match.bars / g.bars;
   const writtenInside = knownGoodFromMs === null ? 0 : good.filter((r) => r.capturedMs != null && r.capturedMs >= knownGoodFromMs).length;
   const knownGood = knownGoodFromMs === null
     ? { verdict: 'NOT RUN' as const }
-    : { fromIso: new Date(knownGoodFromMs).toISOString(), ...g, matchShare: share, writtenInside,
+    : { fromIso: new Date(knownGoodFromMs).toISOString(), ...g, matchShare: share, writtenInside, certifiedLeftOut: inArm.length - good.length,
         verdict: g.bars === 0 ? ('EMPTY' as const) : writtenInside === 0 ? ('NOT LIVE' as const)
           : g.byOutcome.cut.bars === 0 && g.byOutcome.head.bars === 0 && (share as number) >= 0.95 ? ('PASS' as const) : ('CHECK BROKEN' as const) };
   const boundary = lastPrewarmMs === null ? null : bucketOf(lastPrewarmMs) - (WRITE_BACK_BUCKETS - 1) * BUCKET_MS;
@@ -495,7 +512,7 @@ export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, k
   const byAge = readMs === null
     ? { verdict: 'NOT RUN: no read time given' as const }
     : { readIso: new Date(readMs).toISOString(), bands: AGE_BANDS_H.map(([lo, hi]) => {
-        const rs = rows.filter((r) => { const h = (readMs - (r.timestamp + BUCKET_MS)) / 3_600_000; return h >= lo && h < hi; });
+        const rs = all.filter((r) => { const h = (readMs - (r.timestamp + BUCKET_MS)) / 3_600_000; return h >= lo && h < hi; });
         const counts = Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, 0])) as Record<RecountOutcome, number>;
         for (const r of rs) counts[classifyRecount(r)]++;
         return { hours: `${lo}-${hi === Infinity ? 'more' : hi}`, bars: rs.length, ...counts };
@@ -526,7 +543,52 @@ export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, k
     // the edge bucket per symbol: the oldest prewarm-written bucket, which is a tail cut on a sparse name
     edgeBucket: Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, pw.filter((r) => r.timestamp === oldestBySymbol.get(r.symbol) && classifyRecount(r) === o).length])),
   };
-  return { ...tally(graded), knownGood, byExposure, byAge, certified, prewarmWritten };
+  const prewarmEdge = prewarm === null
+    ? { verdict: 'NOT RUN: no prewarm capture window given' as const }
+    : { interval: '15m (60m deferred)', lookbackDays: PREWARM_LOOKBACK_DAYS, symbolsWritten: prewarm.filter((p) => p.rows > 0).length,
+        onScanEdge: edges.size, onScanEdgeSymbols: [...edges.keys()].sort().slice(0, sampleSize),
+        excludedInRange: excluded.length, excludedByOutcome: Object.fromEntries(RECOUNT_OUTCOMES.map((o) => [o, excluded.filter((r) => classifyRecount(r) === o).length])) };
+  const lastWrite = prewarm === null ? [] : prewarm.map((p) => p.lastCapturedMs).filter((m): m is number => m !== null);
+  const writeBack = prewarm === null
+    ? { verdict: 'NOT RUN: no prewarm capture window given' as const }
+    : { interval: '15m', after: 'the prewarm capture window', symbolsTouched: prewarm.filter((p) => p.writeBackClusters > 0).length,
+        symbolsRead: prewarm.length, clusters: prewarm.reduce((n, p) => n + p.writeBackClusters, 0),
+        lastCapturedIso: lastWrite.length ? new Date(Math.max(...lastWrite)).toISOString() : null,
+        limit: 'how many times one bucket was rewritten is not recoverable: the last write wins' };
+  return { ...tally(graded), knownGood, byExposure, byAge, certified, prewarmWritten, prewarmEdge, writeBack };
+}
+
+/** The restart/shutdown prewarm's scan, in days (`session-lifecycle-controller.ts:382`, `:436` lookbackDays: 14). */
+export const PREWARM_LOOKBACK_DAYS = 14;
+/**
+ * One symbol's 15m prewarm footprint (`prewarmSql`): its oldest bucket written inside the prewarm capture window and the
+ * first captured_at there, the rows written, and the (symbol, minute) captured_at clusters written after the window.
+ */
+export interface PrewarmSymbol { symbol: string; oldestMs: number | null; firstCapturedMs: number | null; rows: number; writeBackClusters: number; lastCapturedMs: number | null }
+/**
+ * The symbol's scan-edge bucket when its oldest prewarm bucket sits on the edge, else null. The scan keeps minutes with
+ * interval_begin > NOW() - 14 days (`b-new-34b-prewarm-snapshot.ts:141`), and that NOW() precedes the upsert's captured_at,
+ * so the edge bucket is at or before bucketOf(captured_at - 14 days); a bucket starting before the scan start lost its
+ * earlier minutes (a tail cut). LIMIT: if the scan-to-upsert lag crossed a 15m boundary, a bucket one later is read as on
+ * the edge too; the lag is seconds, so this is rare and it errs toward excluding a bar, never toward grading a cut one.
+ */
+export function prewarmEdgeMs(p: PrewarmSymbol): number | null {
+  if (p.oldestMs === null || p.firstCapturedMs === null || p.rows === 0) return null;
+  return p.oldestMs <= bucketOf(p.firstCapturedMs - PREWARM_LOOKBACK_DAYS * 86_400_000) ? p.oldestMs : null;
+}
+/** Per symbol, the prewarm footprint of `PrewarmSymbol`, from the 15m store's captured_at; [capFromIso, capToIso) is the window. */
+export function prewarmSql(symbols: readonly string[], capFromIso: string, capToIso: string): string {
+  const inWin = `captured_at >= ${isoLiteral(capFromIso)} AND captured_at < ${isoLiteral(capToIso)}`;
+  return assertNoBackslash(`SELECT symbol,
+       (extract(epoch from min(bucket_ts) FILTER (WHERE ${inWin})) * 1000)::bigint AS prewarm_oldest_ms,
+       (extract(epoch from min(captured_at) FILTER (WHERE ${inWin})) * 1000)::bigint AS prewarm_first_captured_ms,
+       count(*) FILTER (WHERE ${inWin}) AS prewarm_rows,
+       count(DISTINCT date_trunc('minute', captured_at)) FILTER (WHERE captured_at >= ${isoLiteral(capToIso)}) AS writeback_clusters,
+       (extract(epoch from max(captured_at)) * 1000)::bigint AS last_captured_ms
+  FROM xstock_spot_ohlc_15m_snapshot
+ WHERE symbol IN (${plainList(symbols)})
+ GROUP BY symbol
+ ORDER BY symbol;`);
 }
 /** Age bands, in hours since the bucket closed, for the recount's arrival-lag check. */
 export const AGE_BANDS_H: ReadonlyArray<readonly [number, number]> = [[0, 1], [1, 2], [2, 6], [6, 24], [24, 72], [72, Infinity]];

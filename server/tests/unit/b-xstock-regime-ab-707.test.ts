@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   BUCKET_MS, LIVE_WINDOW_MS, aggregate, armA, armAPrime, armB, atrWindowBounds, bucketOf, confusion, gradePrediction, mergeNewestWins, minutesAt,
-  minutesSql, positiveControl, classifyRecount, controlStillWhole, controlWindowProblem, cutWrittenBack, predictionGradable, recountSql, storedSql, summarizeRecount, wholeSql, type Bar, type RecountRow, type Row1m,
+  minutesSql, positiveControl, prewarmEdgeMs, prewarmSql, PREWARM_LOOKBACK_DAYS, classifyRecount, controlStillWhole, controlWindowProblem, cutWrittenBack, predictionGradable, recountSql, storedSql, summarizeRecount, wholeSql, type Bar, type RecountRow, type Row1m,
 } from '../../scripts/w20c/regime-ab-707';
 
 const MIN = 60_000;
@@ -268,6 +268,36 @@ describe("KD-286's recount — match, cut, head, unexplained, no-source (design 
     expect(s.prewarmWritten).toMatchObject({ bars: 2, symbols: 1, oldestBucketIso: new Date(T0 + 2 * BUCKET_MS).toISOString() });
     expect(s.prewarmWritten.edgeBucket.cut).toBe(1);
   });
+  it('the known-good arm grades uncertified bars only and counts certified ones apart (Langston non-blocking (c))', () => {
+    const arm = T0 + 5 * BUCKET_MS;
+    const s = summarizeRecount([row('A', 5, 15, 15), { ...row('B', 5, 15, 8), certified: true }], 50, arm);
+    expect(s.knownGood).toMatchObject({ verdict: 'PASS', bars: 1, certifiedLeftOut: 1 });
+    // control: the same cut bar uncertified breaks the arm
+    expect(summarizeRecount([row('A', 5, 15, 15), row('B', 5, 15, 8)], 50, arm).knownGood).toMatchObject({ verdict: 'CHECK BROKEN', certifiedLeftOut: 0 });
+  });
+  it('excludes a symbol\'s prewarm scan-edge bucket, per symbol from its own captured_at, and counts write-back clusters', () => {
+    const DAY = 86_400_000;
+    const cap = T0 + 3 * BUCKET_MS + 5 * 60_000 + PREWARM_LOOKBACK_DAYS * DAY; // the scan edge falls 5 minutes into bucket 3
+    const onEdge = { symbol: 'A', oldestMs: T0 + 3 * BUCKET_MS, firstCapturedMs: cap, rows: 112, writeBackClusters: 4, lastCapturedMs: cap + DAY };
+    const inside = { symbol: 'B', oldestMs: T0 + 4 * BUCKET_MS, firstCapturedMs: cap, rows: 200, writeBackClusters: 0, lastCapturedMs: cap };
+    expect(prewarmEdgeMs(onEdge)).toBe(T0 + 3 * BUCKET_MS);
+    expect(prewarmEdgeMs(inside)).toBeNull(); // the data starts after the scan edge: a whole bar
+    expect(prewarmEdgeMs({ ...onEdge, rows: 0 })).toBeNull();
+    const s = summarizeRecount([row('A', 3, 15, 10), row('A', 4, 15, 15), row('B', 4, 15, 15)], 50, null, null, null, null, [onEdge, inside]);
+    expect(s).toMatchObject({ bars: 2 });
+    expect(s.byOutcome.cut.bars).toBe(0);
+    expect(s.prewarmEdge).toMatchObject({ symbolsWritten: 2, onScanEdge: 1, onScanEdgeSymbols: ['A'], excludedInRange: 1, excludedByOutcome: { cut: 1 } });
+    expect(s.writeBack).toMatchObject({ symbolsTouched: 1, symbolsRead: 2, clusters: 4, lastCapturedIso: new Date(cap + DAY).toISOString() });
+    // control: without the prewarm read the edge bar is graded, and both sections say NOT RUN
+    const n = summarizeRecount([row('A', 3, 15, 10), row('A', 4, 15, 15), row('B', 4, 15, 15)]);
+    expect(n.byOutcome.cut.bars).toBe(1);
+    expect(n.prewarmEdge).toMatchObject({ verdict: expect.stringMatching(/^NOT RUN/) });
+    expect(n.writeBack).toMatchObject({ verdict: expect.stringMatching(/^NOT RUN/) });
+    const sql = prewarmSql(['AAPLx/USD'], '2026-12-28T01:00:00Z', '2026-12-28T01:40:00Z');
+    expect(sql).toMatch(/xstock_spot_ohlc_15m_snapshot/);
+    expect(sql).toMatch(/count\(DISTINCT date_trunc\('minute', captured_at\)\) FILTER \(WHERE captured_at >= /);
+    expect(sql).toMatch(/GROUP BY symbol/);
+  });
   it('counts each class by the bar\'s age at the read, so a too-short arrival lag shows in the youngest band', () => {
     const readMs = T0 + 10 * BUCKET_MS; // bar i closes at T0 + (i + 1) buckets
     const s = summarizeRecount([row('A', 9, 15, 15), row('A', 8, 15, 8), row('B', 0, 15, 15)], 50, null, null, readMs);
@@ -314,7 +344,11 @@ describe('control timing and the seen moments', () => {
 });
 
 describe('the read driver (offline parts)', async () => {
-  const { oneResult, windows, symbolsSql, parseServingRead, servingProblems, spanCheck, SERVING_COMMAND, toRecountRows, latestRecountEnd, READ_TABLES, READ_SITE_RX } = await import('../../scripts/w20c/regime-ab-707-read');
+  const { oneResult, windows, symbolsSql, parseServingRead, servingProblems, spanCheck, SERVING_COMMAND, toRecountRows, toPrewarmSymbols, latestRecountEnd, READ_TABLES, READ_SITE_RX } = await import('../../scripts/w20c/regime-ab-707-read');
+  it('parses prewarm.csv with empty cells as null and counts as numbers', () => {
+    const [p] = toPrewarmSymbols([{ symbol: 'A', prewarm_oldest_ms: '', prewarm_first_captured_ms: '', prewarm_rows: '0', writeback_clusters: '3', last_captured_ms: '9' }]);
+    expect(p).toEqual({ symbol: 'A', oldestMs: null, firstCapturedMs: null, rows: 0, writeBackClusters: 3, lastCapturedMs: 9 });
+  });
   const { SETTINGS_SNAPSHOT_SQL } = await import('../../scripts/w20c/extract');
   it('names every table its SQL reads, so the pool rule sees a burst on this read\'s own tables', () => {
     const sql = [storedSql(['A'], '2026-12-28T00:00:00Z', '2026-12-28T01:00:00Z'), wholeSql(['A'], '2026-12-28T00:00:00Z', '2026-12-28T01:00:00Z'),

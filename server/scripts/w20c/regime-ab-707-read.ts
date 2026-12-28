@@ -6,7 +6,8 @@
  *   npx tsx server/scripts/w20c/regime-ab-707-read.ts --out <dir> --moments-from <iso> --moments-to <iso> --step-minutes 15 \
  *     --history-days <n> --chunk <symbols per call> --max-calls <n> [--atr-end <iso>] \
  *     [--control-from <iso> --control-to <iso>] (--expect-serving <40-char sha> | --ungraded) \
- *     [--recount-from <iso> --recount-to <iso> --last-prewarm <iso> --first-writeback <iso>]
+ *     [--recount-from <iso> --recount-to <iso> --last-prewarm <iso> --first-writeback <iso>
+ *      --prewarm-captured-from <iso> --prewarm-captured-to <iso>]
  *
  *   --recount-from/--recount-to  KD-286's before-fix control (PM 1587076909437554743): every stored 15m bar starting in the
  *     window, recounted from the 1m record and classed match / cut / head / unexplained / no-source (`recountSql`,
@@ -15,6 +16,11 @@
  *     minutes before the run starts, so no graded bucket is still inside the arrival lag.
  *   --last-prewarm  REQUIRED with a recount: the instant of the last SHUTDOWN/RESTART prewarm, read from the app log
  *     (`[PREWARM_RESTART] OK` / `[PREWARM_SHUTDOWN] OK`); it must precede the run.
+ *   --prewarm-captured-from/--prewarm-captured-to  REQUIRED with a recount: the captured_at window the prewarm's rows carry,
+ *     measured by hand before the run (the captured_at cluster around the prewarm log line). One extra call per chunk reads
+ *     each symbol's oldest bucket written inside it (the per-symbol scan edge, excluded from grading when it sits on the
+ *     14-day edge) and the (symbol, minute) write-back clusters after it (`prewarmSql`, Langston 1587140913673785404).
+ *     15m only; 60m is deferred.
  *
  *   --control-from/--control-to  the positive-control window (15m boundaries, inside the history window): buckets the
  *     store still held WHOLE when the stored bars were read. Valid only while control-from >= bucketOf(stored-read time)
@@ -43,7 +49,7 @@ import { execFileSync } from 'child_process';
 import { DtSqlClient, DT_SQL_BUSY_DEFAULTS, csvBlocks, parseCsv } from './dt-sql-client';
 import { POOL_CHECK_PY, SETTINGS_SNAPSHOT_SQL, readPoolRows, sshPoolCheck, sshTransport, toSnapshotRows } from './extract';
 import { assertNoBackslash, isoLiteral, pgDurationMs, statementTimeoutSeconds, timeoutStatement } from './extract-sql';
-import { BUCKET_MS, LIVE_WINDOW_MS, bucketOf, controlWindowProblem, minutesSql, recountSql, storedSql, summarizeRecount, wholeSql, type RecountRow } from './regime-ab-707';
+import { BUCKET_MS, LIVE_WINDOW_MS, bucketOf, controlWindowProblem, minutesSql, prewarmSql, recountSql, storedSql, summarizeRecount, wholeSql, type PrewarmSymbol, type RecountRow } from './regime-ab-707';
 
 function arg(name: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -82,6 +88,13 @@ export function toRecountRows(rows: Array<Record<string, string>>): RecountRow[]
     storedOpen: Number(r.stored_open), storedClose: Number(r.stored_close), capturedMs: n(r.captured_ms), wholeOpen: n(r.whole_open), wholeClose: n(r.whole_close),
     sourceBarCount: n(r.source_bar_count), certContentOk: r.cert_content_ok === 't' || r.cert_content_ok === 'true' ? true : r.cert_content_ok === 'f' || r.cert_content_ok === 'false' ? false : null,
   }));
+}
+export const PREWARM_HEADER = ['symbol', 'prewarm_oldest_ms', 'prewarm_first_captured_ms', 'prewarm_rows', 'writeback_clusters', 'last_captured_ms'] as const;
+/** Parses prewarm.csv rows; an empty cell is null, never zero (a count cell is a number). */
+export function toPrewarmSymbols(rows: Array<Record<string, string>>): PrewarmSymbol[] {
+  const n = (v: string) => (v === '' ? null : Number(v));
+  return rows.map((r) => ({ symbol: r.symbol, oldestMs: n(r.prewarm_oldest_ms), firstCapturedMs: n(r.prewarm_first_captured_ms),
+    rows: Number(r.prewarm_rows), writeBackClusters: Number(r.writeback_clusters), lastCapturedMs: n(r.last_captured_ms) }));
 }
 /** The latest recount end a run starting at nowMs may grade: 20 minutes of arrival lag, floored to a bucket boundary. */
 export function latestRecountEnd(nowMs: number): number { return bucketOf(nowMs - 20 * 60_000); }
@@ -235,6 +248,13 @@ async function main(): Promise<void> {
   const firstWriteBack = opt('first-writeback');
   if ((lastPrewarm === null) !== (firstWriteBack === null)) throw new Error('--first-writeback goes with --last-prewarm, and is required there');
   if (firstWriteBack !== null && !Number.isFinite(Date.parse(firstWriteBack))) throw new Error('--first-writeback must be a time');
+  const prewarmWin = [opt('prewarm-captured-from'), opt('prewarm-captured-to')];
+  if ((lastPrewarm === null) !== (prewarmWin[0] === null) || (prewarmWin[0] === null) !== (prewarmWin[1] === null))
+    throw new Error('--prewarm-captured-from and --prewarm-captured-to go with --last-prewarm, and are required there');
+  if (prewarmWin[0] !== null) {
+    const [pf, pt] = prewarmWin.map((x) => Date.parse(x as string));
+    if (!(pt > pf) || !(pt < Date.now())) throw new Error('the prewarm capture window must be non-empty and before now');
+  }
   const expectServing = opt('expect-serving');
   if (expectServing !== null && !/^[0-9a-f]{40}$/.test(expectServing)) throw new Error('--expect-serving takes a full 40-character sha');
   const ungraded = process.argv.includes('--ungraded');
@@ -277,7 +297,7 @@ async function main(): Promise<void> {
     run.symbols = symbols;
     const snap = parseCsv(await call('settings snapshot', SETTINGS_SNAPSHOT_SQL, SNAPSHOT_HEADER));
     fs.writeFileSync(path.join(out, 'snapshot.json'), JSON.stringify(toSnapshotRows(snap as any)));
-    const parts: Record<string, string[]> = { stored: [], whole: [], minutes: [], ...(recount[0] !== null ? { recount: [] } : {}) };
+    const parts: Record<string, string[]> = { stored: [], whole: [], minutes: [], ...(recount[0] !== null ? { recount: [], prewarm: [] } : {}) };
     for (let i = 0; i < symbols.length; i += chunk) {
       const s = symbols.slice(i, i + chunk);
       const tag = `${i / chunk + 1}/${Math.ceil(symbols.length / chunk)}`;
@@ -289,7 +309,10 @@ async function main(): Promise<void> {
       if (run.storedFirstMs === undefined) run.storedFirstMs = Date.now();
       parts.whole.push(await call(`whole ${tag}`, wholeSql(s, w.histFrom, w.histTo), WHOLE_HEADER));
       parts.minutes.push(await call(`minutes ${tag}`, minutesSql(s, w.minFrom, w.minTo), MINUTES_HEADER));
-      if (recount[0] !== null) parts.recount.push(await call(`recount ${tag}`, recountSql(s, recount[0] as string, recount[1] as string), RECOUNT_HEADER));
+      if (recount[0] !== null) {
+        parts.recount.push(await call(`recount ${tag}`, recountSql(s, recount[0] as string, recount[1] as string), RECOUNT_HEADER));
+        parts.prewarm.push(await call(`prewarm ${tag}`, prewarmSql(s, prewarmWin[0] as string, prewarmWin[1] as string), PREWARM_HEADER));
+      }
     }
     for (const [name, list] of Object.entries(parts)) {
       const body = list.map((c) => c.split('\n').slice(1).filter(Boolean).join('\n')).filter(Boolean).join('\n');
@@ -297,10 +320,11 @@ async function main(): Promise<void> {
     }
     if (recount[0] !== null) {
       const rows = toRecountRows(parseCsv(fs.readFileSync(path.join(out, 'recount.csv'), 'utf8')) as any);
-      run.recount = { from: recount[0], to: recount[1], lagMinutes: 20 };
+      const prewarm = toPrewarmSymbols(parseCsv(fs.readFileSync(path.join(out, 'prewarm.csv'), 'utf8')) as any);
+      run.recount = { from: recount[0], to: recount[1], lagMinutes: 20, prewarmCaptured: { from: prewarmWin[0], to: prewarmWin[1] } };
       // Known-good arm: the store still held these whole when the FIRST stored chunk was read (conservative for later chunks).
       const knownGoodFrom = bucketOf(run.storedFirstMs) - 22 * BUCKET_MS;
-      fs.writeFileSync(path.join(out, 'recount-summary.json'), JSON.stringify({ ...run.recount, ...summarizeRecount(rows, 50, knownGoodFrom, Date.parse(lastPrewarm as string), run.storedFirstMs, Date.parse(firstWriteBack as string)) }, null, 1));
+      fs.writeFileSync(path.join(out, 'recount-summary.json'), JSON.stringify({ ...run.recount, ...summarizeRecount(rows, 50, knownGoodFrom, Date.parse(lastPrewarm as string), run.storedFirstMs, Date.parse(firstWriteBack as string), prewarm) }, null, 1));
     }
     fs.writeFileSync(path.join(out, 'moments.json'), JSON.stringify({ fromIso: iso(fromMs), toIso: iso(toMs), stepMinutes: step, atrEndIso: atrEnd, controlFromIso: control[0], controlToIso: control[1], controlVoid: run.controlVoid ?? null }));
     run.servingAtEnd = readServing();
