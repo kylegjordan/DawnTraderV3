@@ -128,7 +128,7 @@ Transcribed from the Step 10 ledgers: `d821d7f74`, with `bbd4e549d`'s correction
 | T1 | Langston MEMORY.md | ✅ | part `00-legacy.md` via `langston-memory-write` (Step 10 and its re-landing) |
 | T2 | SYSTEM_MANUAL.md | N/A | holds no governance-checker content; nothing in trading architecture changed |
 | T2 | SYSTEM_IMPACT_MAP.md | ✅ | the batch-id grammar and alias file section; the census placement tier order (list (b)) row |
-| T2 | RUNNING_ISSUES.md | ✅ | `#1116` and `#341` flipped CLOSED at this step; `#1121` note on the double `#341`; `#1200` gains the row 1za item |
+| T2 | RUNNING_ISSUES.md | ✅ | `#1116` (`:10824`) and `#341` (`:639`) flip to CLOSED in the close commit, after Langston confirms (both read OPEN at the time of writing); `#1121` note on the double `#341`; `#1200` gains the row 1za item |
 | T2 | CHANGES_AND_FIXES.md | N/A | no trading bug or risk; crew tooling only |
 | T2 | POST_AUDIT_ROADMAP.md | N/A | no phase-level change |
 | T2 | ADJUSTMENT_FRAMEWORK.md | N/A | no trading parameter |
