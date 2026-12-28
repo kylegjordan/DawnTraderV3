@@ -54,6 +54,27 @@ UTC = timezone.utc
 LOG = logging.getLogger("token-watch.follow_up")
 
 
+# ⛔ THE ONLY FIELDS ANY READER TAKES FROM A `last_seen` ENTRY (P10 memory leg, 2026-12-28). Every read of an entry is
+#    inside the observation of that same coin: `classify_death` reads `previous.get("pairs")` behind a `previous and`
+#    short-circuit, and the tombstone attribute reads `pool_sol` / `pool_sol_source` from `prev.get(mint) or {}`. Nothing
+#    tests `mint in prev`. So an entry whose `pairs` is falsy and whose two pool fields are None gives both readers
+#    EXACTLY what absence gives -- and keeping it costs its share of a whole-file load every run (599,323 of 764,883 on
+#    staging 2026-12-28, all of them `alive: False`). A reader of any OTHER field makes this a behaviour change: add the
+#    field here first (tests/test_p10_last_seen_trim.py holds the readers to this tuple).
+LAST_SEEN_READ_FIELDS = ("pairs", "pool_sol", "pool_sol_source")
+
+
+def last_seen_carries_nothing(entry) -> bool:
+    """True when every reader of this `last_seen` entry would get what an absent entry gives.
+
+    `pairs` is read for its truth value only; the pool fields are copied onto a tombstone as-is, so 0.0 or "" is a
+    value and only None is absence. Anything that is not a dict is KEPT: what cannot be classified is not trimmed.
+    """
+    if not isinstance(entry, dict):
+        return False
+    return not entry.get("pairs") and entry.get("pool_sol") is None and entry.get("pool_sol_source") is None
+
+
 def classify_death(state: dict, previous: dict | None) -> str | None:
     """★ DEATH IS RECORDED, NOT INFERRED, and the class is defined EX ANTE.
 
@@ -600,7 +621,7 @@ def run_hour(now: datetime | None = None) -> dict:
     stats = {"due": 0, "observed": 0, "dead": 0, "shed": 0, "unclassified": 0,
              "revived": 0, "post_mortem": 0,
              "errors": 0, "skipped": False, "folded_spend_rows": 0,
-             "last_seen_pruned": 0, "unclassified_by_age": {},
+             "last_seen_pruned": 0, "last_seen_trimmed": 0, "unclassified_by_age": {},
              "requeued_not_yet_due": 0, "buckets_read": 0,
              "buckets_skipped_too_old": 0,
              "error_requeued": 0, "error_abandoned": 0,
@@ -965,9 +986,22 @@ def run_hour(now: datetime | None = None) -> dict:
         if trim["abandoned"] is not None:
             stats["stage_errors"].append("refile_trim")
         dead = dead_set()
-        before = len(prev)
-        prev = {m: v for m, v in prev.items() if m not in dead}
-        stats["last_seen_pruned"] = before - len(prev)
+        # ⛔ ONE PASS, TWO COUNTERS (P10 memory leg, Langston 2026-12-28): the tombstone prune and the carries-nothing
+        #    trim are different removals, so each keeps its own gauge -- `last_seen_pruned` keeps meaning what it
+        #    always meant. One comprehension, so the run still holds only one extra copy of the map.
+        _pruned = [0, 0]
+
+        def _keep(m, v):
+            if m in dead:
+                _pruned[0] += 1
+                return False
+            if last_seen_carries_nothing(v):
+                _pruned[1] += 1
+                return False
+            return True
+
+        prev = {m: v for m, v in prev.items() if _keep(m, v)}
+        stats["last_seen_pruned"], stats["last_seen_trimmed"] = _pruned
         stats["unclassified_by_age"] = unclassified_by_age
         save_state("last_seen", prev)
         # ⛔ RELEASED HERE (B-TOKEN-WATCH-FOLLOWUP-MEMORY P2b-2 F-e): nothing reads
