@@ -41,6 +41,8 @@ import type { OHLCData } from '../types/market-regime.types';
 // the SQL INSERT (:308) and OHLC fetch (:144) — same anti-pattern as the 5 prior
 // crypto-first incidents. Structural fix per Langston B82 design review concur.
 import type { AssetClass } from '../../shared/asset-classes.js';
+// B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, stated on every insert into a population table.
+import { bootId as writerBootId } from '../core/process-identity.js';
 
 export interface ReplayContext {
   tradeId: string;
@@ -570,13 +572,13 @@ export async function persistExits(
          virtual_exit_price, virtual_exit_reason, virtual_exit_time,
          virtual_pnl_pct, virtual_duration_min, baseline_pnl_pct,
          regime, strategy, metadata,
-         exchange, asset_class, calibration_state, parent_open_trade_id)
+         exchange, asset_class, calibration_state, parent_open_trade_id, writer_boot_id)
       VALUES
         (${r.trade_id}, ${r.trade_source}, ${r.variant_id}, ${r.variant_name},
          ${r.virtual_exit_price}, ${r.virtual_exit_reason}, ${r.virtual_exit_time},
          ${r.virtual_pnl_pct}, ${r.virtual_duration_min}, ${r.baseline_pnl_pct},
          ${r.regime}, ${r.strategy}, ${JSON.stringify(r.metadata)}::jsonb,
-         'kraken', ${ctx.assetClass}, ${calibrationState}, ${r.parent_open_trade_id})
+         'kraken', ${ctx.assetClass}, ${calibrationState}, ${r.parent_open_trade_id}, ${writerBootId}::uuid)
       ON CONFLICT (trade_id, variant_id) DO NOTHING
     `);
   }

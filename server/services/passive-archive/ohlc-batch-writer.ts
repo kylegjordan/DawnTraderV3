@@ -20,6 +20,8 @@
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { db } from '../../db.js';
+// B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, stated on every insert into a population table.
+import { bootId as writerBootId } from '../../core/process-identity.js';
 import {
   xstockSpotOhlc1m,
   xstockPerpOhlc1m,
@@ -1063,7 +1065,11 @@ export function bufferOhlcBar(assetClass: ArchiveAssetClass, row: InsertEquitySp
     trackPage(alertXstockBufferFailStop());
     return 'bound';
   }
-  buffers[assetClass].push({ ...row, arrivedAt: new Date() });
+  // P-6: stamped when the row is built. xStock spot is not: its only writer is #707's database function, which does not
+  // write the column (pre-audit A-2.8, §0 item 6; KD-284 keeps that function out of this batch).
+  buffers[assetClass].push(assetClass === 'xstock_spot'
+    ? { ...row, arrivedAt: new Date() }
+    : { ...row, arrivedAt: new Date(), writerBootId });
   if (assetClass === 'xstock_spot') {
     xstockAvailabilityTelemetry.acceptedInputFrames++;
     noteXstockIntakeReopened();
@@ -1232,6 +1238,8 @@ export async function upsertOhlcRows(
           tradeCount: sql`EXCLUDED.trade_count`,
           capturedAt: sql`NOW()`,
           arrivedAt:  sql`EXCLUDED.arrived_at`,
+          // P-6: the update arm replaces the bar's values, so the row now holds the newer writer's content.
+          writerBootId: sql`EXCLUDED.writer_boot_id`,
         },
         // ⛔ F-G-1 reopen P3 — THE DATABASE-SIDE GUARD, AND WHY IT IS LOAD-BEARING AFTER P1 + P2.
         // P1 and P2 close the PROCESS-LOCAL overlap. A DEPLOY OVERLAPS TWO PROCESSES — the old one

@@ -33,7 +33,7 @@
  * names the last build on disk, not the running code), and raises the `cost-env-capture-build-sha` alert; a good start
  * resolves that alert itself.
  */
-import { buildSha as processBuildSha } from '../core/process-identity.js';
+import { bootId as writerBootId, buildSha as processBuildSha } from '../core/process-identity.js';
 import type { SystemContext } from '@shared/schema';
 import type { AssetClass } from '@shared/asset-classes';
 import type { AssetClassFrictionModel } from '../asset_classes/types.js';
@@ -257,6 +257,7 @@ async function writeOnce(deps: CostEnvDeps, buildSha: string): Promise<void> {
       spreadP50Frac: numStr(r.spreadP50Frac),
       spreadP95Frac: numStr(r.spreadP95Frac),
       slippageFrac: numStr(r.slippageFrac),
+      writerBootId, // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284)
     })));
   } catch (err) {
     // Loud, but at most once an hour: a database outage must not flood the error log every 5 minutes.

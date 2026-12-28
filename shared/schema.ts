@@ -641,6 +641,8 @@ export type InsertModuleConstant = typeof moduleConstants.$inferInsert;
 // 40-hex build_sha) live in drizzle/migrations/2026-12-03-b-cost-env-capture.sql, which is authoritative.
 // Writer: server/services/cost-environment-writer.ts. Retention: B75 plain lane, 30 days hot.
 export const costEnvironmentSnapshots = pgTable("cost_environment_snapshots", {
+  // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, joined to process_boots for the build. No default: every writer states it.
+  writerBootId: uuid("writer_boot_id"),
   id: bigserial("id", { mode: "number" }).primaryKey(),
   capturedAt: timestamp("captured_at", { withTimezone: true }).notNull(),
   assetClass: text("asset_class").notNull(),
@@ -682,6 +684,8 @@ export type InsertCostEnvironmentSnapshot = typeof costEnvironmentSnapshots.$inf
 //
 // See BATCH_67_SCOPE.md §4 + BATCH_67_PRE_AUDIT.md §6.4.
 export const regimeFactorAlternates = pgTable("regime_factor_alternates", {
+  // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, joined to process_boots for the build. No default: every writer states it.
+  writerBootId: uuid("writer_boot_id"),
   id: serial("id").primaryKey(),
   // Source discriminator. 'active_signal' → signalId populated, vtsTradeId null.
   // 'vts_trade' → signalId null, vtsTradeId populated. CHECK constraint at the
@@ -1273,6 +1277,8 @@ export const learningFragments = pgTable("learning_fragments", {
 
 // Filter diagnostics (screening health metrics) - GLOBAL per mode
 export const filterDiagnostics = pgTable("filter_diagnostics", {
+  // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, joined to process_boots for the build. No default: every writer states it.
+  writerBootId: uuid("writer_boot_id"),
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   mode: tradingModeEnum("mode").notNull(),
   timestamp: timestamp("timestamp", { withTimezone: true }).defaultNow(),
@@ -1802,6 +1808,8 @@ export const historicSignals = pgTable("historic_signals", {
 
 // Paper Trades - Historical record of closed simulated trades - GLOBAL
 export const closedTradesTable = pgTable("closed_trades", {
+  // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, joined to process_boots for the build. No default: every writer states it.
+  writerBootId: uuid("writer_boot_id"),
   // B-BALANCE-TRUTH Step F (#618), Kyle 2026-08-01: "add the column, backfill it, and
   // make the argument actually do its job." RESTORES a house convention rather than
   // inventing one -- 44 of the 159 tables here already carry this exact column and type;
@@ -2133,6 +2141,8 @@ export const closedTradesTable = pgTable("closed_trades", {
 
 // Open Positions - Currently active simulated positions - GLOBAL
 export const activeOpenPositions = pgTable("active_open_positions", {
+  // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, joined to process_boots for the build. No default: every writer states it.
+  writerBootId: uuid("writer_boot_id"),
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   symbol: varchar("symbol", { length: 20 }).notNull(),
   // B-CLOSE-WRITER-COSTS P-5/P-6 (KD-24 "modes are independent"): which mode owns this position. Written explicitly
@@ -2233,6 +2243,8 @@ export const activeOpenPositions = pgTable("active_open_positions", {
 
 // Trade Logs - Chronological event log for paper trading transparency - GLOBAL
 export const activeTradeLogs = pgTable("active_trade_logs", {
+  // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, joined to process_boots for the build. No default: every writer states it.
+  writerBootId: uuid("writer_boot_id"),
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tradeId: varchar("trade_id"), // References closed_trades.id (nullable for system events)
   positionId: varchar("position_id"), // References active_open_positions.id (nullable)
@@ -2543,6 +2555,8 @@ export const tradingAuditLog = pgTable("trading_audit_log", {
 // Tracks every P3 decision (execution_attempt → OPENED or BLOCKED)
 // Read-only metrics - NO behavioral changes to trading
 export const executionAttemptAudit = pgTable("execution_attempt_audit", {
+  // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, joined to process_boots for the build. No default: every writer states it.
+  writerBootId: uuid("writer_boot_id"),
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   mode: tradingModeEnum("mode").notNull(),
@@ -3914,6 +3928,8 @@ export const reflectionLog = pgTable("reflection_log", {
 
 // Phase 9.4: Decision Quality Audit - Post-Execution Decision Analysis
 export const decisionQualityAudit = pgTable("decision_quality_audit", {
+  // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, joined to process_boots for the build. No default: every writer states it.
+  writerBootId: uuid("writer_boot_id"),
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   decisionId: varchar("decision_id", { length: 100 }).notNull(),
   userId: varchar("user_id", { length: 50 }),
@@ -5214,6 +5230,8 @@ export type ConfigRegistry = typeof configRegistry.$inferSelect;
 // Self-describing rows preserved (cold-storage extraction unchanged).
 
 const ohlcColumns = {
+  // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, joined to process_boots for the build. No default: every writer states it.
+  writerBootId: uuid("writer_boot_id"),
   id: bigserial("id", { mode: "number" }).notNull(),
   symbol: text("symbol").notNull(),
   // B69: column renamed from `universe`. Same data, single source of truth.
@@ -5289,6 +5307,8 @@ export const cryptoPerpOhlc1m = pgTable("crypto_perp_ohlc_1m", ohlcColumns, (tab
 // the same column set for query uniformity.
 
 const tickerSnapColumns = {
+  // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, joined to process_boots for the build. No default: every writer states it.
+  writerBootId: uuid("writer_boot_id"),
   id: bigserial("id", { mode: "number" }).notNull(),
   symbol: text("symbol").notNull(),
   // B69 (2026-05-03): renamed from `universe` for single-source-of-truth
@@ -5403,6 +5423,8 @@ export type InsertCryptoSpotTickerSnap = typeof cryptoSpotTickerSnap.$inferInser
 // non-partitioned table; Langston Step-4 ratified).
 // ════════════════════════════════════════════════════════════════════════════
 export const amrDecisionLedger = pgTable("amr_decision_ledger", {
+  // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, joined to process_boots for the build. No default: every writer states it.
+  writerBootId: uuid("writer_boot_id"),
   id: bigserial("id", { mode: "number" }).primaryKey(),
   cycleTs: timestamp("cycle_ts", { withTimezone: true }).notNull(),
   assetClass: text("asset_class").notNull(),

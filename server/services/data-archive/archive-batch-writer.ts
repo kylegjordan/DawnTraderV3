@@ -43,6 +43,18 @@ import { pool } from '../../db.js';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { PoolClient } from 'pg';
+import { bootId } from '../../core/process-identity.js';
+import { ADDED_TABLES } from '../../core/build-stamp-population.js';
+
+/**
+ * B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): a registered table on the population list gains the `writer_boot_id` column
+ * here, once, and every row queued for it is stamped at the queue call — when the row is built, in the process that
+ * built it, never at the flush (#1078: the flush is where rows are drained and can be lost). A table NOT on the list is
+ * left exactly as registered, so registering a table this batch did not migrate cannot produce an insert naming a
+ * column it lacks. The one list is `build-stamp-population.ts`.
+ */
+const WRITER_STAMPED_ARCHIVE_TABLES: ReadonlySet<string> = new Set(ADDED_TABLES);
+export const WRITER_BOOT_ID_COLUMN = 'writer_boot_id';
 
 const BATCH_FLUSH_INTERVAL_MS = 5_000;
 const POOL_SLOT_TIMEOUT_MS = 5_000;
@@ -253,9 +265,10 @@ export function registerArchiveTable(
   defaultOnUndefined: string[] = [],
 ): void {
   if (buffers.has(tableName)) return;
+  const stampsWriter = WRITER_STAMPED_ARCHIVE_TABLES.has(tableName) && !columns.includes(WRITER_BOOT_ID_COLUMN);
   buffers.set(tableName, {
     rows: [],
-    columns: [...columns],
+    columns: stampsWriter ? [...columns, WRITER_BOOT_ID_COLUMN] : [...columns],
     defaultOnUndefined: new Set(defaultOnUndefined),
     overflowDrops: 0,
     totalFlushed: 0,
@@ -288,6 +301,11 @@ export function enqueueArchiveRow(tableName: string, row: ArchiveRow): boolean {
   if (intakeClosed) {
     buf.refusedAtShutdown++;
     return false;
+  }
+  // P-6: stamped in place (the producers pass a fresh literal, and the outcome listeners receive the same object).
+  // An explicit value is kept; no producer sets one today.
+  if (row[WRITER_BOOT_ID_COLUMN] === undefined && buf.columns.includes(WRITER_BOOT_ID_COLUMN)) {
+    row[WRITER_BOOT_ID_COLUMN] = bootId;
   }
   if (totalBufferedRows() >= queueMax) {
     if (buf.rows.length > 0) {

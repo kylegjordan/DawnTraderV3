@@ -57,6 +57,8 @@ import {
 } from '../core/governance/strategy-modes.js';
 import { evaluateInputHealth, type InputHealthReading } from './amr-input-health.js';
 import type { AssetClass } from '../../shared/asset-classes.js';
+// B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, stated on every insert into a population table.
+import { bootId as writerBootId } from '../core/process-identity.js';
 
 /** Bumped whenever the inputs shape changes (Langston M1 — the Phase-25
  *  study partitions mixed-shape ledger history on this). */
@@ -495,6 +497,7 @@ async function writeLedgerRow(report: AmrWeatherReport, wouldBlocks: unknown[] |
       try { wouldDials = getModeOverlayForClass(report.resolvedMode, report.assetClass); } catch { wouldDials = null; }
     }
     await db.insert(amrDecisionLedger).values({
+      writerBootId,
       cycleTs: new Date(report.cycleTs),
       assetClass: report.assetClass,
       inputsSchemaVersion: report.inputsSchemaVersion,

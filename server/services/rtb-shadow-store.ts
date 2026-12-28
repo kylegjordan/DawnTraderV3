@@ -20,6 +20,8 @@
 
 import { db } from '../db.js';
 import { sql } from 'drizzle-orm';
+// B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, stated on every insert into a population table.
+import { bootId as writerBootId } from '../core/process-identity.js';
 
 /**
  * Decision-time pairing row, snapshotted AT the promotion decision (the
@@ -120,7 +122,7 @@ export async function insertShadowPairing(row: ShadowPairingOpenRow): Promise<vo
       target_price, final_score, hybrid_score, confidence, regime_weight,
       decay_penalty, ranking_score, source_pool, di_at_queue, dbs_score_at_queue,
       predicted_r_multiple, pwin_floored, cross_class_promotion,
-      sqe_verdict, sqe_reject_reason, closed, opened_at, created_at
+      sqe_verdict, sqe_reject_reason, closed, opened_at, created_at, writer_boot_id
     ) VALUES (
       ${row.id}, ${row.cycleKey}, ${row.mode}, ${row.assetClass},
       ${row.regime ?? null}, ${row.promotionRank ?? null}, ${row.promoted ?? false},
@@ -132,7 +134,7 @@ export async function insertShadowPairing(row: ShadowPairingOpenRow): Promise<vo
       ${row.dbsScoreAtQueue ?? null},
       ${row.predictedRMultiple ?? null}, ${row.pwinFloored ?? false}, ${row.crossClassPromotion ?? false},
       ${row.sqeVerdict ?? null}, ${row.sqeRejectReason ?? null},
-      false, NOW(), NOW()
+      false, NOW(), NOW(), ${writerBootId}::uuid
     )
     ON CONFLICT (id) DO NOTHING
   `);

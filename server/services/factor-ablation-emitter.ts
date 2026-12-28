@@ -51,6 +51,8 @@ import { addAlert } from './system-alerts.js';
 // parameter threaded through emitAblationRecord(). Caller MUST resolve and pass
 // — no default, no silent fallback (CLAUDE.md §11 + §5 #15 NO PATCHES).
 import type { AssetClass } from '../../shared/asset-classes.js';
+// B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, stated on every insert into a population table.
+import { bootId as writerBootId } from '../core/process-identity.js';
 
 /**
  * B76 (2026-05-06) — Calibration framework version marker.
@@ -303,6 +305,7 @@ async function persistRecord(
     factorState: alt.factorState,
     realDecision: realDecisionStamped as unknown as Record<string, unknown>,
     alternateDecision: alt.alternateDecision as unknown as Record<string, unknown>,
+    writerBootId,
   }));
 
   await db.insert(regimeFactorAlternates).values(rows);

@@ -168,9 +168,11 @@ describe('B75 exact xStock revision export', () => {
       objectChecksum: 'checksum',
       producingBuildSha: 'a'.repeat(40),
     });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
+    // B-MEASUREMENT-BUILD-STAMP P-6: the script's boot row is written first, on the same client.
+    expect(calls[0]).toContain('INSERT INTO process_boots');
     // B-B75-EXPORT-COMPLETENESS (#1195): the table is renamed data_archive_exact_evidence.
-    expect(calls[0]).toContain('INSERT INTO data_archive_exact_evidence');
-    expect(calls[1]).toContain('FROM data_archive_exact_evidence');
+    expect(calls[1]).toContain('INSERT INTO data_archive_exact_evidence');
+    expect(calls[2]).toContain('FROM data_archive_exact_evidence');
   });
 });

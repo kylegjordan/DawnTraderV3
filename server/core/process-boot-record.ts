@@ -45,6 +45,27 @@ export function scriptBootRow(id: ScriptIdentity): ProcessBootRow {
   return { bootId: id.bootId, buildSha: id.buildSha, pid: id.pid, processStartedAt: id.processStartedAt, kind: id.kind, dirty: id.dirty };
 }
 
+/** The one INSERT, shared by the default writer and `recordProcessBootOn`. First write wins: one row per boot. */
+const BOOT_INSERT_SQL =
+  'INSERT INTO process_boots (boot_id, build_sha, pid, process_started_at, kind, dirty) ' +
+  'VALUES ($1::uuid, $2, $3, $4::timestamptz, $5, $6) ON CONFLICT (boot_id) DO NOTHING';
+const bootInsertParams = (row: ProcessBootRow) =>
+  [row.bootId, row.buildSha, row.pid, row.processStartedAt, row.kind, row.dirty];
+
+/**
+ * P-6: write a script's boot row on the caller's own client, inside the caller's transaction, immediately before the
+ * stamped insert it belongs to. Used by writers that REFUSE rather than write without identity (the archive-evidence
+ * writer): a failure throws, the caller's transaction rolls back, and no stamped row exists without its boot row.
+ * Deliberately not memoized: a rolled-back transaction takes the boot row with it, so a cache would leave the next
+ * stamped row pointing at a boot that was never committed. The insert is idempotent and these writes are rare.
+ */
+export async function recordProcessBootOn(
+  client: { query: (text: string, params?: unknown[]) => Promise<unknown> },
+  row: ProcessBootRow,
+): Promise<void> {
+  await client.query(BOOT_INSERT_SQL, bootInsertParams(row));
+}
+
 export function failureAlertKey(row: ProcessBootRow): string {
   return `process-boot-record-failed:${row.bootId}`;
 }
@@ -79,12 +100,8 @@ export interface ProcessBootDeps {
 const defaultDeps: ProcessBootDeps = {
   // Imported lazily: the identity modules are imported by files that several tests load without a database.
   insert: async (row) => {
-    const { db } = await import('../db.js');
-    const { sql } = await import('drizzle-orm');
-    await db.execute(sql`
-      INSERT INTO process_boots (boot_id, build_sha, pid, process_started_at, kind, dirty)
-      VALUES (${row.bootId}::uuid, ${row.buildSha}, ${row.pid}, ${row.processStartedAt}::timestamptz, ${row.kind}, ${row.dirty})
-      ON CONFLICT (boot_id) DO NOTHING`);
+    const { pool } = await import('../db.js');
+    await pool.query(BOOT_INSERT_SQL, bootInsertParams(row));
   },
   addAlert: async (a) => (await import('../services/system-alerts.js')).addAlert(a),
   resolveAlert: async (dedupeKey, evidence) =>

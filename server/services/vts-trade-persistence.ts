@@ -41,6 +41,8 @@ import { sql } from 'drizzle-orm';
 import { asValidAssetClass, safeResolveAssetClass, type AssetClass } from '../../shared/asset-classes.js';
 import { getCalibrationEpoch } from '../core/metrics/calibration-epoch.js';
 import type { LearningSource } from '../core/metrics/outcome-feedback-store.js';
+// B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, stated on every insert into a population table.
+import { bootId as writerBootId } from '../core/process-identity.js';
 
 /**
  * B-EPOCH-PARITY-FENCE (row 99) P6.4 -- how a VTS open row gets its calibration stamp. A required, separate
@@ -194,7 +196,7 @@ export async function insertOpenTrade(trade: OpenVirtualTradeRecord, policy: Vts
       pool, opened_at, chosen_entry_mode, entry_fill_policy, entry_fee_rate,
       state, maker_limit_price, maker_placed_at, maker_deadline,
       calibration_epoch, calibration_source,
-      context, inserted_at, updated_at
+      context, inserted_at, updated_at, writer_boot_id
     ) VALUES (
       ${core.id}, ${core.symbol}, ${core.assetClass},
       ${core.entryPrice}, ${core.stopLoss}, ${core.takeProfit},
@@ -208,7 +210,7 @@ export async function insertOpenTrade(trade: OpenVirtualTradeRecord, policy: Vts
       ${core.makerDeadline != null ? new Date(core.makerDeadline) : null},
       ${stamp.calibrationEpoch}, ${stamp.calibrationSource},
       ${JSON.stringify(context)}::jsonb,
-      NOW(), NOW()
+      NOW(), NOW(), ${writerBootId}::uuid
     )
     ON CONFLICT (id) DO NOTHING
   `);

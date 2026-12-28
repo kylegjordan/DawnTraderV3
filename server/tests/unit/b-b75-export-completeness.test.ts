@@ -230,10 +230,16 @@ describe('the generalised evidence writer (Langston Step-1 condition 1, JC-4)', 
     cursorContract: 'text-ts-tiegroup-v1', sourceRowCount: 264960, exportedRowCount: 264960,
     downloadedRowCount: 264960, objectChecksum: 'ck', producingBuildSha: 'a'.repeat(40),
   };
+  // B-MEASUREMENT-BUILD-STAMP P-6: the writer now writes its boot row first; `evidence` is the evidence INSERT itself.
   const client = (row: Record<string, unknown>) => {
     const calls: Array<{ sql: string; params?: unknown[] }> = [];
     return {
       calls,
+      get evidence() {
+        const found = calls.find((x) => x.sql.includes('INSERT INTO data_archive_exact_evidence'));
+        if (!found) throw new Error('no evidence INSERT was issued');
+        return found;
+      },
       query: async (sql: string, params?: unknown[]) => {
         calls.push({ sql, params });
         return sql.trim().startsWith('SELECT') ? { rows: [row] } : { rows: [] };
@@ -244,7 +250,7 @@ describe('the generalised evidence writer (Langston Step-1 condition 1, JC-4)', 
   it('a non-xStock object\'s evidence carries ITS OWN source_table, tier and contract (no literals)', async () => {
     const c = client(stored());
     await recordExactArchiveEvidence(c, input);
-    const insert = c.calls[0];
+    const insert = c.evidence;
     expect(insert.sql).toContain('INSERT INTO data_archive_exact_evidence');
     expect(insert.params?.slice(1, 4)).toEqual(['crypto_perp_ohlc_1m', '2026-09-17', 'warm']);
     expect(insert.params?.[7]).toBe('text-ts-tiegroup-v1');
@@ -252,7 +258,7 @@ describe('the generalised evidence writer (Langston Step-1 condition 1, JC-4)', 
   it('the 413-fallback case: a cold export records tier cold', async () => {
     const c = client(stored({ tier: 'cold' }));
     await recordExactArchiveEvidence(c, { ...input, tier: 'cold' });
-    expect(c.calls[0].params?.[3]).toBe('cold');
+    expect(c.evidence.params?.[3]).toBe('cold');
   });
   it('first-write-wins (CC-C): a replay from another build keeps the stored sha, logs both, does not refuse', async () => {
     const logs: string[] = [];
@@ -273,7 +279,7 @@ describe('the generalised evidence writer (Langston Step-1 condition 1, JC-4)', 
   it('CC-C\'s exact lane passes its own contract unchanged', async () => {
     const c = client(stored({ source_table: 'xstock_bar_revision_event', cursor_contract: XSTOCK_EXACT_ARCHIVE_CURSOR_CONTRACT }));
     await recordExactArchiveEvidence(c, { ...input, sourceTable: 'xstock_bar_revision_event', cursorContract: XSTOCK_EXACT_ARCHIVE_CURSOR_CONTRACT });
-    expect(c.calls[0].params?.[7]).toBe(XSTOCK_EXACT_ARCHIVE_CURSOR_CONTRACT);
+    expect(c.evidence.params?.[7]).toBe(XSTOCK_EXACT_ARCHIVE_CURSOR_CONTRACT);
   });
 });
 

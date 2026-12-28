@@ -97,6 +97,9 @@ describe('the database contract', () => {
   const migration = readFileSync(resolve('drizzle/migrations/2026-12-23-b-excursion-record.sql'), 'utf8');
   const table = migration.slice(migration.indexOf('CREATE TABLE trade_excursion_record ('));
   const columns = new Set([...table.matchAll(/^ {2}([a-z_0-9]+)\s+(text|timestamptz|double precision|integer|bigint|bigserial|boolean|jsonb|numeric)/gm)].map((m) => m[1]));
+  // B-MEASUREMENT-BUILD-STAMP P-6: writer_boot_id is added to this table by the build-stamp migration, not its own.
+  const stamp = readFileSync(resolve('drizzle/migrations/2026-12-28-b-measurement-build-stamp.sql'), 'utf8');
+  for (const m of stamp.matchAll(/ALTER TABLE trade_excursion_record ADD COLUMN IF NOT EXISTS ([a-z_0-9]+) uuid/g)) columns.add(m[1]);
 
   it('every column the INSERT names exists in the migration, and the INSERT is idempotent on (lane, trade_id)', () => {
     const q = text(insertSql(candidate(), { fillAtMs: NOW - 20 * HOUR, fillBasis: 'taker_open' }, refusedResult('compute_error'),

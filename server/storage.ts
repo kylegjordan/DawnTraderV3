@@ -183,6 +183,8 @@ import {
   type InsertRtbSignal
 } from "@shared/schema";
 import { db } from "./db";
+// B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): every insert into a population table states the writing process's boot.
+import { bootId as writerBootId } from "./core/process-identity";
 import { PaperEntryDrainIncomplete, paperEntryPublication } from './services/paper-entry-publication.js';
 import type { PaperMakerRefusalEvidence } from './core/trading/paper-maker-refusal-evidence.js';
 import { eq, desc, asc, and, or, gte, gt, lte, inArray, sql, isNotNull, isNull, getTableColumns } from "drizzle-orm";
@@ -1337,7 +1339,8 @@ export class DatabaseStorage implements IStorage {
       pairsScanned: data.pairsScanned,
       eligiblePairs: data.eligiblePairs,
       topFailureReason: data.topFailureReason,
-      failurePercent: data.failurePercent
+      failurePercent: data.failurePercent,
+      writerBootId,
     });
   }
 
@@ -3381,11 +3384,11 @@ export class DatabaseStorage implements IStorage {
     if (mode === 'paper' && trade.assetClass === 'crypto_spot' && trade.closedAt == null) {
       return db.transaction(async (tx) => {
         await lockOpenTradeRecord(tx, mode, canonicalSymbol, trade.assetClass);
-        const [result] = await tx.insert(closedTradesTable).values(normalizedTrade).returning();
+        const [result] = await tx.insert(closedTradesTable).values({ ...normalizedTrade, writerBootId }).returning();
         return result;
       });
     }
-    const [result] = await db.insert(closedTradesTable).values(normalizedTrade).returning();
+    const [result] = await db.insert(closedTradesTable).values({ ...normalizedTrade, writerBootId }).returning();
     return result;
   }
 
@@ -4202,7 +4205,8 @@ export class DatabaseStorage implements IStorage {
       // B-EPOCH-PARITY-FENCE P6.5: the restored record carries the POSITION's stamp, written at the open. Resolving a
       // fresh one here would stamp a restart-time epoch on a trade opened under the previous one.
       const [inserted] = await tx.insert(closedTradesTable)
-        .values({ ...record, symbol: canonicalSymbol, assetClass, mode, calibrationEpoch: current.calibrationEpoch })
+        // P-6: the restoring process is the writer of this row; stated last so a copied value cannot carry over.
+        .values({ ...record, symbol: canonicalSymbol, assetClass, mode, calibrationEpoch: current.calibrationEpoch, writerBootId })
         .returning();
       const [updated] = await tx.update(activeOpenPositions)
         .set({ metadata: { ...metadata, tradeId: inserted.id } })
@@ -4440,7 +4444,7 @@ export class DatabaseStorage implements IStorage {
 
     // Phase 8.8.3-I8E: Handle unique constraint violations gracefully
     try {
-      const [result] = await db.insert(activeOpenPositions).values(normalizedPosition).returning();
+      const [result] = await db.insert(activeOpenPositions).values({ ...normalizedPosition, writerBootId }).returning();
       return { position: result, created: true };
     } catch (error: any) {
       // The table's one uniqueness rule is `unique_symbol_class_mode (symbol, asset_class, mode)` (B-SYMBOL-CLASS-IDENTITY
@@ -4535,7 +4539,7 @@ export class DatabaseStorage implements IStorage {
 
 
   async createActiveTradeLog(mode: TradingMode, log: InsertActiveTradeLog): Promise<ActiveTradeLog> {
-    const [result] = await db.insert(activeTradeLogs).values(log).returning();
+    const [result] = await db.insert(activeTradeLogs).values({ ...log, writerBootId }).returning();
     return result;
   }
 
@@ -4725,7 +4729,7 @@ export class DatabaseStorage implements IStorage {
   
   // Phase 8.8.3-J: Execution Attempt Audit methods (read-only diagnostics)
   async createExecutionAttemptAudit(audit: InsertExecutionAttemptAudit): Promise<ExecutionAttemptAudit> {
-    const [result] = await db.insert(executionAttemptAudit).values(audit).returning();
+    const [result] = await db.insert(executionAttemptAudit).values({ ...audit, writerBootId }).returning();
     return result;
   }
   

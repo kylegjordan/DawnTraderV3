@@ -877,6 +877,7 @@ describe('B-XSTOCK-SNAPSHOT-RETENTION canonical archive proof', () => {
     const snap = selector();
     const proof = { sourceRowCount: 2, orderedKeySha256: 'a'.repeat(64), fullRowSha256: 'b'.repeat(64) };
     const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [] }) // P-6: the script's boot row
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{
         source_table: snap.table,
@@ -910,7 +911,9 @@ describe('B-XSTOCK-SNAPSHOT-RETENTION canonical archive proof', () => {
         dayEnd: snap.dayEnd,
       },
     });
-    expect(query.mock.calls[0][1]).toEqual(expect.arrayContaining([
+    // B-MEASUREMENT-BUILD-STAMP P-6: call 0 is the script's boot row; the evidence INSERT follows it.
+    expect(String(query.mock.calls[0][0])).toContain('INSERT INTO process_boots');
+    expect(query.mock.calls[1][1]).toEqual(expect.arrayContaining([
       XSTOCK_SNAPSHOT_SELECTOR_CONTRACT, 1, snap.cutoffAt, snap.rankingObservedAt,
       240, snap.dayStart, snap.dayEnd, proof.orderedKeySha256, proof.fullRowSha256,
     ]));

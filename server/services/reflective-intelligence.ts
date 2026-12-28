@@ -8,6 +8,8 @@ import { desc, eq } from 'drizzle-orm';
 import { reflectionLog, decisionQualityAudit } from '@shared/schema';
 import { contextBridge } from './context-bridge';
 import { nanoid } from 'nanoid';
+// B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, stated on every insert into a population table.
+import { bootId as writerBootId } from '../core/process-identity';
 
 type ReflectionDepth = 'surface' | 'analytical' | 'deep' | 'meta';
 type QualityRating = 'poor' | 'fair' | 'good' | 'excellent';
@@ -172,6 +174,7 @@ class ReflectiveIntelligenceService {
     const analysis = this.analyzeDecisionQuality(input);
 
     const [created] = await db.insert(decisionQualityAudit).values({
+      writerBootId,
       id: auditId,
       decisionId: input.decisionId,
       userId,

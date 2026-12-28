@@ -30,6 +30,8 @@ import {
   clearShedAlertLatch, intakeBound, noteRefusedAtBound, noteRefusedAtShutdown, logRefusalsSinceLastTick,
   removeWrittenRows, trackPage,
 } from './ohlc-batch-writer.js';
+// B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, stated on every insert into a population table.
+import { bootId as writerBootId } from '../../core/process-identity.js';
 
 const BATCH_FLUSH_INTERVAL_MS = 5_000;
 const POOL_SLOT_TIMEOUT_MS = 5_000;
@@ -136,7 +138,7 @@ export function bufferTickerSnap(assetClass: ArchiveAssetClass, row: InsertEquit
     noteRefusedAtBound('ticker', assetClass);
     return false;
   }
-  tickerBuffers[assetClass].push(row);
+  tickerBuffers[assetClass].push({ ...row, writerBootId }); // P-6: stamped when the row is built
   return true;
 }
 

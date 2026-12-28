@@ -299,19 +299,22 @@ export async function rotateColdCandidate(
       // re-read that SHA-1 and length (storage-client `uploadColdFile`); the SHA-256 is the warm file's, checked against
       // the manifest before the upload. It no longer rests on a whole-object re-download, which 3a removed.
       if (coldManifestRow.completeness_basis === 'source-count-matched') {
+        // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): writer_boot_id is copied with the rest. The cold row is the warm row's
+        // evidence re-attested, so it names the process that produced that evidence, not this rotator (pre-audit
+        // A-2.8), and the proof below compares it like every other copied field.
         await ctlClient.query(
           `INSERT INTO data_archive_exact_evidence (
              manifest_id, source_table, partition_label, tier,
              source_row_count, exported_row_count, downloaded_row_count,
              cursor_contract, producing_build_sha, object_checksum,
              selector_contract, selector_version, frozen_cutoff_at, ranking_observed_at,
-             keep_floor_rows, day_start, day_end, ordered_key_sha256, full_row_sha256
+             keep_floor_rows, day_start, day_end, ordered_key_sha256, full_row_sha256, writer_boot_id
            )
            SELECT $2, source_table, partition_label, 'cold',
                   source_row_count, exported_row_count, downloaded_row_count,
                   cursor_contract, producing_build_sha, object_checksum,
                   selector_contract, selector_version, frozen_cutoff_at, ranking_observed_at,
-                  keep_floor_rows, day_start, day_end, ordered_key_sha256, full_row_sha256
+                  keep_floor_rows, day_start, day_end, ordered_key_sha256, full_row_sha256, writer_boot_id
              FROM data_archive_exact_evidence
             WHERE manifest_id = $1
            ON CONFLICT (manifest_id) DO NOTHING`,
@@ -341,6 +344,7 @@ export async function rotateColdCandidate(
                 AND cold.day_end IS NOT DISTINCT FROM warm.day_end
                 AND cold.ordered_key_sha256 IS NOT DISTINCT FROM warm.ordered_key_sha256
                 AND cold.full_row_sha256 IS NOT DISTINCT FROM warm.full_row_sha256
+                AND cold.writer_boot_id IS NOT DISTINCT FROM warm.writer_boot_id
               WHERE warm.manifest_id = $1
            ) AS exact`,
           [candidate.id, coldManifestRow.id],

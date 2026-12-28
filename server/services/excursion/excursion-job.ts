@@ -29,6 +29,8 @@ import {
   type AtrSource, type ExcursionBar, type ExcursionResult, type FillTimeBasis, type RowRefusal, type SnapStats,
 } from './excursion-compute.js';
 import { HOT_HORIZON_SQL, decideEra, parseHorizonRows } from '../data-archive/hot-horizon.js';
+// B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the writing process's boot, stated on every insert into a population table.
+import { bootId as writerBootId } from '../../core/process-identity.js';
 
 /**
  * Bars are read only after they have settled. MEASURED on staging 2026-12-23 (winning bar revision's arrival minus the
@@ -386,7 +388,7 @@ export function insertSql(c: TradeCandidate, d: { fillAtMs: number | null; fillB
       mfe_if_favourable_first_sided_price, mfe_if_favourable_first_sided_r, mfe_if_favourable_first_sided_atr,
       mfe_if_favourable_first_sided_refusal, first_reach_at, first_reach_at_sided, decided_in_ambiguous_bar,
       ambiguous_bar_count, basis, xstock_bar_certification, projection_generation_min, projection_generation_max,
-      revision_digest, settle_delay_ms, provenance, code_version, computed_at, completed_at
+      revision_digest, settle_delay_ms, provenance, code_version, computed_at, completed_at, writer_boot_id
     ) VALUES (
       ${c.lane}, ${c.tradeId}, ${res.status}, ${res.refusalReason}, ${c.assetClass}, ${c.symbol}, ${c.strategy},
       ${c.regime}, ${iso(c.openedAtMs)}::timestamptz, ${iso(c.closedAtMs)}::timestamptz, ${c.closeReason},
@@ -413,7 +415,8 @@ export function insertSql(c: TradeCandidate, d: { fillAtMs: number | null; fillB
       ${j(res.decidedInAmbiguousBar)}::jsonb, ${res.ambiguousBarCount}, ${EXCURSION_BASIS},
       ${xs ? 'uncertified' : 'not_applicable'}, ${res.projectionGenerationMin}, ${res.projectionGenerationMax},
       ${digest(res.revisionDigestInput)}, ${SETTLE_DELAY_MS}, ${ctx.provenance}, ${EXCURSION_CODE_VERSION},
-      ${iso(ctx.nowMs)}::timestamptz, ${res.status === 'pending_horizon' ? null : iso(ctx.nowMs)}::timestamptz
+      ${iso(ctx.nowMs)}::timestamptz, ${res.status === 'pending_horizon' ? null : iso(ctx.nowMs)}::timestamptz,
+      ${writerBootId}::uuid
     )
     ON CONFLICT (lane, trade_id) DO NOTHING
     RETURNING trade_id`;

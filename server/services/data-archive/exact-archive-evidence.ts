@@ -12,6 +12,7 @@
  * (Langston Step-1 condition 1). CC-C's lane passes exactly what it passed before.
  */
 import { scriptIdentity, type ScriptIdentity } from '../../core/script-identity.js';
+import { recordProcessBootOn, scriptBootRow } from '../../core/process-boot-record.js';
 import { ArchiveReadbackMismatchError } from './archive-completeness.js';
 import {
   XSTOCK_SNAPSHOT_CURSOR_CONTRACT,
@@ -115,6 +116,11 @@ export async function recordExactArchiveEvidence(
     throw new Error('[B75 sweep] generic archive evidence cannot carry snapshot selector fields');
   }
   const snapshot = input.snapshot;
+  // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): the row names this script process's boot, and the boot row is written
+  // first on the same client and transaction, so the evidence row can never name a boot that has no row. Either
+  // failing refuses the evidence, as a missing build identity already does in this writer.
+  const writer = scriptIdentity('exact-archive-evidence');
+  await recordProcessBootOn(client, scriptBootRow(writer));
 
   await client.query(
     `INSERT INTO data_archive_exact_evidence (
@@ -122,9 +128,9 @@ export async function recordExactArchiveEvidence(
        source_row_count, exported_row_count, downloaded_row_count,
        cursor_contract, producing_build_sha, object_checksum,
        selector_contract, selector_version, frozen_cutoff_at, ranking_observed_at,
-       keep_floor_rows, day_start, day_end, ordered_key_sha256, full_row_sha256
+       keep_floor_rows, day_start, day_end, ordered_key_sha256, full_row_sha256, writer_boot_id
      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-               $11, $12, $13, $14, $15, $16, $17, $18, $19)
+               $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::uuid)
      ON CONFLICT (manifest_id) DO NOTHING`,
     [
       input.manifestId,
@@ -146,6 +152,7 @@ export async function recordExactArchiveEvidence(
       snapshot?.dayEnd ?? null,
       snapshot?.orderedKeySha256 ?? null,
       snapshot?.fullRowSha256 ?? null,
+      writer.bootId,
     ],
   );
   const result = await client.query(
