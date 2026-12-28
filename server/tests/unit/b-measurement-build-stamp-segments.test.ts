@@ -29,10 +29,11 @@ let dir: string;
 let legacy: string;
 const T0 = Date.parse('2026-12-28T10:00:00Z');
 
-function store(bootId: string, buildSha: string | null, now: number, logs: string[] = []) {
+// The stores below take the SERVER role explicitly (isWriter), except where a test is about a non-server process.
+function store(bootId: string, buildSha: string | null, now: number, logs: string[] = [], isWriter = true) {
   return new BootSegmentStore<Rec>({
     name: 'test', keySchema: SCHEMA, legacyPath: legacy, dir, normalise, add, blank,
-    bootId, buildSha, now: () => now, log: (m) => { logs.push(m); },
+    bootId, buildSha, now: () => now, log: (m) => { logs.push(m); }, isWriter: () => isWriter,
   });
 }
 function writeSeg(bootId: string, body: Record<string, unknown>) {
@@ -121,17 +122,20 @@ describe('P-8 fold (A-3.5, C-1) — same schema folds; a different schema is qua
     expect(logs.some((m) => m.includes('QUARANTINED') && m.includes('keySchema mismatch'))).toBe(true);
   });
 
-  it('an unversioned or unreadable file is quarantined too (a possible window wipe is logged, not loaded)', () => {
+  it('an unreadable segment is quarantined; an unversioned LEGACY file is skipped in place, never moved (C-3)', () => {
     fs.writeFileSync(legacy, JSON.stringify({ stats: { k: { n: 7 } } })); // no keySchema: the reorg-B2.1 shape
+    const legacyBefore = fs.readFileSync(legacy, 'utf-8');
     writeSeg('boot-bad', { keySchema: SCHEMA } as Record<string, unknown>);
     fs.writeFileSync(path.join(dir, 'boot-torn.json'), '{"keySchema":"test-key/v1","cou');
     const logs: string[] = [];
     const s = store('boot-b', SHA_X, T0, logs);
     s.fold(false);
+    s.fold(false); // a re-fold mints no copy of the legacy file either
     expect(s.view('k')).toBeUndefined();
-    expect(fs.existsSync(legacy)).toBe(false);
-    expect(fs.readdirSync(path.join(dir, 'quarantine')).map((f) => f.split('.json.')[0]).sort()).toEqual(['boot-torn', 'legacy-checkpoint']);
+    expect(fs.readFileSync(legacy, 'utf-8')).toBe(legacyBefore);
+    expect(fs.readdirSync(path.join(dir, 'quarantine')).map((f) => f.split('.json.')[0]).sort()).toEqual(['boot-torn']);
     expect(logs.some((m) => m.includes('unreadable'))).toBe(true);
+    expect(logs.filter((m) => m.includes('legacy checkpoint') && m.includes('left in place'))).toHaveLength(2);
   });
 
   it('every folded row goes through the normaliser: an orphan key is discarded from a segment, not only from the old file', () => {
@@ -329,5 +333,79 @@ describe('P-8 — the getters the routes call read memory only (P-12 route test,
     for (const sp of spies) expect(sp).not.toHaveBeenCalled();
     vi.restoreAllMocks();
     f.resetActiveFunnelStats();
+  });
+});
+
+describe('P-8b — only the server writes, merges or quarantines (Langston gate B C-1, C-2)', () => {
+  it('a non-server process folds the server\'s counts but writes no segment, merges nothing and moves no file', () => {
+    const old = new Date(T0 - 10 * 60_000).toISOString();
+    writeSeg('boot-a', { keySchema: SCHEMA, buildSha: SHA_X, bootId: 'boot-a', segmentStartedAt: old, savedAt: old, counts: { k: { n: 5 } } });
+    writeSeg('boot-bad', { keySchema: 'other/v9', counts: { k: { n: 1000 } } });
+    const before = fs.readdirSync(dir).sort();
+    const logs: string[] = [];
+    const s = store('boot-script', null, T0, logs, false);
+    s.fold(true);                    // load-time fold WITH merge requested
+    s.liveRecord('k').n += 3;
+    s.writeLive();
+    s.tick();
+    expect(s.view('k')).toEqual({ n: 8, lo: Infinity }); // it SEES the server's 5 plus its own 3 in memory ...
+    expect(fs.readdirSync(dir).sort()).toEqual(before);  // ... and the folder is exactly as the server left it
+    expect(logs.filter((m) => m.includes('not the server process'))).toHaveLength(1);
+    expect(logs.some((m) => m.includes('boot-bad.json') && m.includes('only the server quarantines'))).toBe(true);
+  });
+
+  it('the same inputs in the server process merge, quarantine and write (the control)', () => {
+    const old = new Date(T0 - 10 * 60_000).toISOString();
+    writeSeg('boot-a', { keySchema: SCHEMA, buildSha: SHA_X, bootId: 'boot-a', segmentStartedAt: old, savedAt: old, counts: { k: { n: 5 } } });
+    writeSeg('boot-bad', { keySchema: 'other/v9', counts: { k: { n: 1000 } } });
+    const s = store('boot-server', SHA_X, T0, [], true);
+    s.fold(true);
+    s.liveRecord('k').n += 3;
+    s.writeLive();
+    expect(fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()).toEqual(['boot-server.json', `build-${SHA_X}.json`]);
+    expect(fs.readdirSync(path.join(dir, 'quarantine'))).toHaveLength(1);
+  });
+
+  it('the default role is the process marker: unmarked folds read-only, marked writes', async () => {
+    const role = await import('../../core/process-role');
+    const g = globalThis as Record<symbol, unknown>;
+    const key = Symbol.for(role.SERVER_PROCESS_FLAG_KEY);
+    const was = g[key];
+    try {
+      delete g[key];
+      const unmarked = new BootSegmentStore<Rec>({ name: 't', keySchema: SCHEMA, legacyPath: legacy, dir, normalise, add, blank, bootId: 'u', buildSha: null, log: () => {} });
+      unmarked.liveRecord('k').n = 1;
+      unmarked.writeLive();
+      expect(fs.existsSync(path.join(dir, 'u.json'))).toBe(false);
+      role.markServerProcess();
+      expect(role.isServerProcess()).toBe(true);
+      unmarked.writeLive();             // the role is read at call time
+      expect(fs.existsSync(path.join(dir, 'u.json'))).toBe(true);
+    } finally {
+      if (was === undefined) delete g[key]; else g[key] = was;
+    }
+  });
+
+  it('resetForTest refuses outside vitest (C-2) and deletes nothing', () => {
+    writeSeg('boot-a', { keySchema: SCHEMA, counts: {} });
+    const s = store('boot-b', SHA_X, T0);
+    const env = { NODE_ENV: process.env.NODE_ENV, VITEST: process.env.VITEST };
+    try {
+      process.env.NODE_ENV = 'production';
+      delete process.env.VITEST;
+      expect(() => s.resetForTest()).toThrow(/test-only and refuses outside vitest/);
+      expect(fs.existsSync(path.join(dir, 'boot-a.json'))).toBe(true);
+    } finally {
+      process.env.NODE_ENV = env.NODE_ENV;
+      if (env.VITEST === undefined) delete process.env.VITEST; else process.env.VITEST = env.VITEST;
+    }
+    s.resetForTest();                   // inside vitest it runs
+    expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  it('server/index.ts imports the marker right after the TLS gate, before any other module (source fence)', () => {
+    const src = fs.readFileSync(path.resolve(__dirname, '../../index.ts'), 'utf8');
+    const imports = [...src.matchAll(/^import\s.*?from\s+["'](.+?)["'];|^import\s+["'](.+?)["'];/gm)].map((m) => m[1] ?? m[2]);
+    expect(imports.slice(0, 2)).toEqual(['./db-tls-boot-gate.js', './server-process-marker.js']);
   });
 });

@@ -1,5 +1,8 @@
 // B-DB-APP-TLS T-P2: MUST stay the first import — it refuses to start without verified, pinned TLS to the database.
 import "./db-tls-boot-gate.js";
+// B-MEASUREMENT-BUILD-STAMP P-8b: MUST precede every import that can load a counter tracker — it marks this process
+// as the server, the only process that writes or merges checkpoint segments (core/process-role.ts).
+import "./server-process-marker.js";
 import express, { type Request, Response, NextFunction } from "express";
 import { miniBookIntegrityMonitor } from './services/monitoring/mini-book-integrity-monitor.js';
 import cors from "cors";

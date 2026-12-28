@@ -15,7 +15,8 @@
  *     process). No request reads disk: the cumulative view is BASE plus this boot's LIVE counts, in memory.
  *   - each input row goes through the tracker's own normaliser (orphan-key discard, merge over blank, legacy-key
  *     move), so a raw sum can never skip those guards (A-3.5).
- *   - a file with a DIFFERENT key schema, or one that will not parse, is QUARANTINED: moved to `<dir>/quarantine/`,
+ *   - a SEGMENT or MERGED file with a DIFFERENT key schema, or one that will not parse, is QUARANTINED (by the server
+ *     only; the legacy file is skipped in place, see below): moved to `<dir>/quarantine/`,
  *     logged loudly, kept on disk, and contributes neither counts nor its start time (Langston, Step 2 r2 C-1).
  *   - `startedAt()` is the earliest segmentStartedAt across the folded, non-quarantined set (the legacy file's own
  *     `startedAt` included), or this boot's first count when nothing is folded — so a restart never reads as a
@@ -26,12 +27,22 @@
  *     survives (Langston, Step 2 r2 C-2). A row present in both a merged file and a segment (a crash between the
  *     rename and the unlink) is folded once: the segment wins.
  *
- * WHAT IT DOES NOT DO: two processes booting at the same instant could both merge; PM2 runs one instance, and an
- * overlapping OLD process never merges (it folded at its own load, long before). Declared, not guarded.
+ * ONLY THE SERVER WRITES (P-8b, Langston Step 4 gate B C-1): writing this boot's segment, merging frozen segments and
+ * quarantining a file all happen only in the process `server/index.ts` marked (`core/process-role.ts`). Any other
+ * process that loads a tracker from the app folder — a harness, a test run — folds read-only: it sees the server's
+ * counts and adds nothing to them, so its own evaluations never enter the server's view and it never moves a file.
+ *
+ * THE LEGACY FILE IS NEVER WRITTEN (gate B C-3): a legacy file that is unreadable or carries another key schema is
+ * logged loudly and skipped on every fold — never quarantined — because an overlapping old build may still be
+ * rewriting it, and moving it would mint one copy per fold. Quarantine applies to segments and merged files only.
+ *
+ * WHAT IT DOES NOT DO: two servers booting at the same instant could both merge; PM2 runs one instance, and an
+ * overlapping OLD server never merges (it folded at its own load, long before). Declared, not guarded.
  */
 import fs from 'fs';
 import path from 'path';
 import { bootId as processBootId, buildSha as processBuildSha } from '../process-identity.js';
+import { isServerProcess } from '../process-role.js';
 
 /** 60 s checkpoint cadence + PM2 kill_timeout 10 s (`ecosystem.config.cjs:36`) + 50 s margin. A live process
  *  rewrites its segment at least every 60 s, so a segment older than this belongs to a process that has exited. */
@@ -54,6 +65,8 @@ export interface BootSegmentStoreSpec<R> {
   buildSha?: string | null;
   now?: () => number;
   log?: (msg: string, err?: unknown) => void;
+  /** may this process write, merge or quarantine? Default: only the marked server (P-8b). */
+  isWriter?: () => boolean;
 }
 
 interface Row { bootId: string | null; buildSha: string | null; segmentStartedAt: unknown; savedAt: unknown; counts: unknown }
@@ -65,6 +78,8 @@ export class BootSegmentStore<R> {
   readonly buildSha: string | null;
   private readonly now: () => number;
   private readonly log: (msg: string, err?: unknown) => void;
+  private readonly isWriter: () => boolean;
+  private readOnlyLogged = false;
   private base = new Map<string, R>();
   private foldedStartedAt: string | null = null;
   private foldStamp = '';
@@ -77,6 +92,14 @@ export class BootSegmentStore<R> {
     this.buildSha = spec.buildSha === undefined ? processBuildSha : spec.buildSha;
     this.now = spec.now ?? Date.now;
     this.log = spec.log ?? ((m, e) => (e === undefined ? console.error(m) : console.error(m, e)));
+    this.isWriter = spec.isWriter ?? isServerProcess;
+  }
+
+  /** Once per store: say that this process is folding read-only, so a missing segment is explained in the log. */
+  private noteReadOnly(): void {
+    if (this.readOnlyLogged) return;
+    this.readOnlyLogged = true;
+    this.log(`[${this.spec.name}] not the server process: checkpoint segments are read, never written or merged, here.`);
   }
 
   private get ownFile(): string { return path.join(this.spec.dir, `${this.bootId}.json`); }
@@ -121,6 +144,15 @@ export class BootSegmentStore<R> {
   }
 
   private quarantine(file: string, why: string): void {
+    if (file === this.spec.legacyPath) {
+      this.log(`[${this.spec.name}] legacy checkpoint ${file} skipped (${why}) — left in place, never moved; it contributes no counts and no start time.`);
+      return;
+    }
+    if (!this.isWriter()) {
+      this.noteReadOnly();
+      this.log(`[${this.spec.name}] checkpoint ${file} skipped (${why}) — left in place; only the server quarantines.`);
+      return;
+    }
     const qdir = path.join(this.spec.dir, QUARANTINE);
     const dest = path.join(qdir, `${path.basename(file)}.${new Date(this.now()).toISOString().replace(/[:.]/g, '-')}`);
     try {
@@ -206,7 +238,10 @@ export class BootSegmentStore<R> {
     this.base = base;
     this.foldedStartedAt = started;
 
-    if (segmentsToMerge.length > 0) this.mergeFrozen(segmentsToMerge, mergedByBuild);
+    if (segmentsToMerge.length > 0) {
+      if (this.isWriter()) this.mergeFrozen(segmentsToMerge, mergedByBuild);
+      else this.noteReadOnly();
+    }
   }
 
   private mergeFrozen(segs: { file: string; row: Row }[], mergedByBuild: Map<string, { file: string; rows: Row[] }>): void {
@@ -238,9 +273,11 @@ export class BootSegmentStore<R> {
     if (this.stamp() !== this.foldStamp) this.fold(false);
   }
 
-  /** Write this boot's segment, synchronously. Throws on failure (the caller decides how loudly). */
+  /** Write this boot's segment, synchronously. Throws on failure (the caller decides how loudly). Not the server:
+   *  nothing is written (P-8b). */
   writeLive(): void {
     if (this.live.size === 0 && this.liveStartedAt === null) return;
+    if (!this.isWriter()) { this.noteReadOnly(); return; }
     fs.mkdirSync(this.spec.dir, { recursive: true });
     const tmp = `${this.ownFile}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify({
@@ -260,8 +297,13 @@ export class BootSegmentStore<R> {
     try { this.writeLive(); } catch { /* best-effort */ }
   }
 
-  /** Test-only: forget everything and remove every file this store owns. NOT called on any production path. */
+  /** Test-only: forget everything and remove every file this store owns. NOT called on any production path, and
+   *  REFUSES outside vitest (gate B C-2; the repo's shape, `core/metrics/regime-phase.ts:311`): it deletes the folder
+   *  and the legacy file, and a harness run from the app folder would otherwise delete the server's counts. */
   resetForTest(): void {
+    if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
+      throw new Error(`[${this.spec.name}] resetForTest() is test-only and refuses outside vitest: it would delete ${this.spec.dir} and ${this.spec.legacyPath}.`);
+    }
     this.live.clear();
     this.liveStartedAt = null;
     this.base = new Map();
