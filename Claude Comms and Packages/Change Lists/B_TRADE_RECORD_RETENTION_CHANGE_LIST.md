@@ -42,6 +42,9 @@ No executable line changed: `git diff 7c3713b7f 9b4ad30d3 -- server/services/vts
 - `:163` "Trade records are HARD-DELETED at 90 days … first irreversible loss ≈ 2026-08-09" → "✅ RESOLVED — trade records are no longer hard-deleted", followed by leg 1, `B-TRADE-TIER-REGISTER` and the close-out row, with the old wording quoted as history.
 - `:176` "⏳ date-bound … first irreversible delete 2026-08-09T00:06:25Z … May resolve as a documentation gap + chosen-loss" → "✅ CLOSED IN PLACE 2026-12-28 — no loss happened", followed by legs 1-2, `#599`, and leg 3 withdrawn with its reason, pointing at row 1e and §9 C.
 
+### 4. `server/scripts/b75-retention-sweep.ts` — added after Step 4 (Step 8 fold, comment only)
+- The `closed_trades` spec comment (`:272-277`) said rows with no close time were "3 known" never-filled pendings and that the exclusion was logged. Corrected in `1db42f056` to: they are open positions (20 of 20 measured), and nothing logs the exclusion. `ef3d0dd52` removed the quoted literal that the `b-trade-tier-register.test.ts` source fence forbids. The spec line is byte-identical. Langston PROCEED on the fold `1587142137542353069`; listed here at his request (`1587153828048933097`).
+
 ## Judgement calls to attack
 1. **§C kept as a section, not deleted.** The tables now belong in §A; I left §C as a rewritten section because the trade-record finding was raised from it and a reader following an old citation lands there. An alternative is a one-line forwarder to §A.
 2. **The r1 field-loss list and named-consumer steer were removed from §C**, not moved. The four-key rationale still lives in the `vts-runner.ts` comment, which §C now points at. The rest describes losses under a mechanism that no longer exists.

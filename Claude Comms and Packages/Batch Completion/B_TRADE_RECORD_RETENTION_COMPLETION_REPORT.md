@@ -71,7 +71,7 @@ CHANGE-CLASS: architecture
 | T1 | PRE_AUDIT | REQUIRED | ✅ | `7c3713b7f`; §2.4 wording (`1db42f056`) |
 | T1 | COMPLETION_REPORT | REQUIRED | ✅ | this file |
 | T1 | Observation column | judged | N/A | no observation window (scope §0.4) |
-| T1 | task lists | REQUIRED | ✅ | CC_A row; CC_B, CC_C, CC_INFRA N/A — not mine |
+| T1 | session task lists | REQUIRED | ✅ | `CC_A_SESSION_TASK_LIST.md` row; CC_B, CC_C, CC_INFRA N/A — not mine |
 | T1 | Langston MEMORY.md | REQUIRED | ✅ | `langston-memory-write`, part `00-legacy.md` → `e71b30e9dff7` |
 | T2 | SYSTEM_MANUAL.md | REQUIRED | ✅ | exit-decision archive row (`8d5bc4cf8`; EOL restore `4758e7fdc`) |
 | T2 | SYSTEM_IMPACT_MAP.md | REQUIRED | ✅ | :100, :2980, :2984, :2990, :2994 (`8d5bc4cf8`) |
