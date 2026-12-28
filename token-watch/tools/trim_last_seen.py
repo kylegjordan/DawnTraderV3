@@ -17,10 +17,11 @@ STATE_DIR and nothing sweeps it. It is the trim's only rollback, so it stays unt
 from the trimmed file grades PASS in tools/p10_r3_grade.py -- a positive set, because PASS entails a receipt, a kept
 cursor and real sampling (Langston 1586994630564778196 F1: a lock skip never loaded the file, NO-RECEIPT is a hand
 read, and BOUND-BREACHED is the case the copy exists for). Then it is removed by hand
-(`rm <state>/last_seen.json.before-p10-trim`), and the P10 record notes the run, the grade and the removal. Nothing
-here carries that: a second --apply would refuse while the copy exists, but the step is never run twice, and the one
-standing carrier, ops/store_watch.py's per-directory split, pages only over the cap and that page is held under
-KD-217. The P10 record is what keeps it from being forgotten.
+(`rm <state>/last_seen.json.before-p10-trim`), and the P10 record notes the run, the grade and the removal. NOTHING
+CARRIES IT and the P10 record is the only keeper (Langston 1587010101846474846 F-1): a second --apply would refuse
+while the copy exists, but the step is never run twice; ops/store_watch.py's split is a total per top-level entry, so
+a 93 MB file inside the multi-GB `state` total is never named; and its standing row's body is frozen at mint, so a
+copy made after the row minted does not appear in it at all.
 
 Run as tokenwatch:  python3 tools/trim_last_seen.py [--apply]
 Prints one JSON receipt (counts, both sha256s, the before-copy path).  Exit: 0 done (or dry run) · 2 refused.

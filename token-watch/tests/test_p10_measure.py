@@ -406,15 +406,15 @@ res = gr.grade(_I[:2], {_I[0]: [_mrun(0, **_cu)], _I[1]: [_mrun(1, **_cu)]}, sta
 check("A44f a run that read 48 buckets over a 2 h cadence is not steady", res["runs"][1]["steady"] is False, res["runs"][1])
 _sk = {_I[0]: [_mrun(0, 0)], _I[1]: [skip_stop(_I[1])], _I[2]: [_mrun(2, 0, behind=1)]}
 res = gr.grade(_I[:3], _sk, starts=_starts(0, 1, 2))
-check("A44g the one predecessor rule: a lock skip is passed over, so a run reading 2 buckets 2 h after the last run"
+check("A44m the one predecessor rule: a lock skip is passed over, so a run reading 2 buckets 2 h after the last run"
       " that read is steady (cadence 2, not 1)", res["runs"][1]["outcome"] == "LOCK-BUSY"
       and res["runs"][2]["cadence_hours"] == 2 and res["runs"][2]["steady"] is True, res["runs"][2])
 res = gr.grade(_I[:2], {_I[0]: [skip_stop(_I[0])], _I[1]: [_mrun(1, 0)]}, starts=_starts(0, 1))
-check("A44h only a lock skip before it: no predecessor that read, so not steady", res["runs"][1]["steady"] is False
+check("A44n only a lock skip before it: no predecessor that read, so not steady", res["runs"][1]["steady"] is False
       and "no predecessor that read" in res["runs"][1]["steady_why"], res["runs"][1])
 _pk = {_I[0]: [_mrun(0, **_cu)], _I[1]: [skip_stop(_I[1])], _I[2]: [_mrun(2, **_cu)], _I[3]: [_mrun(3, 0)]}
 res = gr.grade(_I[:4], _pk, expected_catchup=2, starts=_starts(0, 1, 2, 3))
-check("A44i C-2/C-5: a lock skip is not counted toward the observed N (it read nothing)",
+check("A44o C-2/C-5: a lock skip is not counted toward the observed N (it read nothing)",
       res["prediction"] == {"expected": 2, "observed": 2, "complete": True, "match": True}, res.get("prediction"))
 res = gr.grade(_I[:2], {_I[0]: [_mrun(0, 0)], _I[1]: [_mrun(1, 0, too_old=3)]}, starts=_starts(0, 1))
 check("A44g a run that skipped buckets as too old is not steady", res["runs"][1]["steady"] is False, res["runs"][1])
