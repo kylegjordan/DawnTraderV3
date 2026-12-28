@@ -3639,9 +3639,12 @@ async function archiveVtsExit(
         atrAtExitStaleValue: atrExit.snapshot.atrAtExitStaleValue,
         // ── B-TRADE-RECORD-RETENTION leg 2 (2026-07-30) — entry-mode preservation ──
         // These four live ONLY as typed columns on vts_open_trades (split out of the
-        // `context` residue by splitTradeForPersist), and that table's closed rows are
-        // hard-DELETEd by the boot GC with no archive leg. Archiving them here is the
-        // forward-protection half: from now on the entry-mode record survives the sweep.
+        // `context` residue by splitTradeForPersist). When this copy was added, that
+        // table's closed rows were hard-deleted by a boot-time sweep with no archive.
+        // That sweep is gone (#599, B-TRADE-TIER-REGISTER): the B75 plain-archive lane
+        // now archives each closed row WHOLE, every column, before deleting it, 365 days
+        // after close (b75-retention-sweep.ts spec for vts_open_trades). This copy is
+        // kept so the exit-decision record carries the entry mode on its own row.
         // Scoped to exactly these four by measurement — `pool` and every key the
         // factor-replay consumer reads off `context` are already present above, and
         // `calibration_state` is preserved independently on the alternates row.
