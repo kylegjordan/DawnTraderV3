@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_LIST, DEFAULT_WORKFLOW, FenceError, compare, extract, extractNeeds, key, pipefailFindings } from "./ci-command-fence.mjs";
-import { MOVES, TALLY_CHECK, checkMove, generate, render } from "./ci-command-fence-gen.mjs";
+import { LATER, MOVES, TALLY_CHECK, checkLater, checkMove, generate, render } from "./ci-command-fence-gen.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FENCE = join(HERE, "ci-command-fence.mjs");
@@ -75,7 +75,12 @@ try {
   // the fence's own step in Test Suite (the generator's four "test" ADDS), inserted by text before a step the parent has
   const fenceStep = ["      - name: CI command fence and tally check", "        if: ${{ !cancelled() }}", "        run: |",
     "          node scripts/crew-tooling/test-ci-command-fence.mjs", "          python3 scripts/crew-tooling/test-ci-tally-check.py",
-    "          node scripts/crew-tooling/ci-command-fence.mjs", "          bash scripts/crew-tooling/chores/ci-wait-self-test.sh", "", ""].join("\n");
+    "          node scripts/crew-tooling/ci-command-fence.mjs", "          bash scripts/crew-tooling/chores/ci-wait-self-test.sh",
+    // a later batch's add (LATER) rides the same step here: this builder supports Test Suite rows with that step if:
+    // only, and the check below refuses any other shape rather than passing it unbuilt
+    ...LATER.filter((r) => r[1] === "test" && r[2] === "" && r[3] === "${{ !cancelled() }}").map((r) => `          ${r[4]}`), "", ""].join("\n");
+  check("every LATER row is a shape the post-move builder can place (Test Suite, step if !cancelled())",
+    LATER.every((r) => r[1] === "test" && r[2] === "" && r[3] === "${{ !cancelled() }}"), LATER);
   const fenceAnchor = "      - name: Governance checker tests (poller)\n";
   check("the text edit finds the fence step's anchor once", moved.split(fenceAnchor).length === 2);
   moved = moved.replace(fenceAnchor, fenceStep + fenceAnchor);
@@ -172,6 +177,13 @@ try {
     try { generate(parent, [m], []); } catch (e) { genRefused = e instanceof FenceError; }
     check(`the generator refuses ${name}`, refused && genRefused);
   }
+  for (const bad of [["test", "", "", "x"], ["b-lower", "test", "", "", "x"], ["B-X", "test", "", "", ""], ["B-X", "te\tst", "", "", "x"]]) {
+    let laterRefused = false;
+    try { checkLater(bad); } catch (e) { laterRefused = e instanceof FenceError; }
+    check(`a malformed later-batch add is refused: ${JSON.stringify(bad)}`, laterRefused);
+  }
+  check("each later-batch add is in the generated list exactly once",
+    LATER.every((r) => generate(parent).filter((k) => k === r.slice(1).join("\t")).length === 1));
   check("a missing tally never concatenates undefined", !generate(parent).some((k) => k.includes("undefined")));
   check("the fence refuses a workflow with no jobs (exit 2)", fence(put("nojobs.yml", "name: x\non: push\n"), list).status === 2);
   check("the fence refuses an empty list (exit 2)", fence(parentWf, put("empty.list", "# nothing\n")).status === 2);

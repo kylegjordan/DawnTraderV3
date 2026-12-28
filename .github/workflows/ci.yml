@@ -241,6 +241,9 @@ jobs:
           # bucket it read once the forward copy is durable and the cursor is past it; + mutants over every guard
           python3 token-watch/tests/test_p10_refile_trim.py
           python3 token-watch/tests/mutate_p10_refile_trim.py
+          # P10 memory leg (Langston 2026-12-28 1586957732647542835): last_seen keeps only entries a reader can tell
+          # from absence -- the save-side trim, its own counter, the reader fence and the offline trim tool
+          python3 token-watch/tests/test_p10_last_seen_trim.py
           # #1269 (Langston 1577537657658015776): the ops/ boundary and the collector's provider + local-command fences
           # were in no CI job, and both sat red from 2026-11-15/16 unseen
           python3 token-watch/tests/test_ops_boundary.py
