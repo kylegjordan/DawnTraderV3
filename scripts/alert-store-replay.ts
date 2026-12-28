@@ -95,6 +95,7 @@ async function main(): Promise<number> {
   // One phase: the planned calls, then the module's own timing lines appended during it.
   const phase = async (mix: Record<Kind, number>) => {
     const timingStart = fs.existsSync(timing) ? fs.statSync(timing).size : 0;
+    const c0 = { parses: sa.__alertStoreCounters__.parses, stringifies: sa.__alertStoreCounters__.stringifies };
     const call: number[] = []; let ok = 0; let threw = 0;
     const timed = async (fn: () => Promise<unknown>) => {
       const t = performance.now();
@@ -122,15 +123,22 @@ async function main(): Promise<number> {
         await timed(() => sa.resolveAlert(id, 'cc-c', '#1074 alert-store replay row', 'cli'));
       }
     }
-    const lines = fs.readFileSync(timing, 'utf8').slice(timingStart).split('\n').filter((l) => l.trim())
+    // Slice the BYTES at the byte offset, then decode (Langston Gate D nit: a string sliced by a byte offset shifts on
+    // the first non-ASCII byte).
+    const lines = fs.readFileSync(timing).subarray(timingStart).toString('utf8').split('\n').filter((l) => l.trim())
       .map((l) => JSON.parse(l) as { outcome: string; wrote: boolean; hold_ms: number; wait_ms: number });
     const held = lines.filter((l) => l.outcome === 'held');
-    return { call, ok, threw, lines, held, holds: held.map((l) => l.hold_ms), refused: lines.filter((l) => l.outcome === 'refused') };
+    const parses = sa.__alertStoreCounters__.parses - c0.parses;
+    const stringifies = sa.__alertStoreCounters__.stringifies - c0.stringifies;
+    return { call, ok, threw, lines, held, holds: held.map((l) => l.hold_ms), refused: lines.filter((l) => l.outcome === 'refused'), parses, stringifies };
   };
   const report = (name: string, r: Awaited<ReturnType<typeof phase>>) => {
     console.log(`${tag}${name} CALLS n=${r.call.length} ok=${r.ok} threw=${r.threw} elapsed p50=${pct(r.call, 0.5)?.toFixed(1)} p99=${pct(r.call, 0.99)?.toFixed(1)} max=${Math.max(...r.call).toFixed(1)} ms`);
     console.log(`${tag}${name} HOLDS (timing file) acquisitions=${r.lines.length} held=${r.held.length} wrote=${r.held.filter((l) => l.wrote).length} held_wrote_false=${r.held.filter((l) => !l.wrote).length} refused=${r.refused.length}`);
     console.log(`${tag}${name} HOLD_MS p50=${pct(r.holds, 0.5)} p90=${pct(r.holds, 0.9)} p99=${pct(r.holds, 0.99)} max=${r.holds.length ? Math.max(...r.holds) : null}`);
+    // The replay is the only writer of its copy, so the parse cache is never invalidated by another process; the live
+    // engine's is, by every watchdog and CLI write. These counters make the resulting floor measured (Gate D addition 1).
+    console.log(`${tag}${name} CACHE parses=${r.parses} stringifies=${r.stringifies} (sole writer: the holds are a FLOOR on the engine's)`);
     for (const x of r.refused) console.log(`${tag}${name} REFUSED wait_ms=${x.wait_ms}`);
   };
 
@@ -144,12 +152,14 @@ async function main(): Promise<number> {
     max: (main2.holds.length ? Math.max(...main2.holds) : Infinity) < 250,
   };
   report('PHASE0-BASELINE (ungated, before compaction)', pre);
+  const preMax = pre.holds.length ? Math.max(...pre.holds) : 0;
+  if (preMax >= 1000) console.log(`${tag}PHASE0 HOLD ${preMax} ms >= 1,000 ms: BLOCKS until explained at the code (Gate D addition 2; the lock gives up at 5,000 ms)`);
   console.log(`${tag}PHASE1-COMPACTION moved=${c.moved} pinned=${c.pinned} live=${c.liveRows} rows/${c.liveBytes} B archive=${c.archiveBytes} B outside=${c.outsideMs} ms locked=${c.lockedMs} ms`);
   report('PHASE2-MIX', main2);
   console.log(`${tag}GATES locked<1000 ${gates.locked ? 'PASS' : 'FAIL'} · phase-2 p99<50 ${gates.p99 ? 'PASS' : 'FAIL'} · phase-2 max<250 ${gates.max ? 'PASS' : 'FAIL'}`);
   if (errs.length) console.log(`${tag}ERRORS ${errs.slice(0, 3).join(' | ')}`);
   console.log(`${tag}LIMITS a quiet separate process, sequential calls: bounds the write, not the engine's hold (design B r2 §7(iii)).`);
-  return gates.p99 && gates.max && gates.locked && pre.threw === 0 && main2.threw === 0 ? 0 : 1;
+  return gates.p99 && gates.max && gates.locked && pre.threw === 0 && main2.threw === 0 && preMax < 1000 ? 0 : 1;
 }
 
 main().then((code) => process.exit(code), (e) => { console.error('REPLAY FAILED', e); process.exit(3); });
