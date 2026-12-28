@@ -1,0 +1,16 @@
+      // Phase 33.B: Passive learning state debounce (2-second reset window)
+      const passiveLearning = !isActive;
+      if (this.lastPassiveState === passiveLearning) {
+        console.log(`[Phase-33.B] Duplicate passiveLearning broadcast skipped (state=${passiveLearning})`);
+        return;
+      }
+      
+      // Update state and reset after 2 seconds
+      this.lastPassiveState = passiveLearning;
+      if (this.passiveStateResetTimer) {
+        clearTimeout(this.passiveStateResetTimer);
+      }
+      this.passiveStateResetTimer = setTimeout(() => {
+        this.lastPassiveState = null;
+        console.log('[Phase-33.B] Passive state debounce reset (2s window expired)');
+      }, 2000);

@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { isEngineActiveForMode } from '@shared/engine-active';
+import { isEngineActiveForMode, mergeTradingStatus } from '@shared/engine-active';
 import { useEffect, useRef, useCallback } from 'react';
 import { apiRequest } from '@/lib/queryClient';
 import { apiFetch } from '@/lib/api';
@@ -85,8 +85,12 @@ export function useTrading() {
     console.log('[SYNC] trading_state_changed:', payload);
     
     if (payload) {
-      // Hydrate truth - setQueryData first for instant UI updates
-      queryClient.setQueryData(['/api/trading/status'], payload);
+      // Hydrate truth - setQueryData first for instant UI updates.
+      // B-WS-STATUS-PAYLOAD-COMPLETE P-3 (#1164): MERGE the payload's defined keys into the cached status
+      // instead of replacing it, so a payload that omits a mode's flag cannot erase the last known value
+      // (that erasure flipped the live-mode banner). The 5 s poll still REPLACES the entry wholesale, which
+      // bounds any merged-in stale key to one poll interval.
+      queryClient.setQueryData(['/api/trading/status'], (prev: unknown) => mergeTradingStatus(prev, payload));
       
       // Phase 35.3.A: Use debounced invalidation to reduce render bursts
       debouncedInvalidate([

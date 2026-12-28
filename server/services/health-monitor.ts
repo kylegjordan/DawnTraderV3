@@ -40,9 +40,8 @@ export interface EngineHealth {
   ok: boolean;
   isRunning: boolean;
   lastTickAgeMs: number | null;
-  lastSignalAgeMs: number | null;
-  lastTradeAgeMs: number | null;
-  sessionId: string | null;
+  // B-WS-STATUS-PAYLOAD-COMPLETE P-5 (Langston P5-3): lastSignalAgeMs / lastTradeAgeMs / sessionId were removed —
+  // the engine exposes no signal clock, trade clock or session id, so they could only ever publish null.
   details: any;
 }
 
@@ -226,10 +225,6 @@ class HealthMonitor extends EventEmitter {
   private circuitBreakerWindow = 600000; // 10 minutes window for circuit breaker
   private circuitBreakerDuration = 600000; // 10 minutes circuit breaker suspension
   
-  // Phase 41F-I: Trade telemetry tracking
-  private lastTradeTs: number | null = null; // Last trade activity timestamp
-  private engineActive = false; // Tracks if any trading engine is active
-
   constructor(config?: Partial<HealthMonitorConfig>) {
     super();
     this.config = { ...DEFAULT_CONFIG, ...config };
@@ -438,68 +433,62 @@ class HealthMonitor extends EventEmitter {
 
   /**
    * Check trading engine health
+   *
+   * B-WS-STATUS-PAYLOAD-COMPLETE P-5 (#214): reads the per-mode truth through `readEngineRunning`
+   * (the DB SSOT `system_context.isEngineActive` plus the engine the mode registry holds), the same
+   * read the liveness invariant uses. It used to scan the legacy global engine map, which has had no
+   * writer since P19-B2 (`59d501fc4`, 2026-06-13), so it returned `no_global_engines` / not running
+   * for both modes on every check, including through an actively trading paper window.
+   * A DB-versus-registry disagreement is reported as such (`ok: false`), never guessed either way.
    */
   private async checkEngineHealth(mode: 'paper' | 'live'): Promise<EngineHealth> {
     try {
-      // Get trading engines from global state
-      const tradingEngines = (global as any).tradingEngines as Map<string, any>;
-      
-      if (!tradingEngines) {
+      const { readEngineRunning } = await import('./trading-state-sync.js');
+      const row = await storage.getSystemContext(mode);
+      const { dbActive, engine } = await readEngineRunning(mode, row);
+      const snapshot = engine ? engine.getEngineStatusSnapshot() : null;
+      const registryRunning = snapshot ? snapshot.isRunning === true : false;
+
+      if (dbActive === null) {
         return {
-          ok: true, // No engines running is OK
-          isRunning: false,
+          ok: false,
+          isRunning: registryRunning,
           lastTickAgeMs: null,
-          lastSignalAgeMs: null,
-          lastTradeAgeMs: null,
-          sessionId: null,
-          details: { reason: 'no_global_engines' },
+          details: { reason: 'system_context_row_missing', registryRunning },
         };
       }
 
-      // Find engine for this mode (check all users)
-      let engine: any = null;
-      for (const [userId, eng] of tradingEngines.entries()) {
-        if (eng.mode === mode && eng.isRunning) {
-          engine = eng;
-          break;
-        }
+      if (dbActive !== registryRunning) {
+        return {
+          ok: false,
+          isRunning: registryRunning,
+          lastTickAgeMs: null,
+          details: { reason: 'db_registry_disagree', dbActive, registryRunning },
+        };
       }
 
-      if (!engine) {
+      if (!registryRunning || !snapshot) {
         return {
           ok: true, // Engine not running is OK
           isRunning: false,
           lastTickAgeMs: null,
-          lastSignalAgeMs: null,
-          lastTradeAgeMs: null,
-          sessionId: null,
           details: { reason: 'engine_not_running' },
         };
       }
 
-      // Calculate tick age
-      const lastTickAgeMs = engine.lastTickAt
-        ? Date.now() - engine.lastTickAt.getTime()
+      // The engine's own monitoring-cycle START stamp (`lastCycleAt`, epoch ms) is the tick. `maxTickGapMs`
+      // (60 s) is 40 cycle intervals at the 1500 ms `monitoring_interval_ms` (DB-held; live value is read R-5),
+      // so a healthy engine never trips it: a trip means no cycle has STARTED in 60 s (stuck or overrunning).
+      const lastTickAgeMs = typeof snapshot.lastCycleAt === 'number' && snapshot.lastCycleAt > 0
+        ? Date.now() - snapshot.lastCycleAt
         : null;
-
-      const lastSignalAgeMs = engine.lastSignalAt
-        ? Date.now() - engine.lastSignalAt.getTime()
-        : null;
-
-      const lastTradeAgeMs = engine.lastTradeAt
-        ? Date.now() - engine.lastTradeAt.getTime()
-        : null;
-
-      const ok = engine.isRunning && (lastTickAgeMs === null || lastTickAgeMs < this.config.engine.maxTickGapMs);
+      const ok = lastTickAgeMs === null || lastTickAgeMs < this.config.engine.maxTickGapMs;
 
       return {
         ok,
-        isRunning: engine.isRunning,
+        isRunning: true,
         lastTickAgeMs,
-        lastSignalAgeMs,
-        lastTradeAgeMs,
-        sessionId: engine.sessionId || null,
-        details: { userId: engine.userId },
+        details: { source: 'mode-registry' },
       };
     } catch (error: any) {
       console.error(`[41F-C][CHECK] Error checking ${mode} engine:`, error.message);
@@ -507,9 +496,6 @@ class HealthMonitor extends EventEmitter {
         ok: false,
         isRunning: false,
         lastTickAgeMs: null,
-        lastSignalAgeMs: null,
-        lastTradeAgeMs: null,
-        sessionId: null,
         details: { error: error.message },
       };
     }
@@ -962,21 +948,11 @@ class HealthMonitor extends EventEmitter {
       });
     }
 
-    // Phase 41F-I: Check trade pipeline idle (60s without activity while engine active)
-    this.engineActive = beat.paper.engine.isRunning || beat.live.engine.isRunning;
-    const timeSinceLastTrade = this.lastTradeTs ? Date.now() - this.lastTradeTs : null;
-    if (this.engineActive && timeSinceLastTrade && timeSinceLastTrade > 60000) {
-      anomalies.push({
-        timestamp: now,
-        component: 'tradePipeline',
-        metric: 'idle',
-        value: timeSinceLastTrade,
-        threshold: 60000,
-        level: 'warning',
-        message: `No trade activity for ${Math.round(timeSinceLastTrade / 1000)}s while engine active`,
-        autoRecoveryAttempted: false,
-      });
-    }
+    // B-WS-STATUS-PAYLOAD-COMPLETE P-5d (Langston P5-4(b)): the Phase 41F-I "no trade for 60 s while an engine
+    // runs" warning was deleted (DELETED_COMPONENTS_LOG). It could not fire while the engine read was dead, and
+    // once P-5 made it live it would fire on every 5 s heartbeat in paper, where a >60 s gap between trades is
+    // the normal state (selection, not frequency), and fill the 100-entry anomaly buffer. Engine liveness is
+    // graded by the monitoring-cycle check above.
 
     return anomalies;
   }
@@ -1101,9 +1077,6 @@ class HealthMonitor extends EventEmitter {
         threshold: 0,
         autoRecoveryAttempted: false
       });
-    }
-    if (event.type === 'trade_opened' || event.type === 'trade_closed') {
-      this.lastTradeTs = Date.now();
     }
   }
 

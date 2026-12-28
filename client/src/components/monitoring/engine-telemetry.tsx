@@ -32,7 +32,6 @@ interface HealthEngineData {
       ok: boolean;
       isRunning: boolean;
       lastTickAgeMs: number | null;
-      lastSignalAgeMs: number | null;
     };
   };
   live: {
@@ -46,7 +45,6 @@ interface HealthEngineData {
       ok: boolean;
       isRunning: boolean;
       lastTickAgeMs: number | null;
-      lastSignalAgeMs: number | null;
     };
   };
   marketData: { ok: boolean; lastUpdateAgeMs: number | null };

@@ -31,3 +31,19 @@ export function isEngineActiveForMode(
   if (status && typeof status.isEngineActivePaper === 'boolean') return status.isEngineActivePaper;
   return paperRunning === true;
 }
+
+/**
+ * B-WS-STATUS-PAYLOAD-COMPLETE P-3 (#1164) — fold one `trading_state_changed` payload into the cached
+ * `/api/trading/status` entry. Keys the payload DEFINES win; a key the payload leaves `undefined` (or omits)
+ * keeps the cached value. Before this the client REPLACED the entry with the payload, so a sender that knew
+ * only one mode erased the other mode's flag and `isEngineActiveForMode` then read live as stopped.
+ * Pure, so it is unit-testable. The 5 s poll still replaces the entry wholesale (react-query refetch).
+ */
+export function mergeTradingStatus<T extends object>(prev: unknown, payload: T): T {
+  const base = prev && typeof prev === 'object' ? (prev as Record<string, unknown>) : {};
+  const out: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
+    if (value !== undefined) out[key] = value;
+  }
+  return out as T;
+}

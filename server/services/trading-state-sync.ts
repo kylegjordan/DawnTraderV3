@@ -11,6 +11,7 @@ import { contextBridge } from './context-bridge.js';
 import { raiseSystemContextRowMissingAlert } from './system-context-alerts.js';
 import type { SystemContext } from '@shared/schema';
 import type { AssetClass } from '@shared/asset-classes';
+import type { ActiveExecutionEngine } from './active-execution-engine.js';
 // P19-B8.5 (gate-12): the strategy-gate row count backing the activation refusal.
 import { countModuleRowsByAssetClass } from './module-constants-service.js';
 
@@ -62,6 +63,22 @@ export function livenessSplitsForMode(
 }
 
 /**
+ * B-WS-STATUS-PAYLOAD-COMPLETE P-5 (#214) — the ONE per-mode "is the engine running" read.
+ * `dbActive` is the DB SSOT `system_context.isEngineActive` for the row the caller holds (null when the
+ * row is missing — never invented); `engine` is the instance the mode registry holds (null when none).
+ * The liveness invariant and the health monitor's engine block both read it, so the two cannot drift.
+ * (Before this, the health block scanned `global.tradingEngines`, which has had no writer since
+ * P19-B2 `59d501fc4` deleted live-trading-service on 2026-06-13, so it reported "not running" always.)
+ */
+export async function readEngineRunning(
+  mode: TradingMode,
+  row: SystemContext | null | undefined,
+): Promise<{ dbActive: boolean | null; engine: ActiveExecutionEngine | null }> {
+  const { getEngine } = await import('./mode-registry.js');
+  return { dbActive: row ? row.isEngineActive : null, engine: getEngine(mode) };
+}
+
+/**
  * P19-B6.5a — the single typed per-asset-class gate read. Fail-closed: a missing context, a missing
  * key, a non-object column, or a non-`true` value all resolve to FALSE. Pure + synchronous so the
  * active-path entry gates (which already hold a freshly-fetched SystemContext) call it with NO extra
@@ -84,10 +101,6 @@ export class TradingStateSync {
   private lastBroadcastPayload: Record<string, any> = {};
   private lastBroadcastTime: number = 0;
   private readonly BROADCAST_DEBOUNCE_MS = 250;
-  
-  // Phase 33.B: Passive learning state debounce guard (2-second reset window)
-  private lastPassiveState: boolean | null = null;
-  private passiveStateResetTimer: NodeJS.Timeout | null = null;
   
   // Directive 11.7I-02: ReconciliationGuard state-diff tracking
   private lastReconciliationState: string | null = null;
@@ -316,6 +329,10 @@ export class TradingStateSync {
     });
 
     // Write committed → fan out to every derived reader.
+    // B-WS-STATUS-PAYLOAD-COMPLETE P-1 (#1164): the payload carries BOTH modes' flags, the other
+    // mode's read from its committed row, never `undefined` (the client used to replace its cached
+    // status with this payload and so lost the other engine's state, which flipped the live banner).
+    const flags = await this.readEngineFlags('setEngineActive');
     const { contextBridge } = await import('./context-bridge.js');
     const stateVersion = Date.now(); // REB 2.4 Stage-1f: Generate stateVersion for engine_start
     await contextBridge.broadcast({
@@ -324,8 +341,8 @@ export class TradingStateSync {
         userId,
         mode,
         active: isActive,
-        isEngineActivePaper: mode === 'paper' ? isActive : undefined,
-        isEngineActiveLive: mode === 'live' ? isActive : undefined,
+        isEngineActivePaper: mode === 'paper' ? isActive : flags.isEngineActivePaper,
+        isEngineActiveLive: mode === 'live' ? isActive : flags.isEngineActiveLive,
         passiveLearning: !isActive,
         portfolioValue: portfolioOverview.totalValue, // Backward compatibility
         portfolioOverview, // Phase 33.C: Full portfolio overview
@@ -440,7 +457,8 @@ export class TradingStateSync {
     try {
       await contextBridge.broadcast({
         type: 'trading_state_changed',
-        payload: { userId, mode, assetClassGate: { assetClass, active: isActive }, timestamp: new Date().toISOString() },
+        // B-WS-STATUS-PAYLOAD-COMPLETE P-1: both engine flags travel with every trading_state_changed.
+        payload: { userId, mode, ...(await this.readEngineFlags('setAssetClassActive')), assetClassGate: { assetClass, active: isActive }, timestamp: new Date().toISOString() },
         mode,
       });
     } catch (err) {
@@ -556,8 +574,16 @@ export class TradingStateSync {
    * Phase 27.F.12: Extended to include both isEngineActivePaper and isEngineActiveLive
    * Phase 27.F.13.O: Refactored to use mode-based global broadcasts
    * Called after any start/stop/mode change action
+   *
+   * B-WS-STATUS-PAYLOAD-COMPLETE P-2: returns whether the current state is on the wire — `true` when
+   * this call sent it, and `true` for a Phase 33.A duplicate (the identical flag pair went out within
+   * 250 ms); `false` when nothing was sent (no context row, or a failure). The reconciliation guard
+   * records a state as sent only on `true`. The Phase 33.B dedupe was deleted: it keyed on the CURRENT
+   * mode's flag alone, so with both engines running it dropped a whole snapshot whose other-mode flag
+   * had changed, and the guard then recorded the dropped send as sent and never retried it.
+   * Residual (unchanged): 33.A's key is the flag pair without `mode`.
    */
-  async broadcastUserUpdate(userId: string): Promise<void> {
+  async broadcastUserUpdate(userId: string): Promise<boolean> {
     try {
       // Phase 27.F.13.O: Get global system context for both modes
       const paperContext = await storage.getSystemContext('paper');
@@ -565,7 +591,7 @@ export class TradingStateSync {
       
       if (!paperContext && !liveContext) {
         console.warn(`[TradingSync] No context found for any mode, skipping broadcast`);
-        return;
+        return false;
       }
       
       // Phase 27.F.13.O: Compute mode-specific engine states from global contexts
@@ -579,7 +605,7 @@ export class TradingStateSync {
       
       if (timeSinceLastBroadcast < this.BROADCAST_DEBOUNCE_MS && this.lastBroadcastPayload.stateKey === stateKey) {
         console.log(`[Phase-33.A] Broadcast debounced (${timeSinceLastBroadcast}ms < ${this.BROADCAST_DEBOUNCE_MS}ms)`);
-        return;
+        return true; // the identical flag pair is already on the wire (P-2)
       }
       
       this.lastBroadcastTime = now;
@@ -605,7 +631,8 @@ export class TradingStateSync {
               mode: 'paper',
               active: true,
               isEngineActivePaper: true,
-              isEngineActiveLive: false,
+              // B-WS-STATUS-PAYLOAD-COMPLETE P-1: live from its own row, not a hard-coded false.
+              isEngineActiveLive,
               timestamp: new Date().toISOString(),
             },
             mode: 'paper'
@@ -631,22 +658,7 @@ export class TradingStateSync {
       const context = (currentMode === 'paper' ? paperContext : liveContext);
       const isActive = (currentMode === 'paper' ? isEngineActivePaper : isEngineActiveLive);
       
-      // Phase 33.B: Passive learning state debounce (2-second reset window)
       const passiveLearning = !isActive;
-      if (this.lastPassiveState === passiveLearning) {
-        console.log(`[Phase-33.B] Duplicate passiveLearning broadcast skipped (state=${passiveLearning})`);
-        return;
-      }
-      
-      // Update state and reset after 2 seconds
-      this.lastPassiveState = passiveLearning;
-      if (this.passiveStateResetTimer) {
-        clearTimeout(this.passiveStateResetTimer);
-      }
-      this.passiveStateResetTimer = setTimeout(() => {
-        this.lastPassiveState = null;
-        console.log('[Phase-33.B] Passive state debounce reset (2s window expired)');
-      }, 2000);
       
       // REB 2.8.6B: passiveLearning is derived only (!isActive), NOT persisted to SystemConfig
       // This is computed in-memory and included in broadcasts for UI convenience
@@ -717,9 +729,32 @@ export class TradingStateSync {
       }
       
       console.log(`[SYNC][Phase-27.F.13.O] Broadcasted global state snapshot for ${currentMode} mode: activePaper=${payload.isEngineActivePaper}, activeLive=${payload.isEngineActiveLive} (initiated by userId: ${userId})`);
+      return true;
     } catch (error) {
       console.error(`[TradingSync] Error broadcasting update for userId ${userId}:`, error);
+      return false;
     }
+  }
+
+  /**
+   * B-WS-STATUS-PAYLOAD-COMPLETE P-1 (#1164) — both modes' committed engine flags from the DB SSOT.
+   * A missing row raises the system-context-row alert (B-SYSTEM-CONTEXT-ROW-INVARIANT; the raise never
+   * throws) and leaves that mode's flag UNDEFINED, never invented as false: the client merge (P-3) then
+   * keeps the last known value rather than flipping a banner on a fabricated "stopped".
+   */
+  private async readEngineFlags(
+    source: string,
+  ): Promise<{ isEngineActivePaper: boolean | undefined; isEngineActiveLive: boolean | undefined }> {
+    const [paperContext, liveContext] = await Promise.all([
+      storage.getSystemContext('paper'),
+      storage.getSystemContext('live'),
+    ]);
+    if (!paperContext) await raiseSystemContextRowMissingAlert('paper', `tradingStateSync.${source}`);
+    if (!liveContext) await raiseSystemContextRowMissingAlert('live', `tradingStateSync.${source}`);
+    return {
+      isEngineActivePaper: paperContext ? paperContext.isEngineActive : undefined,
+      isEngineActiveLive: liveContext ? liveContext.isEngineActive : undefined,
+    };
   }
 
   /**
@@ -748,10 +783,15 @@ export class TradingStateSync {
           if (paperContext || liveContext) {
             // Use a dummy userId for broadcast trigger (actual broadcast is global)
             const triggerUserId = 'system-reconciliation';
-            await this.broadcastUserUpdate(triggerUserId);
-            
-            this.lastReconciliationState = currentStateFingerprint;
-            console.log(`[SYNC][11.7I-02][ReconciliationGuard] State changed - broadcast sent (paper: ${paperContext?.isEngineActive || false}, live: ${liveContext?.isEngineActive || false})`);
+            // B-WS-STATUS-PAYLOAD-COMPLETE P-2: record the state only when it is on the wire, so a
+            // send that did not go out is retried on the next tick instead of being forgotten.
+            const sent = await this.broadcastUserUpdate(triggerUserId);
+            if (sent) {
+              this.lastReconciliationState = currentStateFingerprint;
+              console.log(`[SYNC][11.7I-02][ReconciliationGuard] State changed - broadcast sent (paper: ${paperContext?.isEngineActive || false}, live: ${liveContext?.isEngineActive || false})`);
+            } else {
+              console.warn('[SYNC][11.7I-02][ReconciliationGuard] State changed but the broadcast did not go out - retrying next tick');
+            }
           }
         } else {
           // Directive 11.7I-02: Skip broadcast when state unchanged (reduces UI flashing)
@@ -784,7 +824,6 @@ export class TradingStateSync {
   ): Promise<void> {
     try {
       const now = Date.now();
-      const { getEngine } = await import('./mode-registry.js');
       let getOrchestratorByMode: ((m: TradingMode) => any) | null = null;
       try {
         ({ getOrchestratorByMode } = await import('./active-engine-service.js'));
@@ -797,8 +836,10 @@ export class TradingStateSync {
       for (const [mode, ctx] of perMode) {
         const flippedAt = this.lastEngineFlipAt.get(mode) ?? 0;
         if (!isFlipSettled(now, flippedAt, this.LIVENESS_SETTLING_MS)) continue; // in-flight — skip
-        const dbActive = ctx?.isEngineActive ?? false;
-        const enginePresent = getEngine(mode) !== null;
+        // B-WS-STATUS-PAYLOAD-COMPLETE P-5: the shared per-mode read (one copy with the health monitor).
+        const running = await readEngineRunning(mode, ctx);
+        const dbActive = running.dbActive ?? false;
+        const enginePresent = running.engine !== null;
         // Orchestrator lives under the paper manager today; only meaningful for paper.
         const orchestratorPresent = (mode === 'paper' && getOrchestratorByMode)
           ? (getOrchestratorByMode('paper') !== null)

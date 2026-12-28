@@ -1,0 +1,15 @@
+        // Broadcast state change
+        const { clusterBus } = await import('./cluster-bus.js');
+        clusterBus.emit('trading_state_changed', {
+          type: 'trading_state_changed',
+          payload: {
+            mode: 'paper',
+            status: 'RUNNING',
+            isEngineActive: true,
+            isEngineActivePaper: true,
+            changeReason: 'Engine resumed after server restart',
+            timestamp: new Date().toISOString(),
+          },
+          mode: 'paper',
+          timestamp: new Date().toISOString(),
+        });

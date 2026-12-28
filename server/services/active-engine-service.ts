@@ -1736,21 +1736,9 @@ export async function resumeActiveEngines(): Promise<void> {
         // Set trading mode for live pricing
         livePricingAdapter.setTradingMode('paper');
         
-        // Broadcast state change
-        const { clusterBus } = await import('./cluster-bus.js');
-        clusterBus.emit('trading_state_changed', {
-          type: 'trading_state_changed',
-          payload: {
-            mode: 'paper',
-            status: 'RUNNING',
-            isEngineActive: true,
-            isEngineActivePaper: true,
-            changeReason: 'Engine resumed after server restart',
-            timestamp: new Date().toISOString(),
-          },
-          mode: 'paper',
-          timestamp: new Date().toISOString(),
-        });
+        // B-WS-STATUS-PAYLOAD-COMPLETE P-6: the resume-time clusterBus 'trading_state_changed' emit was
+        // deleted — no subscriber ever existed for that topic (DELETED_COMPONENTS_LOG). The resumed state
+        // reaches clients through the startup reconcile and the 30 s reconciliation guard.
         
         console.log('[R9.3.HF-4.FIX] ✅ Paper engine resumed successfully');
       } else {

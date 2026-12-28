@@ -1,0 +1,99 @@
+    // Phase 41F-I: Check trade pipeline idle (60s without activity while engine active)
+    this.engineActive = beat.paper.engine.isRunning || beat.live.engine.isRunning;
+    const timeSinceLastTrade = this.lastTradeTs ? Date.now() - this.lastTradeTs : null;
+    if (this.engineActive && timeSinceLastTrade && timeSinceLastTrade > 60000) {
+      anomalies.push({
+        timestamp: now,
+        component: 'tradePipeline',
+        metric: 'idle',
+        value: timeSinceLastTrade,
+        threshold: 60000,
+        level: 'warning',
+        message: `No trade activity for ${Math.round(timeSinceLastTrade / 1000)}s while engine active`,
+        autoRecoveryAttempted: false,
+      });
+    }
+// ---- fields and stamp removed with it ----
+43:  lastSignalAgeMs: number | null;
+44:  lastTradeAgeMs: number | null;
+45:  sessionId: string | null;
+230:  private lastTradeTs: number | null = null; // Last trade activity timestamp
+231:  private engineActive = false; // Tracks if any trading engine is active
+967:    const timeSinceLastTrade = this.lastTradeTs ? Date.now() - this.lastTradeTs : null;
+1106:      this.lastTradeTs = Date.now();
+// ---- checkEngineHealth body before P-5 (global engine map scan) ----
+  private async checkEngineHealth(mode: 'paper' | 'live'): Promise<EngineHealth> {
+    try {
+      // Get trading engines from global state
+      const tradingEngines = (global as any).tradingEngines as Map<string, any>;
+      
+      if (!tradingEngines) {
+        return {
+          ok: true, // No engines running is OK
+          isRunning: false,
+          lastTickAgeMs: null,
+          lastSignalAgeMs: null,
+          lastTradeAgeMs: null,
+          sessionId: null,
+          details: { reason: 'no_global_engines' },
+        };
+      }
+
+      // Find engine for this mode (check all users)
+      let engine: any = null;
+      for (const [userId, eng] of tradingEngines.entries()) {
+        if (eng.mode === mode && eng.isRunning) {
+          engine = eng;
+          break;
+        }
+      }
+
+      if (!engine) {
+        return {
+          ok: true, // Engine not running is OK
+          isRunning: false,
+          lastTickAgeMs: null,
+          lastSignalAgeMs: null,
+          lastTradeAgeMs: null,
+          sessionId: null,
+          details: { reason: 'engine_not_running' },
+        };
+      }
+
+      // Calculate tick age
+      const lastTickAgeMs = engine.lastTickAt
+        ? Date.now() - engine.lastTickAt.getTime()
+        : null;
+
+      const lastSignalAgeMs = engine.lastSignalAt
+        ? Date.now() - engine.lastSignalAt.getTime()
+        : null;
+
+      const lastTradeAgeMs = engine.lastTradeAt
+        ? Date.now() - engine.lastTradeAt.getTime()
+        : null;
+
+      const ok = engine.isRunning && (lastTickAgeMs === null || lastTickAgeMs < this.config.engine.maxTickGapMs);
+
+      return {
+        ok,
+        isRunning: engine.isRunning,
+        lastTickAgeMs,
+        lastSignalAgeMs,
+        lastTradeAgeMs,
+        sessionId: engine.sessionId || null,
+        details: { userId: engine.userId },
+      };
+    } catch (error: any) {
+      console.error(`[41F-C][CHECK] Error checking ${mode} engine:`, error.message);
+      return {
+        ok: false,
+        isRunning: false,
+        lastTickAgeMs: null,
+        lastSignalAgeMs: null,
+        lastTradeAgeMs: null,
+        sessionId: null,
+        details: { error: error.message },
+      };
+    }
+  }
