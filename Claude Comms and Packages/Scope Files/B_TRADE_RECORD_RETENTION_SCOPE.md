@@ -1,12 +1,52 @@
 # B-TRADE-RECORD-RETENTION — Scope (Step 1)
 
-**Owner:** CC-A · **Date:** 2026-07-28 · **change-class:** architecture
-**Status:** DRAFT — awaiting Langston Step-1. **Part (2) of `B-STORAGE-CATALOG`** (booked `PHASE_19_PLAN.md:13`, Kyle-directed).
-⏳ **DATE-BOUND: first irreversible loss ≈ 2026-08-09.** ~12 days from this draft.
+**Owner:** CC-A · **Date:** 2026-07-28 (r1) · 2026-12-28 (r2, the close-out) · **change-class:** architecture
+**Status:** r2 — the CLOSE-OUT scope, row 1e of `SPRINT_TO_LIVE_PLAN.md` (`#1122`), awaiting Langston Step-1. Legs 1 and 2 have been live since 2026-07-30; this revision closes the batch. **Part (2) of `B-STORAGE-CATALOG`** (booked `PHASE_19_PLAN.md:13`, Kyle-directed).
+⚠️ **NO DEADLINE.** r1's "first irreversible loss ≈ 2026-08-09" is retired: leg 1 moved the window to 365 days and `B-TRADE-TIER-REGISTER` (`#599`) made the nightly sweep archive before it deletes. Nothing in `vts_open_trades` is deletable before 2027-05-11.
+
+---
+
+## 0. ★ r2 — THE CLOSE-OUT (row 1e, 2026-12-28). §§1-9 below are the r1 record of 2026-07-28 → 07-30 and describe the state BEFORE legs 1-2 shipped; they are kept as written.
+
+### 0.1 What is live, read at `origin/migration/aws-supabase` (`f3b5338c9`)
+| leg | what | evidence |
+|---|---|---|
+| 1 | the closed-row window 90 → 365 days, as a migration | `cdc1c3cad`, `drizzle/migrations/2026-07-30-b-trade-record-retention-leg1-extend-gc-window.sql`; runtime proof alert `8c75d3c6` resolved (`d3ba03b47`) |
+| 2 | four entry-mode fields (`chosenEntryMode`, `entryFeeRate`, `makerLimitPrice`, `makerDeadline`) written into the exit-decision snapshot at close | `f202f1b10`, `745d5b68d`; `server/services/vts-runner.ts:3640` |
+| — | **not this batch, but it changed what legs 1-3 were for:** the boot-time deleter `sweepClosedOpenTrades` was removed and the nightly sweep's plain-archive lane became the only deleter of `vts_open_trades` and `closed_trades`, 365-day hot window, archive before delete | `B-TRADE-TIER-REGISTER` (`#599`), `f3d5fa54a`, deployed `8e529f73f`; `server/scripts/b75-retention-sweep.ts:271` and `:276`; `server/index.ts:1017-1024` |
+| 3 | backfilling the entry fields of records closed before leg 2 | never started; card `PVTI_lAHODmulEM4BfQP4zg1X8Mc` in Backlog |
+
+### 0.2 Objectives — each with its proof, written before any data
+**OBJ-1 — `STORAGE_POLICY.md` §C states the live mechanism.** Rewrite the body under the 2026-09-28 banner (`2403bd231`, CC-B; the rewrite starts from it and does not re-correct what it already got right): the nightly sweep's plain-archive lane is the only deleter of both trade tables, at a 365-day hot window, archive before delete; the honest limit (the archive step has never run on these tables, manifest 0 rows, first eligible 2027-05-11) stays; the heading stops calling it "the live risk". The r1-era body (90 days, boot deleter, the 2026-08-09 date, the field list) is removed from the policy, which states what is true now; the history stays in this scope and in git. **Found while reading:** the §3 per-table list carries `closed_trades` and has no `vts_open_trades` row; it gains one (disposition 1, folded).
+PROOF: `git grep` at the graded ref over `STORAGE_POLICY.md` for `sweepClosedOpenTrades`, `HARD DELETE, NO ARCHIVE` and `2026-08-09`: PASS = no line states any of them as current (a history pointer that says "removed" counts as PASS); FAIL = any present-tense statement. Control: the same grep at `e7ca256a8` returns the current §C body lines.
+
+**OBJ-2 — `PHASE_19_PLAN.md:176` ("2. THEN THE STORAGE FIX") is finished there.** The row is in flight in a plan flipping to history (`#1126`); it is closed in place, pointing at this batch's report, and stops asserting the 2026-08-09 date and the "residual six fields".
+PROOF: the line at the graded ref carries the close and the report path, and no present-tense deadline.
+
+**OBJ-3 — this scope's header and §1 stop reading as live.** Header corrected in this scope commit (above); §1 gains a one-line banner pointing here.
+PROOF: header shows r2 and no deadline; §1's first line is the banner.
+
+**OBJ-4 — the stale code comment.** `vts-runner.ts:3642-3644` says the closed rows are "hard-DELETEd by the boot GC with no archive leg"; both halves stopped being true at `#599`. Corrected, comment only. Census of the other comments that name the deleter, to be completed at Step 2: `server/index.ts:1017-1024` and `vts-trade-persistence.ts:229-232` already state the removal (correct); the leg-1 migration's comments still name `sweepClosedOpenTrades` and tie the 365 days to leg 3, and an applied migration is history, so Step 2 states whether it is left as written and why.
+PROOF: the Step 3 diff to `vts-runner.ts` is comment lines only (`git diff --stat` plus a read of the hunk); CI green per job.
+
+**OBJ-5 — leg 3's disposition, as an OUTPUT with its citation (Langston C1).** HYPOTHESIS, to be tested at Step 2, not assumed: the plain-archive lane exports each eligible day of `vts_open_trades` whole before any delete, so the entry fields of rows closed before leg 2 survive in the archive copy and no backfill is needed. Step 2 reads the export at its code and states which columns it carries. PASS for "dissolved" = the export carries every column of the row, cited at its line → leg 3 withdrawn (disposition 5) with that citation, labelled **UNOBSERVED** because the lane has never archived this table. Otherwise → leg 3 is still needed, and it becomes a PROPOSAL to Kyle's list through PM (a new row needs his agreement, 2026-10-19), never absorbed here. Either way the leg-3 card is moved to match.
+
+**OBJ-6 — the 365-day window's expiry (alert `c5cf4a87`, `vts-gc-retention-365-expiry-revisit`).** The leg-1 migration called 365 a temporary extension until leg 3. Since `#599`, 365 is the hot window of an archive-before-delete lane. Step 2 reads `STORAGE_POLICY.md` §2.5 (Kyle's 30-day default rule): if `vts_open_trades` at 365 is already a documented exception, record it as stated policy with that citation; if not, the window is **Kyle's decision**, posted to him with options and a recommendation, and the batch waits on it rather than writing a number. `c5cf4a87` is resolved at the close, citing the report; never acked.
+
+**OBJ-7 — the governance set for legs 1-2 and the close-out.** Completion report; `BATCH_CATALOG`; `PHASE_HISTORY`; `SYSTEM_IMPACT_MAP` (the exit-decision snapshot's four keys; the trade tables' single deleter) and `SYSTEM_MANUAL` as the architecture class requires; `CHANGES_AND_FIXES`; `RUNNING_ISSUES` (`#1122` closed on the cited close; `#617` and `#619` stated, not closed; `#599` cross-referenced); plan row 1e. Tier ledger posted whole at Step 10.
+PROOF: after the report lands, no `gov-*` alert names this batch on the next checker tick.
+
+### 0.3 Not this batch
+`#617` (the alternates linking id), `#619` (skip-marked data seeds) — stated in the report, never closed by it. `rtb_shadow_pairings` growth and `closed_trades` cataloguing (`#601`). Any change to the retention window itself unless OBJ-6 returns a decision from Kyle.
+
+### 0.4 The steps this close-out runs
+Step 2: one pre-audit document (`Scope Files/B_TRADE_RECORD_RETENTION_PRE_AUDIT.md`) carrying the OBJ-4 census, the OBJ-5 export read, the OBJ-6 §2.5 read and the audit aids. Step 3: documents plus one comment. Step 6: **no deploy owed** — the only code change is a comment, so the running build is unaffected; stated, not skipped. Step 7: no screen shows this; the checks are the nightly sweep's log line for both tables (`retentionDays=365`), the two `module_constants` values and the manifest count through `dt-sql`, against the same reads at Step 2.
 
 ---
 
 ## 1. THE PROBLEM, MEASURED (not inherited)
+
+> **r1 RECORD, 2026-07-28 — NOT CURRENT.** Everything from here down describes the state before legs 1-2 and `#599`. The live state and the close-out objectives are §0.
 
 `vts_open_trades` closed rows are **HARD-DELETED at 90 days with no archive step, and the table is registered in NO retention sweep.**
 
