@@ -24,7 +24,15 @@ change-class: architecture
    PREVIOUSLY STATED (scope r1): the module's `buildSha` comes from the build-time define, and the exact-archive reader "moves onto OBJ-1, refuse at the call kept."
    NOW: the define exists only inside the built server bundle (`build-server.mjs:12-13` bundles `server/index.ts` only). Every writer of exact-archive evidence runs as a `tsx` script from cron (A-1.3), where the define is undefined and the code that runs is the checkout itself. So the module gets a script entry that reads `git rev-parse HEAD` in the app folder once, at script start (Langston, Step 2 item 9).
    REASON: moved as scoped, the exact-archive writer would refuse on every run; and for interpreted code the checkout, not `dist/BUILD_SHA`, is what runs.
-4. **No number moved.** The scope's census counts (nine build readers, seven boot-id minting styles) were re-read at `2ad3a8289` and stand. One correction to the count of boot ids is in A-1.4.
+5. **What a "missing identity" means for the stamp (P-6, Step 3 amendment; Langston rules at Step 4).**
+   PREVIOUSLY STATED (A-2.6, P-6): on the trade, VTS and archive lanes a missing identity writes `writer_boot_id` NULL and raises a self-clearing alert.
+   NOW: the stamp is always the process boot id, which every process has from import (`process-identity.ts:43`), so no app writer writes NULL. What can be missing is the BUILD behind the boot: the boot's `process_boots` row then has `build_sha` NULL, and the server raises one warning, `process-boot-build-unknown:server`, which the next server boot that has a build resolves (`process-boot-record.ts`, P-6a at `05dd39c95`).
+   REASON: a NULL stamp would also drop the pid and process start the boot row carries, and would make an unknown build indistinguishable from a missed writer in the P-9 read. The never-refuse posture is unchanged.
+6. **`xstock_spot_ohlc_1m` is not stamped in this batch (P-6; Langston rules at Step 4).**
+   PREVIOUSLY STATED (P-6): the bar flush function gains a parameter if it can, else that table is named as unstamped.
+   NOW: named as unstamped. Its only writer is #707's database function (A-2.8), and writing the column means redefining that function, which KD-284 keeps out of #707's release. The column stays NULL from that writer, and P-9 excludes the table by name. The function change joins P-2's xStock half, after #707 serves.
+   REASON: KD-284. The row is still traceable meanwhile: it names its winning revision, whose event row carries the bar writer's boot id (A-2.8).
+7. **No number moved.** The scope's census counts (nine build readers, seven boot-id minting styles) were re-read at `2ad3a8289` and stand. One correction to the count of boot ids is in A-1.4.
 
 ---
 
@@ -179,7 +187,7 @@ So the only out-of-process writers that need an identity are the exact-evidence 
 ### A-2.6 Busy writers and the close-writer contract
 
 - The trade tables carry no default on cost, class or mode; every writer states them (B-CLOSE-WRITER-COSTS). `writer_boot_id` follows the same rule: **no column default**, every writer states it.
-- **No trade write may fail because of identity.** On the trade, VTS and archive lanes a missing identity writes NULL and raises a self-clearing alert. It never refuses the write. The refusing posture stays only where it already exists (cost capture, exact evidence, bar availability), on columns that already demand a valid build.
+- **No trade write may fail because of identity.** It never refuses the write. *(Amended at Step 3, §0 item 5: the stamp is always the process boot id; a missing build shows on the boot row as `build_sha` NULL plus one self-clearing alert, not as a NULL stamp.)* The refusing posture stays only where it already exists (cost capture, exact evidence, bar availability), on columns that already demand a valid build.
 - **No database constraint enforces the stamp on new rows.** A `CHECK ... NOT VALID` would also refuse any UPDATE of an old, unstamped row, and the trade tables are updated in place (`active_open_positions` every tick). The stamp is written on INSERT only. The P-9 read and a per-writer test are the enforcement.
 
 ### A-2.7 Adding the column to large partitioned tables
@@ -189,6 +197,49 @@ So the only out-of-process writers that need an identity are the exact-evidence 
 - **The B75 exporter is by name and whole-row (read by Langston at the ref, Step 2 item 3; re-read by me at `770c1ab18`).** Both paths take every column by name: `to_jsonb(src)::text AS __json` (`partition-exporter.ts:298,310`) and `SELECT *` written with `JSON.stringify(row)` (`:321,330,354,373`). No column list exists. So the archived JSON gains the key with no exporter edit. No stored checksum is invalidated: verification is a readback of the stored object (`b75-retention-sweep.ts:824,1072`), and re-proving a proven copy is refused (`:36-38`). Only partitions exported after the migration change bytes, each pre-release row gaining `"writer_boot_id":null`. The exposure in that lane is the cold rotator's two lists (A-1.3), not the checksum.
 
 ---
+
+### A-2.8 The per-table writer list (Langston's Step-2 condition; feeds P-6)
+
+**Method.**
+- **Census:** `node scripts/crew-tooling/census.mjs --table <name> --json`, one run per table on the list (28 runs). Every run records `525bee966 + uncommitted changes (working tree)` (`.population.ref`). The uncommitted changes were the P-6a files in progress (`server/core/process-boot-record.ts`, then untracked, plus `script-identity.ts`, `server/index.ts`, `system-alerts.ts`) and a hook-refreshed `RUNNING_ISSUES.md`. None is a write site of a population table.
+- **Lines hold at `05dd39c95`:** `git diff --stat 525bee966 05dd39c95` over every write-site file below (and the whole `data-archive/` and `passive-archive/` folders) is empty.
+- **Confirmed at the write site:** each site below was opened and read as an insert into the named table. A census hit counted only after that.
+- **Hand legs for what the census cannot see** (A-2.1):
+  - run-time table names: the ticker and bar batch writers pick their table from an asset-class map, and the archive batch writer from its registered name. The census shows these tables with no insert at all, which is why the leg exists;
+  - database functions: `git grep` over `drizzle/` and `scripts/` for `INSERT INTO` or `COPY` of all 28 names. One hit: the bar-events function (`2026-10-14-b-xstock-bar-availability-capture.sql:296`);
+  - `scripts/`, which the census does not read: no other hit. `server/scripts/perpfeed-gate-test.ts:77` inserts into `xstock_perp_ohlc_1m` by a constant (`:47`), but only into a synthetic 2025-01-15 partition it creates for the B75 tier test (`:50`, `:74`). It is a hand-run test harness, not a measured writer, and is not stamped;
+  - aliased Drizzle inserts: every `.insert(` in `server` outside tests. The only ones whose argument is not a named table constant are the two batch writers (`table as any`).
+
+**The list.** "Conflict" is the insert's ON CONFLICT arm. The stamp rule: the stamp names the process that wrote the row's measured content. A `DO NOTHING` arm keeps the first writer's stamp. A `DO UPDATE` arm that replaces the content takes the new writer's stamp (`EXCLUDED.writer_boot_id`).
+
+| table | insert site(s) at `05dd39c95` | conflict | P-6 |
+|---|---|---|---|
+| `closed_trades` | `server/storage.ts:3384` (inside the open-record lock), `:3388` (the branch without it), `:4204` (a restored record) | none | stamp |
+| `active_open_positions` | `storage.ts:4443` | none (a unique violation is caught) | stamp |
+| `active_trade_logs` | `storage.ts:4538` | none | stamp |
+| `execution_attempt_audit` | `storage.ts:4728` | none | stamp |
+| `exit_decision_archive` | the archive batch writer's one INSERT (`archive-batch-writer.ts:341`); row built at `exit-decision-archiver.ts:110` | none | stamp at the queue call |
+| `exit_strategy_alternates` | `exit-strategy-replay-service.ts:568` (raw) | `DO NOTHING` | stamp |
+| `regime_factor_alternates` | `factor-ablation-emitter.ts:308` | none | stamp |
+| `decision_quality_audit` | `reflective-intelligence.ts:174` | none | stamp |
+| `trade_excursion_record` | `excursion/excursion-job.ts:371` (raw) | `DO NOTHING` | stamp |
+| `vts_open_trades` | `vts-trade-persistence.ts:191` (raw) | `DO NOTHING` | stamp |
+| `rtb_shadow_pairings` | `rtb-shadow-store.ts:117` (raw) | `DO NOTHING` | stamp |
+| `signal_eval_archive` | archive batch writer `:341`; row built at `signal-eval-archiver.ts:541` | none | stamp at the queue call |
+| `signal_eval_provenance` | archive batch writer `:341`; row built at `signal-eval-archiver.ts:609` | none | stamp at the queue call |
+| `switch_on_shadow_evidence` | archive batch writer `:341`; rows built at `switch-on-evidence-sink.ts:95`, `:115`, `:141` | none | stamp at the queue call |
+| `pair_scan_archive` | archive batch writer `:341`; row built at `pair-scan-archiver.ts:88` | none | stamp at the queue call |
+| `macro_feed_archive` | archive batch writer `:341`; row built at `macro-feed-archiver.ts:61` | none | stamp at the queue call |
+| `amr_decision_ledger` | `amr-weather-report.ts:497` | none | stamp |
+| `filter_diagnostics` | `storage.ts:1335` | none | stamp |
+| `crypto_spot_ticker_snap`, `crypto_perp_ticker_snap`, `xstock_spot_ticker_snap`, `xstock_perp_ticker_snap` | `passive-archive/ticker-batch-writer.ts:193`, table from `tickerTableForAssetClass` (`:44-49`) | none | stamp |
+| `crypto_spot_ohlc_1m`, `crypto_perp_ohlc_1m`, `xstock_perp_ohlc_1m` | `passive-archive/ohlc-batch-writer.ts:1222`, table from `tableForAssetClass` (`:51`) | `DO UPDATE` replacing the bar's values (`:1223-1233`) | stamp; the update arm takes `EXCLUDED.writer_boot_id` |
+| `xstock_spot_ohlc_1m` | only the database function `apply_xstock_bar_revision_events` (`2026-10-14-…-capture.sql:296` insert, plus its projection update), called by `apply_xstock_bar_revision_flush` (redefined `2026-10-15-…-observation.sql:193`) from `xstock-bar-availability.ts:844` | `DO NOTHING`, then a locked projection update | **not stamped in this batch** (§0 item 6). The row names its revision (`winning_revision_id`), whose event row carries `writer_boot_id` = `XSTOCK_BAR_WRITER_BOOT_ID`; that resolves through `process_boots` only after P-2's xStock half |
+| `cost_environment_snapshots` | `cost-environment-writer.ts:253` | none | stamp (this writer already refuses on a missing build, B-COST-ENV-CAPTURE) |
+| `data_archive_exact_evidence` | `data-archive/exact-archive-evidence.ts:120` and `server/scripts/b75-cold-rotator.ts:303`, both in script processes | `DO NOTHING` | `:120` stamps the script's boot id and the script writes its `script:<name>` boot row first; the cold rotator copies the warm row's stamp, and its proof list gains the column (`:329-343`) |
+| carried: the three `xstock_bar_*` tables | the bar functions above | — | already `writer_boot_id NOT NULL` from `XSTOCK_BAR_WRITER_BOOT_ID`; unchanged here (P-2's xStock half) |
+
+**What the stamp does not record (a residual, stated now).** The stamp names the inserting process, plus the replacing process on a content-replacing upsert. A later plain `UPDATE` by another boot is not recorded: an `active_open_positions` row opened under one build and updated every tick under the next keeps the opening boot. The close is recorded where it is written: `closed_trades` is inserted at the close, by the closing process. A study that needs the build behind an in-place update cannot get it from this column.
 
 ## 3. OBJ-3 — the two checkpointed counter sets
 
@@ -414,7 +465,7 @@ Each item points at the finding it comes from.
 - **P-4 (A-1.1) — readers move.** Each of the nine readers moves onto P-1 or P-3, keeping its own posture (the scope's §2 table). The liveness route and the level-basis writer stop reading the file on every call. The artifact checks named in the scope stay.
 - **P-5 (A-2.1, A-2.3, A-2.7) — the migration.** Additive: `process_boots` (boot id primary key; build sha nullable with a 40-hex check; pid; process start; kind; recorded at) and `writer_boot_id uuid` (nullable, no default) on every population table. `lock_timeout` set, refusing on timeout. Post-conditions RAISE unless every listed table has the column. The rollback sibling is tracked in git (`git add -f`) and listed in the MANIFEST.
 - **P-5a (A-2.7) — DONE at Step 2:** the exporter is by name and whole-row; no exporter edit, no stored checksum invalidated (A-2.7). P-5 to P-7 no longer wait on it.
-- **P-6 (A-1.3, A-2.2, A-2.6) — writers stamp.** Every insert into a population table states `writer_boot_id`. On the trade, VTS and archive lanes a missing identity writes NULL and raises a self-clearing alert; it never refuses. The archive batch writer stamps at row build, not at flush (#1078 read first). The bar flush function gains a parameter if it can, else that table is named as unstamped. The cold rotator's copy list and its warm-equals-cold proof both gain the column (`b75-cold-rotator.ts:303-314,329-343`). **The per-table writer list — every insert site per population table, from `census.mjs --table` confirmed at the write site — is added to this document before the Step-4 dispatch** (Langston's condition).
+- **P-6 (A-1.3, A-2.2, A-2.6) — writers stamp.** Every insert into a population table states `writer_boot_id`. On the trade, VTS and archive lanes a missing identity writes NULL and raises a self-clearing alert; it never refuses. The archive batch writer stamps at row build, not at flush (#1078 read first). The bar flush function gains a parameter if it can, else that table is named as unstamped. The cold rotator's copy list and its warm-equals-cold proof both gain the column (`b75-cold-rotator.ts:303-314,329-343`). **The per-table writer list is A-2.8** (Langston's condition; added at Step 3, before the Step-4 dispatch). The `process_boots` writer itself is P-6a (`05dd39c95`): it had no writer at all until then.
 - **P-7 (A-2.3)** — a view joining each population table's `writer_boot_id` to `process_boots`, for study queries.
 - **P-8 (A-3.1, A-3.4, A-3.5) — counters per boot.** One segment file per boot (`{keySchema, buildSha, bootId, segmentStartedAt, savedAt, counts}`). Frozen segments are folded once at load into an in-memory base, normalised per segment (orphan-key discard, blank merge, legacy-key move); the cumulative view is base plus live segment, memory-only on every request, re-folded by the timer when the folder changes. A same-schema old file folds; a different-schema file is quarantined and kept, and contributes **neither counts nor `segmentStartedAt`** (C-1). `_startedAt` is the earliest `segmentStartedAt` across the folded, non-quarantined set, carried forward by every fold. Frozen files of one build are merged once their `savedAt` is older than `kill_timeout` plus a margin, so the folder stays bounded; **the merge is keyed by `(buildSha, bootId)` and keeps one row per key inside the merged file — it never sums across boots**, so which build produced which counts survives the merge (C-2; R-5 reads it).
 - **P-8a (A-3.2, A-3.3) — the flush.** One synchronous `flushCounterCheckpoints()` immediately before `process.exit(0)` and before `process.exit(1)` in the catch. Neither tracker is imported by `index.ts` today (the active funnel loads through the dynamic import of `rtb-refresh-service` at `:1770`, guard-eval through `routes.ts`), and a dynamic import at shutdown would add an `await`. So each tracker registers its synchronous flush, at its own load, in a small registry module that `index.ts` imports statically; the shutdown calls the registry. Load order does not change, and a tracker that never loaded has nothing to flush. **The call never throws:** each flush is caught, logged with its error, and never rethrown, so a failed write cannot stop `process.exit(0)` and leave the process hanging to SIGKILL. It does not touch `SHUTDOWN_STEP_BUDGET_MS` (#707's table).
