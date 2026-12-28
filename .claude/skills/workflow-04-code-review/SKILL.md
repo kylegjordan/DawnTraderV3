@@ -15,6 +15,7 @@ He reviews **`origin/migration/aws-supabase` — i.e. AFTER the push to the revi
 - Write the change list to `Claude Comms and Packages/Change Lists/`.
 - **Embed the load-bearing diff snippets INLINE** — NEW/MODIFIED/DELETED with 5-20 line BEFORE/AFTER blocks — rather than making him navigate.
 - **State the ref, correctly.** A mis-stated READY-AT sends the reviewer to the wrong object.
+- **If the batch holds restarts or deploys, name its register row and show it still passes** `1-system-manual/TEST_PERIOD_STANDARD.md` at this ref (KD-285): the code may have changed what carries the evidence.
 - **Name the judgement calls you want attacked.** A review that only confirms is a review you wasted.
 
 ## ⛔⛔ THE DISPATCH HEADER — THREE FIELDS, EVERY TIME, OR HE CANNOT RULE ON WHAT IS ABSENT

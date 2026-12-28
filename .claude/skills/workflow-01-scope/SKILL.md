@@ -15,6 +15,8 @@ For a study or planned evaluation of a system, strategy, or method, open [the Da
 3. **If the batch is a row of `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4 — or a line of its §5 — write its batch id into that row's `batch / reference` cell (the §5 line's `item` cell) in the scope commit**, leading the cell (`B-…`, `T-…`, `P<n>-B…`). An id left in the item cell, or behind `— batch named at Step 1`, cannot be matched to the batch's completion report.
 4. Dispatch to Langston, leading the post with **"Langston"** (his bridge only engages when his name STARTS the post).
 
+5. **Will verifying it need staging left alone: no restarts, or no deploys?** The default is no. If yes, the scope answers R2 of [the Test Period Standard](../../../1-system-manual/TEST_PERIOD_STANDARD.md), each answer with its `file:line`; a missing one refuses the hold (KD-285).
+
 ## ⛔ MANDATORY 1.a — ARCHITECTURAL READ BEFORE DRAFTING
 Read the relevant sections of `SYSTEM_IMPACT_MAP.md` **and** `SYSTEM_MANUAL.md` for **every** component the batch touches. **Caller-site counts, dependencies, blast radius and surface-API claims come from those reads or a compile-driven probe — NOT from grep and NOT from memory.**
 

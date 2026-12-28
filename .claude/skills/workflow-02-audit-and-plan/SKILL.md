@@ -30,6 +30,7 @@ For a study or planned evaluation, open [the DawnTrader Study Framework](../../.
 3. **If the scope contradicts the System Manual, one of them is wrong — flag it.** If either doc is SILENT on something the batch touches, **that silence is itself a governance gap — flag it.**
 4. Write the plan, each item pointing back at its finding.
 5. ⛔ **IF THIS BATCH'S VERIFICATION READS AN OBSERVATION WINDOW ON STAGING** (a soak, a trading session, a count of closes), **file its `open` row in `1-system-manual/DEPLOY_WINDOWS.jsonl` IN THE STEP-2 COMMIT**, and close it with a reason code when the window ends. The grammar is in `scripts/obs-windows.py`'s header; every window carries a `review_by`. `dt-deploy` refuses to land in an open window unless the deploy names it, so **an unfiled window is unprotected**, and Langston gates Step 2 on the row (`B-DEPLOY-WINDOW-GUARD`, `#1249`).
+   **The row declares restarts and code separately, and its length, per R3, R4 and R9 of** `1-system-manual/TEST_PERIOD_STANDARD.md` (KD-285). A hold over 24 hours needs approval before it is booked (R4, R5).
 6. End with the **plain-language summary**: here is what the audit turned up, here is the plan.
 
 ## ⛔⛔ THE SIX SOURCES — YOU READ ALL SIX THAT APPLY, AND YOU NAME WHICH YOU READ
