@@ -21,8 +21,8 @@ COUNT b IS NOT NOISE (corrected; Langston 1587047236146171925): both runs are at
 deterministic reclassification by the new grammar: placed 528 and by-number 345 are identical; 175+1+7 = 178+0+5 = 183, so three OPEN issues
 moved into HOME batch. Per-issue placement dumped from both trees at the ref (placement() map, census.mjs) — exactly three differ:
   #337 roadmap -> homeBatch. HOME id read: reorg-B2. It matches section-4 row 127 (25-18 friction_safety_buffer, the issue's own home,
-       whose item cell says "reorg-B2 ...") and, incidentally, row 1b's description. The cell is CORRECT; the match runs through an
-       incidental id, not the home's batch name.
+       whose item cell says "reorg-B2 ...") and, incidentally, row 1b's description. A NEAR-MISS, not a match (Langston
+       1587050474014638311): the right cell reached through an incidental id, the same adjacent-object class as #696.
   #693 parked -> homeBatch. HOME ids read: P19-B-FEEVIABILITY, P19-B-DROUGHT-2. P19-B-DROUGHT-2 ("anything beyond = P19-B-DROUGHT-2")
        matches row 124b (STEP 2 of 11). But PRE_LIVE_SPRINT.md "Parked by Kyle" lists "#693 — parked by Kyle, deliberately undated",
        and placement() tests HOME batch before parked, so Kyle's explicit parking is lost. NOT the correct cell: it should read parked.
@@ -30,7 +30,28 @@ moved into HOME batch. Per-issue placement dumped from both trees at the ref (pl
        close-out sweep. It matches the after-live line for #687 ("merges into P19-B-PERPFEED"). The issue's own home is row 130
        (roadmap 25-17b, W41 homing). NOT the correct cell: it should read roadmap.
   Placed/unplaced is unaffected for all three (worklist (b) unplaced list unchanged); the subcategory is wrong for two.
-  This is an unpredicted grammar effect in a census count, which amendment 1 reserves for Langston; disposition with him.
+  This is an unpredicted grammar effect in a census count, which amendment 1 reserves for Langston. His ruling
+  (1587050474014638311): Step 11 does not close; back to Step 9 for #693; #696 is this batch's regression (correct -> wrong).
+
+STEP 9 (Langston's acceptance test: every issue number on a live parked line, against the ladder, parked tally non-zero).
+  Fix: an issue NUMBER on a live "Parked by Kyle" line is its own tier 'parked', below the number test and above the HOME-batch
+  test (census.mjs placement()). The old parked line keeps only its HOME-id leg. Tests PK1 (#693 shape: parked, not homeBatch)
+  and PK2 (#392 shape: a stale parked line under a §4 batch cell reads number); with the new line removed PK1 FAILS (mutation).
+  Enumeration at 605a73a with the fixed code (live parked lines: 6, issue numbers on them: 7):
+    #392 number   row 166b1 batch cell (unparked by KD-122; its parked line is stale and unstruck) — correct
+    #480 parked   carried by number on the B-GOV-INTEGRITY-2 parked line (was homeBatch in BOTH trees) — correct
+    #481 parked   the same — correct
+    #485 number   an after-live line (B-LANGSTON-QUEUE-2) AND the parked line both carry it: a double placement in the list
+                  file, not a ladder fault
+    #668 number   row 9c's "was #668" (the renumbered OTHER issue, now #1108) and a child's after-live line — a NEAR-MISS:
+                  a mention, not a placement
+    #693 parked   — correct (was homeBatch at the W53 run)
+    #741 number   row 1f's reused-number list — a NEAR-MISS: the row renumbers the number, it does not home the issue
+  Tally: number 345, HOME batch 175, parked 3 (was 0), roadmap 5; placed 528 and unplaced 9 unchanged.
+  Not fixed here, and homed (Langston rejected "a stated limitation" alone): mention is not placement, at line granularity
+  (#696: every id on a HOME line is a home) and at mention granularity (#337, #668, #741). Recorded on #1116; the fix is an
+  added item on row 1za, B-CENSUS-PRESPRINT-LIST (#1200, owner CC-A, after row 1z), an agreed queued census-tooling batch.
 Count w and list w are NEW-only (row 1d B-PLAN-WINDOW-EXPIRY, not grammar).
 
-VERDICT: PASS on all three pre-registered predictions; one unpredicted grammar effect in count b (above), with Langston.
+VERDICT: PASS on all three pre-registered predictions; one unpredicted grammar effect in count b, fixed at Step 9 for the
+parked case and homed for the rest (above).

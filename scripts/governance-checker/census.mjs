@@ -506,8 +506,13 @@ export function placement(ledger, plan, pls, roadmap, reportNames, opts = {}) {
     const numIn = (t) => hasNum(t, n);
     // B-STATUS-BOARD closes #1200: the pre-sprint table (plan.s0, its item and issue cells) is a placement list.
     if (plan.s4.some((r) => inRow(r, numIn, (note) => noteHomesNum(note, n))) || pls.afterLive.some(numIn) || plan.s0.some((r) => numIn(r.inFlight))) { res.set(n, 'number'); continue; }
+    // B-BATCH-ID-ALIAS-GRAMMAR Step 9 (Langston 1587050474014638311): the issue's NUMBER on a live "Parked by Kyle" line is
+    // Kyle's own placement, so it outranks a HOME-id match (W53: #693, parked by number, read homeBatch through a HOME id the
+    // wider grammar made readable). Its own tier, so the parked signal is kept; BELOW the number test, so a stale parked
+    // line cannot mask a real plan placement (#392: unparked by KD-122, still unstruck on the parked list, placed by row 166b1).
+    if (pls.parked.some(numIn)) { res.set(n, 'parked'); continue; }
     if (homeIds.some((id) => plan.s4.some((r) => inRow(r, (t) => hasId(t, id), (note) => noteHomesId(note, id))) || pls.afterLive.some((l) => hasId(l, id)) || plan.s0.some((r) => hasId(r.inFlight, id)))) { res.set(n, 'homeBatch'); continue; }
-    if (pls.parked.some(numIn) || homeIds.some((id) => pls.parked.some((l) => hasId(l, id)))) { res.set(n, 'parked'); continue; }
+    if (homeIds.some((id) => pls.parked.some((l) => hasId(l, id)))) { res.set(n, 'parked'); continue; }
     const rmNum = roadmap.rows.some(numIn);
     const rmHome = homeLines.some((l) => /POST_AUDIT_ROADMAP|roadmap/i.test(l) &&
       [...l.matchAll(/\b\d{1,2}(?:[-.]\d+[a-z]?)+\b/g)].some((m) => roadmap.ids.has(m[0])));

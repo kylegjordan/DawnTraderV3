@@ -296,6 +296,11 @@ const T_RUN = Date.parse('2026-12-28T09:45:00Z');
   ok('(b) a #N in a batch cell places', p.get(302) === 'number');
   ok('(b) a HOME batch id in a §4 batch cell places (Q9 (b))', p.get(303) === 'homeBatch');
   ok('(b) a parked-list mention is placed, as its own sub-count', p.get(304) === 'parked' && p.get(314) === 'parked');
+  // B-BATCH-ID-ALIAS-GRAMMAR Step 9: a NUMBER on a parked line outranks a HOME-id match (#693), but not a plan placement (#392).
+  const pk = parseAfterLive(['## Parked by Kyle — 2', '- #303 — parked by Kyle', '- #302 — parked by Kyle, a stale line'].join('\n'));
+  const pp = placement(L, plan, pk, rm, names);
+  ok('(b) PK1 a number on a parked line outranks a HOME batch in §4 (#693: parked, not homeBatch)', pp.get(303) === 'parked', pp.get(303));
+  ok('(b) PK2 ...but not a number in a §4 batch cell (#392: a stale parked line reads number)', pp.get(302) === 'number', pp.get(302));
   ok('(b) a fake id is unplaced (U5)', p.get(305) === 'U5');
   ok('(b) a bare prefix B-GOV is unplaced (U5)', p.get(306) === 'U5');
   ok('(b) U1 no HOME line', p.get(307) === 'U1');
