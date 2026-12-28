@@ -12,6 +12,12 @@ It removes exactly what the run's own save removes (`follow_up.last_seen_carries
 no run is mid-flight, keeps a before-copy beside the file (refusing if one already exists), and writes with the run's
 own atomic `save_state`. Without --apply it reads and prints, and writes nothing.
 
+⛔ THE BEFORE-COPY HAS A REMOVAL POINT (Langston 1586975615100133417 F3; CLAUDE.md rule 18 (b)): it is ~93 MB in
+STATE_DIR and nothing sweeps it. It is the trim's only rollback, so it stays until the first follow-up run started
+from the trimmed file has been graded by tools/p10_r3_grade.py as anything but LIVENESS-FAILED or CURSOR-LOST; then
+it is removed by hand (`rm <state>/last_seen.json.before-p10-trim`), and the P10 record notes the run, the grade and
+the removal. A second --apply refuses while it exists, so it cannot be forgotten silently.
+
 Run as tokenwatch:  python3 tools/trim_last_seen.py [--apply]
 Prints one JSON receipt (counts, both sha256s, the before-copy path).  Exit: 0 done (or dry run) · 2 refused.
 """
