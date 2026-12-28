@@ -69,6 +69,9 @@ export const ADDS = [
 // that batch's Step 4 reviews this row with its ci.yml hunk. Appended after ADDS, in the order written.
 // Scope, stated: ADDS only. A later batch that DROPS or CHANGES a fenced command has no declared path here yet (it reads
 // red, which is the safe direction); that path is a ruling owed at B-CI-SPLIT-SLOW-TESTS Step 4.
+// Prune rule (Langston 1587194196308000951, folded into the same Step 4 item): when a later batch moves the parent
+// past the commit that landed a LATER row, it deletes that row in the same commit. Left in, the list declares the
+// command twice (once from the parent, once from the row) and the fence reads `FENCE MISSING want 2 got 1`.
 export const LATER = [
   // B-TOKEN-WATCH-FOLLOWUP-MEMORY P10 (Langston PROCEED 1587161038229602446): the last_seen trim suite, in Test Suite's
   // storage step beside the other P10 suites
