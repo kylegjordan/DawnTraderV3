@@ -123,9 +123,14 @@ for label, entry in (("a DEAD entry that saw a pool (pairs 1)", {"alive": False,
 
 print(NL + "=== L2. THROUGH run_hour: THE SAVED FILE, AND TWO SEPARATE COUNTERS")
 store.record_death("GONE", T0 - timedelta(days=1), "liquidity_pulled", "24h", {"pairs": 0}, created_at=None)
+# GONENIL is tombstoned AND carries nothing -- the modal case on a run with deaths (an observation that returned no
+# pairs writes pairs 0 + both pool fields None, then the same run tombstones the coin). It must count as PRUNED: the
+# tombstone test comes first, so `last_seen_pruned` keeps its old meaning (Langston 1586975615100133417 F2).
+store.record_death("GONENIL", T0 - timedelta(days=1), "faded", "24h", {"pairs": 0}, created_at=None)
 store.save_state("last_seen", {"EMPTY": dict(NOTHING), "EMPTY2": {}, "KEEPDEAD": {"alive": False, "pairs": 1},
                                "LIVE": {"alive": True, "pairs": 1, "pool_sol": 3.0, "pool_sol_source": "rpc"},
-                               "GONE": {"alive": True, "pairs": 1}})
+                               "GONE": {"alive": True, "pairs": 1},
+                               "GONENIL": {"alive": False, "pairs": 0, "pool_sol": None, "pool_sol_source": None}})
 st = run_with([], T0, DEAD_NO_PAIRS)
 saved = store.load_state("last_seen", {})
 check("L2 both carries-nothing entries are gone from the saved file", "EMPTY" not in saved and "EMPTY2" not in saved,
@@ -134,8 +139,10 @@ check("L2 the KEEP arm survives the real save (a dead entry carrying pairs)", "K
 check("L2 the live entry survives unchanged", saved.get("LIVE") == {"alive": True, "pairs": 1, "pool_sol": 3.0,
                                                                      "pool_sol_source": "rpc"}, saved.get("LIVE"))
 check("L2 POSITIVE CONTROL: the tombstoned coin is pruned as before", "GONE" not in saved, sorted(saved))
-check("L2 the two removals count separately (unequal on purpose): pruned 1, trimmed 2",
-      st.get("last_seen_pruned") == 1 and st.get("last_seen_trimmed") == 2, st)
+check("L2 POSITIVE CONTROL: the tombstoned carries-nothing coin is gone too", "GONENIL" not in saved, sorted(saved))
+check("L2 the two removals count separately: pruned 2 (GONE, and GONENIL, tombstoned AND carries-nothing, goes to "
+      "pruned because the tombstone test comes first), trimmed 2",
+      st.get("last_seen_pruned") == 2 and st.get("last_seen_trimmed") == 2, st)
 
 print(NL + "=== L3. BEHAVIOUR: A CARRIES-NOTHING ENTRY IS READ EXACTLY AS ABSENCE")
 
