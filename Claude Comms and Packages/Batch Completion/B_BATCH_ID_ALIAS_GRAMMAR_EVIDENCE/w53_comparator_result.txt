@@ -17,7 +17,20 @@ PREDICTION 2, list d: live lists.d = [] — "124b" absent. Old run: "(d) 1 rows:
 PREDICTION 3, list dx: live lists.dx = 51 51b 58 88 108 135a 165 173 — "2a0f" absent. Old run: excluded 9, first "2a0f (status reads closed)" — present. PASS.
 Neither row is gone from the plan at the ref (both appear in the old run), so neither prediction is VOID.
 
-EXPECTED NOISE, not predicted: count b (HOME batch 178/175, parked 0/1, roadmap 5/7) is window-dependent and was not predicted as numbers
-(amendment 2); count w and list w are NEW-only (row 1d B-PLAN-WINDOW-EXPIRY, not grammar).
+COUNT b IS NOT NOISE (corrected; Langston 1587047236146171925): both runs are at the same ref, so no window effect is available. It is a
+deterministic reclassification by the new grammar: placed 528 and by-number 345 are identical; 175+1+7 = 178+0+5 = 183, so three OPEN issues
+moved into HOME batch. Per-issue placement dumped from both trees at the ref (placement() map, census.mjs) — exactly three differ:
+  #337 roadmap -> homeBatch. HOME id read: reorg-B2. It matches section-4 row 127 (25-18 friction_safety_buffer, the issue's own home,
+       whose item cell says "reorg-B2 ...") and, incidentally, row 1b's description. The cell is CORRECT; the match runs through an
+       incidental id, not the home's batch name.
+  #693 parked -> homeBatch. HOME ids read: P19-B-FEEVIABILITY, P19-B-DROUGHT-2. P19-B-DROUGHT-2 ("anything beyond = P19-B-DROUGHT-2")
+       matches row 124b (STEP 2 of 11). But PRE_LIVE_SPRINT.md "Parked by Kyle" lists "#693 — parked by Kyle, deliberately undated",
+       and placement() tests HOME batch before parked, so Kyle's explicit parking is lost. NOT the correct cell: it should read parked.
+  #696 roadmap -> homeBatch. HOME id read: P19-B-PERPFEED, from a line saying an instrument-gap sub-item goes to the P19-B-PERPFEED
+       close-out sweep. It matches the after-live line for #687 ("merges into P19-B-PERPFEED"). The issue's own home is row 130
+       (roadmap 25-17b, W41 homing). NOT the correct cell: it should read roadmap.
+  Placed/unplaced is unaffected for all three (worklist (b) unplaced list unchanged); the subcategory is wrong for two.
+  This is an unpredicted grammar effect in a census count, which amendment 1 reserves for Langston; disposition with him.
+Count w and list w are NEW-only (row 1d B-PLAN-WINDOW-EXPIRY, not grammar).
 
-VERDICT: PASS on all three pre-registered predictions.
+VERDICT: PASS on all three pre-registered predictions; one unpredicted grammar effect in count b (above), with Langston.
