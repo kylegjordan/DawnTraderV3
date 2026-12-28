@@ -30,6 +30,14 @@ FOUR OUTCOMES (Langston F-1: only the liveness legs may reach the restore; an in
                   than MIN_SAMPLES samples, or a gap longer than MAX_GAP_S). An instrument fault: NOT counted, never
                   a restore, and it is reported so the instrument gets fixed.
   A run with no stop-post record at all has no systemd verdict either, so it is NO-RECEIPT, read by hand.
+  LOCK-SKIPPED    the follow-up's own lock skip (systemd exit-code, main and child exited 75, the child's record says
+                  skipped and nothing else) straight after a KILLED run, at most MAX_SKIPS_AFTER_KILL in a row. A kill
+                  leaves the run's periodic lock behind (release is a `finally`, store.periodic_lock), the next start
+                  comes seconds later and skips until the lock is LOCK_STALE_AFTER old. NOT counted, never a restore:
+                  it is the kill's echo, not a second fault (Langston 1586966406908477623; PM 1586966553935749191).
+  STUCK-LOCK      the same skip with no killed run before it, or more than MAX_SKIPS_AFTER_KILL in a row: something
+                  else holds the lock. NOT counted, never a restore (the old version would meet the same lock); it
+                  is reported and goes to PM.
 
   CURSOR-LOST     legs 1-2 hold but the run started with no cursor (Langston C-2): it read only its own hour, paged
                   nothing and exited 0 while the backlog went unread. Counted, never a PASS; not a restore (the old
@@ -91,6 +99,13 @@ MIN_COVERAGE = 0.5
 UNIT = "token-watch-followup.service"
 DECIDING_RUNS = 3
 LEG1_RESULTS = ("success", "exit-code")
+# THE LOCK SKIP (Langston 1586966406908477623). follow_up.exit_code returns 75 on a skipped cycle; a killed run's lock
+# is stolen only once its mtime is older than store.LOCK_STALE_AFTER (30 min). After a kill one start comes seconds
+# later (the hourly timer elapsed during the ~95 min run) and at most one hourly start falls inside the 30 min, so a
+# kill is followed by at most two skips. A third is not the kill's echo.
+SKIP_EXIT = 75
+KILL_RESULTS = ("oom-kill", "timeout", "signal")
+MAX_SKIPS_AFTER_KILL = 2
 COUNTED = ("PASS", "BOUND-BREACHED", "LIVENESS-FAILED", "CURSOR-LOST")
 # The pages an exit 1 may carry and still pass leg 2. `buckets_behind` is the catch-up page; the two backlog arms
 # never cause exit 1 (`follow_up.BACKLOG_PAGES`) but fire on most backlog runs, so leaving them out would fail every
@@ -189,6 +204,22 @@ def catchup_faults(oc):
     return f
 
 
+def lock_skip(sp, rc, inv):
+    """True when this run is follow_up.py's own lock skip and nothing else: systemd says exit-code, the main process
+    and the child both exited SKIP_EXIT, and the child's outcome record says skipped with no page, no stage error, no
+    bad tombstone line and no abandoned check."""
+    if (sp.get("service_result"), sp.get("exit_code"), sp.get("exit_status")) != ("exit-code", "exited",
+                                                                                str(SKIP_EXIT)):
+        return False
+    if rc is None or rc.get("invocation") != inv or rc.get("child") != {"how": "exited", "code": SKIP_EXIT}:
+        return False
+    oc = rc.get("child_outcome")
+    if outcome_problems(oc, inv, SKIP_EXIT):
+        return False
+    return (oc["skipped"] is True and not oc["pages"] and not oc["stage_errors"] and not oc["tombstone_bad_lines"]
+            and not oc["error_abandoned"])
+
+
 def grade_run(inv, recs):
     """One run's grade: {invocation, outcome, legs, why, ...}."""
     g = {"invocation": inv, "outcome": None, "legs": {1: None, 2: None, 3: None, 4: None}, "why": []}
@@ -213,6 +244,11 @@ def grade_run(inv, recs):
         child = rc.get("child") or {}
         exited = child.get("how") == "exited" and child.get("code") == code
     g["legs"][2] = exited
+    if lock_skip(sp, rc, inv):
+        # Provisional: grade() keeps it LOCK-SKIPPED only straight after a killed run, else STUCK-LOCK.
+        g["outcome"] = "LOCK-SKIPPED"
+        g["why"].append("exit %d: the cycle skipped on a held periodic lock and did nothing else" % SKIP_EXIT)
+        return g
     if not (g["legs"][1] and g["legs"][2]):
         g["outcome"] = "LIVENESS-FAILED"
         g["why"].append("systemd result %r, main %s/%s%s" % (
@@ -445,6 +481,19 @@ def grade(invocations, mirror, expected_catchup=None, starts=None, installed_at=
     boundary = None if installed_at is None else deploy_boundary(invocations, starts, installed_at)
     grades = [grade_run(inv, mirror.get(inv, [])) for inv in invocations]
     for i, g in enumerate(grades):
+        if g["outcome"] != "LOCK-SKIPPED":
+            continue
+        j, chain = i - 1, 1
+        while j >= 0 and grades[j]["outcome"] == "LOCK-SKIPPED":
+            j, chain = j - 1, chain + 1
+        prior = grades[j] if j >= 0 else None
+        killed = (prior is not None and prior["outcome"] == "LIVENESS-FAILED"
+                  and prior.get("service_result") in KILL_RESULTS)
+        if not killed or chain > MAX_SKIPS_AFTER_KILL:
+            g["outcome"] = "STUCK-LOCK"
+            g["why"].append("no killed run before it" if not killed else
+                            "skip %d in a row after the kill, past %d" % (chain, MAX_SKIPS_AFTER_KILL))
+    for i, g in enumerate(grades):
         g["observed_start"] = (starts or {}).get(g["invocation"])
         g["steady"], g["cadence_hours"], g["steady_why"] = steady_of(grades, i, starts)
     unmatched = sorted(k for k in mirror if k not in set(invocations))
@@ -452,7 +501,9 @@ def grade(invocations, mirror, expected_catchup=None, starts=None, installed_at=
     ready, ready_why, open_item = close_condition(grades, v)
     out = {"runs": grades, "unmatched_records": unmatched, "verdict": v, "verdict_why": why,
            "close_ready": ready, "close_why": ready_why, "close_open_item": open_item,
-           "no_receipt": sum(g["outcome"] == "NO-RECEIPT" for g in grades), "deploy_boundary": boundary}
+           "no_receipt": sum(g["outcome"] == "NO-RECEIPT" for g in grades),
+           "lock_skipped": sum(g["outcome"] == "LOCK-SKIPPED" for g in grades),
+           "stuck_lock": sum(g["outcome"] == "STUCK-LOCK" for g in grades), "deploy_boundary": boundary}
     if expected_catchup is not None:
         out["prediction"] = prediction(grades, expected_catchup)
     return out
