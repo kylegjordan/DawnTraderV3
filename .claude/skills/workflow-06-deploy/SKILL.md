@@ -15,7 +15,7 @@ ssh root@188.245.193.8 "su - deploy -c 'dt-deploy <FULL-40-CHAR-SHA> --by <sessi
 ⛔ **The sha is the FULL 40 characters of the REVIEWED commit.** `--pre-restart '<npm script>'` for batch-specific steps.
 ⛔ **OBSERVATION WINDOWS (`B-DEPLOY-WINDOW-GUARD`, `#1249`).** Before touching the tree, `dt-deploy` reads `1-system-manual/DEPLOY_WINDOWS.jsonl` **at the branch head**. Its three refusals, each naming `register_sha` and `register_blob`:
 - **exit 4: the register is missing or unusable.** Fix it by a commit to the branch; no deploy is needed.
-- **exit 5: the deploy would land in an open window.** Talk to the owner. If it must go ahead, name **every** open window: `--in-window <batch,…>`.
+- **exit 5: the deploy would land in an open window.** Name **every** open window: `--in-window <batch,…>`. **Naming is not permission.** Before a window's protection has started, name it and go. Once it has started, follow its declared hold; only a live break, money or data at risk, or security goes through, by way of PM (`1-system-manual/TEST_PERIOD_STANDARD.md` R8, R9; KD-285).
 - **exit 6: the in-window notice could not be written.** Fix that file (disk or permission). **Never fall back to a hand reset**, which tells nobody.
 A deploy that lands in any window, open or stale, wakes each owner (the Helsinki deploy-notice watcher) and raises one alert per window **before** the reset. The record gains `register_sha`, `register_blob`, `in_window` and `window_notice`.
 
