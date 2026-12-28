@@ -265,7 +265,7 @@ Approved with three conditions, discharged at Step 2 when the triggers freeze; n
 ## 3e. The one recommendation
 
 **r4: this goes to Kyle together with §3f, so the source decision and the rating design arrive as one design (KD-269).** Approve now, at no cost, for both classes: crypto C1 (Binance public per-coin funding, open interest and long/short) + C5 (our venue's pair-list diff) + C3 (stablecoin supply), keeping C2; xStock S3 (SEC filings) as r2 already recommended. Run the §3d retest on C2 first, on data we already hold. Do not buy C6, C7, C8 or C9. Read DefiLlama's own free-tier file before deciding C4.**
-- **Why now, not after live — the cost of waiting:** none of these can be back-filled honestly. C1's long/short history is 30 days, so every day not captured is lost for good, and every input's usable history starts the day capture starts; Phase 25 calibration needs that history before it opens.
+- **Why now, not after live — the cost of waiting:** none of these can be back-filled honestly. ~~C1's long/short history is 30 days, so every day not captured is lost for good,~~ **[corrected 2026-12-28, pre-audit increment 3 §C0: the live endpoint keeps 30 days, but Binance's public archive holds daily files back to 2020-09-01; the urgency stands for a different reason — the vintage check's 30-date clock starts only when our own capture starts]** and every input's usable history starts the day capture starts; Phase 25 calibration needs that history before it opens.
 - **What still gates it:** each source still needs Kyle's approval under KD-207 (objective 1), and the capture work is Half B. This scope buys and calls nothing.
 
 ## 4. Overlap with rows 112, 113, 152 and 124b

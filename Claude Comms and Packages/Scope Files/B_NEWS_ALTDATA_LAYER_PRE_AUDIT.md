@@ -328,3 +328,74 @@ The eight blind-spot lines:
 ### Plain-language summary (increment 2)
 
 The audit confirms the old crypto multiplier feeds nothing that makes a trading decision: it only changes recorded numbers, and on xStock rows it records the crypto value by mistake. Removing it moves about 3% of crypto confidence readings off the bottom limit and changes nothing that trades. The retest of whether the three crypto inputs predict anything is now written down in full before anyone looks: about 223 days of data, decided on 3 tests with the rest descriptive, and with enough data only to catch a large effect.
+
+## Increment 3 — KD-282 Step 2: the source terms lines (r1, FOR REVIEW)
+
+Asked by Langston `1587089029097201705` (six-field format, point 6; the knot, point 3) and PM `1587089682016108706` (the live API document). Documents fetched 2026-12-28 ~12:55Z from the URLs below; each sha256 is of the bytes as fetched. No account, key or request naming the project.
+
+### C0. Previously stated vs now
+
+- **PREVIOUSLY STATED** (scope :268): C1's long/short history is 30 days, so every day not captured is lost for good. **NOW:** the live endpoint keeps 30 days (:156 stays true), but Binance publishes daily metrics files from 2020-09-01 (BTCUSDT) on a 5-minute grid, about 7 hours after the UTC close. **REASON:** PM and Langston opened the archive (Langston point 3). The urgency stays, for a different reason: archive history is admissible only after a vintage check over 30 or more dates, and that clock starts when our own capture starts.
+
+### C1. The terms lines
+
+Fields: document · version · date · clauses · (i) store, and for how long · (ii) derive, and does the derived value inherit · (iii) future commercial use · (iv) URL + sha256.
+
+| source | document · version · date | clauses read | (i) store | (ii) derive | (iii) commercial | (iv) URL · sha256 |
+|---|---|---|---|---|---|---|
+| **C1 live** (Binance futures endpoints; also the macro feed's `premiumIndex` leg) | BINANCE API MARKET DATA TERMS · 1.0 · Dec 4, 2026 | 1.4, 2.1, 2.4, 3.1–3.4, 4.1–4.4 | allowed under CC BY-NC-SA 4.0 (3.1, 3.2 binds on "downloading, caching, querying"); no retention limit stated | **inherits** (2.4: derived "charts, models, and derivative analytical indicators" are governed by these terms) | **excluded** (3.4); licence via data.licensing; **no own-funds clause** (Vision 3.4 has one; this document does not) | `bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e7702….pdf` · `357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9` |
+| **C1 archive** (data.binance.vision) | Binance Vision Dataset Terms · 1.1 · Dec 21, 2026 | 1.4, 2.4, 3.1, 3.4, 3.5, 4.5, 4.6, 7.1–7.2 (Langston's read) | allowed; own-funds use permitted (3.4, KD-288); **stamp the licence version with every pull** (1.4); no AI service that may train on inputs (4.6) | **inherits** (2.4) ⇒ **source tag on every stored row and every derived feature**, so the set can be cut out | **blocked** without a written enterprise agreement (3.5, 4.5) | `data.binance.vision/Binance_Vision-Terms_of_Use.pdf` · `dd657518b22d441b21321a9c8f1b591b41c7c1997e73bfff50705fbed260ac0e` |
+| **C5** (Kraken public pair list, diffed daily) | Kraken.com Terms of Service (global) · no version number · last updated Dec 2, 2026 (page served in a Polish locale: "2 grudnia 2026") | §8 ("Our Content" = services, platforms, content, software), §9 | §9 bars "copy … Our Content"; **no API-specific terms located** | not addressed | §9 bars selling, distributing or commercially exploiting Our Content to any third party | `kraken.com/legal/global-terms` · HTML `57ffd45b…0d728533` (a dynamic page; the hash will not reproduce, so a re-reader re-reads §9) |
+| **S3** (SEC EDGAR) | SEC "Accessing EDGAR Data" + website policy · no version · not dated | 10 requests/s cap, declared User-Agent, public and copyable with citation, EDGAR name and logo restricted (B10) | metadata and link stored; filing bodies not assumed licensed (third-party material) | not restricted by the pages read | public information; name and logo restricted | `sec.gov/os/accessing-edgar-data`, `sec.gov/privacy` · **not taken** (PM's reader got 403; owed at the next read). Contact: KD-287, a setting only |
+| **C3** (DefiLlama) | — | cl. 7, 8.1, 8.4, 8.10 (PM read) | — | — | — | **out** (Langston point 4); a replacement is a new source ⇒ Kyle |
+
+**Earlier versions.** API terms before Dec 4, 2026: **not located** (a failure to find, not an absence). Vision terms: a search summary shows an earlier "Last Updated August 26, 2026" — `NOT RE-READ`. Both documents say an amendment applies only to data made available after it (1.4), so rows already stored keep the terms in force when they were fetched. That is why the version stamp is per pull.
+
+**C5's Kraken §9, read literally, bars every automated read, including the trading feed DawnTrader has run on Kraken's public API for months** ("bots … scripts … or any other forms of automation"; "develop any third-party applications that interact with Our Content without our prior written consent"). The same Terms describe "Application Programming Interface (API) access to the Kraken Platform" for orders, and Kraken publishes the API for automated use. My reading is that §9's automation bullets do not reach the documented API. That is `INFERRED`: the text does not say it, and I found no API terms that do. **C5 adds no exposure beyond what the system already does on Kraken**, since it uses the same public endpoint family the scanner reads. For Langston to rule; nothing here changes the existing Kraken use.
+
+### C2. What 4.1 and 4.2 mean for the macro feed (`external-macro-feed.ts`)
+
+- **What reads it, at `origin/migration/aws-supabase`:** `fapi/v1/premiumIndex` (`external-macro-feed.ts:234`) gives the BTC/ETH funding rate, which `readMacro` turns into `fundingZ` (`amr-weather-report.ts:186-187`). That z feeds the AMR's crypto score, and the active engine reads the AMR's mode (`active-execution-engine.ts:9538`, `getActiveModeForClass`; also `amr-gates.ts:42`). The other reader is `market-snapshot.ts:38`. The raw values are stored in `macro_feed_archive` since 2026-05-05. **So Binance live-API data already feeds an automated trading input (paper today, live at Phase 21).** `NOT RE-READ` beyond these lines.
+- **Against the terms:** 4.1's list is non-exhaustive ("without limitation"), and 4.2 bars live trading for a third party (not us) and "automated commercial order generation". Neither the terms nor CC BY-NC-SA defines trading your own money; NonCommercial in CC BY-NC-SA means "not primarily intended for … commercial advantage or monetary compensation". **The Vision terms added an express own-funds permission (3.4) on top of the same CC BY-NC-SA base, and the API terms carry no such clause.** That is the strongest sign that, under the API terms, using the data to trade for profit is not covered. This is a reading of the text, not legal advice.
+- **What it costs to replace:** we already capture per-coin funding and open interest from Kraken Futures (PM `1587068710584197151`), so a Kraken BTC/ETH funding leg in the macro feed is likely $0 in fees. The code and the AMR baseline re-warm are the cost: `fundingZ` needs 30 samples before it counts (`:186`), and the AMR excludes a missing input and re-weights the rest (null-tolerance, `amr-weather-report.ts` header). Sizing that change is not done here.
+- **DISPOSITION: decision required — Kyle, through PM (PM's condition: no change to the feed before that).** Options: (a) keep the Binance leg on the reading that own-funds trading is not commercial; (b) move the funding leg to Kraken Futures; (c) ask Binance (data.licensing) in writing. **My recommendation is (b):** the replacement costs no fees and removes the question. Until Kyle rules, nothing changes.
+
+### C3. The knot (Langston point 3): the vintage check does not need the live rail
+
+- **A live-API capture used only to vintage-check the archive** fits 4.1's research purposes on its plain words. But its result decides which archive history the production model may use, and 2.4 governs derived data, so the verdict carried into calibration raises the same question as C2. **Not cleanly covered.**
+- **The instrument the rule actually asks for is "our own snapshot of that date taken at the time"** (scope :168). **A daily pull of the archive file is one.** We pull the file for date D at about D+1 08:00Z, stamp `readable_at`, the licence version and the object's `.CHECKSUM` and ETag, and keep it. Weeks later the archive's copy of D is the vendor's historical value. After 30 or more dates, comparing the two is the vintage check over the archive itself, under the Vision terms 3.4 that KD-288 cleared.
+- **What it cannot see:** a rewrite in the ~7 hours between the UTC close and the first publication (the live API could see that, the archive check cannot), and anything about history from before capture began. The live-rail check has the second limit too. The per-object checksum makes any later rewrite detectable (Langston point 3).
+- **What it means for use:** an archive row's `readable_at` is our pull time, about a day late, so it serves only features that tolerate a one-day lag. Same-day decisions still need forward capture from the live endpoint, which C2 decides.
+- **Cadence (Vision 7.1/7.2):** one pull a day after 08:00Z, one file per covered symbol. At the 53 covered bases (C4) and about 12 KB a file (Langston's BTCUSDT read: 11,602 B), that is under 1 MB a day.
+
+### C4. Archive coverage, measured against our universe (scope :150)
+
+- **Archive:** 1,093 symbols under `data/futures/um/daily/metrics/` (public listing, two pages, 2026-12-28 ~12:57Z).
+- **Our crypto universe:** distinct crypto symbols in `pair_scan_archive_2026_12_27` (125 symbols, 72 base coins, 66,293 scan rows) and crypto paper opens in `closed_trades` over the last 30 days (`opened_at`, 47 base coins, 119 opens).
+- **Match** (base + `USDT`, also the `1000`/`1000000` prefixes and `USDC`): **53 of 72 scanned bases (73.6%)**, weighted by scan rows 80.8%. 9 of the 19 misses are fiat or stablecoins (AUD, EUR, EURC, EURCV, GBP, RLUSD, USD, USDG, USDT). **Opened coins: 38 of 47 (80.9%); opens: 105 of 119 (88.2%).** The misses among opened coins are CPOOL, DGAI, LCX, LIGHTER, PEARL, TEL, TREAD, XTEN and ZEUS.
+- **Limit:** this is a NAME match. A shared ticker can be a different coin, so each covered base is confirmed against the listing's contract before any data is used (the C1 design carries a per-symbol mapping table).
+
+### C5. Column → endpoint mapping (`INFERRED`, unverified)
+
+| archive column | inferred endpoint family |
+|---|---|
+| `sum_open_interest`, `sum_open_interest_value` | open-interest history |
+| `count_toptrader_long_short_ratio` | top traders, by account |
+| `sum_toptrader_long_short_ratio` | top traders, by position |
+| `count_long_short_ratio` | all accounts (global) |
+| `sum_taker_long_short_vol_ratio` | taker buy/sell volume |
+
+Inferred from the column names ("count" = by accounts, "sum" = by size). Confirming it needs the live endpoints' values at the same timestamps, so it waits on C2. Until then the archive columns are stored under their own names and no feature claims an endpoint meaning.
+
+### C6. Plan — increment 3 (each item points to its finding)
+
+1. Source tag, licence version, per-object checksum and ETag on every archive row and derived feature (C1 archive row, C3).
+2. Daily archive pull for the covered symbols, after 08:00Z; vintage check after 30 dates (C3).
+3. Per-symbol mapping table checked against the listing's contract (C4).
+4. Archive columns stored under their own names until C5 is confirmed (C5).
+5. No live-endpoint capture and no macro-feed change until Kyle rules on C2 (C2).
+6. S3 sha256 and wording re-read at the next pass; C5's §9 reading to Langston (C1).
+
+### Plain-language summary (increment 3)
+
+Binance's own rules for its live data allow research but say nothing about trading your own money, while its separate archive rules do allow it. Our existing crypto weather input already uses the live data, so that is Kyle's call; the cheapest fix is to take the same funding number from Kraken, which we already collect. The archive can be checked for later edits without touching the live data, by keeping our own copy of each day's file and comparing it with the archive's copy weeks later. It covers about 81% of the coins we actually traded in the last month.
