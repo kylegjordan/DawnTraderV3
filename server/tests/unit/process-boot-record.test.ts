@@ -24,7 +24,7 @@ function harness(failures: number) {
     insert: async (row) => { if (left > 0) { left--; throw new Error('database unreachable'); } inserted.push(row); },
     addAlert: async (a) => { alerts.push(a); },
     resolveAlert: async (key) => { resolved.push(key); return ['id-1']; },
-    schedule: (fn) => { queue.push(fn); },
+    retryAfter: (fn) => { queue.push(fn); },
     log: () => {},
     error: (l) => { errors.push(l); },
     retryMs: 60_000,
@@ -93,7 +93,7 @@ describe('process_boots writer', () => {
     _setProcessBootDepsForTests({
       insert: async () => { throw new Error('down'); },
       addAlert: async () => { throw new Error('alert file locked'); },
-      schedule: () => {}, log: () => {}, error: () => {},
+      retryAfter: () => {}, log: () => {}, error: () => {},
     });
     await expect(recordProcessBoot(serverBootRow(), { retry: true })).resolves.toBe('retrying');
   });

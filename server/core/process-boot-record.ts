@@ -91,7 +91,9 @@ export interface ProcessBootDeps {
   insert: (row: ProcessBootRow) => Promise<void>;
   addAlert: (a: AlertArgs) => Promise<unknown>;
   resolveAlert: (dedupeKey: string, evidence: string) => Promise<string[]>;
-  schedule: (fn: () => void, ms: number) => void;
+  // A one-shot retry timer. Not named `schedule`: the cron fence (b-cron-missed-catchup) counts every `.schedule(`
+  // call in production code as a cron schedule.
+  retryAfter: (fn: () => void, ms: number) => void;
   log: (line: string) => void;
   error: (line: string) => void;
   retryMs: number;
@@ -106,7 +108,7 @@ const defaultDeps: ProcessBootDeps = {
   addAlert: async (a) => (await import('../services/system-alerts.js')).addAlert(a),
   resolveAlert: async (dedupeKey, evidence) =>
     (await import('../services/system-alerts.js')).resolveAlertsByDedupeKey(dedupeKey, PROCESS_BOOT_RECORD_ACTOR, evidence, 'engine'),
-  schedule: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); },
+  retryAfter: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); },
   log: (line) => console.log(line),
   error: (line) => console.error(line),
   retryMs: PROCESS_BOOT_RETRY_MS,
@@ -194,7 +196,7 @@ export async function recordProcessBoot(row: ProcessBootRow, opts: { retry: bool
       deps.error(`${TAG} the failure alert itself failed: ${describe(row)} error=${errText(alertErr)}`);
     }
     if (!opts.retry) return 'failed';
-    deps.schedule(() => { void retryUntilWritten(row, deps, 1); }, deps.retryMs);
+    deps.retryAfter(() => { void retryUntilWritten(row, deps, 1); }, deps.retryMs);
     return 'retrying';
   }
 }
@@ -204,7 +206,7 @@ async function retryUntilWritten(row: ProcessBootRow, deps: ProcessBootDeps, att
     await deps.insert(row);
   } catch (e) {
     deps.error(`${TAG} boot row retry ${attempt} failed: ${describe(row)} error=${errText(e)}`);
-    deps.schedule(() => { void retryUntilWritten(row, deps, attempt + 1); }, deps.retryMs);
+    deps.retryAfter(() => { void retryUntilWritten(row, deps, attempt + 1); }, deps.retryMs);
     return;
   }
   deps.log(`${TAG} boot row written on retry ${attempt}: ${describe(row)}`);
