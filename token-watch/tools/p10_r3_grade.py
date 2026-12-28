@@ -40,6 +40,9 @@ FOUR OUTCOMES (Langston F-1: only the liveness legs may reach the restore; an in
                   run skips by design (renamed from STUCK-LOCK, PM 1586976976126607363: the old name read as a fault).
                   NOT counted, never a restore. The grade reports how many, and the longest unbroken run of skips
                   (`lock_skip_longest_run`), so a lock that never clears is visible without calling every skip one.
+                  NOTHING THRESHOLDS IT (Langston 1586994630564778196: working as designed, unaddressed; no gate is
+                  proposed). A holder that beats every start reads PENDING with 0 counted runs, which alone looks like
+                  "not enough runs yet": the longest run tells them apart, so every grade read quotes it.
 
   CURSOR-LOST     legs 1-2 hold but the run started with no cursor (Langston C-2): it read only its own hour, paged
                   nothing and exited 0 while the backlog went unread. Counted, never a PASS; not a restore (the old
@@ -104,9 +107,10 @@ LEG1_RESULTS = ("success", "exit-code")
 # THE LOCK SKIP (Langston 1586966406908477623). follow_up.exit_code returns 75 on a skipped cycle; a killed run's lock
 # is stolen only once its mtime is older than store.LOCK_STALE_AFTER (30 min). After a kill one start comes seconds
 # later (the hourly timer elapsed during the ~95 min run) and at most one hourly start falls inside the 30 min, so a
-# kill is followed by at most two skips. A third is not the kill's echo.
+# kill is followed by at most two skips. A third is not the kill's echo. A core dump dies holding the lock like a signal
+# (Langston 1586994630564778196 F2); `watchdog` cannot happen here (the unit sets no WatchdogSec).
 SKIP_EXIT = 75
-KILL_RESULTS = ("oom-kill", "timeout", "signal")
+KILL_RESULTS = ("oom-kill", "timeout", "signal", "core-dump")
 MAX_SKIPS_AFTER_KILL = 2
 LOCK_SKIPS = ("LOCK-SKIPPED", "LOCK-BUSY")
 COUNTED = ("PASS", "BOUND-BREACHED", "LIVENESS-FAILED", "CURSOR-LOST")
@@ -214,13 +218,37 @@ def lock_skip(sp, rc, inv):
     if (sp.get("service_result"), sp.get("exit_code"), sp.get("exit_status")) != ("exit-code", "exited",
                                                                                 str(SKIP_EXIT)):
         return False
-    if rc is None or rc.get("invocation") != inv or rc.get("child") != {"how": "exited", "code": SKIP_EXIT}:
+    if rc is None or rc.get("invocation") != inv:
+        return False
+    # By field, never dict equality (Langston C-1, 1586987694515425383): a field added to the child record by
+    # measured_run.py must not turn every lock skip into a failed run.
+    child = rc.get("child") if isinstance(rc.get("child"), dict) else {}
+    if child.get("how") != "exited" or child.get("code") != SKIP_EXIT:
         return False
     oc = rc.get("child_outcome")
     if outcome_problems(oc, inv, SKIP_EXIT):
         return False
     return (oc["skipped"] is True and not oc["pages"] and not oc["stage_errors"] and not oc["tombstone_bad_lines"]
             and not oc["error_abandoned"])
+
+
+def broken_skip_record(sp, rc, inv):
+    """For a stop systemd reports as a lock skip (exit-code, main exited SKIP_EXIT) that lock_skip() refused: why its
+    record cannot be read (empty list: it can, so the refusal stands as a failed run). A missing or broken record is
+    not a result -- it never brings the old version back; the run is read by hand (PM 1586990247487602760, line 3 of
+    the restore term). A record that is whole and says the run did more than skip, or whose child exited otherwise,
+    is a result and stays LIVENESS-FAILED."""
+    if (sp.get("service_result"), sp.get("exit_code"), sp.get("exit_status")) != ("exit-code", "exited",
+                                                                                str(SKIP_EXIT)):
+        return []
+    if rc is None:
+        return ["exit %d with no parent receipt (%s)" % (SKIP_EXIT, "; ".join(sp.get("faults") or ["no fault recorded"]))]
+    if rc.get("invocation") != inv:
+        return ["exit %d: receipt invocation %r does not match %r" % (SKIP_EXIT, rc.get("invocation"), inv)]
+    child = rc.get("child")
+    if not isinstance(child, dict) or "how" not in child or "code" not in child:
+        return ["exit %d: the receipt holds no child exit" % SKIP_EXIT]
+    return ["exit %d: %s" % (SKIP_EXIT, p) for p in outcome_problems(rc.get("child_outcome"), inv, SKIP_EXIT)]
 
 
 def grade_run(inv, recs):
@@ -250,7 +278,15 @@ def grade_run(inv, recs):
     if lock_skip(sp, rc, inv):
         # Provisional: grade() keeps it LOCK-SKIPPED only straight after a killed run, else LOCK-BUSY.
         g["outcome"] = "LOCK-SKIPPED"
+        # Leg 2 was computed against exits 0/1 above; lock_skip() has just proved parent and child agree at 75, so the
+        # record must not say the exit failed (Langston 1586994630564778196 F3).
+        g["legs"][2] = True
         g["why"].append("exit %d: the cycle skipped on a held periodic lock and did nothing else" % SKIP_EXIT)
+        return g
+    broken = broken_skip_record(sp, rc, inv)
+    if broken:
+        g["legs"][2] = None
+        g["outcome"], g["why"] = "NO-RECEIPT", broken
         return g
     if not (g["legs"][1] and g["legs"][2]):
         g["outcome"] = "LIVENESS-FAILED"
@@ -357,11 +393,31 @@ def journal_starts(lines, unit=UNIT):
     return out
 
 
+def real_predecessor(grades, i):
+    """THE ONE PREDECESSOR RULE (Langston 1586991008292274310 finding, PM 1586990247487602760): the index of the nearest
+    run before run i whose outcome is not a lock skip, or None. A lock skip read nothing and moved no cursor, so it is
+    never the run another run is judged against. Used by the kill lookback and by the cadence; the two-stops chain of
+    the restore term uses it too when Kyle's answer is committed.
+    Passing a run over LENGTHENS the cadence, the side that can make a run read steady and close the batch, so the rule
+    rests on one invariant (Langston 1586998279575572593 point 1): every run in LOCK_SKIPS consumed no bucket and left
+    the cursor untouched. Child half: follow_up.py:659-668 takes the periodic lock before anything else in the cycle
+    and, not holding it, sets `skipped` and returns -- before the journal fold, the bucket read and the cursor save.
+    Grader half: lock_skip() admits only a run whose own outcome record says skipped with no page, no stage error,
+    no bad tombstone line and no abandoned check; LOCK-BUSY is a relabelled LOCK-SKIPPED, never anything else.
+    A NO-RECEIPT run is NOT passed over, deliberately: what it read is unknown, and keeping it as the predecessor
+    can only shorten the cadence, which makes the next run read unsteady, never steady (point 2)."""
+    j = i - 1
+    while j >= 0 and grades[j]["outcome"] in LOCK_SKIPS:
+        j -= 1
+    return j if j >= 0 else None
+
+
 def steady_of(grades, i, starts):
     """(steady, cadence_hours, why) for run i (Langston C-4 ruling, 1585696809827967217).
     STEADY = no bucket skipped as too old AND buckets read <= the bucket hours since the previous run started.
-    (i) The cadence is the OBSERVED start of the previous run in the population, whatever its outcome -- a failed
-        run still started and still ticked -- never the timer's schedule. Buckets are clock hours, so the cadence is
+    (i) The cadence is the OBSERVED start of the previous run in the population (real_predecessor: lock skips are
+        passed over, they read nothing), whatever its outcome -- a failed run still started and still ticked --
+        never the timer's schedule. Buckets are clock hours, so the cadence is
         the number of clock-hour boundaries between the two starts (a 1.98 h gap that crosses two is 2).
     (ii) Run 1 has no predecessor, so it is never steady (DECIDING_RUNS covers it).
     (iii) STEADY IS NOT CAUGHT UP: at a 2 h cadence buckets_behind settles at 1 and stays there."""
@@ -372,7 +428,10 @@ def steady_of(grades, i, starts):
         return False, None, "the run lost its cursor: it read one hour by construction, which says nothing of pace"
     if not isinstance(g.get("buckets_read"), int) or not isinstance(g.get("buckets_skipped_too_old"), int):
         return None, None, "no outcome record figures to judge steadiness"
-    t, tp = (starts or {}).get(g["invocation"]), (starts or {}).get(grades[i - 1]["invocation"])
+    j = real_predecessor(grades, i)
+    if j is None:
+        return False, None, "only lock skips came before it, so it has no predecessor that read"
+    t, tp = (starts or {}).get(g["invocation"]), (starts or {}).get(grades[j]["invocation"])
     if t is None or tp is None:
         return None, None, "no observed start for this run or the one before it"
     hours = int(t // 3600) - int(tp // 3600)
@@ -403,15 +462,19 @@ def close_condition(grades, v):
 
 def prediction(grades, expected):
     """C-2/C-5: the published N -- runs before the first STEADY run -- against the graded population, with the same
-    steady predicate predict_catchup uses, so the comparison can complete at any cadence. Every run counts toward the
-    observed N, whatever its outcome: it started and it ticked. A cursor-lost run voids the comparison."""
+    steady predicate predict_catchup uses, so the comparison can complete at any cadence. Every run that read counts
+    toward the observed N, whatever its outcome; a lock skip does not -- it read no bucket and moved no cursor, so
+    predict_catchup has no run to match it (Langston 1586994630564778196). A cursor-lost run voids the comparison."""
+    n = 0
     for i, g in enumerate(grades):
         if g.get("kind") == "cursor-lost":
-            return {"expected": expected, "observed": i, "complete": True, "match": None,
+            return {"expected": expected, "observed": n, "complete": True, "match": None,
                     "why": "run %d lost its cursor, which ends the lineage the prediction was made on" % (i + 1)}
         if g.get("steady") is True:
-            return {"expected": expected, "observed": i, "complete": True, "match": i == expected}
-    return {"expected": expected, "observed": len(grades), "complete": False, "match": None}
+            return {"expected": expected, "observed": n, "complete": True, "match": n == expected}
+        if g["outcome"] not in LOCK_SKIPS:
+            n += 1
+    return {"expected": expected, "observed": n, "complete": False, "match": None}
 
 
 def predict_catchup(last_bucket, first_run, max_runs=500, period_hours=1):
@@ -495,10 +558,9 @@ def grade(invocations, mirror, expected_catchup=None, starts=None, installed_at=
     for i, g in enumerate(grades):
         if g["outcome"] != "LOCK-SKIPPED":
             continue
-        j, chain = i - 1, 1
-        while j >= 0 and grades[j]["outcome"] in LOCK_SKIPS:
-            j, chain = j - 1, chain + 1
-        prior = grades[j] if j >= 0 else None
+        j = real_predecessor(grades, i)
+        chain = i - (-1 if j is None else j)
+        prior = grades[j] if j is not None else None
         killed = (prior is not None and prior["outcome"] == "LIVENESS-FAILED"
                   and prior.get("service_result") in KILL_RESULTS)
         if not killed or chain > MAX_SKIPS_AFTER_KILL:

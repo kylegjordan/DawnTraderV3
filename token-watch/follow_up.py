@@ -62,7 +62,9 @@ LOG = logging.getLogger("token-watch.follow_up")
 #    the staging file of 2026-12-28T03:43:05Z, sha256 70d126a7...c123, all of them `alive: False`; the file moves every
 #    run, so the trim receipt records its own). A reader of any OTHER field makes this a behaviour change: add the field
 #    here first (tests/test_p10_last_seen_trim.py holds the readers to this tuple: the fields read through `previous`
-#    and `_p`, and every `prev.get(` in run_hour, which must be one of the two known shapes).
+#    and `_p`, and every `prev.get(` in run_hour, which must be one of the two known shapes). The fence does NOT see a
+#    read of `v` inside the save's `_keep(m, v)`; today that reads `v` only through last_seen_carries_nothing, so a
+#    field read added there must be added to this tuple by hand (Langston 1586994630564778196).
 LAST_SEEN_READ_FIELDS = ("pairs", "pool_sol", "pool_sol_source")
 
 
