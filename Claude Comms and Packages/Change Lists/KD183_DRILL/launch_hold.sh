@@ -4,6 +4,7 @@
 # then sleeps to 14:44:58Z and runs hold.sql once; output to hold.out.
 # (a') sum(accepted_input_frames) over [DAY 14:39:50, DAY 14:44:50); GO only if >= 2745 (2,685 < gap <= 2,745 is NO-GO).
 # Unreadable, below 2745, or past 14:45:08Z at exec => NO lock is taken.
+# Section 7.4: no lock unless /root/kd183/preclear_DAY.ok exists at the take gate (preclear.sh left 0 xStock rail rows open by 14:10Z).
 DAY="${1:-$(date -u +%F)}"; O=/root/kd183/hold.out
 G=$(date -u -d "$DAY 14:44:51" +%s); T=$(date -u -d "$DAY 14:44:58" +%s); X=$(date -u -d "$DAY 14:45:08" +%s); N=$(date -u +%s)
 [ "$G" -le "$N" ] && { echo "LAUNCH REFUSED: 14:44:51Z already passed on $DAY" > $O; exit 1; }
@@ -11,6 +12,8 @@ echo "LAUNCHER armed at $(date -u +%T.%N), sleeping $((G-N)) s to $DAY 14:44:51Z
 sleep $((G-N)); echo "TAKE GATE at $(date -u +%T.%N)" >> $O
 F=$(dt-sql --csv -c "select coalesce(sum(accepted_input_frames),0) from xstock_bar_projection_flush_admission where admitted_at >= timestamptz '$DAY 14:39:50+00' and admitted_at < timestamptz '$DAY 14:44:50+00'" 2>>$O | tail -1)
 echo "(a') F=$F threshold=2745 read-done $(date -u +%T.%N)" >> $O
+[ -f "/root/kd183/preclear_$DAY.ok" ] || { echo "NO-GO (7.4) no preclear_$DAY.ok: rail rows not pre-cleared, no lock taken" >> $O; exit 3; }
+echo "(7.4) $(cat /root/kd183/preclear_$DAY.ok)" >> $O
 case "$F" in ''|*[!0-9]*) echo "NO-GO (a') unreadable: no lock taken" >> $O; exit 3;; esac
 [ "$F" -lt 2745 ] && { echo "NO-GO (a') F<2745: no lock taken" >> $O; exit 3; }
 N=$(date -u +%s); [ "$T" -gt "$N" ] && sleep $((T-N))
