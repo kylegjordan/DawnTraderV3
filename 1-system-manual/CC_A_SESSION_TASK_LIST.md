@@ -43,6 +43,7 @@
 |---|---|---|---|
 | **`B-UNIVERSE-REFRESH-ACTS`** (row 18) | ✅ CLOSED 2026-12-03 | none — Langston confirmed `1577915743301927043` | report `B_UNIVERSE_REFRESH_ACTS_COMPLETION_REPORT.md` |
 | **`B-SYMBOL-CLASS-IDENTITY`** (row 19) | ✅ CLOSED 2026-12-07 | none — Langston confirmed `1579342217196077077` | report `B_SYMBOL_CLASS_IDENTITY_COMPLETION_REPORT.md` |
+| **`B-TRADE-RECORD-RETENTION`** close-out (row 1e, `#1122`) | Step 11, completion report with Langston (Steps 1-10 done 2026-12-28) | Langston's Step 11 confirm; Kyle's 365-day ruling (OBJ-6, via PM) stays a named open item | catalog entry; report `B_TRADE_RECORD_RETENTION_COMPLETION_REPORT.md` to follow |
 | **`#441`** (ANALYST's xStock Session Freshness) | Step 2 approved at `ecc395cbe5` | Authorized activation anchor and both reviewed date amendments | Step 3 follows ANALYST's build order |
 | **`B-DB-SIZE-RELIEF`** (stage 00, order 5c) | Observation after Step 10 | Nov 29 06:00 UTC baseline (`6f8a0705`) | Progress Report §3 and §3a |
 | ✅ **`B-GOV-REPORTING`** (sprint plan §0) | **CLOSED 2026-09-29** — Step 4 APPROVED (r8), Step 11 CONFIRMED (20:31Z), both conditions met at r12 | — | Report: `Claude Comms and Packages/Batch Completion/B_GOV_REPORTING_COMPLETION_REPORT.md` |

@@ -66,7 +66,7 @@
 
 **★ #1229 PREREQ (row 14a):** catch the key-parse refusal at `price-cache.ts:1035` first; see `#1229`.
 
-**★ TRADE RECORDS (B-CLOSE-WRITER-COSTS, closed 2026-11-14):** a close books against exactly ONE record (symbol + asset class + mode) or refuses and keeps the position (critical `close-record-unresolved-*`); the trade tables carry NO default on cost, class or mode — every writer states them.
+**★ TRADE RECORDS (B-CLOSE-WRITER-COSTS, closed 2026-11-14):** a close books against exactly ONE record (symbol + asset class + mode) or refuses and keeps the position (critical `close-record-unresolved-*`); the trade tables carry NO default on cost, class or mode — every writer states them. Their only deleter is the B75 archive-first lane (365 d; none before 2027-05-12; row 1e).
 **★ ONE INSTRUMENT = (symbol, asset class) (#1024):** a classless VTS pair-telemetry write is refused and counted; the open-side guard keys (symbol, class, mode), KD-25. System Manual "One instrument per entry".
 
 **★ ALERT IDENTITY IS CANONICAL SINCE 2026-09-02 (`#987`, CC-B, `fa563982c`):** `--by` on ack/resolve must be an exact canonical actor or it is REFUSED; the `cc-session-<date>` form is retired. ⛔ **Read the set from `ALERT_ACTORS` in `server/services/system-alerts.ts`, never from here.**
