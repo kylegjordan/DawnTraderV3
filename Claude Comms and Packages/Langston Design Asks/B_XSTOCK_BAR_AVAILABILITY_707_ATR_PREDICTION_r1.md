@@ -32,6 +32,24 @@ All xStock strategies take their ATR from one array: the stored 15m bars (`eval-
 | — | vwap_bounce, sma_trend_ride (21, 6 %) | `strategy-engine.ts:989`, `:541` | — | stops are VWAP × multiplier and min(swing low, SMA) × multiplier: **no ATR term, unchanged** |
 | — | trailing / break-even | — | — | **off in paper and VTS until after live (KD-36)**: no effect |
 
+### 1b. Per-detector stop form over the enabled set, and the paired-read denominator [r1 amendment 3, Langston 1587095608865325279, before any data]
+
+**Withdrawn:** my 13:07Z post's line that the arms' stop shift per decision is `Δatr × that strategy's multiplier`, readable from the provenance rows without recomputing. The forms differ per detector (table §1 and below), and several anchors move with the same truncation.
+
+**The enabled set, read live** (`module_constants`, `module_name='strategy_gates'`, `asset_class='xstock_spot'`, 2026-12-28 ~13:20Z): **10 enabled** — breakout, inside_bar_reversal, mean_reversion, morning_star, pivot_shift, range_trade, sma_trend_ride, strong_bull_trend, vwap_bounce, vwap_pullback. **9 off** — abcd_long, adaptive_flow, defensive_hedge, dhma, liquidity_trap, orb (row dated 2026-05-18), reverse_impulse, support_bounce, volatility_edge. Every label in the dispatch (`vts-runner.ts:1668` onward) has a row, so no detector reaches xStock through the default-open path (`canonical-regime-strategy-map.ts:1243-1246`). ORB's ATR-free stop (`orb.ts:285`) therefore does not enter this prediction.
+
+**Added to §1 (two enabled detectors it lacked, and one branch):**
+
+| detector | stop | dStop/dATR | target | what ATR also gates |
+|---|---|---|---|---|
+| breakout | `rangeLow × stop_below_low_mult` (0.998), `strategy-engine.ts:673` | 0; the range low itself moves with whole bars | entry + range height (`:675`): no ATR | ATR sets the maximum range width and touch tolerance (`:641-645`) ⇒ which ranges qualify |
+| inside_bar_reversal | `parentLow × (1 − buffer)`, `inside-bar-reversal.ts:190` | 0; parent low moves with whole bars | entry + 2.0 × effective ATR (`:191`): × k | the ATR guard returns null on a too-small ATR (`:175-178`) |
+| vwap_pullback, override branch | `entry − ATR × stopAtrMultiplier` with entry = price + ATR × `entry_atr_premium` (`strategy-engine.ts:242,:254`) | `entry_atr_premium − stopAtrMultiplier`; the distance from entry is ATR × stopAtrMultiplier (× k) | entry + R × `targetAsRMultiple` | applies only where the strong-trend override is attached |
+
+**Anchors move with the same truncation.** VWAP, 24h low and 24h high are in provenance (`ind_vwap`, `ind_low24h`, `ind_high24h`). The range low (range_trade, breakout), the parent low (inside_bar_reversal) and the pattern low (morning_star, pivot_shift) are not. ⇒ **A per-decision stop comparison between arms reads `resolved_stop_price` in each arm, or recomputes the stop; it is never derived from Δatr.**
+
+**Denominator.** ATR can delete a decision, not only move its stop: `invalid_atr` (`strategy-engine.ts:238-241`), the inside_bar_reversal ATR guard, breakout's range width, and strong_bull_trend's breakout buffer and anti-exhaustion gates (`strong-bull-trend.ts:137-138,:145`). **A paired per-decision read is over decisions present in both arms.** Per detector it reports N in both, N in the stored-bar arm only, and N in the whole-bar arm only; only the first is graded, and the other two are reported as the population change. Falsifier 1 (strong_bull_trend stop × k) is graded on that both-arms set, where `Δstop = −Δatr × 3.0` holds exactly (`strong-bull-trend.ts:152-153`, entry = the bar close).
+
 ## 2. Worst-case dollar risk per xStock trade
 
 **Size is fixed notional and does not see the stop** (`active-position-sizing.ts:262-263`): notional = balance × `max_total_exposure_pct` × `max_position_percent_pct` × 0.97. Paper today (`guardrails_v2`, mode paper): 100.00 % and 5.00 %; buffer `active_sizing.max_position_buffer_factor` 0.97. So a trade is about 4.85 % of the balance, about 20 trades fill the budget, and the daily-loss kill switch is 15.00 % of the balance.
