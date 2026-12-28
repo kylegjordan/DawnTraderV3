@@ -324,6 +324,8 @@ def parse(src):
             if f in ("until_event", "expected_by") and w["end"] is not None:
                 raise Refused("%s: %s is a timed window - amend end, not %s" % (where, b, f))
             w[f] = v
+            if f in DECLARED:
+                w["line"] = n    # a half-declared window is reported at the row that last declared a term (nit)
         elif kind == "close":
             b = batch_id(rec["batch"], where)
             ts(rec["at"], where, "at")
@@ -377,6 +379,10 @@ class Git(object):
     def __init__(self, repo, to, froms):
         self.repo, self.to, self.froms = repo, to, froms
         self._tree = None
+        # One read per path per check (Langston Step 4, fold 1): resolution reads every migration and schema.ts once
+        # PER NAME, inside the deploy lock, so uncached it was ~53 s at 64 names on a 437-migration corpus. The refs
+        # are fixed for the life of this object, so a path's text cannot change between reads.
+        self._text = {}
 
     def run(self, *args):
         r = subprocess.run(["git", "-C", self.repo] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -408,11 +414,14 @@ class Git(object):
         return self._tree
 
     def text_at(self, path):
-        for ref in [self.to] + [f for f in self.froms if f != "unknown"]:
-            rc, raw = self.run("show", "%s:%s" % (ref, path))
-            if rc == 0:
-                return raw.decode("utf-8", "replace")
-        return None
+        if path not in self._text:
+            self._text[path] = None
+            for ref in [self.to] + [f for f in self.froms if f != "unknown"]:
+                rc, raw = self.run("show", "%s:%s" % (ref, path))
+                if rc == 0:
+                    self._text[path] = raw.decode("utf-8", "replace")
+                    break
+        return self._text[path]
 
     def is_ancestor(self, sha):
         """True | False | None (git cannot answer: the sha is not an object here)."""

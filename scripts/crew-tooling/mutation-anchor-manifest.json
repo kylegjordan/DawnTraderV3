@@ -866,13 +866,13 @@
    "harness": "scripts/test-obs-windows.py",
    "lang": "py",
    "container": "MUTATIONS",
-   "container_line": 481,
+   "container_line": 493,
    "forms": [
     {
      "find": 1
     }
    ],
-   "declared": 40,
+   "declared": 42,
    "introduced": "033d7f6da",
    "batch": "B-DEPLOY-WINDOW-GUARD",
    "ci": null,

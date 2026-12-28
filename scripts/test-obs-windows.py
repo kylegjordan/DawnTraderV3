@@ -229,7 +229,7 @@ DBAD = [
     ("declared with restarts only", [dopen(restarts="any")], "needs both restarts and code"),
     ("declared with contains only", [dopen(contains=SHA)], "needs both restarts and code"),
     ("amend makes a half-declared window", [OPEN_T, damend("restarts", "any", batch="B-X")],
-     "needs both restarts and code"),
+     "line 3: B-X is declared (restarts) but lacks code - a declared window needs both restarts and code"),
     ("amend started restarts back to pending",
      [dopen(restarts={"one_process": IV}, code="any"), damend("restarts", {"one_process": "pending: the deploy"})],
      "cannot be amended back to pending"),
@@ -304,6 +304,18 @@ def declared_suite(m):
         except Exception as ex:  # no git, no pass
             print("FAIL d-git     cannot build the fixture repository: %s" % ex)
             return fails + 1, total + 1
+
+        # Langston Step 4 fold 1: a path is read once per check however many names ask for it.
+        total += 1
+        g = m.Git(d, c3, [c0])
+        calls = []
+        real = g.run
+        g.run = lambda *a: (calls.append(a), real(*a))[1]
+        first, again, other = g.text_at("shared/schema.ts"), g.text_at("shared/schema.ts"), g.text_at("server/a.ts")
+        shows = [a for a in calls if a[0] == "show"]
+        if first != again or "tbl_y" not in (first or "") or (other or "").strip() != "a2" or len(shows) != 2:
+            fails += 1
+            print("FAIL declared  text_at reads each path once (%d show calls, want 2)" % len(shows))
 
         def ck(*extra, **kw):
             a = ["check", "--now", kw.get("now", DNOW), "--repo", d, "--to", kw.get("to", c3)]
@@ -520,6 +532,8 @@ MUTATIONS = [
     ("from repeat exemption", 'or (flag in seen and flag != "--from")):', "or flag in seen):"),
     ("r8 id shape", "if not R8_REF.match(rest[1]):", "if False:"),
     ("no git work without a declared window", "    if decl:" + chr(10), "    if True:" + chr(10)),
+    ("text_at uncached", "        if path not in self._text:" + chr(10), "        if True:" + chr(10)),
+    ("half-declared names the open row", "                w[\"line\"] = n    # a half", "                pass    # a half"),
 ]
 
 

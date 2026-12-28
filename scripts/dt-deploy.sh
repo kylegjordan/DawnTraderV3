@@ -548,7 +548,9 @@ WINDOW_NOTICE=none
 # OBJ-7: an R8 deploy names PM and carries the reason and PM's message id into the alert and the notice. Every notice
 # reader splits the line on spaces (dt-deploy-notice.py fields(), dt-install-drift), so the notice's copy of the reason
 # is percent-encoded (% then space). No reader decodes it today; the alert body and the record carry it verbatim.
-decision_of() { printf '%s\n' "$DECISIONS" | tr ',' '\n' | awk -F: -v b="$1" '$1 == b { print $2; exit }'; }
+# The decision itself can carry a colon (refused:restart+dependency), so take everything after the FIRST one (Langston
+# Step 4, fold 2) - awk -F: with $2 would cut it to a bare "refused".
+decision_of() { printf '%s\n' "$DECISIONS" | tr ',' '\n' | awk -v b="$1" 'index($0, b ":") == 1 { print substr($0, length(b) + 2); exit }'; }
 R8_TEXT=""
 R8_NOTICE=""
 if [ -n "$R8_SET" ]; then

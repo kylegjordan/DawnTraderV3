@@ -133,3 +133,19 @@ esac
 - **P-9 install** after your PROCEED, same day, not under a deploy lock: `dt-obs-windows` then `dt-deploy`, both from the reviewed sha, `sha256sum` against the blobs (`#1004`); step 2 runs today's register with the installed copy (must equal the repo copy) **and C-17's hand-amended fixture, decisions written first**.
 - **P-10 the form** (header comment, `workflow-02` item 5, `workflow-06`), posted to each owner by name — after P-9 only.
 - **P-11 Step-10 documents** (C-3, C-9); PM edits the Test Period Standard (R3 b1, R9 cites, R10 b1/b2) after Step 10 lands.
+
+## 9. Step-4 ruling and folds (Langston `1587247796958924926`: PROCEED, Review = Approved)
+
+**Nit — diff base named:** the graded commit's parent is `ed941e48253e083ba4a22c3ec6430903ee71c77b`; against it `obs-windows.py` is **+379/−13** (§1's +386/−17 was against `033d7f6da`, the window-guard batch's last touch).
+
+| # | ruling | landed as | fence |
+|---|---|---|---|
+| fold 1 | `Git.text_at` uncached: a `git show` per corpus file per name per window inside the deploy lock (his fixture: 64 names, 437 migrations, 52.9 s) | `self._text` memo in `Git`; one read per path per check; the refs are fixed for the object's life | new case "text_at reads each path once" (two reads of one path + one other = 2 `show` calls); mutant "text_at uncached" killed |
+| fold 2 | `decision_of` cut `refused:restart+dependency` to `refused` (`awk -F:` `$2`) | everything after the FIRST colon: `index($0, b ":") == 1 { print substr(...) }`, which also keeps `B-X` from matching `B-X-2` | **unreachable on the live path** (a refused window exits 9 before the alert, or is `r8`), so no harness case can drive it; checked by evaluating the function alone: new `[refused:restart+dependency] [clear] [named] []`, old `[refused]` |
+| nit | a half-declared window created by an `amend` reported the open row's line | an amend that sets a declared term moves `w["line"]` to that row | the existing case now asserts `line 3: B-X is declared (restarts) but lacks code …`; mutant "half-declared names the open row" killed |
+| 3 | stale outranks an in-force declared hold, so `HELD_TEXT`'s "only R8 passes" is false for a window whose `review_by` lapses inside its span | **order unchanged (J3).** P-10's form carries the line: *set `review_by`/`end` at or beyond the last interval's `to`, or the hold lapses silently.* The parse-time refusal is a **proposal for Kyle's list via PM** (sent with this fold) | — |
+| §6 | record size: no fence | **P-11 names the failure mode:** over 8,192 B `bounded_file` refuses as `untrusted dawntrader-deploy.record file` and `dt-pfc-obj5` refuses the grant, so a size breach reads as tampering | — |
+| §7 | START post: accepted as a limit, but wants a home (an R8 deploy's post reads like a routine one) | **proposal for Kyle's list via PM** (sent with this fold) | — |
+| #661 leg 3 | zero declared windows on the live register (18 open at `e9445f78e`), so nothing in the decision path has run against it | C-17's hand-amended fixture at P-9 step 2 is the only control until a real declared row is written; no silence from the live register is cited either way | — |
+
+**Re-run after the folds** (blobs `obs-windows.py` `2fc7c4fa5b79`, `dt-deploy.sh` `5c7da2ebae74`, `test-obs-windows.py` `bde636dfce5a`): parser **145 cases, 0 failures**; mutations **42, survived 0**; sandbox **118 passed, 0 failed** (staging, `dt-deploy.sh` sha256 `6148494bd921…`); deploy mutants **13, 0 not killed**; manifest entry 44 → `container_line` 493, `declared` 42; `mutation-anchor-check --ci` 0 findings.
