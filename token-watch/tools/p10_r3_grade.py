@@ -35,9 +35,11 @@ FOUR OUTCOMES (Langston F-1: only the liveness legs may reach the restore; an in
                   leaves the run's periodic lock behind (release is a `finally`, store.periodic_lock), the next start
                   comes seconds later and skips until the lock is LOCK_STALE_AFTER old. NOT counted, never a restore:
                   it is the kill's echo, not a second fault (Langston 1586966406908477623; PM 1586966553935749191).
-  STUCK-LOCK      the same skip with no killed run before it, or more than MAX_SKIPS_AFTER_KILL in a row: something
-                  else holds the lock. NOT counted, never a restore (the old version would meet the same lock); it
-                  is reported and goes to PM.
+  LOCK-BUSY       the same skip with no killed run before it, or more than MAX_SKIPS_AFTER_KILL in a row. NORMAL, not
+                  a fault: all periodic jobs share one lock (store.LOCK_PATH), so a start that meets another job's
+                  run skips by design (renamed from STUCK-LOCK, PM 1586976976126607363: the old name read as a fault).
+                  NOT counted, never a restore. The grade reports how many, and the longest unbroken run of skips
+                  (`lock_skip_longest_run`), so a lock that never clears is visible without calling every skip one.
 
   CURSOR-LOST     legs 1-2 hold but the run started with no cursor (Langston C-2): it read only its own hour, paged
                   nothing and exited 0 while the backlog went unread. Counted, never a PASS; not a restore (the old
@@ -106,6 +108,7 @@ LEG1_RESULTS = ("success", "exit-code")
 SKIP_EXIT = 75
 KILL_RESULTS = ("oom-kill", "timeout", "signal")
 MAX_SKIPS_AFTER_KILL = 2
+LOCK_SKIPS = ("LOCK-SKIPPED", "LOCK-BUSY")
 COUNTED = ("PASS", "BOUND-BREACHED", "LIVENESS-FAILED", "CURSOR-LOST")
 # The pages an exit 1 may carry and still pass leg 2. `buckets_behind` is the catch-up page; the two backlog arms
 # never cause exit 1 (`follow_up.BACKLOG_PAGES`) but fire on most backlog runs, so leaving them out would fail every
@@ -245,7 +248,7 @@ def grade_run(inv, recs):
         exited = child.get("how") == "exited" and child.get("code") == code
     g["legs"][2] = exited
     if lock_skip(sp, rc, inv):
-        # Provisional: grade() keeps it LOCK-SKIPPED only straight after a killed run, else STUCK-LOCK.
+        # Provisional: grade() keeps it LOCK-SKIPPED only straight after a killed run, else LOCK-BUSY.
         g["outcome"] = "LOCK-SKIPPED"
         g["why"].append("exit %d: the cycle skipped on a held periodic lock and did nothing else" % SKIP_EXIT)
         return g
@@ -477,6 +480,15 @@ def parse_stamp(text):
     return t.timestamp()
 
 
+def longest_skip_run(grades):
+    """The longest unbroken run of lock skips (either name) in the population, in runs."""
+    best = cur = 0
+    for g in grades:
+        cur = cur + 1 if g["outcome"] in LOCK_SKIPS else 0
+        best = max(best, cur)
+    return best
+
+
 def grade(invocations, mirror, expected_catchup=None, starts=None, installed_at=None):
     boundary = None if installed_at is None else deploy_boundary(invocations, starts, installed_at)
     grades = [grade_run(inv, mirror.get(inv, [])) for inv in invocations]
@@ -484,14 +496,14 @@ def grade(invocations, mirror, expected_catchup=None, starts=None, installed_at=
         if g["outcome"] != "LOCK-SKIPPED":
             continue
         j, chain = i - 1, 1
-        while j >= 0 and grades[j]["outcome"] == "LOCK-SKIPPED":
+        while j >= 0 and grades[j]["outcome"] in LOCK_SKIPS:
             j, chain = j - 1, chain + 1
         prior = grades[j] if j >= 0 else None
         killed = (prior is not None and prior["outcome"] == "LIVENESS-FAILED"
                   and prior.get("service_result") in KILL_RESULTS)
         if not killed or chain > MAX_SKIPS_AFTER_KILL:
-            g["outcome"] = "STUCK-LOCK"
-            g["why"].append("no killed run before it" if not killed else
+            g["outcome"] = "LOCK-BUSY"
+            g["why"].append("no killed run before it: another periodic job held the lock" if not killed else
                             "skip %d in a row after the kill, past %d" % (chain, MAX_SKIPS_AFTER_KILL))
     for i, g in enumerate(grades):
         g["observed_start"] = (starts or {}).get(g["invocation"])
@@ -503,7 +515,8 @@ def grade(invocations, mirror, expected_catchup=None, starts=None, installed_at=
            "close_ready": ready, "close_why": ready_why, "close_open_item": open_item,
            "no_receipt": sum(g["outcome"] == "NO-RECEIPT" for g in grades),
            "lock_skipped": sum(g["outcome"] == "LOCK-SKIPPED" for g in grades),
-           "stuck_lock": sum(g["outcome"] == "STUCK-LOCK" for g in grades), "deploy_boundary": boundary}
+           "lock_busy": sum(g["outcome"] == "LOCK-BUSY" for g in grades),
+           "lock_skip_longest_run": longest_skip_run(grades), "deploy_boundary": boundary}
     if expected_catchup is not None:
         out["prediction"] = prediction(grades, expected_catchup)
     return out
