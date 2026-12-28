@@ -100,6 +100,39 @@ export async function listPendingWatchdogKeys(ledger) {
   return keys;
 }
 
+/**
+ * Design B r2 §1 (the second fence): every alert id any watchdog state file names — each queued row's id, its
+ * matchedId, and the key's lastOccurrenceId. Alert compaction never archives one of these, because the watchdog
+ * follows them by id in the live file. A state file that does not decode throws: compaction then refuses rather than
+ * archive an id it could not rule out.
+ */
+export async function listWatchdogPinnedIds(ledger) {
+  const prefix = statePrefix(ledger);
+  const directory = dirname(prefix);
+  const leaf = basename(prefix);
+  let names;
+  try {
+    names = await readdir(directory);
+  } catch (error) {
+    if (error.code === 'ENOENT') return new Set();
+    throw error;
+  }
+  const ids = new Set();
+  for (const name of names) {
+    if (!name.startsWith(leaf) || !/^[\da-f]{64}\.json$/.test(name.slice(leaf.length))) continue;
+    const path = join(directory, name);
+    const bytes = await readOptional(path);
+    if (!bytes) continue;
+    const state = decodeState(bytes, path, ledger);
+    if (state.lastOccurrenceId) ids.add(state.lastOccurrenceId);
+    for (const entry of state.queue) {
+      ids.add(entry.row.id);
+      if (entry.matchedId) ids.add(entry.matchedId);
+    }
+  }
+  return ids;
+}
+
 export async function readWatchdogHead(ledger, key) {
   return (await readState(ledger, key)).queue[0] ?? null;
 }

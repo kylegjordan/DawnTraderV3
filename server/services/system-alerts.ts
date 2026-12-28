@@ -43,8 +43,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import { withAlertFileLock } from './system-alert-file-lock.mjs';
-import { recoverWatchdogAttempt, writeDurably } from './watchdog-alert-store.mjs';
-import { AlertArchiveUnreadable, lookupArchive, readArchiveRows, type ArchiveLookup } from './system-alert-archive.mjs';
+import { listWatchdogPinnedIds, recoverWatchdogAttempt, writeDurably } from './watchdog-alert-store.mjs';
+import {
+  AlertArchiveUnreadable, archivePathsFor, buildArchiveIndex, lookupArchive, readArchiveRows, scanArchiveBytes,
+  type ArchiveLookup,
+} from './system-alert-archive.mjs';
 
 export { AlertArchiveUnreadable };
 
@@ -996,6 +999,172 @@ export function backfillProvenance(a: SystemAlert | AlertView, evidence: Resolut
     resolved_by_transport: null,                     // honest unknown
     resolution_evidence: evidence,                   // sanctioned sentinel
   };
+}
+
+// ─── Design B r2 §4 + ruling §9: compaction ─────────────────────────────────
+//
+// Resolved rows older than COMPACTION_AGE_MS move from the live file to the append-only archive, so the live file is
+// sized by a week of alerts, not by all history. Everything slow happens OUTSIDE the store lock: select, apply the
+// backfill rule, append to the archive and fsync, build the full index from the fsynced archive into a temp file.
+// The lock holds only: re-read live, drop each row whose current line is byte-identical to the line selected (a row
+// that changed after selection stays live and goes next time), rename the index, rename the live file. The hold is
+// bounded by the live file's size, which the oversize alarm watches; the binding limit is the lock's 5 s wait.
+// A crash anywhere leaves every row in live, archive or both; readers take the last row per id, so both is harmless.
+// Single-flight across processes (the watchdog's child and a hand-run `compact` alike) by an O_EXCL lock file.
+export const COMPACTION_AGE_MS = 7 * 24 * 3_600_000;
+export const COMPACTION_BACKFILL_EVIDENCE: ResolutionEvidenceSentinel = 'provenance-unknown-pre-F3b';
+
+export class CompactionInFlight extends Error {
+  constructor(holder: string) {
+    super(`alert compaction already running (${holder})`);
+    this.name = 'CompactionInFlight';
+  }
+}
+
+export interface CompactionResult {
+  selected: number;          // rows chosen outside the lock
+  moved: number;             // rows dropped from live inside the lock
+  changedAfterSelection: number; // selected but changed before the swap, kept live
+  pinned: number;            // old resolved rows kept live because a watchdog state file names them
+  liveRows: number;
+  liveBytes: number;
+  archiveBytes: number;
+  outsideMs: number;
+  lockedMs: number;
+  tornBytesTruncated: number;
+}
+
+/** The time a resolved row is aged by: its resolution, else the latest time it carries (pre-F3b rows lack one). */
+function resolvedAgeAnchorMs(a: AlertView | SystemAlert): number {
+  const candidates = [a.resolved_at, a.acknowledged_at, a.fired_at, a.triggers_at, a.created_at]
+    .map((t) => (t ? Date.parse(t) : NaN)).filter((n) => Number.isFinite(n));
+  if (a.resolved_at && Number.isFinite(Date.parse(a.resolved_at))) return Date.parse(a.resolved_at);
+  return candidates.length > 0 ? Math.max(...candidates) : Date.now();
+}
+
+function compactionLockPath(): string {
+  return `${ALERTS_FILE.replace(/\.jsonl$/, '')}.compact.lock`;
+}
+
+function takeCompactionLock(): () => void {
+  const lockPath = compactionLockPath();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const fd = fs.openSync(lockPath, 'wx', 0o644);
+      fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, at: new Date().toISOString(), role: ALERT_WRITER_ROLE }));
+      fs.closeSync(fd);
+      return () => { try { fs.unlinkSync(lockPath); } catch { /* already gone */ } };
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      let holder: { pid?: number } = {};
+      try { holder = JSON.parse(fs.readFileSync(lockPath, 'utf8')); } catch { /* unreadable ⇒ treated as live */ }
+      const alive = typeof holder.pid === 'number' && (() => {
+        try { process.kill(holder.pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; }
+      })();
+      if (alive || typeof holder.pid !== 'number' || attempt > 0) throw new CompactionInFlight(fs.readFileSync(lockPath, 'utf8'));
+      fs.unlinkSync(lockPath); // the holder's process is gone: a crashed compaction
+    }
+  }
+  throw new CompactionInFlight('unreachable');
+}
+
+// Same rule as the watchdog store's syncDirectory: a directory fsync exists on Linux (staging); elsewhere it is skipped.
+function fsyncDir(dir: string): void {
+  if (process.platform !== 'linux') return;
+  const fd = fs.openSync(dir, 'r');
+  try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+}
+
+export async function compactAlertStore(
+  opts: { nowMs?: number; ageMs?: number; pinnedIds?: ReadonlySet<string> } = {},
+): Promise<CompactionResult> {
+  const nowMs = opts.nowMs ?? Date.now();
+  const cutoff = nowMs - (opts.ageMs ?? COMPACTION_AGE_MS);
+  const release = takeCompactionLock();
+  try {
+    ensureFileExists();
+    const t0 = performance.now();
+    const pinnedIds = opts.pinnedIds ?? await listWatchdogPinnedIds(ALERTS_FILE);
+    const { archive, index } = archivePathsFor(ALERTS_FILE);
+    const dir = path.dirname(ALERTS_FILE);
+
+    // A torn final segment (a crashed append) is cut back to the last complete line before this append. Every row in
+    // it is still live, because live drops a row only after its archive line is complete and fsynced.
+    let tornBytesTruncated = 0;
+    if (fs.existsSync(archive)) {
+      const buf = fs.readFileSync(archive);
+      const { end } = scanArchiveBytes(buf, 0); // throws AlertArchiveUnreadable on a bad complete line ⇒ refuse
+      if (end < buf.length) {
+        tornBytesTruncated = buf.length - end;
+        fs.truncateSync(archive, end);
+      }
+    }
+
+    const live = readAllAlerts();
+    const selectedLine = new Map<string, string>(); // id → the live line as read at selection
+    const archiveLines: string[] = [];
+    let pinned = 0;
+    for (const row of live) {
+      if (row.state !== 'resolved') continue;
+      const hasProvenance = row.resolved_at != null || row.resolved_by_claimed != null ||
+        row.resolved_by_transport != null || row.resolution_evidence != null;
+      const toArchive = hasProvenance ? row : backfillProvenance(row, COMPACTION_BACKFILL_EVIDENCE);
+      if (resolvedAgeAnchorMs(toArchive) > cutoff) continue;
+      if (pinnedIds.has(row.id)) { pinned++; continue; }
+      const liveLine = lineOf.get(row) ?? JSON.stringify(row);
+      selectedLine.set(row.id, liveLine);
+      archiveLines.push(hasProvenance ? liveLine : JSON.stringify(toArchive));
+    }
+
+    if (archiveLines.length > 0) {
+      const fd = fs.openSync(archive, 'a', 0o644);
+      try {
+        fs.writeSync(fd, archiveLines.join('\n') + '\n');
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+      fsyncDir(dir);
+    }
+    // The index is rebuilt in full from the fsynced archive, outside the lock, into a temp file.
+    let indexTmp: string | null = null;
+    if (fs.existsSync(archive)) {
+      indexTmp = `${index}.tmp.${process.pid}.${Date.now()}`;
+      await writeDurably(indexTmp, JSON.stringify(buildArchiveIndex(ALERTS_FILE)));
+    }
+    const outsideMs = performance.now() - t0;
+
+    let moved = 0;
+    let changedAfterSelection = 0;
+    let lockedMs = 0;
+    let liveRows = live.length;
+    let liveBytes = 0;
+    await withLock('compact', () => {
+      const t1 = performance.now();
+      const current = readAllAlerts();
+      const kept: AlertView[] = [];
+      for (const row of current) {
+        const sel = selectedLine.get(row.id);
+        if (sel !== undefined && (lineOf.get(row) ?? JSON.stringify(row)) === sel) { moved++; continue; }
+        if (sel !== undefined) changedAfterSelection++;
+        kept.push(row);
+      }
+      if (indexTmp) fs.renameSync(indexTmp, index);
+      indexTmp = null;
+      if (moved > 0) writeAllAlertsAtomic(kept);
+      liveRows = kept.length;
+      liveBytes = fs.statSync(ALERTS_FILE).size;
+      lockedMs = performance.now() - t1;
+    });
+    if (indexTmp) { try { fs.unlinkSync(indexTmp); } catch { /* best-effort */ } }
+    return {
+      selected: selectedLine.size, moved, changedAfterSelection, pinned, liveRows, liveBytes,
+      archiveBytes: fs.existsSync(archive) ? fs.statSync(archive).size : 0,
+      outsideMs: Math.round(outsideMs * 10) / 10, lockedMs: Math.round(lockedMs * 10) / 10, tornBytesTruncated,
+    };
+  } finally {
+    release();
+  }
 }
 
 // ─── B-ALERT-PROTOCOL (#340): no-silent-drop stale-alert re-surface ─────────
