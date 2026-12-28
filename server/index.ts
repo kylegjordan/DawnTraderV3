@@ -234,6 +234,10 @@ import { telemetry } from "./services/telemetry-compression";
 import { profiler } from "./services/gemini-profiler";
 // B-DB-UNREACHABLE-POSTURE PL-6 (#1260): process-level backstop for an unhandled rejection (log, count, one alert).
 import { installUnhandledRejectionBackstop, handleBootFailure } from "./unhandled-rejection-backstop";
+// B-MEASUREMENT-BUILD-STAMP P-8a: the counter trackers register their synchronous checkpoint flushes here; the clean
+// shutdown runs them immediately before process.exit. A STATIC import, so load order does not change and no `await`
+// sits between the flush and the exit.
+import { flushCounterCheckpoints } from "./core/observability/shutdown-flush-registry";
 
 // Phase 34.A + 4A-4 + 4A-5: Enhanced debug logging with telemetry compression and profiling
 app.use((req, res, next) => {
@@ -1819,6 +1823,7 @@ installUnhandledRejectionBackstop();
       console.log('[A4.R10R-4][SHUTDOWN] All core services stopped');
       console.log('[A4.R10R-4][SHUTDOWN] Graceful shutdown complete');
       logStepTimes('clean');
+      flushCounterCheckpoints(); // P-8a: synchronous, never throws, nothing awaited before the exit
       process.exit(0);
     } catch (error) {
       // R1 r2: the failing step is in the line that ALWAYS runs, so the log carries it even when the
@@ -1834,6 +1839,7 @@ installUnhandledRejectionBackstop();
       } catch (traceError) {
         console.error('[A4.R10R-4][SHUTDOWN] lifecycle trace import failed:', traceError);
       }
+      flushCounterCheckpoints(); // P-8a: the counts are still worth saving when a shutdown step failed
       process.exit(1);
     }
   };

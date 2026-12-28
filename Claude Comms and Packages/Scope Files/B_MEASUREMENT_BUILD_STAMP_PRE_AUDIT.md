@@ -36,7 +36,15 @@ change-class: architecture
    PREVIOUSLY STATED (A-2.3, P-7): a view joining each population table's `writer_boot_id` to `process_boots`.
    NOW: one function, `writer_boot(uuid) RETURNS process_boots` (STABLE, in the build-stamp migration; its rollback drops it before the table). A study writes `(writer_boot(writer_boot_id)).build_sha`, and tests `.boot_id IS NULL` for "no boot row", which keeps that apart from a boot that carried no build (`build_sha` NULL). Checked by a post-condition in the migration and by the integration test on real PostgreSQL.
    REASON: a view over a population table records that table's column list at creation and makes every later `DROP COLUMN` or `ALTER COLUMN TYPE` on it fail until the view is dropped, on 27 tables, several partitioned. A function depends only on `process_boots`.
-8. **No number moved.** The scope's census counts (nine build readers, seven boot-id minting styles) were re-read at `2ad3a8289` and stand. One correction to the count of boot ids is in A-1.4.
+8. **The pre-P-8 checkpoint file is folded where it lies, not moved (Step 3 amendment; Langston rules at Step 4).**
+   PREVIOUSLY STATED (§9.5(a-ii) census, P-8): *"The old file is moved into a `pre-stamp` segment on the first boot of the new code, never discarded."*
+   NOW: the old file stays at its path and is folded as frozen input on every load (same schema: counts and its `startedAt`; different schema: quarantined like any segment). Nothing writes it again. The timer's re-fold watches it as it watches the segment folder.
+   REASON: during a deploy overlap the OLD-code process is still running and still rewrites that file every 60 s and at its own exit. Had the new boot moved it aside, the old process would recreate it holding its whole cumulative, which already includes the moved counts, and both would be folded: every pre-release count twice. Folding it in place counts it once, picks up the old process's last write, and loses nothing. Test: `b-measurement-build-stamp-segments.test.ts`, *"the pre-P-8 file of the same schema is folded and NEVER written"* and *"a late write to the pre-P-8 file by an overlapping OLD-code process"*.
+9. **A guard-eval normalizer sample can now stamp a boot's segment start (Step 3, P-8; Langston rules at Step 4).**
+   PREVIOUSLY: the window start (`_startedAt`) was set only by `recordGuardEval`; `recordNormalizerAtr` created a bucket without stamping it.
+   NOW: both writers take the record through the store, which stamps this boot's `segmentStartedAt` on the boot's first count of either kind. The reported start is still the earliest across the folded set.
+   REASON: a segment that holds counts must carry the time they began, or a restart with only normalizer samples would fold counts with no start. The change can move the reported start earlier only on a fresh install whose first count is a normalizer sample, by at most the gap to the first guard eval.
+10. **No number moved.** The scope's census counts (nine build readers, seven boot-id minting styles) were re-read at `2ad3a8289` and stand. One correction to the count of boot ids is in A-1.4.
 
 ---
 

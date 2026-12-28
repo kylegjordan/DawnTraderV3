@@ -12,8 +12,9 @@
  * `null-reason-tracker.ts`). If guard evaluation ever becomes concurrent, make this eval-local.
  */
 
-import fs from 'fs';
 import path from 'path';
+import { BootSegmentStore } from '../core/observability/boot-segment-store.js';
+import { registerShutdownFlush } from '../core/observability/shutdown-flush-registry.js';
 import type { GuardDropReason } from './strategy-helpers.js'; // the guard owns the reason taxonomy (type-only, no runtime coupling)
 import type { AssetClass } from '@shared/asset-classes'; // reorg-B2.2 OBJ-B: per-class composite key (type-only)
 
@@ -27,7 +28,7 @@ export interface GuardEvalRecord {
   rrEvals: number;      // evals that REACHED the RR check (pass + rr_below_min + unreachable) — meanRR denominator
   rrSum: number;        // Σ rr over rrEvals → mean RR (excludes atr/stop short-circuits so it isn't skewed)
   rrSumSq: number;      // reorg-B2.3 OBJ-6: Σ rr² → reconstructable σ for Phase-25 25-20 (dispersion-aware floors).
-                        //   Evicted with rrSum by the same `_stats.clear()` (parity by construction — no per-field
+                        //   Evicted with rrSum by the same reset (parity by construction — no per-field
                         //   eviction) + initialised together in `_blank()`.
   rrSumSqEvals: number; // reorg-B2.3 OBJ-6 (Langston Step-4): the n that ACTUALLY contributed to rrSumSq. New
                         //   field → restores to 0 on a pre-batch checkpoint, while rrSum/rrEvals carry the legacy
@@ -66,7 +67,8 @@ export interface GuardEvalRecord {
 // The per-class split is what lets the two VTS Filter-Diagnostics tabs (crypto / xStock) each show ONLY
 // their class's reward-vs-risk / reachability drops (Kyle's no-hidden-gates, per class). The strategy-level
 // #372 aggregate is preserved by SUMMING across classes on read (getGuardEvalStats) — never lost.
-const _stats = new Map<string, GuardEvalRecord>();
+// B-MEASUREMENT-BUILD-STAMP P-8: the map is now this boot's LIVE counts inside the per-boot store (below); readers
+// see the store's base (every frozen segment, folded) plus live.
 
 function _blank(): GuardEvalRecord {
   return { evals: 0, passes: 0, atrDrops: 0, stopDrops: 0, rrDrops: 0, reachDrops: 0, rrEvals: 0, rrSum: 0, rrSumSq: 0, rrSumSqEvals: 0, rrMin: Infinity, rrMax: -Infinity, atrPairedN: 0, guardAtrSum: 0, guardAtrSumSq: 0, attSum: 0, attSumSq: 0, attGt4: 0, attGt5: 0, attGt6: 0, normPairedN: 0, normAtrSum: 0, normAtrSumSq: 0 };
@@ -106,81 +108,66 @@ function _accumulate(into: GuardEvalRecord, from: GuardEvalRecord): void {
 
 // ── reorg-B2.2 OBJ-A: PERSISTENCE ──────────────────────────────────────────────────────────────────
 // The tracker must SURVIVE restarts (Kyle 2026-06-21: a restart should PAUSE+RESUME the suppression
-// window, not reset it) and be crash/OOM/reboot-proof (Langston's robustness flag). Checkpoint to a JSON
-// file in the gitignored logs/ dir — that path survives a git-pull deploy, a process restart, AND a host
-// reboot (the disk persists) — every ~60s, plus reload-on-module-load. On reload the saved counts are
-// RESTORED so the ≥48h window continues, and `_startedAt` is restored so it reflects the ORIGINAL window
+// window, not reset it) and be crash/OOM/reboot-proof (Langston's robustness flag). Checkpoint to JSON in the
+// gitignored logs/ dir — that path survives a git-pull deploy, a process restart, AND a host reboot — every
+// ~60s, plus reload-on-module-load, so the ≥48h window continues and the start stamp is the ORIGINAL window
 // start (the #373 wipe-detection stamp — a restart no longer looks like a fresh window).
-const _CKPT_PATH = path.join(process.cwd(), 'logs', 'guard-eval-checkpoint.json');
-let _startedAt: string | null = null;
+// B-MEASUREMENT-BUILD-STAMP P-8 (pre-audit A-3.4): ONE SEGMENT FILE PER BOOT instead of one shared file, so an
+// overlapping old process can no longer overwrite the new one's view, and each boot's counts name its build.
+// The mechanism, including the atomic tmp+rename write (FINDING-1) and the loud log on an unreadable file
+// (FINDING-2), is `boot-segment-store.ts`. The pre-P-8 file is still folded (frozen input), never written.
+const _LEGACY_CKPT_PATH = path.join(process.cwd(), 'logs', 'guard-eval-checkpoint.json');
+const _SEGMENT_DIR = path.join(process.cwd(), 'logs', 'guard-eval-segments');
 
 // reorg-B2.2 OBJ-B (FLAG-1): the checkpoint carries the KEY SCHEMA it was written under. When the key
 // format changes (here: strategy-only → `strategy::assetClass`), an old checkpoint's buckets have the WRONG
 // cardinality — loading them would create orphan/phantom buckets that silently corrupt the #372 aggregate
-// (the exact failure #373 guards). So reload DISCARDS-and-loud-logs on ANY mismatch, INCLUDING an
-// unversioned legacy checkpoint (reorg-B2.1/OBJ-A wrote no keySchema field) — "no field" is treated as a
-// mismatch, never as "matches because there's nothing to compare". Bump this string on any future key change.
+// (the exact failure #373 guards). So a mismatched file — INCLUDING an unversioned legacy checkpoint
+// (reorg-B2.1/OBJ-A wrote no keySchema field; "no field" is a mismatch) — is never loaded, and does not seed
+// the start stamp either: a stale-cardinality checkpoint can't seed an honest window start. Under P-8 it is
+// QUARANTINED (moved aside, logged loudly, kept on disk) rather than overwritten. Bump on any future key change.
 const _KEY_SCHEMA = 'strategy::assetClass/v1';
 
-(function _reloadCheckpoint(): void {
-  try {
-    const d = JSON.parse(fs.readFileSync(_CKPT_PATH, 'utf-8'));
-    // FLAG-1 key-schema guard — discard-and-loud-log on mismatch (incl. unversioned legacy = mismatch).
-    // We do NOT restore _startedAt either: a stale-cardinality checkpoint can't seed an honest window start,
-    // so this is a clean fresh window (harmless at the A+B bundle deploy — no in-flight window state to lose).
-    if (!d || d.keySchema !== _KEY_SCHEMA) {
-      console.error(`[guard-eval-tracker] checkpoint keySchema mismatch (got ${d?.keySchema ?? 'UNVERSIONED'}, expected ${_KEY_SCHEMA}) — DISCARDING stale-cardinality checkpoint; starting a fresh window.`);
-      return;
-    }
-    if (d && typeof d.startedAt === 'string') _startedAt = d.startedAt;
-    if (d && d.stats && typeof d.stats === 'object') {
-      for (const [k, v] of Object.entries(d.stats as Record<string, GuardEvalRecord>)) {
-        const r: GuardEvalRecord = { ..._blank(), ...v };
-        // Infinity does NOT survive JSON (serializes to null) — restore the min/max sentinels.
-        r.rrMin = Number.isFinite(r.rrMin) ? r.rrMin : Infinity;
-        r.rrMax = Number.isFinite(r.rrMax) ? r.rrMax : -Infinity;
-        _stats.set(k, r);
-      }
-    }
-  } catch (err) {
-    // FINDING-2 (Langston Step-4): ENOENT = no checkpoint yet (fresh window) — expected, swallow silently.
-    // ANY OTHER error means a file that EXISTS but won't parse (a torn write / corruption) — that is a real
-    // wipe event the #373 stamp exists to surface, so LOG IT LOUDLY: a silent start-clean would re-stamp a
-    // false-fresh window invisibly (the exact failure #373 guards against — a silent swallow isn't airtight).
-    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-      console.error('[guard-eval-tracker] checkpoint reload FAILED (non-ENOENT — possible window WIPE):', err);
-    }
-  }
-})();
-
-function _writeCheckpoint(): void {
-  try {
-    fs.mkdirSync(path.dirname(_CKPT_PATH), { recursive: true });
-    // FINDING-1 (Langston Step-4): ATOMIC write — serialize to a tmp sibling then rename. rename() on the
-    // same filesystem is atomic, so a reader (reload-on-boot) ALWAYS sees the whole old-or-new file, never a
-    // torn partial from a reboot/OOM mid-write (which would throw in JSON.parse and silently wipe the window
-    // — the literal reboot-proof scenario this checkpoint claims to protect). Same dir = same fs = atomic.
-    const tmp = _CKPT_PATH + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify({ keySchema: _KEY_SCHEMA, startedAt: _startedAt, savedAt: new Date().toISOString(), stats: Object.fromEntries(_stats) }));
-    fs.renameSync(tmp, _CKPT_PATH);
-  } catch { /* best-effort: a missed checkpoint loses < one cadence of evals; the RATE is unaffected */ }
+function _normalise(_k: string, raw: unknown): GuardEvalRecord {
+  const r: GuardEvalRecord = { ..._blank(), ...((raw && typeof raw === 'object' ? raw : {}) as Partial<GuardEvalRecord>) };
+  // Infinity does NOT survive JSON (serializes to null) — restore the min/max sentinels.
+  r.rrMin = Number.isFinite(r.rrMin) ? r.rrMin : Infinity;
+  r.rrMax = Number.isFinite(r.rrMax) ? r.rrMax : -Infinity;
+  return r;
 }
+
+const _store = new BootSegmentStore<GuardEvalRecord>({
+  name: 'guard-eval-tracker',
+  keySchema: _KEY_SCHEMA,
+  legacyPath: _LEGACY_CKPT_PATH,
+  dir: _SEGMENT_DIR,
+  normalise: _normalise,
+  add: (into, from) => _accumulate(into, from),
+  blank: _blank,
+});
+_store.fold(true); // once at module load, with the merge of old segments into per-build files
+
 // Periodic checkpoint off the hot path; unref so it never keeps the process alive (or hangs tests).
-const _ckptTimer = setInterval(_writeCheckpoint, 60_000);
+const _ckptTimer = setInterval(() => _store.tick(), 60_000);
 if (typeof _ckptTimer.unref === 'function') _ckptTimer.unref();
+// P-8a: the clean shutdown writes this boot's segment immediately before process.exit (index.ts).
+registerShutdownFlush('guard-eval-tracker', () => _store.writeLive());
+
+/** Every (key, record) of the cumulative view: frozen base plus this boot's live counts. */
+function _entries(): [string, GuardEvalRecord][] {
+  return _store.keys().map((k) => [k, _store.view(k)!]);
+}
 
 /** The timestamp recording first started for the CURRENT counters (restored across restarts via the
  *  checkpoint). The #373 wipe-detection stamp: if this is recent but the window should be old, a wipe
  *  happened. */
-export function getGuardEvalStartedAt(): string | null { return _startedAt; }
+export function getGuardEvalStartedAt(): string | null { return _store.startedAt(); }
 
 /** Record one guard evaluation for a strategy. `rr` is the computed reward-to-risk (for the suppression
  *  distribution); `pass` + `dropReason` capture the verdict. Cheap O(1), no I/O. */
 export function recordGuardEval(strategy: string, rr: number, pass: boolean, dropReason: GuardDropReason, assetClass: AssetClass, effectiveATR?: number | null, atrsToTarget?: number | null): void {
-  if (_startedAt === null) _startedAt = new Date().toISOString(); // window start (restored across restarts)
   const key = _key(strategy, assetClass); // reorg-B2.2 OBJ-B: per-class composite bucket
-  let r = _stats.get(key);
-  if (!r) { r = _blank(); _stats.set(key, r); }
+  const r = _store.liveRecord(key); // stamps this boot's segment start on first use (window start = earliest)
   r.evals++;
   // RR distribution is meaningful ONLY for evals that REACHED the RR check — the atr-null + stop-distance
   // guards short-circuit BEFORE it (their `rr` never gates anything), so including their rr would skew
@@ -222,9 +209,9 @@ export function recordGuardEval(strategy: string, rr: number, pass: boolean, dro
  *  per-(strategy,class) within-bucket comparison. Paired n discipline identical to the guard side. */
 export function recordNormalizerAtr(strategy: string, assetClass: AssetClass, atr: number): void {
   if (!Number.isFinite(atr) || atr <= 0) return; // invalid_atr is the guard's taxonomy; here it is simply not a sample
-  const key = _key(strategy, assetClass);
-  let r = _stats.get(key);
-  if (!r) { r = _blank(); _stats.set(key, r); }
+  // P-8: a normalizer sample now also stamps this boot's segment start if it is the boot's first count (before, only
+  // a guard eval stamped the window start); the earliest start across the folded set is unchanged by it.
+  const r = _store.liveRecord(_key(strategy, assetClass));
   r.normPairedN++;
   r.normAtrSum += atr;
   r.normAtrSumSq += atr * atr;
@@ -237,7 +224,7 @@ export function recordNormalizerAtr(strategy: string, assetClass: AssetClass, at
  *  untouched. */
 export function getGuardEvalStats(): Record<string, DerivedRecord> {
   const agg = new Map<string, GuardEvalRecord>();
-  for (const [k, r] of _stats.entries()) {
+  for (const [k, r] of _entries()) {
     const { strategy } = _parseKey(k);
     let a = agg.get(strategy);
     if (!a) { a = _blank(); agg.set(strategy, a); }
@@ -254,7 +241,7 @@ export function getGuardEvalStats(): Record<string, DerivedRecord> {
  *  a misleading 0% — FLAG-3). */
 export function getGuardEvalStatsByClass(assetClass: string): Record<string, DerivedRecord> {
   const out: Record<string, DerivedRecord> = {};
-  for (const [k, r] of _stats.entries()) {
+  for (const [k, r] of _entries()) {
     const p = _parseKey(k);
     if (p.assetClass !== assetClass) continue;
     out[p.strategy] = _derive(r);
@@ -267,15 +254,14 @@ export function getGuardEvalStatsByClass(assetClass: string): Record<string, Der
  *  strategy-level `stats` aggregate above is unchanged). */
 export function getGuardEvalStatsPerClass(): Record<string, Record<string, DerivedRecord>> {
   const out: Record<string, Record<string, DerivedRecord>> = {};
-  for (const [k, r] of _stats.entries()) {
+  for (const [k, r] of _entries()) {
     const { strategy, assetClass } = _parseKey(k);
     (out[assetClass] ??= {})[strategy] = _derive(r);
   }
   return out;
 }
 
+/** Test-only: wipe all counters, the segment folder and the legacy checkpoint. NOT called on any production path. */
 export function resetGuardEvalStats(): void {
-  _stats.clear();
-  _startedAt = null;
-  try { fs.unlinkSync(_CKPT_PATH); } catch { /* no checkpoint to remove */ }
+  _store.resetForTest();
 }

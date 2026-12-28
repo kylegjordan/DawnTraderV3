@@ -13,6 +13,8 @@
  * a `keySchema` discard-and-loud-log guard (a key-cardinality change can never silently load orphan
  * buckets), and a `_startedAt` "since" stamp restored across restarts (so a post-deploy zero reads as
  * "nothing has run yet", not "a run rejected everything" — MUST-2 / Langston's B8.1 restart receipt).
+ * B-MEASUREMENT-BUILD-STAMP P-8: the single checkpoint file became one segment file per boot, folded at load
+ * (`boot-segment-store.ts`); the guards above are unchanged and now run on every folded segment.
  *
  * KEYING (Langston §9.1): every counter keys on BOTH `mode` (paper|live) AND `assetClass`
  * (crypto_spot|xstock_spot). The bug B8.4 fixes is a mode/feed mismatch; the asset axis is non-negotiable.
@@ -26,6 +28,8 @@
 
 import fs from 'fs';
 import path from 'path';
+import { BootSegmentStore } from './boot-segment-store.js';
+import { registerShutdownFlush } from './shutdown-flush-registry.js';
 
 export type FunnelMode = 'paper' | 'live';
 export type FunnelAssetClass = 'crypto_spot' | 'xstock_spot';
@@ -234,8 +238,6 @@ export interface ActiveFunnelRecord {
   sqeAttempts: SqeAttemptCounters;
 }
 
-const _stats = new Map<string, ActiveFunnelRecord>();
-
 /**
  * F-G-1 — MIGRATE, DO NOT PURGE, THE PRE-FIX PASSTHROUGH KEY.
  *
@@ -304,76 +306,81 @@ function _isKnownKey(key: string): boolean {
 }
 
 function _get(mode: FunnelMode, assetClass: FunnelAssetClass): ActiveFunnelRecord {
-  if (_startedAt === null) _startedAt = new Date().toISOString();
-  const key = _key(mode, assetClass);
-  let r = _stats.get(key);
-  if (!r) { r = _blank(); _stats.set(key, r); }
-  return r;
+  return _store.liveRecord(_key(mode, assetClass));
 }
 
-// ── PERSISTENCE (mirror guard-eval-tracker OBJ-A/FLAG-1) ─────────────────────────────────────────────
-const _CKPT_PATH = path.join(process.cwd(), 'logs', 'active-funnel-checkpoint.json');
+// ── PERSISTENCE — one segment file per boot (B-MEASUREMENT-BUILD-STAMP P-8; pre-audit A-3.4, A-3.5) ─────────────
+// Before P-8 this was ONE checkpoint file that every boot reloaded and overwrote (mirroring guard-eval-tracker
+// OBJ-A/FLAG-1). Now each boot writes only its own segment and folds every other one; `boot-segment-store.ts` holds
+// the mechanism. The legacy file is still read (it is frozen input) and never written.
+const _LEGACY_CKPT_PATH = path.join(process.cwd(), 'logs', 'active-funnel-checkpoint.json');
+const _SEGMENT_DIR = path.join(process.cwd(), 'logs', 'active-funnel-segments');
 // Bump on ANY key-format OR record-shape change (a stale-shape reload would seed malformed buckets).
 // Exported so the reload test asserts against the SAME string the module writes/checks (no drift).
 export const ACTIVE_FUNNEL_KEY_SCHEMA = 'mode::assetClass/funnel-v3';
-let _startedAt: string | null = null;
 
-/** Reload the on-disk checkpoint into memory. Runs once at module load (and from the reload test). Guards:
- *  keySchema-mismatch → discard the whole file + loud-log (fresh window); per-bucket orphan-key check
- *  (mode/assetClass not in the known enums) → discard that bucket + loud-log; ENOENT (no checkpoint yet) is
- *  quiet; any OTHER read/parse error is a possible window-WIPE, logged loudly (MUST-3). */
-export function reloadCheckpointFromDisk(): void {
-  try {
-    const d = JSON.parse(fs.readFileSync(_CKPT_PATH, 'utf-8'));
-    if (!d || d.keySchema !== ACTIVE_FUNNEL_KEY_SCHEMA) {
-      console.error(`[active-funnel-tracker] checkpoint keySchema mismatch (got ${d?.keySchema ?? 'UNVERSIONED'}, expected ${ACTIVE_FUNNEL_KEY_SCHEMA}) — DISCARDING; fresh window.`);
-      return;
-    }
-    if (typeof d.startedAt === 'string') _startedAt = d.startedAt;
-    if (d.stats && typeof d.stats === 'object') {
-      for (const [k, v] of Object.entries(d.stats as Record<string, Partial<ActiveFunnelRecord>>)) {
-        // Orphan-key guard: discard a bucket whose mode/assetClass isn't in the known enums (stale/renamed).
-        if (!_isKnownKey(k)) {
-          console.error(`[active-funnel-tracker] checkpoint orphan/unknown key "${k}" (mode/assetClass not in known enums) — DISCARDING that bucket.`);
-          continue;
-        }
-        // Merge over a fresh blank so a checkpoint written under an older-but-same-schema minor is filled out.
-        const b = _blank();
-        _stats.set(k, {
-          ...b, ...v,
-          preSqeRejectsByStrategy: { ...(v.preSqeRejectsByStrategy ?? {}) },
-          strategyAttrition: { ...(v.strategyAttrition ?? {}) },
-          // supplies BOTH preSqeRejects and gridPassthroughs -- the legacy key moves between them
-          ...migrateLegacyPassthroughKey(v),
-          postSqeRejects: { ...(v.postSqeRejects ?? {}) },
-          sqeGateRejects: { ...(v.sqeGateRejects ?? {}) },
-          rtbRefresh: { ...b.rtbRefresh, ...(v.rtbRefresh ?? {}) },
-          sqeAttempts: { ...b.sqeAttempts, ...(v.sqeAttempts ?? {}) },
-        });
-      }
-    }
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-      console.error('[active-funnel-tracker] checkpoint reload FAILED (non-ENOENT — possible window WIPE):', err);
+/** One stored bucket → a full record. The three per-bucket steps of the old reload, applied to EVERY folded
+ *  segment (A-3.5): orphan-key discard (mode/assetClass not in the known enums) + loud log; merge over a fresh
+ *  blank so an older-but-same-schema bucket is filled out; the legacy passthrough key moved, not purged. */
+function _normalise(k: string, raw: unknown): ActiveFunnelRecord | null {
+  if (!_isKnownKey(k)) {
+    console.error(`[active-funnel-tracker] checkpoint orphan/unknown key "${k}" (mode/assetClass not in known enums) — DISCARDING that bucket.`);
+    return null;
+  }
+  const v = (raw && typeof raw === 'object' ? raw : {}) as Partial<ActiveFunnelRecord>;
+  const b = _blank();
+  return {
+    ...b, ...v,
+    preSqeRejectsByStrategy: { ...(v.preSqeRejectsByStrategy ?? {}) },
+    strategyAttrition: { ...(v.strategyAttrition ?? {}) },
+    // supplies BOTH preSqeRejects and gridPassthroughs -- the legacy key moves between them
+    ...migrateLegacyPassthroughKey(v),
+    postSqeRejects: { ...(v.postSqeRejects ?? {}) },
+    sqeGateRejects: { ...(v.sqeGateRejects ?? {}) },
+    rtbRefresh: { ...b.rtbRefresh, ...(v.rtbRefresh ?? {}) },
+    sqeAttempts: { ...b.sqeAttempts, ...(v.sqeAttempts ?? {}) },
+  };
+}
+
+/** Add every count in `from` into `into`. Every field of the record is a count or a map of counts (no min, max or
+ *  stamp), so a recursive numeric add is exact. */
+function _addCounts(into: Record<string, unknown>, from: Record<string, unknown>): void {
+  for (const [k, v] of Object.entries(from)) {
+    if (typeof v === 'number') into[k] = ((into[k] as number | undefined) ?? 0) + v;
+    else if (v && typeof v === 'object') {
+      if (!into[k] || typeof into[k] !== 'object') into[k] = {};
+      _addCounts(into[k] as Record<string, unknown>, v as Record<string, unknown>);
     }
   }
 }
+
+const _store = new BootSegmentStore<ActiveFunnelRecord>({
+  name: 'active-funnel-tracker',
+  keySchema: ACTIVE_FUNNEL_KEY_SCHEMA,
+  legacyPath: _LEGACY_CKPT_PATH,
+  dir: _SEGMENT_DIR,
+  normalise: _normalise,
+  add: (into, from) => _addCounts(into as unknown as Record<string, unknown>, from as unknown as Record<string, unknown>),
+  blank: _blank,
+});
+
+/** Re-fold every frozen segment (and the legacy file) into memory. Runs once at module load, with the merge of
+ *  old segments into per-build files; the reload test calls it too. A different-schema or unreadable file is
+ *  quarantined and kept, never loaded (MUST-3: a possible window WIPE is logged loudly). */
+export function reloadCheckpointFromDisk(): void {
+  _store.fold(true);
+}
 reloadCheckpointFromDisk(); // run once at module load
 
-function _writeCheckpoint(): void {
-  try {
-    fs.mkdirSync(path.dirname(_CKPT_PATH), { recursive: true });
-    const tmp = _CKPT_PATH + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify({ keySchema: ACTIVE_FUNNEL_KEY_SCHEMA, startedAt: _startedAt, savedAt: new Date().toISOString(), stats: Object.fromEntries(_stats) }));
-    fs.renameSync(tmp, _CKPT_PATH);
-  } catch { /* best-effort: a missed checkpoint loses < one cadence of counts */ }
-}
-const _ckptTimer = setInterval(_writeCheckpoint, 60_000);
+const _ckptTimer = setInterval(() => _store.tick(), 60_000);
 if (typeof _ckptTimer.unref === 'function') _ckptTimer.unref();
+// P-8a: the clean shutdown writes this boot's segment immediately before process.exit (index.ts).
+registerShutdownFlush('active-funnel-tracker', () => _store.writeLive());
 
 /** The instant the CURRENT counters began (restored across restarts). The UI stamps "since HH:MM" from this
- *  so a post-deploy zero is never misread as "the pipeline rejected everything" (MUST-2). */
-export function getActiveFunnelStartedAt(): string | null { return _startedAt; }
+ *  so a post-deploy zero is never misread as "the pipeline rejected everything" (MUST-2). Under P-8 it is the
+ *  earliest segment start across the folded set, quarantined files excluded (A-3.5). */
+export function getActiveFunnelStartedAt(): string | null { return _store.startedAt(); }
 
 // ── WRITERS (O(1), no I/O — the checkpoint timer is the only I/O) ────────────────────────────────────
 // ⚠️ INVARIANT (Langston B8.4b): every writer does a SYNCHRONOUS Map read-modify-write with NO `await`
@@ -544,7 +551,7 @@ export function recordActiveRtbRefresh(mode: FunnelMode, assetClass: FunnelAsset
  *  a fresh blank (all zeros) for a never-touched key: a zero here is real-but-dormant, and the endpoint/UI
  *  render it as "awaiting activation" using `startedAt` (MUST-2 dormant≠zero). */
 export function getActiveFunnelStats(mode: FunnelMode, assetClass: FunnelAssetClass): ActiveFunnelRecord {
-  const r = _stats.get(_key(mode, assetClass)) ?? _blank();
+  const r = _store.view(_key(mode, assetClass)) ?? _blank();
   return {
     ...r,
     preSqeRejects: { ...r.preSqeRejects },
@@ -589,7 +596,7 @@ export function getActiveFunnelStats(mode: FunnelMode, assetClass: FunnelAssetCl
 /** Whether ANY count has been recorded for (mode, assetClass) — the dormant-vs-active discriminator the
  *  endpoint uses to pick the tri-state `{status:'dormant'|'active'}`. */
 export function hasActiveFunnelActivity(mode: FunnelMode, assetClass: FunnelAssetClass): boolean {
-  const r = _stats.get(_key(mode, assetClass));
+  const r = _store.view(_key(mode, assetClass));
   if (!r) return false;
   return r.signalsGenerated > 0 || r.sqeEvaluated > 0 || r.rtbRefresh.cyclesRun > 0
     || Object.keys(r.preSqeRejects).length > 0
@@ -600,16 +607,18 @@ export function hasActiveFunnelActivity(mode: FunnelMode, assetClass: FunnelAsse
     || Object.keys(r.gridPassthroughs).length > 0;
 }
 
-/** Test-only: wipe all counters + the checkpoint. NOT called on any production path. */
+/** Test-only: wipe all counters, the segment folder and the legacy checkpoint. NOT called on any production path. */
 export function resetActiveFunnelStats(): void {
-  _stats.clear();
-  _startedAt = null;
-  try { fs.unlinkSync(_CKPT_PATH); } catch { /* nothing to remove */ }
+  _store.resetForTest();
 }
 
-/** Test-only: write a raw object as the checkpoint file, so the reload test controls the exact on-disk
+/** Test-only: write a raw object as the LEGACY checkpoint file, so the reload test controls the exact on-disk
  *  content (valid restore, keySchema mismatch, orphan key). NOT called on any production path. */
 export function _writeRawCheckpointForTest(obj: unknown): void {
-  fs.mkdirSync(path.dirname(_CKPT_PATH), { recursive: true });
-  fs.writeFileSync(_CKPT_PATH, JSON.stringify(obj));
+  fs.mkdirSync(path.dirname(_LEGACY_CKPT_PATH), { recursive: true });
+  fs.writeFileSync(_LEGACY_CKPT_PATH, JSON.stringify(obj));
 }
+
+/** Test-only: the segment folder and this boot's store, for the per-boot tests. NOT called on any production path. */
+export const _segmentDirForTest = _SEGMENT_DIR;
+export function _writeOwnSegmentForTest(): void { _store.writeLive(); }
