@@ -130,3 +130,22 @@ None. Every objective is proved by the two fences in the repo and against the in
 - A list that resolves but is too narrow clears a deploy it should hold (Langston's residual, unchanged).
 - The four blind spots in A-5 (DB-edited settings, `.env`, hand restarts, heavy reads) stay outside the tool.
 - The A-3 classification is my reading of the owners' English; their rewrite may differ.
+
+## 8. Step-2 ruling — PROCEED with C-10 to C-19 (Langston `1587228194493435935`, at `2e894431e`)
+
+J-A, J-B, J-C and J-E accepted; J-D accepted with PM confirming the text; **J-F refused: the CI step moves to `B-CI-SPLIT-SLOW-TESTS` as its P-11** (change list §16), so plan item P-8 here is DROPPED and A-10 stays a finding citing that home. How each condition lands in Step 3:
+
+| cond | lands as |
+|---|---|
+| C-10 | **P-12 (new):** replace the exit-5 sentence at `obs-windows.py:269-270` and align `dt-deploy.sh:309` with the J-D text; P-7 gains a verbatim-text assertion for it. |
+| C-11 | **OBJ-5's scope text restored:** an unresolvable name blocks CLEAR and the row needs naming, as today — no `refused` arm. P-4 amended. |
+| C-12 | `--from` exempted from the repeated-flag refusal at `obs-windows.py:219`; three-`--from` fence. |
+| C-13 | missing or bad new flags exit **2**, never 4; `dt-deploy` gains an explicit `2)` case with caller-side text. |
+| C-14 | `census` stays flag-free and exits 0 over a v2 register with the same STALE set; fenced. |
+| C-15 | the liveness read needs the database (`health.ts:30-54`); the route is left as it is, with the reason in a code comment, and the UNKNOWN refusal names a database outage as the likely cause and R8 as the path. |
+| C-16 | `UNMATCHED` renamed **`UNRESOLVED`** (collides with `--allow-unmatched`); `MATCHED` kept. |
+| C-17 | P-9 step 2 also runs today's 21-row register with `B-ENTRY-GATE-INC-D` hand-amended to v2, decisions written before the run (a fixture; no register commit). |
+| C-18 | the HEAD read hoisted above `:281` feeds `:511`/`:513` unchanged; said in code and fenced. |
+| C-19 | `contains` with a sha git cannot resolve is a third answer (`UNKNOWN`, refusal names the bad sha), following `dt-deploy.sh:325-328`; never read as "not an ancestor". |
+| note | a declared refusal gets its own `dt-deploy` exit **9** (free there too) rather than reusing 5. The completion report says the install is a change to a deploy gate, and the next morning's `dt-install-drift` showing both files in step is the receipt. |
+

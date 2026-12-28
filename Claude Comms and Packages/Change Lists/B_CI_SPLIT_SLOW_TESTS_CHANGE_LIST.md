@@ -658,3 +658,9 @@ Carried to the completion report (Langston, no new slot): `CLAUDE.md` headroom i
 - **`7ddbc0765` (P-8 fold):** its own run was cancelled, superseded by `ff359d8f6`. The first containing head to go green is `8bc2f7142`, run `52368846875` (7/7). The prune-rule commit `b16058a27` is contained in `afe279311`, 7/7 green.
 - **`8461c77fc` (this section):** its own run `52379726656` was cancelled. First green containing head: `268515b22`, run `52379872427`, 7/7.
 - **Citations corrected:** Langston's R2 clause sits at `ci-command-fence.mjs:11-14` (§13 said `:8-11`, now fixed). The completion report (not yet written; Langston `1587217176245571768`) must cite `ci.yml:283-285` for the *governance checker* comment it means (R4 point 1): `:283` "…is a STEP inside Test Suite instead, so the four-job count stays true", `:284` "that reason is retired - CI has seven jobs since P-10". The fence step itself is `:292-300`; the clause that runs it after a red vitest is `if: ${{ !cancelled() }}` at `:295`.
+
+## §16 — Item added from B-DEPLOY-WINDOW-DEPENDENCIES (Langston `1587228194493435935`, J-F, disposition 2)
+
+- **P-11 (new): run the window parser's own suite in CI.** `scripts/test-obs-windows.py` and its mutants are run by no CI job (mutation manifest entry 44, `"ci": null`; `grep obs-windows .github/workflows/ci.yml` is empty, while `test-dt-deploy-windows.py` runs at `ci.yml:153` and copies the parser in, `test-dt-deploy-windows.py:31,135-137`). Finding A-10 of `Scope Files/B_DEPLOY_WINDOW_DEPENDENCIES_PRE_AUDIT.md`.
+- **When:** after the P-8 read is recorded, so the added step does not move the durations P-8 grades. **What:** one step (cases + `--mutate`), registered in `ci-command-fence.list`, manifest entry 44 `"ci"` set to the line. It takes whatever the parser suite holds on the day it lands, including any cases B-DEPLOY-WINDOW-DEPENDENCIES has added by then.
+
