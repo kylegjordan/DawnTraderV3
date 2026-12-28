@@ -270,10 +270,10 @@ export function getGuardEvalStatsPerClass(): Record<string, Record<string, Deriv
   return out;
 }
 
-/** Test-only: wipe all counters, the segment folder and the legacy checkpoint. NOT called on any production path. */
 /** Test-only: the folded-bucket normaliser (a junk key is discarded). NOT called on any production path. */
 export const _normaliseGuardEvalBucketForTest = _normalise;
 
+/** Test-only: wipe all counters, the segment folder and the legacy checkpoint. NOT called on any production path. */
 export function resetGuardEvalStats(): void {
   _store.resetForTest();
 }
