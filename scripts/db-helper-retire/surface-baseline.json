@@ -209,6 +209,12 @@
       }
     },
     {
+      "path": "scripts/analysis/atr-prediction-reprice.py",
+      "markers": {
+        "dt_sql": 4
+      }
+    },
+    {
       "path": "scripts/analysis/b_price_side_8c_rescore.py",
       "markers": {
         "database_url": 1,
