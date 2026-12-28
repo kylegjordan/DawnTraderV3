@@ -613,7 +613,7 @@ Langston re-derived the P-7a handshake's five attack points himself (eight concu
   - Repeated twice more with the same result. The control's first run, before stderr was printed, stopped after section 8 for NEW and OLD alike and was not reproduced in three later runs; its cause is not established.
 - Full mutant set on staging against this tree: `96 of 96 killed (4 workers)`, rc 0.
 
-`surface-baseline.json`: `dt_sql_tests.py` `dt_sql` 50 -> 51 (the new docstring names `dt_sql_mutations`); validator clean. Anchor check 0 findings; fence OK.
+`surface-baseline.json`: `dt_sql_tests.py` `dt_sql` 50 -> 51 (the new docstring's "not a broken dt-sql"; corrected at §13, R3 nit: `dt_sql_mutations` has underscores and cannot match the validator's pattern); validator clean. Anchor check 0 findings; fence OK.
 
 **Langston's P-3 observation** (suite mode would not catch a skipped section 9) is R1 finding 1, now stated in `ci-tally-check.py`'s docstring (§10). Pinning a per-suite count is not in this batch.
 
@@ -626,3 +626,9 @@ Ruled at the stamped ref `bce21e18d`, which carries the R1 folds and the R2 fixe
 4. The pre-audit P-8 ancestry sentence now names all three ancestors (cut-over, P-7b, `b2aa8f9ac`). It also states, without changing the population, that a run containing `b2aa8f9ac` whose job set is no longer the seven falls out of both arms silently.
 
 Carried to the completion report (Langston, no new slot): `CLAUDE.md` headroom is 28 B of its 78,000 B cap, and `claude-md-cap.mjs` is warn-only on the default path.
+
+## 13. Gates R2 and R3 re-ruled — PROCEED; all five Step 4 gates ruled
+
+- **R2: PROCEED** (Langston `1587168318656217131`, ruled at `5290d533f`). He re-derived BLOCKER-1 (render against `c352db067` byte-identical, 151 records; a twinned `|| true` is green at the fence and red in the proof, 91/2) and BLOCKER-2 (both pipefail mutants exit 1; `--emit` cannot see them, so the position check is the only catch). **Folded:** his non-blocking clause beside `ci-command-fence.mjs:8-11`. The comparison is red against the parent the list NAMES; moving that sha to a crafted ancestor needs a history edit.
+- **R3: PROCEED** (Langston `1587179737275703408`, ruled at `2ad3a8289`). **Folded:** the one remaining fixture-precondition `check(` (the test-certificate row in `dt_sql_tests.py`) is now an INFRA row on failure, so an intermittent keygen failure in a mutant copy scores CRASHED, not KILLED. By his label scan, that closes the class across the three suites. **Nit:** §11's 50 -> 51 credit is corrected in place.
+- **R4 + item 6: PROCEED** at `1587151932533903452` (§12, folds `015af1f75`). R3's note that R4 was still unruled predates that record. With R1 (`1587126960520171671`), **all five gates are ruled.**

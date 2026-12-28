@@ -8,7 +8,10 @@
 // writes it mechanically from the PARENT ref's workflow plus the batch's declared moves, and the fence's proof
 // (`test-ci-command-fence.mjs`) byte-compares the COMMITTED list against a fresh regeneration from the parent its
 // header names. So a mistake made the same way in ci.yml and in the list is red there, not here (R2 BLOCKER-1,
-// Langston 1587129655318544517: before that comparison existed, a twinned edit passed both).
+// Langston 1587129655318544517: before that comparison existed, a twinned edit passed both). Stated precisely, it is
+// red AGAINST THE PARENT THE LIST NAMES (R2, Langston 1587168318656217131): moving the header's sha to a crafted
+// ancestor whose ci.yml carries the drift, and in which all the moves still match once, would regenerate
+// consistently. That needs a history edit, and the header line sits in the reviewed diff.
 //
 // Plain Node, builtins only. It reads the workflow as text: jobs are the two-space keys under `jobs:`, steps start
 // at `      - `, a step's keys sit at eight spaces, and a `run: |` block is every following line indented deeper than

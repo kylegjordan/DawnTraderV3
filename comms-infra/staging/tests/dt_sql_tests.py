@@ -542,8 +542,15 @@ else:
                                "1", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"],
                               capture_output=True, text=True)
     mk, mk2 = mkcert("srv"), mkcert("other")
-    check("test certificates made (server's, and an unrelated one for the wrong-CA control)",
-          mk.returncode == 0 and mk2.returncode == 0, (mk.stderr[-200:], mk2.stderr[-200:]))
+    # A fixture precondition, not an assertion about the tool under test (R3 fold, Langston 1587179737275703408): a
+    # failed openssl run is an INFRA row, never a FAIL row. Otherwise an intermittent keygen failure in one mutant copy
+    # mints one FAIL row and that mutant scores KILLED silently. The server then cannot start, and the guard below
+    # already turns that into INFRA and skips the rest of the section.
+    cert_label = "test certificates made (server's, and an unrelated one for the wrong-CA control)"
+    if mk.returncode == 0 and mk2.returncode == 0:
+        check(cert_label, True)
+    else:
+        infra(cert_label, (mk.stderr[-200:], mk2.stderr[-200:]))
     count = os.path.join(work, "count.txt")
     # B-CI-SPLIT-SLOW-TESTS P-7a: the server binds port 0 and announces the port it got, so concurrent mutant copies
     # cannot race for one port, and no blind sleep is needed. A dead or silent server is an INFRA row on stdout and the
