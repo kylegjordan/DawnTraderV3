@@ -537,11 +537,12 @@ check("P12 + B-TOKEN-WATCH-BIRTH-CAP + P10 KD-271: CORE = the five modules the f
       set(_core) == {"follow_up.py", "summary.py", "budget.py", "promote.py", "obs_fold.py", "providers.py",
                      "birthcap.py", "measured_run.py", "measure_stoppost.py"}, _core)
 check("the installer carries TOOLS (the storage batch's two + follow-up's five + the birth-cap review exporter "
-      "+ the P10 R3 grader)",
+      "+ the P10 R3 grader + the P10 offline last_seen trim)",
       set(_tools) == {
           "tools/backfill_consumed_from.py", "tools/due_census.py", "tools/census_cold_versions.py",
           "tools/drain_closed_journals.py", "tools/backlog_census.py", "tools/move_followup_cursor.py",
-          "tools/derive_obs_window.py", "tools/export_birthcap_review.py", "tools/p10_r3_grade.py"}, _tools)
+          "tools/derive_obs_window.py", "tools/export_birthcap_review.py", "tools/p10_r3_grade.py",
+          "tools/trim_last_seen.py"}, _tools)
 
 shutil.rmtree(ROOT, ignore_errors=True)
 print("%d passed, %d failed" % (PASS, FAIL))

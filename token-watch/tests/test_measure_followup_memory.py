@@ -509,10 +509,15 @@ post = next((x for x in lines if x.get("stage") == "before-promote.run"), {})
 check("S1 after the prune the probe holds a DIFFERENT dict (the saved one; the pre-prune dict is released)",
       post.get("prev_id") is not None and end_mark.get("prev_id") is not None and post.get("prev_id") != end_mark.get("prev_id"),
       "loop-end prev_id=%s before-promote prev_id=%s" % (end_mark.get("prev_id"), post.get("prev_id")))
-check("S1 post-prune len_prev = loop size minus last_seen_pruned (the pre-prune dict is not pinned)",
-      post.get("len_prev") == end_mark.get("len_prev", -1) - res.get("stats", {}).get("last_seen_pruned", 0),
-      "loop-end len_prev=%s pruned=%s before-promote len_prev=%s" % (end_mark.get("len_prev"),
-      res.get("stats", {}).get("last_seen_pruned"), post.get("len_prev")))
+# P10 memory leg (2026-12-28): the save drops two kinds, each under its own counter -- the tombstoned and the
+#   carries-nothing (`follow_up.last_seen_carries_nothing`) -- so the saved dict is the loop's minus BOTH.
+_st = res.get("stats", {})
+check("S1 post-prune len_prev = loop size minus last_seen_pruned minus last_seen_trimmed (the pre-prune dict is not "
+      "pinned)",
+      post.get("len_prev") == end_mark.get("len_prev", -1) - _st.get("last_seen_pruned", 0)
+      - _st.get("last_seen_trimmed", 0),
+      "loop-end len_prev=%s pruned=%s trimmed=%s before-promote len_prev=%s" % (end_mark.get("len_prev"),
+      _st.get("last_seen_pruned"), _st.get("last_seen_trimmed"), post.get("len_prev")))
 
 # ── S4: FOLD-2 - a join that times out is reported (joined false); after close() no write lands ─────────────────────
 print("S4 expect: a sampler whose thread will not stop reports joined=false on end; a write after close is dropped")
