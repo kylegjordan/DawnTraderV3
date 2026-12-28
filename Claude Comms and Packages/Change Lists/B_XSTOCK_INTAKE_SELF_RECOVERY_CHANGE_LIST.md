@@ -226,3 +226,7 @@ He also measured `assertAlertActor('xstock-intake-writer')` and `isValidResoluti
 - Step 7 live drill with a real lock (C-10), after 2026-12-10T00:45Z.
 - Step 10 System Manual and System Impact Map content (P7).
 - 3b (the 50,000 bound) is with PM for Kyle — decision only.
+
+## RECORD CORRECTIONS
+- **2026-12-28, STEP7.md §7.7 item 4 (written at `94d8adbb7`, corrected in the commit that adds this line).** It recorded Langston's 19:35Z item 4 (in 1587192269377900568): *the 14:47Z drop stays inside KD-183 as Step 9 iteration, and row 16a's text owes a re-word*. That contradicted §7.5 (a), which reads WITHDRAWN. Langston struck his item 4 in 1587195268598726800. Its premise (that `PRE_LIVE_SPRINT.md:310` described only the shipped ordering) was true at `f554509d5` and false at `ff359d8f6`, where the line already names the bounded retry. Also, the drop is not a fail-stop clearing, so it is outside the done-test at `pm/DECISIONS.md:207`. §7.7 item 4 is now edited in its body: KD-183 measures and grades the drop, and row 16a fixes it after live. `#705` (`RUNNING_ISSUES.md:4018`) was already correct and is unchanged.
+  `MISTAKE: wrong-object [B-XSTOCK-INTAKE-SELF-RECOVERY] — recorded a ruling's premise about PRE_LIVE_SPRINT.md:310 without reading the line at head; it had already been re-worded.`
