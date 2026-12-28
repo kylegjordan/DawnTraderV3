@@ -13,9 +13,14 @@ ssh root@188.245.193.8 "su - deploy -c 'dt-deploy <FULL-40-CHAR-SHA> --by <sessi
 ```
 ⛔ **NEVER the raw git-pull/build/restart chain.** `dt-deploy` locks against concurrent deploys, refuses a dirty worktree, runs `db:migrate` in-chain (the System Manual invariant), conditionally `npm ci`s on a lockfile change, and **asserts sha-identity + ENGINE RESUMED before recording.**
 ⛔ **The sha is the FULL 40 characters of the REVIEWED commit.** `--pre-restart '<npm script>'` for batch-specific steps.
-⛔ **OBSERVATION WINDOWS (`B-DEPLOY-WINDOW-GUARD`, `#1249`).** Before touching the tree, `dt-deploy` reads `1-system-manual/DEPLOY_WINDOWS.jsonl` **at the branch head**. Its three refusals, each naming `register_sha` and `register_blob`:
+⛔ **OBSERVATION WINDOWS (`B-DEPLOY-WINDOW-GUARD`, `#1249`).** Before touching the tree, `dt-deploy` reads `1-system-manual/DEPLOY_WINDOWS.jsonl` **at the branch head**. Its four refusals, each naming `register_sha` and `register_blob`:
 - **exit 4: the register is missing or unusable.** Fix it by a commit to the branch; no deploy is needed.
 - **exit 5: the deploy would land in an open window.** Name **every** open window: `--in-window <batch,…>`. **Naming is not permission:** whether the deploy may go is `1-system-manual/TEST_PERIOD_STANDARD.md` R8 and R9 (KD-285).
+- **exit 9: a DECLARED window's protection is in force and holds this deploy** (`B-DEPLOY-WINDOW-DEPENDENCIES`). **Naming does not pass it; only R8 does** (a live break, money or data at risk, or security, by way of PM): `--r8 '<reason>' --r8-ref <PM's Discord message id>`, carried into the notice, the alert and the record. A declared window whose protection has not started, or whose declared names all resolve and none of which the release touches, is decided by the tool and needs no name; a name that resolves to nothing makes that window need naming again. How an owner declares one, with a worked row per kind: `workflow-02-audit-and-plan` item 5. Worked example, a one-build hold:
+  ```
+  {"type": "open", "batch": "B-EX-ONEBUILD", "owner": "cc-b", "opened_at": "2027-01-07T09:00:00Z", "end": "2027-01-20T00:00:00Z", "review_by": "2027-01-20T12:00:00Z", "disturbs": "every session must run on the one released build, one process per session", "detail": "one named build plus restart spans", "restarts": {"one_process": [{"from": "2027-01-12T14:28:00Z", "to": "2027-01-12T21:17:00Z"}, {"from": "2027-01-13T14:28:00Z", "to": "2027-01-13T21:17:00Z"}]}, "code": {"one_build": "3ceebaf018ae4d653adf3fba35fafb19f5ad27fd", "during": [{"from": "2027-01-08T10:00:00Z", "to": "2027-01-13T21:17:00Z"}]}}
+  ```
+  → a target other than that sha inside `during`, or any deploy inside a `one_process` interval, exits 9.
 - **exit 6: the in-window notice could not be written.** Fix that file (disk or permission). **Never fall back to a hand reset**, which tells nobody.
 A deploy that lands in any window, open or stale, wakes each owner (the Helsinki deploy-notice watcher) and raises one alert per window **before** the reset. The record gains `register_sha`, `register_blob`, `in_window` and `window_notice`.
 
