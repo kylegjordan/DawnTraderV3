@@ -55,6 +55,22 @@ Limit, printed on every result: a quiet separate process with sequential calls b
 - **Item 2, P-2 through the new index** (`system-alerts-archive-store.test.ts`): the earlier P-2 cases write the archive by hand with no index, so they reach it by a full scan. Two new cases run a real `compactAlertStore` (moves the row, builds the index), then `addAlert(..., one_shot: true)`: the archived row suppresses re-creation from an INDEX HIT with no full or tail scan; its twin (a key the index does not hold) is a measured absence and writes a new row. Mutation: index never consulted (`if (false)` at the valid-index branch of `lookupArchive`) ⇒ both fail. 14/14 pass unmutated.
 - **Item 4, the oversize alarm** (`system-alerts-compaction-alarms.test.ts`): the existing case raises it on rows (2,501). New case: 5 live rows over 4,000,000 B ⇒ raised on BYTES alone (`liveRows` < 2,500). Mutation: byte arm deleted from `system-alerts.ts` (`oversize = liveRows > MAX_ROWS`) ⇒ it fails. 12/12 pass unmutated.
 
+## 3c. (b′) — the burst threshold and the non-occurrence branch, written before the Step 4 dispatch (design §10 (b′))
+
+**Measured** (`scripts/analysis/alert-store-burst-baseline.py`, run on staging 2026-12-28 ~17:10Z, first day 2026-11-30, whole live file: 6,744 ids, 16,084 stamped writes; no archive exists before B3). For each weekday's US-open hour [14:30, 15:30)Z, alert-store writes per minute on the **visible axis**: one per `created_at`, one per distinct `fired_at` instant, one per `resolved_at`, one per `acknowledged_at` that differs from its `resolved_at` (a resolve stamps both from one `now`; checked on today's burst rows, equal to the ms).
+- **Peak minute per hour, 21 hours:** 1 ×7, 2 ×10, 3 ×1 — then **39, 61, 136**. No hour peaks between 4 and 38.
+- The three bursts are engine writes in one alert family, `no-trigger-vts-*`: 11-30 14:45 (61) and 12-28 14:47 (39) are self-clears by `vts-exit-monitor` at the open; 12-25 14:56 (136) is a mint wave.
+- **Burst hours: 3 of 21 (14 %).**
+- ⚠️ **The visible axis under-counts the timing file:** re-surfaces, metadata merges and no-op holds write without a stamp. So the timing file's per-minute counts are at least the visible ones, not equal to them.
+
+**THE THRESHOLD.** A burst is **a minute with ≥ 10 landed writes** (`held`, `wrote=true`), summed over roles, in `alert-timing-read.py bursts` for the hour. 10 sits above every ordinary-hour peak (≤ 3) by more than 3× and below every measured burst (≥ 39) by ~4×. Because landed ≥ visible, any minute that would read ≥ 10 visibly also reads ≥ 10 in the timing file. The reverse need not hold: an ordinary minute could reach 10 landed on unstamped writes. ⇒ **beside the timing read, CC-C runs `alert-store-burst-baseline.py` with that day as its first day and reports the hour's visible peak minute; a timing-file burst whose visible peak is < 10 is reported as such** (it still grades, since it is a real burst at the lock).
+
+**PASS / FAIL** (unchanged from the design): over every burst minute in the hour, **PASS = no write lost to a lock timeout** (no `refused` line whose `wait_ms` sits at the ~5,000 ms ceiling). **FAIL = any such refusal.** A `refused` line far below the ceiling is a different fault: it is reported by itself and neither passes nor fails (b′).
+
+**NON-OCCURRENCE** (the likely case: 18 of 21 measured hours had no burst). If the Jan 7 14:30–15:30Z hour has no minute ≥ 10 landed, (b′) is **neither met nor failed**. The pre-deploy replay (§3) stands in, the bar fix proceeds, and (b′) continues alongside: **CC-C reads each following weekday's 14:30–15:30Z hour with the same command, and the first hour that holds a burst grades it.** If 10 weekday hours pass without one, (b′) is reported `ungraded — no burst in 10 sessions`, with the 10 per-hour peaks, and the replay remains the only evidence of burst behaviour.
+
+**Not established:** the visible-to-landed ratio in an ordinary minute (no timing file exists before deploy). And whether `no-trigger-vts-*` stays the burst family after B3; the threshold does not depend on which family it is.
+
 ## 4. Findings
 
 ### F-1 — the AMR transition alert has never been able to fire
