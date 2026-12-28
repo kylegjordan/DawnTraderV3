@@ -18,10 +18,15 @@
  * (the same form `dt-deploy` uses) at load, recorded as `dirty`. A writer that needs an exact producing
  * build (`exact-archive-evidence.ts`) refuses on a dirty checkout as it does on a bad value.
  *
+ * ONE BOOT ID PER PROCESS (P-6): the boot id and start time are process-identity.ts's, not minted here. A writer
+ * module shared by the server and a script stamps `writer_boot_id` from process-identity.ts, so a second id minted
+ * here would leave a script's rows naming a boot that has no `process_boots` row. A script's row differs from the
+ * server's only in `kind` (`script:<name>`) and in carrying `dirty`; process-boot-record.ts writes it.
+ *
  * POSTURE: loading never throws. A failure is held and thrown, naming the script, by `scriptIdentity()`.
  */
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { bootId, processStartedAt } from './process-identity.js';
 
 const BUILD_SHA_SHAPE = /^[0-9a-f]{40}$/;
 
@@ -59,8 +64,6 @@ export function captureCheckout(run: GitRunner = defaultRunner): CheckoutCapture
 }
 
 const capturedAtLoad: CheckoutCapture = captureCheckout();
-const bootId: string = randomUUID();
-const processStartedAt: string = new Date(Math.round(performance.timeOrigin)).toISOString();
 
 export interface ScriptIdentity {
   readonly bootId: string;

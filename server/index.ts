@@ -981,6 +981,15 @@ installUnhandledRejectionBackstop();
     console.error('[BOOT] ❌ Single-tenant verification failed:', error);
     process.exit(1);
   }
+
+  // B-MEASUREMENT-BUILD-STAMP P-6 (KD-284): this boot's process_boots row, so every writer_boot_id it stamps names a
+  // build. Not awaited: it never throws, and a slow write must not hold the boot (it retries every minute until it lands).
+  {
+    const { recordProcessBoot, reportServerBuildIdentity, serverBootRow } = await import('./core/process-boot-record');
+    const bootRow = serverBootRow();
+    void recordProcessBoot(bootRow, { retry: true });
+    void reportServerBuildIdentity(bootRow);
+  }
   
   // Check if port is already in use before listening
   server.on('error', (err: any) => {
