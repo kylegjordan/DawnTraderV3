@@ -92,7 +92,12 @@ exec "${POLLER[@]}"
   after a full wait, and the poller alone has run 29.0 s (your read: max of 1,083 spans, 12-05 to 12-27). Whole unit,
   re-derived 12-28 over the same window (1,087 invocations, 12-05 08:58Z to 12-27 23:48Z, start to end line, 0 incomplete):
   max 32.5 s (12-27 18:48:53Z, the tick in which the clone's own automatic gc ran), next 22.0 s, p50 12.3 s, p99 17.7 s.
-  So 90 s + 32.5 s = 122.5 s overran the base 120 s; inside 300 s it leaves 177.5 s.
+  So 90 s + 32.5 s = 122.5 s overran the base 120 s; inside 300 s it leaves 177.5 s. Also, one invocation (12-26 06:41:58Z, `f754f51c`) ran the poller and wrote no tick line: systemd stopped it with TERM
+  at 06:42:07Z among the service restarts of that morning's `apt-daily-upgrade` and started a fresh tick 0.04 s later,
+  which hit a name-resolution failure and ticked `opened=0` (its fetch-failure alert `6c0155b3` minted and is resolved).
+  The unit instrument counts it complete (its end line is `Failed with result 'signal'`), so "0 incomplete" holds and
+  "0 failed" does not on this window: 1 failed. The cleanup job's same case pages as `signal` by design
+  (`checker_gc.py:67`).
 - The assertion is your r5 fence: `GIT_CONFIG_COUNT` replaces the list wholesale and a `-c` (`GIT_CONFIG_PARAMETERS`)
   outranks it, so the values in effect are read back.
 - The `GOV_*` overrides exist for the harness only; the units set none.
@@ -339,7 +344,8 @@ re-derived as `deploy`; every figure below is his or reproduced by both of us):
   `objects/info` write at 18:49:24.001Z (after the pack writes, the old-pack unlinks, `info/refs` and
   `commit-graph`); the tick ended 18:49:26Z. **Margin 2.0 s** (I first said 3.5 s, timing it from the last pack
   file, which is not the last step).
-- The margin came from a slow tick (29 s), not a fast cleanup (~27 s). The next tick took 11 s (19:18:56 to
+- The margin came from a slow tick (32.5 s whole unit, 18:48:53 to 18:49:26; this read 29 s, the poller alone, until
+  Step 4), not a fast cleanup (~27 s). The next tick took 11 s (19:18:56 to
   19:19:07Z). On a tick that short the cleanup dies with the tick, every time; nothing controls tick length.
 - The 15 leftover temp files (12-23 16:39:26Z to 23:09:42Z, about one per 30-min tick, 57 MB growing to
   553 MB) are about 14 attempts that did not finish, against this one that did: roughly 1 finish in 15.
