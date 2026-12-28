@@ -212,6 +212,72 @@ try:
 finally:
     shutil.rmtree(d, ignore_errors=True)
 
+print(NL + "=== A-LOCK. A KILLED RUN'S LEFTOVER LOCK: the skip after it is not a restore (Langston 1586966406908477623)")
+import follow_up as fu             # noqa: E402
+import store as st                 # noqa: E402
+check("AL0 the grader's skip exit is follow_up's own: a skipped cycle exits %d" % gr.SKIP_EXIT,
+      fu.exit_code({"skipped": True}) == gr.SKIP_EXIT and fu.exit_code({"skipped": False, "pages": []}) == 0)
+check("AL0b at most two skips after a kill holds only while the lock goes stale inside one hourly period",
+      st.LOCK_STALE_AFTER.total_seconds() == 1800 and gr.MAX_SKIPS_AFTER_KILL == 2, st.LOCK_STALE_AFTER)
+
+
+def skip_stop(inv, **oc_over):
+    o = outcome(inv, code=gr.SKIP_EXIT, skipped=True, cursor=None, **oc_over)
+    o["buckets_read"] = 0
+    return stop(inv=inv, result="exit-code", es=str(gr.SKIP_EXIT),
+                rc=dict(receipt(inv=inv, code=gr.SKIP_EXIT), child_outcome=o))
+
+
+def kill_stop(inv, result="oom-kill"):
+    return stop(inv=inv, result=result, ec="killed", es="9", rc=None)
+
+
+I3 = "a" * 32
+I4 = "b" * 32
+g = gr.grade_run(INV, [skip_stop(INV)])
+check("AL1 a clean lock skip grades LOCK-SKIPPED on its own (provisional)", g["outcome"] == "LOCK-SKIPPED", g)
+for _lab, _over in (("a page", {"pages": ["buckets_behind:3"]}), ("a stage error", {"stage_errors": ["tier"]}),
+                    ("a bad tombstone line", {"bad_lines": 1}), ("an abandoned check", {"abandoned": 1}),
+                    ("skipped false", {"skipped_override": False})):
+    if "skipped_override" in _over:
+        _s = skip_stop(INV)
+        _s["receipt"]["child_outcome"]["skipped"] = False
+    else:
+        _s = skip_stop(INV, **_over)
+    g = gr.grade_run(INV, [_s])
+    check("AL2 an exit 75 with %s is not a lock skip: LIVENESS-FAILED" % _lab, g["outcome"] == "LIVENESS-FAILED", g)
+_s = skip_stop(INV)
+_s["receipt"]["child"] = {"how": "exited", "code": 0}
+check("AL3 a child that did not itself exit 75 is not a lock skip",
+      gr.grade_run(INV, [_s])["outcome"] == "LIVENESS-FAILED")
+_s = skip_stop(INV)
+_s["receipt"] = None
+check("AL3b no parent receipt: not a lock skip (LIVENESS-FAILED)",
+      gr.grade_run(INV, [_s])["outcome"] == "LIVENESS-FAILED")
+
+for _res in gr.KILL_RESULTS:
+    res = gr.grade([INV, INV2], {INV: [kill_stop(INV, _res)], INV2: [skip_stop(INV2)]})
+    check("AL4 %s then a skip: the kill is LIVENESS-FAILED and the skip LOCK-SKIPPED" % _res,
+          [r["outcome"] for r in res["runs"]] == [L, "LOCK-SKIPPED"] and res["lock_skipped"] == 1, res)
+res = gr.grade([INV, INV2, I3], {INV: [kill_stop(INV)], INV2: [skip_stop(INV2)], I3: [skip_stop(I3)]})
+check("AL5 a kill then two skips: both LOCK-SKIPPED", [r["outcome"] for r in res["runs"]] == [L, "LOCK-SKIPPED",
+      "LOCK-SKIPPED"], res)
+res = gr.grade([INV, INV2, I3, I4], {INV: [kill_stop(INV)], INV2: [skip_stop(INV2)], I3: [skip_stop(I3)],
+                                      I4: [skip_stop(I4)]})
+check("AL6 a third skip after the kill is STUCK-LOCK", [r["outcome"] for r in res["runs"]][3] == "STUCK-LOCK"
+      and res["stuck_lock"] == 1, res)
+res = gr.grade([INV, INV2], {INV: [stop()], INV2: [skip_stop(INV2)]})
+check("AL7 a skip after a run that finished is STUCK-LOCK", res["runs"][1]["outcome"] == "STUCK-LOCK", res)
+res = gr.grade([INV2], {INV2: [skip_stop(INV2)]})
+check("AL8 a skip as the first run is STUCK-LOCK", res["runs"][0]["outcome"] == "STUCK-LOCK", res)
+res = gr.grade([INV, INV2], {INV: [stop(es="1", result="exit-code", rc=receipt(code=1))],
+                              INV2: [skip_stop(INV2)]})
+check("AL9 a skip after a real error (exit 1, not a kill) is STUCK-LOCK",
+      [r["outcome"] for r in res["runs"]] == [L, "STUCK-LOCK"], res)
+check("AL10 neither skip outcome is counted, so neither can reach the verdict",
+      "LOCK-SKIPPED" not in gr.COUNTED and "STUCK-LOCK" not in gr.COUNTED
+      and gr.verdict(runs(P, "LOCK-SKIPPED", "STUCK-LOCK", P, P))[0] == "FIXED")
+
 print(NL + "=== A'. LEG 2 READS THE CHILD'S OUTCOME: a catch-up exit 1 passes, a real fault does not (C-1, C-3)")
 BB = "buckets_behind:47"
 
