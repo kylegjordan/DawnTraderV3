@@ -1085,11 +1085,16 @@ export function sshTransport(target = STAGING): DtSqlTransport {
  * `db-unreachable*` arm is INERT, not quiet: no row of that key has ever been written — its writer, B-DB-REACHABILITY-ALERT
  * (#1217), is held before staging — so nothing shows this check able to see one (Langston r5 minor 2). The site rule
  * in `judgePool` has never fired either (0 of 465 wait rows name the extract's tables); count nothing from its silence.
+ * B-XSTOCK-SCAN-STALLS design B r2: the script reads the resolved-alert archive FIRST and the live file second (the
+ * later row per id wins), so compaction moving resolved rows out of the live file cannot shrink POOL-FAMILY to zero
+ * and trip the refusal below. An archive that exists but cannot be opened fails the script, which reads as a reason.
  */
-export const POOL_CHECK_PY = `import json,sys,datetime
+export const POOL_CHECK_PY = `import json,sys,datetime,os
 since=datetime.datetime.fromisoformat(sys.argv[1].replace('Z','+00:00'))
 rows={}
-for l in open('/var/log/dawntrader/system-alerts.jsonl'):
+archive='/var/log/dawntrader/system-alerts.archive.jsonl'
+for path in ([archive] if os.path.exists(archive) else [])+['/var/log/dawntrader/system-alerts.jsonl']:
+  for l in open(path):
     try: r=json.loads(l)
     except Exception: continue
     k=r.get('dedupe_key') or ''

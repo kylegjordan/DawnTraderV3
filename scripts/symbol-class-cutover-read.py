@@ -21,9 +21,13 @@
 # local copy was read. Neither is "nothing in flight".
 #
 # The two lists below are pinned to their TypeScript sources by server/tests/unit/symbol-class-cutover-read.test.ts.
-import json, socket
+import json, os, socket
 
 PATH = '/var/log/dawntrader/system-alerts.jsonl'
+# B-XSTOCK-SCAN-STALLS design B r2: compaction moves resolved rows older than 7 days to the archive. It is read FIRST
+# and the live file second, so the last row per id still wins and family_rows_resolved / ids do not shrink. An archive
+# that exists but cannot be opened raises, so no COUNT line prints (the read did not finish, never "nothing").
+ARCHIVE = '/var/log/dawntrader/system-alerts.archive.jsonl'
 
 # = INSTRUMENT_ALERT_FAMILIES in server/services/instrument-alert-keys.ts
 FAMILIES = [
@@ -73,16 +77,17 @@ def family_of(key):
 
 
 last = {}
-for raw in open(PATH, encoding='utf-8', errors='replace'):
-    raw = raw.strip()
-    if not raw:
-        continue
-    try:
-        a = json.loads(raw)
-    except Exception:
-        continue
-    if a.get('id'):
-        last[a['id']] = a
+for path in ([ARCHIVE] if os.path.exists(ARCHIVE) else []) + [PATH]:
+    for raw in open(path, encoding='utf-8', errors='replace'):
+        raw = raw.strip()
+        if not raw:
+            continue
+        try:
+            a = json.loads(raw)
+        except Exception:
+            continue
+        if a.get('id'):
+            last[a['id']] = a
 
 counts = {f: {'classed': 0, 'unclassed': 0, 'legacy': 0, 'other': 0} for f in FAMILIES}
 terminal_in_families = 0
