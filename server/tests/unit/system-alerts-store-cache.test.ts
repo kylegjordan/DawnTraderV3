@@ -68,7 +68,7 @@ function parseFile(): Row[] {
   return fs.readFileSync(tmpFile, 'utf-8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l) as Row);
 }
 
-function lastTiming(): { wrote: boolean; bytes: number; rows: number; op: string } {
+function lastTiming(): { wrote: boolean; bytes: number; rows: number; op: string; outcome: string; role: string } {
   const lines = fs.readFileSync(timingFile, 'utf-8').trim().split('\n');
   return JSON.parse(lines[lines.length - 1]);
 }
@@ -199,4 +199,28 @@ describe('design B P-2 — parse cache and cached lines on a live-sized store', 
     expect(() => { row.state = 'resolved'; }).toThrow(TypeError);
     expect(() => { (row.metadata.nested as Record<string, unknown>).tag = 'x'; }).toThrow(TypeError);
   });
+
+  // KD-285 (b'): a write lost to a lock timeout is a counted 'refused' line, not a silence. A lock held by a live
+  // owner (an unparseable body with a fresh mtime is not reclaimable) makes the 5 s wait expire.
+  it('a refused acquisition writes a refused timing line and the throw still reaches the caller', async () => {
+    const m = await load();
+    const lockPath = `${path.resolve(tmpFile)}.lock`;
+    const before = fs.readFileSync(timingFile, 'utf-8').trim().split('\n').length;
+    fs.writeFileSync(lockPath, 'held-by-a-live-owner');
+    try {
+      await expect(m.addAlert({
+        triggers_at: new Date(), category: 'reminder', severity: 'info', title: 'refusal arm', body: 'b',
+      })).rejects.toThrow(/failed to acquire lock/);
+    } finally {
+      fs.unlinkSync(lockPath);
+    }
+    const lines = fs.readFileSync(timingFile, 'utf-8').trim().split('\n');
+    expect(lines.length).toBe(before + 1);
+    const t = lastTiming();
+    expect(t.outcome).toBe('refused');
+    expect(t.wrote).toBe(false);
+    expect(t.role.length).toBeGreaterThan(0);
+    await m.addAlert({ triggers_at: new Date(), category: 'reminder', severity: 'info', title: 'after refusal', body: 'b' });
+    expect(lastTiming().outcome).toBe('held');
+  }, 30_000);
 });

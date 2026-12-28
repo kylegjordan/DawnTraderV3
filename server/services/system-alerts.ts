@@ -403,12 +403,19 @@ export type AlertView = Readonly<Omit<SystemAlert, 'metadata'>> & { readonly met
 // lock is released, by EVERY process that writes through this module (the app, the CLI, the dispatcher), so the
 // write count and lock-hold distribution survive a restart and cover every writer. Best-effort: a failure to record
 // never fails the alert write.
+// `outcome` is 'held' for an acquisition that entered and 'refused' for one that never did (the lock module throws
+// and logs nothing itself), so a write lost to a lock timeout is a counted line, not a silence (Langston
+// 1587093172847124522, KD-285 (b')). `role` names the writing program (the script basename, or DT_ALERT_WRITER_ROLE
+// when set) so a reader can separate the engine's holds from the CLI's and the dispatcher's.
 export const ALERT_TIMING_FILE = `${ALERTS_FILE.replace(/\.jsonl$/, '')}.timing.jsonl`;
+const ALERT_WRITER_ROLE = process.env.DT_ALERT_WRITER_ROLE || path.basename(process.argv[1] ?? '') || 'unknown';
 
-function recordLockTiming(op: string, waitMs: number, holdMs: number, wrote: boolean, rows: number, bytes: number): void {
+function recordLockTiming(
+  op: string, outcome: 'held' | 'refused', waitMs: number, holdMs: number, wrote: boolean, rows: number, bytes: number,
+): void {
   try {
     fs.appendFileSync(ALERT_TIMING_FILE, `${JSON.stringify({
-      at: new Date().toISOString(), pid: process.pid, op, wrote,
+      at: new Date().toISOString(), pid: process.pid, role: ALERT_WRITER_ROLE, op, outcome, wrote,
       wait_ms: Math.round(waitMs * 10) / 10, hold_ms: Math.round(holdMs * 10) / 10, rows, bytes,
     })}\n`);
   } catch (err) {
@@ -439,10 +446,13 @@ async function withLock<T>(op: string, fn: () => T | Promise<T>): Promise<T> {
       }
     });
   } finally {
-    // An acquisition that never entered records nothing here: the lock module throws its own timeout.
     if (entered > 0) {
       const w = wrote as { rows: number; bytes: number } | null;
-      recordLockTiming(op, entered - asked, left - entered, w !== null, w?.rows ?? 0, w?.bytes ?? 0);
+      recordLockTiming(op, 'held', entered - asked, left - entered, w !== null, w?.rows ?? 0, w?.bytes ?? 0);
+    } else {
+      // Never entered: the lock module threw (its wait expired) before fn ran. Record the refusal, then let the
+      // throw propagate unchanged to the caller.
+      recordLockTiming(op, 'refused', performance.now() - asked, 0, false, 0, 0);
     }
   }
 }
