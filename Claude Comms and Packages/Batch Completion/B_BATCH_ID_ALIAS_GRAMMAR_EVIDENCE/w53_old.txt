@@ -1,0 +1,37 @@
+census dry run at 605a73a42f67fa19e8c09a5e713245b30ab373d0 (list (a) window 396a85b402e0365a680b53e75a5af6baf04212d4..605a73a42f67fa19e8c09a5e713245b30ab373d0; week of the ref 2026-W53)
+self-check: heads 954 · numbers 838 · OPEN 537 (R1 503; widened S1 29, S2 7)
+(b) placed 528 (number 345 · HOME batch 175 · parked 1 · roadmap 7) · unplaced 9 {"U1":5,"U2":0,"U3":0,"U4":1,"U5":1,"U6":2}
+    R1-Q13 (a)↔(c) delta: 24 issue(s) place differently when every note-cell mention counts: #214→number #375→number #526→number #535→number #578→number #624→number #633→number #652→number #696→number #732→number #928→number #938→number #952→number #953→number #954→number #1008→number #1022→number #1032→number #1039→number #1051→number #1160→number #1250→number #1274→number #1275→number
+    self-contradicting sub-list (0): 
+    reused numbers (8): #559 #561 #642 #646 #648 #660 #741 #921
+(c) R1 × R2: 1 issues / 1 lines / 1 matches
+(c) R1w × R2: 1 issues / 1 lines / 1 matches
+(c) R1 × R2+OWNER: 2 issues / 3 lines / 3 matches
+(c) R1w × R2+OWNER, #696 counted: 2 issues / 3 lines / 3 matches
+(c) R1w × R2+OWNER, #696 excluded (Q25): 1 issues / 1 lines / 1 matches (excluded #696)
+    list (c) as ruled: #1119
+(d) 1 rows: 124b (status "STEP 2 of 11") · excluded 9: 2a0f (status reads closed); 51 (pointer row (plan row N)); 51b (status reads closed); 58 (status reads closed); 88 (status reads closed); 108 (status reads closed); 135a (pointer row (plan row N)); 165 (pointer row (plan row N)); 173 (pointer row (plan row N))
+(e) type (i)+§0 refs 73 · unmatched 1 · resolved via §0 2 (6→B-TRANSCRIPT-ARCHIVE, 160a→B-CREDENTIALS-PRIVATE-REPO) · "after row N" 137, unmatched 1
+    unmatched: 78:19b
+(f) 5 lines / 5 ids: §4:51:B-PATTERN-ENUM-DRIFT §4:55:B-RTB-REFRESH-CONSOLIDATE §0:B-MEASURE-GATE §0:B-TOKEN-WATCH §5:B-XSTOCK-FEE-CONTRACT
+(a) 0: 
+(g) §6: recount {"CC-A":91,"CC-INFRA":55,"CC-C":88,"CC-B":99} · table {"CC-C":85,"CC-INFRA":54,"CC-B":100,"CC-A":91} · DISAGREE, alert=true, commit null · stated Total 330 vs cells 330 (agree)
+(g′) after-live recount: headline stated 248 vs rule 248 · al 0 · agrees
+owner sources over the 537 OPEN issues (shown-as): {"ownerLine":489,"homeLine":32,"filer":15,"placingLine":0,"unknown":1}
+(b′) placed but ownerless (1): #1261 (owner ?)
+owner per-source counts (overlapping): {"ownerLine":489,"homeLine":459,"filer":348}
+    10-item hand-check sample, ownerLine: #144=CC-C #148=CC-INFRA #151=CC-B #152=CC-A #155=CC-INFRA #156=CC-B #157=CC-INFRA #158=CC-A #159=CC-A #160=CC-A
+    10-item hand-check sample, homeLine: #160=CC-A #174=CC-A #200=CC-A #211=CC-A #214=CC-A #225=CC-A #237=CC-B #238=CC-A #297=CC-A #303=CC-A
+    10-item hand-check sample, filer: #206=CC-B #297=CC-C #337=CC-B #340=CC-A #341=CC-A #443=CC-A #444=CC-B #445=CC-B #446=CC-A #448=CC-A
+counts {"h":954,"n":838,"o":537,"a":[0,0],"b":[528,9,345,175,1,7,5,0,0,1,1,2],"c":[1,1,1],"cx":1,"d":1,"dx":9,"e":[73,2],"f":[5,5],"g":1,"sc":0,"r":8,"al":0,"po":1,"hv":[176,3,96,77,0]}
+title (63): Weekly plan census 2026-W53: sprint plan vs ledger (owner CC-A)
+body (922):
+Weekly plan census 2026-W53 at 605a73a. owner=CC-A, do not ack. action="run the weekly census worklist; resolve this row when the listed items are dispositioned".
+(a) new reports: 0 not closed in plan, 0 in no plan line [owner ? 0]
+(b) OPEN 537: placed 528 (by # 345, HOME batch 175, parked 1, roadmap 7), unplaced 9 [owner ? 0]; handed over 176: 3 unplaced, 96 placed, 77 closed; self-contradicting 0, reused 8; placed but ownerless 1
+(c) dated homes: 1 issues / 1 lines (excluded by name 1) [owner ? 0]
+(d) id-less plan rows: 1 (excluded 9) [owner ? 0]
+(e) after-references: 210, 2 name no earlier row [owner ? 0]
+(f) not-closed plan lines with a report: 5 NEW of 5 [owner ? 0]
+(g) §6 recount vs table: CC-B 99/100, CC-C 88/85, CC-INFRA 55/54; not recounted with §4
+Full lists: metadata.lists of this row (read by id in /var/log/dawntrader/system-alerts.jsonl); box file /var/lib/governance-checker/census/2026-W53.json.

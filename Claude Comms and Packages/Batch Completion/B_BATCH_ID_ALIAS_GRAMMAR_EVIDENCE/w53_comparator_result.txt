@@ -1,0 +1,23 @@
+B-BATCH-ID-ALIAS-GRAMMAR OBJ-4 — W53 census comparator, run 2026-12-28 ~09:55Z by CC-A, per p10_census_prereg.txt amendments 1-4.
+
+THE TICK: gov-plancensus:2026-W53 = alert f883ead4-9684-47c3-97dc-ef84f9f3724a, triggers_at 2026-12-28T09:19:04Z,
+graded ref 605a73a42f67fa19e8c09a5e713245b30ab373d0 (metadata.ref).
+
+WHAT WAS RUN at that ref: two worktrees at 605a73a; "old" has scripts/governance-checker checked out from 7dc9b95aa,
+"new" unchanged. In each: node scripts/governance-checker/census.mjs --ref 605a73a42f67fa19e8c09a5e713245b30ab373d0.
+Outputs: w53_old.txt, w53_new.txt (this folder).
+
+INSTRUMENT CHECK: the new-tree dry run reproduces the live tick exactly — body 922 chars, identical text; counts identical
+(b [528,9,345,178,0,5,5,0,0,1,1,2], d 0, dx 8, w 8, f [5,5] in the dry run which has no prevF, live f [0,5]).
+
+PREDICTION 1, list (f): live tick lists.f.new = [] ; lists.f.all = the 5 standing keys
+  (§4:51:B-PATTERN-ENUM-DRIFT §4:55:B-RTB-REFRESH-CONSOLIDATE §0:B-MEASURE-GATE §0:B-TOKEN-WATCH §5:B-XSTOCK-FEE-CONTRACT).
+  Old-grammar run at the same ref: the same 5 lines / 5 ids. Every NEW key (none) appears in the old run. PASS.
+PREDICTION 2, list d: live lists.d = [] — "124b" absent. Old run: "(d) 1 rows: 124b (status STEP 2 of 11)" — present. PASS.
+PREDICTION 3, list dx: live lists.dx = 51 51b 58 88 108 135a 165 173 — "2a0f" absent. Old run: excluded 9, first "2a0f (status reads closed)" — present. PASS.
+Neither row is gone from the plan at the ref (both appear in the old run), so neither prediction is VOID.
+
+EXPECTED NOISE, not predicted: count b (HOME batch 178/175, parked 0/1, roadmap 5/7) is window-dependent and was not predicted as numbers
+(amendment 2); count w and list w are NEW-only (row 1d B-PLAN-WINDOW-EXPIRY, not grammar).
+
+VERDICT: PASS on all three pre-registered predictions.
