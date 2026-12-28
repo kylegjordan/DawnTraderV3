@@ -441,5 +441,9 @@ describe('the read driver (offline parts)', async () => {
     expect(w.histTo).toBe('2026-12-28T21:15:00Z');
     expect(w.histFrom).toBe('2026-12-23T13:00:00Z');
     expect(symbolsSql('2026-12-28T21:00:00Z')).toMatch(/interval '24 hours'/);
+    // a control window after the last moment stretches both spans to its end; one inside them changes nothing
+    const late = windows(from, Date.parse('2026-12-28T21:00:00Z'), 5, Date.parse('2026-12-29T03:00:00Z'));
+    expect(late).toEqual({ ...w, histTo: '2026-12-29T03:00:00Z', minTo: '2026-12-29T03:00:00Z' });
+    expect(windows(from, Date.parse('2026-12-28T21:00:00Z'), 5, Date.parse('2026-12-28T20:00:00Z'))).toEqual(w);
   });
 });

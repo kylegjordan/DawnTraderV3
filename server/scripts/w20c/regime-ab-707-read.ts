@@ -196,14 +196,20 @@ function readServing(): ServingRead & { at: string } {
   return { ...parseServingRead(out), at: iso(Date.now()) };
 }
 
-/** The read's windows: history for the stored/whole series, and the raw 1m span the live part of either arm can reach. */
-export function windows(fromMs: number, toMs: number, historyDays: number): { histFrom: string; histTo: string; minFrom: string; minTo: string } {
-  const histTo = bucketOf(toMs) + BUCKET_MS;
+/**
+ * The read's windows: history for the stored/whole series, and the raw 1m span the live part of either arm can reach.
+ * `reachToMs` (the control window's end, on a 15m boundary) stretches both spans forward when the control sits after the
+ * last moment — the Dec 29 read's control is 00:00-03:00Z, after a session whose moments end 21:00Z. Safe for the arms:
+ * each cuts its series at its own moment (stored and whole bars below the live boundary, minutes visible by `t`), so bars
+ * after the last moment reach no arm; they are read for the control and the recount only.
+ */
+export function windows(fromMs: number, toMs: number, historyDays: number, reachToMs: number | null = null): { histFrom: string; histTo: string; minFrom: string; minTo: string } {
+  const histTo = Math.max(bucketOf(toMs) + BUCKET_MS, reachToMs ?? -Infinity);
   return {
     histFrom: iso(bucketOf(fromMs) - historyDays * 86_400_000),
     histTo: iso(histTo),
     minFrom: iso(bucketOf(fromMs - LIVE_WINDOW_MS) - BUCKET_MS),
-    minTo: iso(toMs),
+    minTo: iso(Math.max(toMs, reachToMs ?? -Infinity)),
   };
 }
 
@@ -217,10 +223,10 @@ async function main(): Promise<void> {
   if (toMs > Date.now()) throw new Error('--moments-to is in the future');
   const step = int('step-minutes');
   const chunk = int('chunk');
-  const w = windows(fromMs, toMs, int('history-days'));
   const atrEnd = process.argv.includes('--atr-end') ? arg('atr-end') : null;
   const opt = (name: string) => (process.argv.includes(`--${name}`) ? arg(name) : null);
   const control = [opt('control-from'), opt('control-to')];
+  const w = windows(fromMs, toMs, int('history-days'), control[1] === null ? null : Date.parse(control[1]));
   if ((control[0] === null) !== (control[1] === null)) throw new Error('--control-from and --control-to go together');
   if (control[0] !== null) {
     const [cf, ct] = control.map((x) => Date.parse(x as string));
