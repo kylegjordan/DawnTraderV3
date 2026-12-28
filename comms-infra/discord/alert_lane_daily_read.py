@@ -281,16 +281,21 @@ def largest_group(groups):
     return tmpl, owner, len(ids), len(groups), tied
 
 
-def report(days, churn, jc, due, head_label, since, until, inst=None, unjoined_detail=True, journal_given=True):
+def report(days, churn, jc, due, head_label, since, until, inst=None, unjoined_detail=True, journal_given=True,
+           archive_given=True):
     print("P6 OBSERVATION READ  window [%s, %s)  ref head %s" % (since, until, head_label))
     for day in sorted(set(day_list(since, until)) | set(days) | set(jc)):
         d = days.get(day) or new_day()
         j = jc.get(day)
         n = len(d["agree"]) + len(d["differs"]) + len(d["rule_only"]) + len(d["unjoined"]) + len(d["precedent"])
         print("== %s  lane markers %d: agree %d · OWNER DIFFERS %d · right owner, rule not stated %d · "
-              "fallback-to-precedent %d · unjoined %d (no live row) · no rule text %d"
+              "fallback-to-precedent %d · unjoined %d (no live row%s) · no rule text %d"
               % (day, n, len(d["agree"]), len(d["differs"]), len(d["rule_only"]), len(d["precedent"]),
-                 len(d["unjoined"]), d["no_rule_text"]))
+                 len(d["unjoined"]),
+                 # Gate C condition 2 (Langston 1587192432397787269): say whether the archive was in the read, the
+                 # journal's n/a - UNREAD pattern. Without it, a resolved row compacted out of the live file is unjoined.
+                 "" if archive_given else "; archive n/a - UNREAD, a compacted resolved row counts here",
+                 d["no_rule_text"]))
         if n == 0 and not d["escalated"] and not (j and j["lines"]):
             print("   EMPTY READ - a silent day is not a passing one; the lane %s"
                   % ("logged nothing in the journal this day" if journal_given else "ran: UNREAD (no journal given)"))
@@ -416,14 +421,16 @@ def self_test():
         l.startswith("== 2026-11-22") for l in out) else None
     buf2 = io.StringIO()
     with contextlib.redirect_stdout(buf2):
-        report(days, churn, {}, 0, "x", "2026-11-21T00:13:33", "2026-11-22T00:00:00", journal_given=False)
+        report(days, churn, {}, 0, "x", "2026-11-21T00:13:33", "2026-11-22T00:00:00", journal_given=False,
+               archive_given=False)
     expect.update({"pins": ["9" * 40, "b" * 40, "c" * 40], "pin_differs": [pmk[0][0]], "pin_agree": [pmk[1][0]],
                    "pin_labels": {"pin-b": 1, "pin-c": 1}, "head_agree": 2,
                    "lane_chose": [(ids[1], "CC-A", "prefix:pre-", "CC-C"), (ids[2], "CC-B", "fallback", "CC-INFRA")],
                    "largest": ("t", "CC-A", 2, 6, 0),
                    "c2_printed": 1, "empty_22": True, "empty_21": False,
                    "days_listed": ["2026-11-21", "2026-11-22"], "days_to_0013": ["2026-11-21", "2026-11-22", "2026-11-23"],
-                   "template_sym": "Price stale <SYM> for <N> min", "f3_unread": 1})
+                   "template_sym": "Price stale <SYM> for <N> min", "f3_unread": 1, "archive_unread_given": 0,
+                   "archive_unread_on_every_day_line": True})
     got.update({"pins": [p_[1] for p_ in pins], "pin_differs": [r[0] for r in pd["differs"]],
                 "pin_agree": [r[0] for r in pd["agree"]], "pin_labels": dict(pd["recomputed_at"]),
                 "head_agree": len(hd["agree"]),
@@ -436,7 +443,10 @@ def self_test():
                 "days_listed": day_list("2026-11-21T00:13:33", "2026-11-23T00:00:00"),
                 "days_to_0013": day_list("2026-11-21T00:13:33", "2026-11-23T00:13:33"),
                 "template_sym": template_of({"title": "Price stale BTC/USD for 12 min"}),
-                "f3_unread": sum(1 for l in buf2.getvalue().splitlines() if "journal n/a - UNREAD" in l)})
+                "f3_unread": sum(1 for l in buf2.getvalue().splitlines() if "journal n/a - UNREAD" in l),
+                "archive_unread_given": sum(1 for l in out if "archive n/a - UNREAD" in l),
+                "archive_unread_on_every_day_line": (lambda ls: bool(ls) and all("archive n/a - UNREAD" in l for l in ls))(
+                    [l for l in buf2.getvalue().splitlines() if l.startswith("== ")])})
     bad = [k for k in expect if expect[k] != got[k]]
     for k in expect:
         print(("ok   " if k not in bad else "FAIL ") + "%s expected %r got %r" % (k, expect[k], got[k]))
@@ -519,7 +529,8 @@ def main():
         print("refused: a pinned commit could not be read (%s)" % (e.stderr or "")[:200].strip(), file=sys.stderr)
         return 2
     inst = installed_vs_ref(a.installed_dir, a.git_dir, head) if a.installed_dir else None
-    report(days, churn, jc, due_count(rows, now), head_label, since, until, inst, journal_given=bool(a.journal))
+    report(days, churn, jc, due_count(rows, now), head_label, since, until, inst, journal_given=bool(a.journal),
+           archive_given=bool(a.alerts_archive))
     return 0
 
 

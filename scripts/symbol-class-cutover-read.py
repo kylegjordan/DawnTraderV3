@@ -27,6 +27,11 @@ PATH = '/var/log/dawntrader/system-alerts.jsonl'
 # B-XSTOCK-SCAN-STALLS design B r2: compaction moves resolved rows older than 7 days to the archive. It is read FIRST
 # and the live file second, so the last row per id still wins and family_rows_resolved / ids do not shrink. An archive
 # that exists but cannot be opened raises, so no COUNT line prints (the read did not finish, never "nothing").
+# A single UNPARSEABLE line is skipped, as the live read always did, and the archive read does the same on purpose
+# (Langston, Gate C call 2). A skipped ARCHIVE line can
+# only have been a resolved row, and resolved rows are excluded from family_rows_open and flagged, so the skip cannot
+# move the two numbers this read exists for: it can shorten only ids= and family_rows_resolved=. Refusing the whole
+# file over one line would trade a short count for no count.
 ARCHIVE = '/var/log/dawntrader/system-alerts.archive.jsonl'
 
 # = INSTRUMENT_ALERT_FAMILIES in server/services/instrument-alert-keys.ts

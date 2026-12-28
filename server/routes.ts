@@ -6255,7 +6255,11 @@ export async function registerRoutes(app: Express): Promise<{ httpServer: Server
   // GET  /api/system-alerts
   //      Returns entries in (state: active | scheduled), sorted triggers_at ASC.
   //      Query params: ?state=<s>, ?category=<c>, ?archive=1 (also read the resolved-alert archive; 503 when it is
-  //      unreadable, never a silent live-only answer — B-XSTOCK-SCAN-STALLS design B r2 §1, ruling C2)
+  //      unreadable, never a silent live-only answer — B-XSTOCK-SCAN-STALLS design B r2 §1, ruling C2).
+  //      ?archive=1 adds rows only together with ?state or ?category: with neither, the default active|scheduled
+  //      filter runs after the read and every archived row is resolved, so a bare ?archive=1 returns no archived row
+  //      (it still reads the archive, and still answers 503 when it is unreadable). ?archive=1&state=resolved and
+  //      ?archive=1&category=<c> both return them; it deliberately does not imply state=resolved (Gate C call 4).
   //
   // POST /api/system-alerts/:id/acknowledge
   //      Body: { "by": <a canonical actor — see ALERT_ACTORS in the service> }

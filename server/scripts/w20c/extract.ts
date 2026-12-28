@@ -1088,17 +1088,20 @@ export function sshTransport(target = STAGING): DtSqlTransport {
  * B-XSTOCK-SCAN-STALLS design B r2: the script reads the resolved-alert archive FIRST and the live file second (the
  * later row per id wins), so compaction moving resolved rows out of the live file cannot shrink POOL-FAMILY to zero
  * and trip the refusal below. An archive that exists but cannot be opened fails the script, which reads as a reason.
+ * The merge is the whole later ROW per id, not a per-field update (Langston, Gate C nit): the two were the same under
+ * one file and are not under two, where a field present only on the older copy would survive into the answer. Both
+ * files are opened utf-8 with errors=replace, as symbol-class-cutover-read.py does.
  */
 export const POOL_CHECK_PY = `import json,sys,datetime,os
 since=datetime.datetime.fromisoformat(sys.argv[1].replace('Z','+00:00'))
 rows={}
 archive='/var/log/dawntrader/system-alerts.archive.jsonl'
 for path in ([archive] if os.path.exists(archive) else [])+['/var/log/dawntrader/system-alerts.jsonl']:
-  for l in open(path):
+  for l in open(path,encoding='utf-8',errors='replace'):
     try: r=json.loads(l)
     except Exception: continue
     k=r.get('dedupe_key') or ''
-    if k.startswith(('db-pool-wait','db-pool-acquire','db-unreachable')): rows.setdefault(r.get('id'),{}).update(r)
+    if k.startswith(('db-pool-wait','db-pool-acquire','db-unreachable')): rows[r.get('id')]=r
 def ts(t):
     try: return datetime.datetime.fromisoformat(str(t).replace('Z','+00:00'))
     except Exception: return None

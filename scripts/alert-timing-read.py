@@ -7,8 +7,11 @@
 #   holds  — criterion (a), read daily by CC-C (ANALYST) until 1,000 engine holds, interim at 300: the distribution of
 #            hold_ms over role=index.js held lines in [since, until). Population: lock acquisitions through withLock in
 #            system-alerts.ts by the engine process. NOT every acquisition on the alerts file: the watchdog store
-#            (watchdog-alert-store.mjs) takes the same lock and records nothing (31 watchdog-sourced rows all-history,
-#            0 on Dec 24, 3 on its busiest day — Langston's measure).
+#            (watchdog-alert-store.mjs) takes the same lock and records nothing. Magnitude, measured 2026-12-28 on the
+#            live file (6,748 ids, last row per id): 29 rows with metadata.source == 'staging-liveness-watchdog'
+#            (28 with a dedupe_key starting 'watchdog-'; 29 either), 0 created on Dec 24, 2 on the busiest day
+#            (2026-07-16). Small either way. (An earlier figure of 31 / 3 had no stated predicate and did not reproduce:
+#            Langston Gate C 1587192432397787269, re-measured by CC-C the same evening.)
 #   bursts — criterion (b'), read once by CC-C after the first US-open hour after deploy: per minute, attempted
 #            (held + refused), landed (held, wrote), no-op holds (held, not wrote: a deduped add parses the whole file
 #            and writes nothing — a full-cost hold), threw (refused). Every role, broken out.

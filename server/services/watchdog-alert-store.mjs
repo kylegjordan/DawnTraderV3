@@ -228,8 +228,13 @@ async function readLedger(ledger) {
  * spans only. It is consulted only where a live miss would otherwise decide something (a pinned match, an info key),
  * never for a new attempt's own id, so posting a new alert never depends on the archive.
  * `onUnreadable`: 'throw' where a wrong guess drops or mis-closes a queue head (the pinned match); 'pass' where the
- * cost of a guess is one duplicate info row, which is better than a refused alert. 'pass' only logs: this store
- * does not raise the alert-archive-unreadable page itself (the TypeScript readers do, via noteArchiveUnreadable).
+ * cost of a guess is one duplicate info row, which is better than a refused alert. 'pass' logs and raises no page
+ * from here, by choice, not by impossibility: the deferred page (noteArchiveUnreadable's setImmediate +
+ * flushArchiveUnreadablePage) exists for a caller holding this lock, and commitWatchdogAttempt already takes an
+ * injected callback. What carries the choice (Langston, Gate C call 1): (a) the cost is bounded at ONE duplicate info
+ * row, because commitWatchdogAttempt latches state.infoClosed and enqueueWatchdogAlert returns early on it; (b) every realistic
+ * unreadable reason is FILE state, not process state, so an app-side reader of the same archive raises the page
+ * within one compaction cycle. If (b) stops holding, route this arm through the injected callback.
  */
 function archivedRow(ledger, query, onUnreadable) {
   const found = lookupArchive(ledger, query);
@@ -315,6 +320,9 @@ export function recoverWatchdogAttempt(ledger, key, id, makeResolved) {
     const live = byId.get(head.matchedId);
     const matched = live ?? (() => { const row = archivedRow(ledger, { id: head.matchedId }, 'throw'); return row && { row }; })();
     if (!matched || matched.row.dedupe_key !== key) return null;
+    // An archive row comes back as { row } with no start/end; writeLedgerRow would treat that as a whole-ledger span.
+    // Every archived row is resolved (scanArchiveBytes, rowAt), so the write branch below cannot take it: say so here.
+    if (!live && matched.row.state !== 'resolved') throw new Error(`watchdog row ${head.matchedId}: an archive row that is not resolved`);
     let row = matched.row;
     if (row.state === 'resolved') {
       await flushLedger(ledger);

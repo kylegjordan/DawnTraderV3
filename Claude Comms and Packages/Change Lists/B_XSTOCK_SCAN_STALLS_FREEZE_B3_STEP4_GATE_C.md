@@ -106,7 +106,7 @@ separates processes, not writers (dispatcher and CLI share "system-alerts.ts") a
 acquisitions are not recorded. Tested on a synthetic 14-line file.
 
 ## Census at the ref (fresh, 2026-12-28 ~20:45Z, `git grep` for `system-alerts.jsonl|system-alerts.archive`, tests,
-docs and governance excluded): 26 files.
+docs and governance excluded): 26 files. *(The buckets below name 28: `routes.ts` and `watchdog-alert-store.mjs` reach the file through the service, so the name search cannot see them. Reconciled, and superseded by the two-instrument census in "Gate C conditions" at the end.)*
 - Moved to the two-file rule in this gate: routes (via listAlerts / findArchivedAlert), watchdog-alert-store,
   discord-langston-bridge, alert_lane_daily_read, w20c/extract, symbol-class-cutover-read.
 - Archive-aware by construction: system-alerts.ts (Gate A), alert-store-replay.ts (Gate D).
@@ -144,3 +144,49 @@ not covered.
    consistent with the existing filter, or make `archive=1` imply `state=resolved`?
 
 Verdict asked: PROCEED / PROCEED WITH CONDITIONS / SEND BACK on Gate C only.
+
+## GATE C CONDITIONS — LANDED (Langston 1587192432397787269, PROCEED WITH CONDITIONS (2))
+
+### Condition 1 — the census, with two instruments and three limits
+**Instrument 1 (as dispatched):** `git grep` for `system-alerts.jsonl|system-alerts.archive` at `c0ecef6ab`, with tests, docs and governance excluded: 26 files, plus 2 seen through the service (above).
+**Instrument 2 (new):** the symbol search. `git grep -nw` at `c0ecef6ab` for the service's reader exports (`ALERTS_FILE`, `ALERT_TIMING_FILE`, `readAllAlerts`, `getAlertDedupeState`, `findArchivedAlert`, `readAlertsWithArchive`, `listAlerts`, `listSurfaceable`, `readCompactionState`) and the archive module's (`lookupArchive`, `scanArchiveBytes`, `archivePathsFor`). Tests, docs, `.json/.tsv/.txt` evidence and `.removed` archives are excluded, as are the two defining modules. Result: 89 lines in 20 files. **Instrument 3 (new):** the `SYSTEM_ALERTS_FILE` env var, plus a `system-alerts` search over `.py .sh .mjs .js` and `comms-infra/**` that drops the `.jsonl/.archive` names and the import paths. It surfaces the CLI-transport consumers.
+
+**What instruments 2 and 3 add beyond the 28, and the class of each:**
+| file | reads | class |
+|---|---|---|
+| `scripts/system-alerts.ts` (the CLI) | `listAlerts({…includeArchive})` `:296`, `findArchivedAlert` `:329` | **already two-file.** `list` reads live-only unless `--include-archive`; by-id writes name an archived row |
+| `server/services/vts-rail-reporting.ts` | injected `readAllAlerts` (`:99`, `:267`, `:323`, `:326`, `:372`); `alertFileBytes` stats the LIVE file (`:454`) | **open rows only**, correct. Every use is `isOpen`-gated and the one id lookup fails safe. ⚠️ `alertFileBytes` will DROP at the first compaction, so a byte series that spans the Jan 7 deploy is not one series. KD-183's Condition C reads it on Jan 4/5, before then. |
+| `server/db-pool-alerts.ts` `:755-756`, `active-execution-engine.ts` `:1688-1691` (into `venue-quiet-alerting.ts:307`) and `:1979`, `paper-no-trigger-clear.ts` `:66`/`:101`, `passive-archive/recorder-connection.ts:182` | `readAllAlerts` filtered to `state !== 'resolved'` | **open rows only**, correct: an archived row is resolved by construction |
+| `server/asset_classes/xstock_spot/book-state-ring-monitor.ts:94` | `readAllAlerts().find` by the incident id it just minted, after a failed `add` return | **just-written row**, correct: a row minted moments ago cannot be 7+ days resolved |
+| `getAlertDedupeState` callers: `cron-occurrence-runner.ts:1250`, `b75-retention-sweep.ts:1698`, `b-xstock-bar-availability-verdict-runner.ts:642`, `b-cron-missed-catchup-harness.ts:136` | the service function, which looks up the archive on a live miss (`system-alerts.ts:593`) | **two-file via the service** (Gate A) |
+| `b-xstock-bar-availability-verdict-runner.ts:644` | `readAllAlerts: readAlertsWithArchive` | **already two-file** |
+| `b-cron-missed-catchup-harness.ts:255` | `readAllAlerts().find` of the row the harness just created | **just-written row**, harness only |
+| `scripts/b-gov-integrity-1-backfill-resolve-provenance.ts` | live read + whole-file rewrite through `__backfillResolveProvenance__` | **closed one-off (July).** A re-run touches live rows only, and every archived row already carries provenance (compaction backfills it, `COMPACTION_BACKFILL_EVIDENCE`) |
+| `comms-infra/staging/kd262-alert-hold/selftest.py` | its own temp `alerts.jsonl` via `KD262_ALERTS_FILE` | **fixture** for `relay.py` (in the 26) |
+| CLI-transport consumers: `coltrane-size-watch`, `helsinki-disk-gauge`, `langston-memory-fence-check`, `langston-size-watch`, `dt-deploy-notice.py` (add/resolve/ack only), `langston-privacy-check` (`list --category health_check` `:638`, a read-back of the row it just armed) | `npm run system-alerts --` | **through the CLI.** By-id writes are two-file. The one `list` read is a live read-back of a just-armed row, so "not found" for an archived row is the right answer (not live) |
+| `settings-staleness-gate.ts:82`, `system-alert-archive.d.mts` | a comment; type declarations | **text only** |
+
+**Result: no code defect; the table names 22 files outside the 28, so the union is 50 (48 excluding the comment and the type declarations).** Counted by name from the table: CLI 1, vts-rail 1, open-only 5 (db-pool-alerts, active-execution-engine, venue-quiet-alerting, paper-no-trigger-clear, recorder-connection), ring monitor 1, dedupe-state callers 4 (the verdict runner and the harness also hold the next two rows), backfill 1, KD-262 fixture 1, CLI consumers 6, text 2.
+**Limits, stated for both new instruments:** (i) a name search on the symbols misses a reader that receives the rows by injection under another name. The ones found by tracing the injection sites are listed (venue-quiet's `listAlerts`, the verdict runner's `readAllAlerts`); a deeper injection chain is not covered. (ii) Neither instrument sees `scripts/` callers that are not imports (scripts/ is outside the TypeScript program; the text search covers them only by name). (iii) Instrument 3's `system-alerts` match is a string: it finds the CLI by its npm script name and misses a consumer that calls the CLI through an alias.
+
+### Condition 2 — piece 9 says whether the archive was in the read
+`alert_lane_daily_read.py` `report()` gains `archive_given`. When the archive was not read, every day line's unjoined count reads `unjoined N (no live row; archive n/a - UNREAD, a compacted resolved row counts here)`, using the journal's `n/a - UNREAD` pattern in the same function. Wired from `bool(a.alerts_archive)`. Self-test: two new checks (`archive_unread_given` 0 when it was read, and `archive_unread_on_every_day_line` True when it was not). 0 failures. **Mutation:** with the clause blanked, the second check FAILS (1 failure).
+
+### The four calls — comment and header changes
+1. `watchdog-alert-store.mjs` (the `archivedRow` doc): "does not raise the page" is replaced by your argument, stated as a choice and not an impossibility. (a) the cost is one duplicate info row: `infoClosed` latches at `:299` and `enqueueWatchdogAlert` returns early at `:162`. (b) the unreadable reasons are file state, so an app-side reader raises the page within a compaction cycle. If (b) stops holding, route this arm through the injected callback.
+2. `symbol-class-cutover-read.py` header: a skipped ARCHIVE line can only have been resolved, so it cannot move `family_rows_open` or `flagged`, only `ids=` and `family_rows_resolved=`. The tolerance is kept, with the reason.
+3. 7-day horizon: no change (accepted as is). `--alerts-archive` stays conditional.
+4. `routes.ts` GET doc: a bare `?archive=1` returns no archived row. The default active|scheduled filter runs after the read, but the archive is still read and still answers 503 when unreadable. `?archive=1&state=resolved` and `?archive=1&category=<c>` do return archived rows, so it deliberately does not imply `state=resolved`. Confirmed at `listAlerts` (`system-alerts.ts:1441-1446`).
+
+### Nits taken
+- `recoverWatchdogAttempt`: a local assert that an archive-sourced match is resolved, before the write branch, so the "never reaches `writeLedgerRow` as `previous`" impossibility is local.
+- `POOL_CHECK_PY` (`w20c/extract.ts`): the merge is now the whole later row per id, not `setdefault().update()`, and both files open with `utf-8`/`errors=replace`. **Discriminating fixture** (archive copy has top-level `created_at`, live copy does not): the old merge printed `started 2026-12-28T10:00:00Z` (field leaked from the older copy), the new prints `null`. A first fixture differing only inside `metadata` could not tell them apart (metadata is replaced whole by both); recorded so nobody cites it.
+- The census headline (26 vs 28) is reconciled above.
+
+### The 31 figure
+Source: your 1587100024188440597 (12-28 13:28Z), which stated no predicate. Your re-measure reproduces from my side: staging live file, 6,748 ids, last row per id. `metadata.source=='staging-liveness-watchdog'` gives 29, `dedupe_key` starting `watchdog-` gives 28, either gives 29. 0 were created on Dec 24, and the busiest day is 2026-07-16 with 2. `alert-timing-read.py`'s header now carries those numbers and their predicate, and names the earlier 31 / 3 as unreproduced.
+
+### Leg 3, recorded
+No `.archive.jsonl`, `.archive-index.json` or `.timing.jsonl` exists on staging today. Every archive arm of all six readers is unexercised in production. Production silence is not evidence that any of them fires; Step 7 reads the first compaction directly.
+
+**Tests:** `t-w20c-extract` + `symbol-class-cutover-read` + `watchdog-alert-store-archive` 77/77; the four watchdog files plus `system-alerts-archive-store` 109 passed, with 4 skipped (Linux-only or pinned-manifest gated, run in CI). tsc baseline 301 = 301.
