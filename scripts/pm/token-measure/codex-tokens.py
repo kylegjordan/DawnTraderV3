@@ -161,7 +161,7 @@ def self_test():
     assert sum(totals[turn]['gross'] for turn in direct | repairs) == 300
     wait = f'bash chores/ci-wait.sh {"a" * 40}'
     other_wait = f'bash chores/ci-wait.sh {"b" * 40}'
-    jobs = '\n'.join(sorted(classifier['CI_SUCCESS_ROWS']))
+    jobs = '\n'.join(sorted(classifier['CI_SUCCESS_ROW_SETS'][0]))  # four jobs, before the B-CI-SPLIT-SLOW-TESTS cut-over
     rows = [('failed', wait, True, 'CHORE-FAIL ci-wait stage=timeout: still running'),
             ('unrelated', 'gh run list --repo example/unrelated', False, ''),
             ('other_ref', other_wait, False, f'{jobs}\nCI GREEN 4/4 {"b" * 40}'),
@@ -210,6 +210,15 @@ def self_test():
         ('false_green', expanded_wait, False, genuine_green.replace('Docker Build\tsuccess', 'Docker Build\tskipped')),
     ])
     assert 'false_green' not in direct
+    six = '\n'.join(sorted(classifier['CI_SUCCESS_ROW_SETS'][1]))  # six jobs, after the cut-over
+    six_green = f'{six}\nCI GREEN 6/6 {"a" * 40}'
+    attempts, direct, failures, _, _ = scan_commands([('save', 'git push', False, ''),
+                                                      ('success6', expanded_wait, False, six_green)])
+    assert attempts['success6'][CI] == 1 and 'success6' in direct and not failures
+    _, direct, _, _, _ = scan_commands([('save', 'git push', False, ''),
+                                        ('false_green6', expanded_wait, False,
+                                         six_green.replace('Mutation tests (birth cap)\tsuccess', 'Mutation tests (birth cap)\tskipped'))])
+    assert 'false_green6' not in direct
     _, _, failures, repairs, pending = scan_commands([
         ('failed', wait, True, 'CHORE-FAIL ci-wait stage=timeout: still running'),
         ('expanded_success', expanded_wait, False, genuine_green),
@@ -221,6 +230,7 @@ def self_test():
     print('PASS: a masked shell-variable wait counts the attempt and keeps unresolved repair usage for ledger audit')
     print('PASS: mixed CI-wait results retain unresolved repair usage across a green retry of the fallback SHA')
     print('PASS: a complete expanded-path success counts as a CI attempt while repair closure still requires a direct wait')
+    print('PASS: the six-job set after the B-CI-SPLIT-SLOW-TESTS cut-over counts the same way; a skipped sixth-set job does not')
 
 
 def main():

@@ -1,19 +1,31 @@
 import json,glob,os,collections,re
 
-CI_GREEN = re.compile(r'CI GREEN 4/4 ([0-9a-f]{40})[ \t]*')
-CI_JOBS = {'TypeScript Check (baseline gate)', 'Test Suite', 'Build', 'Docker Build'}
-CI_SUCCESS_ROWS = {f'{job}\tsuccess' for job in CI_JOBS}
+# ci-wait.sh prints one "<job>\t<conclusion>" row per job, then "CI GREEN <n>/<n> <sha>" with n = its job count.
+# Every job set CI has had is listed, oldest first, so transcripts from before a cut-over still classify
+# (B-CI-SPLIT-SLOW-TESTS P-4: four jobs before its cut-over, six after).
+CI_JOB_SETS = (
+    ('TypeScript Check (baseline gate)', 'Test Suite', 'Build', 'Docker Build'),
+    ('TypeScript Check (baseline gate)', 'Test Suite', 'Build', 'Docker Build',
+     'Mutation tests (dt-sql)', 'Mutation tests (birth cap)'),
+)
+CI_SUCCESS_ROW_SETS = tuple(frozenset(f'{job}\tsuccess' for job in jobs) for jobs in CI_JOB_SETS)
+CI_GREEN = re.compile(r'CI GREEN ([0-9]+)/\1 ([0-9a-f]{40})[ \t]*')
 
 
 def ci_green_refs(output):
+    """The shas ci-wait.sh reported green: a summary line whose n rows immediately above it are
+    exactly the success rows of a known n-job set, in any order."""
     refs = set()
-    if 'CI GREEN 4/4 ' not in output:
+    if 'CI GREEN ' not in output:
         return refs
     lines = output.splitlines()
-    for index, line in enumerate(lines[4:], 4):
+    for index, line in enumerate(lines):
         summary = CI_GREEN.fullmatch(line)
-        if summary and set(lines[index - 4:index]) == CI_SUCCESS_ROWS:
-            refs.add(summary[1])
+        if not summary:
+            continue
+        n = int(summary[1])
+        if index >= n and any(len(rows) == n and set(lines[index - n:index]) == rows for rows in CI_SUCCESS_ROW_SETS):
+            refs.add(summary[2])
     return refs
 
 
