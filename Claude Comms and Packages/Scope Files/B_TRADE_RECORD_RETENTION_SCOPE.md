@@ -1,6 +1,7 @@
 # B-TRADE-RECORD-RETENTION — Scope (Step 1)
 
-**Owner:** CC-A · **Date:** 2026-07-28 (r1) · 2026-12-28 (r2, the close-out) · **change-class:** architecture
+**Owner:** CC-A · **Date:** 2026-07-28 (r1) · 2026-12-28 (r2, the close-out)
+change-class: architecture
 **Status:** r2 — the CLOSE-OUT scope, row 1e of `SPRINT_TO_LIVE_PLAN.md` (`#1122`). **Step 1 PROCEED (Langston `1587110162781708299`) with conditions C-1..C-3, folded in §0.5.** Legs 1 and 2 have been live since 2026-07-30; this revision closes the batch. **Part (2) of `B-STORAGE-CATALOG`** (booked `PHASE_19_PLAN.md:13`, Kyle-directed).
 ⚠️ **NO DEADLINE.** r1's "first irreversible loss ≈ 2026-08-09" is retired: leg 1 moved the window to 365 days and `B-TRADE-TIER-REGISTER` (`#599`) made the nightly sweep archive before it deletes. Nothing in `vts_open_trades` is deletable before 2027-05-11.
 
