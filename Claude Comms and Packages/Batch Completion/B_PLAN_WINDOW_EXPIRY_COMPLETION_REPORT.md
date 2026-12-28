@@ -27,7 +27,7 @@
 | OBJ-4 | a batch in observation with no §5 line is listed (`declaredNoLine`) | **YES** | fixtures (no line, line, alias on the line); W53 listed 5: `B-ACCUMULATION-GATE`, `B-XSTOCK-BAR-AVAILABILITY`, `B-MEASURE-GATE`, `B-TOKEN-ECONOMY`, `B-WORKFLOW-TRIM` |
 | OBJ-5 | counts, lists and alert text | **YES** (shape changed, see above) | `counts.w`, `lists.w`, box file, `(w)` line with owner count, first on the degrade ladder; P45 body 992/1000, counts object 291/300; tests 265 passed, 0 failed at this batch's fold (Langston re-ran it at Step 8); 267, 0 failed on the current tree, which adds row 1b's two |
 | OBJ-6 | the first live census carries it | **YES** | alert `f883ead4` (W53, ref `605a73a`), metadata `counts.w` = 8; the replay at the same ref and run time reproduced every list except (f), named above; Langston re-derived the `census.mjs` blob identical at `ee47b6d00`, `605a73a` and the checker's live checkout |
-| OBJ-7 | governance and my own line | **YES** | System Impact Map Monday-gate table: list (w) row and corrected wake-routing row (`b56599171`); `B-MEASURE-GATE` §5 line present; my finished `B-INSTRUMENTS-OVER-RULES` §5 line removed; `#1120` head flipped with this report's citation |
+| OBJ-7 | governance and my own line | **YES** | System Impact Map Monday-gate table: list (w) row and corrected wake-routing row (`b56599171`); `B-MEASURE-GATE` §5 line present; my finished `B-INSTRUMENTS-OVER-RULES` §5 line removed; `#1120` head flipped at Langston's Step 11 confirmation (`1587069014432153621`), in the commit that also carries this cell |
 
 ## WHAT SHIPPED
 
@@ -36,7 +36,7 @@ Crew tooling and governance only; nothing under `server/`, `shared/` or `client/
 ## REVIEW, CI, VERIFICATION
 
 - Step 1 scope approved `1586840566539485390`; Step 2 PROCEED `1586850167645151455`; Step 4 PROCEED gate B `1586873594561175788`; Step 8 PROCEED `1587049630661611602`.
-- CI of record: `52182222674` at `ee47b6d00`, 4/4 per job (Build, TypeScript Check (baseline gate), Test Suite, Docker Build). The comment fold and the governance commits ride the next green run on the branch, cited at Step 11 confirm.
+- CI of record: `52182222674` at `ee47b6d00`, 4/4 per job (Build, TypeScript Check (baseline gate), Test Suite, Docker Build). The comment fold, the governance commits and the close commit ride the next COMPLETED green run that contains them; that run is cited in the close post to Langston.
 - Step 7 on the live W53 census; no UI surface, because the census is crew tooling whose output is an alert row and a box file, both read directly.
 
 ## NEW FINDINGS
