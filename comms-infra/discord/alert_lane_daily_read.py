@@ -21,6 +21,9 @@ unjoined, never silently dropped, and never read as agreement.
 Inputs are files, so a second party re-derives the same read from the same objects:
   --inbox     /var/log/cc-discord-inbox.jsonl (Helsinki)
   --alerts    a whole copy of staging's /var/log/dawntrader/system-alerts.jsonl (never a tail - #980)
+  --alerts-archive  a whole copy of staging's system-alerts.archive.jsonl (B-XSTOCK-SCAN-STALLS design B r2): read
+              FIRST, the live file second, last row per id wins. Compaction moves resolved rows older than 7 days
+              there, so a window reaching back past 7 days is REFUSED without it (its markers would read unjoined).
   --journal   `journalctl -u discord-langston-bridge.service --since <T'> --no-pager` output (optional)
   --git-dir / --ref   where the table, register and plan are read (default: the Helsinki mirror, the lane's branch)
 Run `--self-test` first: it drives the same functions over a synthetic inbox holding one known disagreement, one
@@ -446,6 +449,7 @@ def main():
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--inbox", default="/var/log/cc-discord-inbox.jsonl")
     ap.add_argument("--alerts")
+    ap.add_argument("--alerts-archive")
     ap.add_argument("--journal")
     ap.add_argument("--git-dir", default="/srv/dawntrader-backup.git")
     ap.add_argument("--ref", default="refs/heads/migration/aws-supabase")
@@ -460,6 +464,11 @@ def main():
         return 2
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     since, until = a.since.rstrip("Z"), (a.until or now).rstrip("Z")
+    horizon = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%S")
+    if since < horizon and not a.alerts_archive:
+        print("refused: --since %s reaches past the 7-day archive horizon (%s); pass --alerts-archive, or a "
+              "resolved alert compacted out of the live file reads as unjoined" % (since, horizon), file=sys.stderr)
+        return 2
     cache = {}
 
     def git(*args):
@@ -479,8 +488,13 @@ def main():
         with open(a.inbox, encoding="utf-8", errors="replace") as fh:
             inbox = fh.readlines()
         markers, escs = lane_markers(inbox, since, until), lane_escalations(inbox, since, until)
+        alert_lines = []
+        if a.alerts_archive:                       # archive FIRST, so a live row for the same id wins
+            with open(a.alerts_archive, encoding="utf-8", errors="replace") as fh:
+                alert_lines.extend(fh.readlines())
         with open(a.alerts, encoding="utf-8", errors="replace") as fh:
-            rows = last_rows(fh)
+            alert_lines.extend(fh.readlines())
+        rows = last_rows(alert_lines)
         jc, pins = {}, []
         if a.journal:
             with open(a.journal, encoding="utf-8", errors="replace") as fh:
