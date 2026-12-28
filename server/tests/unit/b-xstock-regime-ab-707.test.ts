@@ -5,8 +5,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  BUCKET_MS, LIVE_WINDOW_MS, aggregate, armA, armB, atrWindowBounds, bucketOf, mergeNewestWins, minutesAt, minutesSql, storedSql, wholeSql,
-  type Bar, type Row1m,
+  BUCKET_MS, LIVE_WINDOW_MS, aggregate, armA, armAPrime, armB, atrWindowBounds, bucketOf, confusion, gradePrediction, mergeNewestWins, minutesAt,
+  minutesSql, positiveControl, classifyRecount, recountSql, storedSql, summarizeRecount, wholeSql, type Bar, type RecountRow, type Row1m,
 } from '../../scripts/w20c/regime-ab-707';
 
 const MIN = 60_000;
@@ -119,8 +119,122 @@ describe('helpers', () => {
   });
 });
 
+describe("arm A' — the newest 24 buckets whole, older as stored (Langston 1587072025560748063)", () => {
+  it('reads the recount for the 24 bucket starts ending at bucketOf(t), the stored value before them, and differs from arm A at the cut bucket', () => {
+    const t = T0 + 7 * MIN;
+    const r = rows(T0 - 30 * 3_600_000, t);
+    const halved = aggregate(r).map((b) => ({ ...b, volume: b.volume / 2 })); // a marker: every stored bar reads half its volume
+    const ap = armAPrime(t, halved, r);
+    expect(ap.boundaryMs).toBe(T0 - 23 * BUCKET_MS);
+    for (const b of ap.bars) {
+      if (b.timestamp >= ap.boundaryMs) expect(b.volume).toBe(b.timestamp === T0 ? 6 : 15); // forming bucket: minutes 00..05 (minute 06 is visible only at T0 + 8 min)
+      else expect(b.volume).toBe(7.5);
+    }
+    // Arm A cuts the bucket at bucketOf(t - 6 h) = T0 - 6 h (minutes 08..14 of it are live), where A' reads it as stored.
+    const a = armA(t, halved, r);
+    const cut = T0 - 6 * 3_600_000;
+    expect(a.bars.find((b) => b.timestamp === cut)?.volume).toBe(7);
+    expect(ap.bars.find((b) => b.timestamp === cut)?.volume).toBe(7.5);
+  });
+  it('refuses a bucket count that is not a positive whole number', () => {
+    expect(() => armAPrime(T0, [], [], 0)).toThrow(/positive whole number/);
+  });
+});
+
+describe('the positive control — stored must equal the recount inside the overlay', () => {
+  const whole = new Map([['A', aggregate(rows(T0, T0 + 60 * MIN))]]);
+  const from = T0;
+  const to = T0 + 60 * MIN;
+  it('PASSes when every compared bucket matches', () => {
+    const c = positiveControl(new Map([['A', aggregate(rows(T0, T0 + 60 * MIN))]]), whole, from, to);
+    expect(c).toMatchObject({ verdict: 'PASS', compared: 4, matched: 4 });
+  });
+  it('FAILs on one short bucket, and on a stored bucket the recount lacks', () => {
+    const bad = aggregate(rows(T0, T0 + 60 * MIN)).map((b, i) => (i === 2 ? { ...b, volume: b.volume - 1 } : b));
+    expect(positiveControl(new Map([['A', bad]]), whole, from, to).verdict).toBe('FAIL');
+    const extra = [...aggregate(rows(T0, T0 + 60 * MIN))];
+    const lonely = new Map([['A', extra], ['B', aggregate(rows(T0, T0 + 15 * MIN))]]);
+    const c = positiveControl(lonely, whole, from, to);
+    expect(c.verdict).toBe('FAIL');
+    expect(c.missingWhole).toEqual([{ symbol: 'B', timestamp: T0 }]);
+  });
+  it('is EMPTY, never PASS, when the window holds nothing, and refuses an off-boundary window', () => {
+    expect(positiveControl(new Map([['A', []]]), whole, from, to).verdict).toBe('EMPTY');
+    expect(() => positiveControl(whole, whole, from + MIN, to)).toThrow(/15m boundaries/);
+  });
+});
+
+describe('the named prediction — graded on fixed thresholds', () => {
+  const m = (p: number, r: number, diag = 50) => confusion([
+    ...Array.from({ length: diag }, () => ({ x: 'TREND_FRIENDLY_STABLE', y: 'TREND_FRIENDLY_STABLE' })),
+    ...Array.from({ length: p }, (_, i) => ({ x: 'TREND_FRIENDLY_STABLE', y: i % 2 ? 'IMPULSE_EXPANSION' : 'HIGH_VOLATILITY_UNSTABLE' })),
+    ...Array.from({ length: r }, (_, i) => ({ x: i % 2 ? 'IMPULSE_EXPANSION' : 'HIGH_VOLATILITY_UNSTABLE', y: 'TREND_FRIENDLY_STABLE' })),
+  ]);
+  it('CONFIRMED when the reverse cells hold a quarter or less of the predicted ones', () => {
+    expect(gradePrediction(m(12, 3))).toEqual({ predicted: 12, reverse: 3, verdict: 'CONFIRMED' });
+  });
+  it('REFUTED when the reverse cells hold half or more (symmetric or reversed)', () => {
+    expect(gradePrediction(m(6, 6)).verdict).toBe('REFUTED');
+    expect(gradePrediction(m(0, 12)).verdict).toBe('REFUTED');
+  });
+  it('UNDECIDED between, UNDERPOWERED below 10 off-diagonal pairs, and blind to the diagonal', () => {
+    expect(gradePrediction(m(10, 4)).verdict).toBe('UNDECIDED');
+    expect(gradePrediction(m(5, 1, 500)).verdict).toBe('UNDERPOWERED');
+  });
+});
+
+describe("KD-286's recount — match, cut, revised, no-source", () => {
+  it('classes a whole-bucket reproduction as match, a tail-only one as cut, none as revised, no minutes as no-source', () => {
+    expect(classifyRecount({ minutes: 15, tailJ: 15 })).toBe('match');
+    expect(classifyRecount({ minutes: 15, tailJ: 7 })).toBe('cut');
+    expect(classifyRecount({ minutes: 15, tailJ: null })).toBe('revised');
+    expect(classifyRecount({ minutes: null, tailJ: null })).toBe('no-source');
+    expect(classifyRecount({ minutes: 0, tailJ: null })).toBe('no-source');
+  });
+  it('summarises counts per outcome with symbols and the certified share, and samples cut bars deterministically', () => {
+    const row = (symbol: string, i: number, minutes: number | null, tailJ: number | null, certified = false): RecountRow => ({
+      symbol, timestamp: T0 + i * BUCKET_MS, storedVolume: 7, storedHigh: 1, storedLow: 0, certified, wholeVolume: 15, wholeHigh: 1, wholeLow: 0, minutes, tailJ,
+    });
+    const rows = [row('A', 0, 15, 15, true), row('A', 1, 15, 8), row('B', 0, 15, 3), row('B', 1, 15, null), row('C', 0, null, null)];
+    const s = summarizeRecount(rows, 1);
+    expect(s).toMatchObject({ bars: 5, symbols: 3 });
+    expect(s.byOutcome.match).toEqual({ bars: 1, symbols: 1, certified: 1 });
+    expect(s.byOutcome.cut).toEqual({ bars: 2, symbols: 2, certified: 0 });
+    expect(s.byOutcome.revised.bars).toBe(1);
+    expect(s.byOutcome['no-source'].bars).toBe(1);
+    expect(s.cutSample).toHaveLength(1);
+    expect(s.cutSample[0]).toMatchObject({ symbol: 'A', lostMinutes: 7 });
+  });
+  it('reads the 1m record newest-version-first, compares on the tail, never reads source_bar_count, and refuses an off-boundary window', () => {
+    const sql = recountSql(['AAPLx/USD'], '2026-12-28T00:00:00Z', '2026-12-28T15:00:00Z');
+    expect(sql).toMatch(/captured_at DESC, id DESC/);
+    expect(sql).toMatch(/ORDER BY interval_begin DESC/);
+    expect(sql).toMatch(/1e-9 \* greatest/);
+    expect(sql).not.toMatch(/source_bar_count/);
+    expect(() => recountSql(['A'], '2026-12-28T00:01:00Z', '2026-12-28T15:00:00Z')).toThrow(/15m boundary/);
+  });
+});
+
 describe('the read driver (offline parts)', async () => {
-  const { oneResult, windows, symbolsSql } = await import('../../scripts/w20c/regime-ab-707-read');
+  const { oneResult, windows, symbolsSql, spanSql, parseServing, toRecountRows, latestRecountEnd } = await import('../../scripts/w20c/regime-ab-707-read');
+  it('parses recount rows with an empty cell as null, never zero, and leaves 20 minutes of arrival lag', () => {
+    const [r] = toRecountRows([{ symbol: 'A', timestamp: '1', stored_volume: '7', stored_high: '1', stored_low: '0', certified: 'f', whole_volume: '', whole_high: '', whole_low: '', minutes: '', tail_j: '' }]);
+    expect(r).toMatchObject({ certified: false, wholeVolume: null, minutes: null, tailJ: null });
+    expect(latestRecountEnd(Date.parse('2026-12-28T15:34:00Z'))).toBe(Date.parse('2026-12-28T15:00:00Z'));
+    expect(latestRecountEnd(Date.parse('2026-12-28T15:35:00Z'))).toBe(Date.parse('2026-12-28T15:15:00Z'));
+  });
+  it('reads the serving build only in the expected shape', () => {
+    expect(parseServing('cb572666b0000000000000000000000000000000\n153873\n')).toEqual({ sha: 'cb572666b0000000000000000000000000000000', pid: '153873' });
+    expect(() => parseServing('cb572666b\n153873\n')).toThrow(/unexpected output/);
+    expect(() => parseServing('cb572666b0000000000000000000000000000000\n')).toThrow(/unexpected output/);
+  });
+  it('bounds the span query to the two raw-ATR strategies, the 15 newest stored bars and a 15-minute decision search', () => {
+    const sql = spanSql('2026-12-07T00:00:00Z', '2026-12-28T00:00:00Z');
+    expect(sql).toMatch(/strategy IN \('strong_bull_trend', 'vwap_pullback'\)/);
+    expect(sql).toMatch(/LIMIT 15/);
+    expect(sql).toMatch(/interval '15 minutes'/);
+    expect(sql).not.toMatch(/\\/);
+  });
   it('takes the result block only after the statement timeout reads back as set', () => {
     const ok = 'statement_timeout\n2min\nsymbol\nAAPLx/USD\n';
     expect(oneResult('t', ok, 120, ['symbol'])).toBe('symbol\nAAPLx/USD\n');

@@ -10,7 +10,20 @@
  *     cut) and visible by `t`. Live wins on a shared bucket, as `mergeBars` does.
  *   ARM B — whole bars: buckets before `floor(t - 6 h)` from the whole 1m recount, buckets from there on rebuilt from 1m
  *     rows visible by `t`, with no cut.
- * Both arms then run the engine's own DBS and context code (`regime-ab-707.w20c.ts`).
+ *   ARM A' — what the engine actually read (Langston 1587072025560748063): the newest RECENT_RECOUNT_BUCKETS (24) bucket
+ *     starts ending at bucketOf(t), the forming bucket included, rebuilt from 1m rows visible by `t` with no cut, and every
+ *     older bucket as stored. A bucket is served whole while it sits inside the live overlay (`xstock-ohlc-cache.ts`
+ *     NARROW_OVERLAY_HOURS_15M = 6, WRITE_BACK_RECENT_BUCKETS_15M = 24) and keeps its last write once it leaves it, so
+ *     arm A applies the stored value to buckets the engine read whole. A' vs B answers whether the live classifier was
+ *     misled; A vs B sizes the fix; A vs A' is store error that never reached a decision.
+ * All three arms then run the engine's own DBS and context code (`regime-ab-707.w20c.ts`).
+ *
+ * POSITIVE CONTROL (`positiveControl`): on a window of buckets that were still inside the overlay when the read ran, the
+ * stored bars must equal the whole recount (every bucket matched, at least one compared). Arm A and arm B agree there by
+ * construction in this harness, so comparing them could not fail; stored against recount can, because the stored rows
+ * were written by the real aggregator. A FAIL means the recount (dedupe, bucket alignment, weighting) is wrong, and the
+ * regime result is then about the instrument, not the cut.
+ * NAMED PREDICTION (`PREDICTION`, written before the run): see its comment. Graded on A' x B (the headline) and on A x B.
  *
  * LIMITS, stated with the result:
  *   - a 1m row's captured_at and arrived_at are its LATEST write and arrival, so a minute rewritten after `t` is left out
@@ -25,6 +38,8 @@ import { assertNoBackslash, isoLiteral } from './extract-sql';
 export const BUCKET_MS = 900_000;
 export const LIVE_WINDOW_MS = 6 * 3_600_000;
 export const MAX_BARS = 240;
+/** Arm A': the bucket count the live overlay serves whole (`xstock-ohlc-cache.ts` WRITE_BACK_RECENT_BUCKETS_15M). */
+export const RECENT_RECOUNT_BUCKETS = 24;
 
 export interface Bar { timestamp: number; open: number; high: number; low: number; close: number; volume: number }
 
@@ -116,6 +131,18 @@ export function armB(t: number, whole: readonly Bar[], rows: readonly Row1m[], m
   return { bars: mergeNewestWins(whole.filter((b) => b.timestamp < floorCut), recent, maxBars), counts };
 }
 
+/**
+ * ARM A': the newest `recentBuckets` bucket starts ending at bucketOf(t) (the forming bucket included) rebuilt from 1m rows
+ * visible by `t`, whole; every older bucket as stored.
+ */
+export function armAPrime(t: number, stored: readonly Bar[], rows: readonly Row1m[], recentBuckets = RECENT_RECOUNT_BUCKETS, maxBars = MAX_BARS): { bars: Bar[]; counts: MinuteCounts; boundaryMs: number } {
+  if (!Number.isInteger(recentBuckets) || recentBuckets < 1) throw new Error('armAPrime: recentBuckets must be a positive whole number');
+  const boundaryMs = bucketOf(t) - (recentBuckets - 1) * BUCKET_MS;
+  const counts: MinuteCounts = { nullVisible: 0, lateOrRevised: 0 };
+  const recent = aggregate(minutesAt(rows, t, (ib) => ib >= boundaryMs, counts));
+  return { bars: mergeNewestWins(stored.filter((b) => b.timestamp < boundaryMs), recent, maxBars), counts, boundaryMs };
+}
+
 /** The bars an ATR of `period` reads (`computeAtr`: the last period + 1), as first and last bucket start. */
 export function atrWindowBounds(bars: readonly Bar[], period: number): { firstMs: number; lastMs: number } | null {
   if (bars.length < period + 1) return null;
@@ -139,6 +166,69 @@ export function compareToWhole(stored: readonly Bar[], whole: readonly Bar[], re
     short.push({ timestamp: s.timestamp, volumeRatio: w.volume === 0 ? NaN : s.volume / w.volume, highDiff: s.high - w.high, lowDiff: s.low - w.low });
   }
   return { matched, short, missingWhole };
+}
+
+export type ControlVerdict = 'PASS' | 'FAIL' | 'EMPTY';
+/**
+ * The positive control: stored bars against the whole recount, buckets starting in [fromMs, toMs), per symbol. PASS = every
+ * compared bucket matched and at least one was compared; FAIL = any bucket differs; EMPTY = nothing compared (the control
+ * cannot speak). A stored bucket with no recount counts as a difference (the recount lost minutes the aggregator saw).
+ */
+export function positiveControl(stored: ReadonlyMap<string, readonly Bar[]>, whole: ReadonlyMap<string, readonly Bar[]>, fromMs: number, toMs: number): {
+  verdict: ControlVerdict; compared: number; matched: number; short: Array<BarDiff & { symbol: string }>; missingWhole: Array<{ symbol: string; timestamp: number }>;
+} {
+  if (!(toMs > fromMs) || fromMs % BUCKET_MS !== 0 || toMs % BUCKET_MS !== 0) throw new Error('positiveControl: the window must be non-empty and on 15m boundaries');
+  let compared = 0;
+  let matched = 0;
+  const short: Array<BarDiff & { symbol: string }> = [];
+  const missingWhole: Array<{ symbol: string; timestamp: number }> = [];
+  const inWin = (b: Bar) => b.timestamp >= fromMs && b.timestamp < toMs;
+  for (const [symbol, list] of stored) {
+    const s = list.filter(inWin);
+    const w = (whole.get(symbol) ?? []).filter(inWin);
+    const wTs = new Set(w.map((b) => b.timestamp));
+    for (const b of s) if (!wTs.has(b.timestamp)) missingWhole.push({ symbol, timestamp: b.timestamp });
+    const r = compareToWhole(s, w);
+    compared += r.matched + r.short.length;
+    matched += r.matched;
+    for (const d of r.short) short.push({ symbol, ...d });
+  }
+  const verdict: ControlVerdict = short.length > 0 || missingWhole.length > 0 ? 'FAIL' : compared === 0 ? 'EMPTY' : 'PASS';
+  return { verdict, compared, matched, short, missingWhole };
+}
+
+/** A label-by-label count: rows = the first arm's regime, columns = the second's. Only pairs where both arms produced one. */
+export function confusion(pairs: ReadonlyArray<{ x: string; y: string }>): Record<string, Record<string, number>> {
+  const m: Record<string, Record<string, number>> = {};
+  for (const { x, y } of pairs) {
+    m[x] ??= {};
+    m[x][y] = (m[x][y] ?? 0) + 1;
+  }
+  return m;
+}
+
+/**
+ * THE NAMED PREDICTION — written 2026-12-28, before any data, from Langston's shape (1587072025560748063): a cut bar
+ * understates the range, so the cut arm reads calmer. The off-diagonal mass should sit in WHOLE = IMPULSE_EXPANSION or
+ * HIGH_VOLATILITY_UNSTABLE while CUT = TREND_FRIENDLY_STABLE (P), with the reverse cells (WHOLE = TREND_FRIENDLY_STABLE
+ * while CUT = one of those two, R) near-empty. Grading, fixed now: P + R < 10 is UNDERPOWERED; R * 4 <= P is CONFIRMED;
+ * R * 2 >= P is REFUTED (symmetric or reversed: the starvation hypothesis is wrong); anything between is UNDECIDED.
+ * The headline is A' (cut side) against B (whole side); A against B is reported beside it.
+ */
+export const PREDICTION = {
+  calm: 'TREND_FRIENDLY_STABLE',
+  agitated: ['IMPULSE_EXPANSION', 'HIGH_VOLATILITY_UNSTABLE'],
+  minCells: 10,
+} as const;
+export type PredictionVerdict = 'CONFIRMED' | 'REFUTED' | 'UNDECIDED' | 'UNDERPOWERED';
+/** Grades the prediction on a matrix whose rows are the CUT arm and columns the WHOLE arm. */
+export function gradePrediction(cutByWhole: Record<string, Record<string, number>>): { predicted: number; reverse: number; verdict: PredictionVerdict } {
+  const cell = (x: string, y: string) => cutByWhole[x]?.[y] ?? 0;
+  const predicted = PREDICTION.agitated.reduce((s, a) => s + cell(PREDICTION.calm, a), 0);
+  const reverse = PREDICTION.agitated.reduce((s, a) => s + cell(a, PREDICTION.calm), 0);
+  const verdict: PredictionVerdict = predicted + reverse < PREDICTION.minCells ? 'UNDERPOWERED'
+    : reverse * 4 <= predicted ? 'CONFIRMED' : reverse * 2 >= predicted ? 'REFUTED' : 'UNDECIDED';
+  return { predicted, reverse, verdict };
 }
 
 /** The moments: every `stepMs` from `fromMs` to `toMs` inclusive. */
@@ -192,6 +282,84 @@ SELECT symbol, (floor(extract(epoch from interval_begin) / 900) * 900 * 1000)::b
   FROM deduped
  GROUP BY symbol, floor(extract(epoch from interval_begin) / 900)
  ORDER BY symbol, timestamp;`);
+}
+
+/**
+ * KD-286's recount, before the fix (Langston 1587076697902026874): per stored 15m bar starting in [fromIso, gradeToIso), the
+ * whole recount from the deduped 1m record and `tail_j`, the largest j for which the bucket's LAST j minutes reproduce the
+ * stored volume, high and low (to compareToWhole's 1e-9 relative tolerance). Never reads `source_bar_count` (the legacy overlay writes a literal 0 there).
+ * `gradeToIso` must leave the arrival lag behind it (the caller passes a boundary at least 20 minutes after the last graded
+ * bucket closed); the forming bucket is never graded. Classified by `classifyRecount`.
+ */
+export function recountSql(symbols: readonly string[], fromIso: string, gradeToIso: string): string {
+  for (const iso of [fromIso, gradeToIso]) if (Date.parse(iso) % BUCKET_MS !== 0) throw new Error(`recountSql: ${iso} is not on a 15m boundary`);
+  return assertNoBackslash(`WITH deduped AS (
+  SELECT DISTINCT ON (symbol, interval_begin) symbol, interval_begin, high, low, volume
+    FROM xstock_spot_ohlc_1m
+   WHERE symbol IN (${plainList(symbols)})
+     AND interval_begin >= ${isoLiteral(fromIso)} AND interval_begin < ${isoLiteral(gradeToIso)}
+   ORDER BY symbol, interval_begin, captured_at DESC, id DESC
+), tails AS (
+  SELECT symbol, to_timestamp(floor(extract(epoch from interval_begin) / 900) * 900) AS bucket_ts,
+         row_number() OVER w AS j, sum(volume) OVER w AS tail_volume, max(high) OVER w AS tail_high, min(low) OVER w AS tail_low,
+         count(*) OVER (PARTITION BY symbol, floor(extract(epoch from interval_begin) / 900)) AS minutes
+    FROM deduped
+  WINDOW w AS (PARTITION BY symbol, floor(extract(epoch from interval_begin) / 900) ORDER BY interval_begin DESC
+               ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+)
+SELECT s.symbol, (extract(epoch from s.bucket_ts) * 1000)::bigint AS timestamp,
+       s.volume AS stored_volume, s.high AS stored_high, s.low AS stored_low, (s.aggregate_revision_id IS NOT NULL) AS certified,
+       w.tail_volume AS whole_volume, w.tail_high AS whole_high, w.tail_low AS whole_low, w.minutes,
+       (SELECT max(t.j) FROM tails t
+         WHERE t.symbol = s.symbol AND t.bucket_ts = s.bucket_ts
+           AND abs(t.tail_volume - s.volume) <= 1e-9 * greatest(1, abs(t.tail_volume), abs(s.volume))
+           AND abs(t.tail_high - s.high) <= 1e-9 * greatest(1, abs(t.tail_high), abs(s.high))
+           AND abs(t.tail_low - s.low) <= 1e-9 * greatest(1, abs(t.tail_low), abs(s.low))) AS tail_j
+  FROM xstock_spot_ohlc_15m_snapshot s
+  LEFT JOIN tails w ON w.symbol = s.symbol AND w.bucket_ts = s.bucket_ts AND w.j = w.minutes
+ WHERE s.symbol IN (${plainList(symbols)})
+   AND s.bucket_ts >= ${isoLiteral(fromIso)} AND s.bucket_ts < ${isoLiteral(gradeToIso)}
+ ORDER BY s.symbol, s.bucket_ts;`);
+}
+
+export type RecountOutcome = 'match' | 'cut' | 'revised' | 'no-source';
+/**
+ * KD-286's three outcomes plus the one the recount cannot judge. match: the whole bucket reproduces the stored bar. cut: only
+ * the bucket's last j < minutes minutes do (the #707 thinning signature, the one fault). revised: no tail reproduces it
+ * (revision drift or a late minute, innocent). no-source: the 1m record holds no minute for that bucket.
+ */
+export function classifyRecount(r: { minutes: number | null; tailJ: number | null }): RecountOutcome {
+  if (r.minutes === null || r.minutes === 0) return 'no-source';
+  if (r.tailJ === r.minutes) return 'match';
+  if (r.tailJ !== null && r.tailJ > 0 && r.tailJ < r.minutes) return 'cut';
+  return 'revised';
+}
+
+export interface RecountRow { symbol: string; timestamp: number; storedVolume: number; storedHigh: number; storedLow: number; certified: boolean; wholeVolume: number | null; wholeHigh: number | null; wholeLow: number | null; minutes: number | null; tailJ: number | null }
+/**
+ * The before-fix control record: counts per outcome (bars and symbols), split certified / uncertified, and a deterministic
+ * sample of cut bars (every k-th in symbol, time order, at most `sampleSize`) with stored and recounted values.
+ */
+export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50): {
+  bars: number; symbols: number; byOutcome: Record<RecountOutcome, { bars: number; symbols: number; certified: number }>; cutSample: Array<RecountRow & { iso: string; lostMinutes: number }>;
+} {
+  const outcomes: RecountOutcome[] = ['match', 'cut', 'revised', 'no-source'];
+  const byOutcome = Object.fromEntries(outcomes.map((o) => [o, { bars: 0, symbols: 0, certified: 0 }])) as Record<RecountOutcome, { bars: number; symbols: number; certified: number }>;
+  const symSets = Object.fromEntries(outcomes.map((o) => [o, new Set<string>()])) as Record<RecountOutcome, Set<string>>;
+  const cuts: RecountRow[] = [];
+  for (const r of rows) {
+    const o = classifyRecount(r);
+    byOutcome[o].bars++;
+    if (r.certified) byOutcome[o].certified++;
+    symSets[o].add(r.symbol);
+    if (o === 'cut') cuts.push(r);
+  }
+  for (const o of outcomes) byOutcome[o].symbols = symSets[o].size;
+  const sorted = [...cuts].sort((a, b) => (a.symbol < b.symbol ? -1 : a.symbol > b.symbol ? 1 : a.timestamp - b.timestamp));
+  const step = Math.max(1, Math.ceil(sorted.length / sampleSize));
+  const cutSample = sorted.filter((_, i) => i % step === 0).slice(0, sampleSize)
+    .map((r) => ({ ...r, iso: new Date(r.timestamp).toISOString(), lostMinutes: (r.minutes ?? 0) - (r.tailJ ?? 0) }));
+  return { bars: rows.length, symbols: new Set(rows.map((r) => r.symbol)).size, byOutcome, cutSample };
 }
 
 /** The stored 15m snapshot bars per symbol in [fromIso, toIso), with the columns that say whether a row is certified. */
