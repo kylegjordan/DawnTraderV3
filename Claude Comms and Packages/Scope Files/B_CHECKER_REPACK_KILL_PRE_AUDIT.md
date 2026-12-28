@@ -66,7 +66,8 @@ Population: every `governance-checker.service` start in the retained journal, De
 - **CORRECTED AT STEP 4 (12-28; Langston `1586897834022801409`).** PREVIOUSLY STATED: whole-unit max 22.0 s, margin 8 s
   inside 120 s. NOW: over the later window 12-05 08:58Z to 12-27 23:48Z (1,087 invocations, start to end line, 0
   incomplete) the whole unit's max is 32.5 s (12-27 18:48:53Z, the tick in which the clone's own automatic gc ran;
-  next highest 22.0 s, which reproduces this table's max as a positive control), p50 12.3 s, p99 17.7 s. REASON: the
+  next highest 22.0 s, which reproduces this table's max as a positive control), p50 12.3 s, p99 18.3 s (nearest rank; 17.8 s linear-interpolated; this read 17.7 s, no named convention, until
+  Step 4). REASON: the
   table above was never re-run on the newer window. Against 120 s the margin would be about -2.5 s; Step 4 C-2 already
   raised the unit's `TimeoutStartSec` to 300 in the batch's drop-in, which leaves 177.5 s after a full 90 s wait.
   The wait and the ceiling ship in the same drop-in file, so the 120 s case is unreachable after install.
@@ -75,7 +76,10 @@ Population: every `governance-checker.service` start in the retained journal, De
   which hit a name-resolution failure and ticked `opened=0` (its fetch-failure alert `6c0155b3` minted and is resolved).
   The unit instrument counts it complete (its end line is `Failed with result 'signal'`), so "0 incomplete" holds and
   "0 failed" does not on this window: 1 failed. The cleanup job's same case pages as `signal` by design
-  (`checker_gc.py:67`).
+  (`checker_gc.py:67`). A `system.slice` "killed by the OOM killer" notice at 06:42:02Z is not a kill: the kernel log
+  holds kill lines (that day 02:04:54Z to 06:04:46Z, all in `token-watch-followup`'s own memory group) and has none
+  from 06:40Z to 06:43Z; all four such notices since 11-01 (12-18, 12-23, 12-26, 12-27) sit within two minutes after a
+  systemd reload or re-exec, none with a kernel kill line. No work; the headroom premise is unchanged.
 
 ### A2. The killed cleanups, counted
 - "Found left-over process (git) in control group while starting unit": **54 lines = 18 starts × 3 processes** — Dec 4 00:28:02,

@@ -91,13 +91,17 @@ exec "${POLLER[@]}"
 - 90 s wait inside `TimeoutStartSec=300`, set in the drop-in (Step 4 C-2; see A.7). The base unit's 120 s left 30 s
   after a full wait, and the poller alone has run 29.0 s (your read: max of 1,083 spans, 12-05 to 12-27). Whole unit,
   re-derived 12-28 over the same window (1,087 invocations, 12-05 08:58Z to 12-27 23:48Z, start to end line, 0 incomplete):
-  max 32.5 s (12-27 18:48:53Z, the tick in which the clone's own automatic gc ran), next 22.0 s, p50 12.3 s, p99 17.7 s.
+  max 32.5 s (12-27 18:48:53Z, the tick in which the clone's own automatic gc ran), next 22.0 s, p50 12.3 s, p99 18.3 s (nearest rank; 17.8 s linear-interpolated; this read 17.7 s, no named convention, until
+  Step 4).
   So 90 s + 32.5 s = 122.5 s overran the base 120 s; inside 300 s it leaves 177.5 s. Also, one invocation (12-26 06:41:58Z, `f754f51c`) ran the poller and wrote no tick line: systemd stopped it with TERM
   at 06:42:07Z among the service restarts of that morning's `apt-daily-upgrade` and started a fresh tick 0.04 s later,
   which hit a name-resolution failure and ticked `opened=0` (its fetch-failure alert `6c0155b3` minted and is resolved).
   The unit instrument counts it complete (its end line is `Failed with result 'signal'`), so "0 incomplete" holds and
   "0 failed" does not on this window: 1 failed. The cleanup job's same case pages as `signal` by design
-  (`checker_gc.py:67`).
+  (`checker_gc.py:67`). A `system.slice` "killed by the OOM killer" notice at 06:42:02Z is not a kill: the kernel log
+  holds kill lines (that day 02:04:54Z to 06:04:46Z, all in `token-watch-followup`'s own memory group) and has none
+  from 06:40Z to 06:43Z; all four such notices since 11-01 (12-18, 12-23, 12-26, 12-27) sit within two minutes after a
+  systemd reload or re-exec, none with a kernel kill line. No work; the headroom premise is unchanged.
 - The assertion is your r5 fence: `GIT_CONFIG_COUNT` replaces the list wholesale and a `-c` (`GIT_CONFIG_PARAMETERS`)
   outranks it, so the values in effect are read back.
 - The `GOV_*` overrides exist for the harness only; the units set none.
