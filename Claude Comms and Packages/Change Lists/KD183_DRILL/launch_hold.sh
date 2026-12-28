@@ -1,8 +1,19 @@
 #!/bin/bash
 # KD-183: launch the 270 s hold off the staging box clock (section 5.12 condition 2). Never a keystroke.
-# Sleeps until 14:44:58Z on DAY ($1, default today), then runs hold.sql once; output to hold.out.
-DAY="${1:-$(date -u +%F)}"; T=$(date -u -d "$DAY 14:44:58" +%s); N=$(date -u +%s)
-[ "$T" -le "$N" ] && { echo "LAUNCH REFUSED: 14:44:58Z already passed on $DAY" > /root/kd183/hold.out; exit 1; }
-echo "LAUNCHER armed at $(date -u +%T.%N), sleeping $((T-N)) s to $DAY 14:44:58Z" > /root/kd183/hold.out
-sleep $((T-N)); echo "EXEC at $(date -u +%T.%N)" >> /root/kd183/hold.out
-dt-sql < /root/kd183/hold.sql >> /root/kd183/hold.out 2>&1; echo "EXIT $? at $(date -u +%T.%N)" >> /root/kd183/hold.out
+# Sleeps to 14:44:51Z on DAY ($1, default today), runs the take gate (a') (section 7.2, Langston 1587155609399066625),
+# then sleeps to 14:44:58Z and runs hold.sql once; output to hold.out.
+# (a') sum(accepted_input_frames) over [DAY 14:39:50, DAY 14:44:50); GO only if >= 2745 (2,685 < gap <= 2,745 is NO-GO).
+# Unreadable, below 2745, or past 14:45:08Z at exec => NO lock is taken.
+DAY="${1:-$(date -u +%F)}"; O=/root/kd183/hold.out
+G=$(date -u -d "$DAY 14:44:51" +%s); T=$(date -u -d "$DAY 14:44:58" +%s); X=$(date -u -d "$DAY 14:45:08" +%s); N=$(date -u +%s)
+[ "$G" -le "$N" ] && { echo "LAUNCH REFUSED: 14:44:51Z already passed on $DAY" > $O; exit 1; }
+echo "LAUNCHER armed at $(date -u +%T.%N), sleeping $((G-N)) s to $DAY 14:44:51Z (take gate)" > $O
+sleep $((G-N)); echo "TAKE GATE at $(date -u +%T.%N)" >> $O
+F=$(dt-sql --csv -c "select coalesce(sum(accepted_input_frames),0) from xstock_bar_projection_flush_admission where admitted_at >= timestamptz '$DAY 14:39:50+00' and admitted_at < timestamptz '$DAY 14:44:50+00'" 2>>$O | tail -1)
+echo "(a') F=$F threshold=2745 read-done $(date -u +%T.%N)" >> $O
+case "$F" in ''|*[!0-9]*) echo "NO-GO (a') unreadable: no lock taken" >> $O; exit 3;; esac
+[ "$F" -lt 2745 ] && { echo "NO-GO (a') F<2745: no lock taken" >> $O; exit 3; }
+N=$(date -u +%s); [ "$T" -gt "$N" ] && sleep $((T-N))
+[ "$(date -u +%s)" -gt "$X" ] && { echo "NO-GO: past 14:45:08Z after the take gate, no lock taken" >> $O; exit 3; }
+echo "EXEC at $(date -u +%T.%N)" >> $O
+dt-sql < /root/kd183/hold.sql >> $O 2>&1; echo "EXIT $? at $(date -u +%T.%N)" >> $O
