@@ -105,7 +105,17 @@ if [ "${FAKE_CUTOVER:-0}" = 1 ] && [ "$*" = "run build" ]; then
 fi
 exit ${FAKE_NPM_RC:-1}
 """ % T)
-open(fake + "/pm2", "w").write("#!/bin/sh\nexit 1\n")
+# B-DEPLOY-WINDOW-DEPENDENCIES: with FAKE_PM2_OK=1 a restart "serves" the worktree's sha through the liveness fixture,
+# so a case can run the whole chain to the record. jlist prints nothing (restart_time=unknown).
+LIVE_FILE = T + "/liveness.json"
+open(fake + "/pm2", "w").write("""#!/bin/sh
+if [ "${FAKE_PM2_OK:-0}" = 1 ] && [ "$1" = restart ]; then
+  printf '{"buildSha":"%%s","engineExpected":false}' "$(git rev-parse HEAD)" > "%s"
+  exit 0
+fi
+[ "${FAKE_PM2_OK:-0}" = 1 ] && [ "$1" = jlist ] && exit 0
+exit 1
+""" % LIVE_FILE)
 # O-3 read-site (Langston C-1..C-3): a logger stub ALWAYS first on PATH, so the sandbox never writes the host journal.
 # It records its arguments; with FAKE_LOGGER_RC non-zero it also writes to stderr and fails, the case the fence covers.
 open(fake + "/logger", "w").write("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %s/logger.log\n"
@@ -138,7 +148,7 @@ os.chmod(obs, 0o755)
 consts = {"APP_DIR": app, "LOCK_DIR": T + "/lock", "RECORD": T + "/record", "BRANCH": "origin/migration/aws-supabase",
           "REGISTER_PATH": "1-system-manual/DEPLOY_WINDOWS.jsonl", "OBS_WINDOWS": obs, "NOTICE": T + "/notice",
           "MINT_TIMEOUT_S": "1", "DT_SQL": DTSQL, "ORPHAN_LIST_PATH": "scripts/dt-deploy-allowed-orphans.txt",
-          "DT_SQL_BUSY_WAIT_S": "0"}
+          "DT_SQL_BUSY_WAIT_S": "0", "LIVENESS_URL": "file://" + LIVE_FILE}
 shipped = [ln.split("=", 1)[0] for ln in src[a:b].splitlines() if "=" in ln and not ln.startswith("#")]
 check("the harness sets exactly the shipped constants", set(shipped) == set(consts), shipped)
 tested = T + "/dt-deploy"
@@ -444,6 +454,148 @@ check("a target carrying the 8c migration deploys on the ordinary path with no c
       and not any(w in out for w in ("prerequisite", "Phase A", "8c pending", "8c migration already"))
       and not os.path.exists(T + "/lock"),
       "rc=%s head=%s guard=%s npm=%s\n%s" % (rc, head(), guard_calls, npm_calls, out))
+
+# ══ B-DEPLOY-WINDOW-DEPENDENCIES (#1249): declared windows through the real dt-deploy. Expected outcomes before the run.
+def dwin(batch, owner, **terms):
+    row = json.loads(win(batch, owner))
+    row.update(terms)
+    return json.dumps(row)
+
+
+IV = [{"from": "2026-01-01T00:00:00Z", "to": "2099-01-01T00:00:00Z"}]          # in force for the whole run
+HELD = dwin("B-D", "cc-b", restarts={"one_process": IV}, code="any")
+R8ID = "1587228194493435935"
+R8 = ["--r8", "a live break: the exit monitor is down", "--r8-ref", R8ID]
+
+
+def set_live(sha):
+    if sha is None:
+        if os.path.exists(LIVE_FILE):
+            os.unlink(LIVE_FILE)
+    else:
+        open(LIVE_FILE, "w").write('{"buildSha":"%s","engineExpected":false}' % sha)
+
+
+def set_record(sha):
+    if sha is None:
+        if os.path.exists(T + "/record"):
+            os.unlink(T + "/record")
+    else:
+        open(T + "/record", "w").write("sha=%s\ndeployed_at=2026-01-01T00:00:00Z\n" % sha)
+
+
+set_live(None)
+set_record(None)
+out = case("DECL a restart hold in force: exit 9 even when named, nothing touched", H + "\n" + HELD + "\n",
+           ["--in-window", "B-D"], 9, "only R8 passes")
+check("DECL ... the decision is printed and the reason is the restart", "dt-deploy: window: DECISION B-D refused:restart" in out
+      and "a declared observation window's protection is in force and holds this deploy (named above). Declared windows: once "
+      "protection has started, follow the declared hold; only R8 passes. R8: --r8 '<reason>' --r8-ref <PM's Discord message id>, by way of PM."
+      in out, out)
+check("DECL ... the liveness route unread names the database as the likely cause (C-15)",
+      "a database outage is the likely cause" in out and "serving now: live=unknown record=unknown head=" + BASE in out, out)
+out = case("DECL exit-5 text, verbatim (OBJ-8)", H + "\n" + win("B-X", "cc-b") + "\n", [], 5,
+           "this deploy would land inside an open observation window that must be named (named above). Legacy windows: "
+           "before protection starts, name every open window and go. Name them: --in-window <batch,...>.")
+check("DECL exit 5 ... the parser's sentence is relayed too", "Legacy windows: before protection starts, name every open window and go." in out
+      and "DECISION B-X undeclared" in out, out)
+out = case("DECL R8 passes the hold: the check passes, the alert and notice carry both", H + "\n" + HELD + "\n", R8, 1,
+           "alert: alerted", head_moves=True, notices=1, npm_rc="0")
+nl = notice_lines()[0] if notice_lines() else ""
+check("DECL R8 ... notice: decisions, r8_ref and the percent-encoded reason",
+      "decisions=B-D:r8" in nl and "r8_ref=" + R8ID in nl and "r8_reason=a%20live%20break:%20the%20exit%20monitor%20is%20down" in nl, nl)
+log = open(T + "/npm.log").read() if os.path.exists(T + "/npm.log") else ""
+check("DECL R8 ... the alert names PM, the message id and the reason",
+      "PM Claude: this is an R8 deploy" in log and "PM message " + R8ID in log and "the exit monitor is down" in log
+      and '"r8_ref":"%s"' % R8ID in log, log[-900:])
+case("DECL R8 with no hold to pass -> exit 1, nothing touched", H + "\n", R8, 1, "nothing for R8 to pass")
+for label, extra, text in (
+        ("--r8 without --r8-ref", ["--r8", "a live break: the exit monitor is down"], "needs --r8-ref"),
+        ("--r8-ref without --r8", ["--r8-ref", R8ID], "without --r8"),
+        ("--r8-ref not digits", ["--r8", "a live break: the exit monitor is down", "--r8-ref", "abc"], "17 to 20 digits"),
+        ("--r8 too short", ["--r8", "short", "--r8-ref", R8ID], "10 to 300 characters"),
+        ("--r8 with '='", ["--r8", "because a=b happened here", "--r8-ref", R8ID], "may not contain '='"),
+        ("--r8= form", ["--r8=x", "--r8-ref", R8ID], "SPACE-separated"),
+        ("--r8 twice", R8 + ["--r8", "a second reason given"], "duplicate --r8")):
+    case("DECL args: %s -> exit 1" % label, H + "\n" + HELD + "\n", extra, 1, text, absent="abc" if "digits" in label else None)
+# OBJ-6 (iii): touched nothing -> CLEAR, no naming, and the owner is still noticed
+CLEARW = dwin("B-D", "cc-b", restarts="any", code={"fixed": IV, "depends": ["path:f.txt"]})
+set_live(None)
+out = case("DECL fixed in force, live unknown -> the changed set is UNKNOWN: refused", H + "\n" + CLEARW + "\n", [], 9,
+           "refused:dependency")
+check("DECL UNKNOWN ... the MATCHED line says the set is unknown", "the changed set is UNKNOWN" in out, out)
+# three froms: f.txt changes on every push, so give it a dependency it never touches
+DEPW = dwin("B-D", "cc-b", restarts="any", code={"fixed": IV, "depends": ["path:dep.txt"]})
+open(work + "/dep.txt", "w").write("main\n")
+SETUP = push(H + "\n", "setup: dep.txt on the branch")
+sh("git", "checkout", "-q", "-b", "livebuild", SETUP, cwd=work)
+open(work + "/dep.txt", "w").write("the build that is serving\n")
+sh("git", "add", "-A", cwd=work)
+sh(*GIT, "commit", "-qm", "a build that served but was never recorded", cwd=work)
+LIVEB = sh("git", "rev-parse", "HEAD", cwd=work)
+sh("git", "push", "-q", bare, "livebuild", cwd=work)
+sh("git", "checkout", "-q", "migration/aws-supabase", cwd=work)
+
+
+def three(label, live, rec, want_rc, want_text, **kw):
+    sh("git", "fetch", "-q", "origin", cwd=app)            # SETUP was pushed after the app clone last fetched
+    sh("git", "reset", "-q", "--hard", SETUP, cwd=app)
+    for f in ("notice", "npm.log"):
+        if os.path.exists(T + "/" + f):
+            os.unlink(T + "/" + f)
+    set_live(live)
+    set_record(rec)
+    sha = push(H + "\n" + DEPW + "\n", label)
+    before = head()
+    rc, out = deploy(sha, npm_rc=kw.get("npm_rc", "1"))
+    ok = rc == want_rc and want_text in out and (head() != before) == kw.get("moves", False)
+    check("%s: exit %d, '%s'" % (label, want_rc, want_text), ok, "rc=%s\n%s" % (rc, out))
+    return out
+
+
+out = three("DECL C-12 the serving build changed dep.txt; record and HEAD did not -> refused", LIVEB, SETUP, 9,
+            "MATCHED B-D path:dep.txt dep.txt")
+check("DECL C-12 ... three FROM lines, the live one named", "FROM %s ok" % LIVEB in out and out.count("window: FROM ") == 3, out)
+out = three("DECL C-12 control: all three at the setup commit -> CLEAR, no naming", SETUP, SETUP, 1, "dt-deploy: CLEAR B-D",
+            moves=True, npm_rc="0")
+check("DECL CLEAR ... the owner is still noticed, decision clear", notice_lines()
+      and "decisions=B-D:clear" in notice_lines()[0] and "in_window=B-D/cc-b/open" in notice_lines()[0], notice_lines())
+# C-18: the npm-ci decision still compares against the PRE-reset HEAD
+sh("git", "reset", "-q", "--hard", BASE, cwd=app)
+open(work + "/package-lock.json", "w").write("{}\n")
+sha = push(H + "\n", "C-18 the lockfile changes")
+rc, out = deploy(sha)
+check("C-18: the lockfile line names the pre-reset HEAD as the from side", "package-lock.json differs (%s -> %s)" % (BASE, sha)
+      in out, "rc=%s\n%s" % (rc, out))
+# The whole chain to the record: an R8 deploy that completes writes every new field
+sh("git", "reset", "-q", "--hard", BASE, cwd=app)
+set_live(BASE)
+set_record(BASE)
+for f in ("notice", "npm.log"):
+    if os.path.exists(T + "/" + f):
+        os.unlink(T + "/" + f)
+sha = push(H + "\n" + HELD + "\n", "a completed R8 deploy")
+rc, out = deploy(sha, *R8, npm_rc="0", gate_env={"FAKE_CUTOVER": "1", "FAKE_PM2_OK": "1"})
+rec = open(T + "/record").read() if os.path.exists(T + "/record") else ""
+want = ["sha=" + sha, "decisions=B-D:r8", "window_names=none", "from_live=" + BASE, "from_record=" + BASE,
+        "from_head=" + BASE, "r8=a live break: the exit monitor is down", "r8_ref=" + R8ID]
+check("OBJ-7: a completed R8 deploy's record carries the decision, the three froms, r8 and r8_ref",
+      rc == 0 and all(w + "\n" in rec for w in want), "rc=%s missing=%s\n%s\n%s" % (rc, [w for w in want if w + "\n" not in rec],
+                                                                              rec, out[-1500:]))
+# C-13: an older parser refuses the new flags -> exit 1 with its own cause, never 4
+v1 = subprocess.run(["git", "-C", HERE, "cat-file", "blob", "8170cc9fe31447d3c867bd4b996f5d688a9b61b3"], capture_output=True)
+if v1.returncode != 0:
+    check("C-13: the pre-batch parser blob is readable (fetch full history)", False, v1.stderr)
+else:
+    os.rename(obs, obs + ".new")
+    open(obs, "wb").write(v1.stdout)
+    os.chmod(obs, 0o755)
+    case("C-13: an older dt-obs-windows refuses the call -> exit 1, out of step, never 4", H + "\n", [], 1,
+         "the installed parser and this dt-deploy are out of step", absent="unusable register")
+    os.unlink(obs)
+    os.rename(obs + ".new", obs)
+set_live(None)
+set_record(None)
 
 shutil.rmtree(T)
 print("dt-deploy windows sandbox: %d passed, %d failed" % (PASS, FAIL))

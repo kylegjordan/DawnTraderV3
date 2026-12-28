@@ -22,11 +22,20 @@
 # --in-window (B-DEPLOY-WINDOW-GUARD, #1249): other batches run pre-registered OBSERVATION WINDOWS on staging, and a
 # deploy restarts the app inside them. The register 1-system-manual/DEPLOY_WINDOWS.jsonl is read AT THE BRANCH HEAD
 # (never the worktree, which still holds the PREVIOUSLY deployed sha here - Langston C-1), parsed by the installed
-# dt-obs-windows, and a deploy that would land in an OPEN window is REFUSED (exit 5) unless --in-window names EVERY
-# open window. A missing or unusable register REFUSES (exit 4) - fail-closed; a register fix is a branch commit and
+# dt-obs-windows, and a deploy that would land in an OPEN window that must be named (every undeclared window, and a
+# declared one with a name that resolves to nothing) is REFUSED (exit 5) unless --in-window names every such window. A missing or unusable register REFUSES (exit 4) - fail-closed; a register fix is a branch commit and
 # needs no deploy. Before the tree is touched, a deploy that lands in ANY window (open or stale, named or not) appends
 # a NOTICE line (fail-closed, exit 6) which a Helsinki watcher turns into a wake for every owner, and raises one
 # alert per window (best-effort: a failed mint is written into the notice and the record as notice-only).
+#
+# DECLARED WINDOWS (B-DEPLOY-WINDOW-DEPENDENCIES, #1249): a window that declares `restarts` and `code` is DECIDED by
+# dt-obs-windows instead of needing a name. This script hands it the changed set's three possible starting points -
+# the build the app says it is serving (liveness buildSha), the last deploy record's sha= and the worktree HEAD - and
+# the target. A declared window whose protection is in force and is touched REFUSES (exit 9); naming does not pass it.
+# Only --r8 '<reason>' --r8-ref <PM Discord message id> does (R8: a live break, money or data at risk, or security,
+# by way of PM), and both are written into the notice, the in-window alert and the record. A parser that refuses the
+# CALL (exit 2: an older or newer dt-obs-windows than this script) REFUSES here as exit 1. Every window's decision
+# (undeclared | named | clear | refused:... | r8 | stale) is printed, noticed and recorded.
 #
 # --by (#656, Kyle-directed hotfix): every session reaches this box as the SAME
 # unix identity (root -> su deploy), so the observed identity cannot attribute
@@ -76,8 +85,9 @@ MINT_TIMEOUT_S="60"
 DT_SQL="/usr/local/bin/dt-sql"
 ORPHAN_LIST_PATH="scripts/dt-deploy-allowed-orphans.txt"
 DT_SQL_BUSY_WAIT_S="5"
-# ── END CONSTANTS ──
+# B-DEPLOY-WINDOW-DEPENDENCIES: moved INTO this block so the sandbox can point the pre-reset read at a file:// fixture.
 LIVENESS_URL="http://localhost:5000/api/health/liveness"
+# ── END CONSTANTS ──
 
 SHA="${1:-}"
 PRE_RESTART=""
@@ -86,7 +96,10 @@ IN_WINDOW_ARG=""
 ALLOW_UNMATCHED=()
 REASON=""
 REASON_SET=""
-USAGE="Usage: dt-deploy <full-40-char-sha> --by <cc-a|cc-b|cc-c|cc-infra|codex-a|codex-b|codex-c|codex-infra|kyle|langston|coltrane> [--in-window <batch,...>] [--pre-restart '<npm script>'] [--allow-unmatched <migration.sql> ... --reason '<text>']"
+R8_REASON=""
+R8_SET=""
+R8_REF=""
+USAGE="Usage: dt-deploy <full-40-char-sha> --by <cc-a|cc-b|cc-c|cc-infra|codex-a|codex-b|codex-c|codex-infra|kyle|langston|coltrane> [--in-window <batch,...>] [--pre-restart '<npm script>'] [--allow-unmatched <migration.sql> ... --reason '<text>'] [--r8 '<reason>' --r8-ref <PM Discord message id>]"
 shift $(( $# > 0 ? 1 : 0 ))
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -122,7 +135,16 @@ while [ $# -gt 0 ]; do
     # found at Step 2 and absent from the original three. Named here so the
     # message stays useful without carrying a user value: ${1%%=*} is the flag
     # name only, everything from the first '=' stripped.
-    --by=*|--pre-restart=*|--in-window=*|--allow-unmatched=*|--reason=*)
+    # B-DEPLOY-WINDOW-DEPENDENCIES: R8 passes a declared hold. Neither value is echoed (#987); both are checked below.
+    --r8)          [ $# -ge 2 ] || { echo "dt-deploy: REFUSED — --r8 needs a value. $USAGE" >&2; exit 1; }
+                   case "$2" in -*) echo "dt-deploy: REFUSED — --r8 value looks like a flag (${#2} chars, not echoed). $USAGE" >&2; exit 1 ;; esac
+                   [ -z "$R8_SET" ] || { echo "dt-deploy: REFUSED — duplicate --r8." >&2; exit 1; }
+                   R8_REASON="$2"; R8_SET=1; shift 2 ;;
+    --r8-ref)      [ $# -ge 2 ] || { echo "dt-deploy: REFUSED — --r8-ref needs a value. $USAGE" >&2; exit 1; }
+                   case "$2" in -*) echo "dt-deploy: REFUSED — --r8-ref value looks like a flag (${#2} chars, not echoed). $USAGE" >&2; exit 1 ;; esac
+                   [ -z "$R8_REF" ] || { echo "dt-deploy: REFUSED — duplicate --r8-ref." >&2; exit 1; }
+                   R8_REF="$2"; shift 2 ;;
+    --by=*|--pre-restart=*|--in-window=*|--allow-unmatched=*|--reason=*|--r8=*|--r8-ref=*)
                    echo "dt-deploy: REFUSED — ${1%%=*} takes a SPACE-separated value, not '='. $USAGE" >&2; exit 1 ;;
     *)             echo "dt-deploy: REFUSED — unrecognised argument (${#1} chars, not echoed). $USAGE" >&2; exit 1 ;;
   esac
@@ -235,6 +257,17 @@ if [ -n "$REASON_SET" ]; then
   case "$REASON" in *=*|*$'\n'*|*$'\r'*) fail "--reason may not contain '=' or a line break (${#REASON} chars, not echoed): the record and the journal are read by splitting on them." ;; esac
   ( LC_ALL=C; [[ "$REASON" =~ ^[[:print:]]+$ ]] ) || fail "--reason must be printable text (${#REASON} chars, not echoed)."
 fi
+# ── B-DEPLOY-WINDOW-DEPENDENCIES: R8 is a reason AND PM's message id, both or neither (scope OBJ-7) ──────────────
+# The reason takes --reason's rules for the same cause: the record and the notice are read by splitting at '=', at
+# spaces (the notice carries it percent-encoded) and at line ends.
+if [ -n "$R8_SET" ] && [ -z "$R8_REF" ]; then fail "--r8 needs --r8-ref <PM's Discord message id>: R8 goes by way of PM, and the record names where. $USAGE"; fi
+if [ -n "$R8_REF" ] && [ -z "$R8_SET" ]; then fail "--r8-ref is given without --r8 '<reason>': an R8 with no stated reason is not recorded. $USAGE"; fi
+if [ -n "$R8_SET" ]; then
+  [[ "$R8_REF" =~ ^[0-9]{17,20}$ ]] || fail "--r8-ref must be a Discord message id, 17 to 20 digits (got ${#R8_REF} chars, not echoed)."
+  { [ ${#R8_REASON} -ge 10 ] && [ ${#R8_REASON} -le 300 ]; } || fail "--r8 must be 10 to 300 characters (got ${#R8_REASON}, not echoed)."
+  case "$R8_REASON" in *=*|*$'\n'*|*$'\r'*) fail "--r8 may not contain '=' or a line break (${#R8_REASON} chars, not echoed): the record and the notice are read by splitting on them." ;; esac
+  ( LC_ALL=C; [[ "$R8_REASON" =~ ^[[:print:]]+$ ]] ) || fail "--r8 must be printable text (${#R8_REASON} chars, not echoed)."
+fi
 
 # ── THE LOCK (OBJ-2/3/4) — atomic mkdir; refuse, never queue ─────────────────
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
@@ -278,8 +311,23 @@ say "fetch"; git fetch origin
 git cat-file -e "$SHA^{commit}" 2>/dev/null || fail "sha $SHA does not exist at origin"
 git merge-base --is-ancestor "$SHA" "$BRANCH" || fail "sha $SHA is not on $BRANCH — staging deploys only reviewed refs (§7.1)"
 
+# ── B-DEPLOY-WINDOW-DEPENDENCIES: WHAT MAY BE SERVING NOW - the changed set's three starting points (A-6, J-C) ──
+# None of the three is always the running build. HEAD is wrong after a failed deploy (the reset below is never undone);
+# the record is wrong after a failure at or after the restart, or a pm2 autorestart after a finished build; the
+# liveness stamp is the process's own word but the route reads the database (server/routes/health.ts:30-54 - left
+# alone on purpose, Langston C-15), so a database outage hides it. The parser diffs each to the target and takes the
+# UNION; any one unreadable is passed as 'unknown', which makes the changed set UNKNOWN and matches every declared name.
+# Read here, before anything moves, so all three describe the state the deploy starts from.
+FROM_HEAD=$(git rev-parse HEAD)
+FROM_RECORD=$( { [ -r "$RECORD" ] && sed -n 's/^sha=//p' "$RECORD" | head -n 1; } || true)
+[[ "$FROM_RECORD" =~ ^[0-9a-f]{40}$ ]] || FROM_RECORD=unknown
+FROM_LIVE=$(curl -sf --max-time 5 "$LIVENESS_URL" 2>/dev/null | grep -o '"buildSha": *"[0-9a-f]*"' | cut -d'"' -f4 || true)
+[[ "$FROM_LIVE" =~ ^[0-9a-f]{40}$ ]] || FROM_LIVE=unknown
+echo "dt-deploy: serving now: live=$FROM_LIVE record=$FROM_RECORD head=$FROM_HEAD"
+
 # ── B-DEPLOY-WINDOW-GUARD: THE REGISTER, READ AT THE BRANCH HEAD (Langston C-1/C-2) ─────────────────────────
-# The worktree is still at the PREVIOUSLY deployed sha here, so its copy of the register can be days stale - the
+# The worktree is at HEAD here - the previously deployed sha after a good deploy, the failed target after a bad one
+# (A-6) - so its copy of the register can be days stale either way - the
 # #449 shape. git show reads the head the fetch above just moved. Every refusal and the record name WHICH register
 # was read, so a refusal or a pass can be re-derived (register_sha / register_blob / in_window).
 REGISTER_SHA=$(git rev-parse "$BRANCH")
@@ -297,16 +345,28 @@ win_refuse() {  # $1 exit code, $2 text
 [ -x "$OBS_WINDOWS" ] || win_refuse 4 "$OBS_WINDOWS is not installed, so the observation-window register cannot be read. Fail-closed: install it (B-DEPLOY-WINDOW-GUARD P9)."
 [ "$REGISTER_BLOB" != absent ] || win_refuse 4 "the observation-window register $REGISTER_PATH does not exist at $BRANCH. Fail-closed: restore it by a commit to the branch (no deploy needed)."
 REGISTER_TEXT=$(git show "$BRANCH:$REGISTER_PATH") || win_refuse 4 "the register exists at $BRANCH but could not be read."
-WIN_ARGS=(check)
+WIN_ARGS=(check --repo "$APP_DIR" --to "$SHA" --from "$FROM_LIVE" --from "$FROM_RECORD" --from "$FROM_HEAD")
 [ -z "$IN_WINDOW_ARG" ] || WIN_ARGS+=(--in-window "$IN_WINDOW_ARG")
+[ -z "$R8_REF" ] || WIN_ARGS+=(--r8 "$R8_REF")
 set +e
 WIN_OUT=$(printf '%s\n' "$REGISTER_TEXT" | "$OBS_WINDOWS" "${WIN_ARGS[@]}")
 WIN_RC=$?
 set -e
+# B-DEPLOY-WINDOW-DEPENDENCIES: what the parser saw and decided, per window, on EVERY path - a refusal is exactly when
+# the deployer needs the MATCHED and UNRESOLVED lines (scope OBJ-5, OBJ-6).
+printf '%s\n' "$WIN_OUT" | grep -E '^(FROM|MATCHED|UNRESOLVED|DECISION) ' | sed 's/^/dt-deploy: window: /' || true
 case "$WIN_RC" in
   0) ;;
   4) win_refuse 4 "the observation-window register is unusable (the reason is printed above). Fail-closed: fix it by a commit to the branch (no deploy needed)." ;;
-  5) win_refuse 5 "this deploy would land inside an open observation window (named above)." ;;
+  # OBJ-8 / C-10: the rule as it now is, in the parser's words, asserted verbatim by scripts/test-dt-deploy-windows.py.
+  5) win_refuse 5 "this deploy would land inside an open observation window that must be named (named above). Legacy windows: before protection starts, name every open window and go. Name them: --in-window <batch,...>." ;;
+  # A-11 / Langston note: a declared hold is its own cause with its own exit, so the deployer gets the right text.
+  9) # C-15: name the likely cause when the running build could not be read - and the path past it.
+     [ "$FROM_LIVE" != unknown ] || echo "dt-deploy: the running build's identity could not be read from the liveness route, which needs the database: a database outage is the likely cause. The changed set is then UNKNOWN and matches every declared name. If the app is down, that is a live break: R8 by way of PM." >&2
+     win_refuse 9 "a declared observation window's protection is in force and holds this deploy (named above). Declared windows: once protection has started, follow the declared hold; only R8 passes. R8: --r8 '<reason>' --r8-ref <PM's Discord message id>, by way of PM." ;;
+  # C-13: the parser refused the CALL, not the register - an older or newer parser than this script. Never 4, which
+  # would send the deployer to fix a register that is fine.
+  2) win_refuse 1 "$OBS_WINDOWS refused the call itself (exit 2, its reason above): the installed parser and this dt-deploy are out of step. Install both from the same reviewed sha (#1004). Nothing was touched." ;;
   # Step 8 FINDING-1 (Langston): a BAD NAME is a different cause from an UNNAMED window; "would land inside an open
   # window" when none is open sends a deployer under pressure after the wrong thing. Same exit 5, its own text.
   7) win_refuse 5 "--in-window names something that is not an open window, or names one twice (printed above). Check the batch id against the register; nothing was touched." ;;
@@ -316,6 +376,14 @@ esac
 IN_WINDOW=$(printf '%s\n' "$WIN_OUT" | grep -E '^IN_WINDOW ' | cut -d' ' -f2 || true)
 [ -n "$IN_WINDOW" ] || win_refuse 4 "$OBS_WINDOWS printed no IN_WINDOW line - treated as an unusable register."
 printf '%s\n' "$WIN_OUT" | grep -E '^(WINDOW|HOLD) ' | sed 's/^/dt-deploy: register: /' || true
+DECISIONS=$(printf '%s\n' "$WIN_OUT" | sed -n 's/^DECISION \([^ ]*\) \([^ ]*\)$/\1:\2/p' | paste -sd, - || true)
+DECISIONS=${DECISIONS:-none}
+# OBJ-6 (iii): a declared window that passes without naming says so by name; its owner still gets the notice below.
+printf '%s\n' "$WIN_OUT" | sed -n 's/^DECISION \([^ ]*\) clear$/dt-deploy: CLEAR \1/p' || true
+# R8 that passes nothing is refused like an override with nothing to override: it would put a false R8 in the record.
+if [ -n "$R8_SET" ] && ! printf '%s\n' "$WIN_OUT" | grep -qE '^DECISION [^ ]+ r8$'; then
+  win_refuse 1 "--r8 was given but no declared window's protection holds this deploy, so there is nothing for R8 to pass. Drop it. Nothing was touched."
+fi
 # C-19 (Langston, Step 4): the state is the 4th FIELD. A bare ' stale ' matched free text ("until the stale price fix
 # lands") and labelled an OPEN window stale.
 printf '%s\n' "$WIN_OUT" | grep -E '^WINDOW [^ ]+ [^ ]+ stale ' | sed 's/^WINDOW /dt-deploy: STALE WINDOW /' || true
@@ -477,6 +545,17 @@ fi
 # reset that tells nobody (C-12). A failed mint is written into the notice line and the record as notice-only, and
 # the daily install-drift check raises an alert for every such line.
 WINDOW_NOTICE=none
+# OBJ-7: an R8 deploy names PM and carries the reason and PM's message id into the alert and the notice. Every notice
+# reader splits the line on spaces (dt-deploy-notice.py fields(), dt-install-drift), so the notice's copy of the reason
+# is percent-encoded (% then space). No reader decodes it today; the alert body and the record carry it verbatim.
+decision_of() { printf '%s\n' "$DECISIONS" | tr ',' '\n' | awk -F: -v b="$1" '$1 == b { print $2; exit }'; }
+R8_TEXT=""
+R8_NOTICE=""
+if [ -n "$R8_SET" ]; then
+  R8_TEXT=" R8: it passed a declared hold by way of PM (PM message $R8_REF; reason: $R8_REASON). PM Claude: this is an R8 deploy."
+  R8_ENC=${R8_REASON//%/%25}; R8_ENC=${R8_ENC// /%20}
+  R8_NOTICE=" r8_ref=$R8_REF r8_reason=$R8_ENC"
+fi
 if [ "$IN_WINDOW" != none ]; then
   ATTEMPT_AT=$(date -u +%FT%TZ)
   ATTEMPT_KEY=$(date -u -d "$ATTEMPT_AT" +%Y%m%dT%H%M%SZ)
@@ -492,23 +571,26 @@ if [ "$IN_WINDOW" != none ]; then
     # C-21: a wedged mint must not hold the lock for ever (a live pid blocks the #540 break). Timeout = failure.
     if ! (cd "$APP_DIR" && timeout -k 10 "$MINT_TIMEOUT_S" npm run -s system-alerts -- add --triggers-at "$ATTEMPT_AT" --category governance \
           --severity warning --dedupe-key "deploy-in-window:$WB:$SHA:$ATTEMPT_KEY" \
-          --title "Deploy $SHA is STARTING inside the $WB observation window ($WS)" \
-          --body "Owner $WO: a staging deploy of $SHA by $BY started at $ATTEMPT_AT inside your $WB window ($WS). The app restarts. Whether it completed is in /home/deploy/dawntrader-deploy.record (or its absence); the Helsinki deploy-notice watcher posts the outcome and resolves this alert with that evidence. Resolve, never ack. (B-DEPLOY-WINDOW-GUARD, #1249)" \
-          --metadata "{\"batch\":\"$WB\",\"owner\":\"$WO\",\"sha\":\"$SHA\",\"attempt_at\":\"$ATTEMPT_AT\",\"window_state\":\"$WS\"}" \
+          --title "Deploy $SHA is STARTING inside the $WB observation window ($WS, $(decision_of "$WB"))" \
+          --body "Owner $WO: a staging deploy of $SHA by $BY started at $ATTEMPT_AT inside your $WB window ($WS; decision: $(decision_of "$WB")). The app restarts.$R8_TEXT Whether it completed is in /home/deploy/dawntrader-deploy.record (or its absence); the Helsinki deploy-notice watcher posts the outcome and resolves this alert with that evidence. Resolve, never ack. (B-DEPLOY-WINDOW-GUARD, #1249)" \
+          --metadata "{\"batch\":\"$WB\",\"owner\":\"$WO\",\"sha\":\"$SHA\",\"attempt_at\":\"$ATTEMPT_AT\",\"window_state\":\"$WS\",\"decision\":\"$(decision_of "$WB")\",\"r8_ref\":\"$R8_REF\"}" \
           >/dev/null); then
       WINDOW_NOTICE=notice-only
       echo "dt-deploy: IN-WINDOW ALERT NOT RAISED for $WB (owner $WO). The notice still goes out; the daily check will raise it." >&2
     fi
   done
   # attempt_key is a FIELD so the watcher joins on it, never on a reformatted time or a line offset (Langston).
-  printf 'attempt_at=%s attempt_key=%s sha=%s by=%s in_window=%s window_notice=%s register_sha=%s\n' \
-    "$ATTEMPT_AT" "$ATTEMPT_KEY" "$SHA" "$BY" "$IN_WINDOW" "$WINDOW_NOTICE" "$REGISTER_SHA" >> "$NOTICE" \
+  printf 'attempt_at=%s attempt_key=%s sha=%s by=%s in_window=%s window_notice=%s register_sha=%s decisions=%s%s\n' \
+    "$ATTEMPT_AT" "$ATTEMPT_KEY" "$SHA" "$BY" "$IN_WINDOW" "$WINDOW_NOTICE" "$REGISTER_SHA" "$DECISIONS" "$R8_NOTICE" >> "$NOTICE" \
     || win_refuse 6 "could not append the in-window notice to $NOTICE although it was writable a moment ago. No deploy step ran, but the alert(s) above may exist: resolve them citing this refusal. The fix is that file (disk or permission), never a hand reset."
   echo "dt-deploy: in-window notice written for $IN_WINDOW (alert: $WINDOW_NOTICE)"
 fi
 
 # ── conditional npm ci — F5: BEFORE build, on lockfile diff ──────────────────
-DEPLOYED_SHA=$(git rev-parse HEAD)
+# C-18 (Langston): FROM_HEAD was read before the register check and nothing since moves HEAD (the dirty-tree check,
+# the migration check and the notice only read), so this is the same value the old in-place read gave. Fenced by
+# scripts/test-dt-deploy-windows.py (the lockfile line names the pre-reset HEAD).
+DEPLOYED_SHA="$FROM_HEAD"
 git reset --hard "$SHA"
 if ! git diff --quiet "$DEPLOYED_SHA" "$SHA" -- package-lock.json 2>/dev/null; then
   echo "dt-deploy: package-lock.json differs ($DEPLOYED_SHA -> $SHA) — npm ci"
@@ -595,6 +677,13 @@ window_notice=$WINDOW_NOTICE
 migration_check=$MIG_CHECK
 allowed_unmatched=$ALLOWED_LIST
 allowed_unmatched_reason=$ALLOWED_REASON
+decisions=$DECISIONS
+window_names=${IN_WINDOW_ARG:-none}
+from_live=$FROM_LIVE
+from_record=$FROM_RECORD
+from_head=$FROM_HEAD
+r8=${R8_REASON:-none}
+r8_ref=${R8_REF:-none}
 EOF
 echo "dt-deploy: OK — $SHA live, engine resumed, identity asserted."
 # Langston (Step-4b): this script BOUNDS the window, it does not measure the
