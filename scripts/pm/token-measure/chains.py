@@ -246,6 +246,19 @@ if '--self-test' in sys.argv:
     assert completed[CI]==79
     assert not ci_green_refs(f'{jobs}\nCI GREEN 6/6 {"a"*40}') and not ci_green_refs(f'{six}\nCI GREEN 4/4 {"a"*40}')
     print('PASS: six stamped successes after the cut-over also preserve 83 CI attempts; a skipped job, or a count that does not match its rows, does not count')
+    # B-CI-SPLIT-SLOW-TESTS P-10: the seven-job set counts the same way; six rows under a 7/7 line, or seven under 6/6, do not.
+    seven='\n'.join(sorted(CI_SUCCESS_ROW_SETS[2])); seven_green=f'{seven}\nCI GREEN 7/7 {"a"*40}'
+    for command in (wait,variable_wait):
+        extra=[]
+        for index in range(79,83):
+            extra.extend([('fixture',index,'git push',False,''),('fixture',index,command,False,seven_green)])
+        _,errors,_,completed,_=measure([failed_waits+extra])
+        assert completed[CI]==83 and errors[CI]['mistake']==17
+    seven_false=seven_green.replace('Mutation tests (Token Watch P10)\tsuccess','Mutation tests (Token Watch P10)\tskipped')
+    _,_,_,completed,_=measure([failed_waits+[('fixture',79,'git push',False,''),('fixture',79,variable_wait,False,seven_false)]])
+    assert completed[CI]==79
+    assert not ci_green_refs(f'{six}\nCI GREEN 7/7 {"a"*40}') and not ci_green_refs(f'{seven}\nCI GREEN 6/6 {"a"*40}')
+    print('PASS: seven stamped successes after P-10 also preserve 83 CI attempts; a skipped seventh job, or a count that does not match its rows, does not count')
     # r13: the same week with clocks and a ledger. Push i lands at 1000*i; its wait runs from +10 to +310 s.
     def row(t,stage,clone='old',script='ci-wait',head=''):
         return dict(t=t,head=head,script=script,clone=clone,stage=stage,exit=0 if stage in('green','pushed') else 1)

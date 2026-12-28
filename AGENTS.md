@@ -51,7 +51,7 @@ Two more PM rules (Kyle's, carried from PM Claude): **before asking Kyle anythin
 - **No hooks run for you.** The Claude crew has automatic guards; you do not. So by hand, every time:
   - commit with **explicit paths only** (`git add <paths>`, read `git diff --cached`, `git commit -- <paths>`);
   - **never** hide errors on a git object read (no `2>/dev/null` on `git show|cat-file|ls-tree`);
-  - **never** push on red CI — check all six jobs (TypeScript Check, Test Suite, Build, Docker Build, Mutation tests (dt-sql), Mutation tests (birth cap)) **per job** with `gh run view <id> --json jobs`;
+  - **never** push on red CI — check all seven jobs (TypeScript Check, Test Suite, Build, Docker Build, Mutation tests (dt-sql), Mutation tests (birth cap), Mutation tests (Token Watch P10)) **per job** with `gh run view <id> --json jobs`;
   - **never** put file edits and `git push` in one command;
   - if the **TypeScript Check** goes red because an existing error's *text* changed (not a new error), re-sync the baseline **in the same commit**: `node scripts/check-tsc-baseline.mjs --sync --batch <batch-id>` — it keys on (file, code, message), not counts;
   - every number you report names **what was measured and over what population**, and a zero or an absence needs a **positive control** first (show the check can find something); an error message in a command's output (`No such file or directory`, `Permission denied`, `404`, `unknown revision or path`) is a **failed read, never a result**.

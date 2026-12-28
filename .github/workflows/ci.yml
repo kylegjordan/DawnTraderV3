@@ -263,10 +263,7 @@ jobs:
           # P10 (B-TOKEN-WATCH-FOLLOWUP-MEMORY, Langston Step 4 C-4(a)): the installer's per-install history fence
           python3 token-watch/tests/test_install_history.py
           python3 token-watch/tests/mutate_install_history.py
-          # P10 (B-TOKEN-WATCH-FOLLOWUP-MEMORY, Langston approval item (b) 1585751523550433424; PM exception
-          # 1585752027588206693): the stop-post receipt, the cursor guard, the hold and the timed stop; + mutants
-          python3 token-watch/tests/test_p10_measure.py
-          python3 token-watch/tests/mutate_p10_measure.py
+          # P10's suite + mutants (B-TOKEN-WATCH-FOLLOWUP-MEMORY) moved to job p10-mutations (B-CI-SPLIT-SLOW-TESTS P-10)
           python3 token-watch/tests/test_collector.py
           python3 token-watch/tests/test_round2.py
           python3 token-watch/tests/test_wiring.py
@@ -451,6 +448,31 @@ jobs:
           set -o pipefail
           python3 token-watch/tests/test_birthcap.py | python3 scripts/crew-tooling/ci-tally-check.py suite
           python3 token-watch/tests/mutate_birthcap.py | python3 scripts/crew-tooling/ci-tally-check.py mutants token-watch/tests/mutate_birthcap.py
+
+  # B-CI-SPLIT-SLOW-TESTS P-10 (Langston gate R5, 1587110884411449385): the Token Watch P10 suite and its mutants, out
+  # of Test Suite's "Token-watch storage tests" step. They move TOGETHER because the suite is the mutants' grader
+  # (mutate_p10_measure.py runs test_p10_measure.py on every mutant), so one log holds both. Bare, NOT through the
+  # tally check, and with no MUTANT_WORKERS: the mutant runner is serial and reads no worker count, and neither runner
+  # prints a line the tally check reads ("PASS n FAIL n SKIP n", "n mutants, n not killed"). So this job is NOT
+  # self-fencing like the two above: it is fenced by its own exit (the mutant runner exits 1 on any SURVIVED or
+  # NOT-APPLIED mutant, the suite on any FAIL) plus the declared-count check in Test Suite (mutation-anchor-check.mjs),
+  # a required sibling. Checkout + python3 only, no `needs:`, no `if:`; the commands are fenced (P-2).
+  p10-mutations:
+    name: Mutation tests (Token Watch P10)
+    runs-on: ubuntu-latest
+    # P-5: the 82-mutant pass took 6m02s at run 52304922136 (log flush times, +-1 s), the suite about 4 s. 15 min leaves
+    # room for the 111-mutant harness of the KD-278 stop terms (about 8 min by proportion, an estimate, not a
+    # measurement). Re-read at Step 7.
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Token Watch P10 suite and mutants
+        run: |
+          set -o pipefail
+          python3 token-watch/tests/test_p10_measure.py
+          python3 token-watch/tests/mutate_p10_measure.py
 
   build:
     name: Build

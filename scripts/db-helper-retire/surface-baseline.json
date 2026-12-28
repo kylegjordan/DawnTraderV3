@@ -386,7 +386,7 @@
     {
       "path": "scripts/pm/token-measure/clsdef.py",
       "markers": {
-        "dt_sql": 2
+        "dt_sql": 3
       }
     },
     {

@@ -2,11 +2,13 @@ import json,glob,os,collections,re
 
 # ci-wait.sh prints one "<job>\t<conclusion>" row per job, then "CI GREEN <n>/<n> <sha>" with n = its job count.
 # Every job set CI has had is listed, oldest first, so transcripts from before a cut-over still classify
-# (B-CI-SPLIT-SLOW-TESTS P-4: four jobs before its cut-over, six after).
+# (B-CI-SPLIT-SLOW-TESTS P-4: four jobs before its cut-over, six after it, seven after its P-10 job).
 CI_JOB_SETS = (
     ('TypeScript Check (baseline gate)', 'Test Suite', 'Build', 'Docker Build'),
     ('TypeScript Check (baseline gate)', 'Test Suite', 'Build', 'Docker Build',
      'Mutation tests (dt-sql)', 'Mutation tests (birth cap)'),
+    ('TypeScript Check (baseline gate)', 'Test Suite', 'Build', 'Docker Build',
+     'Mutation tests (dt-sql)', 'Mutation tests (birth cap)', 'Mutation tests (Token Watch P10)'),
 )
 CI_SUCCESS_ROW_SETS = tuple(frozenset(f'{job}\tsuccess' for job in jobs) for jobs in CI_JOB_SETS)
 CI_GREEN = re.compile(r'CI GREEN ([0-9]+)/\1 ([0-9a-f]{40})[ \t]*')

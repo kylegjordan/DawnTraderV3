@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // OBJ-3 — B-MEASURE-GATE leg 2 (#623). Rule 19's CI-green gate, keyed on the event Langston
 // corrected it to: "the event isn't 'close'" — it is THE COMMIT THAT ADDS A COMPLETION-REPORT
-// PATH. That commit is the close's carrier, and rule 19 requires every CI job green (six since B-CI-SPLIT-SLOW-TESTS) with the
+// PATH. That commit is the close's carrier, and rule 19 requires every CI job green (seven since B-CI-SPLIT-SLOW-TESTS) with the
 // run cited, not asserted.
 //
 // ⛔ WARN-ONLY, NEVER BLOCKS. Delivery via additionalContext (measured channel).
@@ -236,7 +236,7 @@ function main() {
         hookEventName: 'PreToolUse',
         additionalContext:
           `CI-CITATION WARNING (rule 19, warn-only — nothing was blocked): this commit adds a COMPLETION REPORT and ${why}. ` +
-          `Rule 19 requires ALL SIX jobs green on the branch head with the run CITED, not asserted — and with three sessions ` +
+          `Rule 19 requires ALL SEVEN jobs green on the branch head with the run CITED, not asserted — and with three sessions ` +
           `pushing, verify the PER-JOB conclusion, never the run-level summary: cancelled is not failure is not success. ` +
           `Cite the run id in the message, or say explicitly why CI does not apply to this close.`,
       },

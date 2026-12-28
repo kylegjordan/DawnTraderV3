@@ -58,7 +58,8 @@ try {
     ...cmds.map((c) => `          ${c}`), "",
   ].join("\n");
   // the new jobs' run blocks, written here by hand: `set -o pipefail` first, then each runner piped through its tally
-  const pick = (j) => ["set -o pipefail", ...MOVES.filter((m) => m[1] === j).map((m) => `${m[0]} | ${TALLY_CHECK} ${m[2]}`)];
+  // (a `none` move, P-10, is the bare parent command)
+  const pick = (j) => ["set -o pipefail", ...MOVES.filter((m) => m[1] === j).map((m) => m[2] === "none" ? m[0] : `${m[0]} | ${TALLY_CHECK} ${m[2]}`)];
   // the fence's own step in Test Suite (the generator's three "test" ADDS), inserted by text before a step the parent has
   const fenceStep = ["      - name: CI command fence and tally check", "        if: ${{ !cancelled() }}", "        run: |",
     "          node scripts/crew-tooling/test-ci-command-fence.mjs", "          python3 scripts/crew-tooling/test-ci-tally-check.py",
@@ -67,7 +68,8 @@ try {
   check("the text edit finds the fence step's anchor once", moved.split(fenceAnchor).length === 2);
   moved = moved.replace(fenceAnchor, fenceStep + fenceAnchor);
   const post = moved.replace(/\n*$/, "\n\n") + job("dt-sql-mutations", "Mutation tests (dt-sql)", pick("dt-sql-mutations"))
-    + "\n" + job("birthcap-mutations", "Mutation tests (birth cap)", pick("birthcap-mutations"));
+    + "\n" + job("birthcap-mutations", "Mutation tests (birth cap)", pick("birthcap-mutations"))
+    + "\n" + job("p10-mutations", "Mutation tests (Token Watch P10)", pick("p10-mutations"));
   const list = put("post.list", listText(generate(parent)));
   const postWf = put("post.yml", post);
   check("the post-move workflow passes the generated list (exit 0)", fence(postWf, list).status === 0, fence(postWf, list).stdout);
@@ -80,6 +82,11 @@ try {
   const target = `          ${dtMut} | ${TALLY_CHECK} mutants comms-infra/staging/tests/dt_sql_mutations.py\n`;
   const bcLine = `          ${bcMut} | ${TALLY_CHECK} mutants token-watch/tests/mutate_birthcap.py\n`;
   check("the birth-cap mutation line sits once in the post-move workflow", post.split(bcLine).length === 2);
+  const p10Mut = "python3 token-watch/tests/mutate_p10_measure.py";
+  const p10Line = `          ${p10Mut}\n`;
+  check("the P10 mutation line sits once, bare, in the post-move workflow", post.split(p10Line).length === 2);
+  check("a none move keeps the parent command unchanged in the list",
+    generate(parent).includes(`p10-mutations\t\t\t${p10Mut}`) && !generate(parent).some((k) => k.includes(`${p10Mut} |`)));
   const pipefailDt = "        run: |\n          set -o pipefail\n          python3 comms-infra/staging/tests/dt_sql_tests.py";
   check("the mutants' anchor sits once in the post-move workflow", post.split(target).length === 2);
   const mutants = {
@@ -92,6 +99,10 @@ try {
       .replace(target, `          ${dtMut} | ${TALLY_CHECK} mutants token-watch/tests/mutate_birthcap.py\n`)
       .replace(bcLine, `          ${bcMut} | ${TALLY_CHECK} mutants comms-infra/staging/tests/dt_sql_mutations.py\n`),
     "set -o pipefail deleted from one job": post.replace(pipefailDt, pipefailDt.replace("          set -o pipefail\n", "")),
+    "a tally pipe added to a bare P10 line": post.replace(p10Line, `          ${p10Mut} | ${TALLY_CHECK} mutants token-watch/tests/mutate_p10_measure.py\n`),
+    "the P10 mutation line dropped": post.replace(p10Line, ""),
+    "the P10 mutation line left in Test Suite as well": post.replace("          python3 token-watch/tests/test_collector.py\n",
+      `          ${p10Mut}\n          python3 token-watch/tests/test_collector.py\n`),
   };
   for (const [name, text] of Object.entries(mutants)) {
     check(`mutant applied: ${name}`, text !== post);
@@ -115,6 +126,8 @@ try {
     "mutants with two words of path": ["python3 x.py", "dt-sql-mutations", "mutants a b"],
     "a tab inside a field": ["python3 x.py", "dt-sql\tmutations", "suite"],
     "an empty field": ["", "dt-sql-mutations", "suite"],
+    "none followed by a path": ["python3 x.py", "p10-mutations", "none x"],
+    "an empty tally": ["python3 x.py", "p10-mutations", ""],
   };
   for (const [name, m] of Object.entries(badMoves)) {
     let refused = false;

@@ -54,7 +54,7 @@
    "declared": 52,
    "introduced": "57415baae",
    "batch": "B-TOKEN-ECONOMY",
-   "ci": 346,
+   "ci": 381,
    "base": "comms-infra/discord"
   },
   {
@@ -114,7 +114,7 @@
    "declared": 18,
    "introduced": "1564186dd",
    "batch": "B-LANGSTON-TWO-WORKERS",
-   "ci": 373,
+   "ci": 375,
    "target": "comms-infra/discord/langston_queue.py"
   },
   {
@@ -497,7 +497,7 @@
    "declared": 96,
    "introduced": "18cb46eb2",
    "batch": "B-DB-READ-TOOL",
-   "ci": 435,
+   "ci": 432,
    "base": "comms-infra/staging"
   },
   {
@@ -556,7 +556,7 @@
    "declared": 175,
    "introduced": "9fc98626e",
    "batch": "B-TOKEN-WATCH-BIRTH-CAP",
-   "ci": 453,
+   "ci": 450,
    "base": "token-watch"
   },
   {
@@ -573,7 +573,7 @@
    "declared": 3,
    "introduced": "387b9fc3f",
    "batch": "B-TOKEN-WATCH-BIRTH-CAP",
-   "ci": 212,
+   "ci": 221,
    "target": "token-watch/tools/export_birthcap_review.py"
   },
   {
@@ -590,7 +590,7 @@
    "declared": 18,
    "introduced": "372bee3ed",
    "batch": "B-TOKEN-WATCH-STORAGE",
-   "ci": 245,
+   "ci": 252,
    "target": "token-watch/ops/cold_offbox.py",
    "match": "line"
   },
@@ -626,7 +626,7 @@
    "declared": 17,
    "introduced": "eebe1ed12",
    "batch": "B-TOKEN-WATCH-STORAGE",
-   "ci": 210,
+   "ci": 219,
    "base": "token-watch"
   },
   {
@@ -645,7 +645,7 @@
    "declared": 18,
    "introduced": "5e6175980",
    "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
-   "ci": 262,
+   "ci": 265,
    "base": "token-watch"
   },
   {
@@ -669,7 +669,7 @@
    "declared": 42,
    "introduced": "e4cb4ab82",
    "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
-   "ci": 230,
+   "ci": 239,
    "base": "token-watch"
   },
   {
@@ -693,7 +693,7 @@
    "declared": 19,
    "introduced": "5b042cdd8",
    "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
-   "ci": 234,
+   "ci": 243,
    "base": "token-watch"
   },
   {
@@ -712,7 +712,7 @@
    "declared": 14,
    "introduced": "b1e896945",
    "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
-   "ci": 227,
+   "ci": 236,
    "base": "token-watch"
   },
   {
@@ -1070,7 +1070,7 @@
    "declared": 82,
    "introduced": "this commit",
    "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
-   "ci": null,
+   "ci": 475,
    "base": "token-watch"
   }
  ],

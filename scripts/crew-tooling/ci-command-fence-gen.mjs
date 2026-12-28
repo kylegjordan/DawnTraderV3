@@ -13,7 +13,11 @@
 // record's command becomes `<parent command> | python3 scripts/crew-tooling/ci-tally-check.py <tally>`, where
 // <tally> is `suite` or `mutants <harness path>` (pre-audit P-3). The runner part stays the exact parent string, so
 // a dropped, duplicated or mis-placed runner is still red, and so is a missing or altered tally pipe. A move row is
-// validated before it generates anything: three tab-free strings, and a tally of exactly one of those two shapes.
+// validated before it generates anything: three tab-free strings, and a tally of exactly one of those shapes.
+// The third shape is the word `none` (P-10, Langston gate R5 1587110884411449385): the moved record keeps the parent
+// command UNCHANGED, for a runner whose last line the tally check cannot read (the P10 suite prints "PASS n FAIL n
+// SKIP n", its serial mutant runner "n mutants, n not killed"). It is a declared word, not an empty field, so a
+// dropped tally still refuses; and a bare move whose command later gains a pipe is red, like any other drift.
 // ADDS are commands the batch introduces (the fence's own step, the tally checks of P-3); they are declared here,
 // reviewed with this file, and appended as written.
 //
@@ -34,6 +38,9 @@ export const MOVES = [
   ["python3 comms-infra/staging/tests/dt_sql_mutations.py", "dt-sql-mutations", "mutants comms-infra/staging/tests/dt_sql_mutations.py"],
   ["python3 token-watch/tests/test_birthcap.py", "birthcap-mutations", "suite"],
   ["python3 token-watch/tests/mutate_birthcap.py", "birthcap-mutations", "mutants token-watch/tests/mutate_birthcap.py"],
+  // P-10 (Langston gate R5): the P10 suite and its grader-driven mutants move together, bare
+  ["python3 token-watch/tests/test_p10_measure.py", "p10-mutations", "none"],
+  ["python3 token-watch/tests/mutate_p10_measure.py", "p10-mutations", "none"],
 ];
 
 // Commands the cut-over introduces, as [job, jobIf, stepIf, cmd]. `set -o pipefail` opens each new job's run block
@@ -43,6 +50,7 @@ export const MOVES = [
 export const ADDS = [
   ["dt-sql-mutations", "", "", "set -o pipefail"],
   ["birthcap-mutations", "", "", "set -o pipefail"],
+  ["p10-mutations", "", "", "set -o pipefail"],
   // The fence's own step in Test Suite (P-2), with the proofs of the fence and of the tally check (P-3), so a change to
   // either tool is graded by CI, and the fence reads the workflow the run itself is executing.
   ["test", "", "${{ !cancelled() }}", "node scripts/crew-tooling/test-ci-command-fence.mjs"],
@@ -50,13 +58,13 @@ export const ADDS = [
   ["test", "", "${{ !cancelled() }}", "node scripts/crew-tooling/ci-command-fence.mjs"],
 ];
 
-const TALLY = /^(suite|mutants [^\s]+)$/;
+const TALLY = /^(suite|mutants [^\s]+|none)$/;
 
 /** Refuse a move row that is not [cmd, job, tally] as three tab-free strings with a well-formed tally. */
 export function checkMove(m) {
   if (!Array.isArray(m) || m.length !== 3 || m.some((f) => typeof f !== "string" || f === "" || f.includes("\t")))
     throw new FenceError(`move ${JSON.stringify(m)} is not three non-empty tab-free strings [cmd, job, tally]`);
-  if (!TALLY.test(m[2])) throw new FenceError(`move ${JSON.stringify(m)} has tally ${JSON.stringify(m[2])}, not "suite" or "mutants <path>"`);
+  if (!TALLY.test(m[2])) throw new FenceError(`move ${JSON.stringify(m)} has tally ${JSON.stringify(m[2])}, not "suite", "mutants <path>" or "none"`);
   return m;
 }
 
@@ -67,7 +75,7 @@ export function generate(parentText, moves = MOVES, adds = ADDS) {
     const [cmd, job, tally] = checkMove(m);
     const hits = recs.filter((r) => r.cmd === cmd);
     if (hits.length !== 1) throw new FenceError(`move ${JSON.stringify(cmd)} matches ${hits.length} parent records, not exactly 1`);
-    Object.assign(hits[0], { job, jobIf: "", stepIf: "", cmd: `${cmd} | ${TALLY_CHECK} ${tally}` });
+    Object.assign(hits[0], { job, jobIf: "", stepIf: "", cmd: tally === "none" ? cmd : `${cmd} | ${TALLY_CHECK} ${tally}` });
   }
   for (const a of adds) if (!Array.isArray(a) || a.length !== 4 || a.some((f) => typeof f !== "string" || f.includes("\t")))
     throw new FenceError(`add ${JSON.stringify(a)} is not four tab-free strings`);

@@ -219,6 +219,15 @@ def self_test():
                                         ('false_green6', expanded_wait, False,
                                          six_green.replace('Mutation tests (birth cap)\tsuccess', 'Mutation tests (birth cap)\tskipped'))])
     assert 'false_green6' not in direct
+    seven = '\n'.join(sorted(classifier['CI_SUCCESS_ROW_SETS'][2]))  # seven jobs, after P-10
+    seven_green = f'{seven}\nCI GREEN 7/7 {"a" * 40}'
+    attempts, direct, failures, _, _ = scan_commands([('save', 'git push', False, ''),
+                                                      ('success7', expanded_wait, False, seven_green)])
+    assert attempts['success7'][CI] == 1 and 'success7' in direct and not failures
+    _, direct, _, _, _ = scan_commands([('save', 'git push', False, ''),
+                                        ('false_green7', expanded_wait, False,
+                                         seven_green.replace('Mutation tests (Token Watch P10)\tsuccess', 'Mutation tests (Token Watch P10)\tskipped'))])
+    assert 'false_green7' not in direct
     _, _, failures, repairs, pending = scan_commands([
         ('failed', wait, True, 'CHORE-FAIL ci-wait stage=timeout: still running'),
         ('expanded_success', expanded_wait, False, genuine_green),
@@ -231,6 +240,7 @@ def self_test():
     print('PASS: mixed CI-wait results retain unresolved repair usage across a green retry of the fallback SHA')
     print('PASS: a complete expanded-path success counts as a CI attempt while repair closure still requires a direct wait')
     print('PASS: the six-job set after the B-CI-SPLIT-SLOW-TESTS cut-over counts the same way; a skipped sixth-set job does not')
+    print('PASS: the seven-job set after its P-10 job counts the same way; a skipped seventh-set job does not')
 
 
 def main():
