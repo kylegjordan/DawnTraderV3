@@ -3642,8 +3642,9 @@ async function archiveVtsExit(
         // `context` residue by splitTradeForPersist). When this copy was added, that
         // table's closed rows were hard-deleted by a boot-time sweep with no archive.
         // That sweep is gone (#599, B-TRADE-TIER-REGISTER): the B75 plain-archive lane
-        // now archives each closed row WHOLE, every column, before deleting it, 365 days
-        // after close (b75-retention-sweep.ts spec for vts_open_trades). This copy is
+        // now archives each closed row WHOLE, every column, before deleting it once it is
+        // older than module_constants vts_open_trades.closed_gc_retention_days (365 today;
+        // Kyle may change it). This copy is
         // kept so the exit-decision record carries the entry mode on its own row.
         // Scoped to exactly these four by measurement — `pool` and every key the
         // factor-replay consumer reads off `context` are already present above, and
