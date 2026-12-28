@@ -27,3 +27,35 @@
 - **Horizons** are 14, 28 and 56 calendar days, because these xStocks print a bar every day of the week.
 - **Shuffle:** each company is given another company's daily value rank for the whole period.
 - **Not used:** our own archived one-minute prices (from 2026-04-30, about 470 names, far better quality). They need a Supabase download, which Kyle's approval of Dec 27 does not cover; noted as the better data for a second pass.
+
+## Results (2026-12-28T16:20Z, exploratory, not reviewed)
+**Period** 2025-09-27 to 2026-12-28; halves split at 2026-05-14. Buyable names 8 at the start, 19 at the end. Same period: holding the buyable list -8.7% (first half +6.9, second -14.6); holding SPYx +12.2%.
+
+**Main setting (cheap, 10% below the 20-day high, turning up, five positions).** Some name qualified on only 61 of 458 days.
+
+| target | never sell a loser | never, rising stop 5% | sell at 20% down | sell at 20% down, rising stop 5% |
+|---|---|---|---|---|
+| 5% | +7.4% | 0.0% | +10.1% | -2.9% |
+| 7% | +10.0% | +7.8% | +13.1% | +9.7% |
+| **10% (named in advance)** | **-8.7%** | -6.2% | **-13.4%** | -17.3% |
+| 15% | -4.0% | +1.8% | -6.4% | -4.2% |
+
+- The main setting closed 5 trades, all winners, and ended with 5 open losers averaging -18.2%. Sandisk won twice, was bought again on 2026-07-10 and sits at -62.6%.
+- **Luck check:** the main setting beats 67% (never sell) and 71% (sell at 20% down) of 200 shuffles; the bar was 95%. **Fails.**
+- **After a drop, cheap against expensive** (cheap minus expensive, no turn): 14 days +2.2 points, 28 days +2.5, 56 days +1.3; beats 85%, 78%, 65% of shuffles. With the turn: +1.1, +0.3, -4.4. **Waiting for the turn made it worse, not better.**
+- **Fair-price score B is worse than useless here:** cheap minus expensive is negative at every horizon.
+- **Grid:** 1,152 settings, 841 with at least 10 trades; 219 (26%) above zero, 143 in both halves, median -8.7%. The best (+37.1%) rests on 13 trades.
+- **Cheap with no drop needed** did best of the picks: +32.4% never sell, +35.1% sell at 20% down (beats 93.5% and 90.5% of shuffles). All of it came in the first half (+36.6%); second half -5.7% and -3.8%. No single name explains it (+19.2% at worst with one name removed). A hint, not a finding.
+- **Random picks from dropped names:** median -28.9%, 0 of 60 above zero (never sell).
+
+**Rising stop against selling at the target, same entries** (599 entries on any day, 307 after a drop, one per name per 14 days; floor 2 points under the target): the rising stop ended below the plain sale in 66 to 87% of trades. Average difference, dropped names: 5% target -0.15 to -1.10 points; 10% target -1.66 to -2.53. In the second half it was close to even (+0.85 to -0.82).
+
+## Checks
+- Kraken daily closes for SNDK and ORCL match our own one-minute prices for Dec 14 to 23 within about 2%, except one false Kraken opening print (SNDK 109.99 on Dec 14 against about 87).
+- Because of such prints, everything was rerun counting a target as hit only if the day CLOSED there: main setting -8.7% and -19.1%; cheap without a drop +15.8% and +25.6%; random any-day picks fall from +33.7% to -3.0%. **The plain results are flattered.**
+- Splits corrected by hand: NFLX, KLAC (10 for 1), CRWD (4 for 1), HON (1 for 2). ONDS, BMNR, SBET, DFDV, TONX left out for unusable share counts. The 10% trail was added after the plan and is counted as exploratory.
+
+## Reading
+Does not meet the bar set before the test. Buying cheap, dropped xStocks as they turn up is not supported by the data we have; the data is thin (15 months, 8 to 19 buyable names, one market period), so it is not disproved either. A fair test needs years of prices on the underlying shares, which is a new data source and Kyle's call.
+
+**Our own rising stop, read live 2026-12-28:** built (target lock, then a trailing stop), switched off for paper and for VTS on every asset class (`trailing_enabled_active`, `trailing_enabled_vts` false), and capped at 4 hours (`moonbag_max_duration_ms`), so it could not serve a hold of days or weeks as set.
