@@ -507,7 +507,7 @@ Rows for these are already seeded in `module_constants`; only source-side wiring
 ### §11.5 Steps 4-11 (post-implementation)
 
 4. Langston code-level review of full diff before push (Commit A and B separately).
-5. GitHub push + CI green (Test Suite + Build + Docker Build min).
+5. GitHub push + CI green (all six jobs — `REQ` in `ci-wait.sh`).
 6. Staging deploy: `dt-deploy <full-40-char-sha> --by <session>` (B-DEPLOY-LOCK #649 — locked, migrate-in-chain, post-conditions asserted; the raw chain is retired).
 7. CC first-pass verification: PM2 logs clean, all rows queryable, source literals removed.
 8. Langston second-pass verification.

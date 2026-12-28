@@ -14,7 +14,7 @@
 | **2** | Pre-Implementation Audit AND Implementation Plan | `.claude/skills/workflow-02-audit-and-plan/SKILL.md` |
 | **3** | Implementation | `.claude/skills/workflow-03-implementation/SKILL.md` |
 | **4** | Code Review — Langston, at the graded ref | `.claude/skills/workflow-04-code-review/SKILL.md` |
-| **5** | GitHub Push + CI — 4/4 green | `.claude/skills/workflow-05-ci/SKILL.md` |
+| **5** | GitHub Push + CI — 6/6 green | `.claude/skills/workflow-05-ci/SKILL.md` |
 | **6** | Staging Deploy — `dt-deploy` | `.claude/skills/workflow-06-deploy/SKILL.md` |
 | **7** | First-Pass Verification — CC, UI navigated | `.claude/skills/workflow-07-verify-cc/SKILL.md` |
 | **8** | Second-Pass Verification — Langston | `.claude/skills/workflow-08-verify-langston/SKILL.md` |
@@ -159,7 +159,7 @@ Only ONE `Claude Comms and Packages/` exists — inside the repo; do not create 
 
 18. **Legacy-component removal — NEVER leave legacy lingering (Kyle directive 2026-06-13, SUPERSEDES the 2026-05-22 "mark, don't delete in-flight" posture).** When any batch surfaces legacy code (system / module / function / helper / route / type that predates current architecture and is a removal candidate), do NOT leave it stubbed, commented-out, deprecated, or lingering — lingering legacy creates confusion AND the risk a dead path accidentally re-enters the live system. **Two acceptable dispositions, decided AT the moment of surfacing:** (a) discuss it + **delete it on the spot** — still through the full workflow (Langston Step-4 diff review, CI, deploy) with certainty-before-cutting blast-radius verification (trace every caller, confirm no UI/runtime dependency, prove no dangling reference via tsc); OR (b) **place a concrete deletion in the plan** — a named batch at a position in the active plan (never a date — §9.4, Kyle 2026-08-25), never a vague "Phase 16 someday." **Mechanics:** every removal is recorded in `1-system-manual/DELETED_COMPONENTS_LOG.md` (what / why / blast-radius verification / archive path / commit) and the file archived to `1-system-manual/_archive/deleted-code/` with a non-compilable `.removed` suffix (git history is the authoritative archive; the copy is for quick browse). List any "left intentionally" items (e.g. forward-looking permission taxonomy) in the log so a later grep doesn't read as a missed sweep. Recurring legacy theme still holds: **user-ID dependency** (system is mode-based; userId-coupled paths are prime candidates). First application: P19-B2 `live-trading-service` stub deletion 2026-06-13. (The old "Phase 16 consolidated sweep" was right mid-migration; that era is over and lingering stubs now cost more than the deferral saves — Langston.) See history doc §5.18.
 
-19. *(removed 2026-08-29 — the CI confirmation rule moved to `workflow-05-ci`, which carries the four job names, the `gh run list` form and the all-4-green gate; the batch-CLOSE trigger is in `workflow-11-completion`)*
+19. *(removed 2026-08-29 — the CI confirmation rule moved to `workflow-05-ci`, which carries the six job names, the `gh run list` form and the all-green gate; the batch-CLOSE trigger is in `workflow-11-completion`)*
     ⚠️ **THE NUMBER IS LEFT AS AN EXPLICIT HOLE AND 20-29 ARE NOT RENUMBERED** — 840 citations span `rule 1`-`rule 29`. **Same form as rule 11 above, which has stood as a visible gap since 2026-07-24.**
 
 20. **TRADING-MODE TAXONOMY — two orthogonal axes; DO NOT CONFUSE.** → `CONDUCT.md` section 4.
@@ -326,7 +326,7 @@ When a transcript grows too large or the window scroll-bounces (duplicate uuids)
 - **Database:** Supabase PostgreSQL 17.6 (Frankfurt), project `vqqyisaudwenrdhnmjwt`.
 - **Staging URL: `https://188.245.193.8.sslip.io`** (plain HTTP redirects to it, so no cleartext login exists). Authenticated shell reads use the server-held crew login through `dt-api`; no password belongs in this file or a session. *(`REPO_TOPOLOGY_AND_SYNC_RUNBOOK.md` · `P5-59`)*
 ⛔⛔ **A session MAY NOT TYPE A PASSWORD INTO A FORM — a hard boundary, not a permission.** ⇒ **VERIFY IN CLAUDE-IN-CHROME, which carries Kyle's own session: the full dashboard loads with NO LOGIN** *(measured 2026-08-28).* ⛔ **DO NOT use the in-app Browser pane for staging — it serves a sign-in form it can never get past.** Full table: `workflow-07-verify-cc`.
-- **CI/CD:** GitHub Actions on migration branch — 4 checks (TypeScript Check, Test Suite, Build, Docker Build). ALL 4 GREEN since B56.
+- **CI/CD:** GitHub Actions on migration branch — 6 jobs (TypeScript Check, Test Suite, Build, Docker Build, Mutation tests (dt-sql), Mutation tests (birth cap); four until `B-CI-SPLIT-SLOW-TESTS`). All must be green; the one list is `REQ` in `ci-wait.sh`.
 - **Replit:** FROZEN since 2026-03-30.
 
 ### Staging server commands

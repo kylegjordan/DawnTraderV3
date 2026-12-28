@@ -1,14 +1,15 @@
 ---
 name: workflow-05-ci
-description: STEP 5 ONLY of the DawnTrader batch workflow - GitHub Push and CI. Use when confirming all four GitHub Actions jobs are green on the branch head - TypeScript Check, Test Suite, Build, and Docker Build. NOT for deploying to staging, NOT for any verification of behaviour.
+description: STEP 5 ONLY of the DawnTrader batch workflow - GitHub Push and CI. Use when confirming all six GitHub Actions jobs are green on the branch head - TypeScript Check, Test Suite, Build, Docker Build and the two mutation-test jobs. NOT for deploying to staging, NOT for any verification of behaviour.
 ---
 
 # STEP 5 — GITHUB PUSH + CI
 
-**Ends when:** all four jobs are green, **verified per-job**.
+**Ends when:** all six jobs are green, **verified per-job**.
 
-## THE FOUR JOBS
-**TypeScript Check (baseline gate) · Test Suite · Build · Docker Build.**
+## THE SIX JOBS
+**TypeScript Check (baseline gate) · Test Suite · Build · Docker Build · Mutation tests (dt-sql) · Mutation tests (birth cap).**
+*(Six since `B-CI-SPLIT-SLOW-TESTS` moved the two slowest suites out of Test Suite into their own jobs, KD-257. `scripts/crew-tooling/chores/ci-wait.sh` holds the one list — its `REQ` — and grades a run against it; a run from before the split has four jobs and exits 5.)*
 
 ## DO
 Push the reviewed commit to GitHub (`migration/aws-supabase`), then read CI at that head:
@@ -18,8 +19,8 @@ git merge-base --is-ancestor <your-sha> <run-headSha> && echo contains   # pick 
 gh run view <run-id> --json jobs          # empty jobs = a pending run that never started
 gh run watch <run-id> --exit-status       # only a run that has STARTED
 ```
-⛔ **NOT `--limit 1` (KD-156, 2026-12-02).** CI keeps one running run plus one pending run, and a newer push cancels only the pending one. So the newest run by creation is often the PENDING one that will be cancelled without starting, while the run that will produce the 4/4 is an older one. **Gate on the run whose head sha contains your commit and whose jobs exist.** A sha is not promised its own run; a later run whose head contains it counts.
-⛔ **VERIFY PER-JOB, NOT THE RUN-LEVEL `conclusion`.** A cancelled job has read as not-green at the run level before. Pull `jobs[].conclusion` and check all four.
+⛔ **NOT `--limit 1` (KD-156, 2026-12-02).** CI keeps one running run plus one pending run, and a newer push cancels only the pending one. So the newest run by creation is often the PENDING one that will be cancelled without starting, while the run that will produce the 6/6 is an older one. **Gate on the run whose head sha contains your commit and whose jobs exist.** A sha is not promised its own run; a later run whose head contains it counts.
+⛔ **VERIFY PER-JOB, NOT THE RUN-LEVEL `conclusion`.** A cancelled job has read as not-green at the run level before. Pull `jobs[].conclusion` and check all six.
 ⛔ **NEVER PUSH ON TOP OF RED CI.**
 **The completion report must cite the run ID and its green status.**
 

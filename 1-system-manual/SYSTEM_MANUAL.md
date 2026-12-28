@@ -11132,7 +11132,7 @@ This means:
 
 ### 14.2 CI Integration
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `migration/**` (the review branch), `main` and `dawntrader-v4`, and on pull requests into a branch with no `/` in its name. Four jobs are the required gates: TypeScript Check (baseline gate), Test Suite (`npx vitest run`), Build and Docker Build.
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `migration/**` (the review branch), `main` and `dawntrader-v4`, and on pull requests into a branch with no `/` in its name. Six jobs are the required gates: TypeScript Check (baseline gate), Test Suite (`npx vitest run`), Build, Docker Build, Mutation tests (dt-sql) and Mutation tests (birth cap). The last two (`B-CI-SPLIT-SLOW-TESTS`, KD-257) hold the two slowest suites, moved out of Test Suite so they run alongside it: each is checkout plus Python only, with no database, no Node and no dependency on another job. Every command in the workflow is fenced against a frozen list generated from the parent commit (`scripts/crew-tooling/ci-command-fence.mjs`, run as a Test Suite step), and each moved runner pipes through a tally check that is green only on the exact `N of N killed (W workers)` or `N passed, 0 failed` line, with N read from the mutation-anchor manifest. `scripts/crew-tooling/chores/ci-wait.sh` holds the required job list (`REQ`).
 
 The Test Suite job also runs the crew's own tooling tests and checks as separate steps. Most of them fail the job; the few marked `continue-on-error` only warn. The workflow file is the authoritative list of steps. The crew audit aids themselves are described in the System Impact Map §9.16.
 
@@ -11177,7 +11177,7 @@ The 80+ diagnostic reports in `diagnostic-reports/` represent valuable QA histor
 | Diagnostic reports on disk | 80+ |
 | Test frameworks | 2 (Vitest, Playwright) |
 | Mocking framework usage | None |
-| CI/CD pipelines | 1 (GitHub Actions, four required jobs: §14.2); there were none before Batch 40 (2026-03-30) |
+| CI/CD pipelines | 1 (GitHub Actions, six required jobs: §14.2); there were none before Batch 40 (2026-03-30) |
 | Test scripts in package.json | **0** |
 | Code coverage reports | **0** (configured but never generated) |
 | Pre-commit hooks | **0** |
