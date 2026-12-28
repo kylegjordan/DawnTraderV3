@@ -2162,3 +2162,11 @@ ended, i.e. an outside SIGTERM restores; an outside kill restores; a memory stop
 The mutant `an unnamed systemd result restores` was re-pointed at the reworded line (its old text no longer matched,
 so it ran NOT-APPLIED on the first laptop pass; the harness counts that as not killed, which is how it was caught).
 **111 mutants**; manifest entry 57 `declared` 107 → 111. Laptop result and `mutation-anchor-check --ci` in the commit.
+
+## Item: a graded exit code for the follow-up's lock-held skip (Langston, alert `c54dbbff`, Discord `1587234406345736334`; filed 2026-12-28)
+
+- **Event:** invocation `a9c0a8b4422f400182c7c2ec82d3a9eb` started 22:12:02.138Z, logged `another periodic job holds the lock — cycle SKIPPED` at 22:12:02.405Z and exited 75 (`skipped: true`, `buckets_behind: 0`, `buckets_read: 0`); `OnFailure=` paged. The run before it (`2f0d2d6f`) ended 22:12:02.118Z exit 0.
+- **Holder, by the systemd unit census of every `token-watch-*` unit 22:10-22:13Z (journal, read as root):** `token-watch-summary.service` pid 1584020, 22:12:00.150Z → 22:12:13.07Z, exit 0 — the only token-watch unit active at 22:12:02.405Z (birthcap ran 22:11:20.1-.6Z and 22:12:20.6Z-21.2Z). By elimination: the lock does not log its holder's name.
+- **Cause:** `follow_up.py:567-568` returns 75 on every skip; `summary.py`'s `skip_exit_code()` grades it (75 only when its output is stale), and its own comment names this hazard. The sweep's ~95 min run length moves its start across the clock, so it will land on the summary's :12 slot again.
+- **To build in this batch (not built yet):** grade the follow-up's skip the same way — exit 0 when the skip is harmless (a fresh lock held by a sibling and nothing behind), 75 when the sweep is falling behind or the lock is old. This loosens deliberately chosen behaviour, so it is a reviewed change with its own fences and mutants, and it does not ride the P10 grading.
+- **Disposition:** `c54dbbff` RESOLVED `--by cc-infra` with the evidence above (never acked).
