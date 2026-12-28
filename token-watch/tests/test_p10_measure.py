@@ -264,19 +264,24 @@ check("AL5 a kill then two skips: both LOCK-SKIPPED", [r["outcome"] for r in res
       "LOCK-SKIPPED"], res)
 res = gr.grade([INV, INV2, I3, I4], {INV: [kill_stop(INV)], INV2: [skip_stop(INV2)], I3: [skip_stop(I3)],
                                       I4: [skip_stop(I4)]})
-check("AL6 a third skip after the kill is STUCK-LOCK", [r["outcome"] for r in res["runs"]][3] == "STUCK-LOCK"
-      and res["stuck_lock"] == 1, res)
+check("AL6 a third skip after the kill is LOCK-BUSY", [r["outcome"] for r in res["runs"]][3] == "LOCK-BUSY"
+      and res["lock_busy"] == 1 and res["lock_skip_longest_run"] == 3, res)
 res = gr.grade([INV, INV2], {INV: [stop()], INV2: [skip_stop(INV2)]})
-check("AL7 a skip after a run that finished is STUCK-LOCK", res["runs"][1]["outcome"] == "STUCK-LOCK", res)
+check("AL7 a skip after a run that finished is LOCK-BUSY", res["runs"][1]["outcome"] == "LOCK-BUSY", res)
 res = gr.grade([INV2], {INV2: [skip_stop(INV2)]})
-check("AL8 a skip as the first run is STUCK-LOCK", res["runs"][0]["outcome"] == "STUCK-LOCK", res)
+check("AL8 a skip as the first run is LOCK-BUSY", res["runs"][0]["outcome"] == "LOCK-BUSY", res)
 res = gr.grade([INV, INV2], {INV: [stop(es="1", result="exit-code", rc=receipt(code=1))],
                               INV2: [skip_stop(INV2)]})
-check("AL9 a skip after a real error (exit 1, not a kill) is STUCK-LOCK",
-      [r["outcome"] for r in res["runs"]] == [L, "STUCK-LOCK"], res)
+check("AL9 a skip after a real error (exit 1, not a kill) is LOCK-BUSY",
+      [r["outcome"] for r in res["runs"]] == [L, "LOCK-BUSY"], res)
+res = gr.grade([INV, INV2, I3, I4], {INV: [stop()], INV2: [skip_stop(INV2)], I3: [stop(inv=I3)],
+                                      I4: [skip_stop(I4)]})
+check("AL9b a routine skip behind another job is LOCK-BUSY, not a restore; runs of skips are measured, not summed",
+      [r["outcome"] for r in res["runs"]] == [P, "LOCK-BUSY", P, "LOCK-BUSY"] and res["lock_busy"] == 2
+      and res["lock_skip_longest_run"] == 1, res)
 check("AL10 neither skip outcome is counted, so neither can reach the verdict",
-      "LOCK-SKIPPED" not in gr.COUNTED and "STUCK-LOCK" not in gr.COUNTED
-      and gr.verdict(runs(P, "LOCK-SKIPPED", "STUCK-LOCK", P, P))[0] == "FIXED")
+      "LOCK-SKIPPED" not in gr.COUNTED and "LOCK-BUSY" not in gr.COUNTED
+      and gr.verdict(runs(P, "LOCK-SKIPPED", "LOCK-BUSY", P, P))[0] == "FIXED")
 
 print(NL + "=== A'. LEG 2 READS THE CHILD'S OUTCOME: a catch-up exit 1 passes, a real fault does not (C-1, C-3)")
 BB = "buckets_behind:47"
