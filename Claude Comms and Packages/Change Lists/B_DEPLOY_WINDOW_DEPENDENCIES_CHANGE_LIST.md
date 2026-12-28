@@ -149,3 +149,20 @@ esac
 | #661 leg 3 | zero declared windows on the live register (18 open at `e9445f78e`), so nothing in the decision path has run against it | C-17's hand-amended fixture at P-9 step 2 is the only control until a real declared row is written; no silence from the live register is cited either way | — |
 
 **Re-run after the folds** (blobs `obs-windows.py` `2fc7c4fa5b79`, `dt-deploy.sh` `5c7da2ebae74`, `test-obs-windows.py` `bde636dfce5a`): parser **145 cases, 0 failures**; mutations **42, survived 0**; sandbox **118 passed, 0 failed** (staging, `dt-deploy.sh` sha256 `6148494bd921…`); deploy mutants **13, 0 not killed**; manifest entry 44 → `container_line` 493, `declared` 42; `mutation-anchor-check --ci` 0 findings.
+
+## 10. P-9 step 2, C-17 — decisions written BEFORE the run (committed and pushed before any run)
+
+**Fixture** (no register commit): today's register at `origin/migration/aws-supabase` (22 open windows, all undeclared) plus two amend rows on `B-ENTRY-GATE-INC-D` that write the hold its own 2026-12-28T20:35:51Z `disturbs` amend states (KD-285 r2): `restarts` = `{"one_process": [14:28:00Z–21:17:00Z on 2026-12-29, 12-30, 12-31, 2027-01-06]}`; `code` = `{"one_build": "cb572666b8526b8cb81b48d6fb9374c825a29246", "during": [2026-12-27T09:12:44Z – 2027-01-06T21:17:00Z]}`. File sha256 `57b5d5a0e0333594…`. **Run with the INSTALLED `dt-obs-windows` on staging, as `deploy`, `--repo /home/deploy/dawntrader` (read-only git: diff, ls-tree, show, merge-base), all three `--from` = `cb572666b…` (what serves: HEAD and record), `T` = that clone's `origin/migration/aws-supabase` = `a84752e18a61…` (≠ cb572666b). OTHERS = the 21 other open windows.**
+
+| case | now | --to | names / r8 | expected exit | expected DECISION for B-ENTRY-GATE-INC-D | the others |
+|---|---|---|---|---|---|---|
+| A | 2026-12-28T23:50Z (between sessions, inside the build span) | T | none | **9** | `refused:build` | `undeclared` |
+| A-named | same | T | all 22 named | **9** (naming does not pass) | `refused:build` | `named` |
+| A-r8 | same | T | OTHERS named + `--r8 1587247796958924926` | **0** | `r8` | `named` |
+| B | 2026-12-29T15:00Z (inside session 1) | cb572666b | none | **9** | `refused:restart` | `undeclared` |
+| C | 2026-12-29T22:00Z (between sessions) | cb572666b | OTHERS named | **0** | `clear` | `named` |
+| C-unnamed | same | cb572666b | none | **5**; the refusal lists the 21 OTHERS and **not** B-ENTRY-GATE-INC-D | `clear` | `undeclared` |
+| D | 2026-12-29T15:00Z | T | none | **9** | `refused:restart+build` | `undeclared` |
+| E | 2027-01-06T21:30Z (after both spans, before end) | T | OTHERS named | **0** | `clear` | `named` |
+
+Plus: the installed copy and the repo copy at the landed sha give byte-identical stdout, stderr and exit code on every case above and on today's register unamended.
