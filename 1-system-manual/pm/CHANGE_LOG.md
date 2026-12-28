@@ -1690,3 +1690,5 @@
 | 2026-12-28T12:58Z | plan | Settle rule for the freeze repair ruled; earliest xStock bar fix Jan 7 after 21:00Z; row 107 returns at 300 gradable decisions | Langston 1587092229812650071 | - |
 | 2026-12-28T13:26Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | Row 1b closed; OLD's next item is row 1e | 1-system-manual/pm/archive/plan/2026-12.md (8ba0e2d0d) |
 | 2026-12-28T13:26Z | plan | Row 1b B-BATCH-ID-ALIAS-GRAMMAR closed; OLD's next item is row 1e | 6ce005dc3 | - |
+| 2026-12-28T17:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | Jan 7 order after increment D (PM 1587149771607511172) | 1-system-manual/pm/archive/plan/2026-12.md (7fc11e847) |
+| 2026-12-28T17:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | Jan 7 order after increment D (PM 1587149771607511172) | 1-system-manual/pm/archive/plan/2026-12.md (7fc11e847) |
