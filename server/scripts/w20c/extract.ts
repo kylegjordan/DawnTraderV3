@@ -1157,10 +1157,22 @@ export const OWN_QUERY_SITE_RX = new RegExp(HORIZON_TABLES.map((t) => {
  * Limit, stated: the extract's reads run as `dt_reader` outside the app pool, so a burst naming "our" query can only be
  * app work on the same tables; the growth rule is the one that sees our load.
  */
-export function judgePool(rows: PoolRow[], sinceMs: number, first: boolean, history: Map<string, number[]>, ownSite: RegExp = OWN_QUERY_SITE_RX): string | null {
+export interface LiveStart { nowMs: number; withinMs: number }
+
+/**
+ * `liveStart` (null for row 107, whose start rule is unchanged) is the #707 read's start rule (PM 1587109037290299525,
+ * Langston 1587104954357911653): an open db-pool-wait row holds the first call only while it is LIVE — its `last` within
+ * `withinMs` of now (one 5-minute flush) — and an open row that has gone quiet does not. An acquire-timeout or
+ * unreachable row holds while open, and an open wait row whose last time cannot be read holds (fail closed).
+ */
+export function judgePool(rows: PoolRow[], sinceMs: number, first: boolean, history: Map<string, number[]>, ownSite: RegExp = OWN_QUERY_SITE_RX, liveStart: LiveStart | null = null): string | null {
   const at = (t: string | null) => (t === null ? NaN : Date.parse(t));
   if (first) {
-    const active = rows.filter((r) => r.state !== 'resolved');
+    const active = rows.filter((r) => r.state !== 'resolved').filter((r) => {
+      if (liveStart === null || !/^db-pool-wait/.test(r.key)) return true;
+      const last = at(r.last);
+      return Number.isNaN(last) || last >= liveStart.nowMs - liveStart.withinMs;
+    });
     return active.length ? `a pool alert is active, so the run does not start: ${active.map((r) => `${r.key} (${r.state})`).join('; ')}` : null;
   }
   const hits: string[] = [];
@@ -1184,14 +1196,16 @@ export function judgePool(rows: PoolRow[], sinceMs: number, first: boolean, hist
   return hits.length ? hits.join('; ') : null;
 }
 
-/** `ownSite` names the CALLER's tables: a second read harness passes its own (#707 regime A/B reads the 1m table too). */
-export function sshPoolCheck(target = STAGING, ownSite: RegExp = OWN_QUERY_SITE_RX) {
+/** `ownSite` names the CALLER's tables: a second read harness passes its own (#707 regime A/B reads the 1m table too).
+ *  `liveWithinMs` turns on the live-contention start rule (see `judgePool`); omitted, row 107's rule is unchanged. */
+export function sshPoolCheck(target = STAGING, ownSite: RegExp = OWN_QUERY_SITE_RX, liveWithinMs: number | null = null) {
   const history = new Map<string, number[]>();
   return async (sinceMs: number, first: boolean): Promise<string | null> => {
     try {
       const out = execFileSync('ssh', ['-o', 'BatchMode=yes', target, 'python3', '-', new Date(sinceMs).toISOString()], { input: POOL_CHECK_PY, encoding: 'utf8' });
       const read = readPoolRows(out);
-      return typeof read === 'string' ? read : judgePool(read.rows, sinceMs, first, history, ownSite);
+      return typeof read === 'string' ? read
+        : judgePool(read.rows, sinceMs, first, history, ownSite, liveWithinMs === null ? null : { nowMs: Date.now(), withinMs: liveWithinMs });
     } catch (e) {
       return `the pool check could not run: ${(e as Error).message.split('\n')[0]}`;
     }

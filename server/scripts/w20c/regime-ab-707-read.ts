@@ -158,6 +158,7 @@ export function spanCheck(start: ServingRead, end: ServingRead, startMs: number,
  */
 export const READ_TABLES = ['xstock_spot_ohlc_15m_snapshot', 'xstock_spot_ohlc_1m', 'module_constants'] as const;
 export const READ_SITE_RX = new RegExp(READ_TABLES.join('|'));
+export const POOL_LIVE_WITHIN_MS = 5 * 60_000;
 /**
  * The pool rows at a moment, recorded at the start and the end (Langston 1587104424470962197 item 1): 204 of 209 recent
  * wait rows name the ticker-snapshot family, so a row minted inside the run is not evidence of a condition that was already
@@ -233,7 +234,9 @@ async function main(): Promise<void> {
   const ungraded = process.argv.includes('--ungraded');
   if ((expectServing === null) === !ungraded) throw new Error('pass exactly one of --expect-serving <sha> (a graded run) or --ungraded');
   const client = new DtSqlClient(sshTransport(), { maxQueryCalls: int('max-calls'), ...DT_SQL_BUSY_DEFAULTS });
-  const pool = sshPoolCheck(undefined, READ_SITE_RX);
+  // Start rule (PM 1587109037290299525): only LIVE contention holds the start — an open wait row whose last activity is
+  // within one 5-minute flush. Later calls keep PM's stop rule unchanged (wait over 5 s, acquire timeout, own burst).
+  const pool = sshPoolCheck(undefined, READ_SITE_RX, POOL_LIVE_WITHIN_MS);
   const startMs = Date.now();
   // The moments' phase against the 15m grid sets the measured cut size: aligned moments lose one minute from one bucket, a
   // :07 phase loses seven (Langston 1587100430804984039). Recorded, so the report names it.

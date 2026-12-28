@@ -309,6 +309,19 @@ describe('the read driver (offline parts)', async () => {
     expect(READ_SITE_RX.test('sql:with:xstock_spot_ohlc_1m')).toBe(true);
     expect(READ_SITE_RX.test('sql:with:xstock_spot_ticker_snap')).toBe(false);
   });
+  it('the start rule holds only on LIVE contention; quiet open rows pass; acquire rows and undateable rows hold', async () => {
+    const { judgePool } = await import('../../scripts/w20c/extract');
+    const now = Date.parse('2026-12-28T15:33:00Z');
+    const live = { nowMs: now, withinMs: 5 * 60_000 };
+    const row = (o: Record<string, unknown>) => ({ id: 'x', key: 'db-pool-wait:dawntrader_main', state: 'active', started: '2026-12-28T15:00:00Z',
+      last: '2026-12-28T15:30:00Z', waitsOver1s: 3, waitsOver5s: 0, maxWaitMs: 1500, maxWaitSite: 'sql:with:xstock_spot_ticker_snap', ...o });
+    expect(judgePool([row({})], now, true, new Map(), READ_SITE_RX, live)).toMatch(/does not start/);
+    expect(judgePool([row({ last: '2026-12-28T15:20:00Z' })], now, true, new Map(), READ_SITE_RX, live)).toBeNull();
+    expect(judgePool([row({ last: null })], now, true, new Map(), READ_SITE_RX, live)).toMatch(/does not start/);
+    expect(judgePool([row({ key: 'db-pool-acquire:main', last: '2026-12-28T14:00:00Z' })], now, true, new Map(), READ_SITE_RX, live)).toMatch(/does not start/);
+    // row 107's rule (no liveStart) is unchanged: any open row holds
+    expect(judgePool([row({ last: '2026-12-28T15:20:00Z' })], now, true, new Map(), READ_SITE_RX)).toMatch(/does not start/);
+  });
   it('parses recount rows with an empty cell as null, never zero, and leaves 20 minutes of arrival lag', () => {
     const [r] = toRecountRows([{ symbol: 'A', timestamp: '1', stored_volume: '7', stored_high: '1', stored_low: '0', certified: 'f', stored_open: '2', stored_close: '3', captured_ms: '', whole_volume: '', whole_high: '', whole_low: '', minutes: '', whole_open: '', whole_close: '', tail_j: '', head_j: '' }]);
     expect(r).toMatchObject({ certified: false, wholeVolume: null, minutes: null, tailJ: null, headJ: null, storedOpen: 2, storedClose: 3, wholeOpen: null, capturedMs: null });
