@@ -341,6 +341,45 @@ ok('PM Claude alert actor cannot confirm a governance exception', !EXCEPTION_CON
   ok('ALIAS-G every pattern line carries the left-boundary guard', BATCH_ID_PATTERNS.every((re) => re.source.startsWith('(?<![A-Za-z0-9_-])')));
 }
 
+// ── B-BATCH-ID-ALIAS-GRAMMAR OBJ-6, scope proofs (a) and (b) (owed since Step 3, added at Step 11): the naming rule points at its source ──
+{
+  const here = dirname(fileURLToPath(import.meta.url));
+  // (a) CLAUDE.md §3.0's naming line names NO id form and cites both source files, each present beside this test.
+  const claude = readFileSync(join(here, '..', '..', 'CLAUDE.md'), 'utf8').replace(/\r\n/g, '\n');
+  const namingLines = claude.split('\n').filter((l) => l.startsWith('> **Batch & phase NAMING'));
+  const formsNamed = (line) => [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1])
+    .filter((tok) => /<[^>]+>/.test(tok) || extractLeadingBatchId(tok) === tok);
+  const cites = (line) => ['BATCH_ID_PATTERNS', 'scripts/governance-checker/config.mjs', 'batch-id-aliases.json'].every((s) => line.includes(s));
+  ok('ALIAS-N CLAUDE.md carries exactly one batch NAMING line', namingLines.length === 1, `${namingLines.length}`);
+  const nl = namingLines[0] ?? '';
+  ok('ALIAS-N the naming line names no id form (no placeholder form, no whole id)', nl !== '' && formsNamed(nl).length === 0, JSON.stringify(formsNamed(nl)));
+  ok('ALIAS-N the naming line cites BATCH_ID_PATTERNS, config.mjs and the alias file', cites(nl));
+  ok('ALIAS-N both cited files exist beside this test', existsSync(join(here, 'config.mjs')) && existsSync(join(here, 'batch-id-aliases.json')));
+  // MUTATION, run in the test so it cannot rot: a re-added form list, or a named example id, is caught.
+  ok('ALIAS-N mutation: a re-added placeholder form is caught', formsNamed(nl + ' letter-named `B-<NAME>`').length === 1);
+  ok('ALIAS-N mutation: a re-added example id is caught', formsNamed(nl + ' sub-batches `P19-B6.5a`').length === 1);
+  // (b) every BATCH_ID_PATTERNS line carries its example forms in a same-line comment (read from the source text).
+  const uncommented = (src) => {
+    const lines = src.replace(/\r\n/g, '\n').split('\n');
+    const start = lines.findIndex((l) => l.includes('export const BATCH_ID_PATTERNS = ['));
+    const out = { n: 0, bad: [] };
+    for (let i = start + 1; start >= 0 && i < lines.length; i++) {
+      const l = lines[i].trim();
+      if (l.startsWith('];')) break;
+      if (!l.startsWith('/') || l.startsWith('//')) continue;
+      out.n++;
+      if (!/\/[dgimsuy]*,\s*\/\//.test(l)) out.bad.push(i + 1);
+    }
+    return out;
+  };
+  const cfgSrc = readFileSync(join(here, 'config.mjs'), 'utf8');
+  const u = uncommented(cfgSrc);
+  ok('ALIAS-N control: the source scan finds every pattern line', u.n === BATCH_ID_PATTERNS.length, `${u.n} vs ${BATCH_ID_PATTERNS.length}`);
+  ok('ALIAS-N every pattern line carries a same-line comment', u.bad.length === 0, JSON.stringify(u.bad));
+  const stripped = cfgSrc.replace(/(\n[ \t]*\/\(\?<!\[A-Za-z0-9_-\]\)[^\n]*?\/,)[ \t]*\/\/[^\r\n]*/, '$1');
+  ok('ALIAS-N mutation: a pattern line with its comment removed is caught', stripped !== cfgSrc && uncommented(stripped).bad.length === 1);
+}
+
 // ── B-BATCH-ID-ALIAS-GRAMMAR OBJ-1 (P-1..P-3): the alias file, its refusals, and lookups in BOTH directions ──
 {
   const good = JSON.stringify({ aliases: [
