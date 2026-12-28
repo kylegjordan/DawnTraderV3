@@ -327,7 +327,8 @@ function _normalise(k: string, raw: unknown): ActiveFunnelRecord | null {
     console.error(`[active-funnel-tracker] checkpoint orphan/unknown key "${k}" (mode/assetClass not in known enums) — DISCARDING that bucket.`);
     return null;
   }
-  const v = (raw && typeof raw === 'object' ? raw : {}) as Partial<ActiveFunnelRecord>;
+  // An array body is not a record: spreading it would copy its index keys into the bucket (Langston gate B fold check).
+  const v = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Partial<ActiveFunnelRecord>;
   const b = _blank();
   return {
     ...b, ...v,

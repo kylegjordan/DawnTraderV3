@@ -418,8 +418,26 @@ describe('guard-eval normaliser — a folded bucket with a junk key is discarded
     expect(n('momentum::crypto_spot', { evals: 3, rrMin: null })).toMatchObject({ evals: 3, rrMin: Infinity });
     expect(n('momentum::xstock_spot', {})).toMatchObject({ evals: 0 });
     for (const [k, raw] of [['momentum', { evals: 1 }], ['momentum::bogus_class', { evals: 1 }], ['::crypto_spot', { evals: 1 }],
-      ['momentum::constructor', { evals: 1 }], ['momentum::crypto_spot', 5], ['momentum::crypto_spot', null]] as [string, unknown][]) {
+      ['momentum::constructor', { evals: 1 }], ['momentum::crypto_spot', 5], ['momentum::crypto_spot', null], ['momentum::crypto_spot', []]] as [string, unknown][]) {
       expect(n(k, raw), `${k} ${JSON.stringify(raw)}`).toBeNull();
     }
+  });
+});
+
+describe('active funnel normaliser — an array body is not spread into a bucket (gate B fold check)', () => {
+  it('a known key with an array body folds as a blank bucket, with no index keys', async () => {
+    const t = await import('../../core/observability/active-funnel-tracker');
+    t.resetActiveFunnelStats();
+    fs.mkdirSync(t._segmentDirForTest, { recursive: true });
+    fs.writeFileSync(path.join(t._segmentDirForTest, 'boot-array.json'), JSON.stringify({
+      keySchema: t.ACTIVE_FUNNEL_KEY_SCHEMA, buildSha: SHA_X, bootId: 'boot-array',
+      segmentStartedAt: '2026-12-27T00:00:00.000Z', savedAt: new Date().toISOString(),
+      counts: { 'paper::crypto_spot': [7, 8] },
+    }));
+    t.reloadCheckpointFromDisk();
+    const s = t.getActiveFunnelStats('paper', 'crypto_spot') as Record<string, unknown>;
+    expect('0' in s || '1' in s).toBe(false);
+    expect(s.signalsGenerated).toBe(0);
+    t.resetActiveFunnelStats();
   });
 });

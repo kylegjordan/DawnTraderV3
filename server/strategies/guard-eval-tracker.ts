@@ -134,7 +134,7 @@ const _KEY_SCHEMA = 'strategy::assetClass/v1';
 // The active funnel's normaliser already discards an unknown key (active-funnel-tracker.ts _isKnownKey).
 function _normalise(k: string, raw: unknown): GuardEvalRecord | null {
   const i = k.lastIndexOf('::');
-  if (i <= 0 || !isValidAssetClass(k.slice(i + 2)) || !raw || typeof raw !== 'object') {
+  if (i <= 0 || !isValidAssetClass(k.slice(i + 2)) || !raw || typeof raw !== 'object' || Array.isArray(raw)) {
     console.error(`[guard-eval-tracker] checkpoint bucket "${k}" is not <strategy>::<registered asset class> with a record body — DISCARDING that bucket.`);
     return null;
   }
