@@ -268,6 +268,11 @@ describe("KD-286's recount — match, cut, head, unexplained, no-source (design 
       { ...row('A', 1, 15, 15), certified: true, certRevisionFound: true, certContentOk: false }]).certified;
     expect(c).toMatchObject({ certifiedBars: 2, revisionMissing: 1, contentDiffersFromRevision: 1, contentMatchesRevision: 0 });
     expect(c.missing).toEqual([{ symbol: 'A', iso: new Date(T0).toISOString() }]);
+    // the differing sample shares the count's predicate (Langston 1587182301761114218 nit): a missing revision with a
+    // false content flag, which the SQL never produces, is listed as missing and never as differing
+    const d = summarizeRecount([{ ...row('A', 0, 15, 15), certified: true, certRevisionFound: false, certContentOk: false }]).certified;
+    expect(d).toMatchObject({ revisionMissing: 1, contentDiffersFromRevision: 0 });
+    expect(d.differing).toEqual([]);
   });
   it('reads source_bar_count as provenance only: the prewarm-written bars and each symbol\'s edge bucket', () => {
     const s = summarizeRecount([{ ...row('A', 2, 15, 8), sourceBarCount: 7 }, { ...row('A', 3, 15, 15), sourceBarCount: 15 }, { ...row('A', 4, 15, 15), sourceBarCount: 0 }]);

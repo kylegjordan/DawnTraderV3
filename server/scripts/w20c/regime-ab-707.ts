@@ -346,9 +346,13 @@ SELECT symbol, (floor(extract(epoch from interval_begin) / 900) * 900 * 1000)::b
  * stored volume, high and low (to compareToWhole's 1e-9 relative tolerance), and `head_j`, the same for the FIRST j minutes
  * (ANALYST design review point 1: a bar written mid-bucket and never rewritten). `source_bar_count` NEVER grades content (the legacy
  * write-back writes a literal 0); it is read for PROVENANCE only (Langston 1587116241678766272, r3 ruling item 2): the prewarm writes the real
- * count (`scripts/b-new-34b-prewarm-snapshot.ts:161` counts it, `:204` passes writesSourceBarCount) and its conflict update sets it
- * (`server/services/xstock-snapshot-upsert.ts:57-58`); the write-back passes false, so its conflict update leaves it alone; the
- * session restart prewarm takes this path (`server/services/session-lifecycle-controller.ts:152-153`, `:382`). So
+ * count and the write-back keeps it. Cited at the SERVING build `cb572666b`, which wrote the rows read (Langston 1587182301761114218
+ * item 2: quote each line beside its number; the shared head and this branch moved these lines): the prewarm counts it,
+ * `scripts/b-new-34b-prewarm-snapshot.ts:160` "COUNT(*) AS source_bar_count", and its conflict update sets it, `:210`
+ * "source_bar_count = EXCLUDED.source_bar_count"; the write-back inserts a literal 0, `server/services/xstock-ohlc-cache.ts:839`
+ * "${b.volume}, 0)", and its conflict update omits the column, `:819` "The ON CONFLICT DO UPDATE intentionally OMITS
+ * source_bar_count"; the restart prewarm is `server/services/session-lifecycle-controller.ts:430`
+ * "runPrewarmWithCircuitBreaker({ lookbackDays: 14, tag: 'RESTART' })" (shutdown `:377`, tag 'SHUTDOWN'). So
  * `source_bar_count > 0` means the prewarm wrote the bucket and nothing has re-counted it since. A certified row is checked against
  * its own aggregate revision (item 3(c)), in three states (Langston 1587148477740351671 fold 1): `cert_revision_found` is false when
  * no revision row matches the row's aggregate_revision_id, bucket and 15-minute interval (a dangling link, a different fault from an
@@ -539,7 +543,7 @@ export function summarizeRecount(rows: readonly RecountRow[], sampleSize = 50, k
     contentMatchesRevision: certifiedRows.filter((r) => r.certRevisionFound !== false && r.certContentOk === true).length,
     contentDiffersFromRevision: certifiedRows.filter((r) => r.certRevisionFound !== false && r.certContentOk === false).length,
     missing: certifiedRows.filter((r) => r.certRevisionFound === false).slice(0, sampleSize).map((r) => ({ symbol: r.symbol, iso: new Date(r.timestamp).toISOString() })),
-    differing: certifiedRows.filter((r) => r.certContentOk === false).slice(0, sampleSize).map((r) => ({ symbol: r.symbol, iso: new Date(r.timestamp).toISOString() })),
+    differing: certifiedRows.filter((r) => r.certRevisionFound !== false && r.certContentOk === false).slice(0, sampleSize).map((r) => ({ symbol: r.symbol, iso: new Date(r.timestamp).toISOString() })),
   };
   // Prewarm provenance (item 2): source_bar_count > 0 = written by the prewarm and not re-counted since. 15m only.
   const pw = rows.filter((r) => (r.sourceBarCount ?? 0) > 0);
@@ -581,7 +585,8 @@ export const PREWARM_LOOKBACK_DAYS = 14;
 export interface PrewarmSymbol { symbol: string; oldestMs: number | null; firstCapturedMs: number | null; rows: number; writeBackClusters: number; lastCapturedMs: number | null }
 /**
  * The symbol's scan-edge bucket when its oldest prewarm bucket sits on the edge, else null. The scan keeps minutes with
- * interval_begin > NOW() - 14 days (`b-new-34b-prewarm-snapshot.ts:141`), and that NOW() precedes the upsert's captured_at,
+ * interval_begin > NOW() - 14 days (serving build `cb572666b`, `b-new-34b-prewarm-snapshot.ts:140`
+ * "AND interval_begin > NOW() - ($2::int * INTERVAL '1 day')"), and that NOW() precedes the upsert's captured_at,
  * so the edge bucket is at or before bucketOf(captured_at - 14 days); a bucket starting before the scan start lost its
  * earlier minutes (a tail cut). LIMIT: if the scan-to-upsert lag crossed a 15m boundary, a bucket one later is read as on
  * the edge too; the lag is seconds, so this is rare and it errs toward excluding a bar, never toward grading a cut one.
