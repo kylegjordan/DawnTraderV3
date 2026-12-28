@@ -5,7 +5,7 @@
  * the live file, the archive and the index back through the same paths the store's readers use.
  */
 
-import { describe, it, expect, beforeEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -134,12 +134,27 @@ describe('compactAlertStore', () => {
   });
 
   it('refuses on an unreadable archive and leaves the live file untouched', async () => {
-    const { compactAlertStore, AlertArchiveUnreadable } = await load();
+    const { compactAlertStore, AlertArchiveUnreadable, flushArchiveUnreadablePage } = await load();
     fs.writeFileSync(ARCHIVE, 'not json\n');
     writeLive([row('old-1', 'k1', 'resolved', 10)]);
     const before = fs.readFileSync(TMP, 'utf8');
     await expect(compactAlertStore({ nowMs: NOW, pinnedIds: new Set() })).rejects.toBeInstanceOf(AlertArchiveUnreadable);
+    // Read before the page lands: the refusal itself changes nothing (the page, nit i, is written after).
     expect(fs.readFileSync(TMP, 'utf8')).toBe(before);
     expect(fs.existsSync(LOCK)).toBe(false);
+    await flushArchiveUnreadablePage(); // let the scheduled page finish before the next test cleans the directory
+  });
+  it('an unreadable archive found by compaction raises the durable page once flushed (Gate B nit i)', async () => {
+    const { compactAlertStore, flushArchiveUnreadablePage, readAllAlerts, ARCHIVE_UNREADABLE_KEY, __resetArchiveUnreadableDebounce__ } = await load();
+    __resetArchiveUnreadableDebounce__();
+    fs.writeFileSync(ARCHIVE, 'not json\n');
+    writeLive([row('old-1', 'k1', 'resolved', 10)]);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await expect(compactAlertStore({ nowMs: NOW, pinnedIds: new Set() })).rejects.toThrow();
+    await flushArchiveUnreadablePage();
+    const pages = readAllAlerts().filter((a) => a.dedupe_key === ARCHIVE_UNREADABLE_KEY);
+    expect(pages).toHaveLength(1);
+    expect(pages[0].severity).toBe('critical');
+    warn.mockRestore();
   });
 });

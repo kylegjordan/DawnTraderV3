@@ -1093,6 +1093,8 @@ export async function compactAlertStore(
   const nowMs = opts.nowMs ?? Date.now();
   const cutoff = nowMs - (opts.ageMs ?? COMPACTION_AGE_MS);
   const release = takeCompactionLock();
+  // Gate B nit (ii): declared outside the try so the finally can remove a temp index stranded by a throw.
+  let indexTmp: string | null = null;
   try {
     ensureFileExists();
     const t0 = performance.now();
@@ -1139,7 +1141,6 @@ export async function compactAlertStore(
       fsyncDir(dir);
     }
     // The index is rebuilt in full from the fsynced archive, outside the lock, into a temp file.
-    let indexTmp: string | null = null;
     if (fs.existsSync(archive)) {
       indexTmp = `${index}.tmp.${process.pid}.${Date.now()}`;
       await writeDurably(indexTmp, JSON.stringify(buildArchiveIndex(ALERTS_FILE)));
@@ -1168,13 +1169,18 @@ export async function compactAlertStore(
       liveBytes = fs.statSync(ALERTS_FILE).size;
       lockedMs = performance.now() - t1;
     });
-    if (indexTmp) { try { fs.unlinkSync(indexTmp); } catch { /* best-effort */ } }
     return {
       selected: selectedLine.size, moved, changedAfterSelection, pinned, liveRows, liveBytes,
       archiveBytes: fs.existsSync(archive) ? fs.statSync(archive).size : 0,
       outsideMs: Math.round(outsideMs * 10) / 10, lockedMs: Math.round(lockedMs * 10) / 10, tornBytesTruncated,
     };
+  } catch (err) {
+    // Gate B nit (i): compaction reads the whole archive daily, so an unreadable archive found here raises the same
+    // durable page a reader's discovery does, not only the watchdog's journal line. The CLI awaits it before exit.
+    if (err instanceof AlertArchiveUnreadable) noteArchiveUnreadable(err.reason);
+    throw err;
   } finally {
+    if (indexTmp) { try { fs.unlinkSync(indexTmp); } catch { /* best-effort */ } }
     release();
   }
 }

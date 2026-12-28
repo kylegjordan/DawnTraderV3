@@ -405,7 +405,7 @@ async function cmdCompact(args: string[]): Promise<void> {
       process.exit(1);
     }
     console.error(`[ALERT_COMPACT][FAILED] ${String(err instanceof Error ? err.message : err)}`);
-    process.exit(1);
+    await exitAfterPages(1); // Gate B nit (i): an archive-unreadable page noted by compaction is written first
   }
   console.log(JSON.stringify(outcome, null, 2));
   if (outcome.kind === 'in-flight') process.exit(3);
