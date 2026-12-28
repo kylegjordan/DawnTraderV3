@@ -67,9 +67,10 @@ export const ADDS = [
 // list stays derived from the same parent, so the batch that edits ci.yml declares its line here, regenerates the list,
 // and commits all three together; the fence then proves the edit added exactly the declared line and dropped none, and
 // that batch's Step 4 reviews this row with its ci.yml hunk. Appended after ADDS, in the order written.
-// Scope, stated: ADDS only. A later batch that DROPS or CHANGES a fenced command has no declared path here yet (it reads
-// red, which is the safe direction); that path is a ruling owed at B-CI-SPLIT-SLOW-TESTS Step 4.
-// Prune rule (Langston 1587194196308000951, folded into the same Step 4 item): when a later batch moves the parent
+// Scope, stated: ADDS only. A later batch that DROPS or CHANGES a fenced command has no declared path here: the fence
+// reads red, and that is the ruled behaviour (fail-closed; B-CI-SPLIT-SLOW-TESTS, Langston 1587207656190378155). Such a
+// batch builds its own declared path, reviewed with its ci.yml hunk.
+// Prune rule (Langston 1587194196308000951): when a later batch moves the parent
 // past the commit that landed a LATER row, it deletes that row in the same commit. Left in, the list declares the
 // command twice (once from the parent, once from the row) and the fence reads `FENCE MISSING want 2 got 1`.
 export const LATER = [
