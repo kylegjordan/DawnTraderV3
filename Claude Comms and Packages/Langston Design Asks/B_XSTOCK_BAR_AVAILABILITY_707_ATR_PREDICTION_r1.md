@@ -7,8 +7,8 @@
 ## 0. The one input: k
 
 All xStock strategies take their ATR from one array: the stored 15m bars (`eval-cycle.ts:461` hands `ohlc` to the MCE; `:542` builds the strategies' candles from the same `ohlc`). Measured today (1587058302796308625): `ind_atr` equals ATR-14 on the stored bars, 5 of 5. The fix makes the oldest bars whole, so for each name **k = ATR-14 on whole bars ÷ ATR-14 on stored bars ≥ 1** (the inverse of the thinned-over-whole ratio PM and Langston quote).
-- **Source of k:** NEW's Dec 29 read, ATR-14 window ending 21:00Z Dec 28 (all 14 bars US session, first and last bar time printed), per name. Reported here as median, p90 and max over names.
-- **Not a source of k:** PM's 10:25Z pre-open read (148 of 161 within 5 %, worst 0.781 ⇒ k ≤ 1.28) and Langston's 0.62 simulation (k = 1.61). Both are used below only as brackets until NEW's read lands.
+- **Source of k:** NEW's Dec 29 read, ATR-14 window ending 21:00Z Dec 28 (all 14 bars US session, first and last bar time printed), per name. **The population is the names that actually opened an xStock paper or VTS position** (Langston 1587064131356196885: entries decide, not names with a bar), each with its stop distance % and round-trip fee %. Reported as median, p90 and max, and **per name for the tail** (a stop is a per-name test, not a mean).
+- **Not a source of k:** PM's 10:25Z pre-open read (148 of 161 within 5 %, 10 of 71 thin names under 95 %, worst 0.781 ⇒ k ≤ 1.28). Used below only as a bracket until NEW's read lands. **Withdrawn (2026-12-28 r1 amendment, before any data):** the ~0.62 figure (attributed in PM 1587051445180432465) is ATR-56, the DBS normaliser, and is never a stop input; it was a bracket in the first draft and is removed.
 
 ## 1. Every setting that multiplies ATR, its direction, and its size in k
 
@@ -26,7 +26,7 @@ All xStock strategies take their ATR from one array: the stored 15m bars (`eval-
 | 10 | morning_star target (53, 14 %) | `morning-star.ts:176` | `target_exit_atr_multiplier` 2.5 | × k. **Its stop is not ATR** (`:174`, pattern low × (1 − buffer)): unchanged |
 | 11 | **Reach ceiling** | `eval-cycle.ts:795` | `reach_atr_max` 6.5 SBT / 6.0 vwap_pullback / 4.0 default | SBT, pivot_shift and morning_star targets are fixed ATR multiples (6.0, 3.0, 2.5), so their ATRs-to-target do **not** move (#1052's spike). vwap_pullback's anchor target falls in ATR units ⇒ **more vwap_pullback signals pass** |
 | 12 | DBS (all xStock) | `xstock_spot/pair-dbs.ts`, ATR-56 | `directional_bias.atr_period` 56 | the score is divided by ATR-56 ⇒ \|DBS\| shrinks ⇒ regime mix moves. **Measured by NEW's regime A/B test, not predicted here** |
-| 13 | Friction share of the stop | — | xStock taker round trip | falls by 1/k on every ATR-sized stop (Langston: net RR improves) |
+| 13 | **Fee share of the stop → Net Expectancy** | — | xStock taker round trip ≈ 0.1998 % (#1010) | the fee is fixed in price while stop and target both scale by k, so `min_rr` reads the same at any k (scale-invariant) and **the fee's share of the stop falls by 1/k**. Langston's row-52 census (strong_bull_trend xStock `stop_hit`, 12 rows, his window): tightest stop 0.2177 %, fee = 92 % of it; at k = 1.28 the intended share was ~72 %. **Hypothesis, his:** ATR understatement contributes to row 52's friction finding |
 | 14 | range_trading stop (7, 2 %) | `strategy-engine.ts:886`, ATR at `:849` (the shared ATR-14, `:102`) | `range_trade.stop_atr_below_low` 0.5 | stop = range low − 0.5·ATR: distance grows by 0.5·ATR·(k−1); its ATR-sized minimum range width (`:849-852`) also widens, so fewer ranges qualify |
 | 15 | mean_reversion entry (1) | `strategy-engine.ts:746` | `deviation_threshold_atr_mult` 1.5, floor 0.03 | the required deviation rises with k where it exceeds the floor (fewer entries). Its stop is a fixed buffer (`:777`): unchanged |
 | — | vwap_bounce, sma_trend_ride (21, 6 %) | `strategy-engine.ts:989`, `:541` | — | stops are VWAP × multiplier and min(swing low, SMA) × multiplier: **no ATR term, unchanged** |
@@ -48,12 +48,11 @@ All xStock strategies take their ATR from one array: the stored 15m bars (`eval-
 
 The max notional $48.78 implies a balance of about $1,006 (48.78 ÷ 0.0485). That figure is an inference from the sizing formula, not a balance read.
 
-**At the fix:** the largest dollar risk sits on strong_bull_trend, whose stop scales exactly with k. Worst case per trade = $2.36 × k_max (the largest name's k, not the median):
+**At the fix:** the largest dollar risk sits on strong_bull_trend, whose stop scales exactly with k. Worst case per trade = $2.36 × k_max (the largest name's k among entries, not the median):
 - bracket, PM pre-open worst (k = 1.28): **$3.02**, 0.30 % of about $1,006;
-- bracket, Langston's simulation (k = 1.61): **$3.80**, 0.38 %;
 - **at NEW's k_max: filled on Dec 29.**
 
-**Against the budget:** a full book of 20 trades all stopped at that worst case is 20 × $3.80 = **$76 at the 1.61 bracket, about half of the 15 % kill switch (about $151)**. Two limits, stated: a stop is a ceiling only when the exit fills at the stop (an xStock gap through it can lose more, and k does not change that); and 20 simultaneous worst-case stops is an upper bound, not an expected day.
+**Against the budget:** a full book of 20 trades all stopped at that worst case is 20 × $3.02 = **$60 at the 1.28 bracket, about 40 % of the 15 % kill switch (about $151)**. Two limits, stated: a stop is a ceiling only when the exit fills at the stop (an xStock gap through it can lose more, and k does not change that); and 20 simultaneous worst-case stops is an upper bound, not an expected day.
 
 ## 3. What would show this prediction wrong (checked on the first full US session after the rebuild's epoch)
 
@@ -61,4 +60,5 @@ The max notional $48.78 implies a balance of about $1,006 (48.78 ÷ 0.0485). Tha
 2. morning_star, vwap_bounce, sma_trend_ride and mean_reversion stop % distributions do not move beyond their own week-to-week spread.
 3. vwap_pullback's share of opens does not fall (row 11 predicts more of its signals clear the reach ceiling).
 4. No xStock trade's dollar risk at the stop exceeds $2.36 × k_max × 1.05.
+5. The round-trip fee's share of the stop on strong_bull_trend xStock entries falls by about 1/k_median against the 21 days before the epoch (same strategy, same fee schedule).
 Any of these failing is a finding against this note, written back here with the data.
