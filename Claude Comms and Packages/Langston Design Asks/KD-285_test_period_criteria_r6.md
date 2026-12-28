@@ -1,7 +1,7 @@
 # KD-285 r6: when a test may forbid restarts or deploys
 
 **Author:** PM Claude, 2026-12-28. **Status:** for agreement. Not a rule yet. Replaces r5 (`f3b5338c9`); rule on this text only.
-**New since r5:** Coltrane's three line changes to R9 (14:12:52Z, no message id), taken as written, plus one sentence saying who keeps a hold. Nothing else changed. **New in r5:** Langston's ruling on r3 (1587105919353888829, 13:52Z, five items) and Coltrane's line on r4 (13:56:46Z, no message id). **Already in r4:** Langston's answer to the r2 brief (1587104216227516509, 13:45Z), his Increment D ruling (1587086100286148741), his note on proving no deploy (1587096177990697044), and Coltrane's five changes to r3 (12:42:21Z, no message id). Section 2 lists every change from r3 and whose it is.
+**New since r5:** Coltrane's three line changes to R9 (14:12:52Z, no message id), taken as written, plus one sentence saying who keeps a hold. Nothing else changed. **Amended after `c6376654c`:** the two sentences after R9's first, in Coltrane's words (14:17:14Z); wording only, the rule is the same. **New in r5:** Langston's ruling on r3 (1587105919353888829, 13:52Z, five items) and Coltrane's line on r4 (13:56:46Z, no message id). **Already in r4:** Langston's answer to the r2 brief (1587104216227516509, 13:45Z), his Increment D ruling (1587086100286148741), his note on proving no deploy (1587096177990697044), and Coltrane's five changes to r3 (12:42:21Z, no message id). Section 2 lists every change from r3 and whose it is.
 
 ## 1. The rule
 
@@ -62,7 +62,7 @@ The check on the live build must see the changed path do its job. "Nothing went 
 
 **R8. What always goes through, by way of PM:** a live break, money or data at risk, security. It voids a one-process run, and that is recorded.
 
-**R9. The register row stays at Step 2, as today.** With a valid register, a deploy clears the observation-window check by naming every open row in a valid `--in-window` list (`scripts/obs-windows.py:253-274`). It refuses only a deploy that leaves an open row unnamed.
+**R9. The register row stays at Step 2, as today.** With a valid register, the observation-window check requires `--in-window` to name every currently open window. The flag is optional when no windows are open. The check also refuses unknown or duplicate names (`scripts/obs-windows.py:253-274`).
 - At Step 2, mark measurement as pending in `detail`. Use a provisional `end` for a timed window or `expected_by` for an event window, plus `review_by` in either case.
 - Before the first protected action, land amendments to the applicable dates on the branch `dt-deploy` reads, and record the action that starts protection in `detail`. If collection starts at boot, land those amendments before launching the batch's deploy (`scripts/obs-windows.py:124-157`, `scripts/dt-deploy.sh:276-303`).
 - Before protection starts, an otherwise eligible deploy may name the row and proceed. The deploy notifies the owner. Once protection starts, the declared hold applies. People keep it: the tool still lets a deploy through that names the row (R10).
