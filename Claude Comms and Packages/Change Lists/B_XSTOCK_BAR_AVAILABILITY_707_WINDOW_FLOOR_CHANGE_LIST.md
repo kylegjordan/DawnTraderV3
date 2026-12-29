@@ -178,6 +178,34 @@ The read's output is now at a ref: `Claude Comms and Packages/Change Lists/evide
 4. **Fold, disposition 1:** the stale `writeBackSnapshot` comment ("no consumer reads `source_bar_count`", citing his Step 4 Q2 ACK) is rewritten to the invariant that holds: `readAvailabilitySnapshotBars`' `exactShape` check reads it; a row the overlay inserts never passes that check (null certificate columns; 0 never equals a non-empty revision list), and an overlay overwrite of a certified row fails its persisted-price comparisons on any change. `XSTOCK_PRICING_PLAN_DRAFT.md:51` (W11, "written and read by nothing") is narrowed on the shared branch; the post names its commit.
 5. **This branch's red Test Suite (since `f5dc8727e`)** was `regime_mapping_integrity.test.ts`: `PREDICTION` spelled three regime names as strings. It now takes them from `REGIMES` (`server/config/canonical-regime-strategy-map.ts`); same values, so no prior verdict changes.
 
+## The Dec 29 preview read, 03:20Z — graded against the rules above — NOT YET REVIEWED (Langston is off under the usage stop, KD-106/KD-272)
+
+**Evidence at a ref:** `Claude Comms and Packages/Change Lists/evidence/707-read-2026-12-29-0320/` (this commit): every harness output, `read.log`, `job.log`, `pool.log`, and `engine-log-extract.txt` (the 25.7 MB engine log stays out of git; its sha256 `ced781138660288543fa7b60b5dde257810738101cdbb1532932fb96947da54b` is in the extract). The runner as it ran, and its pool check, are now at `server/scripts/w20c/runner/` (they lived in CC-B's scratch folder).
+
+**How it ran.** Unattended Windows task, job 03:20:02Z to 03:29:07Z, attempt 1, exit 0, 42 `dt-sql` calls. Harness `7f11e6c0c`, clean. Graded with `--expect-serving cb572666b`: serving guard PASS, span PASS (no reset inside it; pm2 restarts 731 at start and end; pid 153873). Pool at start: no row. Pool at end: one scheduled row, `db-pool-wait:dawntrader_main`, started 03:26:39Z, last 03:27:39Z, 47 waits over 1 s, max 1,180 ms at `xstock_spot_ticker_snap`; not acked, not touched. The stored read ended 03:28:12Z, inside the 05:45Z bound.
+
+**Grades, rule by rule (Measurement plan items 2-8 and `PREDICTION`):**
+
+1. **Regime A/B positive control (item 4, PM 11:46Z): FAIL, 1,328 of 1,331 bars agree.** The three that do not are all `TSM/USD`, Dec 29 01:00, 01:15 and 01:30Z: stored volume is 0.625, 0.725 and 0.685 of the whole recount; open, high, low and close are identical. The separate recount control passes 1,331 of 1,331. The pre-registered rule: *"Inside that bound a disagreement is an instrument fault and the result does not stand."* The stored read finished inside the bound, so **the A/B result does not stand**, and `regime-ab.json` says so itself (`resultStanding`). For the record only: 471 symbols × 27 moments = 12,717 pairs, both arms ran on 12,519, refused 594; A×B agreement 11,728 of 12,519 (93.7%); `PREDICTION` P = 5, R = 4, P + R = 9 < 10, so UNDERPOWERED (A′×B the same); live cut in arm A on 0 of 12,717 moments (`cutWrittenBack.withCut` 0).
+   The same three bars class `unexplained` in the recount (tail_j 0, head_j 0). Only volume is lower, so minute volume revised upward after the bar's last write, or late-arriving minutes, would fit. **Neither is tested; a hypothesis.**
+2. **Store recount (item 8): cut on 16,617 of 20,796 graded bars (79.9%), 470 of 471 symbols.** Range 01:00Z Dec 28 to 03:00Z Dec 29, lag 20 min. match 4,179; head 0; unexplained 0 outside the known-good arm; no-source 0; closeMismatch 0 in every class. **Known-good arm (from 21:45Z Dec 28): PASS** — 2,110 bars, 286 symbols, match 2,107, unexplained 3 (the TSM bars above), cut 0, head 0, match share 0.9986 against the 0.95 floor. So the recount stands on its own control. By age at the read (03:20:32Z): 0-1 h 0 cut of 305; 1-2 h 0 of 552; 2-6 h 48 of 1,476; 6-24 h 15,551 of 18,824 (82.6%); 24-72 h 1,018 of 1,749 (58.2%); nothing older in range. Every graded bar is after the last prewarm (01:05:05Z Dec 28, 26.26 h before the read), so the prewarm split does not discriminate (as on Dec 28).
+3. **`prewarmEdge` by age band (Langston's PROCEED ask):** the prewarm wrote 464 symbols, 6 sit on its 14-day scan edge (AEE, AMBR, ECL, HIG, IDXX, PSA), and **0 graded bars are excluded in every age band**: the edge touches nothing graded.
+4. **`prewarmWritten`: 0 bars, 0 symbols**, consistent with the 18:40Z control being EMPTY (the Dec 28 01:00Z bucket was never a prewarm bucket). **Certified: VACUOUS** (0 certified bars in range).
+5. **ATR-14 (items 2, 5, 7), window ending 21:00Z Dec 28 (last bar 20:45Z for all 471; 20 names have gaps inside their newest 15 bars, which pushes their first bar earlier).** k = whole ÷ stored: **median 1.324**, p10 1.198, p90 1.515, max 4.333, min 1.000; 466 of 471 names above 1.05, none below 0.95. At the median, stored ATR-14 reads 0.755 of the whole-bar value. Gap-free names: median 1.327 (451); gappy names: 1.163 (20). Hours since the last rebuild: 26.26.
+6. **Stops (item 6):** `stops.csv` has 788 strategy outputs over 249 symbols; the stop distance differs between arm A and arm B on 63. Record only, since the A/B result does not stand.
+
+**What this settles (not yet reviewed):** over the Dec 28 US session, the store's 15-minute xStock bars are thinned on about 80% of bars on 470 of 471 names, measured by a recount whose own known-good arm passes. The thinning is absent in the newest 2 hours (the live overlay rebuilds fresh buckets) and dominant from 6 hours on (the store keeps the cut). Stored ATR-14 understates whole-bar ATR-14 by a median factor of 1.32.
+
+**What it does not settle:**
+- whether the cut changes the regime the engine classifies (the A/B result is void by its own control);
+- the cause (the restatement-lag test covered 753 bars on Dec 28 only);
+- the ATR-56 ratio, and the 6 h / 6 h-6 h 15 / past 6 h 15 split (item 2) — this harness does not output either: **owed**;
+- k on the names that actually opened, with the fee (item 6, Langston ask 1): **owed**;
+- the rebuild run time;
+- that the old predicate is the only source of thinning.
+
+**Still owed to Langston from his PROCEED on the preview fold:** the Dec 24 15:45Z witness test; the re-cites (`xstock-ohlc-cache.ts:850`, `regime-ab-707.ts:314` with test `:78-79`, `:650`, `:839`, prewarm `:210`); the 753-bar population and tail_j median 2 stated in the write-up.
+
 ## Not established
 
 - The US-session size of the effect: the Dec 29 03:20-08:00Z read, ATR-14 and ATR-56 separately, with hours since the last rebuild. The early-week read is after 15:30Z today.

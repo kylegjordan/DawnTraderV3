@@ -1,0 +1,7 @@
+# Extract of the offline engine-step log (vitest, regime-ab-707.w20c.ts), Dec 29 2026 preview read, attempt 1
+# full log: 707-1229-a1-engine.log, 25692196 bytes, sha256 ced781138660288543fa7b60b5dde257810738101cdbb1532932fb96947da54b — kept out of git for size (25.7 MB); the lines below are every line grading uses
+# W20C throwing-db guard hits (a background reconciliation timer, not the read; regime-ab.json population.rowsTouchingTheDatabase = 0): 2 lines
+ ✓ server/scripts/w20c/regime-ab-707.w20c.ts (1 test) 31406ms
+   ✓ #707 regime A/B — the read > runs both arms through the engine for every symbol and moment  31402ms
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
