@@ -1697,3 +1697,5 @@
 | 2026-12-29T11:39Z | records | buy-and-hold results and workbook, bar-fault trade effect (first read), handover sheet sections 4, 5 and 12 updated | KD-290, KD-291 | - |
 | 2026-12-29T12:52Z | plan | S-BUY-HOLD-REVIEW added as the last after-live item; whole study in reviews/2026-12-29_BUY_HOLD_STUDY_RECORD.md; crew switch to Codex ordered by Kyle | KD-293, KD-294 | - |
 | 2026-12-29T12:57Z | crew | crew switched Claude to Codex, order S11, generation 8; Langston and Coltrane both off | KD-294 | - |
+| 2026-12-29T13:07Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | S11 PM Codex pickup KD-294 and Coltrane authorization | 1-system-manual/pm/archive/board/2026-12.md (5e85b0538) |
+| 2026-12-29T13:10Z | decision | Kyle turned Coltrane on for S11; active/enabled and recorded at 13:04:59 UTC | KD-295 | - |

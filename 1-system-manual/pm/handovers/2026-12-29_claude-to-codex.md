@@ -1,7 +1,9 @@
 # Crew handover, Claude to Codex: 2026-12-29
 
 **Written by:** PM Claude. **Kyle, Desktop chat, about 09:44Z Dec 29:** "Please have the sessions prepare thorough handover notes with everything we have discussed and approved. Once done, I will hand over to the CODEX crew."
-**Kyle gave the word about 12:45Z Dec 29 (KD-294): "once that's done, then we can do the handover."** **Ordered 12:54:54Z Dec 29 as S11; mode CODEX, generation 8.** Each incoming session confirms with `crew-switch ack S11 "<name>"`. **Whether Coltrane is on has not been answered: ask Kyle before section 8.**
+**Kyle gave the word about 12:45Z Dec 29 (KD-294): "once that's done, then we can do the handover."** **Ordered 12:54:54Z Dec 29 as S11; mode CODEX, generation 8.** Each incoming session confirms with `crew-switch ack S11 "<name>"`.
+
+**Pickup update, 13:09 UTC:** Kyle authorized Coltrane for this shift (KD-295). Crew switch reports Coltrane active/enabled and Langston inactive/disabled. All five incoming S11 receipts are recorded. Signed-in Codex weekly usage at pickup was 1% used. Both paused Codex automations were resumed. See PM_BOARD and SESSION_LOG for each builder's first action.
 **Owners' notes:** `2026-12-29_claude-to-codex/NEW.md`, `OLD.md`, `ANALYST.md`, `INFRA.md`. **What was paused:** `2026-12-29_usage-stop.md`.
 **Read order for PM Codex:** this file, the four notes, `PM_BOARD.md`, `MASTER_PLAN.md`, then `PM_TASK_LIST.md` row T6 (the full text of every question below).
 
