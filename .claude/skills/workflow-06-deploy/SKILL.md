@@ -22,7 +22,7 @@ ssh root@188.245.193.8 "su - deploy -c 'dt-deploy <FULL-40-CHAR-SHA> --by <sessi
   ```
   → a target other than that sha inside `during`, or any deploy inside a `one_process` interval, exits 9.
 - **exit 6: the in-window notice could not be written.** Fix that file (disk or permission). **Never fall back to a hand reset**, which tells nobody.
-A deploy that lands in any window, open or stale, wakes each owner (the Helsinki deploy-notice watcher) and raises one alert per window **before** the reset. The record carries `register_sha`, `register_blob`, `in_window`, `window_notice`, `decisions` and the R8 fields. Owner alerts carry each window's decision. The Helsinki START post lists windows, owners and states.
+Before reset, `dt-deploy` writes the required notice and attempts one alert per open or stale window. A failed alert leaves a `notice-only` receipt. The record carries `register_sha`, `register_blob`, `in_window`, `window_notice`, `decisions` and the R8 fields. Successful owner alerts carry each window's decision. The Helsinki START post lists windows, owners and states.
 
 ## ⛔ WHAT `dt-deploy` ACTUALLY DOES — SO YOU KNOW WHAT IT HAS AND HAS NOT PROVEN
 **The chain, in order, all in one command so no step can be forgotten:** take the lock → fetch → confirm the sha is ON the branch → **fail loud on a dirty worktree** (it refuses; it does not destroy) → reset to the NAMED sha → `npm ci` **only if the lockfile changed** → build (writes `dist/BUILD_SHA`) → `db:migrate` → optional `--pre-restart` → `pm2 restart` → **assert the post-conditions AT THE OBJECTS** → write the record.
