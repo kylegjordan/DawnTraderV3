@@ -7,7 +7,8 @@
 - **Handover:** `1-system-manual/pm/handovers/2026-12-29_claude-to-codex.md`. No app deploy before Jan 6 21:17 UTC. Keep Increment D's four protected sessions and NEW's same-day log capture. The Jan 7 binding read comes before any release. Pending approvals and conditional asks in handover §7 and PM_TASK_LIST T6. Buy-and-hold closed for now under KD-293.
 - **PM POSITION:** B-WORKFLOW-TRIM **STEP: 8 of 11 · NEXT STEP: 9 of 11**. Save scripts paused pending item 40; comms and CI measurements closed. B-CLOSE-MERGE **STEP: 5 of 11 · NEXT STEP: 6 of 11** at c29771092, waits for Workflow Trim. T29 enforces the finite-window standard. KD-291 first-read dollar claim withdrawn after Coltrane’s 13:15:36Z ruling on 1587457955824009447. NEW and ANALYST are handling the evidence inside #707. Builder reviews, receipts and timed returns in PM_BOARD and SESSION_LOG.
 - Archived 2026-12-29 · s11-analyst-707-review-1229 → `1-system-manual/pm/archive/memory/2026-12.md`
-- **S11 nudge at 21:23:05 UTC, INFRA:** overdue P10 21:12 UTC read. Received, checked and resumed 5h3 Step 10. Result 09425637, visible turn 01a2c3af-75f3-7941-b5de-ee30ee2d0317. Log infra-p10-summary-1229-2112.
+- Archived 2026-12-29 · s11-infra-p10-summary-1229-2112 → `1-system-manual/pm/archive/memory/2026-12.md`
+- **S11 nudge 22:17:55 UTC, INFRA:** overdue P10 successor and 22:12 summary. Received, retained read and pushed cd7d679f, then resumed 5h3 Step 10. Cleared in 01a2c3e1-a8e0-78d0-b86e-dbfc106218da and 1587595751532269640.
 - Archived 2026-12-29 · s10-claude-stop-1228-closed-s11 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-29 · s10-final-position → `1-system-manual/pm/archive/memory/2026-12.md`
 - Supabase KD-252: Coltrane accepted the offline custody split. See `pm/decisions/2026-12-22_supabase-observability.md`.
