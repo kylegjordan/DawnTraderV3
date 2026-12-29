@@ -1,0 +1,38 @@
+-- #707 r1.12 offline candidate. Render validated UTC bounds, freeze and review before execution.
+BEGIN TRANSACTION READ ONLY;
+SET LOCAL TIME ZONE 'UTC';
+SET LOCAL statement_timeout = '4s';
+WITH bounds(start_at, end_at) AS (
+    VALUES (TIMESTAMPTZ '@START_UTC@', TIMESTAMPTZ '@END_UTC@')
+),
+trades AS MATERIALIZED (
+    SELECT t.id, t.mode, t.asset_class, t.strategy_name, t.symbol,
+           t.opened_at, t.closed_at, t.close_reason, t.chosen_entry_mode,
+           t.actual_entry_price::text AS actual_entry_price,
+           t.stop_loss::text AS stop_loss,
+           t.original_stop_price::text AS original_stop_price
+    FROM closed_trades t CROSS JOIN bounds b
+    WHERE t.mode = 'paper'
+      AND t.asset_class = 'xstock_spot'
+      AND t.strategy_name = 'strong_bull_trend'
+      AND t.opened_at >= b.start_at AND t.opened_at < b.end_at
+),
+linked_positions AS (
+    SELECT p.id, p.metadata->>'tradeId' AS trade_id, p.mode, p.asset_class,
+           p.strategy_name, p.symbol, p.state, p.avg_price::text AS avg_price
+    FROM active_open_positions p
+    JOIN trades t ON t.id = p.metadata->>'tradeId'
+), payload AS MATERIALIZED (
+    SELECT jsonb_build_object(
+        'statement_started_at', statement_timestamp(),
+        'start_at', b.start_at,
+        'end_at', b.end_at,
+        'trades', COALESCE((SELECT jsonb_agg(to_jsonb(t) ORDER BY t.id) FROM trades t), '[]'::jsonb),
+        'positions', COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.trade_id, p.id)
+                               FROM linked_positions p), '[]'::jsonb)
+    ) AS evidence
+    FROM bounds b
+)
+SELECT evidence || jsonb_build_object('materialized_by', clock_timestamp()) AS evidence
+FROM payload;
+COMMIT;
