@@ -72,7 +72,7 @@
 **★ ALERT IDENTITY IS CANONICAL SINCE 2026-09-02 (`#987`, CC-B, `fa563982c`):** `--by` on ack/resolve must be an exact canonical actor or it is REFUSED; the `cc-session-<date>` form is retired. ⛔ **Read the set from `ALERT_ACTORS` in `server/services/system-alerts.ts`, never from here.**
 
 **★ DEPLOY IDENTITY IS CANONICAL SINCE 2026-09-04 (`B-DEPLOY-ACTOR-ALLOWLIST`, `#656`, CC-B, `a4bcbe3c1`):** `dt-deploy --by` matches a table DERIVED from `ALERT_ACTORS` (non-machine), stores the CANONICAL value, and refuses free text. ⛔ **Read the table from `ALERT_ACTORS`.**
-⛔⛔ **AND THE ONE EVERY SESSION MUST KNOW (`#1004`): `dt-deploy` DOES NOT INSTALL ITSELF.** A deploy leaves `/usr/local/bin/dt-deploy` untouched — measured. **If you change that script, INSTALL IT BY HAND and verify `sha256sum` equals the blob at the deployed sha.** The comparator exists (`daily_deploy_check.sh:33-38`) and nothing schedules it; arming that is `P19-B12`.
+⛔⛔ **DEPLOY TOOLS (`#1004`, `#1249`):** `dt-deploy` does not install itself. When updating the guard, install both tools and match their reviewed blobs. Invalid supplied names exit 5 first. Active holds exit 9 before missing names unless PM invokes R8. Open legacy or unresolved windows require naming. See the Test Period Standard R8–R10 and workflow 06.
 
 **★ THE HOOK LAYER IS LIVE:** measurement guards are warn-only, and `inject-due-alerts` reads the whole queue. A guard's silence is non-evidential; ACK silences an event-wait alert, so route it instead. Registry: System Impact Map "Claude Code Hook Layer".
 
