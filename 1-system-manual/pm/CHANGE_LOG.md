@@ -1725,3 +1725,6 @@
 | 2026-12-29T22:18Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-29T22:15Z S11 heartbeat | 1-system-manual/pm/archive/board/2026-12.md (bee79ad80) |
 | 2026-12-29T22:19Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 2026-12-29T22:15Z #707 and P10 returns | 1-system-manual/pm/archive/register/2026-12.md (bee79ad80) |
 | 2026-12-29T22:19Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 2026-12-29T22:15Z S11 P10 | 1-system-manual/pm/archive/register/2026-12.md (bee79ad80) |
+| 2026-12-29T23:14Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-29T23:14Z user crew check | 1-system-manual/pm/archive/board/2026-12.md (41910a910) |
+| 2026-12-29T23:15Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | 2026-12-29T23:14Z OLD row 1d CI citation verified | 1-system-manual/pm/archive/plan/2026-12.md (41910a910) |
+| 2026-12-29T23:17Z | plan | Cited seven-job row 1d close coverage on the OLD plan and task copy; order and returns unchanged | 52524886074 | - |
