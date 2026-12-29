@@ -20,6 +20,7 @@
 | **Dec 29, 30, 31 and Jan 6 by 23:59** | copy and hash increment D's session logs the same day (`NEW.md` section 5.2, D-2). Logs last about 7 days | NEW |
 | Dec 29 14:40, 14:46 | connection-drill rehearsal runs by itself; alert `194856db` fires: read the output, RESOLVE it | ANALYST |
 | Dec 30 06:00 | size baseline read, alert `365e6ef5` | OLD |
+| Dec 30 07:00, 12:00 | weekly alerts `be47e04f` and `66cfd0bc`: do the read, resolve each, mint its successor | NEW |
 | Dec 30 07:15 | database map alert `3b286502` returns; known, waits for Kyle (item 33) | INFRA |
 | Dec 30 and 31, 14:28 to 21:17 | increment D sessions 2 and 3 | all |
 | Dec 31 01:15, 02:15 | census before the partition drop (`a79e3097`), then the drop | OLD |
@@ -115,7 +116,7 @@ It ran on Kyle's laptop 03:20:02 to 03:29:07Z, first attempt, exit 0. NEW graded
 - **Risk size from the stored bars is understated:** the average-range measure is 1.32 times larger on whole bars (median*; 1.20 to 1.52 for the middle 80% of names).
 - **The regime comparison did NOT pass its own control:** 1,328 of 1,331 bars agreed; three TSM bars had lower stored volume. By the rule set beforehand that part does not count. It has to be explained and run again before the release question can say anything about regimes. Of 626 comparable strategy outputs, 63 stop distances differed*, record only.
 - **Still owed before the release question:** the regime part; the risk factor on names that really opened, with cost; ANALYST's dollar figure re-priced with 1.32 (`scripts/analysis/atr-prediction-reprice.py`); the rebuild's run time; Coltrane's review.
-- The binding read of Jan 7 needs its own new window row.
+- The binding read of Jan 7 needs its own new window row. Settle the TSM volume miss with Coltrane BEFORE it runs, or it can void the same way.
 
 ## 10. Standing limits that carry over
 - Kyle's private Google Drive folder stays closed to every agent, by any route. No sweeps over his Google Drive.
