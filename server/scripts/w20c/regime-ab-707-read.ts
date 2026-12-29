@@ -33,6 +33,9 @@
  *   (Langston's span question, 1587072945212104767, is answered by ANALYST's committed query `3512c42d6`, 262 of 262
  *     opens matched; this harness carries no copy of it.)
  *
+ * Optional --dispatch-from/--dispatch-before bound initial status and query dispatches, including retries before the
+ * first successful read. The upper endpoint is exclusive. In-flight reads keep their ordinary terminal behavior.
+ *
  * Writes into --out (refuses a directory that already holds files): snapshot.json, stored.csv, whole.csv, minutes.csv,
  * moments.json, run.json (every call: label, wall time, rows, sha256 of what it wrote). The engine step is
  * `regime-ab-707.w20c.ts`, run offline afterwards with REGIME_AB_DIR=<dir>.
@@ -46,7 +49,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
-import { DtSqlClient, DT_SQL_BUSY_DEFAULTS, csvBlocks, parseCsv } from './dt-sql-client';
+import { DtSqlClient, DT_SQL_BUSY_DEFAULTS, csvBlocks, parseCsv, type DtSqlTransport } from './dt-sql-client';
 import { POOL_CHECK_PY, SETTINGS_SNAPSHOT_SQL, readPoolRows, sshPoolCheck, sshTransport, toSnapshotRows } from './extract';
 import { assertNoBackslash, isoLiteral, pgDurationMs, statementTimeoutSeconds, timeoutStatement } from './extract-sql';
 import { BUCKET_MS, LIVE_WINDOW_MS, bucketOf, controlWindowProblem, minutesSql, prewarmSql, recountSql, storedSql, summarizeRecount, wholeSql, type PrewarmSymbol, type RecountRow } from './regime-ab-707';
@@ -63,6 +66,56 @@ function int(name: string): number {
   return n;
 }
 function iso(ms: number): string { return new Date(ms).toISOString().replace('.000Z', 'Z'); }
+
+class ReadStartSlipped extends Error {}
+
+/** Apply the booked start window until the first query succeeds. An attempt that returns BUSY did not read data. */
+export function boundReadStart(
+  createTransport: (beforeDispatch: (kind: 'status' | 'sql') => void) => DtSqlTransport,
+  fromMs: number, beforeMs: number, now = Date.now,
+) {
+  if (!Number.isSafeInteger(fromMs) || !Number.isSafeInteger(beforeMs) || fromMs >= beforeMs) {
+    throw new Error('the read start window requires two valid times in increasing order');
+  }
+  const receipt = {
+    fromMs,
+    beforeMs,
+    statusDispatchesMs: [] as number[],
+    attempts: [] as Array<{ dispatchedAtMs: number; exit: number | null }>,
+    firstSuccessfulDispatchAtMs: null as number | null,
+  };
+  function requireLaunchTime() {
+    const at = now();
+    if (!(at >= fromMs && at < beforeMs)) {
+      throw new ReadStartSlipped('SLIPPED: the launch interval ended or was not open before the first data read');
+    }
+    return at;
+  }
+  const transport = createTransport((kind) => {
+    if (receipt.firstSuccessfulDispatchAtMs !== null) return;
+    const dispatchedAtMs = requireLaunchTime();
+    if (kind === 'status') receipt.statusDispatchesMs.push(dispatchedAtMs);
+    else receipt.attempts.push({ dispatchedAtMs, exit: null });
+  });
+
+  const bounded: DtSqlTransport = {
+    async run(args, stdin) {
+      if (receipt.firstSuccessfulDispatchAtMs !== null) return transport.run(args, stdin);
+      requireLaunchTime();
+      const attemptIndex = receipt.attempts.length;
+      const result = await transport.run(args, stdin);
+      if (stdin !== null) {
+        const attempt = receipt.attempts[attemptIndex];
+        if (!attempt) throw new Error('first query has no dispatch receipt');
+        attempt.exit = result.code;
+        if (result.code === 0) receipt.firstSuccessfulDispatchAtMs = attempt.dispatchedAtMs;
+      }
+      return result;
+    },
+    sleep: (ms) => transport.sleep(ms),
+  };
+  return { transport: bounded, receipt };
+}
 
 /** Split a call's output: the timeout row (checked) and the one result block. Returns the result block's CSV text. */
 export function oneResult(label: string, text: string, seconds: number, header: readonly string[]): string {
@@ -266,7 +319,13 @@ async function main(): Promise<void> {
   if (expectServing !== null && !/^[0-9a-f]{40}$/.test(expectServing)) throw new Error('--expect-serving takes a full 40-character sha');
   const ungraded = process.argv.includes('--ungraded');
   if ((expectServing === null) === !ungraded) throw new Error('pass exactly one of --expect-serving <sha> (a graded run) or --ungraded');
-  const client = new DtSqlClient(sshTransport(), { maxQueryCalls: int('max-calls'), ...DT_SQL_BUSY_DEFAULTS });
+  const launchFrom = opt('dispatch-from');
+  const launchBefore = opt('dispatch-before');
+  if ((launchFrom === null) !== (launchBefore === null)) throw new Error('--dispatch-from and --dispatch-before go together');
+  const startGate = launchFrom !== null && launchBefore !== null
+    ? boundReadStart((beforeDispatch) => sshTransport(undefined, beforeDispatch), Date.parse(launchFrom), Date.parse(launchBefore))
+    : null;
+  const client = new DtSqlClient(startGate?.transport ?? sshTransport(), { maxQueryCalls: int('max-calls'), ...DT_SQL_BUSY_DEFAULTS });
   // Start rule (PM 1587109037290299525): only LIVE contention holds the start — an open wait row whose last activity is
   // within one 5-minute flush. Later calls keep PM's stop rule unchanged (wait over 5 s, acquire timeout, own burst).
   const pool = sshPoolCheck(undefined, READ_SITE_RX, POOL_LIVE_WITHIN_MS);
@@ -282,6 +341,7 @@ async function main(): Promise<void> {
   if (!/^[0-9a-f]{40}$/.test(harnessHead)) throw new Error(`harness HEAD unreadable: ${harnessHead}`);
   if (harnessDirty && !ungraded) throw new Error(`harness tree at ${harnessHead} has uncommitted changes; a graded run needs a clean checkout`);
   const run: Record<string, any> = { status: 'INCOMPLETE', graded: !ungraded, harness: { head: harnessHead, dirty: harnessDirty }, startedAt: iso(startMs), windows: w, moments: { from: iso(fromMs), to: iso(toMs), step, phaseMinutes }, calls: [] };
+  if (startGate !== null) run.startWindow = startGate.receipt;
   const save = () => fs.writeFileSync(path.join(out, 'run.json'), JSON.stringify({ ...run, dtSqlLog: client.log }, null, 1));
   const sec = statementTimeoutSeconds(1);
   let first = true;
@@ -355,6 +415,7 @@ async function main(): Promise<void> {
     save();
     console.log(`REGIME-AB READ OK — ${out} (${symbols.length} symbols, ${client.callsUsed} dt-sql calls)`);
   } catch (e) {
+    if (e instanceof ReadStartSlipped) run.status = 'SLIPPED';
     run.error = (e as Error).message;
     save();
     console.error(`REGIME-AB READ STOPPED: ${(e as Error).message}`);
