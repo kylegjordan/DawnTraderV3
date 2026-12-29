@@ -850,6 +850,12 @@
       }
     },
     {
+      "path": "server/tests/unit/b-xstock-regime-ab-707-start.test.ts",
+      "markers": {
+        "dt_sql": 1
+      }
+    },
+    {
       "path": "server/tests/unit/b-xstock-snapshot-retention.test.ts",
       "markers": {
         "database_url": 1

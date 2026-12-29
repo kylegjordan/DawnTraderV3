@@ -1056,18 +1056,33 @@ export async function runExtract(opts: ExtractOptions, io: ExtractIo): Promise<E
 }
 
 /** `dt-sql <args>` as deploy on staging, SQL on stdin. No client-side timeout and no signal: the call runs to its own end. */
-export function sshTransport(target = STAGING): DtSqlTransport {
+export function sshTransport(target = STAGING, beforeDispatch?: (kind: 'status' | 'sql') => void): DtSqlTransport {
   return {
     run(args, stdin) {
       return new Promise((resolve, reject) => {
+        if (stdin === null) beforeDispatch?.('status');
         const child = spawn('ssh', ['-o', 'BatchMode=yes', target, 'dt-sql', ...args], { stdio: [stdin === null ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
         let stdout = '';
         let stderr = '';
+        let dispatchError: unknown;
         child.stdout!.setEncoding('utf8').on('data', (d: string) => { stdout += d; });
         child.stderr!.setEncoding('utf8').on('data', (d: string) => { stderr += d; });
         child.on('error', reject);
-        child.on('close', (code) => resolve({ code: code ?? -1, stdout, stderr }));
-        if (stdin !== null) child.stdin!.end(stdin);
+        child.on('close', (code) => {
+          if (dispatchError !== undefined) reject(dispatchError);
+          else resolve({ code: code ?? -1, stdout, stderr });
+        });
+        if (stdin !== null) {
+          try {
+            beforeDispatch?.('sql');
+          } catch (error) {
+            dispatchError = error;
+            // Let the empty input terminate normally. The remote command rejects it before acquiring its lock.
+            child.stdin!.end();
+            return;
+          }
+          child.stdin!.end(stdin);
+        }
       });
     },
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
