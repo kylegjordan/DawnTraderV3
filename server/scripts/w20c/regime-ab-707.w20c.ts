@@ -23,7 +23,7 @@ vi.mock('../../services/data-archive/pair-scan-archiver.js', async () => {
   return { archivePairScan: (input: Record<string, unknown>) => { deps.capturedScans.push(input); } };
 });
 
-import { w20cBackgroundTouches, w20cDescribeTouch, w20cInRow, w20cIsRegisteredEscape, w20cRowTouchCount, w20cSetPhase } from './throwing-db';
+import { w20cBackgroundTouches, w20cDbTouchCount, w20cDescribeTouch, w20cInRow, w20cIsRegisteredEscape, w20cRowTouchCount, w20cRowTouchTotal, w20cSetPhase } from './throwing-db';
 import { _seedModuleCacheForTests, clearModuleConstantsCache } from '../../services/module-constants-service';
 import { parseCsv } from './dt-sql-client';
 import { prepareEngine, realReplayDeps, resolveXstockDbsSettings } from './real-deps';
@@ -80,6 +80,8 @@ describe.skipIf(!DIR)('#707 regime A/B — the read', () => {
     if (runRec.status !== 'COMPLETE') throw new Error(`run.json status is ${runRec.status}: the engine step does not grade this read`);
     const runStatus = { status: runRec.status, graded: runRec.graded === true, servingGuard: runRec.servingGuard ?? null, span: runRec.span ?? null, phaseMinutes: runRec.moments?.phaseMinutes ?? null };
     w20cSetPhase('regime-ab-prep');
+    const touchesBefore = w20cDbTouchCount();
+    const rowTouchesBefore = w20cRowTouchTotal();
     const bgBefore = w20cBackgroundTouches().length;
     const snap = JSON.parse(fs.readFileSync(path.join(dir, 'snapshot.json'), 'utf8')) as Array<Record<string, any>>;
     const byModule = new Map<string, Array<Record<string, any>>>();
@@ -243,7 +245,6 @@ describe.skipIf(!DIR)('#707 regime A/B — the read', () => {
       refused,
       rows,
     };
-    fs.writeFileSync(path.join(dir, 'regime-ab.json'), JSON.stringify(out, null, 1));
     // resolved_stop_price per arm per decision (ANALYST amendment 3): one line per (symbol, moment, strategy) fired in any arm.
     const stopLines = ['symbol,t,strategy,A_entry,A_stop,A_target,Aprime_entry,Aprime_stop,Aprime_target,B_entry,B_stop,B_target'];
     for (const r of rows) {
@@ -254,12 +255,12 @@ describe.skipIf(!DIR)('#707 regime A/B — the read', () => {
         stopLines.push([r.symbol, r.t, s, ...cell(fa[s]), ...cell(fp[s]), ...cell(fb[s])].join(','));
       }
     }
-    fs.writeFileSync(path.join(dir, 'stops.csv'), stopLines.join('\n') + '\n');
 
     // The ATR export (ANALYST 84f100bee; Langston 1587064131356196885 ask 2): per symbol, at the window ending atrEndIso, ATR-14
     // on today's stored bars and on the whole recount, k = whole / stored, the window's first and last bar, and the gap
     // fraction of the newest 15 bars (1 - 15 / the number of 15m slots they span). Stored rows here are TODAY's values,
     // not the values at the time: a certified or rewritten bar reads as it is now.
+    let atrCsv: string | undefined;
     if (spec.atrEndIso) {
       const end = Date.parse(spec.atrEndIso);
       const lines = ['symbol,stored_atr14,whole_atr14,k,first_bar,last_bar,newest15_span_slots,newest15_gap_fraction,last_bar_same'];
@@ -275,14 +276,24 @@ describe.skipIf(!DIR)('#707 regime A/B — the read', () => {
         lines.push([symbol, a, b, a > 0 ? b / a : '', new Date(ws.firstMs).toISOString(), new Date(ws.lastMs).toISOString(), span,
           1 - 15 / span, ws.lastMs === ww.lastMs && ws.firstMs === ww.firstMs].join(','));
       }
-      fs.writeFileSync(path.join(dir, 'atr-k.csv'), lines.join('\n') + '\n');
+      atrCsv = lines.join('\n') + '\n';
     }
 
     // Every touch outside a row must be the one registered escaping shape (as replay.w20c.ts requires).
-    const strays = w20cBackgroundTouches().slice(bgBefore).filter((x) => !w20cIsRegisteredEscape(x));
+    const runBackground = w20cBackgroundTouches().slice(bgBefore);
+    const strays = runBackground.filter((x) => !w20cIsRegisteredEscape(x));
+    const rowTouches = w20cRowTouchTotal() - rowTouchesBefore;
     expect(strays.map(w20cDescribeTouch)).toEqual([]);
     // A row that reached the database used a setting the snapshot lacks: the whole read is void, not partly right.
-    expect(touched).toBe(0);
+    expect(touched, 'rows with a database touch at their immediate check').toBe(0);
+    // Deferred work retains its row context after the immediate check.
+    expect(rowTouches, 'database touches charged to replay rows').toBe(0);
+    expect(w20cDbTouchCount() - touchesBefore, 'row and background touches account for every database touch')
+      .toBe(rowTouches + runBackground.length);
     expect(rows.length).toBe(symbols.length * moments.length);
+
+    fs.writeFileSync(path.join(dir, 'regime-ab.json'), JSON.stringify(out, null, 1));
+    fs.writeFileSync(path.join(dir, 'stops.csv'), stopLines.join('\n') + '\n');
+    if (atrCsv !== undefined) fs.writeFileSync(path.join(dir, 'atr-k.csv'), atrCsv);
   }, 3_600_000);
 });
