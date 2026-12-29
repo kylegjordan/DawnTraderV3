@@ -2255,3 +2255,11 @@ The 87,757-byte summary generated at 16:29:12.502266Z was readable at the termin
 Summary invocation `48e79e8c4b0d494781d25e0ad9464627` skipped at 17:12:00.128903Z on the follow-up lock and exited 0. The publication from 16:29:12.502266Z was 42 minutes and 48 seconds old at the skip. The 17:12:10.866414Z read reopened the same 87,757-byte summary. Follow-up `52c6f97e75be481781aece879f5d5371` remained active. Lock PID 2639712 was alive in its service cgroup and the heartbeat was 17:11:34.254198Z.
 
 Read the next scheduled summary at 18:12Z and grade the follow-up at natural completion or its 20:29:31Z four-hour boundary. Keep Step 7, the installed repair, KD-217 alerts and study custody in their recorded dispositions. OLD and PM handoff `1587518714738122834`.
+
+### Dec 29 18:04Z natural P10 terminal and 18:12Z scheduled readback
+
+Invocation `52c6f97e75be481781aece879f5d5371` finished at 18:04:47.396710Z with systemd success and exit 0. At 18:08:01.304043Z the installed grader matched one mirror receipt and passed all four legs. The catch-up read two buckets, one behind and zero skipped as too old, with no stop-post faults. Peak four-term memory was 290,925,192 B of the 402,653,184 B limit. Child RSS was 297,836 KiB of the 393,216 KiB limit. Its 11,418 samples gave 99.92% coverage and a 0.560 s maximum gap. The installed population contained 14 measured PASS, one excluded LOCK-BUSY and the new running successor without a terminal receipt. No memory or timeout stop fired.
+
+Summary invocation `e1f703e55fc74c5f80fa9f9474e7a4a9` skipped on the follow-up lock at 18:12:00.202757Z and exited 0. The publication from 18:04:27.676382Z was 7 minutes and 32.526 seconds old at the skip. The 18:12:15.250898Z read reopened that 87,798-byte file. Successor `282d4f4e20b240f0b6d9a469994772ee` started at 18:04:47.404224Z. Its lock PID 2687062 was live in the same cgroup as service main PID 2687061, with heartbeat at 18:10:47.824805Z.
+
+The natural terminal satisfied the previous 20:29:31Z return. The next summary is scheduled at 19:12Z. Grade the new successor at its natural terminal or the 22:04:47Z four-hour boundary. Keep Step 7, the installed fix, both before-copies, KD-217 alert dispositions, and separate Term 3 and cleanup gates. OLD and PM handoff `1587533807635005584`.
