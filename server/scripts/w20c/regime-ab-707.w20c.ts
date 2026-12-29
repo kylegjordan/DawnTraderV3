@@ -15,6 +15,7 @@
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import fs from 'fs';
+import { setImmediate } from 'node:timers/promises';
 import path from 'path';
 
 vi.mock('../../services/data-archive/pair-scan-archiver.js', async () => {
@@ -155,6 +156,8 @@ describe.skipIf(!DIR)('#707 regime A/B — the read', () => {
         });
         if (w20cRowTouchCount(id) > 0) touched++;
       }
+      // Let Vitest handle worker replies without leaving a replay row in flight.
+      await setImmediate();
     }
 
     // The agreement table: only moments where both arms produced a regime, never pooled with the refused ones.
