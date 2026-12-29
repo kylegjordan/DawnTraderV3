@@ -2175,19 +2175,19 @@ so it ran NOT-APPLIED on the first laptop pass; the harness counts that as not k
 
 Install `7e7b9abab`, Dec 28 19:00:43Z. At Dec 29 13:08Z the installed grader read the post-install service journal and storesplit measurement mirror. Each completed measured run below passed the four-term limit of **402,653,184 bytes (384 MiB)**. The grader reports FIXED on the first three counted runs and identifies `2f0d2d6f` as a passing steady normal run.
 
-| Invocation | Kind | Four-term maximum (bytes) |
-|---|---|---:|
-| `0edf751b` | catch-up | 286,700,560 |
-| `2f0d2d6f` | normal | 274,946,168 |
-| `00f164ea` | catch-up | 279,017,400 |
-| `6e41a01d` | normal | 273,679,960 |
-| `9ab8558a` | catch-up | 279,524,368 |
-| `47bd48e7` | normal | 288,052,240 |
-| `32dc1d78` | catch-up | 294,784,584 |
-| `cf867e2f` | normal | 300,894,968 |
-| `b3235f9a` | catch-up | 275,117,368 |
-| `053c72fb` | catch-up | 283,620,800 |
-| `6b60e589` | successor, terminal readback | 302,839,384 |
+| Invocation | Kind | Four-term maximum (bytes) | Child peak RSS (KiB) |
+|---|---|---:|---:|
+| `0edf751b` | catch-up | 286,700,560 | 300,404 |
+| `2f0d2d6f` | normal | 274,946,168 | 299,028 |
+| `00f164ea` | catch-up | 279,017,400 | 303,144 |
+| `6e41a01d` | normal | 273,679,960 | 293,928 |
+| `9ab8558a` | catch-up | 279,524,368 | 301,940 |
+| `47bd48e7` | normal | 288,052,240 | 294,512 |
+| `32dc1d78` | catch-up | 294,784,584 | 294,652 |
+| `cf867e2f` | normal | 300,894,968 | 305,956 |
+| `b3235f9a` | catch-up | 275,117,368 | 295,384 |
+| `053c72fb` | catch-up | 283,620,800 | 303,500 |
+| `6b60e589` | successor, terminal readback | 302,839,384 | 305,700 |
 
 `b3235f9a6c3241d09e877648b4b1198d` ran from 08:34:05Z to 10:08:58Z, exit 0, with an intact cursor and zero OOM kills on its stop-post. The next completed invocation `053c72fb` finished at 11:43:41Z, exit 0. One lock-busy exit 75 (`a9c0a8b4`) is outside the measured set. The post-install population at 13:08Z contained zero memory or timeout stops. The 13:12 summary skipped on `6b60e589`'s lock with systemd exit 0, keeping the 11:43 published summary. `6b60e589` then finished naturally at 13:18:51Z with exit 0 and a stop-post below the line. Successor `cc8f960a` started at 13:18:51Z; next read at the 14:12Z summary and its natural terminal, with 17:18:51Z four-hour limit. Scope is the timer/service and study files; this repair has no UI change.
 
@@ -2198,3 +2198,20 @@ Install `7e7b9abab`, Dec 28 19:00:43Z. At Dec 29 13:08Z the installed grader rea
 REVIEWER: claim-only · which objects settle KD-278 study-file integrity and what else fits them? · fresh reader identified receipt-backed reconstruction versus collateral and later-state limits · re-derived yes for receipt hashes, live state and bounded samples. Whole-study integrity and the historical warning cause are NOT RE-READ.
 
 **Disposition.** Coltrane review `1587458297315725395`. Keep P10 open, preserve both before-copies and continue natural runs. Alerts `46682afc` and `6ad4cc9b` remain held under KD-217. The 06:05 store carrier held 10,749,107,137 total bytes and 8,797,087,971 non-due/non-provenance bytes. On the daily 06:05 population, the latter change was +169,747,216 B from Dec 28 and +491,170,666 B across Dec 22–29 (about +70.2 MB/day endpoint rate), below the respective 500 MB one-day and 250 MB/day thresholds. The level was below 10 GiB and above 6 GiB at that read. The host had 32,940,011,520 B available at 13:08Z. Preserve the next daily carrier and store-watch reads.
+
+**Install-stamped journal and reviewer ruling.** The owner regraded the full service journal from Dec 28 19:00:43Z through the Dec 29 13:18Z terminal read. It gave 11 measured PASS, one exit-75 LOCK-BUSY outside the measured set, and zero memory or timeout stops. The 11 four-term peaks were 273,679,960–302,839,384 B against 402,653,184 B, and child peak RSS was 293,928–305,956 KiB against 393,216 KiB. Coltrane confirmed FIXED and retention of `7e7b9abab` at 13:17:26Z on `1587458297315725395`. At 13:27:33Z on `1587461476975771690` he independently reproduced 11 PASS and one LOCK-BUSY from mirrored receipts through 13:25Z. Preserve the install and trim receipts, full journal slice, matched stop-post receipts and both before-copies. Cleanup stays held pending the per-file comparison and review.
+
+### Dec 16 promotion cursor, separate Term 3 finding (related #1257)
+
+At 13:30:23Z, INFRA sealed the stable `state/promote.json` snapshot and hot `births/2026-12-16.jsonl` shard in staging root-only custody (0700 directory, 0600 files). Source and copy digests matched. The 43,240,834-byte state snapshot SHA-256 is `27dd4a4449b34a2ef2d70516bb829c62edcba1662035ffd33915a6b1c138282a`. The 19,459,725-byte shard SHA-256 is `71f965f321596fe7cbb046fece60866e266114c4137dbc1cdf79c2644a6f4531`. The installed reader SHA-256 is `44d7ef0c0d65c412678c61f6819fe1e0a6dca9c421cfb58f79a9acb272a3e4a1`. The frozen state records `checked_at=2026-12-29T11:43:41.788406+00:00` and the shard offset 19,459,059. The isolated reader yields zero objects and one skipped line at that offset, and one object and zero skips at the record boundary 19,459,056. Both compute next offset 19,459,725. The full shard parses from offset zero, 29,636 of 29,636 objects. Coltrane independently reproduced the offset behaviour on synthetic bytes.
+
+| Dec 29 UTC warning | Invocation | Observed warning |
+|---|---|---|
+| 08:33:45.276994 | `cf867e2f66b84867b3de4185a6499e7f` | Dec 16 shard, one unparseable or non-object line consumed and skipped |
+| 09:58:53.629772 | `b3235f9a6c3241d09e877648b4b1198d` | Same |
+| 11:11:38.749230 | `053c72fbd685427bb2927262a866e3f8` | Same |
+| 12:35:35.934778 | `6b60e5893ece4ef1954079f8944dc93e` | Same |
+
+The starting offset of each historical invocation and the source of the displacement are unknown. The saved cursor demonstrates the current defect. The frozen row's `follow_reason` falls outside `deferred`, so the installed promotion path owes no lookup for this row. Its token had no frozen retry entry. The last 16 MiB of the hot social-check log contained 62,485 complete records with mint and check time as positive controls and no matching mint or recorded mint. Earlier history remains ungraded. Hold cursor changes. For the wider integrity check, compare each authenticated pre-install complete-record prefix against current hot or decompressed archive bytes and account for rotations, rewrites and missing historical baselines. The current Dec 16 seal gives a dated baseline for this shard.
+
+The comparison accepted the newly sealed 19,459,725-byte prefix against the current file, with 29,636 complete rows, and rejected a one-byte alteration at the same length and row count. This proves the comparator on retained bytes. Coverage before install remains unverified. The install-stamped root-only follow-up journal sealed at 13:35:10Z is 363,137 bytes with SHA-256 `c9787ea6829a4c123eefb22ebfea332b0b30effc4ed45e62256f260ffffc5bae`. The handoff with the custody and lookup disposition is Discord `1587463898045612174`.
