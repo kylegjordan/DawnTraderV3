@@ -2237,3 +2237,9 @@ At 14:54:44Z the public summary generated at 14:54:11.541597Z was readable. The 
 Summary invocation `f067c51583b148fb9e71f535a656b754` skipped at 15:12:00.450438Z on the live follow-up lock and exited 0. The summary from 14:54:11.541597Z was 17 minutes and 49 seconds old at the skip. The 15:12:16.644826Z read reopened the same 87,806-byte publication. Follow-up `758feacb4dfb4304a6e830b8839f2fb7` remained active, with PID 2591907 present and reporting the 15:09:32.141068Z lock heartbeat.
 
 The measured set remains 12 PASS, with one separate lock-busy invocation. Keep the installed repair, the existing study custody and the two KD-217 alert dispositions. The next summary is scheduled for 16:12Z. Grade the current follow-up at its natural terminal or review at the 18:54:30Z four-hour boundary. OLD and PM handoff: Discord `1587488517951594641`.
+
+### Dec 29 16:12Z scheduled P10 readback
+
+Summary invocation `63a84b786a714e26abf69b9ce2146d99` skipped on the live follow-up lock at 16:12:00.224133Z and exited 0. The published summary from 14:54:11.541597Z was 1 hour, 17 minutes and 49 seconds old at the skip. The 16:12:47.460913Z read reopened that 87,806-byte file and saw active `758feacb4dfb4304a6e830b8839f2fb7`, PID 2591907 present, and a 16:12:34.891113Z lock heartbeat.
+
+The measured set remains 12 PASS and one separate lock-busy. Keep the repair installed and the existing KD-217 and study-custody dispositions. The next summary is scheduled at 17:12Z. Grade the follow-up at natural completion or review at the 18:54:30Z four-hour boundary. OLD and PM handoff: Discord `1587503764041105562`.
