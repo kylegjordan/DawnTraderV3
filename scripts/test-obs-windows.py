@@ -436,7 +436,7 @@ def declared_suite(m):
         for label, argv in [("unnamed", ck()), ("named", ck("--in-window", "B-X"))]:
             total += 1
             rc, stdout, stderr = run(m, argv, reg(OPEN_T))
-            records = [line for line in stdout.splitlines() if line.startswith(("DECISION ", "IN_WINDOW "))]
+            records = [line for line in stdout.split("\n") if line.startswith(("DECISION ", "IN_WINDOW "))]
             if rc != 0 or records != expected_records:
                 fails += 1
                 print(f"FAIL stale undeclared ({label}): rc={rc}, stdout={stdout!r}, stderr={stderr!r}")
