@@ -1,0 +1,32 @@
+// per name: alone, buy, hold to target, buy again the next day; then five traits, find period and check period. node names.mjs <cls> <view> <out>
+import fs from 'fs'; import {load,outcomes,mean,pct,rng,TS} from './sim.mjs';
+const [,,cls,view,out]=process.argv,x=cls==='xstock',W=load(cls,view),{B,P,N,px,g}=W,names=W.m.names,b0=d=>g.day.findIndex(z=>z>=d),bEnd=d=>{let b=B-1;while(g.day[b]>d)b--;return b};
+const cells=[];for(const s of [0,1])for(let t=0;t<6;t++)cells.push([t,s,0]);
+const O=outcomes(W,{cells,from:0}),taker=1-W.fee.t;
+function solo(n,c,st,en){let b=st,sum=0,k=0,hit=0,stop=0,dd=0,days=[],open=null;while(b<=en){if(!(O.Q[n*B+b]>0)){b++;continue}const id=(n*B+b)*O.C+c,X=O.X[id];const e=X>=0&&X<=en?X:-1;
+  const ask=1/(O.Q[n*B+b]*(1+W.fee.t));let lw=1;for(let j=b;j<=(e<0?en:e);j++){const l=px(n,j,2);if(l===l)lw=Math.min(lw,l*(1-O.Sx[n*B+j])/ask)}dd=Math.min(dd,lw-1);
+  if(e<0){open=O.Q[n*B+b]*O.bidLast[n*B+en]*taker-1;sum+=open;break}
+  k++;sum+=O.R[id];if(O.K[id]===1){hit++;days.push((g.start[e]-g.start[b])/1440)}else stop++;
+  const d=g.day[e];b=e+1;while(b<=en&&g.day[b]===d)b++}
+  return{pnl:sum,k,hit,stop,days:days.length?pct(days,.5):null,dd,open}}
+const hold=(n,st,en)=>{let b=st;while(b<=en&&!(O.Q[n*B+b]>0))b++;return b>en?null:O.Q[n*B+b]*O.bidLast[n*B+en]*taker-1};
+const F=x?{...JSON.parse(fs.readFileSync('../val/fund.json')),...JSON.parse(fs.readFileSync('../val2/fund.json'))}:{};
+const daily=(()=>{const D=[];for(let n=0;n<N;n++){const m=new Map();for(let b=0;b<B;b++){const h=px(n,b,1);if(!(h>0))continue;const q=m.get(g.day[b])??{h:0,l:1e18};q.h=Math.max(q.h,h);q.l=Math.min(q.l,px(n,b,2));q.c=px(n,b,3);m.set(g.day[b],q)}D.push(m)}return D})();
+const bench=names.indexOf(x?'SPY/USD':'BTC/USD');
+function traits(n,asof,ref){const m=[...daily[n]].filter(([d])=>d<=asof),L=m.slice(-(x?42:60)),c=m.at(-1)?.[1].c;if(!c||L.length<(x?20:12))return null;
+  const k20=m.at(-1-(x?20:20))?.[1].c??m[0][1].c,r=[],q=[];for(let i=1;i<L.length;i++){const a=daily[ref].get(L[i][0]),z=daily[ref].get(L[i-1][0]);if(a&&z){r.push(L[i][1].c/L[i-1][1].c-1);q.push(a.c/z.c-1)}}
+  const mr=mean(r),mq=mean(q);let sxy=0,sx=0,sy=0;r.forEach((v,i)=>{sxy+=(v-mr)*(q[i]-mq);sx+=(v-mr)**2;sy+=(q[i]-mq)**2});let ps=null;
+  if(x){const f=F[names[n].replace('/USD','')+'xUSD'];if(f&&f.at(-1)[6]==='USD'){const z=f.filter(y=>y[0]<=asof).at(-1);if(z&&z[2]>0){let sh=z[5];if(names[n]==='KLAC/USD'&&z[0]<'2026-08-06')sh*=10;ps=c*sh/z[2]}}}
+  return{range:pct(L.map(([,v])=>v.h/v.l-1),.5),fall:c/Math.max(...L.map(([,v])=>v.h))-1,dir:c/k20-1,follow:n===ref?1:sxy/Math.sqrt(sx*sy),ps}}
+const rk=a=>{const i=a.map((v,k)=>[v,k]).sort((p,q)=>p[0]-q[0]),r=Array(a.length);for(let s=0;s<i.length;){let e=s;while(e<i.length&&i[e][0]===i[s][0])e++;for(let k=s;k<e;k++)r[i[k][1]]=(s+e-1)/2;s=e}return r};
+const corr=(a,b)=>{const ma=mean(a),mb=mean(b);let s=0,u=0,v=0;for(let i=0;i<a.length;i++){s+=(a[i]-ma)*(b[i]-mb);u+=(a[i]-ma)**2;v+=(b[i]-mb)**2}return s/Math.sqrt(u*v)};
+function shuffle(a,b,seed){const A=rk(a),Z=rk(b),r0=corr(A,Z),r=rng(seed);let ge=0;const S=[...A];for(let k=0;k<10000;k++){for(let i=S.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[S[i],S[j]]=[S[j],S[i]]}if(Math.abs(corr(S,Z))>=Math.abs(r0)-1e-12)ge++}return{rho:r0,p:(ge+1)/10001,n:a.length}}
+const end=B-1,w15=b0('2026-09-14'),d90=b0('2026-09-30'),periods={check:['2026-09-13',w15,bEnd('2026-12-27')]};if(x)periods.find=['2026-06-30',b0('2026-07-01'),bEnd('2026-09-13')];
+const res={cls,rows:[],traits:[]};
+for(let n=0;n<P;n++){const r={s:names[n],spread:W.m.sp[n]};for(const [w,st] of [['d90',d90],['w15',w15]]){r[w]={hold:hold(n,st,end)};cells.forEach((c,i)=>r[w][(c[1]?'s20':'none')+'_'+TS[c[0]]]=solo(n,i,st,end))}
+  for(const [k,[as,st,en]] of Object.entries(periods)){r['t_'+k]=traits(n,as,bench);r['y_'+k]=solo(n,7,st,en).pnl;r['h_'+k]=hold(n,st,en)}res.rows.push(r)}
+for(const t of ['range','fall','dir','follow',...(x?['ps']:[])])for(const k of Object.keys(periods)){const Q=res.rows.filter(r=>r['t_'+k]&&r['t_'+k][t]!==null&&Number.isFinite(r['t_'+k][t])&&r['y_'+k]!==null);
+  const a=Q.map(r=>r['t_'+k][t]),y=Q.map(r=>r['y_'+k]),s=shuffle(a,y,7),o=[...Q].sort((p,q)=>p['t_'+k][t]-q['t_'+k][t]),h=Math.floor(o.length/3);res.traits.push({t,k,...s,low:mean(o.slice(0,h).map(r=>r['y_'+k])),high:mean(o.slice(-h).map(r=>r['y_'+k]))})}
+fs.writeFileSync(out,JSON.stringify(res));for(const t of res.traits)console.log(t.t,t.k,'rank corr',t.rho.toFixed(2),'p',t.p.toFixed(4),'n',t.n,'lowest third',(100*t.low).toFixed(1)+'%','highest third',(100*t.high).toFixed(1)+'%');
+const S=[...res.rows].sort((a,b)=>b.d90['s20_0.05'].pnl-a.d90['s20_0.05'].pnl);for(const w of ['d90','w15'])console.log(w,'names above zero by target (stop 20)',[.02,.05,.07,.1,.15,'null'].map(t=>S.filter(r=>r[w]['s20_'+t].pnl>0).length).join(' '),'hold>0',S.filter(r=>r[w].hold>0).length);
+console.log(S.map(r=>r.s.replace('/USD','')+' '+(100*r.d90['s20_0.05'].pnl).toFixed(1)+'/'+(100*r.d90.hold).toFixed(1)).join(', '));

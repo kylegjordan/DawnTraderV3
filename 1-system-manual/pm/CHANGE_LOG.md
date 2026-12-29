@@ -1694,3 +1694,4 @@
 | 2026-12-28T17:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § ANALYST Claude (CC-C) | Jan 7 order after increment D (PM 1587149771607511172) | 1-system-manual/pm/archive/plan/2026-12.md (7fc11e847) |
 | 2026-12-28T18:41Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | row 1e closed (Langston 1587176979189469277) | 1-system-manual/pm/archive/plan/2026-12.md (e7d8262b0) |
 | 2026-12-28T18:42Z | plan | Row 1e B-TRADE-RECORD-RETENTION closed; OLD has no eligible item until the deploy hold ends | Langston 1587176979189469277 | - |
+| 2026-12-29T11:39Z | records | buy-and-hold results and workbook, bar-fault trade effect (first read), handover sheet sections 4, 5 and 12 updated | KD-290, KD-291 | - |

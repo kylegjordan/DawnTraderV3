@@ -1,0 +1,28 @@
+import csv,re,subprocess,collections,datetime as D,concurrent.futures as F
+R=list(csv.DictReader(open('trades.csv',encoding='utf-8')))
+T=[];nos=0
+for r in R:
+    if r['opened_at']<'2026-11-02': continue
+    m=re.search(r'-(1[78]\d{11})-',r['sid'] or '')
+    if not m: nos+=1; continue
+    T.append((r['id'],r['symbol'],r['strategy_name'],int(m.group(1))))
+print('trades since Nov 2',len(T)+nos,'no signal time',nos)
+by=collections.defaultdict(list)
+done=set(l.split(",")[0] for l in open("prov_part.csv"))
+T=[t for t in T if t[0] not in done]
+for t in T: by[D.datetime.fromtimestamp(t[3]/1000,D.timezone.utc).date()].append(t)
+def q(d):
+    v=",".join("('%s','%s','%s',to_timestamp(%f))"%(a,b,c,t/1000) for a,b,c,t in by[d])
+    s=f"""with t(id,symbol,strategy,ts) as (values {v})
+select distinct on (t.id) t.id, t.ts, p.captured_at, p.ind_atr, p.ind_vwap, p.ind_sma, p.ind_high24h, p.ind_low24h, p.settled_bucket_ts, p.settled_bar_count, p.forming_bar_ts, p.forming_open, p.forming_high, p.forming_low, p.forming_close
+from t join signal_eval_provenance p on p.symbol=t.symbol and p.captured_at>='{d}' and p.captured_at<'{d+D.timedelta(days=1)}' and p.captured_at between t.ts - interval '5 seconds' and t.ts + interval '1 second' and p.ind_atr is not null and p.asset_class='xstock_spot'
+order by t.id, abs(extract(epoch from p.captured_at-t.ts));"""
+    o=subprocess.run(['ssh','-o','BatchMode=yes','root@188.245.193.8','dt-sql --csv'],input=s,capture_output=True,text=True)
+    return d,len(by[d]),o.stdout,o.stderr
+out=open("prov_part.csv").read().strip().split("\n")[1:];hd=None
+with F.ThreadPoolExecutor(1) as ex:
+    for d,n,o,e in ex.map(q,sorted(by)):
+        L=o.strip().split('\n')
+        if o and L[0].startswith('id'): hd=L[0]; out+=L[1:]; 
+        if e.strip() or not o: print(d,n,'ERR',e[:200])
+open('prov.csv','w').write(hd+'\n'+'\n'.join(out)+'\n'); print('matched',len(out),'of',len(T))

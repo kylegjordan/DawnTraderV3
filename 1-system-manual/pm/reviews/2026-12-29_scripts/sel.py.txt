@@ -1,0 +1,46 @@
+# universe as of 2026-09-13, from Sep 9-11 quotes and Sep 1-12 bars only
+import numpy as np,json,sys,os,calendar
+P=os.path.join(os.path.dirname(os.path.abspath(__file__)),'np')
+QT=np.dtype([('s','<i2'),('t','<i4'),('b','<f8'),('bq','<f4'),('a','<f8'),('aq','<f4')])
+BT=np.dtype([('s','<i2'),('m','<i4'),('o','<f8'),('h','<f8'),('l','<f8'),('c','<f8'),('v','<f4')])
+def load(n,dt):
+    return np.fromfile(f'{P}/{n}.bin',dtype=dt),json.load(open(f'{P}/{n}.bin.json'))['syms']
+cls=sys.argv[1]; x=cls=='xstock'; out={}
+acc={}
+for d in ('09','10','11'):
+    a,S=load(f'{cls}_spot_ticker_snap__2026-09-{d}',QT)
+    ok=(a['b']>0)&(a['a']>=a['b']); a=a[ok]
+    o=np.argsort(a['s'],kind='stable'); a=a[o]; ix=np.searchsorted(a['s'],np.arange(len(S)+1))
+    for i,s in enumerate(S):
+        q=a[ix[i]:ix[i+1]]
+        if len(q): acc.setdefault(s,[]).append((q['t'],(q['a']-q['b'])/((q['a']+q['b'])/2),q['a']*q['aq'],q['a']))
+T0=calendar.timegm((2026,9,1,0,0,0))//60; T1=calendar.timegm((2026,9,12,0,0,0))//60
+b,BS=load(f'{cls}_spot_ohlc_1m__2026-09',BT); b=b[(b['m']>=T0)&(b['m']<T1)]
+o=np.argsort(b['s'],kind='stable'); b=b[o]; ix=np.searchsorted(b['s'],np.arange(len(BS)+1)); R={}
+for i,s in enumerate(BS):
+    q=b[ix[i]:ix[i+1]]; r=[]
+    for d in np.unique((q['m'])//1440):
+        z=q[q['m']//1440==d]
+        if x and (d+4)%7 in (0,6): continue   # weekend for xStock (day 0 = Thursday)
+        lo=z['l'].min(); r.append(z['h'].max()/lo-1 if lo>0 else 0)
+    R[s]=float(np.median(r)) if r else 0
+rows=[]
+for s,L in acc.items():
+    if not s.endswith('/USD'): continue
+    t=np.concatenate([l[0] for l in L]); sp=np.concatenate([l[1] for l in L]); au=np.concatenate([l[2] for l in L])
+    hrs=len(np.unique(t//3600))/72; et=((t//60)-240)%1440; us=(et>=570)&(et<960)
+    m=us if x else np.ones(len(t),bool)
+    if m.sum()<10: continue
+    H={}
+    hh=(((t//60)-(240 if x else 0))%1440)//60 if not x else (((t//60)-240-30)%1440)//60
+    for h in range(24):
+        k=hh==h
+        if k.sum()>=5: H[h]=float(np.median(sp[k]))
+    rows.append(dict(s=s,sp=float(np.median(sp[m])),ask=float(np.median(au[m])),hrs=hrs,rng=R.get(s,0),H=H,off=float(np.median(sp[~m])) if (~m).sum()>5 else None,n=int(m.sum()),px=float(np.median(np.concatenate([l[3] for l in L])))))
+rows.sort(key=lambda r:r['sp'])
+need=.01 if x else .02
+E=[r for r in rows if r['px']*1e8>=10000 and r['rng']>=need and r['hrs']>=.95 and r['ask']>=500]
+json.dump(dict(all=[{k:v for k,v in r.items() if k!='H'} for r in rows],pick=E[:50]),open(f'{P}/../uni_{cls}.json','w'))
+print(cls,'quoted',len(rows),'range ok',sum(r['rng']>=need for r in rows),'hours ok',sum(r['hrs']>=.95 for r in rows),'ask ok',sum(r['ask']>=500 for r in rows),'eligible',len(E))
+for r in E[:50]: print(r['s'][:-4],'%.3f%%'%(100*r['sp']),'rng %.1f%%'%(100*r['rng']),'$%d'%r['ask'],end=' | ')
+print()

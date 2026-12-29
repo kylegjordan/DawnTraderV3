@@ -1,0 +1,54 @@
+// buy-and-hold simulator, plan r2 + CONVENTIONS.md
+import fs from 'fs'; import path from 'path'; import {fileURLToPath} from 'url';
+const D=path.dirname(fileURLToPath(import.meta.url));
+export const TS=[.02,.05,.07,.10,.15,null], SS=[null,.2,.3,.4,.5], RS=[null,.02,.04];
+export const f64=f=>{const b=fs.readFileSync(f);return new Float64Array(b.buffer,b.byteOffset,b.length/8)};
+export function load(cls,view){
+  const m=JSON.parse(fs.readFileSync(`${D}/meta_${cls}.json`)),g=m.grids[view],B=g.start.length,N=m.names.length,A=f64(`${D}/grid_${cls}_${view}.bin`);
+  const x=cls==='xstock',nyoff=t=>t<Date.UTC(2026,10,1,6)/6e4?240:300;
+  const hb=g.start.map(t=>x?Math.floor((((t-nyoff(t)-30)%1440)+1440)%1440/60):Math.floor(t%1440/60));
+  const hs=(n,b,mult=1,flat=null)=>flat!==null?flat/2:((m.H[n]?.[hb[b]]??m.sp[n]??0)/2)*mult;
+  const lastBar=[],days=[];g.day.forEach((d,b)=>{if(days.at(-1)!==d){days.push(d);lastBar.push(b)}else lastBar[lastBar.length-1]=b});
+  return{cls,view,m,g,B,N,P:m.npick,A,hs,days,lastBar,fee:x?{t:.001,m:0}:{t:.008,m:.004},px:(n,b,k)=>A[(n*B+b)*4+k]}
+}
+const mins={};const minutes=(cls,n)=>mins[cls+n]??=f64(`${D}/min/${cls}_${n}.bin`);
+function first(W,n,b,s,P,lv){const a=minutes(W.cls,n),R=a.length/5;let lo=0,hi=R;while(lo<hi){const k=(lo+hi)>>1;a[k*5]<W.g.start[b]?lo=k+1:hi=k}
+  for(;lo<R&&a[lo*5]<W.g.end[b];lo++){if(a[lo*5+3]*(1-s)<=lv)return's';if(a[lo*5+2]*(1-s)>=P*1.0005)return't'}return's'}
+// outcomes for every (name, entry bar, cell): exit bar, net return on $1 (cost included), kind 1 target 2 stop 3 ratchet 0 open
+export function outcomes(W,{cells,mult=1,flat=null,from=0}){
+  const {N,B,px,fee}=W,C=cells.length,X=new Int32Array(W.P*B*C).fill(-1),R=new Float64Array(W.P*B*C),K=new Uint8Array(W.P*B*C),Q=new Float64Array(W.P*B),LV=Array.from({length:C}),touches={n:0};
+  const next=[],bidLast=new Float64Array(N*B),Sx=new Float64Array(N*B);
+  for(let n=0;n<N;n++){const nx=new Int32Array(B).fill(-1);let k=-1;for(let b=B-1;b>=0;b--){nx[b]=k;if(px(n,b,0)===px(n,b,0))k=b}next.push(nx);let v=NaN;for(let b=0;b<B;b++){Sx[n*B+b]=W.hs(n,b,mult,flat);if(px(n,b,3)===px(n,b,3))v=px(n,b,3)*(1-Sx[n*B+b]);bidLast[n*B+b]=v}}
+  for(let n=0;n<W.P;n++)for(let e=from;e<B;e++){const o=px(n,e,0);if(o!==o)continue;const ask=o*(1+Sx[n*B+e]),q=1/(ask*(1+fee.t));Q[n*B+e]=q;
+    const P=TS.map(t=>t===null?Infinity:(1+t)/(q*(1-fee.m))),V=SS.map(s=>s===null?-1:ask*(1-s)),tb=TS.map(()=>-1),sb=SS.map(()=>-1);
+    let need=TS.length-1+SS.length-1;
+    for(let j=e;j>=0&&need>0;j=next[n][j]){const s=Sx[n*B+j],hi=px(n,j,1)*(1-s),lw=px(n,j,2)*(1-s);
+      for(let i=0;i<TS.length-1;i++)if(tb[i]<0&&hi>=P[i]*1.0005){tb[i]=j;need--}
+      for(let i=1;i<SS.length;i++)if(sb[i]<0&&lw<=V[i]){sb[i]=j;need--}}
+    const mk=(j)=>{const y=next[n][j];return y<0?null:[y,q*px(n,y,0)*(1-Sx[n*B+y])*(1-fee.t)]};
+    for(let c=0;c<C;c++){const [ti,si,ri]=cells[c],id=(n*B+e)*C+c;let t=tb[ti],s=sb[si],w=null;
+      if(t>=0&&s>=0)w=t<s?'t':s<t?'s':(touches.n++,first(W,n,t,Sx[n*B+t],P[ti],V[si]));else w=t>=0?'t':s>=0?'s':null;
+      if(w==='s'){const z=mk(s);if(z){X[id]=z[0];R[id]=z[1]-1;K[id]=2}}
+      else if(w==='t'){if(!RS[ri]){X[id]=t;R[id]=TS[ti];K[id]=1}
+        else{let hc=bidLast[n*B+t],fl=Math.max(P[ti],hc*(1-RS[ri])),z=null;
+          if(hc<=fl)z=mk(t);else for(let j=next[n][t];j>=0;j=next[n][j]){if(px(n,j,2)*(1-Sx[n*B+j])<=fl){z=mk(j);break}hc=Math.max(hc,bidLast[n*B+j]);fl=Math.max(fl,hc*(1-RS[ri]))}
+          if(z){X[id]=z[0];R[id]=z[1]-1;K[id]=3}}}}}
+  return{X,R,K,Q,bidLast,next,C,Sx,touches}}
+export const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+// one account
+export function account(W,O,c,{slots,size,start,end,seed,ok=null,wait=0,log=false}){
+  const r=rng(seed),{B,px,P,fee}=W,held=new Uint8Array(P),cool=new Float64Array(P).fill(-1);let cash=slots*size,pos=[],closed=[],ev=[];const eq=[],use=[];let di=W.lastBar.findIndex(b=>b>=start);
+  for(let b=start;b<=end;b++){
+    const free=slots-pos.length;
+    if(free>0&&cash>=size-1e-9){let cand=[];for(let n=0;n<P;n++)if(!held[n]&&O.Q[n*B+b]>0&&!(cool[n]>W.g.start[b])&&(!ok||ok(n,b)))cand.push(n);
+      for(let k=0;k<free&&cash>=size-1e-9&&cand.length;k++){const i=Math.floor(r()*cand.length),n=cand[i];cand[i]=cand.at(-1);cand.pop();held[n]=1;cash-=size;const id=(n*B+b)*O.C+c;pos.push({n,e:b,x:O.X[id]>=0&&O.X[id]<=end?O.X[id]:-1,r:O.R[id],k:O.K[id],q:O.Q[n*B+b]*size})}}
+    if(pos.length){let any=false;for(const p of pos)if(p.x===b){any=true;cash+=size*(1+p.r);held[p.n]=0;if(wait&&p.r<0)cool[p.n]=W.g.start[b]+wait*1440;closed.push(p)}if(any)pos=pos.filter(p=>p.x!==b)}
+    if(b===W.lastBar[di]||b===end){let v=cash;for(const p of pos)v+=p.q*O.bidLast[p.n*B+b]*(1-fee.t);eq.push(v);use.push(pos.length);di++}
+  }
+  const open=pos.map(p=>({...p,u:p.q*O.bidLast[p.n*B+end]*(1-fee.t)-size}));
+  return{eq,use,closed,open,cash,size,slots}}
+export const pct=(a,p)=>{a=[...a].sort((x,y)=>x-y);const i=(a.length-1)*p,l=Math.floor(i);return a[l]+(a[Math.min(l+1,a.length-1)]-a[l])*(i-l)};
+export const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+export function stat(a){const S=a.slots*a.size,f=a.eq.at(-1)-S;let pk=S,dd=0,up=0,pv=S;for(const v of a.eq){pk=Math.max(pk,v);dd=Math.min(dd,v/pk-1);up+=v>pv+1e-9;pv=v}
+  const w=a.closed.filter(p=>p.r>0),l=a.closed.filter(p=>p.r<=0),cl=a.closed.reduce((s,p)=>s+p.r*a.size,0),op=a.open.reduce((s,p)=>s+p.u,0),h=Math.floor(a.eq.length/2);
+  return{net:f,closed:cl,open:op,dd,upDays:up/a.eq.length,n:a.closed.length,win:a.closed.length?w.length/a.closed.length:0,aw:mean(w.map(p=>p.r*a.size)),al:mean(l.map(p=>p.r*a.size)),nOpen:a.open.length,openLoss:a.open.filter(p=>p.u<0).reduce((s,p)=>s+p.u,0),use:mean(a.use),h1:a.eq[h-1]-S,h2:f-(a.eq[h-1]-S)}}

@@ -1,0 +1,25 @@
+# Conventions the plan leaves open (fixed before any result was read)
+
+Data files (all little-endian float64 unless said):
+- `meta_<cls>.json`: `names` (first `npick` = 50 are the universe; later ones are benchmarks only), `H[i]` = spread by hour bucket for name i
+  (fraction of mid; xStock bucket h = hour starting h:30 Eastern; crypto bucket h = UTC hour), `sp[i]` = median spread, `grids[view]` = `start`, `end` (epoch MINUTES, half-open) and `day` for each hourly bar.
+- `grid_<cls>_<view>.bin`: array [names][bars][open,high,low,close]; NaN = no minute bar in that hour. Views: xStock `reg` (09:30-16:00 Eastern, hourly from :30, last bar 30 minutes, holidays out, half days end 13:00) and `all` (24/5); crypto `all`.
+- `min/<cls>_<i>.bin`: rows [epoch minute, open, high, low, close] for name i.
+
+Bars are built from TRADES (checked: highs sit at the ask as often as at the bid), so bid = price x (1 - s/2), ask = price x (1 + s/2), s = that name's spread for the bar's hour bucket (its median spread if the bucket is missing).
+
+For $1 put into a buy at the open of bar b (only if the name has a bar there):
+- ask = open x (1 + s/2); qty = 1 / (ask x (1 + taker)). Taker: xStock 0.001, crypto 0.008. Maker: xStock 0, crypto 0.004.
+- Target price P = (1 + T) / (qty x (1 - maker)). It fills in a bar when high x (1 - s/2) >= P x 1.0005. Proceeds = qty x P x (1 - maker) = 1 + T exactly.
+- Stop level = ask x (1 - S). It triggers in a bar when low x (1 - s/2) <= level. Sold at the NEXT existing bar's open x (1 - s/2), less the taker fee.
+- The entry bar itself counts. If one bar touches both: walk that hour's minutes (from the bar's start); the first minute that touches wins; both in one minute = stop.
+- Ratchet at trail R: the target touch (same test) in bar i sells nothing. The floor becomes P. From bar i on: floor = max(floor, highest hourly close bid since bar i x (1 - R)). If bar i's own close bid <= floor, sell at the next existing bar's open. Otherwise from bar i+1 each bar is tested with the floor set by closes up to the bar before: if low x (1 - s/2) <= floor, sell at the next existing bar's open x (1 - s/2) less taker. The ordinary stop no longer applies after the target touch.
+- Never exited by the last bar: open. Value of a holding at any time = qty x last existing close x (1 - s/2) x (1 - taker).
+
+Account: cash starts at slots x size. At each bar b in order:
+1. exits whose exit bar is b are booked (cash added). A target exit's bar is the bar it filled in; a stop's is the bar it was sold in.
+2. slots free since a bar BEFORE b (exit bar < b) may be filled at b's open, one at a time, while free slots exist and cash >= size (cash also only counts exits from bars before b). Candidates: universe names not held, with a bar at b, passing the pick rule; one is drawn uniformly at random. No candidates = the slot waits.
+Windows: 90 days = buys from 2026-09-30, 15 weeks = buys from 2026-09-14, both to the last bar of 2026-12-28 (weekly table ends 2026-12-27).
+Equity is read at the last bar of each calendar day in the grid.
+
+Not done as the plan says: the daily check "block a new buy when the last closed day's spread is over three times September's" needs quotes after September, which were not downloaded. It is not applied.

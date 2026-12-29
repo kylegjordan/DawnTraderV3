@@ -1,0 +1,14 @@
+// pick rules (b) cheap, (c) drop-then-rebound, (d) both. Causal: only bars closed at least 60 min before the buy
+import fs from 'fs'; import path from 'path'; import {fileURLToPath} from 'url';
+const D=path.dirname(fileURLToPath(import.meta.url));
+export function dip(W){const {P,B,px,g}=W,x=W.cls==='xstock',hd=(x?28:20)*1440,ld=(x?7:5)*1440,ok=new Uint8Array(P*B);
+  for(let n=0;n<P;n++)for(let b=0;b<B;b++){if(!(px(n,b,0)>0))continue;const t=g.start[b];let j=b-1;while(j>=0&&(g.end[j]>t-60||!(px(n,j,3)>0)))j--;if(j<0||g.start[0]>t-hd)continue;const c=px(n,j,3);let H=0,L=1e18;
+    for(let k=j;k>=0&&g.start[k]>=t-hd;k--){const h=px(n,k,1);if(!(h>0))continue;if(h>H)H=h;if(g.start[k]>=t-ld)L=Math.min(L,px(n,k,2))}
+    ok[n*B+b]=c<=H*.9&&c>=L*1.03?1:0}return ok}
+export function cheap(W){const {P,B,px,g}=W,F={...JSON.parse(fs.readFileSync(`${D}/../val/fund.json`)),...JSON.parse(fs.readFileSync(`${D}/../val2/fund.json`))},OUT=new Set(['STRC','SATA','TSM','ASML','AMBR','ONDS','BMNR','SBET','DFDV','TONX']);
+  const rec=W.m.names.slice(0,P).map(s=>{const k=s.replace('/USD','');return OUT.has(k)?null:(F[k+'xUSD']??null)}),ok=new Uint8Array(P*B);let info=[];
+  for(let b=0;b<B;b++){const t=g.start[b],d=new Date((t-1440)*6e4).toISOString().slice(0,10),r=[];
+    for(let n=0;n<P;n++){const f=rec[n];if(!f||f.at(-1)[6]!=='USD')continue;let q=null;for(const z of f)if(z[0]<=d)q=z;if(!q||(t/1440-Date.parse(q[1])/864e5)>200||!(q[2]>0))continue;let j=b-1;while(j>=0&&(g.end[j]>t-60||!(px(n,j,3)>0)))j--;if(j<0)continue;const mc=px(n,j,3)*q[5];r.push({n,ey:q[4]/mc,sy:q[2]/mc,s:0})}
+    for(const k of ['ey','sy']){r.sort((a,z)=>a[k]-z[k]);r.forEach((e,i)=>e.s+=r.length>1?i/(r.length-1):.5)}
+    r.sort((a,z)=>z.s-a.s);r.slice(0,Math.ceil(r.length/3)).forEach(e=>ok[e.n*B+b]=1);if(b===B-1)info=r.map(e=>({s:W.m.names[e.n],pe:1/e.ey,ps:1/e.sy,score:e.s}))}
+  return{ok,info}}

@@ -1,0 +1,46 @@
+import csv,glob,collections,bisect,datetime as D,statistics as st,sys,json,os
+def f(x): return float(x) if x not in ('',None) else None
+B=collections.defaultdict(list)
+for p in sorted(glob.glob('t15/2026-*.csv')):
+    for r in csv.DictReader(open(p)):
+        B[r['symbol']].append((int(r['b']),f(r['o']),f(r['h']),f(r['l']),f(r['c']),f(r['v']),int(r['n']),f(r['o3']),f(r['h3']),f(r['l3']),f(r['v3'])))
+for s in B: B[s].sort()
+days=sorted(os.path.basename(p)[:10] for p in glob.glob('t15/2026-*.csv'))
+def ts(s): return D.datetime.fromisoformat(s.replace('+00','+00:00')).timestamp()
+def atr(b,n=14):
+    if len(b)<n+1: return None
+    w=b[-(n+1):]; raw=[max(x[1]-x[2],abs(x[1]-p[3]),abs(x[2]-p[3])) for p,x in zip(w,w[1:])]
+    m=st.median(raw)*3; s=0
+    for p,x in zip(w,w[1:]):
+        h=min(x[1],max(x[0],x[3])+m); l=max(x[2],min(x[0],x[3])-m); s+=max(h-l,abs(h-p[3]),abs(l-p[3]))
+    return s/n
+def vwap(b):
+    v=sum(x[4] for x in b); return sum((x[1]+x[2]+x[3])/3*x[4] for x in b)/v if v else None
+T={r['id']:r for r in csv.DictReader(open('trades.csv',encoding='utf-8'))}
+out=[]
+for r in csv.DictReader(open('prov.csv')):
+    s=r['id'] and T[r['id']]['symbol']; t=ts(r['captured_at']); S=int(ts(r['settled_bucket_ts'])); b=B.get(s,[])
+    k=bisect.bisect_right(b,(S,1e18)); n=int(r['settled_bar_count'] or 0)
+    if k<20: continue
+    F=(f(r['forming_open']),f(r['forming_high']),f(r['forming_low']),f(r['forming_close']),0.0)
+    seg=b[max(0,k-n):k]
+    W=[(x[1],x[2],x[3],x[4],x[5]) for x in seg]
+    C=[]
+    for x in seg:
+        if x[0]<t-6*3600-0 and x[7] is not None: C.append((x[7],x[8],x[9],x[4],x[10]))
+        else: C.append((x[1],x[2],x[3],x[4],x[5]))
+    a0=float(r['ind_atr'])
+    first=seg[-14][0] if len(seg)>=14 else None
+    out.append(dict(id=r['id'],sym=s,strat=T[r['id']]['strategy_name'],t=t,rec=a0,wF=atr(W+[F]),wS=atr(W),cF=atr(C+[F]),cS=atr(C),span=(t-first)/3600 if first else None,nseg=len(seg),n=n,
+      vr=f(r['ind_vwap']),vw=vwap(W),vc=vwap(C),px=F[3],hr=f(r['ind_high24h']),hw=max(x[1] for x in (W+[F])[-24:]),lr=f(r['ind_low24h']),lw=min(x[2] for x in (W+[F])[-24:])))
+json.dump(out,open('atr.json','w'))
+def med(x): x=sorted(x); return (round(st.median(x),4),round(x[int(.1*len(x))],4),round(x[int(.9*len(x))],4)) if x else None
+print('days',len(days),days[0],days[-1],'trades',len(out))
+for nm,sel in (('all',lambda o:1),('14 bars inside 5.5h',lambda o:o['span']<5.5),('14 bars reach past 6.5h',lambda o:o['span']>6.5)):
+    X=[o for o in out if o['span'] and sel(o)]
+    print(nm,len(X))
+    for k in ('wF','wS','cF','cS'):
+        q=[o['rec']/o[k] for o in X if o[k]]; print('   recorded/',k,med(q),'within1%',sum(abs(v-1)<.01 for v in q),'of',len(q))
+X=[o for o in out if o['nseg']==o['n'] and o['vw']]
+print('vwap full window n',len(X),'rec vs whole % diff',med([100*(o['vr']/o['vw']-1) for o in X]),'abs',med([abs(100*(o['vr']/o['vw']-1)) for o in X]),'cut-model',med([100*(o['vr']/o['vc']-1) for o in X]))
+print('24-bar high rec/whole',med([100*(o['hr']/o['hw']-1) for o in out]),'low',med([100*(o['lr']/o['lw']-1) for o in out]))

@@ -57,13 +57,16 @@
 | KD-286 | The xStock bar fault gets a systematic fix, plus a standing daily recount check inside #707. |
 | KD-287 | Kyle's own address is the SEC contact, SEC only, held as a setting. Never in code, a commit, a log or Discord. |
 | KD-288 | DawnTrader trades only Kyle's own money. |
+| KD-289 | Handover notes, then the switch about 13:30Z Dec 29, once PM tells Kyle it is okay and Kyle says switch. |
+| KD-290 | Run the buy-and-hold test now in the PM session. Done; section 5. |
+| KD-291 | Find out exactly what the damaged xStock bars did to our trades. PM's first read: `1-system-manual/pm/reviews/2026-12-29_BAR_FAULT_TRADE_EFFECT.md`. **Owed: Coltrane's review, then NEW and ANALYST carry it inside #707**, with the parts it lists as not settled (blocked signals, regime, VTS). |
 | Dec 29 | Handover notes from all sessions; NEW on only to finish the preview check; Langston on briefly only for the buy-and-hold plan; the buy-and-hold study (section 5). |
 
 **How Kyle wants to be spoken to:** explain the thing itself. No grading labels ("not fixed"), no "because you approved it", no phase numbers; say staging. A problem reaches him only after its provenance is checked, as problem, cause, history, why it was not caught, fix. Technical choices are the group's. Test periods over 72 hours are not routed to him. A yes for one item never covers another.
 
 ## 5. Buy and hold study (Kyle's, newest)
 - First two passes: `1-system-manual/pm/reviews/2026-12-28_HOLD_TO_TARGET_STUDY.md` and `2026-12-28_XSTOCK_VALUE_REBOUND_STUDY.md`.
-- The plan: `Claude Comms and Packages/Langston Design Asks/S-BUY-HOLD-TARGET-2_test_plan_r2.md`. Langston reviewed r1 (PROCEED WITH FOLDS, 1587409508467220644) and every point is folded; no review is owed on the plan. **Not started** (Dec 29). It waits for Kyle's word, which also settles which crew runs it. The archive download (about 2.2 GB, straight to the laptop, nothing into hot storage) is named to Kyle first. The second script must be written by a different session from the plan alone. Never use the stored 15-minute or 60-minute xStock bars for it.
+- **Run Dec 29 by PM (KD-290).** Plan: `Claude Comms and Packages/Langston Design Asks/S-BUY-HOLD-TARGET-2_test_plan_r2.md`. Results: `1-system-manual/pm/reviews/2026-12-29_BUY_HOLD_TARGET_RESULTS.md` and the workbook beside it. Main case loses 4 to 5% in both accounts; the bar set beforehand is not met. **Owed: a Coltrane read.** Nothing is built from it without Kyle.
 - He wants an Excel workbook: 90 days by day, 15 weeks by week; 5 slots at $40 to $50 and 20 slots from $800; targets 2, 5, 7, 10% after fees; stops none, 20, 30, 40, 50%; the ratchet; each of about 50 coins and 50 xStocks alone; what winners and losers have in common. No rising-market filter. Not the full framework yet.
 
 ## 6. PM's own work
@@ -140,4 +143,4 @@ Judged after the fact from report text and the register's own wording, not from 
 - **Register, Nov 13 to Dec 29:** 68 entries, 41 that a restart or deploy could spoil, from 28 batches. Under the new rules 14 entries from 9 batches keep a hold: eight batches about an hour or one night, one (increment D) a named-build hold to Jan 6 with restarts allowed between sessions.
 
 ## 12. Clones at handover
-Read 10:05Z Dec 29 after a fetch in each folder: `C:\DawnTraderV3-old`, `-new`, `-analyst` and `-infra` hold no uncommitted tracked edits and nothing unpushed; each is only behind by the other sessions' handover commits, so **pull first**. The untracked `.claude/launch.json` in three of them is the Claude app's own file. `C:\DawnTraderV3-pm` still holds five uncommitted record files (`DECISIONS.md`, `PM_BOARD.md`, `PM_TASK_LIST.md`, `SESSION_LOG.md`, `STALL_AND_DRIFT_LOG.md`), held until Kyle answers about a command that was declined on Dec 28. If they are still uncommitted at the switch, do not discard them: ask Kyle.
+Read 10:05Z Dec 29 after a fetch in each folder: `C:\DawnTraderV3-old`, `-new`, `-analyst` and `-infra` hold no uncommitted tracked edits and nothing unpushed; each is only behind by the other sessions' handover commits, so **pull first**. The untracked `.claude/launch.json` in three of them is the Claude app's own file. The five record files PM held were saved on Kyle's yes at `d450c0b9c`; the PM clone holds nothing uncommitted.

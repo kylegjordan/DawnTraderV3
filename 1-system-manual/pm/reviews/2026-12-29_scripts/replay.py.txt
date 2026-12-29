@@ -1,0 +1,45 @@
+import json,csv,collections,datetime as D,bisect,glob
+A=json.load(open('atr.json')); T={r['id']:r for r in csv.DictReader(open('trades.csv',encoding='utf-8'))}
+f=lambda x: float(x) if x not in ('',None) else None
+B=collections.defaultdict(list)
+for p in sorted(glob.glob('t15/2026-*.csv')):
+    for r in csv.DictReader(open(p)): B[r['symbol']].append((int(r['b']),f(r['o']),f(r['h']),f(r['l']),f(r['c'])))
+for s in B: B[s].sort()
+def ts(s): 
+    s=s.strip(); s=s[:-3]+'+00:00' if s.endswith('+00') else s
+    return D.datetime.fromisoformat(s).timestamp()
+def run(sym,t0,sl,tp):
+    b=B[sym]; i=bisect.bisect_left(b,(int(t0//900*900)+900,))
+    for x in b[i:]:
+        if x[3]<=sl: return min(x[1],sl),'stop',x[0]
+        if x[2]>=tp: return tp,'target',x[0]
+    return (b[-1][4],'open',b[-1][0]) if b else (None,'none',0)
+S=collections.defaultdict(lambda:collections.Counter()); ctrl=collections.Counter(); N=0; unf=0; L=[]
+for o in A:
+    r=T[o['id']]
+    if r['close_reason']=='never_filled' or not r['opened_at']: unf+=1; continue
+    e,sl,tp,qy=f(r['entry_price']),f(r['stop_loss']),f(r['take_profit']),f(r['quantity'])
+    if not(e and sl and tp and qy): continue
+    N+=1; a,w=o['rec'],o['wF']; k=o['strat']; s2,t2=sl,tp
+    if k=='strong_bull_trend': s2=e-(e-sl)*w/a if (e-sl)/a<3.6 else sl; t2=e+(tp-e)*w/a
+    elif k=='pivot_shift': t2=e+(tp-e)*w/a; s2=e-(e-sl)*w/a if abs((e-sl)/a-1.5)<.1 else sl
+    elif k=='morning_star': t2=e+(tp-e)*w/a
+    elif k=='range_trading': s2=sl-.5*(w-a)
+    elif k=='vwap_pullback' and o['vw'] and o['nseg']==o['n']:
+        s2=sl+min(o['vw']-.5*w,o['lw']+.1*w)-min(o['vr']-.5*a,o['lr']+.1*a)
+        t2=e+2*(e-s2) if abs((tp-e)-2*(e-sl))<.02*(tp-e) else tp+(o['hw']-.25*w)-(o['hr']-.25*a)
+    elif k=='vwap_bounce' and o['vw'] and o['nseg']==o['n']:
+        q=sl*o['vw']/o['vr']
+        if q>=e: S[k]['noentry']+=1
+        else: s2=q; t2=e+(tp-e)/(e-sl)*(e-q)
+    ch=abs(s2-sl)/e>.0005 or abs(t2-tp)/e>.0005
+    x1=run(o['sym'],ts(r['opened_at']),sl,tp); x2=run(o['sym'],ts(r['opened_at']),s2,t2)
+    act={'stop_hit':'stop','target_hit':'target'}.get(r['close_reason'],'other'); ctrl[(act,x1[1])]+=1
+    c=S[k]; c['n']+=1; c['chg']+=ch; c['net']+=f(r['net_pnl']) or 0
+    if ch:
+        d=qy*(x2[0]-x1[0]); c['d']+=d; c['flip']+=x1[1]!=x2[1]; c['s2t']+=(x1[1],x2[1])==('stop','target'); c['t2s']+=(x1[1],x2[1])==('target','stop'); c['wider']+=s2<sl-e*.0005; c['tighter']+=s2>sl+e*.0005; L.append((d,k,o['sym'],round((e-sl)/e*100,2),round((e-s2)/e*100,2),x1[1],x2[1],act))
+print('filled trades',N,'never filled',unf); print('control: actual outcome vs replay with the recorded levels',dict(ctrl))
+tot=collections.Counter()
+for k,c in sorted(S.items()): tot.update(c); print(k,{a:round(b,2) for a,b in c.items()})
+dd=[z[0] for z in L]; print('affected',len(L),'sum up',round(sum(v for v in dd if v>0),2),'sum down',round(sum(v for v in dd if v<0),2))
+print('TOTAL',{a:round(b,2) for a,b in tot.items()}); L.sort(); print(L[:6]); print(L[-6:])

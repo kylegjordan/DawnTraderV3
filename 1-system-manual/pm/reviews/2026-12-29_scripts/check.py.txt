@@ -1,0 +1,250 @@
+"""Independent re-implementation of the xStock reg-view back-test (PLAN.md + CONVENTIONS.md).
+Run: python -P check.py"""
+import json, csv, random, datetime as dt, numpy as np
+
+M = json.load(open('meta_xstock.json'))
+NAMES, NP, H, SP = M['names'], M['npick'], M['H'], M['sp']
+G = M['grids']['reg']
+START = np.array(G['start'], np.int64); END = np.array(G['end'], np.int64); DAY = G['day']
+NB, NN = len(START), len(NAMES)
+GRID = np.fromfile('grid_xstock_reg.bin').reshape(NN, NB, 4)
+TAKER, MAKER = 0.001, 0.0
+EPOCH = dt.datetime(1970, 1, 1)
+def mins(*a): return int((dt.datetime(*a) - EPOCH).total_seconds() // 60)
+DST_END = mins(2026, 11, 1, 6)
+
+def bucket(m):  # hour starting h:30 Eastern
+    et = int(m) - (240 if m < DST_END else 300)
+    return ((et - 30) // 60) % 24
+BK = [str(bucket(m)) for m in START]
+SPR = np.array([[H[n].get(k, SP[n]) for k in BK] for n in range(NP)])
+
+def load_min(n): return np.fromfile(f'min/xstock_{n}.bin').reshape(-1, 5)
+
+# ---------- step 1 ----------
+def step1():
+    print('STEP 1')
+    for n in (0, 7, 19, 33, 49):
+        a = load_min(n); t = a[:, 0].astype(np.int64)
+        lo = np.searchsorted(t, START); hi = np.searchsorted(t, END)
+        R = np.full((NB, 4), np.nan)
+        for b in range(NB):
+            if hi[b] > lo[b]:
+                s = a[lo[b]:hi[b]]
+                R[b] = s[0, 1], s[:, 2].max(), s[:, 3].min(), s[-1, 4]
+        g = GRID[n]
+        mism = int((np.isnan(R) != np.isnan(g)).sum())
+        both = ~np.isnan(R) & ~np.isnan(g)
+        d = np.abs(R - g)[both]
+        print(f'  name {n} {NAMES[n]}: bars with data {int((~np.isnan(R[:,0])).sum())}/{NB}, '
+              f'max abs diff {d.max():.3g}, max rel diff {(d/g[both]).max():.3g}, NaN mismatches {mism}')
+
+# ---------- step 2 ----------
+CELLS = {'a': (0.05, 0.20, None), 'b': (0.05, 0.20, 0.04), 'c': (None, 0.20, None), 'd': (0.02, None, None)}
+W14 = next(i for i, d in enumerate(DAY) if d >= '2026-09-14')
+W90 = next(i for i, d in enumerate(DAY) if d >= '2026-09-30')
+LAST = max(i for i, d in enumerate(DAY) if d <= '2026-12-28')
+
+def outcomes():
+    out = {c: {} for c in CELLS}   # (n,b) -> (exit_bar|None, ret|None, kind)
+    for n in range(NP):
+        g = GRID[n][:LAST + 1]
+        idx = np.where(~np.isnan(g[:, 0]))[0]
+        o, hi, lw, cl = (g[idx, k] for k in range(4))
+        s = SPR[n][idx]
+        ob = o * (1 - s / 2); hb = hi * (1 - s / 2); lb = lw * (1 - s / 2); cb = cl * (1 - s / 2)
+        a = load_min(n); t = a[:, 0].astype(np.int64)
+        N = len(idx)
+        for j in range(int(np.searchsorted(idx, W14)), N):
+            b = int(idx[j])
+            ask = o[j] * (1 + s[j] / 2); qty = 1 / (ask * (1 + TAKER))
+            for c, (T, S, R) in CELLS.items():
+                ti = si = N
+                P = level = None
+                if T is not None:
+                    P = (1 + T) / (qty * (1 - MAKER))
+                    w = hb[j:] >= P * 1.0005
+                    if w.any(): ti = j + int(w.argmax())
+                if S is not None:
+                    level = ask * (1 - S)
+                    w = lb[j:] <= level
+                    if w.any(): si = j + int(w.argmax())
+                first = None
+                if ti < si: first = 'target'
+                elif si < ti: first = 'stop'
+                elif ti < N:  # same bar: minutes decide
+                    q = idx[ti]
+                    seg = a[np.searchsorted(t, START[q]):np.searchsorted(t, END[q])]
+                    f = 1 - s[ti] / 2
+                    for row in seg:
+                        if row[3] * f <= level: first = 'stop'; break
+                        if row[2] * f >= P * 1.0005: first = 'target'; break
+                    assert first is not None
+                res = (None, None, 'open')
+                sell = None
+                if first == 'stop':
+                    sell, kind = si + 1, 'stop'
+                elif first == 'target':
+                    if R is None:
+                        res = (int(idx[ti]), float(qty * P * (1 - MAKER) - 1), 'target')
+                    else:
+                        floors = np.maximum(P, np.maximum.accumulate(cb[ti:]) * (1 - R))
+                        kind = 'ratchet'
+                        if cb[ti] <= floors[0]:
+                            sell = ti + 1
+                        else:
+                            w = lb[ti + 1:] <= floors[:-1]
+                            if w.any(): sell = ti + 1 + int(w.argmax()) + 1
+                if sell is not None and sell < N:
+                    res = (int(idx[sell]), float(qty * ob[sell] * (1 - TAKER) - 1), kind)
+                out[c][(n, b)] = res
+    with open('outcomes.csv', 'w', newline='') as f:
+        w = csv.writer(f)
+        w.writerow('name_index,entry_bar,cell,exit_bar,ret,kind'.split(','))
+        for n, b in sorted(out['a']):
+            for c in CELLS:
+                e, r, k = out[c][(n, b)]
+                w.writerow([n, b, c, '' if e is None else e, '' if r is None else f'{r:.12f}', k])
+    return out
+
+# ---------- step 3 ----------
+def prep():
+    has = (~np.isnan(GRID[:NP, :, 0]))
+    lastcb = np.full((NP, NB), np.nan)
+    for n in range(NP):
+        v = np.nan
+        for b in range(NB):
+            if has[n, b]: v = GRID[n, b, 3] * (1 - SPR[n, b] / 2)
+            lastcb[n, b] = v
+    cands = [[n for n in range(NP) if has[n, b]] for b in range(NB)]
+    return lastcb.tolist(), cands
+
+def simulate(out, cell, slots, size, w0, seed, lastcb, cands):
+    rng = random.Random(seed)
+    start = slots * size
+    cash = start
+    held = {}          # name -> (exit_bar, ret, qty)
+    closed = 0.0; ncl = 0
+    peak = start; worst = 0.0
+    o = out[cell]
+    def book(b):
+        nonlocal cash, closed, ncl
+        got = 0.0; k = 0
+        for n in [n for n, v in held.items() if v[0] == b]:
+            r = held.pop(n)[1]
+            p = size * (1 + r)
+            cash += p; got += p; closed += size * r; ncl += 1; k += 1
+        return got, k
+    eq = start
+    for b in range(w0, LAST + 1):
+        got, k = book(b)
+        free = slots - len(held) - k
+        avail = cash - got
+        if free > 0 and avail >= size:
+            pool = [n for n in cands[b] if n not in held]
+            while free > 0 and avail >= size and pool:
+                n = pool.pop(rng.randrange(len(pool)))
+                e, r, _ = o[(n, b)]
+                qty = 1 / (GRID[n, b, 0] * (1 + SPR[n, b] / 2) * (1 + TAKER))
+                held[n] = (e, r, float(qty))
+                cash -= size; avail -= size; free -= 1
+            book(b)     # exits filled inside their own entry bar
+        if b == LAST or DAY[b + 1] != DAY[b]:
+            eq = cash + sum(size * v[2] * lastcb[n][b] * (1 - TAKER) for n, v in held.items())
+            peak = max(peak, eq); worst = max(worst, (peak - eq) / peak)
+    openp = sum(size * (v[2] * lastcb[n][LAST] * (1 - TAKER) - 1) for n, v in held.items())
+    net = eq - start
+    return net, closed, openp, ncl, worst * 100, abs(closed + openp - net)
+
+def step3(out):
+    lastcb, cands = prep()
+    print('STEP 3 (500 seeds 0..499)')
+    print('cell acct window | med_net p5 p95 | med_closed med_open | med_ntrades | med_worst_fall%')
+    maxerr = 0; nsim = 0; bad = 0
+    for cell in CELLS:
+        for acc, slots, size in (('A', 5, 45.0), ('B', 20, 40.0)):
+            for wn, w0 in (('90d', W90), ('15w', W14)):
+                R = np.array([simulate(out, cell, slots, size, w0, sd, lastcb, cands) for sd in range(500)])
+                maxerr = max(maxerr, R[:, 5].max()); nsim += len(R); bad += int((R[:, 5] > 1e-8).sum())
+                print(f'{cell} {acc} {wn} | {np.median(R[:,0]):.2f} {np.percentile(R[:,0],5):.2f} {np.percentile(R[:,0],95):.2f} | '
+                      f'{np.median(R[:,1]):.2f} {np.median(R[:,2]):.2f} | {np.median(R[:,3]):g} | {np.median(R[:,4]):.2f}')
+    print(f'STEP 4: {nsim} accounts, max |closed+open-change| = {maxerr:.3g}, failures(>1e-8) = {bad}')
+
+# ---------- step 5: separate minute-by-minute re-derivation ----------
+def stamp(m): return (EPOCH + dt.timedelta(minutes=int(m))).strftime('%Y-%m-%d %H:%MZ')
+
+def rederive(n, b):
+    """Main cell, pure walk over raw minutes; bars are only grid intervals."""
+    rows = load_min(n).tolist()
+    import bisect
+    t = [r[0] for r in rows]
+    def sp(q): return H[n].get(str(bucket(G['start'][q])), SP[n])
+    def seg(q): return rows[bisect.bisect_left(t, G['start'][q]):bisect.bisect_left(t, G['end'][q])]
+    first = seg(b)[0]
+    ask = first[1] * (1 + sp(b) / 2); qty = 1 / (ask * 1.001)
+    P = 1.05 / qty; L = ask * 0.8
+    info = dict(n=n, name=NAMES[n], b=b, time=stamp(first[0]), ask=ask, P=P, L=L, near=None)
+    q = b; hit = None
+    while q <= LAST and hit is None:
+        f = 1 - sp(q) / 2
+        for r in seg(q):
+            if r[3] * f <= L: hit = ('stop', r[0], q); break
+            if r[2] * f >= P * 1.0005: hit = ('target', r[0], q); break
+            if r[2] * f >= P * 0.997 and info['near'] is None:
+                info['near'] = (stamp(r[0]), r[2] * f)
+        q += 1
+    info.update(kind='open', touch='-', exit=None, ret=None, sellbid=None)
+    if hit:
+        k, m, q = hit; info['touch'] = stamp(m)
+        if k == 'target':
+            info.update(kind=k, exit=q, ret=qty * P - 1)
+        else:
+            q2 = q + 1
+            while q2 <= LAST and not seg(q2): q2 += 1
+            if q2 <= LAST:
+                x = seg(q2)[0]; bid = x[1] * (1 - sp(q2) / 2)
+                info.update(kind=k, exit=q2, ret=qty * bid * 0.999 - 1, sellbid=bid, selltime=stamp(x[0]))
+    return info
+
+def step5(out):
+    A = out['a']; rng = random.Random(12345)
+    keys = sorted(A)
+    stops = [k for k in keys if A[k][2] == 'stop']
+    # gapped stops: sale bid below the level
+    def gap(k):
+        n, b = k; e = A[k][0]
+        ask = GRID[n, b, 0] * (1 + SPR[n, b] / 2)
+        return GRID[n, e, 0] * (1 - SPR[n, e] / 2) / (ask * 0.8) - 1
+    gapped = sorted(stops, key=gap)
+    print('STEP 5: main-cell stops', len(stops), 'of which sold below level', sum(gap(k) < 0 for k in stops))
+    pick = []
+    if gapped: pick.append(('gapped stop', gapped[0]))
+    for k in rng.sample(keys, len(keys)):
+        e = A[k][0]
+        if A[k][2] == 'open' or e - k[1] < 14: continue
+        i = rederive(*k)
+        if i['near']: pick.append(('near miss', k)); break
+    for kind, num in (('target', 4), ('stop', 2), ('open', 2)):
+        pool = [k for k in keys if A[k][2] == kind and k not in [p[1] for p in pick]]
+        pick += [(kind, k) for k in rng.sample(pool, min(num, len(pool)))]
+    agree = 0
+    for why, k in pick[:10]:
+        i = rederive(*k); e, r, kd = A[k]
+        ok = i['kind'] == kd and i['exit'] == e and (r is None or abs(r - i['ret']) < 1e-11); agree += ok
+        lv = f"target {i['P']:.4f}" if i['kind'] == 'target' else f"stop {i['L']:.4f}" if i['kind'] == 'stop' else f"target {i['P']:.4f} stop {i['L']:.4f}"
+        extra = f" sold {i['selltime']} bid {i['sellbid']:.4f}" if i['kind'] == 'stop' else ''
+        near = f" near-miss {i['near'][0]} bid high {i['near'][1]:.4f}" if i['near'] else ''
+        ret = 'open' if i['ret'] is None else f"{i['ret']:+.6f}"
+        print(f"  [{why}] {i['name']} bar {i['b']} buy {i['time']} ask {i['ask']:.4f} {lv} {i['kind']} touched {i['touch']}{extra} ret {ret}{near} match={ok}")
+    print('  agree', agree, 'of', len(pick[:10]))
+
+if __name__ == '__main__':
+    print('names', NN, 'npick', NP, 'bars', NB, 'W14', W14, DAY[W14], 'W90', W90, DAY[W90], 'LAST', LAST, DAY[LAST])
+    print('false prints in meta rep:', sum(v['false_prints'] for v in M['rep'].values()), '| spread buckets missing, universe:',
+          sorted({k for n in range(NP) for k in BK if k not in H[n]}))
+    step1()
+    out = outcomes()
+    from collections import Counter
+    print('STEP 2: entries', len(out['a']), {c: dict(Counter(v[2] for v in out[c].values())) for c in CELLS})
+    step3(out)
+    step5(out)

@@ -1,0 +1,32 @@
+import json,csv,collections,statistics as st,datetime as D,bisect,glob
+from ny import NY
+A=json.load(open('atr.json')); T={r['id']:r for r in csv.DictReader(open('trades.csv',encoding='utf-8'))}
+f=lambda x: float(x) if x not in ('',None) else None
+def q(x,ps=(10,50,90)):
+    x=sorted(x); return [round(x[min(len(x)-1,int(p/100*len(x)))],3) for p in ps] if x else None
+B=collections.defaultdict(list)
+for p in sorted(glob.glob('t15/2026-*.csv')):
+    for r in csv.DictReader(open(p)): B[r['symbol']].append((int(r['b']),f(r['o']),f(r['h']),f(r['l']),f(r['c'])))
+for s in B: B[s].sort()
+ts=lambda s: D.datetime.fromisoformat(s.replace('+00','+00:00') if s.endswith('+00') else s).timestamp()
+aff=[o for o in A if o['wF'] and abs(o['rec']/o['wF']-1)>.01]
+print('trades',len(A),'movement figure off by >1%:',len(aff),'| >10%:',sum(abs(o['rec']/o['wF']-1)>.1 for o in A if o['wF']),'| >25%:',sum(abs(o['rec']/o['wF']-1)>.25 for o in A if o['wF']))
+print(' of affected: too low',sum(o['rec']<o['wF'] for o in aff),'too high',sum(o['rec']>o['wF'] for o in aff),'ratio p10/50/90',q([o['rec']/o['wF'] for o in aff]))
+h=collections.defaultdict(lambda:[0,0])
+for o in A:
+    k=D.datetime.fromtimestamp(o['t'],NY).hour; h[k][0]+=1; h[k][1]+=abs(o['rec']/o['wF']-1)>.01
+print('by New York hour (trades, affected)',{k:tuple(h[k]) for k in sorted(h)})
+S=collections.defaultdict(lambda:[0,0,0.,0.])
+for o in A:
+    t=T[o['id']]; n=f(t['net_pnl']) or 0; k=S[o['strat']]; a=abs(o['rec']/o['wF']-1)>.01; k[0]+=1; k[1]+=a; k[2]+=n; k[3]+=n if a else 0
+print('strategy: trades, affected, net $, net $ of affected'); [print('  ',k,v[0],v[1],round(v[2],2),round(v[3],2)) for k,v in sorted(S.items())]
+V=[o for o in A if o['nseg']==o['n'] and o['vw']]
+print('VWAP full window',len(V),'off >0.25%:',sum(abs(o['vr']/o['vw']-1)>.0025 for o in V),'>0.5%:',sum(abs(o['vr']/o['vw']-1)>.005 for o in V),'>1%:',sum(abs(o['vr']/o['vw']-1)>.01 for o in V),'signed p10/50/90 %',q([100*(o['vr']/o['vw']-1) for o in V]),'cut model reproduces within .1%:',sum(abs(o['vr']/o['vc']-1)<.001 for o in V),'whole within .1%:',sum(abs(o['vr']/o['vw']-1)<.001 for o in V))
+print('24-bar low off >0.1%',sum(abs(o['lr']/o['lw']-1)>.001 for o in A),'high',sum(abs(o['hr']/o['hw']-1)>.001 for o in A))
+t=[T[o['id']] for o in A]; print('stop fields sample'); [print({k:r[k] for k in ('strategy_name','entry_price','stop_loss','original_stop_price','take_profit','plan_stop','plan_target','plan_entry','close_reason','queued','lb')}, 'atr',round(o['rec'],4)) for o,r in list(zip(A,t))[600:606]]
+# does the recorded stop follow the formula?
+R=collections.defaultdict(list)
+for o in A:
+    r=T[o['id']]; e=f(r['plan_entry']) or f(r['entry_price']); s=f(r['original_stop_price']) or f(r['stop_loss']); p=f(r['take_profit'])
+    if e and s: R[o['strat']].append(((e-s)/o['rec'],(p-e)/o['rec'] if p else 0,(o['vr']-0.5*o['rec']-s)/e*100,(o['lr']+.1*o['rec']-s)/e*100))
+for k,v in R.items(): print(k,len(v),'stop/ATR',q([z[0] for z in v]),'target/ATR',q([z[1] for z in v]),'vwap-stop gap %',q([z[2] for z in v]),'low-stop gap %',q([z[3] for z in v]))

@@ -1,0 +1,34 @@
+// node run.mjs <cls> <view> <picks a|abcd> <seeds> <out> [cells: all|main]
+import fs from 'fs'; import {load,outcomes,account,stat,pct,mean,TS,SS,RS} from './sim.mjs'; import {dip,cheap} from './picks.mjs';
+const [,,cls,view,picks,seeds,out,cs='all']=process.argv,NS=+seeds,W=load(cls,view),B=W.B;
+let cells=[];for(let r=0;r<3;r++)for(let t=0;t<6;t++)for(let s=0;s<5;s++)if(!(r&&t===5))cells.push([t,s,r]);
+const crypto=cls==='crypto';if(crypto)cells=cells.filter(c=>c[2]===0);if(cs==='main')cells=[[1,1,0]];
+const day0=d=>W.g.day.findIndex(x=>x>=d),end=B-1,WIN={d90:day0('2026-09-30'),w15:day0('2026-09-14')},ACC={A:{slots:5,size:45},B:{slots:20,size:40}};
+const O=outcomes(W,{cells,from:WIN.w15}),D=picks.length>1?dip(W):null,C=picks.length>1&&!crypto?cheap(W):null;
+const rule={a:null,b:C&&((n,b)=>C.ok[n*B+b]),c:D&&((n,b)=>D[n*B+b]),d:C&&D&&((n,b)=>C.ok[n*B+b]&&D[n*B+b])};
+const wk=d=>Math.floor((Date.parse(d)/864e5-4)/7); // Monday-Sunday week number
+const keys=['net','closed','open','dd','upDays','n','win','aw','al','nOpen','openLoss','use','h1','h2','upWeeks'];
+const res={cls,view,cells:cells.map(c=>({t:TS[c[0]],s:SS[c[1]],r:RS[c[2]]})),rows:[],paths:{},trades:{},touches:O.touches.n,names:W.m.names.slice(0,W.P)};
+const weekEnds=(from)=>{const i0=W.days.findIndex((_,i)=>W.lastBar[i]>=from),e=[];for(let i=i0;i<W.days.length;i++)if(i===W.days.length-1||wk(W.days[i+1])!==wk(W.days[i]))e.push(i-i0);return{i0,e}};
+const isMain=c=>c[0]===1&&c[1]===1&&c[2]===0;
+for(const p of picks)if(p==='a'||rule[p])for(const w of ['d90','w15']){const {i0,e}=weekEnds(WIN[w]);for(const a of ['A','B'])for(let c=0;c<cells.length;c++){
+  const S=[],E=[],ns=p==='a'?NS:Math.min(NS,200),keep=p==='a'&&cells[c][2]===0&&(cells[c][1]===1||cells[c][1]===0);
+  for(let s=1;s<=ns;s++){const r=account(W,O,c,{...ACC[a],start:WIN[w],end,seed:s,ok:rule[p]}),t=stat(r);
+    if(Math.abs(t.closed+t.open-t.net)>1e-6)throw Error('trade sum differs from account change');
+    let u=0,pv=r.slots*r.size;for(const i of e){u+=r.eq[i]>pv+1e-9;pv=r.eq[i]}t.upWeeks=u/e.length;S.push(t);if(keep)E.push(r.eq)}
+  const row={p,w,a,c,ns};for(const k of keys)row[k]=pct(S.map(x=>x[k]),.5);row.lo=pct(S.map(x=>x.net),.05);row.hi=pct(S.map(x=>x.net),.95);row.pos=mean(S.map(x=>x.net>0?1:0));res.rows.push(row);
+  if(keep){const id=[w,a,c].join('|'),nd=E[0].length;res.paths[id]={days:W.days.slice(i0),med:Array.from({length:nd},(_,i)=>pct(E.map(q=>q[i]),.5)),lo:Array.from({length:nd},(_,i)=>pct(E.map(q=>q[i]),.05)),hi:Array.from({length:nd},(_,i)=>pct(E.map(q=>q[i]),.95)),weekEnds:e};
+    // the typical account: the seed whose final result is closest to the median
+    const g=S.map((x,i)=>[Math.abs(x.net-row.net),i]).sort((x,y)=>x[0]-y[0]||x[1]-y[1])[0][1]+1,r=account(W,O,c,{...ACC[a],start:WIN[w],end,seed:g});
+    res.paths[id].typical=r.eq;res.paths[id].use=r.use;res.paths[id].seed=g;
+    if(isMain(cells[c]))res.trades[id]=[...r.closed.map(q=>({q,o:0})),...r.open.map(q=>({q,o:1}))].map(({q,o})=>({s:W.m.names[q.n],in:W.g.start[q.e],out:o?null:W.g.start[q.x],qty:q.q,bid:o?O.bidLast[q.n*B+end]:q.k===1?(1+TS[cells[c][0]])*r.size/(q.q*(1-W.fee.m)):W.px(q.n,q.x,0)*(1-O.Sx[q.n*B+q.x]),ask:W.px(q.n,q.e,0)*(1+O.Sx[q.n*B+q.e]),kind:o?'open':['','target','stop','ratchet'][q.k],net:o?q.u:q.r*r.size}))}}}
+// fresh Monday starts, random pick
+if(cs==='all'){res.fresh=[];const mons=[];for(let i=0;i<W.days.length;i++)if(W.days[i]>='2026-09-14'&&(i===0||wk(W.days[i])!==wk(W.days[i-1])))mons.push(i);
+ for(const i of mons)for(const a of ['A','B'])for(let c=0;c<cells.length;c++){const z=cells[c];if(z[2]!==0||z[1]>1)continue;const st=i===0?0:W.lastBar[i-1]+1,S=[];for(let s=1;s<=NS;s++)S.push(stat(account(W,O,c,{...ACC[a],start:st,end,seed:s})));res.fresh.push({day:W.days[i],a,c,net:pct(S.map(x=>x.net),.5),lo:pct(S.map(x=>x.net),.05),hi:pct(S.map(x=>x.net),.95),pos:mean(S.map(x=>x.net>0?1:0))})}
+ // cost checks and the 7-day wait, main cell
+ res.checks=[];for(const [nm,o,wait] of [['measured spread',{},0],['twice the measured spread',{mult:2},0],['flat 0.25% round trip',{flat:.0025},0],['7-day wait after a loss',{},7]]){const Z=outcomes(W,{cells:[[1,1,0]],from:WIN.w15,...o});for(const w of ['d90','w15'])for(const a of ['A','B']){const S=[];for(let s=1;s<=NS;s++)S.push(stat(account(W,Z,0,{...ACC[a],start:WIN[w],end,seed:s,wait})));res.checks.push({nm,w,a,net:pct(S.map(x=>x.net),.5),lo:pct(S.map(x=>x.net),.05),hi:pct(S.map(x=>x.net),.95)})}}
+ // holding: the same names equally, and each benchmark alone; same costs, valued at the bid less the selling fee
+ const hold=(ns,st)=>{const use=ns.map(n=>{let b=st;while(b<B&&!(W.px(n,b,0)>0))b++;const s=W.hs(n,b);return{n,b,q:1/(W.px(n,b,0)*(1+s)*(1+W.fee.t))}});const eq=[];W.lastBar.forEach(b=>{if(b<st)return;eq.push(mean(use.map(u=>b<u.b?1:u.q*O.bidLast[u.n*B+b]*(1-W.fee.t)))-1)});return eq};
+ res.hold={};for(const w of ['d90','w15']){res.hold[w]={names:hold([...Array(W.P).keys()],WIN[w])};for(const s of ['SPY/USD','QQQ/USD','BTC/USD']){const n=W.m.names.indexOf(s);if(n>=0)res.hold[w][s]=hold([n],WIN[w])}}
+ if(C)res.cheap=C.info}
+fs.writeFileSync(out,JSON.stringify(res));const M=res.rows.filter(r=>isMain(cells[r.c]));for(const r of M)console.log(cls,view,r.p,r.w,r.a,'net',r.net.toFixed(2),'['+r.lo.toFixed(1)+','+r.hi.toFixed(1)+']','closed',r.closed.toFixed(2),'open',r.open.toFixed(2),'trades',r.n,'dd',(100*r.dd).toFixed(1)+'%','win',r.win.toFixed(2));console.log('rows',res.rows.length,'both-touched bars',O.touches.n,'cost of cells ok');

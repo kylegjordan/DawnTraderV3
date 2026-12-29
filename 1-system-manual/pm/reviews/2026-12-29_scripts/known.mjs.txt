@@ -1,0 +1,13 @@
+// known-answer checks for the exit logic, on hand-made bars
+import {outcomes,account,stat,TS,SS,RS} from './sim.mjs';
+const mk=(rows,s=.002)=>{const B=rows.length,A=new Float64Array(B*4);rows.forEach((r,i)=>A.set(r??[NaN,NaN,NaN,NaN],i*4));return{cls:'t',N:1,P:1,B,g:{start:rows.map((_,i)=>i*60),end:rows.map((_,i)=>i*60+60)},hs:()=>s/2,px:(n,b,k)=>A[b*4+k],fee:{t:.001,m:0},lastBar:rows.map((_,i)=>i),days:rows.map((_,i)=>''+i)}};
+const cells=[[1,1,0],[1,0,0],[1,0,1],[5,1,0]];let bad=0;const eq=(n,a,b)=>{const ok=Math.abs(a-b)<1e-9;if(!ok)bad++;console.log(ok?'ok  ':'FAIL',n,a,b)};
+const ask=100*1.001,q=1/(ask*1.001),P=1.05/q, hiFill=P*1.0005/.999;
+let W=mk([[100,101,99,100],[100,hiFill+.001,99,104],[104,105,103,104]]),O=outcomes(W,{cells});eq('target fills bar',O.X[0],1);eq('target return',O.R[0],.05);
+W=mk([[100,101,99,100],[100,hiFill-.01,99,104],[104,104.5,103,104]]);O=outcomes(W,{cells});eq('near miss stays open',O.X[0],-1);
+W=mk([[100,101,99,100],[90,91,79,85],[70,72,69,71]]);O=outcomes(W,{cells});eq('gapped stop bar',O.X[0],2);eq('gapped stop return',O.R[0],q*70*.999*.999-1);eq('no stop stays open',O.X[1],-1);
+W=mk([[100,101,99,100],[100,115,100,115],[115,120,114,120],[119,119.5,117,118],[116,117,115,116]]);O=outcomes(W,{cells});eq('ratchet sells bar',O.X[2],4);eq('ratchet return',O.R[2],q*116*.999*.999-1);
+W=mk([[100,101,99,100],null,[100,101,99,100],[78,79,77,78],null,[80,81,79,80]]);O=outcomes(W,{cells});eq('stop skips missing bars',O.X[0],5);
+const a=account(mk([[100,101,99,100],[100,hiFill+1,99,104],[104,105,103,104]]),outcomes(mk([[100,101,99,100],[100,hiFill+1,99,104],[104,105,103,104]]),{cells}),0,{slots:1,size:45,start:0,end:2,seed:1});
+eq('account after one win, rebought at 104',a.eq.at(-1),45*1.05-45+45*(1/(104*1.001*1.001))*104*.999*.999);const s=stat(a);eq('closed + open = account change',s.closed+s.open,s.net);
+console.log(bad?'FAILURES '+bad:'all pass')
