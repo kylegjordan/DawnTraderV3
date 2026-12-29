@@ -1,0 +1,7 @@
+== job start 2026-12-29T03:20:02Z DRY=0
+process: 153873 731
+prewarm lines in the current log: none
+sent id=1587309256905072682
+attempt 1 rc=0 calls=42 2026-12-29T03:28:12Z
+sent id=1587311479181287557
+== job end 2026-12-29T03:29:07Z
