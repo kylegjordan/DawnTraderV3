@@ -8,6 +8,30 @@
 | **(ii) doc set** | SCOPE — present (`Scope Files/B_EXIT_TICKER_LEG_ADAPTER_SIDES_SCOPE.md`) · PRE_AUDIT — present (`Scope Files/B_EXIT_TICKER_LEG_ADAPTER_SIDES_PRE_AUDIT.md`, §I r2) · COMPLETION_REPORT — absent, Step 11 · BATCH_CATALOG — absent, Step 10 · PHASE_HISTORY — absent, Step 10 · SYSTEM_IMPACT_MAP — judged REQUIRED (your ruling: new component and route field), Step 10 · SYSTEM_MANUAL — judged N/A (pure telemetry; your ruling) |
 | **(iii) Step-2 reference** | pre-audit §I r2 at `c4d97210b` (your APPROVED 1586753193654751336, C-1..C-5 folded) |
 
+## Step 4 return — P10 r4 restart-tolerant REST timing (KD-285)
+
+Review the commit carrying this section against base `5e85b053875ee12e73fec5fbd6159f7f0722cded`. Class and doc set are in the header. The Step 2 reference for the amended observation is pre-audit §I P10 r4, implementing the Dec 28 register amendments and Langston ruling `1587202932523139144`.
+
+`server/index.ts` starts the timer and registers the flush before the REST writers start. `server/services/market-data/rest-rtt-telemetry.ts` writes the same cumulative snapshot object the diagnostics already expose, with the serving build and capture time:
+
+```ts
+const snapshot = getRestRtt();
+const line = Buffer.from(`[REST-RTT][SNAPSHOT] ${JSON.stringify({ reason, ...snapshot })}\n`);
+if (writeSync(2, line) !== line.length) {
+  console.error(`[REST-RTT][SNAPSHOT_FAILED] ${reason} short write at ${snapshot.capturedAtMs}`);
+}
+```
+
+The one-hour timer is unref'd. The named synchronous shutdown hook clears it before writing the final receipt. Both existing shutdown branches call the registry before exit. Direct crashes or process kills can leave a tail gap. A receipt with a missing build stamp, missing fields, malformed line or absent boundary cannot establish that coverage. The telemetry change does not alter the price or trading paths.
+
+`REVIEWER: claim-only · Does the startup/shutdown path preserve the timing evidence, and can P10 join boots safely? · hit: registration followed the first possible REST activity, and the diagnostics lacked the serving build and boot link · re-derived y — price-cache initializes before listen and may send from its refresh timer; the old diagnostic snapshot only held pid/times. Registered before both writers start and added the shared serving build, boot and capture time to the same snapshot returned by diagnostics and stderr.`
+
+**Local controls:** `b-exit-ticker-leg-rest-rtt-snapshots.test.ts` drives the timer and the actual flush registry. It proves no premature write, a cumulative hourly record after a poller sample, a final record after a new adapter sample, matching diagnostics at both times, and visible failure with a later final write tried. Together with the existing row 65 telemetry suite and the build-stamp writer suite, 47 tests passed across three files. TypeScript baseline 301 existing against 301 allowed. The staging carrier and retention are Step 7 evidence.
+
+**Review question:** can the exact same-build evidence be joined across ordinary restarts using §I P10 r4 without losing the identity of a boot, double-counting cumulative lines or treating a missing tail as an observed zero? Step 6 still owes the exact date amendments, coordinated placement and the separately released staging slot.
+
+**Step 4 r4 ruling, 2026-12-29 14:09:41 UTC.** Coltrane PROCEED at `c4600856c9ac77f6bc0fea6f408d971211c1a470` on request `1587471746833846273`, CI `52533503723` seven jobs passed. Both new tests passed independently and failed with the terminal write removed. His separate three-process fixture found five completions across two closed boots, versus nine from summing cumulative lines, and two checkpointed completions with an uncovered tail on the killed boot. Use a terminal receipt per fully covered boot and boundary deltas for partial boots. Record `neverReturned` at both boundaries, distinct pair counts by writer and boot, and partial-boot lifetime maxima as bounds. Missing receipts and boot boundaries are coverage gaps. The accompanying two register amendments spell out the arithmetic, rotation limit and crash coverage. Step 6 still owes the unconditional `expected_by` and `review_by` amendments. Step 7 must verify the serving stderr carrier, rotation reach and boot coverage.
+
 ## What changed (telemetry only: no stamp, ceiling, refusal or decision moves)
 
 **NEW `server/services/market-data/rest-rtt-telemetry.ts` (P7).** Per writer `rest_poller` / `rest_adapter`:
