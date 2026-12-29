@@ -51,7 +51,7 @@ You start with no memory. Every line below carries a ref, a sha or a Discord mes
 - Step 11: #214 stays open and moves to #297; #1164 closes.
 - F-6 is a decision item with PM.
 
-### 1.2 THE EXACT FIRST ACTION, in time order (today is Monday 2026-12-29)
+### 1.2 THE EXACT FIRST ACTION, in time order (today is Tuesday 2026-12-29)
 
 1. **Before 14:28:00Z today: settle increment D's timing bound** (section 5.2, item D-1). I find **no commit and no Discord post recording that the Dec 28 16:00-16:30Z timing-pin read ran, or that a bound was pushed.** I searched `git log` since Dec 27 and the inbox for "pin read", "timing bound" and "timing pin". That search is not proof the read never ran, so **establish it first**. The pre-registration (`Change Lists/B_ENTRY_GATE_INC_D_STEP4_CHANGE_LIST.md` §PRE-REGISTRATION, item 2 "Timing bound" and item 5) says what follows:
    - If the read never ran, the bound comes from the next non-drill observation read before 14:28:00Z Dec 29, with PM's clearance.
@@ -110,7 +110,7 @@ Legend: **S5→6 held** means Step 5 done (CI green), Step 6 deploy held. Most r
 Step 10 drafts for most of these are in `Claude Comms and Packages/Change Lists/*_STEP10_DRAFT.md` (99c 99b 106 104 123 114 incE 103 121 2d 3a2 9j 172 59g4 99; 99a at `ff3faaf0e`).
 
 ### 2.3 Other steps
-- **Row 107 `T-W20C-SCALAR-LEG`: STEP 9 of 11.** It waits on **Kyle, via PM**, for pause/resume and the P10 owner.
+- **Row 107 `T-W20C-SCALAR-LEG`: STEP 9 of 11, PAUSED by Kyle on Dec 28 (KD-281, relay `1587049521114783837`; return terms `1587056181401223281`).** Nothing on it waits on Kyle; it returns on those terms.
   - Prereg r3 `aa87f017d` is input to #707 P10.
   - The close order is exact. Flip the GOV_EXC rows by their EXACT second-cell key (`T-W20C-SCALAR-LEG`, then bare `T-W20C`; no substring or line-number matching) to open-retired. First confirm the doc-set resolves for bare `T-W20C`. Push. **Then** resolve `0d333b43` with `--evidence`. Never ack it; the flip alone does not clear it.
 - **Row 100: STEP 2 of 11,** offline r0.1 `be4500d9e`, held until 101m plus its census. O-7 after release-done; Q-2 is with PM.
@@ -135,7 +135,7 @@ Step 10 drafts for most of these are in `Claude Comms and Packages/Change Lists/
 
 These are from `1-system-manual/pm/DECISIONS.md`; the first cells were re-read today.
 
-- **KD-106 / KD-272:** usage stops and restarts. The crew stays on Claude unless Kyle says otherwise. Today's handover is Kyle's word for the Codex switch (PM relay).
+- **KD-106 / KD-272:** usage stops and restarts. The crew stays on Claude unless Kyle says otherwise. Kyle asked for these notes only: **handover prepared, the switch waits for Kyle's word.**
 - **KD-87 / KD-185:** the release order. KD-185 let me build 9j/172/59g4 during the B-ENTRY-GATE wait; staging order follows MASTER_PLAN.
 - **KD-280 (Dec 28):** my four waiting fixes, 9j, 172, 59g4 and 59g4a, go out **together in the first release**, if Langston, the crew and PM agree. This amends KD-185's one-after-another into one release; the start is unchanged.
 - **KD-258:** row 99b, live before row 106 Step 7 and before row 100.
@@ -155,7 +155,7 @@ These are from `1-system-manual/pm/DECISIONS.md`; the first cells were re-read t
 **Discussed but NOT approved:**
 - The **Jan 7 freeze-repair and bar-fix release dates.** PM was putting them to Kyle "tomorrow" (Dec 29) with the release question (PM `1587149771607511172`). Only my binding read is settled.
 - **#1279 / #1280** (from 3c), proposed to PM for Kyle.
-- Row 107's pause/resume and P10 owner.
+- (Row 107 is not open here: Kyle paused it, KD-281.)
 
 ---
 
@@ -258,11 +258,10 @@ Each release waits for its place in the order above and for its own Step 6 windo
 ---
 
 ## 7. Waiting on Kyle
-1. Row 107 pause/resume and its P10 owner (via PM).
-2. The Jan 7 freeze-repair and bar-fix release dates (PM was putting them to him Dec 29).
-3. #1279 / #1280 (from row 3c).
-4. #572's scope choice.
-5. If increment D falls below its floor, or a load leg is UNEXERCISED, that goes to him as such (pre-registration item 2).
+1. The Jan 7 freeze-repair and bar-fix release dates (PM was putting them to him Dec 29).
+2. #1279 / #1280 (from row 3c).
+3. #572's scope choice.
+4. If increment D falls below its floor, or a load leg is UNEXERCISED, that goes to him as such (pre-registration item 2).
 
 ---
 
