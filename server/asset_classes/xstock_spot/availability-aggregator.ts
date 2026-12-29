@@ -218,8 +218,13 @@ async function aggregateAvailableXstockOHLCInternal(
           ON e.revision_id = p.winning_revision_id
          AND e.arrived_at = p.arrived_at
         WHERE p.symbol IN (${sql.raw(symbolListSql)})
-          AND p.interval_begin > c.effective_cutoff
-            - (${lookbackHours}::double precision * INTERVAL '1 hour')
+          -- #707 (2026-12-28): the lower bound is floored to the bucket boundary,
+          -- so the oldest bucket is aggregated whole, never as its last minutes.
+          AND p.interval_begin >= to_timestamp(
+            floor(extract(epoch from c.effective_cutoff
+              - (${lookbackHours}::double precision * INTERVAL '1 hour')) / ${bucketSeconds})
+            * ${bucketSeconds}
+          )
           AND p.interval_begin <= c.effective_cutoff
       ),
       bucketed AS (

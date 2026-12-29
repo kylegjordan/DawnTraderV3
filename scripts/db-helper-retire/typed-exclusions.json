@@ -82,6 +82,7 @@
     { "path": "server/tests/unit/b-xstock-paper-reset-routes.test.ts", "type": "test_fixture", "reason": "#961 signed reset and restore fixtures use a private schema on the isolated test database" },
     { "path": "server/tests/unit/b-xstock-snapshot-retention.test.ts", "type": "test_fixture", "reason": "isolated database test" },
     { "path": "server/tests/integration/b-xstock-snapshot-upsert-collision-db.test.ts", "type": "test_fixture", "reason": "#707 snapshot writer collision test; one pg Client on the isolated localhost test database, every case rolled back" },
+    { "path": "server/tests/integration/b-xstock-bar-window-floor.test.ts", "type": "test_fixture", "reason": "#707 window-floor test; one pg Client on the isolated test database (isTestDb guard), fixtures use session-local temporary tables" },
     { "path": "vitest.config.ts", "type": "test_fixture", "reason": "sets an isolated localhost test URL for test processes" },
     { "path": "scripts/crew-tooling/ci-command-fence-gen.mjs", "type": "documentation_marker", "reason": "B-CI-SPLIT-SLOW-TESTS P-2: names the dt-sql-mutations job as fence data, in the four MOVES rows (:31-34) and the pipefail ADDS row (:44); the dt_sql test-file paths it also names are underscored and not counted by the marker; runs nothing and opens no login" },
     { "path": "scripts/crew-tooling/chores/ci-wait.sh", "type": "documentation_marker", "reason": "B-CI-SPLIT-SLOW-TESTS P-4: its REQ list names the Mutation tests (dt-sql) CI job so the gate grades six jobs; reads CI through gh only and opens no login" },
