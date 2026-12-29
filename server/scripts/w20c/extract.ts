@@ -1089,9 +1089,13 @@ export function sshTransport(target = STAGING): DtSqlTransport {
 export const POOL_CHECK_PY = `import json,sys,datetime
 since=datetime.datetime.fromisoformat(sys.argv[1].replace('Z','+00:00'))
 rows={}
-for l in open('/var/log/dawntrader/system-alerts.jsonl'):
+strict_input=len(sys.argv)>2
+for line_no,l in enumerate(open('/var/log/dawntrader/system-alerts.jsonl'),1):
     try: r=json.loads(l)
-    except Exception: continue
+    except Exception:
+        if strict_input and l.strip(): raise SystemExit('unreadable alert record at line %d' % line_no)
+        continue
+    if strict_input and not isinstance(r,dict): raise SystemExit('expected an alert object at line %d' % line_no)
     k=r.get('dedupe_key') or ''
     if k.startswith(('db-pool-wait','db-pool-acquire','db-unreachable')): rows.setdefault(r.get('id'),{}).update(r)
 def ts(t):
@@ -1196,16 +1200,43 @@ export function judgePool(rows: PoolRow[], sinceMs: number, first: boolean, hist
   return hits.length ? hits.join('; ') : null;
 }
 
-/** `ownSite` names the CALLER's tables: a second read harness passes its own (#707 regime A/B reads the 1m table too).
- *  `liveWithinMs` turns on the live-contention start rule (see `judgePool`); omitted, row 107's rule is unchanged. */
-export function sshPoolCheck(target = STAGING, ownSite: RegExp = OWN_QUERY_SITE_RX, liveWithinMs: number | null = null) {
+// The one-shot launcher can put a wall-clock limit on this alert-file read.
+// Bound the remote Python process too, even if SSH connects late or disconnects.
+// This source and its timeout never reach the database query transport.
+const POOL_CHECK_DEADLINE_PY = `import signal,sys,time
+remaining = int(sys.argv[2]) / 1000 - time.time()
+if remaining <= 0:
+    raise SystemExit('pool probe deadline elapsed')
+signal.setitimer(signal.ITIMER_REAL, remaining)
+`;
+
+/** `ownSite` names the caller's tables. `liveWithinMs` turns on the live-contention start rule (see `judgePool`).
+ * `probeBeforeMs` is the optional exclusive deadline for the launcher's alert-file probe, never a database timeout. */
+export function sshPoolCheck(
+  target = STAGING, ownSite: RegExp = OWN_QUERY_SITE_RX, liveWithinMs: number | null = null, probeBeforeMs?: number,
+) {
   const history = new Map<string, number[]>();
   return async (sinceMs: number, first: boolean): Promise<string | null> => {
     try {
-      const out = execFileSync('ssh', ['-o', 'BatchMode=yes', target, 'python3', '-', new Date(sinceMs).toISOString()], { input: POOL_CHECK_PY, encoding: 'utf8' });
+      const args = ['-o', 'BatchMode=yes', target, 'python3', '-', new Date(sinceMs).toISOString()];
+      let input = POOL_CHECK_PY;
+      let timeout: number | undefined;
+      if (probeBeforeMs !== undefined) {
+        timeout = probeBeforeMs - Date.now();
+        if (!Number.isSafeInteger(probeBeforeMs) || timeout <= 0 || timeout > 2_147_483_647) {
+          return 'the pool check deadline is invalid or elapsed';
+        }
+        args.push(String(probeBeforeMs));
+        input = POOL_CHECK_DEADLINE_PY + input;
+      }
+      const bounds = timeout === undefined ? {} : { timeout, killSignal: 'SIGKILL' as const };
+      const out = execFileSync('ssh', args, { input, encoding: 'utf8', ...bounds });
       const read = readPoolRows(out);
-      return typeof read === 'string' ? read
+      const reason = typeof read === 'string' ? read
         : judgePool(read.rows, sinceMs, first, history, ownSite, liveWithinMs === null ? null : { nowMs: Date.now(), withinMs: liveWithinMs });
+      return probeBeforeMs !== undefined && Date.now() >= probeBeforeMs
+        ? 'the pool check completed at or after the deadline'
+        : reason;
     } catch (e) {
       return `the pool check could not run: ${(e as Error).message.split('\n')[0]}`;
     }
