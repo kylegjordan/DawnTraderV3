@@ -1709,3 +1709,7 @@
 | 2026-12-29T17:07Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-29T17:04Z S11 hourly Codex heartbeat | 1-system-manual/pm/archive/board/2026-12.md (626f6c119) |
 | 2026-12-29T17:07Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1587507425899057254 and 1587508126368792658 | 1-system-manual/pm/archive/register/2026-12.md (626f6c119) |
 | 2026-12-29T17:07Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1587507425899057254 and 1587508126368792658 | 1-system-manual/pm/archive/register/2026-12.md (626f6c119) |
+| 2026-12-29T18:12Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-29T18:10Z S11 hourly check | 1-system-manual/pm/archive/board/2026-12.md (0b7f70c02) |
+| 2026-12-29T18:13Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 2026-12-29T18:10Z S11 hourly check | 1-system-manual/pm/archive/register/2026-12.md (0b7f70c02) |
+| 2026-12-29T18:13Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 2026-12-29T18:10Z S11 hourly check | 1-system-manual/pm/archive/register/2026-12.md (0b7f70c02) |
+| 2026-12-29T18:16Z | note | INFRA task copy 7-0 now records the open Step 10 return after the reviewed deploy window checks | 1587522421085175811 | - |
