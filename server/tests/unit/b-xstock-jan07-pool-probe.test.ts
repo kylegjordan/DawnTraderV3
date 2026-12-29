@@ -142,6 +142,37 @@ print('END')
     expect(run(JSON.stringify(active).slice(0, -1), POOL_CHECK_PY, [])).toMatchObject({ status: 0, stdout: 'POOL-FAMILY 1\nEND\n' });
   });
 
+  it.skipIf(process.platform !== 'linux')('requires pool alert IDs before counting or merging records', async () => {
+    ssh.mockReturnValue(quietPool);
+    await probe();
+    const source = String(ssh.mock.calls[0][2]?.input);
+    const resolved = { dedupe_key: 'db-pool-wait:main', state: 'resolved', created_at: '2026-12-20T18:00:00Z' };
+    const active = { dedupe_key: 'db-pool-wait:main', state: 'active', created_at: new Date(now).toISOString() };
+    const { spawnSync } = await vi.importActual<typeof import('node:child_process')>('node:child_process');
+    const read = (rows: Record<string, unknown>[], bounded: boolean) => {
+      const log = rows.map((row) => JSON.stringify(row)).join('\n') + '\n';
+      const fixture = 'import io\n' + replaceFixtureAnchor(
+        bounded ? source : POOL_CHECK_PY, ALERT_FILE_OPEN, `io.StringIO(${JSON.stringify(log)})`,
+      );
+      const args = ['-', new Date(now).toISOString()];
+      if (bounded) args.push(String(new Date().getTime() + 10_000));
+      return spawnSync('python3', args, { input: fixture, encoding: 'utf8', timeout: 2_500 });
+    };
+    const quiet = { id: 'quiet', ...resolved };
+    const clear = { status: 0, stdout: 'POOL-FAMILY 1\nEND\n', stderr: '' };
+    const invalid = (line: number) => ({ status: 1, stdout: '', stderr: `invalid pool alert id at line ${line}\n` });
+    expect(read([quiet, { dedupe_key: 'unrelated' }], true)).toMatchObject(clear);
+    expect(read([quiet, { id: 'live', ...active }], true)).toMatchObject({
+      status: 0, stdout: expect.stringMatching(/^POOL-FAMILY 2\nROW .*"state": "active"/),
+    });
+    expect(read([resolved], true)).toMatchObject(invalid(1));
+    expect(read([active, resolved], true)).toMatchObject(invalid(1));
+    expect(read([quiet, { id: '  ', ...active }], true)).toMatchObject(invalid(2));
+    expect(read([quiet, { id: 7, ...active }], true)).toMatchObject(invalid(2));
+    expect(read([resolved], false)).toMatchObject(clear);
+    expect(read([active, resolved], false)).toMatchObject(clear);
+  });
+
   const go = '2027-01-07T03:20:00Z POOL OK (no live contention)';
   it.skipIf(process.platform !== 'linux').each([
     ['valid receipt', 0, go, '1000\n1001\n1002', 0, true],

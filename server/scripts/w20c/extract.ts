@@ -1097,7 +1097,11 @@ for line_no,l in enumerate(open('/var/log/dawntrader/system-alerts.jsonl'),1):
         continue
     if strict_input and not isinstance(r,dict): raise SystemExit('expected an alert object at line %d' % line_no)
     k=r.get('dedupe_key') or ''
-    if k.startswith(('db-pool-wait','db-pool-acquire','db-unreachable')): rows.setdefault(r.get('id'),{}).update(r)
+    if k.startswith(('db-pool-wait','db-pool-acquire','db-unreachable')):
+        alert_id=r.get('id')
+        if strict_input and (not isinstance(alert_id,str) or not alert_id.strip()):
+            raise SystemExit('invalid pool alert id at line %d' % line_no)
+        rows.setdefault(alert_id,{}).update(r)
 def ts(t):
     try: return datetime.datetime.fromisoformat(str(t).replace('Z','+00:00'))
     except Exception: return None
