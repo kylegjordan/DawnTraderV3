@@ -87,3 +87,13 @@ Local: tsc baseline 313 = 313. The changed-area unit files all passed (44). Vali
 - **(b)** `runPrewarmWithCircuitBreaker` returns `skippedCertified`. Both lifecycle hooks persist it as `meta.prewarmSkippedCertified` in the audit row, alongside `prewarmTotalUpserts`. The lifecycle test's prewarm mock returns 7, and the audit-meta assertion reads `"prewarmSkippedCertified":7`.
 - **(c)** `upsertLegacySnapshot`: a comment says why `rowCount ?? 0` is safe on that `pool.query` leg (the real-PostgreSQL collision test asserts 1 and 0 on that statement), and why it must not be copied to the drizzle write-back.
 - **Step 10 note taken:** the System Impact Map line saying stats reach the `[B-NEW-34][AGGREGATOR]` line will be corrected; only hit rate and size are printed there.
+
+## Dec 29 production recut preparation — rebuild roster counts
+
+Master Plan NEW item 5h assigns the offline recut to NEW. ANALYST's exact owner receipt `1587504414883848193` confirms both counts and the interval-specific epoch carrier belong in that recut. This checkpoint changes the audit receipt and its test on base `21fc56c5f01a3e2ee7ccbacf6053bbf0c724ed81`.
+
+- Both poll-driven weekend hooks persist the returned `symbolsProcessed` and `symbolsEmpty` as `prewarmSymbolsProcessed` and `prewarmSymbolsEmpty`. They are aggregate counts for the run. A symbol with data on either interval is outside the empty count. Older rows, boot reconciliation and failed prewarm retain absent counts rather than representing them with zero.
+- The database insert and audit status are unchanged. A returned payload can still carry individual symbol errors or certified skips. The eventual epoch consumer must require the existing success and absence-of-error/skip predicates and independent Check A coverage across both intervals.
+- Before the code change, both successful poll fixtures reached the audit insert and failed on the two missing values, with the known skip count of 7 present. After the change, the shutdown and restart receipts both carry 265 processed and 5 empty from the mock. Failure and boot cases retain no roster counts. The lifecycle controller and poll reconciliation suites passed 20 tests across two files on Dec 29.
+
+The three bar-window changes, per-interval Check A roster and depths, and separately fail-visible epoch carrier remain owed in the isolated recut. ANALYST reviews the exact package before Coltrane. This is offline preparation. The Jan 7 binding replay, staged rebuild and production release have their own gates.

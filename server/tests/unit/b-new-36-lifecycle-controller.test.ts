@@ -177,6 +177,10 @@ describe('B-NEW-36 — session-lifecycle-controller boot-time reconciliation', (
     expect(audit).toBeTruthy();
     const taskName = audit?.params.find((p: any) => p === 'boot_state_reconciliation');
     expect(taskName).toBe('boot_state_reconciliation');
+    const meta = JSON.parse(audit?.params[5]);
+    expect(meta).toMatchObject({ scannerAction: 'paused' });
+    expect(meta).not.toHaveProperty('prewarmSymbolsProcessed');
+    expect(meta).not.toHaveProperty('prewarmSymbolsEmpty');
 
     mod.sessionLifecycleController.shutdown();
   });
@@ -261,6 +265,10 @@ describe('B-NEW-36 / B-NEW-52 — pre-warm circuit-breaker (now on the poll path
     const audit = dbCalls.find((c) => c.sql.includes('INSERT INTO scheduled_tasks_audit'));
     expect(audit?.params).toContain('weekend_shutdown');
     expect(audit?.params).toContain('error');
+    const meta = JSON.parse(audit?.params[5]);
+    expect(meta).toMatchObject({ prewarmStatus: 'error' });
+    expect(meta).not.toHaveProperty('prewarmSymbolsProcessed');
+    expect(meta).not.toHaveProperty('prewarmSymbolsEmpty');
     const errMsg = audit?.params.find(
       (p: any) => typeof p === 'string' && p.includes('SIMULATED_PREWARM_FAILURE'),
     );
@@ -286,30 +294,34 @@ describe('B-NEW-36 / B-NEW-52 — pre-warm circuit-breaker (now on the poll path
     const audit = dbCalls.find((c) => c.sql.includes('INSERT INTO scheduled_tasks_audit'));
     expect(audit?.params).toContain('weekend_restart');
     expect(audit?.params).toContain('error');
+    const meta = JSON.parse(audit?.params[5]);
+    expect(meta).toMatchObject({ prewarmStatus: 'error' });
+    expect(meta).not.toHaveProperty('prewarmSymbolsProcessed');
+    expect(meta).not.toHaveProperty('prewarmSymbolsEmpty');
 
     mod.sessionLifecycleController.shutdown();
   });
 
-  it('poll-shutdown RUNS pre-warm (folded in from retired cron, B-NEW-52 Q2=b)', async () => {
-    scannerIsPaused = false;
-    mockInsideWindow = true;
+  it.each([
+    { task: 'weekend_shutdown', method: 'runShutdownFromPoll', scannerWasPaused: false, date: '2026-05-22T00:00:00Z' },
+    { task: 'weekend_restart', method: 'runRestartFromPoll', scannerWasPaused: true, date: '2026-05-25T00:00:00Z' },
+  ] as const)('$task records the poll pre-warm result', async ({ task, method, scannerWasPaused, date }) => {
+    scannerIsPaused = scannerWasPaused;
+    mockInsideWindow = !scannerWasPaused;
     const mod = await loadController();
-    dbCalls.length = 0;
 
-    await mod.sessionLifecycleController.runShutdownFromPoll(new Date('2026-05-22T00:00:00Z'));
+    await mod.sessionLifecycleController[method](new Date(date));
 
     const audit = dbCalls.find((c) =>
-      c.sql.includes('INSERT INTO scheduled_tasks_audit') &&
-      c.params.some((p: any) => p === 'weekend_shutdown'),
+      c.sql.includes('INSERT INTO scheduled_tasks_audit') && c.params[0] === task,
     );
-    const metaParam = audit?.params.find(
-      (p: any) => typeof p === 'string' && p.includes('prewarmStatus'),
-    );
-    // prewarm ran (success) → NOT 'skipped'.
-    expect(metaParam).toContain('"prewarmStatus":"success"');
-    // B-XSTOCK-BAR-AVAILABILITY Step 9 (#707): the prewarm's certified-row skip count reaches the durable audit row.
-    expect(metaParam).toContain('"prewarmSkippedCertified":7');
-    expect(metaParam).not.toContain('"prewarmStatus":"skipped"');
+    expect(audit?.params[3]).toBe('success');
+    expect(JSON.parse(audit?.params[5])).toMatchObject({
+      prewarmStatus: 'success',
+      prewarmSkippedCertified: 7,
+      prewarmSymbolsProcessed: 265,
+      prewarmSymbolsEmpty: 5,
+    });
 
     mod.sessionLifecycleController.shutdown();
   });

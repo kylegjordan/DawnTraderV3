@@ -98,6 +98,9 @@ interface AuditMeta {
   prewarmError?: string;
   prewarmSymbolErrors?: number;
   prewarmTotalUpserts?: number;
+  // These counts describe the whole prewarm roster, across both bar intervals.
+  prewarmSymbolsProcessed?: number;
+  prewarmSymbolsEmpty?: number;
   // B-XSTOCK-BAR-AVAILABILITY Step 9 (#707, Langston carry (b)): legacy prewarm buckets skipped over certified rows.
   // Persisted so a collision at the P8 cutover outlives log rotation.
   prewarmSkippedCertified?: number;
@@ -142,12 +145,13 @@ async function writeAuditRow(
  * Returns a structured outcome the caller writes into the audit meta.
  */
 async function runPrewarmWithCircuitBreaker(opts: { lookbackDays: number; tag: string }): Promise<{
-  status: 'success' | 'error';
   symbolErrors: number;
   totalUpserts: number;
   skippedCertified?: number;
-  errorMessage?: string;
-}> {
+} & (
+  | { status: 'success'; symbolsProcessed: number; symbolsEmpty: number }
+  | { status: 'error'; errorMessage: string }
+)> {
   try {
     const { runPrewarm } = await import('../../scripts/b-new-34b-prewarm-snapshot.js');
     const result = await runPrewarm({ lookbackDays: opts.lookbackDays });
@@ -160,6 +164,8 @@ async function runPrewarmWithCircuitBreaker(opts: { lookbackDays: number; tag: s
       symbolErrors: result.symbolErrors,
       totalUpserts: result.totalUpserts,
       skippedCertified: result.skippedCertified,
+      symbolsProcessed: result.symbolsProcessed,
+      symbolsEmpty: result.symbolsEmpty,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -384,10 +390,13 @@ class SessionLifecycleController {
       meta.prewarmSymbolErrors = prewarm.symbolErrors;
       meta.prewarmTotalUpserts = prewarm.totalUpserts;
       if (prewarm.skippedCertified !== undefined) meta.prewarmSkippedCertified = prewarm.skippedCertified;
-      if (prewarm.errorMessage) meta.prewarmError = prewarm.errorMessage;
       if (prewarm.status === 'error') {
+        if (prewarm.errorMessage) meta.prewarmError = prewarm.errorMessage;
         overallStatus = 'error';
         errorMessage = `prewarm failed: ${prewarm.errorMessage}`;
+      } else {
+        meta.prewarmSymbolsProcessed = prewarm.symbolsProcessed;
+        meta.prewarmSymbolsEmpty = prewarm.symbolsEmpty;
       }
     } else {
       meta.prewarmStatus = 'skipped';
@@ -438,10 +447,13 @@ class SessionLifecycleController {
       meta.prewarmSymbolErrors = prewarm.symbolErrors;
       meta.prewarmTotalUpserts = prewarm.totalUpserts;
       if (prewarm.skippedCertified !== undefined) meta.prewarmSkippedCertified = prewarm.skippedCertified;
-      if (prewarm.errorMessage) meta.prewarmError = prewarm.errorMessage;
       if (prewarm.status === 'error') {
+        if (prewarm.errorMessage) meta.prewarmError = prewarm.errorMessage;
         overallStatus = 'error';
         errorMessage = `prewarm failed: ${prewarm.errorMessage}`;
+      } else {
+        meta.prewarmSymbolsProcessed = prewarm.symbolsProcessed;
+        meta.prewarmSymbolsEmpty = prewarm.symbolsEmpty;
       }
     } else {
       meta.prewarmStatus = 'skipped';
