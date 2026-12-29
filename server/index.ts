@@ -241,6 +241,7 @@ import { installUnhandledRejectionBackstop, handleBootFailure } from "./unhandle
 // shutdown runs them immediately before process.exit. A STATIC import, so load order does not change and no `await`
 // sits between the flush and the exit.
 import { flushCounterCheckpoints } from "./core/observability/shutdown-flush-registry";
+import { startRestRttSnapshotLogging } from "./services/market-data/rest-rtt-telemetry";
 
 // Phase 34.A + 4A-4 + 4A-5: Enhanced debug logging with telemetry compression and profiling
 app.use((req, res, next) => {
@@ -296,6 +297,7 @@ app.use((req, res, next) => {
 // Installed before the boot function. A rejection from the boot function itself goes to its terminal catch at the end
 // of the file (exit 1, PM2 retries); this catches rejections from work the boot started that nothing awaits.
 installUnhandledRejectionBackstop();
+startRestRttSnapshotLogging();
 
 (async () => {
   /**

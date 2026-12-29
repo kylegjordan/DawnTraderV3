@@ -40,13 +40,17 @@
  * (`live-pricing-adapter.ts`, `AbortSignal.timeout(5000)`), so its `gte5000` bucket is a
  * near-structural zero and a non-zero there is itself a finding.
  *
- * ⛔ IN-MEMORY AND PROCESS-LIFETIME, AND EACH SNAPSHOT DATES ITSELF (Langston C-3). A restart zeroes
- * every counter. `pid`, `startedAtMs` and `sinceMs` travel in the snapshot: a windowed read takes
- * a snapshot at each end and is VOID if `pid` or `startedAtMs` differ, because a mid-window restart
- * would make the end read look healthy while covering only the tail.
+ * The counters are cumulative for one boot. API callers can difference two snapshots from that boot.
+ * KD-285 adds hourly and shutdown receipts on stderr so the grade can cover multiple boots of the
+ * same build. Within a boot, use boundary deltas or the last complete snapshot; do not sum hourly
+ * snapshots of the same boot.
  *
  * Durations use the monotonic clock (`performance.now()`), so a wall-clock step cannot appear as R.
  */
+
+import { writeSync } from 'node:fs';
+import { bootId, buildSha } from '../../core/process-identity.js';
+import { registerShutdownFlush } from '../../core/observability/shutdown-flush-registry.js';
 
 export type RestRttWriter = 'rest_poller' | 'rest_adapter';
 
@@ -161,8 +165,11 @@ export interface RestRttWriterSnapshot {
 }
 
 export interface RestRttSnapshot {
+  buildSha: string | null;
+  bootId: string;
   pid: number;
   startedAtMs: number;
+  capturedAtMs: number;
   sinceMs: number;
   edgesMs: number[];
   bucketConvention: string;
@@ -192,8 +199,11 @@ export function getRestRtt(nowMs: number = Date.now()): RestRttSnapshot {
     };
   }
   return {
+    buildSha,
+    bootId,
     pid: process.pid,
     startedAtMs: _startedAtMs,
+    capturedAtMs: nowMs,
     sinceMs: nowMs - _startedAtMs,
     edgesMs: [...REST_RTT_EDGES_MS],
     bucketConvention: '[lower, edge) half-open; the last bucket holds values at or above the last edge',
@@ -202,6 +212,29 @@ export function getRestRtt(nowMs: number = Date.now()): RestRttSnapshot {
     flightCoverage: 'flightHist and maxFlightMs cover rSamples only; a sentFailed send records no duration',
     writers,
   };
+}
+
+function writeRestRttSnapshot(reason: 'hourly' | 'shutdown'): void {
+  const snapshot = getRestRtt();
+  const line = Buffer.from(`[REST-RTT][SNAPSHOT] ${JSON.stringify({ reason, ...snapshot })}\n`);
+  try {
+    // A single synchronous write: shutdown exits immediately after flushing.
+    if (writeSync(2, line) !== line.length) {
+      console.error(`[REST-RTT][SNAPSHOT_FAILED] ${reason} short write at ${snapshot.capturedAtMs}`);
+    }
+  } catch (error) {
+    console.error(`[REST-RTT][SNAPSHOT_FAILED] ${reason} at ${snapshot.capturedAtMs}:`, error);
+  }
+}
+
+/** Called once by the server at startup. The timer does not keep the process alive. */
+export function startRestRttSnapshotLogging(): void {
+  const timer = setInterval(() => writeRestRttSnapshot('hourly'), 60 * 60 * 1000);
+  timer.unref();
+  registerShutdownFlush('rest-rtt', () => {
+    clearInterval(timer);
+    writeRestRttSnapshot('shutdown');
+  });
 }
 
 /** Tests only. */
