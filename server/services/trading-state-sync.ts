@@ -576,11 +576,11 @@ export class TradingStateSync {
    * Phase 27.F.13.O: Refactored to use mode-based global broadcasts
    * Called after any start/stop/mode change action
    *
-   * B-WS-STATUS-PAYLOAD-COMPLETE P-2: `true` means this flag pair is on the wire. This call either
-   * sent the pair or Phase 33.A found that the same pair went out within 250 ms. The dedupe does
-   * not compare the full reconciliation fingerprint, which also includes the mode. `false` means
-   * no pair was sent (no context row, or a failure). The reconciliation guard
-   * records a state as sent only on `true`. The Phase 33.B dedupe was deleted: it keyed on the CURRENT
+   * B-WS-STATUS-PAYLOAD-COMPLETE P-2: `true` means the bridge call resolved or Phase 33.A matched the
+   * cached paper/live flag pair within 250 ms. The cache is set before the bridge attempt. The bridge
+   * settles client sends individually, so `true` is possible with zero deliveries. Mode is outside the
+   * dedupe key. Missing context for both modes or a caught error returns `false`. The reconciliation
+   * guard records the fingerprint on `true`. The Phase 33.B dedupe was deleted: it keyed on the CURRENT
    * mode's flag alone, so with both engines running it dropped a whole snapshot whose other-mode flag
    * had changed, and the guard then recorded the dropped send as sent and never retried it.
    * Residual (unchanged): 33.A's key is the flag pair without `mode`.
@@ -607,7 +607,7 @@ export class TradingStateSync {
       
       if (timeSinceLastBroadcast < this.BROADCAST_DEBOUNCE_MS && this.lastBroadcastPayload.stateKey === stateKey) {
         console.log(`[Phase-33.A] Broadcast debounced (${timeSinceLastBroadcast}ms < ${this.BROADCAST_DEBOUNCE_MS}ms)`);
-        return true; // the identical flag pair is already on the wire (P-2)
+        return true; // Phase 33.A matched the cached pair within 250 ms (P-2).
       }
       
       this.lastBroadcastTime = now;
@@ -785,8 +785,8 @@ export class TradingStateSync {
           if (paperContext || liveContext) {
             // Use a dummy userId for broadcast trigger (actual broadcast is global)
             const triggerUserId = 'system-reconciliation';
-            // B-WS-STATUS-PAYLOAD-COMPLETE P-2: record the state only when it is on the wire, so a
-            // send that did not go out is retried on the next tick instead of being forgotten.
+            // B-WS-STATUS-PAYLOAD-COMPLETE P-2: record the fingerprint on bridge resolution or
+            // Phase 33.A cache match. A false result leaves the fingerprint eligible for retry.
             const sent = await this.broadcastUserUpdate(triggerUserId);
             if (sent) {
               this.lastReconciliationState = currentStateFingerprint;

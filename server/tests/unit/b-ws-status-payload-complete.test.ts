@@ -7,8 +7,8 @@
  * (c) the client folds a payload into the cached status by MERGE (defined keys win), while the 5 s poll still
  *     REPLACES the entry wholesale (no custom merge on the query).
  * (d) the Phase 33.B dedupe is gone: with paper running, a snapshot whose LIVE flag changed is sent.
- * (e) broadcastUserUpdate reports whether the state is on the wire (33.A duplicate → true; nothing sent →
- *     false) and the 30 s reconciliation guard retries a state that did not go out.
+ * (e) broadcastUserUpdate returns true on bridge resolution or a 33.A cache match. Missing context for
+ *     both modes or a caught error returns false, and the 30 s reconciliation guard then retries.
  * (f) residual, pinned so nobody reads P-2 as closing it: 33.A's key is the flag pair without `mode`.
  * (g) the health monitor's engine block reads the shared per-mode truth (DB row + the registry engine's own
  *     isRunning + its cycle clock), reports a DB/registry disagreement, and the liveness invariant keeps the
@@ -134,7 +134,7 @@ describe('(d)(e)(f) the snapshot sender', () => {
     expect(sent).toHaveLength(2);
     expect(sent[1].payload.isEngineActiveLive).toBe(true);
   });
-  it('(e) returns false when nothing went out, true for a 33.A duplicate', async () => {
+  it('(e) returns false for missing context or bridge rejection and true on a 33.A cache match', async () => {
     expect(await sync.broadcastUserUpdate('u1')).toBe(false); // no rows
     rows.paper = { isEngineActive: true }; rows.live = { isEngineActive: false };
     broadcastThrows = 1;
@@ -152,9 +152,9 @@ describe('(d)(e)(f) the snapshot sender', () => {
   });
 });
 
-describe('(e) the 30 s reconciliation guard retries a send that did not go out', () => {
+describe('(e) the 30 s reconciliation guard retries after a false result', () => {
   afterEach(() => { vi.useRealTimers(); });
-  it('records the state only on a real send, so the next tick sends it again', async () => {
+  it('leaves the fingerprint unchanged on bridge rejection and retries next tick', async () => {
     vi.useFakeTimers();
     rows.paper = { isEngineActive: true }; rows.live = { isEngineActive: true };
     broadcastThrows = 1;

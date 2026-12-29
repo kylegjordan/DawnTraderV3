@@ -30,12 +30,12 @@
 +              isEngineActiveLive,        // the live row's flag computed at the top of broadcastUserUpdate
 ```
 
-## P-2 — 33.B deleted; sent-only guard
+## P-2 — 33.B deleted and the guard records on `true`
 ```ts
 -  async broadcastUserUpdate(userId: string): Promise<void> {
 +  async broadcastUserUpdate(userId: string): Promise<boolean> {
      if (!paperContext && !liveContext) { …; return false; }
-     if (timeSinceLastBroadcast < BROADCAST_DEBOUNCE_MS && stateKey matches) { …; return true; } // 33.A dup is on the wire
+     if (timeSinceLastBroadcast < BROADCAST_DEBOUNCE_MS && stateKey matches) { …; return true; } // 33.A cached pair matches
 -    // Phase 33.B … if (this.lastPassiveState === passiveLearning) return; … setTimeout(…, 2000)
 +    const passiveLearning = !isActive;
      … await contextBridge.broadcast(…); return true;
@@ -87,14 +87,16 @@ Existing: 30 unit-test files that import these modules, 449 passed / 5 skipped. 
 
 ## Judgement calls — attack these
 1. **P-5d deletes a warning** (outcome 3) rather than re-grading it. Alternative: keep it with a dedupe. I chose deletion because no threshold on "seconds since last trade" is meaningful under selection-not-frequency, and the engine's liveness already has its own check.
-2. **33.A duplicate returns `true`.** If the earlier send's 250 ms window was itself the reconcile's own send, that is right; if a user send went out with the same pair but the reconcile's fingerprint also covers `tradingMode`, the guard records a fingerprint whose mode part was not sent. Its mode part is display-only (`paperMode`/`liveMode` from rows) — say if you read it otherwise.
+2. **33.A cache match returns `true`.** The cache contains the flag pair from the attempt, and the reconciliation fingerprint also covers `tradingMode`. Its mode part is display-only (`paperMode`/`liveMode` from rows). A resolved bridge call or a cache match can return `true` with zero deliveries.
 3. **S4's own flags still read `|| false`** for one missing row (pre-existing; only both-missing returns `false`). Left; named as a residual.
 4. **`overallOk` now includes a real engine `ok`**, so a stuck or disagreeing engine makes the heartbeat not-ok. Its only reader outside the monitor is the monitoring panel's OK/WARN card (`engine-telemetry.tsx:246-258`, `git grep` at the ref); nothing pages on it (`triggerAutoRecovery` acts on critical anomalies only).
 
 ## Dec 29 Step 4 carries, row 2a0i stays held before Step 6
 
-Langston PROCEED `1587260519159697571` asked for these text carries. C-1 records one registry read site and two caller predicates. C-2 records that `true` covers the pair of engine flags and that mode is outside the dedupe key. C-4 dates the deletion ledger and the three archive names to **Dec 28 UTC**, matching `1a9976bb9` at `23:50:38Z`. C-3 remains a Step 7 observation: `use-trading.tsx` re-merges the newest retained `trading_state_changed` message when the message list changes. Record any correct-then-reverted banner value with the message and poll order.
+Langston PROCEED `1587260519159697571` asked for these text carries. C-1 records one registry read site and two caller predicates. C-4 dates the deletion ledger and the three archive names to **Dec 28 UTC**, matching `1a9976bb9` at `23:50:38Z`. C-3 remains a Step 7 observation: `use-trading.tsx` re-merges the newest retained `trading_state_changed` message when the message list changes. Record any correct-then-reverted banner value with the message and poll order.
 
-**Residual for the completion report and #214 / #297:** P-5d leaves no warning in this monitor for an engine that keeps starting monitoring cycles while the trade pipeline emits nothing. The liveness check observes cycle starts. The residual is recorded on #297 under the existing disposition, with #214 pointing there. It carries no new implementation or release approval.
+**Residual for the completion report and #214 / #297:** P-5d leaves no warning in this monitor for an engine that keeps starting monitoring cycles while the trade pipeline emits nothing. The liveness check observes cycle starts. The #297 note cross-references #214. The #214 entry points to row 2a0i.
+
+**Coltrane readback (2026-12-29 13:47:57Z, request `1587466425357049937`, exact `5ffb89fd5`):** C-1 and C-4 confirmed. C-2 now says `true` means the bridge call resolved or Phase 33.A matched the cached flag pair within 250 ms. Mode is outside the key. The cache is populated before the send attempt and the bridge uses `Promise.allSettled` on client sends. Coltrane's replay reached one delivery with a working socket, `true` with zero deliveries when the socket rejected, and `true` on the same pair 1 ms after a bridge rejection without a second send attempt. The return value is the guard's disposition. Delivery counts come from the bridge. Step 6 remains held.
 
 **Step 7 carries:** compare heartbeat latency against Langston's incumbent sample (5,041 beats, p50 26 ms, p95 44 ms, max 732 ms, warning 200 ms and critical 400 ms, NOT RE-READ here). On the release that carries 2a0i, verify p95 stays below 200 ms, count `[41F-C][RECOVERY][ENGINE]` with a positive control and retain a paper heartbeat with `details.source = 'mode-registry'` and a real `lastTickAgeMs`.
