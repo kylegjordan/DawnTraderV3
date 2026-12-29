@@ -30,6 +30,8 @@ The one-hour timer is unref'd. The named synchronous shutdown hook clears it bef
 
 **Review question:** can the exact same-build evidence be joined across ordinary restarts using §I P10 r4 without losing the identity of a boot, double-counting cumulative lines or treating a missing tail as an observed zero? Step 6 still owes the exact date amendments, coordinated placement and the separately released staging slot.
 
+**Step 4 r4 ruling, 2026-12-29 14:09:41 UTC.** Coltrane PROCEED at `c4600856c9ac77f6bc0fea6f408d971211c1a470` on request `1587471746833846273`, CI `52533503723` seven jobs passed. Both new tests passed independently and failed with the terminal write removed. His separate three-process fixture found five completions across two closed boots, versus nine from summing cumulative lines, and two checkpointed completions with an uncovered tail on the killed boot. Use a terminal receipt per fully covered boot and boundary deltas for partial boots. Record `neverReturned` at both boundaries, distinct pair counts by writer and boot, and partial-boot lifetime maxima as bounds. Missing receipts and boot boundaries are coverage gaps. The accompanying two register amendments spell out the arithmetic, rotation limit and crash coverage. Step 6 still owes the unconditional `expected_by` and `review_by` amendments. Step 7 must verify the serving stderr carrier, rotation reach and boot coverage.
+
 ## What changed (telemetry only: no stamp, ceiling, refusal or decision moves)
 
 **NEW `server/services/market-data/rest-rtt-telemetry.ts` (P7).** Per writer `rest_poller` / `rest_adapter`:
