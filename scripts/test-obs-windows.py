@@ -418,10 +418,6 @@ def declared_suite(m):
              ["STALE B-X cc-b past its review_by", "WINDOW B-D cc-b open"], ["DECISION", "FROM"]),
             ("stale declared window: DECISION stale, no refusal", [dopen(restarts={"one_process": IV}, code="any",
              review_by="2026-12-29T12:00:00Z")], ck(), 0, ["DECISION B-D stale", "IN_WINDOW B-D/cc-b/stale"], []),
-            ("stale undeclared window without a name", [OPEN_T], ck(), 0,
-             ["DECISION B-X stale", "IN_WINDOW B-X/cc-b/stale"], ["DECISION B-X undeclared"]),
-            ("stale undeclared window with a name", [OPEN_T], ck("--in-window", "B-X"), 0,
-             ["DECISION B-X stale", "IN_WINDOW B-X/cc-b/stale"], ["DECISION B-X named"]),
             ("OBJ-8 exit-5 sentence, verbatim", [live(OPEN_T)], ck(), 5, [m.UNNAMED_TEXT % (1, "B-X")], []),
             ("OBJ-8 exit-9 sentence, verbatim", [dopen(restarts={"one_process": IV}, code="any")], ck(), 9,
              [m.HELD_TEXT % (1, "B-D")], []),
@@ -435,6 +431,16 @@ def declared_suite(m):
                 fails += 1
                 print("FAIL declared  %-60s rc=%s want %s, missing/forbidden %r" % (label, rc, want, bad))
                 print("    %r" % both.strip()[:400])
+        # The deploy tool consumes complete, column-zero records from stdout.
+        expected_records = ["DECISION B-X stale", "IN_WINDOW B-X/cc-b/stale"]
+        for label, argv in [("unnamed", ck()), ("named", ck("--in-window", "B-X"))]:
+            total += 1
+            rc, stdout, stderr = run(m, argv, reg(OPEN_T))
+            records = [line for line in stdout.splitlines() if line.startswith(("DECISION ", "IN_WINDOW "))]
+            if rc != 0 or records != expected_records:
+                fails += 1
+                print(f"FAIL stale undeclared ({label}): rc={rc}, stdout={stdout!r}, stderr={stderr!r}")
+
     # The scope's two rule sentences are the contract (OBJ-8): the constants the code prints must carry them.
     total += 1
     if "Legacy windows: before protection starts, name every open window and go." not in m.UNNAMED_TEXT or \
