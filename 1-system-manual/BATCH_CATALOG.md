@@ -1644,7 +1644,7 @@ Kyle decided the retention windows: **2026-09-23** none change, because August's
 
 ## B-DEPLOY-WINDOW-DEPENDENCIES (CC-INFRA, sprint 5h3, KD-284/285, extends #1249) — change-class `non_architecture` — Step 10
 
-The observation-window register can declare restart spans, build pins or dependency sets and a required ancestor. The deploy tool reports its decisions and unresolved names before reset and refuses any release held by declared protection unless PM authorizes R8. Both tools were installed on Dec 28 from `3ceebaf018ae`. Coltrane gave Step 8 PROCEED on Dec 29 at 13:23:17Z after reviewing the scoped C-17 and natural drift receipts. Evidence and limits are in `B_DEPLOY_WINDOW_DEPENDENCIES_CHANGE_LIST.md` §§11–12.
+The observation-window register can declare restart spans, build pins or dependency sets and a required ancestor. The deploy tool reports its decisions and unresolved names before reset and refuses any release held by declared protection unless PM authorizes R8. Both tools were installed on Dec 28 from `3ceebaf018ae`. Coltrane gave Step 8 PROCEED on Dec 29 at 13:23:17Z after reviewing the scoped C-17 and natural drift receipts. The reviewed C-17 assertions landed in `21fc56c5f` on Dec 29 at 16:16 UTC. Evidence and limits are in `B_DEPLOY_WINDOW_DEPENDENCIES_CHANGE_LIST.md` §§11–12.
 
 ## B-CLOSE-WRITER-COSTS (CC-A, sprint plan row 72; Phase-19 row `3n.u3`; Kyle KD-17, KD-24, KD-27, KD-45) — change-class `architecture` — ✅ **CLOSED 2026-11-14** (Step 8 PROCEED by Langston, Discord `1570999454561996932`; report `Batch Completion/B_CLOSE_WRITER_COSTS_COMPLETION_REPORT.md`)
 
