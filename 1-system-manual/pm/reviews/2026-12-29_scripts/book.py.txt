@@ -162,6 +162,43 @@ for i,d in enumerate(x['weeks']):
 put(w,20,12,'Weeks up',bold=True);put(w,21,12,'Weeks down',bold=True)
 for c_ in 'MO': put(w,20,13 if c_=='M' else 15,f'=COUNTIF({c_}5:{c_}19,">0")',bold=True);put(w,21,13 if c_=='M' else 15,f'=COUNTIF({c_}5:{c_}19,"<0")',bold=True)
 wid(w,{'A':24,'K':3});[w.column_dimensions.__getitem__(L(j)).__setattr__('width',14) for j in [*range(2,11),*range(12,17)]]
+# ---------- how long trades stay open
+AG=json.load(open('age.json'));NB=['Within 2 hours','2 to 5 hours','5 to 12 hours','12 hours to 1 day','1 to 2 days','2 to 5 days','5 days to 1 week','1 week to 1 month','Over 1 month','Still open']
+w=sh('How long trades stay open','How long do trades stay open?','xStocks, last 90 days, sell at target, random pick, 500 accounts. Calendar time from buy to sale. Each trade is counted once, so a row adds to 100%.')
+r=4
+for a,n in (('A','5 slots'),('B','20 slots')):
+    for s_ in (None,.2,.3,.4,.5):
+        put(w,r,1,f"{n}  |  {'No stop' if s_ is None else f'{s_:.0%} stop'}",bold=True,size=11);head(w,r+1,1,['Target','Trades per account',*NB,'Check','Sold: average days','Sold: middle, days','Winners: average days','Losers: average days','Still open: days so far']);w.row_dimensions[r+1].height=42;r+=2
+        for t in TT[:5]:
+            x=next(q for q in AG if q['ac']==a and q['s']==s_ and q['t']==t);put(w,r,1,t,'0%');put(w,r,2,x['per'],'0.0')
+            for j,v in enumerate(x['share']): put(w,r,3+j,v,'0.0%')
+            put(w,r,13,f'=SUM(C{r}:L{r})','0%')
+            for j,k_ in enumerate(('avgC','medC','avgW','avgL','avgO')): put(w,r,14+j,x[k_] if x[k_] is not None else 'none','0.0')
+            r+=1
+        r+=1
+for i,t in enumerate(['The test only trades US hours (6.5 hours a day), so almost nothing can close between 5 and 12 hours: that falls overnight.','Trades still open were bought at different times, some only days before the end. Their final length is not known.','A stop sale happens at the next hour, not at the moment the stop is reached.']): put(w,r+i,1,'• '+t)
+[w.column_dimensions.__getitem__(L(j)).__setattr__('width',13) for j in range(1,19)]
+# ---------- conditions at the buy
+EO=json.load(open('entry_out.json'));w=sh('Conditions at the buy','Did what was happening at the buy separate winners from losers?','xStocks, 5% target, 20% stop. Every possible buy, valued after 14 days if still open. Rules were written before the run.')
+head(w,4,1,['Condition at the buy','Jul-Aug: lowest third','Jul-Aug: highest third','Jul-Aug: chance of luck','Sep-Dec: lowest third','Sep-Dec: highest third','Sep-Dec: chance of luck','Same direction both times?','Passed?']);w.row_dimensions[4].height=42;r=5
+LB={'SPYx since yesterday':"SPYx move since yesterday's close",'SPYx 5 days':'SPYx move over 5 days','SPYx 20 days':'SPYx move over 20 days','SPYx daily range':'SPYx average daily range, 10 days','Names above 20-day average':'Share of the 50 names above their 20-day average','Name since yesterday':"The name's move since yesterday's close",'Name 5 days':"The name's move over 5 days",'First hour':'First hour of the session (no / yes)','Quarterly report within 14 days':'Quarterly report within 14 days (no / yes)'}
+for nm_,lb in LB.items():
+    p,q=[next(x for x in EO if x['name']==nm_ and x['per']==z and x['hz']==14 and not x.get('reg')) for z in ('find','check')]
+    put(w,r,1,lb)
+    for j,v in enumerate((p['low'],p['high'])): put(w,r,2+j,v,'0.00%;[Red]-0.00%')
+    put(w,r,4,p['p'],'0.0%')
+    for j,v in enumerate((q['low'],q['high'])): put(w,r,5+j,v,'0.00%;[Red]-0.00%')
+    put(w,r,7,q['p'],'0.0%');same=(p['rho']>0)==(q['rho']>0);put(w,r,8,'Yes' if same else 'No');put(w,r,9,'Yes' if same and p['p']<=.05 and q['p']<=.05 else 'No',bold=True);r+=1
+r+=1
+for t in ['To pass: the same direction in both periods, and a chance of luck of 5% or less in both. Nothing passed.','Direction is judged on all buys together, not only the two outer thirds.','For all six price-move conditions, the lowest third beat the highest third in both periods: buys after weakness did better than buys after strength. They overlap heavily, so this is one clue, not six.','Each period holds only about 4 to 6 separate two-week stretches.','Quarterly reports are known for 34 of the 50; the filing date stands in for the earnings date.']: put(w,r,1,'• '+t);r+=1
+r+=1;put(w,r,1,'Our own regime reading at the buy, Sep-Dec only (too few readings before that to test)',bold=True,size=11);head(w,r+1,1,['Regime','Sep 14-Oct 30: average','Buys','Oct 31-Dec 14: average','Buys']);r+=2
+for g_ in sorted({x['name'] for x in EO if x.get('reg')}):
+    put(w,r,1,g_)
+    for j,h_ in enumerate(('first half','second half')):
+        x=next((x for x in EO if x.get('reg') and x['name']==g_ and x['per']==h_),None)
+        if x: put(w,r,2+2*j,x['mean'],'0.00%;[Red]-0.00%');put(w,r,3+2*j,x['n'],'0')
+    r+=1
+wid(w,{'A':52});[w.column_dimensions.__getitem__(L(j)).__setattr__('width',16) for j in range(2,10)]
 # ---------- trades
 ny=lambda m:D.datetime.fromtimestamp(m*60,D.timezone.utc).astimezone(NY).replace(tzinfo=None)
 chk=[]
@@ -254,7 +291,7 @@ b=25+len(P2)+1;txt(b,'Limits',bold=True,size=11)
 for i,s in enumerate([f'{N:,} combinations are listed, so the best-looking one is flattered by chance. Only the main case was named in advance.','One 15-week stretch in which the market slipped 3 to 4%, with most names moving together. It cannot show how this would do in a rising market.','Past prices with modelled fills, not real orders. Spreads were measured in September and held fixed after that. 6 of the 468 xStocks quoted then are no longer in our feed; none is among the 50.','Main case against the bar set beforehand (beat holding the same names by 2 points, ahead in both halves, above zero in both accounts): not met.','Checked: a second script, written separately from the written rules, matched all 102,400 trade outcomes it was given and the main result to the cent on 5 slots.']): txt(b+1+i,'• '+s)
 b+=7;put(S,b,1,'Check: trades add up to the account (should be 0)');put(S,b,4,'='+'+'.join('ABS(%s)'%c for c in chk),'0.00')
 wid(S,{'A':38,'B':11,'C':13,'D':13,'E':15,'F':14,'G':18,'H':13,'I':11})
-order=['Summary','Settings','Matrix A - 5 slots','Matrix B - 20 slots','Daily 90 days','Weekly 15 weeks','Winning and losing periods','Fresh weekly starts','Target or ratchet','Trades A','Trades B','Each xStock alone','Winners and losers','Do the traits hold up','Crypto','All results'];wb._sheets=[wb[n] for n in order]
+order=['Summary','Settings','Matrix A - 5 slots','Matrix B - 20 slots','Daily 90 days','Weekly 15 weeks','Winning and losing periods','How long trades stay open','Fresh weekly starts','Target or ratchet','Trades A','Trades B','Each xStock alone','Winners and losers','Do the traits hold up','Conditions at the buy','Crypto','All results'];wb._sheets=[wb[n] for n in order]
 for r in range(7,11): S.cell(r,7).alignment=Alignment(horizontal='center')
 for r in range(7,11): S.cell(r,9).alignment=Alignment(horizontal='right')
 for w in wb: w.page_setup.orientation='landscape';w.page_setup.fitToWidth=1;w.page_setup.fitToHeight=0;w.sheet_properties.pageSetUpPr.fitToPage=True

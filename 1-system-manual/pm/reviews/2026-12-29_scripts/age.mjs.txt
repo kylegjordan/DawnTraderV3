@@ -1,0 +1,14 @@
+// how long trades stay open: every buy made by the simulated accounts, last 90 days, sell at target
+import fs from 'fs'; import {load,outcomes,account,pct,mean,f64,TS,SS} from './sim.mjs';
+const NS=+process.argv[2]||500,W=load('xstock','reg'),{B,P,px,g}=W,end=B-1,st=g.day.findIndex(x=>x>='2026-09-30');
+const cells=[];for(let s=0;s<5;s++)for(let t=0;t<5;t++)cells.push([t,s,0]);const O=outcomes(W,{cells,from:st}),C=cells.length;
+const mm=[];for(let n=0;n<P;n++)mm.push(f64(`min/xstock_${n}.bin`));
+const memo=new Map(),hit=(n,e,x,t)=>{const k=`${n}|${e}|${x}|${t}`;if(memo.has(k))return memo.get(k);const a=mm[n],s=O.Sx[n*B+x],Pp=(1+TS[t])/O.Q[n*B+e]*1.0005;let lo=0,hi=a.length/5;while(lo<hi){const m=(lo+hi)>>1;a[m*5]<g.start[x]?lo=m+1:hi=m}let r=g.end[x];for(;a[lo*5]<g.end[x];lo++)if(a[lo*5+2]*(1-s)>=Pp){r=a[lo*5];break}memo.set(k,r);return r};
+if(process.argv[3]==='dump'){const c=cells.findIndex(z=>z[0]===1&&z[1]===1),o=[];for(let n=0;n<P;n++)for(let e=st;e<B;e++){const id=(n*B+e)*C+c;if(O.Q[n*B+e]>0&&O.X[id]>=0){const x=O.X[id],k=O.K[id];o.push([n,e,x,k,(k===1?hit(n,e,x,1):g.start[x])-g.start[e]])}}fs.writeFileSync('dump_age.json',JSON.stringify(o));process.exit()}
+const L=[2,5,12,24,48,120,168,720].map(h=>h*60),res=[],last=g.end[end];
+for(const [ac,o] of [['A',{slots:5,size:45}],['B',{slots:20,size:40}]])for(let c=0;c<C;c++){const bk=Array(10).fill(0),win=Array(10).fill(0),los=Array(10).fill(0);let n=0;const dc=[],dw=[],dl=[],dop=[],da=[];
+  for(let s=1;s<=NS;s++){const r=account(W,O,c,{...o,start:st,end,seed:s});for(const z of r.closed){const out=z.k===1?hit(z.n,z.e,z.x,cells[c][0]):g.start[z.x],a=out-g.start[z.e];let i=L.findIndex(x=>a<=x);if(i<0)i=8;bk[i]++;(z.r>0?win:los)[i]++;n++;dc.push(a/1440);(z.r>0?dw:dl).push(a/1440);da.push(a/1440)}
+    for(const z of r.open){bk[9]++;n++;const a=(last-g.start[z.e])/1440;dop.push(a);da.push(a)}}
+  res.push({ac,t:TS[cells[c][0]],s:SS[cells[c][1]],per:n/NS,share:bk.map(x=>x/n),win:win.map(x=>x/n),los:los.map(x=>x/n),avgC:mean(dc),medC:pct(dc,.5),avgW:mean(dw),medW:pct(dw,.5),avgL:dl.length?mean(dl):null,medL:dl.length?pct(dl,.5):null,avgO:mean(dop),avgAll:mean(da)})}
+fs.writeFileSync('age.json',JSON.stringify(res));const f=x=>(100*x).toFixed(0).padStart(3);
+for(const r of res)console.log(r.ac,String(r.s).padEnd(4),String(r.t).padEnd(4),r.per.toFixed(1).padStart(6),'|',r.share.map(f).join(' '),'| closed avg/med',r.avgC.toFixed(1),r.medC.toFixed(1),'win',r.avgW.toFixed(1),r.medW.toFixed(1),'loss',r.avgL?.toFixed(1),r.medL?.toFixed(1),'open',r.avgO.toFixed(1),'all',r.avgAll.toFixed(1));

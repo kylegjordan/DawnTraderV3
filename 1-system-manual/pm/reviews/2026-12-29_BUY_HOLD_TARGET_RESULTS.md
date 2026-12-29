@@ -30,3 +30,20 @@ Exploratory; changes no trading number. Plan r2 `ea9e4acab` run as written; work
 | 15 weeks, 20 slots | 6.9 | $14.22 | 8.1 | -$17.20 |
 
 Averaged over all accounts, 7 of the 15 weeks were up and 8 down; worst week to Nov 20 (-$14.87 and -$56.04), best to Nov 27 (+$9.19 and +$34.87).
+
+## How long trades stay open (KD-292; last 90 days, 5 slots, sell at target, 500 accounts, calendar time)
+| 5% target | sold within 5 days | 5 days to 1 month | over 1 month | still open | sold: average / middle days |
+|---|---|---|---|---|---|
+| no stop | 11% | 45% | 5% | 39% | 13.4 / 11.0 |
+| 20% stop | 13% | 48% | 11% | 28% | 16.1 / 12.0 |
+| 30% stop | 12% | 47% | 8% | 33% | 15.0 / 12.0 |
+| 40% stop | 11% | 46% | 7% | 36% | 14.4 / 12.0 |
+| 50% stop | 11% | 45% | 6% | 37% | 14.2 / 12.0 |
+
+All buckets, targets and both accounts: workbook sheet "How long trades stay open". Separate script: 719 of 719 holding times agree.
+
+## Conditions at the buy (KD-292; rules in 2026-12-29_ENTRY_CONDITIONS_PLAN.md)
+**None of the nine conditions passed.** SPYx over 20 days was closest in July-August (p 0.024) and faded in September-December (p 0.66, same direction). SPYx daily range passed the first period (p 0.048) and reversed in the second. The nearest in the second period was the share of names above their 20-day average (p 0.092; 0.67 in the first).
+**One lean, not proof:** for all six price-move conditions the lowest third beat the highest third in both periods (buys after weakness did better). They overlap, so it is one clue. Because nothing passed, no filter was run on the accounts, as the rules said.
+**Regime (our own reading, September-December only):** no regime with 100 or more buys was positive in either half, and the ranking flipped between halves.
+**Checks:** 1,945 entry rows rebuilt by a separate script, no value differs (3 rows differ only in how a missing value is written); the correlations recomputed with a library match to three decimals. **Limits:** about 4 and 6 separate two-week stretches; quarterly reports known for 34 of 50. Not reviewed yet.

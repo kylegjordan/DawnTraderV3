@@ -1,0 +1,43 @@
+import json,numpy as np,sys
+R=json.load(open('entry.json'));nm=['SPYx since yesterday','SPYx 5 days','SPYx 20 days','SPYx daily range','Names above 20-day average','Name since yesterday','Name 5 days','First hour','Quarterly report within 14 days'];col=[5,6,7,8,9,10,11,2,12]
+def rk(x):
+    u,i,c=np.unique(x,return_inverse=True,return_counts=True);return (np.cumsum(c)-(c-1)/2)[i]
+out=[]
+for per,a,b in (('find','2026-07-01','2026-08-28'),('check','2026-09-14','2026-12-14')):
+    Q=[r for r in R if a<=r[1]<=b];ds=sorted({r[1] for r in Q});dn={d:i for i,d in enumerate(ds)};nb=max(r[14] for r in Q)
+    # panel day x slot(name,hour-of-day) for sliding
+    first={}
+    for r in Q: first[r[1]]=min(first.get(r[1],10**9),r[14])
+    D=len(ds);S=50*7
+    def panel(k):
+        M=np.full((D,S),np.nan)
+        for r in Q:
+            if r[k] is not None: M[dn[r[1]],r[0]*7+min(6,r[14]-first[r[1]])]=r[k]
+        return M
+    for hz,y in ((14,3),(28,4)):
+        Y=panel(y)
+        for name,c in zip(nm,col):
+            X=panel(c)
+            def rho(X,Y):
+                ok=~np.isnan(X)&~np.isnan(Y);x=rk(X[ok]);v=rk(Y[ok]);return np.corrcoef(x,v)[0,1]
+            r0=rho(X,Y)
+            if hz==14:
+                if c==2:
+                    rng=np.random.default_rng(1);h=X.reshape(D,50,7);cnt=0;n=2000;y3=Y.reshape(D,50,7)
+                    for _ in range(n):
+                        p=np.argsort(rng.random((D,7)),1);cnt+=abs(rho(np.take_along_axis(h,p[:,None,:].repeat(50,1),2),y3))>=abs(r0)
+                    pv=(cnt+1)/(n+1)
+                else:
+                    z=[rho(np.roll(X,k,0),Y) for k in range(1,D)];pv=(1+sum(abs(q)>=abs(r0) for q in z))/D
+            else: pv=None
+            ok=~np.isnan(X)&~np.isnan(Y);x=X[ok];v=Y[ok]
+            if c in(2,12): lo,hi=v[x==0].mean(),v[x==1].mean();cut=None
+            else: q=np.quantile(x,[1/3,2/3]);lo,hi=v[x<=q[0]].mean(),v[x>=q[1]].mean();cut=q.tolist()
+            out.append(dict(per=per,hz=hz,name=name,rho=float(r0),p=pv,low=float(lo),high=float(hi),n=int(ok.sum()),days=D,cut=cut,mean=float(v.mean())))
+            print(per,hz,name.ljust(32),f"rho {r0:+.3f} p {pv if pv is None else round(pv,3)} low {100*lo:+.2f}% high {100*hi:+.2f}% n {ok.sum()} cut {cut and [round(100*z,2) for z in cut]}")
+g={}
+for h,a,b in (('first half','2026-09-14','2026-10-30'),('second half','2026-10-31','2026-12-14')):
+    for r in R:
+        if a<=r[1]<=b and r[13] and r[3] is not None: g.setdefault((r[13],h),[]).append(r[3])
+for k,v in sorted(g.items()): print(k,len(v),f"{100*np.mean(v):+.2f}%");out.append(dict(per=k[1],hz=14,name=k[0],mean=float(np.mean(v)),n=len(v),reg=1))
+json.dump(out,open('entry_out.json','w'))

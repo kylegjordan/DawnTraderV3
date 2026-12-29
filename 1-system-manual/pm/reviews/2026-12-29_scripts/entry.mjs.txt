@@ -1,0 +1,15 @@
+// table of every possible buy: result after 14 and 28 days, and what was known at the buy
+import fs from 'fs'; import {load,outcomes} from './sim.mjs';
+const W=load('xstock','reg'),{B,P,px,g,lastBar,days,fee}=W,SPY=W.m.names.indexOf('SPY/USD'),from=g.day.findIndex(d=>d>='2026-07-01'),O=outcomes(W,{cells:[[1,1,0]],from});
+const di=new Int32Array(B);days.forEach((d,i)=>{});let k=0;for(let b=0;b<B;b++){while(days[k]!==g.day[b])k++;di[b]=k}
+const N=P+1,ix=n=>n===P?SPY:n,D=days.length,cl=[],hi=[],lo=[];
+for(let q=0;q<N;q++){const n=ix(q),c=Array(D).fill(NaN),h=Array(D).fill(-Infinity),l=Array(D).fill(Infinity);for(let b=0;b<B;b++)if(px(n,b,3)>0){const d=di[b];c[d]=px(n,b,3);h[d]=Math.max(h[d],px(n,b,1));l[d]=Math.min(l[d],px(n,b,2))}for(let d=1;d<D;d++)if(!(c[d]>0))c[d]=c[d-1];cl.push(c);hi.push(h);lo.push(l)}
+const f=JSON.parse(fs.readFileSync('../val/fund.json')),f2=JSON.parse(fs.readFileSync('../val2/fund.json')),F={...f,...f2},fil=W.m.names.slice(0,P).map(s=>{const z=F[s.replace('/USD','')+'xUSD'];return z?[...new Set(z.map(x=>x[0]))].map(d=>Date.parse(d)/6e4):null});
+const reg=new Map();for(const l of fs.readFileSync('regime.csv','utf8').trim().split(/\r?\n/).slice(1)){const [s,h,r,c]=l.split(',');if(r)reg.set(s+'|'+h,r)}
+const S=P,rows=[];const after=(b,n,dd)=>{const t=g.start[b]+dd*1440;let j=b;while(j+1<B&&g.end[j+1]<=t)j++;return j};
+for(let n=0;n<P;n++)for(let e=from;e<B;e++){const o=px(n,e,0),so=px(SPY,e,0),d=di[e],id=n*B+e;if(!(o>0)||!(so>0)||d<21)continue;const r=dd=>{if(g.start[e]+dd*1440>g.end[B-1])return null;const j=after(e,n,dd);return O.X[id]>=0&&O.X[id]<=j?O.R[id]:O.Q[id]*O.bidLast[n*B+j]*(1-fee.t)-1};
+ let rg=0;for(let i=d-10;i<d;i++)rg+=(hi[S][i]-lo[S][i])/cl[S][i]/10;let br=0;for(let q=0;q<P;q++){let m=0;for(let i=d-20;i<d;i++)m+=cl[q][i]/20;br+=cl[q][d-1]>m?1/P:0}
+ let ea=null;if(fil[n]){const t=g.start[e];ea=fil[n].some(z=>z>=t-1440&&z<=t+14*1440)?1:0}
+ const T=new Date(g.start[e]*6e4).toISOString();let rr=null;for(const off of[0,-1,1]){const u=new Date((g.start[e]+off*60)*6e4).toISOString();rr??=reg.get(W.m.names[n]+'|'+u.slice(0,10)+' '+u.slice(11,13))??null}
+ rows.push([n,g.day[e],e===0||di[e-1]!==d?1:0,r(14),r(28),so/cl[S][d-1]-1,so/cl[S][d-5]-1,so/cl[S][d-20]-1,rg,br,o/cl[n][d-1]-1,o/cl[n][d-5]-1,ea,rr,e])}
+fs.writeFileSync('entry.json',JSON.stringify(rows));console.log(rows.length,rows[0],'reports known',fil.filter(Boolean).length,fil[0]?.length,'with regime',rows.filter(r=>r[13]&&r[1]>='2026-09-14').length);
