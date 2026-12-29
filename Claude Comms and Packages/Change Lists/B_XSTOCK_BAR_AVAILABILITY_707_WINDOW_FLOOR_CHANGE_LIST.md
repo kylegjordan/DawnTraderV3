@@ -180,7 +180,7 @@ The read's output is now at a ref: `Claude Comms and Packages/Change Lists/evide
 
 ## The Dec 29 preview read, 03:20Z — graded against the rules above — NOT YET REVIEWED (Langston is off under the usage stop, KD-106/KD-272)
 
-**Evidence at a ref:** `Claude Comms and Packages/Change Lists/evidence/707-read-2026-12-29-0320/` (this commit): every harness output, `read.log`, `job.log`, `pool.log`, and `engine-log-extract.txt` (the 25.7 MB engine log stays out of git; its sha256 `ced781138660288543fa7b60b5dde257810738101cdbb1532932fb96947da54b` is in the extract). The runner as it ran, and its pool check, are now at `server/scripts/w20c/runner/` (they lived in CC-B's scratch folder).
+**Evidence at a ref:** `Claude Comms and Packages/Change Lists/evidence/707-read-2026-12-29-0320/` (this commit): every harness output, `read-log.txt`, `job-log.txt`, `pool-log.txt`, and `engine-log-extract.txt` (the 25.7 MB engine log stays out of git; its sha256 `ced781138660288543fa7b60b5dde257810738101cdbb1532932fb96947da54b` is in the extract). The runner as it ran, and its pool check, are now at `server/scripts/w20c/runner/` (they lived in CC-B's scratch folder).
 
 **How it ran.** Unattended Windows task, job 03:20:02Z to 03:29:07Z, attempt 1, exit 0, 42 `dt-sql` calls. Harness `7f11e6c0c`, clean. Graded with `--expect-serving cb572666b`: serving guard PASS, span PASS (no reset inside it; pm2 restarts 731 at start and end; pid 153873). Pool at start: no row. Pool at end: one scheduled row, `db-pool-wait:dawntrader_main`, started 03:26:39Z, last 03:27:39Z, 47 waits over 1 s, max 1,180 ms at `xstock_spot_ticker_snap`; not acked, not touched. The stored read ended 03:28:12Z, inside the 05:45Z bound.
 
