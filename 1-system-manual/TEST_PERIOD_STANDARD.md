@@ -1,6 +1,7 @@
 # TEST PERIOD STANDARD: when a test may forbid restarts or deploys
 
-**Owner:** PM Claude. **Decision:** KD-285 (Kyle, 2026-12-28; `1-system-manual/pm/DECISIONS.md`). **Agreed by:** Langston (Discord 1587206030155194382) and Coltrane (2026-12-28T19:30:28Z), on r16 at `05b7a30f4`. **Two additions are not in r16:** the 72-hour counting sentence under "What keeps it rare" (Coltrane's own, the condition of that yes) and the interim check in R9's last bullet (Langston's). Langston approved both here: Discord 1587211712543858901. Drafts, and who changed what: `Claude Comms and Packages/Langston Design Asks/KD-285_test_period_criteria_r16.md`.
+**Owner:** PM Claude. **Decision:** KD-285 (Kyle, 2026-12-28; `1-system-manual/pm/DECISIONS.md`). **Agreed by:** Langston (Discord 1587206030155194382) and Coltrane (2026-12-28T19:30:28Z), on r16 at `05b7a30f4`. Langston also approved the 72-hour counting sentence under "What keeps it rare" and the interim build check in R9 (Discord 1587211712543858901). Drafts, and who changed what: `Claude Comms and Packages/Langston Design Asks/KD-285_test_period_criteria_r16.md`.
+**Deploy-tool reference:** KD-284 C-3 aligns the operating instructions below with the installed pair from `3ceebaf01`, confirmed in the Step 10 owner documents at `947bb895b` (Coltrane request 1587568777594151168).
 **This file is the one home of the rule.** Steps 1, 2, 4 and 6 point here and restate nothing. It is about tests on staging. How to file a register row is in `scripts/obs-windows.py`; the duty to file one is `workflow-02-audit-and-plan` item 5 (KD-56, unchanged).
 
 ## The rule
@@ -23,7 +24,7 @@
 6. **The measurement has been shown catching a known case.**
 
 **R3. Declare two things, separately.**
-- Restarts: `any` by default. Declare `one process` only for the span that qualifies under R2.3. Apply that test even when counters are saved per boot.
+- Use `restarts: "any"` by default in a declared row. Use `one_process` only for the span that qualifies under R2.3, including when counters are saved per boot. A declared row supplies both `restarts` and `code` (`scripts/obs-windows.py:362-367`).
 - Code: any · the instrument, the measured code and the effective settings stay fixed across builds, restarts allowed between sessions · one named build, with a written exception procedure.
 
 **R4. Length.**
@@ -64,16 +65,16 @@ The check on the live build must see the changed path do its job. "Nothing went 
 
 **R8. What always goes through, by way of PM:** a live break, money or data at risk, security. The run follows its own declared loss rule, for a one-process run and a one-named-build run alike. Record the affected evidence and what replaces it, or that nothing does, and PM tells Kyle of that loss.
 
-**R9. The register row stays at Step 2.** With a valid register, `check` requires `--in-window` to name every row in the `open` state. A stale row may be named or omitted and appears in the deploy notice either way. An unknown, closed, or repeated name makes `check` return 7; a deploy that leaves any `open` row unnamed returns 5 (`scripts/obs-windows.py:253-274`, `scripts/dt-deploy.sh:479-508`).
+**R9. File the register row at Step 2.** With a valid register, name each open legacy window and each open declared window with an unresolved dependency or ancestor using `--in-window`. Stale rows appear in the notice whether named or omitted. An unknown, closed or repeated name returns 7 from the checker and 5 from the deploy command. After valid names, declared protection returns 9 before the check for any required name that is still missing. A missing required name returns 5, including on the R8 route (`scripts/obs-windows.py:543-554`, `:601-646`, `scripts/dt-deploy.sh:348-374`).
 - At Step 2, mark measurement as pending in `detail`. Use a provisional `end` for a timed window or `expected_by` for an event window, plus `review_by` in either case.
-- Before the first protected action, land amendments to the applicable dates on the branch `dt-deploy` reads, and record the action that starts protection in `detail`. If collection starts at boot, land those amendments before launching the batch's deploy (`scripts/obs-windows.py:124-157`, `scripts/dt-deploy.sh:276-303`).
-- Before protection starts, an otherwise eligible deploy may proceed without consulting the owner. It must name the row while the row is `open`. The tool writes the notice before moving the tree and refuses if it cannot write it. The alert is best effort (`scripts/dt-deploy.sh:479-508`).
-- Once declared protection starts, which includes any setup the run depends on, naming is not permission. The tool still lets a named deploy through and only tells the owner. Follow the declared hold or use R8. A deploy that breaches the hold is recorded under R7 with its cause.
+- Before the first protected action, land amendments to the applicable dates on the branch `dt-deploy` reads, and record the action that starts protection in `detail`. If collection starts at boot, land those amendments before launching the batch's deploy (`scripts/obs-windows.py:274-288`, `:451-468`, `scripts/dt-deploy.sh:345-352`).
+- Before protection starts, an otherwise eligible deploy may proceed without consulting the owner. Name any row required above. The tool writes the in-window notice before moving the tree and refuses if it cannot write it. The alert is best effort (`scripts/dt-deploy.sh:561-587`, `:596`).
+- Include any setup that the run depends on in the protected span. The tool refuses a deploy that conflicts with in-force declared protection even if the window is named. Follow the declared hold or use R8 through PM. Record any breach and its cause under R7 (`scripts/obs-windows.py:572-614`, `:630-645`).
 - To verify a no-deploy hold, check the deploy clone's reflog from the declared start of protection through the end of the hold, and beside it the running process's own build stamp — and, where the hold pins a value the process loads at boot, that value as the running process loaded it, never as the file on disk reads. A clone whose HEAD never moved is no proof of what the app was serving. Record the build stamp and any pinned boot-loaded values for every process that serves during the hold, including the process already running when protection begins. Record the process restart count and uptime at both ends of each interval that requires one process. **Until the build stamp (`B-MEASUREMENT-BUILD-STAMP`, P-8) serves on staging**, there is no stamp to read: verify from the deploy record, the clone's reflog, and the pm2 restart count and uptime at both ends of the hold.
 
-**R10. What the tool does not do.**
-- It works by batch name only. Naming files or tables in a row changes nothing until `B-DEPLOY-WINDOW-DEPENDENCIES` ships. After that a hold covers only what it names: files, tables, settings and shared services.
-- A `hold` record is for landed work waiting its turn to deploy. It is printed and refuses nothing, so nobody may cite one as a gate. Making it refuse belongs to `B-DEPLOY-WINDOW-DEPENDENCIES`.
+**R10. What the deploy tool checks.**
+- A declared restart span stands on its own. Code protection applies to the named build or dependencies during their declared span. An optional `contains` requirement also guards against rollback while the row stays open, including before the restart span starts (`scripts/obs-windows.py:572-614`).
+- A `hold` record shows whether a landed batch is in the target release. It is informational (`scripts/dt-deploy.sh:390-399`).
 
 ## What the outside evidence supports
 
