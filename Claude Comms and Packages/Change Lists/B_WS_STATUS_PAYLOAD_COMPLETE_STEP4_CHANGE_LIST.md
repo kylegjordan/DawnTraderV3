@@ -11,7 +11,7 @@
 **Register row (KD-285):** DEPLOY_WINDOWS open row for this batch, **NO HOLD**. Still passes at this ref: the deciding quantity is the Step 7 UI read; nothing here carries evidence across a restart or a deploy.
 
 ## Files (11)
-`server/services/trading-state-sync.ts` · `server/services/health-monitor.ts` · `server/services/active-engine-service.ts` · `shared/engine-active.ts` · `client/src/hooks/use-trading.tsx` · `client/src/components/monitoring/engine-telemetry.tsx` · NEW `server/tests/unit/b-ws-status-payload-complete.test.ts` · `1-system-manual/DELETED_COMPONENTS_LOG.md` · three NEW `_archive/deleted-code/*.20261229-B-WS-STATUS-PAYLOAD-COMPLETE.ts.removed`.
+`server/services/trading-state-sync.ts` · `server/services/health-monitor.ts` · `server/services/active-engine-service.ts` · `shared/engine-active.ts` · `client/src/hooks/use-trading.tsx` · `client/src/components/monitoring/engine-telemetry.tsx` · NEW `server/tests/unit/b-ws-status-payload-complete.test.ts` · `1-system-manual/DELETED_COMPONENTS_LOG.md` · three NEW `_archive/deleted-code/*.20261228-B-WS-STATUS-PAYLOAD-COMPLETE.ts.removed` (UTC date corrected in the carry below).
 
 ## P-1 — both flags on every `trading_state_changed`
 `trading-state-sync.ts` new private `readEngineFlags(source)`: both rows; a missing row raises `raiseSystemContextRowMissingAlert` (never throws) and leaves that flag **undefined**.
@@ -90,3 +90,11 @@ Existing: 30 unit-test files that import these modules, 449 passed / 5 skipped. 
 2. **33.A duplicate returns `true`.** If the earlier send's 250 ms window was itself the reconcile's own send, that is right; if a user send went out with the same pair but the reconcile's fingerprint also covers `tradingMode`, the guard records a fingerprint whose mode part was not sent. Its mode part is display-only (`paperMode`/`liveMode` from rows) — say if you read it otherwise.
 3. **S4's own flags still read `|| false`** for one missing row (pre-existing; only both-missing returns `false`). Left; named as a residual.
 4. **`overallOk` now includes a real engine `ok`**, so a stuck or disagreeing engine makes the heartbeat not-ok. Its only reader outside the monitor is the monitoring panel's OK/WARN card (`engine-telemetry.tsx:246-258`, `git grep` at the ref); nothing pages on it (`triggerAutoRecovery` acts on critical anomalies only).
+
+## Dec 29 Step 4 carries, row 2a0i stays held before Step 6
+
+Langston PROCEED `1587260519159697571` asked for these text carries. C-1 records one registry read site and two caller predicates. C-2 records that `true` covers the pair of engine flags and that mode is outside the dedupe key. C-4 dates the deletion ledger and the three archive names to **Dec 28 UTC**, matching `1a9976bb9` at `23:50:38Z`. C-3 remains a Step 7 observation: `use-trading.tsx` re-merges the newest retained `trading_state_changed` message when the message list changes. Record any correct-then-reverted banner value with the message and poll order.
+
+**Residual for the completion report and #214 / #297:** P-5d leaves no warning in this monitor for an engine that keeps starting monitoring cycles while the trade pipeline emits nothing. The liveness check observes cycle starts. The residual is recorded on #297 under the existing disposition, with #214 pointing there. It carries no new implementation or release approval.
+
+**Step 7 carries:** compare heartbeat latency against Langston's incumbent sample (5,041 beats, p50 26 ms, p95 44 ms, max 732 ms, warning 200 ms and critical 400 ms, NOT RE-READ here). On the release that carries 2a0i, verify p95 stays below 200 ms, count `[41F-C][RECOVERY][ENGINE]` with a positive control and retain a paper heartbeat with `details.source = 'mode-registry'` and a real `lastTickAgeMs`.

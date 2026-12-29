@@ -66,7 +66,8 @@ export function livenessSplitsForMode(
  * B-WS-STATUS-PAYLOAD-COMPLETE P-5 (#214) — the ONE per-mode "is the engine running" read.
  * `dbActive` is the DB SSOT `system_context.isEngineActive` for the row the caller holds (null when the
  * row is missing — never invented); `engine` is the instance the mode registry holds (null when none).
- * The liveness invariant and the health monitor's engine block both read it, so the two cannot drift.
+ * The liveness invariant and the health monitor share this read site. The invariant tests instance
+ * presence, while the health monitor tests whether the instance reports that it is running.
  * (Before this, the health block scanned `global.tradingEngines`, which has had no writer since
  * P19-B2 `59d501fc4` deleted live-trading-service on 2026-06-13, so it reported "not running" always.)
  */
@@ -575,9 +576,10 @@ export class TradingStateSync {
    * Phase 27.F.13.O: Refactored to use mode-based global broadcasts
    * Called after any start/stop/mode change action
    *
-   * B-WS-STATUS-PAYLOAD-COMPLETE P-2: returns whether the current state is on the wire — `true` when
-   * this call sent it, and `true` for a Phase 33.A duplicate (the identical flag pair went out within
-   * 250 ms); `false` when nothing was sent (no context row, or a failure). The reconciliation guard
+   * B-WS-STATUS-PAYLOAD-COMPLETE P-2: `true` means this flag pair is on the wire. This call either
+   * sent the pair or Phase 33.A found that the same pair went out within 250 ms. The dedupe does
+   * not compare the full reconciliation fingerprint, which also includes the mode. `false` means
+   * no pair was sent (no context row, or a failure). The reconciliation guard
    * records a state as sent only on `true`. The Phase 33.B dedupe was deleted: it keyed on the CURRENT
    * mode's flag alone, so with both engines running it dropped a whole snapshot whose other-mode flag
    * had changed, and the guard then recorded the dropped send as sent and never retried it.
