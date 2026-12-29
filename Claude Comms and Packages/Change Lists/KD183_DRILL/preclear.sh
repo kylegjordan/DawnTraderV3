@@ -39,7 +39,7 @@ PY
 IDS=$(list); echo "PRECLEAR start $(date -u +%T) day=$DAY open=$(echo -n "$IDS" | grep -c .)" > "$L"
 for id in $IDS; do
   [ "$(date -u +%s)" -ge "$STOP" ] && { echo "STOP: 14:08:00Z reached, remaining rows left open" >> "$L"; break; }
-  ( cd /home/deploy/dawntrader && su deploy -c "npm run -s system-alerts -- resolve $id --by cc-c --evidence '$EV'" ) >> "$L" 2>&1 || echo "FAILED $id" >> "$L"
+  ( cd /home/deploy/dawntrader && su deploy -c "npm run -s system-alerts -- resolve $id --by codex-c --evidence '$EV'" ) >> "$L" 2>&1 || echo "FAILED $id" >> "$L"
 done
 LEFT=$(list | grep -c .); NOW=$(date -u +%s); ST=$(standing | tr '\n' ' '); echo "PRECLEAR end $(date -u +%T) open_after=$LEFT" >> "$L"
 echo "STANDING snapshot at $(date -u +%T), before the hold (the hold-end read is standing.sh, run by launch_hold.sh): $ST(recorded, never resolved: condition A)" >> "$L"
