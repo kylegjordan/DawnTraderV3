@@ -2293,3 +2293,9 @@ At the retained journal read at 22:18:16.385908 UTC, follow-up `ec19fd3133dc434c
 Summary `7979bacc7b144fa8bb972ea7af231e14` skipped on the follow-up lock at 22:12:00.242042 UTC and exited 0. The 21:16:23.826918 UTC publication was 55 minutes and 36.415 seconds old at the skip. The retained read reopened that 87,862-byte file.
 
 Next read the 23:12 UTC summary, and grade the follow-up at natural terminal or by the Dec 30 01:16:43 UTC four-hour boundary. Keep Step 7 open and the repair installed. The KD-217, study custody and cleanup conditions are unchanged. OLD and PM handoff `1587595751532269640`.
+
+### Dec 29 22:52Z natural P10 terminal
+
+Follow-up `ec19fd3133dc434c984f115782923125` finished at 22:52:22.573050 UTC with systemd success and exit 0. At 22:52:35.681120 UTC the installed grader matched one mirror receipt and passed all four legs. The catch-up read two buckets, one behind, zero skipped as too old. Peak four-term memory was 290,417,288 B and child RSS 304,956 KiB. Its 11,464 samples gave 99.92% coverage and a 0.561 s maximum gap. No stop-post, memory or timeout fault was recorded. Since installation, 17 runs passed with one separate excluded LOCK-BUSY.
+
+The published 87,864-byte summary was generated at 22:52:02.466991 UTC. Successor `99563bb86b7d41d8b61f039960cd5cd3` had started at 22:52:22 UTC and was active at the read. Natural completion satisfied the Dec 30 01:16:43 UTC return for `ec19fd31`. Keep the 23:12 UTC summary, and grade the successor at natural terminal or at the Dec 30 02:52:22 UTC four-hour boundary. The repair remains installed and Step 7 remains open with KD-217 and study custody. OLD and PM handoff `1587604356469891335`.
