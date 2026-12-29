@@ -2249,3 +2249,9 @@ The measured set remains 12 PASS and one separate lock-busy. Keep the repair ins
 Invocation `758feacb4dfb4304a6e830b8839f2fb7` finished at 16:29:31.980275Z with systemd success and exit 0. The installed grader matched one mirror receipt and graded all four legs PASS, with no stop-post faults. It read one bucket, zero behind, and skipped zero as too old. Peak four-term memory was 290,908,056 B of the 402,653,184 B limit, and child RSS was 304,428 KiB of the 393,216 KiB limit. It recorded 11,389 samples, 99.92% coverage, and a 0.562 s maximum gap. The installed population at 16:29:54Z contained 13 measured PASS, one excluded LOCK-BUSY and one still-running successor without a receipt. No memory or timeout stop fired.
 
 The 87,757-byte summary generated at 16:29:12.502266Z was readable at the terminal check. The successor `52c6f97e75be481781aece879f5d5371` started at 16:29:31.994823Z. Read the next scheduled summary at 17:12Z and return at the successor's natural terminal or the 20:29:31Z four-hour boundary. Keep Step 7 open, the repair installed, both before-copies and KD-217 alerts in their recorded dispositions, and the distinct Term 3 integrity and cleanup gates. OLD and PM handoff `1587508126368792658`.
+
+### Dec 29 17:12Z scheduled P10 readback
+
+Summary invocation `48e79e8c4b0d494781d25e0ad9464627` skipped at 17:12:00.128903Z on the follow-up lock and exited 0. The publication from 16:29:12.502266Z was 42 minutes and 48 seconds old at the skip. The 17:12:10.866414Z read reopened the same 87,757-byte summary. Follow-up `52c6f97e75be481781aece879f5d5371` remained active. Lock PID 2639712 was alive in its service cgroup and the heartbeat was 17:11:34.254198Z.
+
+Read the next scheduled summary at 18:12Z and grade the follow-up at natural completion or its 20:29:31Z four-hour boundary. Keep Step 7, the installed repair, KD-217 alerts and study custody in their recorded dispositions. OLD and PM handoff `1587518714738122834`.
