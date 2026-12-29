@@ -2170,3 +2170,31 @@ so it ran NOT-APPLIED on the first laptop pass; the harness counts that as not k
 - **Cause:** `follow_up.py:567-568` returns 75 on every skip; `summary.py`'s `skip_exit_code()` grades it (75 only when its output is stale), and its own comment names this hazard. The sweep's ~95 min run length moves its start across the clock, so it will land on the summary's :12 slot again.
 - **To build in this batch (not built yet):** grade the follow-up's skip the same way — exit 0 when the skip is harmless (a fresh lock held by a sibling and nothing behind), 75 when the sweep is falling behind or the lock is old. This loosens deliberately chosen behaviour, so it is a reviewed change with its own fences and mutants, and it does not ride the P10 grading.
 - **Disposition:** `c54dbbff` RESOLVED `--by cc-infra` with the evidence above (never acked).
+
+## P10 Step 7 · S11 natural runs and manual damage check, Dec 29
+
+Install `7e7b9abab`, Dec 28 19:00:43Z. At Dec 29 13:08Z the installed grader read the post-install service journal and storesplit measurement mirror. Each completed measured run below passed the four-term limit of **402,653,184 bytes (384 MiB)**. The grader reports FIXED on the first three counted runs and identifies `2f0d2d6f` as a passing steady normal run.
+
+| Invocation | Kind | Four-term maximum (bytes) |
+|---|---|---:|
+| `0edf751b` | catch-up | 286,700,560 |
+| `2f0d2d6f` | normal | 274,946,168 |
+| `00f164ea` | catch-up | 279,017,400 |
+| `6e41a01d` | normal | 273,679,960 |
+| `9ab8558a` | catch-up | 279,524,368 |
+| `47bd48e7` | normal | 288,052,240 |
+| `32dc1d78` | catch-up | 294,784,584 |
+| `cf867e2f` | normal | 300,894,968 |
+| `b3235f9a` | catch-up | 275,117,368 |
+| `053c72fb` | catch-up | 283,620,800 |
+| `6b60e589` | successor, terminal readback | 302,839,384 |
+
+`b3235f9a6c3241d09e877648b4b1198d` ran from 08:34:05Z to 10:08:58Z, exit 0, with an intact cursor and zero OOM kills on its stop-post. The next completed invocation `053c72fb` finished at 11:43:41Z, exit 0. One lock-busy exit 75 (`a9c0a8b4`) is outside the measured set. The post-install population at 13:08Z contained zero memory or timeout stops. The 13:12 summary skipped on `6b60e589`'s lock with systemd exit 0, keeping the 11:43 published summary. `6b60e589` then finished naturally at 13:18:51Z with exit 0 and a stop-post below the line. Successor `cc8f960a` started at 13:18:51Z; next read at the 14:12Z summary and its natural terminal, with 17:18:51Z four-hour limit. Scope is the timer/service and study files; this repair has no UI change.
+
+**Trim integrity.** The retained before-copy matched the receipt hash `6b2590cf768c919ed25ed8463a4fc7dcde1c16e798e33801e240ade3d6cdd6ba`. Reconstructing the exact sorted post-trim serialization from that copy with the three-field rule retained 177,849 of 810,294 entries and reproduced the receipt's post-write digest `8d7877b3c3690661590175e2f19c1ae8ad48e0f0bf49f1ea23d94ac611484fd6`. This is a reconstruction against the recorded digest. The later state inode saved at 12:26:27Z held 193,142 entries. Net growth was 15,293 entries over the 17.424 hours from the trim receipt to that save, about 878 entries/hour for that interval. The most recent three completed runs neither establish a steady increase in measured memory nor predict a crossing date.
+
+**Study-file check.** Both ends of Dec 28 and Dec 29 births and observation files, plus both ends of the identity and social-check files, were read at bounded 64 KiB per edge (3,314 complete JSON objects across 12 edges). The observation samples had `mint`, `age`, `observed_at` and boolean `observed`. The pre-switch baseline, window, cursor and public summary parsed. Cursor had advanced through the Dec 29 11Z bucket; the public summary was generated at 11:43:21Z. A promote warning in `b3235f9a` named one unparseable Dec 16 birth record. The corresponding hot file at the read had a Dec 16 mtime and 29,636/29,636 parseable objects. The historical reader's exact offset and warning cause remain unverified. No damage was demonstrated in these bounded reads. Whole-study immutable baseline and retained-prefix comparison remain open, including tiered files where relevant.
+
+REVIEWER: claim-only · which objects settle KD-278 study-file integrity and what else fits them? · fresh reader identified receipt-backed reconstruction versus collateral and later-state limits · re-derived yes for receipt hashes, live state and bounded samples. Whole-study integrity and the historical warning cause are NOT RE-READ.
+
+**Disposition.** Coltrane review `1587458297315725395`. Keep P10 open, preserve both before-copies and continue natural runs. Alerts `46682afc` and `6ad4cc9b` remain held under KD-217. The 06:05 store carrier held 10,749,107,137 total bytes and 8,797,087,971 non-due/non-provenance bytes. On the daily 06:05 population, the latter change was +169,747,216 B from Dec 28 and +491,170,666 B across Dec 22–29 (about +70.2 MB/day endpoint rate), below the respective 500 MB one-day and 250 MB/day thresholds. The level was below 10 GiB and above 6 GiB at that read. The host had 32,940,011,520 B available at 13:08Z. Preserve the next daily carrier and store-watch reads.
