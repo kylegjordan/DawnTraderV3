@@ -15,7 +15,6 @@
 ## 2. Calendar (UTC)
 | when | what | who |
 |---|---|---|
-| **Dec 29 before 14:28** | increment D's timing bound must be pushed. The Dec 28 read has no record of running; PM cleared NEW Claude for the fallback read by 13:30. Result in `NEW.md` sections 1.2 and 5.2 | NEW |
 | Dec 29 14:28 to 21:17 | increment D session 1 of 4: no restart | all |
 | **Dec 29, 30, 31 and Jan 6 by 23:59** | copy and hash increment D's session logs the same day (`NEW.md` section 5.2, D-2). Logs last about 7 days | NEW |
 | Dec 29 14:40, 14:46 | connection-drill rehearsal runs by itself; alert `194856db` fires: read the output, RESOLVE it | ANALYST |
@@ -104,6 +103,7 @@
 - **INFRA, B-DEPLOY-WINDOW-DEPENDENCIES Step 8:** ask 1587258262372352181 was cut off with no ruling (again at 09:59Z Dec 29, when Langston was on only for Kyle's plan). Send it again.
 - **INFRA, Token Watch memory repair:** the grader reads FIXED, the first three counted runs all under the line; not yet reviewed. Run `b3235f9a`, the one INFRA's note calls still running, ended by itself at 10:08:58Z after 1 h 35 min: PASS, peak 275 MB (300.9 MB the run before), so no steady climb is shown. No memory stops, no time stop. The study-file damage check is still owed by hand.
 - **ANALYST:** the installed drill script resolves alerts as `cc-c`; settle the actor name before 13:30Z Jan 4 (`ANALYST.md` section 1a).
+- **NEW, increment D's timing bound (rule on it before the Dec 30 14:28Z session if possible):** the Dec 28 16:00-16:30Z read never ran and no bound exists. NEW set none, because a quiet-hour read from outside the app would measure something else. The snapshot-tie leg is UNUSABLE for session 1 under pre-registration item 5; NEW reads sessions 2 to 4 the same way and asks Coltrane to rule. Raw timings are still reported; the other legs are unaffected. Record: `df7bb8145`, increment D change list, last section.
 - **Turn Coltrane on first.** `crew-switch start codex` does not do it; his switch has been off since 20:56Z Dec 28.
 - **NEW, the preview read of Dec 29:** graded by NEW, not yet reviewed (section 9).
 - **ANALYST:** the four edits in `19dc4c00f`.
