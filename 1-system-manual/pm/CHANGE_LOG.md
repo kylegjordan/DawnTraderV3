@@ -1728,3 +1728,4 @@
 | 2026-12-29T23:14Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-29T23:14Z user crew check | 1-system-manual/pm/archive/board/2026-12.md (41910a910) |
 | 2026-12-29T23:15Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | 2026-12-29T23:14Z OLD row 1d CI citation verified | 1-system-manual/pm/archive/plan/2026-12.md (41910a910) |
 | 2026-12-29T23:17Z | plan | Cited seven-job row 1d close coverage on the OLD plan and task copy; order and returns unchanged | 52524886074 | - |
+| 2026-12-29T23:21Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-29T23:19:19Z Close Merge ruling and owner readback | 1-system-manual/pm/archive/board/2026-12.md (d7c0c340c) |
