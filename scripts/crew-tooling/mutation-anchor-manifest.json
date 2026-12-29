@@ -1258,6 +1258,15 @@
    ]
   },
   {
+   "path": "server/tests/unit/b-xstock-jan07-pool-probe.test.ts",
+   "reason": "self-asserting fixture: requires exactly one Python body or alert-file opener before an in-memory substitution, then runs the timer or parser with controlled input (#707)",
+   "requires": [
+    "expect(source.split(anchor)).toHaveLength(2);",
+    "replaceFixtureAnchor(input, POOL_CHECK_PY,",
+    "source, ALERT_FILE_OPEN, `io.StringIO("
+   ]
+  },
+  {
    "path": "server/tests/unit/b-display-trigger-price-rtb-ask.test.ts",
    "reason": "self-asserting fence: its TWO mutation controls mutate an in-memory copy of ready_to_buy_service.ts, never the file, and each asserts its anchor occurs exactly once before replacing (the pass-clock control by once() on a literal; the arm-condition control by toHaveLength(1) on a line-ending-proof regex match, then two .replace calls on that matched text); its other .replace calls are regex comment-strippers, not mutations (row 3c B-DISPLAY-TRIGGER-PRICE P7, amended at Step 4 r2)",
    "requires": [
