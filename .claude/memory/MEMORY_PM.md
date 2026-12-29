@@ -3,7 +3,7 @@
 > Per-session notebook (cap 10 KB; rules file + this ≤ 18 KB). Rules: `1-system-manual/PM_CLAUDE_RULES.md`. Startup prompt: `Claude Comms and Packages/PM_CLAUDE_STARTUP_PROMPT.md`. Clone: `C:\DawnTraderV3-pm`. Records: `1-system-manual/pm/` (DECISIONS.md, reviews/).
 
 # ▶▶ CURRENT POSITION — READ FIRST
-- **RESUMED 2026-12-26 09:13Z (KD-272).** Allowance 0%, reset 12-31 23:00Z, line 85%. Guard cron 7321e894 (:17). First release LIVE Dec 27 09:12Z (KD-273 done). No deploy before Jan 6 21:17Z. Stop and resume record: `1-system-manual/pm/handovers/2026-12-24_usage-stop.md`.
+- **USAGE STOP SENT 2026-12-28 23:52Z at 85% (reset 12-31 23:00Z).** Resume only on Kyle's word, from `1-system-manual/pm/handovers/2026-12-29_usage-stop.md` (what is paused, positions, what to relay). No deploy before Jan 6 21:17Z.
 - **S10 (KD-254): CLAUDE crew, no Codex switch without Kyle's word.** PM: **B-WORKFLOW-TRIM STEP: 8 of 11 · NEXT STEP: 9 of 11** (save paused, comms closed); **B-CLOSE-MERGE STEP: 5 of 11 · NEXT STEP: 6 of 11** (c29771092, waits for the trim). KD-278..283 (Dec 28): all five answered; T29 = better deploy method. Owed to Kyle: release slot for the #707 bar fix, T29 recommendation, T6 item 64. State: PM_BOARD.md; KD-262: pm/HOLIDAY_NOTE_2026-12.md. Older: archive s10-position-to-1224.
 - Supabase KD-252: Coltrane accepted the offline custody split. See `pm/decisions/2026-12-22_supabase-observability.md`.
 - Archived 2026-12-22 · s9-1412-nudge → `1-system-manual/pm/archive/memory/2026-12.md`
