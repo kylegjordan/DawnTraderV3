@@ -6,7 +6,7 @@
 # KD-183: launch the 270 s hold off the staging box clock (section 5.12 condition 2). Never a keystroke.
 # Sleeps to 14:44:51Z on DAY ($1, default today), runs the take gate (a') (section 7.2, Langston 1587155609399066625),
 # then sleeps to 14:44:58Z and runs hold.sql once; output to hold.out.
-# (a') sum(accepted_input_frames) over [DAY 14:39:50, DAY 14:44:50); GO only if >= 2745 (2,685 < gap <= 2,745 is NO-GO).
+# (a') sum(accepted_input_frames) over [DAY 14:39:50, DAY 14:44:50); The volume gate advances at F >= 2745; F <= 2744 is NO-GO.
 # Unreadable, below 2745, or past 14:45:08Z at exec => NO lock is taken.
 # Section 7.4: no lock unless /root/kd183/preclear_DAY.ok exists at the take gate (preclear.sh left 0 xStock rail rows open by 14:10Z).
 # The 7.4 check runs AFTER the (a') verdict lines, so (a') is always logged (Langston 1587186696448118835 item 1).
