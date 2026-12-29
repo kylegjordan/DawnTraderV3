@@ -1,0 +1,3 @@
+import {jumps,START,T,day,S,N,P} from './vr.mjs'; console.log('left',jumps.map(j=>j.join(' ')).join(' | '));
+for(const n of ['CRWD','KLAC','HON','NFLX'])console.log(n,[60,100,150,200,250,300,350,400,450,T-1].map(i=>P[n+'xUSD'][i]?.c).join(' '));
+for(const i of [START,START+100,START+200,START+300,T-1]){const s=S[i];const r=[...s.elig].sort((a,b)=>s.A[b]-s.A[a]);console.log(day(i),'scored',s.scored.length,'B',Object.keys(s.B).length,'elig',s.elig.length,'cheap>',r.map(n=>n.slice(0,-4)+' '+s.A[n].toFixed(2)+'/'+(s.B[n]?.toFixed(2)??'-')).join(', '))}

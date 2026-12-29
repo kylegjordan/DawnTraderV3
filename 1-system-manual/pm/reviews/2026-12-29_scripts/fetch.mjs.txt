@@ -1,0 +1,7 @@
+import {Readable} from 'node:stream'; import {pipeline} from 'node:stream/promises';
+const m=/db\.([a-z0-9]+)\.supabase\.co/.exec(process.env.DATABASE_URL||''); const p=process.argv[2];
+if(!m||!/^warm\/(xstock|crypto)_spot_(ohlc_1m|ticker_snap)\/[0-9-]+\.jsonl\.gz$/.test(p)){console.error('refused');process.exit(2)}
+const k=process.env.SUPABASE_SERVICE_ROLE_KEY;
+const r=await fetch(`https://${m[1]}.supabase.co/storage/v1/object/dt-archive/${p}`,{headers:{apikey:k,Authorization:'Bearer '+k}});
+if(!r.ok){console.error('http '+r.status);process.exit(3)}
+await pipeline(Readable.fromWeb(r.body),process.stdout);

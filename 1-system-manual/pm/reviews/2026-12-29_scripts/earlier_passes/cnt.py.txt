@@ -1,0 +1,13 @@
+import json,datetime,collections
+F=json.load(open('fund.json')); jump=[];n30=collections.Counter()
+for n,a in F.items():
+    b=json.load(open('../hold/d/x_%s.json'%n))
+    D=[datetime.datetime.fromtimestamp(x[0],datetime.timezone.utc).date().isoformat() for x in b]
+    for i in range(1,len(b)):
+        r=float(b[i][4])/float(b[i-1][4])-1
+        if abs(r)>.3: jump.append((n[:-4],D[i],round(r,2)))
+    for m in ('2025-10-01','2025-12-01','2026-02-01','2026-04-01','2026-06-01','2026-08-01','2026-10-01','2026-12-01'):
+        k=[i for i,x in enumerate(D) if x<=m]
+        if len(k)>=40 and [q for q in a if q[0]<=m and q[6]=='USD']:
+            w=sorted(float(b[i][6])*float(b[i][4]) for i in k[-30:])[15]; n30[m]+=1; n30[m+' dv>=2000']+=w>=2000
+print(sorted(n30.items())); print('jumps',jump)

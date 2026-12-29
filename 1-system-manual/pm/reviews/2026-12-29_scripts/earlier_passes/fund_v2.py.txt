@@ -1,0 +1,73 @@
+# point-in-time fundamentals: for each filing date, trailing-12-month sales and profit, a year-earlier sales figure, and shares
+import json,glob,datetime as D,sys
+def d(s): return D.date.fromisoformat(s)
+REV=['us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax','us-gaap:Revenues','us-gaap:RevenuesNetOfInterestExpense','us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax','us-gaap:SalesRevenueNet','ifrs-full:Revenue']
+NI=['us-gaap:NetIncomeLoss','us-gaap:ProfitLoss','us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic','ifrs-full:ProfitLossAttributableToOwnersOfParent','ifrs-full:ProfitLoss']
+def ttm(rows,asof):
+    # rows [start,end,val,filed,form,fp]; latest filed value per period, filed<=asof
+    P={}
+    for s,e,v,f,_,_ in rows:
+        if s and f<=asof:
+            k=(s,e)
+            if k not in P or f>P[k][1]: P[k]=(v,f)
+    if not P: return None
+    L={k:(d(k[1])-d(k[0])).days for k in P}
+    end=max(k[1] for k in P)
+    def near(a,b,t=8): return abs((a-b).days)<=t
+    def at(end):
+        E=d(end)
+        yr=[k for k in P if 350<=L[k]<=380 and near(d(k[1]),E)]
+        if yr: return P[max(yr,key=lambda k:k[1])][0]
+        ytd=[k for k in P if L[k]<350 and near(d(k[1]),E)]
+        if not ytd: return None
+        k=max(ytd,key=lambda k:L[k]); fy=[q for q in P if 350<=L[q]<=380 and near(d(q[1]),d(k[0])-D.timedelta(1))]
+        pr=[q for q in P if abs(L[q]-L[k])<=8 and near(d(q[1]),E-D.timedelta(365))]
+        if fy and pr: return P[fy[0]][0]+P[k][0]-P[pr[0]][0]
+        # four quarters
+        t=0;e=E
+        for _ in range(4):
+            q=[z for z in P if 80<=L[z]<=100 and near(d(z[1]),e)]
+            if not q: return None
+            t+=P[q[0]][0]; e=d(q[0][0])-D.timedelta(1)
+        return t
+    v=at(end)
+    if v is None: return None
+    ends=sorted({k[1] for k in P if near(d(k[1]),d(end)-D.timedelta(365),10)})
+    prev=at(ends[-1]) if ends else None
+    return v,end,prev
+out={};why={}
+for f in glob.glob('sec/*.json'):
+    n=f[4:-5]; F=json.load(open(f))['f']; S=json.load(open(f))
+    def pick(tags):
+        c=[(max(r[1] for r in rows),-i,t,u,rows) for i,t in enumerate(tags) if t in F for u,rows in F[t].items() if len(u)==3 and rows]
+        return sorted(c,key=lambda z:(z[0],z[1]))[::-1]
+    R,N=pick(REV),pick(NI)
+    if not R or not N: why[n]='no sales or profit line'; continue
+    fil=sorted({r[3] for c in (R+N) for r in c[4] if r[3]>='2025-03-01'})
+    sh=[r for t in ('dei:EntityCommonStockSharesOutstanding','us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding','us-gaap:CommonStockSharesOutstanding') for r in F.get(t,{}).get('shares',[])]
+    dil=F.get('us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding',{}).get('shares',[])
+    dei=F.get('dei:EntityCommonStockSharesOutstanding',{}).get('shares',[])
+    a=[]
+    for x in fil:
+        best=None
+        for c in R:
+            t=ttm(c[4],x)
+            if t and (best is None or t[1]>best[0][1] or (t[1]==best[0][1] and t[0]>best[0][0])): best=(t,c[3],c[2])
+        p=None
+        for c in N:
+            t=ttm(c[4],x)
+            if t and (p is None or t[1]>p[0][1]): p=(t,c[3],c[2])
+        if not best or not p: continue
+        # diluted shares of the latest period (covers all share classes); else cover-page count
+        q=[r for r in dil if r[3]<=x]; s=None
+        if q: s=max(q,key=lambda r:(r[1],r[3]))[2]
+        else:
+            q=[r for r in dei if r[3]<=x]
+            if q: e=max(r[1] for r in q); s=sum({r[2] for r in q if r[1]==e})
+        if not s: continue
+        a.append([x,best[0][1],best[0][0],best[0][2],p[0][0],s,best[1]])
+    if a: out[n]=a
+    else: why[n]='could not build a 12-month figure or share count'
+json.dump(out,open('fund.json','w'))
+print('names',len(out),'dropped',why)
+for n,a in out.items(): print(n,a[-1])

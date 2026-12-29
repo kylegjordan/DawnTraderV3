@@ -1,0 +1,7 @@
+import json,datetime
+F=json.load(open('fund.json'))
+for n,day in (('AAOIxUSD','2026-11-05'),('HUTxUSD','2026-11-05'),('SHAZxUSD','2026-11-16'),('CLSKxUSD','2026-11-02'),('SBETxUSD','2026-12-28'),('NVDAxUSD','2026-12-20')):
+    b=json.load(open('../hold/d/x_%s.json'%n)); D=[datetime.datetime.fromtimestamp(x[0],datetime.timezone.utc).date().isoformat() for x in b]
+    i=min(range(len(D)),key=lambda k:abs((datetime.date.fromisoformat(D[k])-datetime.date.fromisoformat(day)).days))
+    print(n,[(D[k][5:],b[k][1],b[k][3],b[k][4],round(float(b[k][6]),1)) for k in range(max(0,i-3),min(len(b),i+4))],'shares',[(q[0],round(q[5]/1e6)) for q in F.get(n,[])][-3:])
+bad=[n for n in F if any(w in json.load(open('sec/%s.json'%n))['title'].lower() for w in ('trust','fund','etf'))]; print('fund-like',bad); print(sorted(x[:-4] for x in F))

@@ -1,0 +1,5 @@
+import {sim,basket,START,T,day,S,real} from './vr2.mjs';const p=x=>(100*x).toFixed(1);const mid=START+((T-START)>>1);
+for(const loser of ['never','20']){const o={x:0,turn:false,loser},a=sim(o);console.log('cheap only',loser,p(a.ret),'h1',p(sim({...o,to:mid}).ret),'h2',p(sim({...o,from:mid}).ret));const by={};for(const t of a.tr)(by[t.n]??=[]).push(p(t.ret));for(const q of a.open)(by[q.n]??=[]).push('open'+p(q.u));console.log(Object.entries(by).map(([n,v])=>n.slice(0,-4)+' '+v.join(',')).join(' | '));
+ const ns=Object.keys(by);console.log('leave one out',ns.map(n=>n.slice(0,-4)+' '+p(sim({...o,score:(m,i,s)=>m===n?undefined:real(m,i,s)}).ret)).join(', '))}
+// average number of buyable names meeting the main rule per day
+let c=0,z=0;import('./vr2.mjs').then(m=>{for(let i=START;i<T;i++){const q=S[i].elig.filter(n=>S[i].A[n]>=2/3&&m.dropped(n,i,20,.1)&&m.turned(n,i)).length;c+=q;if(!q)z++}console.log('qualifying a day',(c/(T-START)).toFixed(2),'days with none',z,'of',T-START)});

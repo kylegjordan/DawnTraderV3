@@ -1,0 +1,15 @@
+// same entries, two exits: sell at target vs start a rising stop at the target. Entries: every liquid name, one per 14 days, (a) any day (b) 10% below 20-day high
+import {P,S,T,START,day,dropped,mean,med} from './vr.mjs';
+const p=x=>(100*x).toFixed(2);
+for(const mode of ['any','dropped'])for(const t of [.05,.07,.10,.15]){const last={};const E=[];
+  for(let i=START;i<T-1;i++)for(const n of S[i].elig){if(last[n]>i-14)continue;if(mode==='dropped'&&!dropped(n,i,20,.1))continue;if(!(P[n][i+1].v>0))continue;last[n]=i;E.push([n,i+1])}
+  const row=[];
+  for(const tr of [{pct:.03},{pct:.05},{atr:1},{pct:.10}]){let hit=0,A=[],days=[],below=0,H=[[],[]];
+    for(const [n,i] of E){const e=P[n][i].o*1.001,tg=e*(1+t)/.999;let k=i;while(k<T&&!(P[n][k].h>=tg*1.001))k++;if(k>=T)continue;hit++;
+      const sell=Math.max(tg,k>i?P[n][k].o:0)/e*.999-1;let hi=P[n][k].c,atr=0;for(let q=1;q<=14;q++)atr+=(P[n][i-q].h-P[n][i-q].l)/14;const dist=()=>tr.pct?hi*tr.pct:atr;let st=Math.max(tg*(1-.02/(1+t)),hi-dist()),x=null,j=k;
+      if(P[n][k].c<=st){j=k+1;x=j<T?P[n][j].o:P[n][k].c}else for(j=k+1;j<T;j++){const b=P[n][j];if(b.v>0&&b.l<=st){x=Math.min(b.o,st);break}hi=Math.max(hi,b.c);st=Math.max(st,hi-dist())}
+      if(x===null){x=P[n][T-1].c;j=T-1}
+      const r=x*.998/e-1;A.push(r-sell);H[i<START+(T-START)/2?0:1].push(r-sell);days.push(j-k);if(r<sell)below++}
+    row.push(`${tr.pct?tr.pct*100+'%':'atr'}: extra ${p(mean(A))} (halves ${p(mean(H[0]))}, ${p(mean(H[1]))}) median ${p(med(A))} worse in ${(100*below/hit).toFixed(0)}% days ${mean(days).toFixed(0)}`)}
+  let hit=0;for(const [n,i] of E){const tg=P[n][i].o*1.001*(1+t)/.999;for(let k=i;k<T;k++)if(P[n][k].h>=tg*1.001){hit++;break}}
+  console.log(mode,'T'+t*100,'entries',E.length,'reached',hit,'|',row.join(' | '))}

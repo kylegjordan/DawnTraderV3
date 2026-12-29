@@ -1,0 +1,66 @@
+import fs from 'fs';
+const DAY=86400, F=JSON.parse(fs.readFileSync('fund.json'));
+const OUT=new Set(['STRCxUSD','SATAxUSD','TSMxUSD','ASMLxUSD','AMBRxUSD','ONDSxUSD','BMNRxUSD','SBETxUSD','DFDVxUSD','TONXxUSD']);
+export const iso=t=>new Date(t*1000).toISOString().slice(0,10);
+export const med=a=>{a=[...a].sort((x,y)=>x-y);return a.length?a[a.length>>1]:NaN}, mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+export const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+export const jumps=[];
+for(const [n,k,d] of [['NFLXxUSD',10,'2026-01-23'],['KLACxUSD',10,'2026-08-06'],['CRWDxUSD',4,'2026-08-27'],['HONxUSD',.5,'2026-07-23']])for(const q of F[n]||[])if(q[0]<d)q[5]*=k;
+let names=Object.keys(F).filter(n=>!OUT.has(n)&&F[n].at(-1)[6]==='USD');
+for(const n of names)for(let i=1;i<F[n].length;i++){const r=F[n][i][5]/F[n][i-1][5];if(r>1.5||r<1/1.5)jumps.push([n.slice(0,-4),F[n][i-1][0],F[n][i][0],+(F[n][i-1][5]/1e6).toFixed(1),+(F[n][i][5]/1e6).toFixed(1)])}
+export const HAND=new Set((process.env.SPLIT||'').split(',').filter(Boolean).map(x=>x+'xUSD')); names=names.filter(n=>!HAND.has(n));
+names=names.filter(n=>JSON.parse(fs.readFileSync(`../hold/d/x_${n}.json`)).length>40);const raw={};let lo=1e12,hi=0;for(const n of names){raw[n]=JSON.parse(fs.readFileSync(`../hold/d/x_${n}.json`)).map(b=>b.map(Number));if(!raw[n].length)continue;lo=Math.min(lo,raw[n][0][0]);hi=Math.max(hi,raw[n].at(-1)[0])}
+export const T=Math.round((hi-lo)/DAY)+1, day=i=>iso(lo+i*DAY);
+export const P={};
+for(const n of names){const o=Array(T).fill(null);for(const b of raw[n])o[Math.round((b[0]-lo)/DAY)]={o:b[1],h:b[2],l:b[3],c:b[4],dv:b[6]*b[4],v:b[6]};
+  for(let i=1;i<T;i++)if(!o[i]&&o[i-1])o[i]={o:o[i-1].c,h:o[i-1].c,l:o[i-1].c,c:o[i-1].c,dv:0,v:0};P[n]=o}
+export const N=names;
+// per-day scores
+export const S=Array.from({length:T},()=>({A:{},B:{},elig:[],scored:[]}));
+function ols(X,y){const k=X[0].length,A=Array.from({length:k},()=>Array(k+1).fill(0));X.forEach((r,i)=>{for(let a=0;a<k;a++){for(let b=0;b<k;b++)A[a][b]+=r[a]*r[b];A[a][k]+=r[a]*y[i]}});
+  for(let a=0;a<k;a++){let p=a;for(let b=a+1;b<k;b++)if(Math.abs(A[b][a])>Math.abs(A[p][a]))p=b;[A[a],A[p]]=[A[p],A[a]];for(let b=0;b<k;b++)if(b!==a){const f=A[b][a]/A[a][a];for(let c=a;c<=k;c++)A[b][c]-=f*A[a][c]}}return A.map((r,a)=>r[k]/r[a])}
+const cl=(x,a,b)=>Math.max(a,Math.min(b,x));
+const pr=o=>{const e=Object.entries(o).sort((a,b)=>a[1]-b[1]),r={};e.forEach(([n],i)=>r[n]=e.length>1?i/(e.length-1):.5);return r};
+for(let i=31;i<T;i++){const d=day(i),s=S[i],ey={},sy={},X=[],y=[],nm=[];
+  for(const n of names){const b=P[n];if(!b[i]||!b[i-30])continue;let tr=false;for(let k=0;k<5;k++)if(b[i-k].v>0)tr=true;if(!tr)continue;
+    let f=null;for(const q of F[n])if(q[0]<d)f=q;if(!f)continue;if((Date.parse(d)-Date.parse(f[1]))/864e5>200||!(f[2]>0))continue;
+    const mc=b[i].c*f[5];ey[n]=f[4]/mc;sy[n]=f[2]/mc;s.scored.push(n);
+    if(med(Array.from({length:30},(_,k)=>b[i-k].dv))>=2000)s.elig.push(n);
+    if(f[3]>0){nm.push(n);X.push([1,cl(f[4]/f[2],-1,1),cl(f[2]/f[3]-1,-.5,2)]);y.push(Math.log(mc/f[2]))}}
+  if(s.scored.length>=8){const a=pr(ey),b=pr(sy),c={};for(const n of s.scored)c[n]=a[n]+b[n];s.A=pr(c)}
+  if(nm.length>=25){const w=ols(X,y),g={};nm.forEach((n,k)=>g[n]=w[0]+w[1]*X[k][1]+w[2]*X[k][2]-y[k]);s.B=pr(g)}
+}
+export const START=(()=>{for(let i=0;i<T;i++)if(S[i].elig.length>=8&&Object.keys(S[i].A).length)return i})();
+export function dropped(n,i,w,x){const b=P[n];let m=0;for(let k=0;k<w;k++){if(!b[i-k])return false;m=Math.max(m,b[i-k].c)}return b[i].c<=m*(1-x)}
+export function turned(n,i){const b=P[n];let s=0,m=1e12;for(let k=0;k<5;k++){if(!b[i-k])return false;s+=b[i-k].c;m=Math.min(m,b[i-k].c)}return b[i].c>s/5&&b[i].c>=m*1.03}
+export function shuf(seed){const r=rng(seed),a=[...N];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}const m={};N.forEach((n,i)=>m[n]=a[i]);const back={};N.forEach(n=>back[n]=r());return(n,i,sc)=>{const v=S[i][sc][m[n]];return v===undefined?back[n]:v}}
+export const real=(n,i,sc)=>S[i][sc][n];
+// simulator. exit: {t, loser:'never'|'20'|'30d', trail:null|{pct}|{atr:1}}
+export function sim({sc='A',lo:cut=2/3,w=20,x=.1,turn=true,t=.10,loser='never',trail=null,score=real,pick='cheap',seed=1,slip=.001,from=START,to=T-1,log=null,slots=5}){
+  const r=rng(seed),fee=.001;let cash=1,pos=[],cool={},eq=[],tr=[];
+  for(let i=from+1;i<=to;i++){
+    // exits
+    const keep=[];for(const p of pos){const b=P[p.n][i];let px=null,mk=true,why='';
+      const target=p.cost*(1+t)/(1-0),tg=target;
+      if(p.pend){px=b.o;why=p.pend}
+      else if(p.stop){ if(b.l<=p.stop&&b.v>0){px=Math.min(b.o,p.stop);why='trail'} }
+      else if(!trail){ if((process.env.CLOSE?b.c:b.h)>=tg*1.001){px=Math.max(tg,b.o);mk=false;why='target'} }
+      if(px===null){
+        p.hi=Math.max(p.hi,b.c);
+        if(trail&&!p.stop&&b.h>=tg*1.001||p.stop){const dist=trail.pct?p.hi*trail.pct:p.atr;const st=Math.max(p.cost*(1+t-.02),Math.max(p.hi,b.c)-dist,p.stop||0);
+          if(b.c<=st)p.pend='trail';else p.stop=st}
+        else{ if(loser==='20'&&b.c<=p.ent*.8)p.pend='loss';if(loser==='30d'&&i-p.i>=30)p.pend='time'}
+        keep.push(p)
+      }else{const g=px*(mk?(1-fee-slip):1);cash+=p.q*g;tr.push({n:p.n,in:p.i,out:i,ret:g*p.q/p.amt-1,why,ent:p.ent,px});cool[p.n]=i;if(log)log.push(tr.at(-1))}
+    }pos=keep;
+    // entries decided on close i-1
+    const d=i-1,free=slots-pos.length;if(free>0&&d>=from){
+      let c=S[d].elig.filter(n=>!pos.some(p=>p.n===n)&&!(cool[n]>i-7)&&P[n][i].v>0);
+      c=c.filter(n=>{const v=score(n,d,sc);return (cut===null||v!==undefined&&v>=cut)&&(x===0||dropped(n,d,w,x))&&(!turn||turned(n,d))});
+      c=pick==='cheap'?c.sort((a,b)=>score(b,d,sc)-score(a,d,sc)):c.map(n=>[r(),n]).sort((a,b)=>a[0]-b[0]).map(z=>z[1]);
+      for(const n of c.slice(0,free)){const e=P[n][i].o*(1+slip);let tot=cash;for(const p of pos)tot+=p.q*P[p.n][i].o;const amt=Math.min(cash,tot/slots);if(amt<1e-6)break;const q=amt*(1-fee)/e;cash-=amt;
+        let a=0;for(let k=0;k<14;k++)a+=(P[n][d-k].h-P[n][d-k].l);pos.push({n,i,ent:P[n][i].o,cost:amt/q,amt,q,hi:0,atr:a/14,stop:0})}}
+    let v=cash;for(const p of pos)v+=p.q*P[p.n][i].c;eq.push(v)}
+  let pk=0,dd=0;for(const v of eq){pk=Math.max(pk,v);dd=Math.min(dd,v/pk-1)}
+  return{ret:eq.at(-1)-1,dd,tr,open:pos.map(p=>({n:p.n,in:p.i,u:P[p.n][to].c*p.q/p.amt-1})),eq}}
+export function basket(from=START,to=T-1){let v=1;for(let i=from+1;i<=to;i++){const e=S[i-1].elig;if(e.length)v*=1+mean(e.map(n=>P[n][i].c/P[n][i-1].c-1))}return v-1}

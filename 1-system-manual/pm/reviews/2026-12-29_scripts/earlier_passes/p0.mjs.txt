@@ -1,0 +1,1 @@
+import {jumps,START,T,day,S,N} from './vr.mjs'; console.log('share jumps',JSON.stringify(jumps)); console.log('names',N.length,'start',day(START),'end',day(T-1),'elig',S[START].elig.length,S[T-1].elig.length,S[T-1].elig.map(x=>x.slice(0,-4)).join(' '));

@@ -1,0 +1,5 @@
+import subprocess,urllib.request,json,sys,re
+m=subprocess.check_output(['git','config','user.email'],text=True,cwd='C:/DawnTraderV3-pm').strip()
+assert '@' in m and 'noreply' not in m
+r=urllib.request.Request('https://www.sec.gov/files/company_tickers.json',headers={'User-Agent':'personal research '+m})
+b=urllib.request.urlopen(r,timeout=30).read(); open('tick.json','wb').write(b); print(len(b),len(json.loads(b)))

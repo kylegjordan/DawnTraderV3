@@ -1,0 +1,25 @@
+import subprocess,urllib.request,json,os,time,gzip
+m=subprocess.check_output(['git','config','user.email'],text=True,cwd='C:/DawnTraderV3-pm').strip()
+T={v['ticker'].upper().replace('-','.'):(v['cik_str'],v['title']) for v in json.load(open('tick.json')).values()}
+J=[j for j in json.load(open('../hold/jobs.json')) if j[0]=='x']
+names=[j[1] for j in J]; print('xstocks',len(names),names[:4])
+KEEP={'Revenues','RevenueFromContractWithCustomerExcludingAssessedTax','RevenueFromContractWithCustomerIncludingAssessedTax','SalesRevenueNet','RevenuesNetOfInterestExpense','NetIncomeLoss','ProfitLoss','NetIncomeLossAvailableToCommonStockholdersBasic','EarningsPerShareDiluted','EarningsPerShareBasic','EarningsPerShareBasicAndDiluted','WeightedAverageNumberOfDilutedSharesOutstanding','WeightedAverageNumberOfSharesOutstandingBasic','CommonStockSharesOutstanding','EntityCommonStockSharesOutstanding','StockholdersEquity','Revenue','ProfitLossAttributableToOwnersOfParent','DilutedEarningsLossPerShare','NetCashProvidedByUsedInOperatingActivities'}
+out={};miss=[];bad=[]
+for n in names:
+    t=n[:-3]; t=t[:-1] if t.endswith('x') else t
+    k=T.get(t.upper()) or T.get(t.upper().replace('.',''))
+    if not k: miss.append(n); continue
+    f='sec/%s.json'%n
+    if not os.path.exists(f):
+        try:
+            r=urllib.request.Request('https://data.sec.gov/api/xbrl/companyfacts/CIK%010d.json'%k[0],headers={'User-Agent':'personal research '+m,'Accept-Encoding':'gzip'})
+            q=urllib.request.urlopen(r,timeout=60); b=q.read(); b=gzip.decompress(b) if q.headers.get('Content-Encoding')=='gzip' else b
+            d=json.loads(b); s={'title':k[1],'cik':k[0],'f':{}}
+            for tx,c in d.get('facts',{}).items():
+                for a,v in c.items():
+                    if a in KEEP:
+                        s['f'][tx+':'+a]={u:[[x.get('start'),x['end'],x['val'],x['filed'],x['form'],x.get('fp')] for x in rows if x['end']>='2020-06-01'] for u,rows in v['units'].items()}
+            json.dump(s,open(f,'w'))
+        except Exception as e: bad.append((n,type(e).__name__,getattr(e,'code','')))
+        time.sleep(0.2)
+print('got',len(os.listdir('sec')),'no ticker',len(miss),miss,'bad',bad)

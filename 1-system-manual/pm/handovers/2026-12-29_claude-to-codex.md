@@ -1,7 +1,7 @@
 # Crew handover, Claude to Codex: 2026-12-29
 
 **Written by:** PM Claude. **Kyle, Desktop chat, about 09:44Z Dec 29:** "Please have the sessions prepare thorough handover notes with everything we have discussed and approved. Once done, I will hand over to the CODEX crew."
-**The switch has NOT been ordered.** It needs Kyle's own word; PM then runs `crew-switch start codex` (skill `pm-transition-to-codex`). Mode is CLAUDE, generation 7, no open order.
+**Kyle gave the word about 12:45Z Dec 29 (KD-294): "once that's done, then we can do the handover."** PM Claude orders it right after this version is pushed; `crew-switch status` shows whether it went through. **Whether Coltrane is on has not been answered: ask Kyle before section 8.**
 **Owners' notes:** `2026-12-29_claude-to-codex/NEW.md`, `OLD.md`, `ANALYST.md`, `INFRA.md`. **What was paused:** `2026-12-29_usage-stop.md`.
 **Read order for PM Codex:** this file, the four notes, `PM_BOARD.md`, `MASTER_PLAN.md`, then `PM_TASK_LIST.md` row T6 (the full text of every question below).
 
@@ -60,14 +60,18 @@
 | KD-289 | Handover notes, then the switch about 13:30Z Dec 29, once PM tells Kyle it is okay and Kyle says switch. |
 | KD-290 | Run the buy-and-hold test now in the PM session. Done; section 5. |
 | KD-291 | Find out exactly what the damaged xStock bars did to our trades. PM's first read: `1-system-manual/pm/reviews/2026-12-29_BAR_FAULT_TRADE_EFFECT.md`. **Owed: Coltrane's review, then NEW and ANALYST carry it inside #707**, with the parts it lists as not settled (blocked signals, regime, VTS). |
+| KD-292 | Test what was happening at each buy, and show how long trades stay open. Done; section 5. |
+| KD-293 | Buy-and-hold study recorded in full; its review is the last item after live (`S-BUY-HOLD-REVIEW`). No more work on it now. |
+| KD-294 | Switch to the Codex crew. |
 | Dec 29 | Handover notes from all sessions; NEW on only to finish the preview check; Langston on briefly only for the buy-and-hold plan; the buy-and-hold study (section 5). |
 
 **How Kyle wants to be spoken to:** explain the thing itself. No grading labels ("not fixed"), no "because you approved it", no phase numbers; say staging. A problem reaches him only after its provenance is checked, as problem, cause, history, why it was not caught, fix. Technical choices are the group's. Test periods over 72 hours are not routed to him. A yes for one item never covers another.
 
 ## 5. Buy and hold study (Kyle's, newest)
+- **CLOSED FOR NOW (KD-293). Read only `1-system-manual/pm/reviews/2026-12-29_BUY_HOLD_STUDY_RECORD.md`:** everything asked, run and found. Start nothing from it; the review waits for after live.
 - First two passes: `1-system-manual/pm/reviews/2026-12-28_HOLD_TO_TARGET_STUDY.md` and `2026-12-28_XSTOCK_VALUE_REBOUND_STUDY.md`.
-- **Run Dec 29 by PM (KD-290).** Plan: `Claude Comms and Packages/Langston Design Asks/S-BUY-HOLD-TARGET-2_test_plan_r2.md`. Results: `1-system-manual/pm/reviews/2026-12-29_BUY_HOLD_TARGET_RESULTS.md` and the workbook beside it. Main case loses 4 to 5% in both accounts; the bar set beforehand is not met. **Owed: a Coltrane read.** Nothing is built from it without Kyle.
-- He wants an Excel workbook: 90 days by day, 15 weeks by week; 5 slots at $40 to $50 and 20 slots from $800; targets 2, 5, 7, 10% after fees; stops none, 20, 30, 40, 50%; the ratchet; each of about 50 coins and 50 xStocks alone; what winners and losers have in common. No rising-market filter. Not the full framework yet.
+- **Run Dec 29 by PM (KD-290).** Plan: `Claude Comms and Packages/Langston Design Asks/S-BUY-HOLD-TARGET-2_test_plan_r2.md`. Results: `1-system-manual/pm/reviews/2026-12-29_BUY_HOLD_TARGET_RESULTS.md` and the workbook beside it. Main case loses 4 to 5% in both accounts; the bar set beforehand is not met. A reviewer's read is owed only before anyone builds on it. Nothing is built from it without Kyle.
+- He asked for an Excel workbook (delivered): 90 days by day, 15 weeks by week; 5 slots at $40 to $50 and 20 slots from $800; targets 2, 5, 7, 10% after fees; stops none, 20, 30, 40, 50%; the ratchet; each of about 50 coins and 50 xStocks alone; what winners and losers have in common. No rising-market filter. Not the full framework yet.
 
 ## 6. PM's own work
 - **B-WORKFLOW-TRIM: STEP 8 of 11, NEXT 9.** `migration/pm-trim-r13` at `1168568e92662b5f1d6be25c1f62ae0cc3eb09e7`; record `Change Lists/B_WORKFLOW_TRIM_CHANGE_LIST.md`. Comms measure closed. The save measure is paused (798 attempts, 72 mistakes, line 55.2): the scripts `stage.sh` and `commit-push.sh` are not used. CI measure closed at 148 of 204. The repair waits for a slot from Kyle (item 40). Its window: expected by Jan 10, review by Jan 11. Crew stops to exclude: 21:18Z Dec 24 to 09:13Z Dec 26, and from 23:52Z Dec 28.
@@ -110,7 +114,6 @@
 - **Turn Coltrane on first.** `crew-switch start codex` does not do it; his switch has been off since 20:56Z Dec 28.
 - **NEW, the preview read of Dec 29:** graded by NEW, not yet reviewed (section 9).
 - **ANALYST:** the four edits in `19dc4c00f`.
-- **Buy and hold study:** its results, once run (the plan itself is reviewed).
 - Langston asks that three old queue items be cleared before he is next switched on: 1531463072454152414, 1541050918118883398, 1560878043533414522.
 
 ## 9. Preview read of the xStock bar fix (Dec 29, 03:20Z)
@@ -143,4 +146,6 @@ Judged after the fact from report text and the register's own wording, not from 
 - **Register, Nov 13 to Dec 29:** 68 entries, 41 that a restart or deploy could spoil, from 28 batches. Under the new rules 14 entries from 9 batches keep a hold: eight batches about an hour or one night, one (increment D) a named-build hold to Jan 6 with restarts allowed between sessions.
 
 ## 12. Clones at handover
+**Read again 12:50Z Dec 29: all four clean, 0 ahead, behind by PM's own commits only. Pull first.**
+**Alert follow-up at 12:50Z, items due over 24 hours and still waiting while the crew was stopped:** OLD `0e066248`, `c00423a2`, `3bb19878` (staging is behind the branch, expected under the deploy hold); INFRA `6ad4cc9b`, `46682afc` (Token Watch store size, standing, never ack); ANALYST `ea881125` (VTS crypto trades closed with no price). Run `node scripts/pm/alert-followup.mjs` for the full list.
 Read 10:05Z Dec 29 after a fetch in each folder: `C:\DawnTraderV3-old`, `-new`, `-analyst` and `-infra` hold no uncommitted tracked edits and nothing unpushed; each is only behind by the other sessions' handover commits, so **pull first**. The untracked `.claude/launch.json` in three of them is the Claude app's own file. The five record files PM held were saved on Kyle's yes at `d450c0b9c`; the PM clone holds nothing uncommitted.

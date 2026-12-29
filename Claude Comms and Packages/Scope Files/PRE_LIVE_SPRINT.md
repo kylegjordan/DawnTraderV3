@@ -24,7 +24,7 @@
 
 The sprint order is `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, and the observation windows are its §5. This file carried a second, generated copy of both until `B-PLAN-CURRENCY-CHECK` removed it on 2026-09-30, after reconciling it against the plan (the plan's value stood on every divergence: `Claude Comms and Packages/Scope Files/B_PLAN_CURRENCY_CHECK_PRE_AUDIT.md`, findings DL-A6 to DL-A9). The removed copy's Wave 0 GATE heading is not lost: its content lives on as the GATE sentence of the sprint plan's Wave 0 heading, `### Wave 0 — NOW — urgent, cheap, or already in flight`, in form (c) — no sha, no holder, no date — citing the current `deploy-hold` row(s) in `GOVERNANCE_EXCEPTIONS.md` by name, which carry the held commit, the window and its end (`1-system-manual/DELETED_COMPONENTS_LOG.md`, the `B-PLAN-CURRENCY-CHECK` entry).
 
-## After live — 248 after live (+6 moved to the sprint, +5 struck through, listed below)
+## After live — 249 after live (+6 moved to the sprint, +5 struck through, listed below)
 
 > Counting rule: every `- ` line under this heading, less the lines marked ➡️ MOVED to the sprint (6) and the struck-through lines that record a withdrawal, supersession or closure (5). Recounted 2026-10-08: 234 − 6 − 4 = 224 (the weekly census re-counts it since B-AFTERLIVE-TOTAL-RULE, #1180). The theme headings below use the same rule.
 
@@ -309,6 +309,10 @@ The sprint order is `1-system-manual/SPRINT_TO_LIVE_PLAN.md` §4, and the observ
 - 20.5 Architecture Cleanup — - Decompose monolithic pages (enhance (—) — decompose large pages and route files
 - row 16a B-WRITE-TIMEOUT-ORDERING (CC-C) — the price-bar and ticker writers should retry a timed-out database write a bounded number of times instead of throwing the rows away; the first half (the database's own timeout ends a slow write before the app gives up) shipped 2026-11-07 in B-DB-POOL-GUARD, the write problem itself is not solved; measured as short bursts at a restart or a freeze, not a calibration blocker (Kyle 2026-11-04, calibration-first rule: after live; re-worded by PM 2026-12-28, placement unchanged)
 - row 59g1b B-VTS-TELEMETRY-UNPARSEABLE-DAYS (`#1213`, CC-C) — four days of VTS telemetry files unreadable and skipped without an alert; a diagnostics record, not a calibration input (Kyle 2026-11-04: after live)
+
+### Studies to look at again (last in the list) — 1
+
+- S-BUY-HOLD-REVIEW (PM) — read the buy-and-hold study again after go-live and decide whether anything in it is worth another look: names that follow the market least, buying after weakness, cheap names, kind of company. It lost money in every random-pick setting over 90 days and 15 weeks, in one market. First step if reopened: several years of prices for the companies behind the xStocks (source not chosen; an account or cost needs Kyle's yes). Everything is in `1-system-manual/pm/reviews/2026-12-29_BUY_HOLD_STUDY_RECORD.md` (Kyle 2026-12-29, KD-293: end of the after-live list)
 
 ## Parked by Kyle — 5 (recounted 2026-12-28: `#392` unparked by KD-122)
 

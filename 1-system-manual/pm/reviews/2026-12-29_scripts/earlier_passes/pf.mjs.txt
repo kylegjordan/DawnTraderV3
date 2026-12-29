@@ -1,0 +1,17 @@
+import {sim,basket,START,T,day,shuf,med,mean,P,N,S,dropped} from './vr.mjs';
+import fs from 'fs';
+const p=x=>(100*x).toFixed(1).padStart(6), mid=START+((T-START)>>1), end=T-1;
+const spy=JSON.parse(fs.readFileSync('../hold/d/x_SPYxUSD.json')).map(b=>b.map(Number));const at=d=>spy.filter(b=>new Date(b[0]*1000).toISOString().slice(0,10)<=d).at(-1)[4];
+const hold=(a,b)=>at(day(b))/at(day(a))-1;
+console.log('period',day(START),day(mid),day(end),'| basket',p(basket()),p(basket(START,mid)),p(basket(mid,end)),'| SPYx',p(hold(START,end)),p(hold(START,mid)),p(hold(mid,end)));
+const show=(l,o)=>{const a=sim(o),b=sim({...o,to:mid}),c=sim({...o,from:mid});const w=a.tr.filter(t=>t.ret>0).length;console.log(l.padEnd(46),'all',p(a.ret),'dd',p(a.dd),'h1',p(b.ret),'h2',p(c.ret),'trades',a.tr.length,'won',w,'open',a.open.length,'openavg',a.open.length?p(mean(a.open.map(q=>q.u))):'-');return a};
+for(const loser of ['never','20','30d'])for(const t of [.05,.07,.10,.15]){show(`A 20d10% turn T${t*100} ${loser} sell`,{t,loser});for(const [k,tr] of [['3%',{pct:.03}],['5%',{pct:.05}],['atr',{atr:1}],['10%*',{pct:.10}]])show(`   ratchet ${k}`,{t,loser,trail:tr})}
+console.log('--- other picks, T10');
+for(const loser of ['never','20'])for(const [l,o] of [['no turn',{turn:false}],['20% in 20d',{x:.2}],['10% in 60d',{w:60}],['10% in 60d no turn',{w:60,turn:false}],['10% in 5d no turn',{w:5,turn:false}],['score B',{sc:'B'}],['score B no turn',{sc:'B',turn:false}],['cheap only',{x:0,turn:false}],['cheapest half',{lo:.5}],['cheapest half no turn',{lo:.5,turn:false}]])show(`${l} ${loser}`,{loser,...o});
+const rr=(l,o)=>{const z=Array.from({length:60},(_,k)=>sim({...o,pick:'rand',seed:k+1}).ret);console.log(l.padEnd(46),'median',p(med(z)),'above zero',z.filter(x=>x>0).length+'/60')};
+for(const loser of ['never','20']){rr('random any '+loser,{lo:null,x:0,turn:false,loser});rr('dropped only '+loser,{lo:null,turn:false,loser});rr('dropped+turn '+loser,{lo:null,loser})}
+for(const [l,o] of [['main never',{}],['main 20',{loser:'20'}],['main no turn never',{turn:false}]]){const v=sim(o).ret,z=Array.from({length:200},(_,k)=>sim({...o,score:shuf(k+1)}).ret);console.log('luck',l,p(v),'beats',z.filter(q=>q<v).length/2+'% of shuffles, shuffle median',p(med(z)))}
+// grid share
+let g=[];for(const sc of ['A','B'])for(const w of [5,20,60])for(const x of [.1,.2])for(const turn of [true,false])for(const t of [.05,.07,.1,.15])for(const loser of ['never','20','30d'])for(const trail of [null,{pct:.03},{pct:.05},{atr:1}]){const o={sc,w,x,turn,t,loser,trail};const a=sim(o);if(a.tr.length+a.open.length>=10)g.push([a.ret,sim({...o,to:mid}).ret,sim({...o,from:mid}).ret,a.tr.length+a.open.length,JSON.stringify(o)])}
+g.sort((a,b)=>b[0]-a[0]);console.log('grid',g.length,'of 576 with 10+ trades; above zero',g.filter(x=>x[0]>0).length,'both halves',g.filter(x=>x[1]>0&&x[2]>0).length,'median',p(med(g.map(x=>x[0]))));g.slice(0,6).forEach(x=>console.log(p(x[0]),p(x[1]),p(x[2]),x[3],x[4]));
+const tr=sim({}).tr.concat();console.log(tr.map(t=>`${t.n.slice(0,-4)} ${day(t.in)}>${day(t.out)} ${p(t.ret)} ${t.why}`).join('\n'));console.log('open',sim({}).open.map(q=>q.n.slice(0,-4)+' '+day(q.in)+p(q.u)).join(', '));

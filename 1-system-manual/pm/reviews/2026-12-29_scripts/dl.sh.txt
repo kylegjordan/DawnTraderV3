@@ -1,0 +1,10 @@
+#!/bin/bash
+SP="$1"; one(){ IFS=, read -r t l p n b c <<<"$1"; c=$(echo "$c"|tr -d '\r'); f="$SP/bh/arc/${t}__${l}.jsonl.gz"
+for a in 1 2; do
+ if [ -s "$f" ] && [ "$(sha256sum "$f"|cut -d' ' -f1)" = "$c" ]; then echo "OK $t $l"; return; fi
+ ssh -o BatchMode=yes root@188.245.193.8 "su - deploy -c 'node --env-file=/home/deploy/dawntrader/.env --input-type=module - $p'" < "$SP/bh2/fetch.mjs" > "$f"
+done
+[ "$(sha256sum "$f"|cut -d' ' -f1)" = "$c" ] && echo "OK $t $l" || echo "FAILED $t $l"; }
+export -f one; export SP
+tail -n +2 "$SP/bh2/manifest.csv" | tr -d '\r' | sort -t, -k5,5nr | xargs -P 4 -d '\n' -I{} bash -c 'one "$@"' _ {}
+echo DONE

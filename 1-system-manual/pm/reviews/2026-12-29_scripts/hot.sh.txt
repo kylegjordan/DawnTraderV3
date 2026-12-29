@@ -1,0 +1,9 @@
+#!/bin/bash
+# hot minutes for chosen names, one call at a time
+cls=$1; cd "$SP/bh2"; mkdir -p hot; N=$(python -c "import json;print(','.join(\"'%s'\"%r['s'] for r in json.load(open('uni_$cls.json'))['pick'])+(\",'SPY/USD','QQQ/USD'\" if '$cls'=='xstock' else \",'BTC/USD'\"))")
+d=$([ $cls = xstock ] && echo 2026-11-01 || echo 2026-11-01)
+while [ "$d" != "2026-12-29" ]; do e=$(date -u -d "$d +1 day" +%F); f=hot/${cls}_$d.csv
+ if [ ! -s $f ]; then for k in 1 2 3; do ssh -C -o BatchMode=yes root@188.245.193.8 "dt-sql --csv" > $f.tmp <<Q && mv $f.tmp $f && break
+select symbol, string_agg(extract(epoch from interval_begin)::bigint/60||' '||trim_scale(open)||' '||trim_scale(high)||' '||trim_scale(low)||' '||trim_scale(close), ';' order by interval_begin) from ${cls}_spot_ohlc_1m where symbol in ($N) and interval_begin>='$d' and interval_begin<'$e' group by 1;
+Q
+ sleep 2; done; fi; d=$e; done; ls hot/${cls}_*.csv | wc -l; ls hot | grep tmp; echo HOT-DONE $cls

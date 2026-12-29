@@ -1,0 +1,12 @@
+import {START,T,S,P,dropped,turned,real,shuf,mean,day} from './vr.mjs';
+const H=[14,28,56], mid=START+((T-START)>>1);
+const fwd=(n,i,h)=>i+1+h<T&&P[n][i+1].v>0?P[n][i+1+h].c/P[n][i+1].o-1:null;
+const base={};for(const h of H)for(let i=START;i<T;i++){const a=S[i].elig.map(n=>fwd(n,i,h)).filter(x=>x!==null);base[h+'_'+i]=a.length?mean(a):null}
+export function ev(sc,w,x,turn,h,score=real){const g=[[],[],[]],raw=[[],[],[]],half=[[[],[]],[[],[]],[[],[]]];const nm=[new Set,new Set,new Set];
+  for(let i=START;i<T;i++)for(const n of S[i].elig){const v=score(n,i,sc);if(v===undefined)continue;if(x&&!dropped(n,i,w,x))continue;if(turn&&!turned(n,i))continue;const f=fwd(n,i,h);if(f===null)continue;const k=v>=2/3?0:v>=1/3?1:2;const e=f-base[h+'_'+i];g[k].push(e);raw[k].push(f);nm[k].add(n);half[k][i<mid?0:1].push(e)}
+  return{g,raw,half,nm}}
+const p=a=>a.length?(100*mean(a)).toFixed(1):'-';
+console.log('halves split at',day(mid));
+for(const sc of ['A','B'])for(const [w,x] of [[1,0],[5,.1],[20,.1],[60,.1],[20,.2],[60,.2]])for(const turn of [false,true])console.log(sc,'drop',x,'in',w,'turn',turn,H.map(h=>{const r=ev(sc,w,x,turn,h);return h+'d cheap '+p(r.g[0])+' ['+p(r.half[0][0])+','+p(r.half[0][1])+'] n'+r.g[0].length+'/'+r.nm[0].size+' mid '+p(r.g[1])+' exp '+p(r.g[2])+' ['+p(r.half[2][0])+','+p(r.half[2][1])+'] raw '+p(r.raw[0])}).join(' | '));
+// luck on main setting
+for(const [sc,turn] of [['A',true],['A',false],['B',true],['B',false]])for(const h of H){const f=s=>{const r=ev(sc,20,.1,turn,h,s);return r.g[0].length&&r.g[2].length?mean(r.g[0])-mean(r.g[2]):NaN};const v=f(real),z=[];for(let k=1;k<=200;k++){const q=f(shuf(k));if(q===q)z.push(q)}console.log('luck',sc,'turn',turn,h,'cheap-exp',(100*v).toFixed(1),'beats',(100*z.filter(q=>q<v).length/z.length).toFixed(0)+'% of',z.length)}
