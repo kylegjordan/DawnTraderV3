@@ -24,10 +24,10 @@
 - **Prices:** 1-minute bars, `xstock_spot_ohlc_1m` and `crypto_spot_ohlc_1m`. Hot from early November; September and October from the archive (about 0.9 GB), May to August xStock (about 0.6 GB) for section 7 only. Downloaded to a laptop folder, never back into hot storage (KD-277). Row counts checked against `data_archive_manifest`.
 - **Spreads:** the ticker snapshots, one 20-minute sample per hour of day over ten sampled days per name, never a whole-table read. Earlier months use the same name's sampled spread; stated as an assumption.
 - **Company figures:** the SEC filings already held, each used only from its filing date.
-- **Window:** 90 days = 2026-09-30 to 2026-12-28. 15 weeks = Monday 2026-09-15 week to the week ending 2026-12-28.
+- **Window:** 90 days = 2026-09-30 to 2026-12-28. 15 weeks = Monday 2026-09-14 to Sunday 2026-12-27.
 
 ## 4. Who can be bought
-- **Fixed on 2026-09-14 from data before it,** then rechecked daily: 50 xStocks and 50 coins, by lowest median spread among names with a median daily range of at least 1% (xStock) or 2% (crypto), quoted on at least 95% of open hours, at least $500 offered at the ask. Funds are allowed and labelled.
+- **Fixed on 2026-09-13 from data before it,** then rechecked daily: 50 xStocks and 50 coins, by lowest median spread among names with a median daily range of at least 1% (xStock) or 2% (crypto), quoted on at least 95% of open hours, at least $500 offered at the ask. Funds are allowed and labelled.
 - Names delisted during the window stay in and are closed at their last price.
 - A bar that jumps more than 25% and comes back within the hour is a false print and is dropped; the count is reported.
 
@@ -57,7 +57,7 @@
 ## 7. Winners and losers
 - **Per name:** all 100 alone, buy, hold to target, buy again next day: trades, hit rate, days to target, deepest fall on the way, profit after fees, at each target.
 - **Traits, all known at entry:** daily range; steadiness of range; fall from 20- and 60-day high; 5-, 20- and 60-day direction; distance from 50-day average; spread; how closely it follows SPYx or BTC; price to earnings, price to sales, profit margin, sales growth; sector; days to the next filing; hour and weekday.
-- **Find on one period, test on another:** traits are looked for on 2026-05-01 to 2026-09-14 (xStock 1-minute; crypto from the Kraken daily bars already held) and then checked, unchanged, on the 15 weeks. A trait counts only if it points the same way in both and beats 95% of 1,000 shuffles, after correcting for the number of traits tried.
+- **Find on one period, test on another:** traits are looked for on 2026-05-01 to 2026-09-13 (xStock 1-minute; crypto from the Kraken daily bars already held) and then checked, unchanged, on the 15 weeks. A trait counts only if it points the same way in both and beats 95% of 1,000 shuffles, after correcting for the number of traits tried.
 - **More of the winners:** any trait that survives is applied to all 471 xStocks, giving a list, not a result.
 
 ## 8. Crypto gate
