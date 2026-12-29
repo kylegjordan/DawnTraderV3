@@ -2269,3 +2269,11 @@ The natural terminal satisfied the previous 20:29:31Z return. The next summary i
 Summary invocation `18066ed785dc43cd836667714ac324ef` skipped on the live follow-up lock at 19:12:00.212872Z and exited 0. The 18:04:27.676382Z publication was 1 hour, 7 minutes and 32.536 seconds old at the skip. The 19:12:14.489440Z read reopened that 87,798-byte file. Follow-up `282d4f4e20b240f0b6d9a469994772ee` remained active. Lock PID 2687062 was alive in its service cgroup and last reported a heartbeat at 19:10:50.352716Z.
 
 The measured set remains 14 PASS and one separate LOCK-BUSY. Return at the 20:12Z summary, and grade the successor at natural completion or its 22:04:47Z four-hour boundary. Keep Step 7, the installed repair, study custody and existing KD-217 alert dispositions. OLD and PM handoff `1587548915010371615`.
+
+### Dec 29 19:39Z natural P10 terminal and 20:12Z summary
+
+Follow-up `282d4f4e20b240f0b6d9a469994772ee` finished at 19:39:54.127751 UTC with systemd success and exit 0. At the 20:15:27 UTC read the installed grader matched one mirror receipt and passed all four legs. It read two buckets, one behind and zero skipped as too old, with no stop-post faults. Peak four-term memory was 303,835,464 B and child RSS 304,584 KiB. Its 11,400 samples gave 99.92% coverage and a 0.564 s maximum gap. The measured population was 15 PASS and one separate LOCK-BUSY. The still-running successor had no terminal receipt. No memory or timeout stop fired.
+
+Summary `a32788a8a8c34530b9bf9c5f07e1487f` skipped at 20:12:00.204463 UTC and exited 0 on the live successor's lock. The publication from 19:39:34.130901 UTC was 32 minutes and 26.074 seconds old at the skip. The 20:15:14.894632 UTC read reopened the 87,845-byte summary. Successor `c86371b49fba4ce19916a08b55082703` started at 19:39:54 UTC. At readback its lock PID 2735476 was alive in main PID 2735475's cgroup and the last heartbeat was 20:12:55.614707 UTC.
+
+The natural finish met the prior 22:04:47 UTC return for `282d4f4e`. Read the 21:12 UTC summary. Grade the successor at natural terminal or recheck by the carried 22:04:47 UTC checkpoint. Keep the repair installed, Step 7 open, and KD-217, both study before-copies, and the separate Term 3 and cleanup dispositions in force. OLD and PM handoff `1587564861200793844`.
