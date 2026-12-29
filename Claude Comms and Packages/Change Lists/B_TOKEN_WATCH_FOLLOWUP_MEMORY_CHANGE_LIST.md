@@ -2263,3 +2263,9 @@ Invocation `52c6f97e75be481781aece879f5d5371` finished at 18:04:47.396710Z with 
 Summary invocation `e1f703e55fc74c5f80fa9f9474e7a4a9` skipped on the follow-up lock at 18:12:00.202757Z and exited 0. The publication from 18:04:27.676382Z was 7 minutes and 32.526 seconds old at the skip. The 18:12:15.250898Z read reopened that 87,798-byte file. Successor `282d4f4e20b240f0b6d9a469994772ee` started at 18:04:47.404224Z. Its lock PID 2687062 was live in the same cgroup as service main PID 2687061, with heartbeat at 18:10:47.824805Z.
 
 The natural terminal satisfied the previous 20:29:31Z return. The next summary is scheduled at 19:12Z. Grade the new successor at its natural terminal or the 22:04:47Z four-hour boundary. Keep Step 7, the installed fix, both before-copies, KD-217 alert dispositions, and separate Term 3 and cleanup gates. OLD and PM handoff `1587533807635005584`.
+
+### Dec 29 19:12Z scheduled P10 readback
+
+Summary invocation `18066ed785dc43cd836667714ac324ef` skipped on the live follow-up lock at 19:12:00.212872Z and exited 0. The 18:04:27.676382Z publication was 1 hour, 7 minutes and 32.536 seconds old at the skip. The 19:12:14.489440Z read reopened that 87,798-byte file. Follow-up `282d4f4e20b240f0b6d9a469994772ee` remained active. Lock PID 2687062 was alive in its service cgroup and last reported a heartbeat at 19:10:50.352716Z.
+
+The measured set remains 14 PASS and one separate LOCK-BUSY. Return at the 20:12Z summary, and grade the successor at natural completion or its 22:04:47Z four-hour boundary. Keep Step 7, the installed repair, study custody and existing KD-217 alert dispositions. OLD and PM handoff `1587548915010371615`.
