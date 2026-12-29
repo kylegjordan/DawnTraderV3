@@ -1700,3 +1700,6 @@
 | 2026-12-29T13:07Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | S11 PM Codex pickup KD-294 and Coltrane authorization | 1-system-manual/pm/archive/board/2026-12.md (5e85b0538) |
 | 2026-12-29T13:10Z | decision | Kyle turned Coltrane on for S11; active/enabled and recorded at 13:04:59 UTC | KD-295 | - |
 | 2026-12-29T14:07Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-29T14:02Z S11 hourly Codex heartbeat | 1-system-manual/pm/archive/board/2026-12.md (c95a8d4e5) |
+| 2026-12-29T15:07Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-29T15:04Z S11 hourly Codex heartbeat | 1-system-manual/pm/archive/board/2026-12.md (5c3e382a3) |
+| 2026-12-29T15:07Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1587482707825262734 and 1587483886429012080 | 1-system-manual/pm/archive/register/2026-12.md (5c3e382a3) |
+| 2026-12-29T15:07Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1587483886429012080 and 1587482568985546804 | 1-system-manual/pm/archive/register/2026-12.md (5c3e382a3) |
