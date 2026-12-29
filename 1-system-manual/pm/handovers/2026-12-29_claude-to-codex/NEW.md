@@ -53,10 +53,7 @@ You start with no memory. Every line below carries a ref, a sha or a Discord mes
 
 ### 1.2 THE EXACT FIRST ACTION, in time order (today is Tuesday 2026-12-29)
 
-1. **Before 14:28:00Z today: settle increment D's timing bound** (section 5.2, item D-1). I find **no commit and no Discord post recording that the Dec 28 16:00-16:30Z timing-pin read ran, or that a bound was pushed.** I searched `git log` since Dec 27 and the inbox for "pin read", "timing bound" and "timing pin". That search is not proof the read never ran, so **establish it first**. The pre-registration (`Change Lists/B_ENTRY_GATE_INC_D_STEP4_CHANGE_LIST.md` §PRE-REGISTRATION, item 2 "Timing bound" and item 5) says what follows:
-   - If the read never ran, the bound comes from the next non-drill observation read before 14:28:00Z Dec 29, with PM's clearance.
-   - If none runs, S1's snapshot-tie leg is reported **UNUSABLE**, never against a bound chosen afterwards.
-   - **This decides whether S1 can be graded on that leg.**
+1. **DONE 10:20Z Dec 29: increment D's timing bound is settled as UNUSABLE for S1** (section 5.2, item D-1). The Dec 28 16:00-16:30Z pin read did not run and no output exists. PM cleared one fallback read; I judged a fallback bound would mislead and took none. Nothing ran on staging. The reasons and the open S2-S4 question are recorded in `Change Lists/B_ENTRY_GATE_INC_D_STEP4_CHANGE_LIST.md`, final section "Timing bound (P6 snapshot tie): outcome under PRE-REGISTRATION item 5". **NOT YET REVIEWED:** put it to Coltrane, including whether S2-S4 also have no bound.
 2. **Tonight by 23:59Z, and again Dec 30, Dec 31 and Jan 6:** copy and hash increment D's session logs (section 5.2, item D-2).
 3. **Dec 30, 07:00Z and 12:00Z:** the two weekly alerts (section 6).
 4. **Before Jan 7 03:20Z:** prepare and register the #707 binding read (section 5.3). The Dec 29 preview's positive control failed, and that must be put to Coltrane first (section 5.3, item J-0).
@@ -183,7 +180,7 @@ These are from `1-system-manual/pm/DECISIONS.md`; the first cells were re-read t
 ### 5.2 Increment D sessions, Dec 29, Dec 30, Dec 31, Jan 6 (mine to capture)
 The pre-registration is `Claude Comms and Packages/Change Lists/B_ENTRY_GATE_INC_D_STEP4_CHANGE_LIST.md`, section `PRE-REGISTRATION`. It is **unamendable after F6**. Read items 1-5 in full.
 
-- **D-1, the timing bound,** before 14:28:00Z Dec 29: see section 1.2 item 1.
+- **D-1, the timing bound: settled 10:20Z Dec 29.** S1's snapshot-tie leg is UNUSABLE (pre-registration item 5); no fallback bound was taken. S2-S4 reading goes to Coltrane. Raw snapshot timings are still reported per session, with no tie verdict. See section 1.2 item 1.
 - **D-2, the same-evening capture (item 1(e)):** each session's live and rotated out-logs copied and hashed **by 23:59Z the same day**. The copy's first and last timestamps must cover **14:28:00Z-21:17:00Z**, with cross-rotation checksum continuity. Retention is about 7 days, so this cannot wait.
   - Logs live on staging at `/var/log/dawntrader/` (out.log and its rotations).
   - Record the serving build, pid and restart count before and after each session (item 1(a)). The process today is pid 153873, restart 731, build `cb572666b`.
