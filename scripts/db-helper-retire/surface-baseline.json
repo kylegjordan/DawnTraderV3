@@ -592,6 +592,12 @@
       }
     },
     {
+      "path": "server/scripts/w20c/runner/run707-preview-2026-12-29.as-run.sh",
+      "markers": {
+        "database_url": 1
+      }
+    },
+    {
       "path": "server/services/crew-coordination.ts",
       "markers": {
         "database_url": 2,
