@@ -1,5 +1,5 @@
 """Offline contract probe for #707 r1.12. No capture, database access, or binding grade."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 FROZEN_AT = datetime.fromisoformat("2026-12-29T13:11:21.284599+00:00")
@@ -34,15 +34,19 @@ def classify(trade, positions, cutoff, epoch=None, verified_fill_at=None):
     links = [row for row in positions if row["trade_id"] == trade["id"]]
     if len(links) > 1 or (links and any(links[0][field] != trade[field] for field in IDENTITY_FIELDS)):
         return "ambiguous_link", None
+    # A same-snapshot cancellation and fill disagree even if the close clock is ahead.
+    open_position = bool(links and links[0]["state"] == "open")
+    if trade["close_reason"] == "never_filled" and (open_position or fill_at is not None):
+        return "conflicting_book", None
     if closed_at and closed_at <= cutoff:
         if not trade["close_reason"] or links:
             return "conflicting_book", None
         if trade["close_reason"] == "never_filled":
-            return ("conflicting_book" if fill_at is not None else "never_filled"), None
+            return "never_filled", None
         price = positive(trade["actual_entry_price"])
         proof = "booked_close"
         known_filled_by = closed_at
-    elif links and links[0]["state"] == "open":
+    elif open_position:
         price = positive(links[0]["avg_price"])
         proof = "filled_open"
         known_filled_by = cutoff
@@ -71,9 +75,15 @@ def controls():
     pos = identity | {"trade_id": trade["id"], "state": "open", "avg_price": "100", "stop_loss": "99"}
     epoch = datetime.fromisoformat("2026-12-29T12:00:00Z")
     close = {"closed_at": "2026-12-29T11:40:00Z", "close_reason": "stop_hit", "actual_entry_price": "100"}
+    future_cancel = {
+        "closed_at": (FROZEN_AT + timedelta(microseconds=1)).isoformat(),
+        "close_reason": "never_filled",
+    }
     cases = [
         ("booked close", trade | close, [], None, None, "booked_close"),
         ("open maker fill", trade, [pos], None, None, "filled_open"),
+        ("future cancellation with a linked open position", trade | future_cancel, [pos], None, None, "conflicting_book"),
+        ("future cancellation with an exact verified fill", trade | future_cancel, [], None, "2026-12-29T11:20:00Z", "conflicting_book"),
         ("immediate fill", trade, [pos], None, "2026-12-29T11:00:00Z", "filled_open"),
         ("priced resting pending", trade, [pos | {"state": "pending"}], None, None, "pending"),
         ("never filled cancel with placement price", trade | close | {"close_reason": "never_filled"}, [], None, None, "never_filled"),
