@@ -1696,3 +1696,4 @@
 | 2026-12-28T18:42Z | plan | Row 1e B-TRADE-RECORD-RETENTION closed; OLD has no eligible item until the deploy hold ends | Langston 1587176979189469277 | - |
 | 2026-12-29T11:39Z | records | buy-and-hold results and workbook, bar-fault trade effect (first read), handover sheet sections 4, 5 and 12 updated | KD-290, KD-291 | - |
 | 2026-12-29T12:52Z | plan | S-BUY-HOLD-REVIEW added as the last after-live item; whole study in reviews/2026-12-29_BUY_HOLD_STUDY_RECORD.md; crew switch to Codex ordered by Kyle | KD-293, KD-294 | - |
+| 2026-12-29T12:57Z | crew | crew switched Claude to Codex, order S11, generation 8; Langston and Coltrane both off | KD-294 | - |
