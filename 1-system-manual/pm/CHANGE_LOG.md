@@ -1699,3 +1699,4 @@
 | 2026-12-29T12:57Z | crew | crew switched Claude to Codex, order S11, generation 8; Langston and Coltrane both off | KD-294 | - |
 | 2026-12-29T13:07Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | S11 PM Codex pickup KD-294 and Coltrane authorization | 1-system-manual/pm/archive/board/2026-12.md (5e85b0538) |
 | 2026-12-29T13:10Z | decision | Kyle turned Coltrane on for S11; active/enabled and recorded at 13:04:59 UTC | KD-295 | - |
+| 2026-12-29T14:07Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-29T14:02Z S11 hourly Codex heartbeat | 1-system-manual/pm/archive/board/2026-12.md (c95a8d4e5) |
