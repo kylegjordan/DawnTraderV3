@@ -40,13 +40,13 @@ put(Z,19,1,'How a trade works',bold=True)
 for i,t in enumerate(['Buy at the ask when a slot is free. A slot is refilled at the next open hour. One position per name. Fixed size, profits are not reinvested.','A target is what you keep AFTER fees and spread. It sells only if the bid trades through it.','A stop is measured from the price paid and sells at the next hour\'s opening price, so a gap costs what it cost.','Random pick: 500 accounts, each choosing different names by chance. The middle one is shown, with the range from the 5th to the 95th percentile.','The 50 names were fixed on September 13 from earlier data: tight spread, steady quoting, at least $500 on offer, and a daily range of at least 1% (xStock) or 2% (crypto).','No extra check for unusually wide spreads after September was applied.']): put(Z,20+i,1,'• '+t)
 wid(Z,{'A':34,'B':16,'C':16,'D':70})
 # ---------- all cells
-A=sh('All results','Every combination tried','Dollars at the size used in the run. The matrices read this sheet.')
+A=sh('All results','Every combination tried','Dollars at the size used in the run. The matrices read this sheet. First ratchet = checked once an hour; replaced on the Target or ratchet sheet.')
 hd=['Class','Pick','Period','Account','Target','Stop','At target','Profit $','Closed trades $','Open trades $','5th pct $','95th pct $','Share of accounts above zero','Worst fall','Days up','Weeks up','Trades closed','Win rate','Average win $','Average loss $','Still open','Loss on open losers $','Slots in use','First half $','Second half $','Tries']
 head(A,4,1,hd);pos={};r=5
 for cl,Q in (('xStock',R),('Crypto',CR)):
     for x in Q['rows']:
         c=Q['cells'][x['c']];k=(cl,x['p'],x['w'],x['a'],c['t'],c['s'],c['r']);pos[k]=r
-        v=[cl,PK[x['p']],W[x['w']],x['a'],tn(c['t']),'None' if c['s'] is None else c['s'],'Sell' if c['r'] is None else f"Ratchet {c['r']:.0%}",x['net'],x['closed'],x['open'],x['lo'],x['hi'],x['pos'],x['dd'],x['upDays'],x['upWeeks'],x['n'],x['win'],x['aw'],x['al'],x['nOpen'],x['openLoss'],x['use'],x['h1'],x['h2'],x['ns']]
+        v=[cl,PK[x['p']],W[x['w']],x['a'],tn(c['t']),'None' if c['s'] is None else c['s'],'Sell' if c['r'] is None else f"First ratchet {c['r']:.0%}",x['net'],x['closed'],x['open'],x['lo'],x['hi'],x['pos'],x['dd'],x['upDays'],x['upWeeks'],x['n'],x['win'],x['aw'],x['al'],x['nOpen'],x['openLoss'],x['use'],x['h1'],x['h2'],x['ns']]
         for j,q in enumerate(v): put(A,r,1+j,q,{4:'0%',5:'0%'}.get(j) or (USD if j in(7,8,9,10,11,18,19,21,23,24) else PC if j in(12,13,14,15,17) else '0.0' if j in(16,20,22) else None),size=9)
         r+=1
 A.freeze_panes='H5';A.auto_filter.ref=f'A4:Z{r-1}'
@@ -124,18 +124,44 @@ e=4+len(ds);scale(w,f'B5:I{e}');put(w,e+1,1,'Starts above zero',bold=True)
 for j in range(8): put(w,e+1,2+j,f'=COUNTIF({L(2+j)}5:{L(2+j)}{e},">0")&" of "&COUNT({L(2+j)}5:{L(2+j)}{e})',bold=True)
 put(w,e+3,1,'These starts overlap and sit in one market, so they are not separate proofs. The later starts did better because they bought after most of the fall.',italic=True);wid(w,{'A':20});[w.column_dimensions.__getitem__(L(j)).__setattr__('width',13) for j in range(2,10)]
 # ---------- ratchet
-w=sh('Target or ratchet','Sell at the target, or let it run with a ratcheting stop?','xStocks, random pick, middle account, profit in dollars. The ratchet moves the stop to the target, then trails under the highest hourly close.')
+DY=json.load(open('days.json'));DC=DY['cells'];DR={(x['w'],x['ac'],DC[x['c']]['t'],DC[x['c']]['s'],DC[x['c']]['m']):x for x in DY['rows']}
+w=sh('Target or ratchet','Sell at the target, or lock it in and let it run?','When the target is hit nothing is sold. The stop moves up to the target (after fees), then trails 2% or 4% under the highest price since. Watched minute by minute in US hours. Middle of 500 accounts.')
 r=4
 for wd in ('d90','w15'):
     for a in 'AB':
-        c='B' if a=='A' else 'C';put(w,r,1,f'{W[wd]}  |  Account {a}',bold=True,size=11);head(w,r+1,1,['Target','Stop','Sell at target','Ratchet, trail 2%','Ratchet, trail 4%','4% ratchet better by']);r+=2
-        for t in TT[:4]:
-            for s in (None,.2):
-                put(w,r,1,t,'0%');put(w,r,2,'None' if s is None else s,'0%')
-                for j,q in enumerate((None,.02,.04)): put(w,r,3+j,f"={ref('H',('xStock','a',wd,a,t,s,q))}*Settings!${c}$9",USD)
-                put(w,r,6,f'=E{r}-C{r}',USD,bold=True);r+=1
+        c='B' if a=='A' else 'C';put(w,r,1,f'{W[wd]}  |  Account {a}  |  20% stop',bold=True,size=11);head(w,r+1,1,['Target','Sell at target $','Ratchet, trail 2% $','Ratchet, trail 4% $','2% ratchet better by $','Sold at the target','Sold above it','Sold below it','Average against the target, points','Worst ratchet sale']);w.row_dimensions[r+1].height=42;r+=2
+        for t in TT[:5]:
+            put(w,r,1,t,'0%');z=[DR[wd,a,t,.2,m] for m in ('sell','r2','r4')]
+            for j,x in enumerate(z): put(w,r,2+j,f"={round(x['med'],4)}*Settings!${c}$9",USD)
+            put(w,r,5,f'=C{r}-B{r}',USD,bold=True);q=z[1]['rt']
+            for j,v in enumerate((q['at']/q['n'],q['above']/q['n'],q['below']/q['n'])): put(w,r,6+j,v,'0%')
+            put(w,r,9,100*q['sum']/q['n'],'0.00');put(w,r,10,q['worst'],PC);r+=1
         r+=1
-[w.column_dimensions.__getitem__(L(j)).__setattr__('width',20) for j in range(1,7)]
+for i,t in enumerate(['Sales below the target are mostly the price slipping within the minute (about 0.3 points). A few are overnight gaps (about 0.9 points on average).','About 7 in 10 sell right at the target, because the locked stop sits just under the price and normal movement touches it.','The first version of this sheet checked the price once an hour and sold at the next hour, so most of its sales fell below the target. These figures replace it.']): put(w,r+i,1,'• '+t)
+[w.column_dimensions.__getitem__(L(j)).__setattr__('width',16) for j in range(1,11)]
+# ---------- winning and losing periods
+w=sh('Winning and losing periods','How many days and weeks made money, and how much?','xStocks, 20% stop, random pick. Averages over 500 accounts, so counts can carry a decimal. Fees and open trades included.')
+r=4
+def block(r,wd,key,unit,a,title):
+    c='B' if a=='A' else 'C';put(w,r,1,title,bold=True,size=11);head(w,r+1,1,['Target and exit',f'{unit}s up',f'{unit}s down','No change','Average gain $','Average loss $','Best (middle account) $','Worst (middle account) $','Net of the averages $']);w.row_dimensions[r+1].height=32;r+=2
+    for t in TT[:5]:
+        for m,l in (('sell','sell at target'),('r2','ratchet 2%')):
+            x=DR[wd,a,t,.2,m][key];put(w,r,1,f'{t:.0%}, {l}',bold=t==.05)
+            for j,k_ in enumerate(('up','dn','fl')): put(w,r,2+j,x[k_],'0.0')
+            for j,k_ in enumerate(('avgUp','avgDn','best','worst')): put(w,r,5+j,f"={round(x[k_],5)}*Settings!${c}$9",USD)
+            put(w,r,9,f'=B{r}*E{r}+C{r}*F{r}',USD);r+=1
+    return r+1
+for a,n in (('A','5 slots'),('B','20 slots')): r=block(r,'d90','D','Day',a,f'Day by day, last 90 days (62 trading days), {n}: account value')
+for a,n in (('A','5 slots'),('B','20 slots')): r=block(r,'w15','K','Week',a,f'Week by week, last 15 weeks, {n}: account value')
+for a,n in (('A','5 slots'),('B','20 slots')): r=block(r,'d90','BD','Day',a,f'Closed trades only, by day, last 90 days, {n} (no change = nothing sold)')
+for a,n in (('A','5 slots'),('B','20 slots')): r=block(r,'w15','KB','Week',a,f'Closed trades only, by week, last 15 weeks, {n} (no change = nothing sold)')
+head(w,4,12,['Week ending','5 slots, average $','Accounts up','20 slots, average $','Accounts up']);w.cell(3,12,'Each of the 15 weeks, 5% target, sell at target').font=f(bold=True,size=11)
+x,y=DR['w15','A',.05,.2,'sell'],DR['w15','B',.05,.2,'sell']
+for i,d in enumerate(x['weeks']):
+    q=5+i;put(w,q,12,dt(d),'mmm d');put(w,q,13,f"={round(x['per'][i],5)}*Settings!$B$9",USD);put(w,q,14,x['pu'][i],'0%');put(w,q,15,f"={round(y['per'][i],5)}*Settings!$C$9",USD);put(w,q,16,y['pu'][i],'0%')
+put(w,20,12,'Weeks up',bold=True);put(w,21,12,'Weeks down',bold=True)
+for c_ in 'MO': put(w,20,13 if c_=='M' else 15,f'=COUNTIF({c_}5:{c_}19,">0")',bold=True);put(w,21,13 if c_=='M' else 15,f'=COUNTIF({c_}5:{c_}19,"<0")',bold=True)
+wid(w,{'A':24,'K':3});[w.column_dimensions.__getitem__(L(j)).__setattr__('width',14) for j in [*range(2,11),*range(12,17)]]
 # ---------- trades
 ny=lambda m:D.datetime.fromtimestamp(m*60,D.timezone.utc).astimezone(NY).replace(tzinfo=None)
 chk=[]
@@ -219,7 +245,7 @@ P2=['Why the earlier table showed a profit at 5% and 7%: it covered 15 months bu
  f"The price to earnings and price to sales pick was the best of the simple ones: about break-even over 90 days ({g('A','d90','b',.05):+.1%} on 5 slots and {g('B','d90','b',.05):+.1%} on 20 at a 5% target), but {g('A','w15','b',.05):+.1%} and {g('B','w15','b',.05):+.1%} over 15 weeks. Not steady enough to trust. It ranked only the 29 companies with usable filings.",
  f"Cheap AND rebounding was near zero on 20 slots and mixed on 5 ({g('A','d90','d',.05):+.1%} over 90 days, {g('A','w15','d',.05):+.1%} over 15 weeks at a 5% target). It rests on only about 11 to 23 closed trades, so luck decides it.",
  'Stops at 20, 30, 40 or 50% moved the xStock result by about a point or less. The target mattered more: 2% was the worst on most lines, because it caps the wins and leaves the losses as they are.',
- 'A ratcheting stop lost less than selling at the target at 2% and a little less at 5%. At 7% and 10% it was mixed. It never turned a loss into a profit.',
+ 'A ratcheting stop, locked at the target and moved up from there, added about 0.4 points per trade that reached a 5% target. That helped the total, but not enough to cover the stopped trades. Corrected December 29: the first version checked the price once an hour and often sold below the target.',
  f"Of the 50 xStocks alone, {sum(x['d90']['s20_0.05']['pnl']>0 for x in NX['rows'])} made money. Winners were mostly steady companies (Procter & Gamble, Visa, Cisco, Walmart). Losers were mostly chip makers, metals and a triple-leveraged fund. No trait we could see beforehand separated them in both periods.",
  'Crypto lost about half its money in 90 days, with Bitcoin down 42%. It failed the entry check and was not taken further.']
 txt(24,'What it shows',bold=True,size=11)
@@ -228,7 +254,7 @@ b=25+len(P2)+1;txt(b,'Limits',bold=True,size=11)
 for i,s in enumerate([f'{N:,} combinations are listed, so the best-looking one is flattered by chance. Only the main case was named in advance.','One 15-week stretch in which the market slipped 3 to 4%, with most names moving together. It cannot show how this would do in a rising market.','Past prices with modelled fills, not real orders. Spreads were measured in September and held fixed after that. 6 of the 468 xStocks quoted then are no longer in our feed; none is among the 50.','Main case against the bar set beforehand (beat holding the same names by 2 points, ahead in both halves, above zero in both accounts): not met.','Checked: a second script, written separately from the written rules, matched all 102,400 trade outcomes it was given and the main result to the cent on 5 slots.']): txt(b+1+i,'• '+s)
 b+=7;put(S,b,1,'Check: trades add up to the account (should be 0)');put(S,b,4,'='+'+'.join('ABS(%s)'%c for c in chk),'0.00')
 wid(S,{'A':38,'B':11,'C':13,'D':13,'E':15,'F':14,'G':18,'H':13,'I':11})
-order=['Summary','Settings','Matrix A - 5 slots','Matrix B - 20 slots','Daily 90 days','Weekly 15 weeks','Fresh weekly starts','Target or ratchet','Trades A','Trades B','Each xStock alone','Winners and losers','Do the traits hold up','Crypto','All results'];wb._sheets=[wb[n] for n in order]
+order=['Summary','Settings','Matrix A - 5 slots','Matrix B - 20 slots','Daily 90 days','Weekly 15 weeks','Winning and losing periods','Fresh weekly starts','Target or ratchet','Trades A','Trades B','Each xStock alone','Winners and losers','Do the traits hold up','Crypto','All results'];wb._sheets=[wb[n] for n in order]
 for r in range(7,11): S.cell(r,7).alignment=Alignment(horizontal='center')
 for r in range(7,11): S.cell(r,9).alignment=Alignment(horizontal='right')
 for w in wb: w.page_setup.orientation='landscape';w.page_setup.fitToWidth=1;w.page_setup.fitToHeight=0;w.sheet_properties.pageSetUpPr.fitToPage=True

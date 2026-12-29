@@ -12,7 +12,7 @@ Exploratory; changes no trading number. Plan r2 `ea9e4acab` run as written; work
 - Random pick: all 30 target and stop pairs are below zero in both accounts and both windows. 2% target is the worst over 90 days.
 - 80% of closed trades win at 5%, but one 20% stop ($9.09) costs four wins ($2.25), and the losers stay open.
 - Cheap on P/E and P/S (29 companies ranked): +0.4% and 0.0% over 90 days, -7.1% and -3.3% over 15 weeks. Rebound pick alone is worse than random. Cheap and rebounding rests on 11 to 23 trades.
-- Ratchet loses less at 2% and a little less at 5%; mixed at 7 and 10%.
+- **Ratchet, CORRECTED 2026-12-29 (Kyle's design: stop locked at the target after fees, then trailing).** The first version was checked hourly and sold at the next hour, so about 72% of its sales fell below the target. Watched by the minute, trail 2%, 5% target, 20% stop: 90 days -$8.93 and -$25.20 (sell at target: -$10.38 and -$35.37); 15 weeks -$9.32 and -$32.35 (-$10.49 and -$41.99). Of the locked trades about 70% sell at the target, 15% above, 15% below (mostly slippage of about 0.3 points; a few overnight gaps); +0.4 points a trade on average. Second script agrees on 3,200 of 3,200 trades.
 - Costs hardly matter for xStocks: twice the spread -$10.72, flat 0.25% -$12.06, 24/5 -$8.83 (200 accounts).
 - Per name: 23 of 50 above zero at 5% and 20%. No trait passed 99% in both periods. Closest: follows SPYx less, 97% (Jul 1 to Sep 13) and 99.7% (Sep 14 to Dec 27).
 - **Crypto gate failed:** main case -46% and -51% over 90 days, below zero in both halves. Mix skipped.
@@ -20,3 +20,13 @@ Exploratory; changes no trading number. Plan r2 `ea9e4acab` run as written; work
 **Checks:** 11 known-answer checks pass; a second script written from the plan and conventions by a fresh helper that had not seen the first matched 102,400 of 102,400 trade outcomes and gave the same -$10.38; closed plus open equals the account change in every run; ten trades re-derived from raw minutes, including a gapped stop and a near miss. No bar touched both target and stop on xStocks; two crypto cases were read by hand.
 **Deviations:** no daily block on spreads over three times September's; trait find results run Jul 1 to Sep 13 (May and June are the trait history); trade-built check used 200 xStock bars but only 36 crypto bars; crypto ran sell-at-target only, 200 accounts; crypto May to August not fetched. 6 of 468 xStocks quoted in September are gone, none among the 50.
 **Not reviewed by Langston or Coltrane.** A Coltrane read is owed before anyone builds on it.
+
+## Winning and losing periods (Kyle, 2026-12-29; averages over 500 accounts, 5% target, 20% stop, sell at target, open trades included)
+| | up | average gain | down | average loss |
+|---|---|---|---|---|
+| 62 days, 5 slots | 32.0 | $1.85 | 29.9 | -$2.28 |
+| 62 days, 20 slots | 32.3 | $5.61 | 29.7 | -$7.20 |
+| 15 weeks, 5 slots | 7.4 | $4.33 | 7.6 | -$5.49 |
+| 15 weeks, 20 slots | 6.9 | $14.22 | 8.1 | -$17.20 |
+
+Averaged over all accounts, 7 of the 15 weeks were up and 8 down; worst week to Nov 20 (-$14.87 and -$56.04), best to Nov 27 (+$9.19 and +$34.87).

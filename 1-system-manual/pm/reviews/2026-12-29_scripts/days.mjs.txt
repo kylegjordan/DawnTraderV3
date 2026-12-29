@@ -1,0 +1,35 @@
+// Kyle's ratchet (stop locked at the target after fees, watched minute by minute) and winning/losing day and week counts
+import fs from 'fs'; import {load,outcomes,account,pct,mean,f64,TS,SS} from './sim.mjs';
+const NS=+process.argv[2]||500,W=load('xstock','reg'),{B,P,px,fee,g}=W,end=B-1,day0=d=>g.day.findIndex(x=>x>=d),WIN={d90:day0('2026-09-30'),w15:day0('2026-09-14')},ACC={A:{slots:5,size:45},B:{slots:20,size:40}},from=WIN.w15;
+const T5=[0,1,2,3,4],cells=[];for(const s of [1,0])for(const m of ['sell','old2','old4','r2','r4'])for(const t of T5)cells.push({t,s,m});
+const base=outcomes(W,{cells:cells.map(c=>[c.t,c.s,c.m==='old2'?1:c.m==='old4'?2:0]),from});
+const O={...base,X:Int32Array.from(base.X),R:Float64Array.from(base.R),K:Uint8Array.from(base.K)};
+const C=cells.length,armed={},q={};
+for(let n=0;n<P;n++){const a=f64(`min/xstock_${n}.bin`),L=a.length/5,i0=new Int32Array(B),i1=new Int32Array(B);let k=0;for(let b=0;b<B;b++){while(k<L&&a[k*5]<g.start[b])k++;i0[b]=k;while(k<L&&a[k*5]<g.end[b])k++;i1[b]=k}
+  const nx=base.next[n];
+  for(let e=from;e<B;e++){const Q=base.Q[n*B+e];if(!(Q>0))continue;const ask=1/(Q*(1+fee.t));
+    for(const ti of T5){const lock=(1+TS[ti])/(Q*(1-fee.t)),trig=lock*1.0005; // selling at lock leaves exactly the target
+      for(const si of [1,0]){const V=SS[si]===null?-1:ask*(1-SS[si]);let ev=null,ab=-1,am=-1;
+        for(let j=e;j>=0&&!ev;j=nx[j]){const s=base.Sx[n*B+j],h=px(n,j,1)*(1-s)>=trig,l=px(n,j,2)*(1-s)<=V;if(!h&&!l)continue;
+          for(let i=i0[j];i<i1[j];i++){if(a[i*5+3]*(1-s)<=V){ev='s';ab=j;break}if(a[i*5+2]*(1-s)>=trig){ev='a';ab=j;am=i;break}}
+          if(!ev){ev=l?'s':'a';ab=j;am=i1[j]-1;q.fallback=(q.fallback||0)+1}}
+        for(const [m,tr] of [['r2',.02],['r4',.04]]){const c=cells.findIndex(z=>z.t===ti&&z.s===si&&z.m===m),id=(n*B+e)*C+c;O.X[id]=-1;O.R[id]=0;O.K[id]=0;
+          if(ev==='s'){const y=nx[ab];if(y>=0){O.X[id]=y;O.R[id]=Q*px(n,y,0)*(1-base.Sx[n*B+y])*(1-fee.t)-1;O.K[id]=2}}
+          else if(ev==='a'){let hi=a[am*5+2]*(1-base.Sx[n*B+ab]);
+            out:for(let j=ab;j>=0;j=nx[j]){const s=base.Sx[n*B+j];for(let i=j===ab?am+1:i0[j];i<i1[j];i++){const fl=Math.max(lock,hi*(1-tr));if(a[i*5+3]*(1-s)<=fl){const p=Math.min(fl,a[i*5+1]*(1-s));O.X[id]=j;O.R[id]=Q*p*(1-fee.t)-1;O.K[id]=3;break out}hi=Math.max(hi,a[i*5+2]*(1-s))}}}
+        }}}}}
+if(process.argv[3]==='dump'){const c=cells.findIndex(z=>z.t===1&&z.s===1&&z.m==='r2'),o=[];for(let n=0;n<P;n++)for(let e=from;e<B;e++)if(base.Q[n*B+e]>0){const id=(n*B+e)*C+c;o.push([n,e,O.X[id],O.R[id],O.K[id]])}fs.writeFileSync('dump_r2.json',JSON.stringify(o));process.exit()}
+const wk=d=>Math.floor((Date.parse(d)/864e5-4)/7),res={cells:cells.map(c=>({t:TS[c.t],s:SS[c.s],m:c.m})),rows:[],q};
+const cnt=()=>({up:0,dn:0,fl:0,us:0,ds:0,best:0,worst:0});
+for(const w of ['d90','w15']){const di=W.days.findIndex((_,i)=>W.lastBar[i]>=WIN[w]),days=W.days.slice(di),we=[];days.forEach((d,i)=>{if((i===days.length-1||wk(days[i+1])!==wk(d))&&d<'2026-12-28')we.push(i)});
+ for(const ac of ['A','B'])for(let c=0;c<C;c++){const D=[],K=[],KB=[],net=[],per=Array(we.length).fill(0),pu=Array(we.length).fill(0),rt={n:0,below:0,at:0,above:0,sum:0,worst:9},BD=[];
+  for(let s=1;s<=NS;s++){const r=account(W,O,c,{...ACC[ac],start:WIN[w],end,seed:s}),S0=r.slots*r.size;net.push(r.eq.at(-1)-S0);
+    const step=(ix,arr)=>{const o=cnt();let p=S0;ix.forEach((i,j)=>{const x=arr[i]-p;p=arr[i];if(x>.005){o.up++;o.us+=x}else if(x<-.005){o.dn++;o.ds+=x}else o.fl++;o.best=Math.max(o.best,x);o.worst=Math.min(o.worst,x);if(ix===we&&arr===r.eq){per[j]+=x/NS;pu[j]+=(x>.005)/NS}});return o};
+    const all=days.map((_,i)=>i);D.push(step(all,r.eq));K.push(step(we,r.eq));
+    const bk=Array(days.length).fill(0);for(const z of r.closed)bk[days.indexOf(g.day[z.x])]+=z.r*r.size;let q=S0;const cum=bk.map(x=>q+=x);BD.push(step(all,cum));KB.push(step(we,cum));
+    const tg=TS[cells[c].t];for(const z of r.closed)if(z.k===3){rt.n++;const x=z.r-tg;rt.sum+=x;rt.worst=Math.min(rt.worst,z.r);if(x<-.0005)rt.below++;else if(x>.0005)rt.above++;else rt.at++}}
+  const ag=a=>{const f=k=>a.reduce((s,x)=>s+x[k],0);return{up:f('up')/NS,dn:f('dn')/NS,fl:f('fl')/NS,avgUp:f('us')/f('up'),avgDn:f('ds')/f('dn'),best:pct(a.map(x=>x.best),.5),worst:pct(a.map(x=>x.worst),.5)}};
+  res.rows.push({w,ac,c,med:pct(net,.5),mean:mean(net),lo:pct(net,.05),hi:pct(net,.95),D:ag(D),K:ag(K),BD:ag(BD),KB:ag(KB),per,pu,rt,nd:days.length,weeks:we.map(i=>days[i])})}}
+fs.writeFileSync('days.json',JSON.stringify(res));
+const f=x=>(x>=0?' ':'')+x.toFixed(2);for(const r of res.rows){const z=res.cells[r.c];if(z.s!==.2)continue;const X=r.w==='d90'?r.D:r.K,Y=r.w==='d90'?r.BD:r.KB;console.log(r.w,r.ac,String(z.t).padEnd(4),z.m.padEnd(4),'med',f(r.med),'mean',f(r.mean),'| up',X.up.toFixed(1),'@',f(X.avgUp),'dn',X.dn.toFixed(1),'@',f(X.avgDn),'fl',X.fl.toFixed(1),'| booked up',Y.up.toFixed(1),'@',f(Y.avgUp),'dn',Y.dn.toFixed(1),'@',f(Y.avgDn),'none',Y.fl.toFixed(1),'|',r.rt.n?`rat n ${(r.rt.n/NS).toFixed(1)} below ${(100*r.rt.below/r.rt.n).toFixed(0)}% at ${(100*r.rt.at/r.rt.n).toFixed(0)}% above ${(100*r.rt.above/r.rt.n).toFixed(0)}% avg vs target ${(100*r.rt.sum/r.rt.n).toFixed(2)}% worst ${(100*r.rt.worst).toFixed(1)}%`:'')}
+console.log(res.q,res.rows[1].nd,res.rows.find(r=>r.w==='w15').weeks.length);const mw=res.rows.find(r=>r.w==='w15'&&r.ac==='A'&&r.c===1);console.log(mw.weeks.map((d,i)=>d+' '+f(mw.per[i])+' '+(100*mw.pu[i]).toFixed(0)+'%').join('\n'));

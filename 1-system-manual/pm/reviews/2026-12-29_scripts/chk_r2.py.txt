@@ -1,0 +1,37 @@
+# independent check of the ratchet: one flat stream of session minutes per name, no hourly shortcuts
+import json,numpy as np
+m=json.load(open('meta_xstock.json'));g=m['grids']['reg'];S=np.array(g['start']);E=np.array(g['end']);B=len(S);day=g['day']
+D=json.load(open('dump_r2.json'));by={}
+for n,e,x,r,k in D: by.setdefault(n,[]).append((e,x,r,k))
+G=np.fromfile('grid_xstock_reg.bin').reshape(-1,B,4)
+bad=tot=0;cat={'below':0,'gap':0,'at':0,'above':0};worst=0;big=0;gapsum=0;other=[]
+for n in range(0,50,2):
+    a=np.fromfile(f'min/xstock_{n}.bin').reshape(-1,5);b=np.searchsorted(S,a[:,0],'right')-1;ok=(b>=0);ok[ok]=a[ok,0]<E[b[ok]];a=a[ok];b=b[ok]
+    H=m['H'][n];sp=[]
+    for t in S:
+        off=240 if t<29891880 else 300
+        h=((t-off-30)%1440)//60;v=H[h] if isinstance(H,list) and h<len(H) else (H.get(str(h)) if isinstance(H,dict) else None);sp.append((v if v is not None else m['sp'][n])/2)
+    sp=np.array(sp);bh=a[:,2]*(1-sp[b]);bl=a[:,3]*(1-sp[b]);bo=a[:,1]*(1-sp[b])
+    for e,x,r,k in by[n][::4]:
+        tot+=1;ask=G[n,e,0]*(1+sp[e]);q=1/(ask*1.001);lock=1.05/(q*.999);i=np.searchsorted(b,e,'left');rr=0;kk=0;xx=-1
+        A=np.flatnonzero(bh[i:]>=lock*1.0005);V=np.flatnonzero(bl[i:]<=ask*.8);ai=A[0] if len(A) else 10**9;vi=V[0] if len(V) else 10**9
+        if vi<=ai and vi<10**9:
+            nb=[z for z in range(b[i+vi]+1,B) if G[n,z,0]==G[n,z,0]]
+            if nb: xx=nb[0];kk=2;rr=q*G[n,xx,0]*(1-sp[xx])*.999-1
+        elif ai<10**9:
+            j=i+ai;hi=bh[j]
+            for z in range(j+1,len(b)):
+                fl=max(lock,hi*.98)
+                if bl[z]<=fl:
+                    p=min(fl,bo[z]);xx=b[z];kk=3;rr=q*p*.999-1
+                    d=rr-.05
+                    if d<-.0005:
+                        cat['below']+=1
+                        if day[b[z]]!=day[b[z-1]]: cat['gap']+=1;gapsum+=d
+                        else: other.append(d)
+                    elif d>.0005: cat['above']+=1
+                    else: cat['at']+=1
+                    break
+                hi=max(hi,bh[z])
+        if (xx,kk)!=(x,k) or abs(rr-r)>1e-9: bad+=1; (bad<6) and print('diff',n,e,(x,r,k),(xx,rr,kk))
+print('checked',tot,'different',bad,cat,'avg gap shortfall',gapsum/max(1,cat['gap']),'in-session shortfall avg/worst',np.mean(other) if other else 0,min(other) if other else 0)
