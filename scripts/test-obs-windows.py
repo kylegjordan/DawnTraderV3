@@ -431,6 +431,16 @@ def declared_suite(m):
                 fails += 1
                 print("FAIL declared  %-60s rc=%s want %s, missing/forbidden %r" % (label, rc, want, bad))
                 print("    %r" % both.strip()[:400])
+        # The deploy tool consumes complete, column-zero records from stdout.
+        expected_records = ["DECISION B-X stale", "IN_WINDOW B-X/cc-b/stale"]
+        for label, argv in [("unnamed", ck()), ("named", ck("--in-window", "B-X"))]:
+            total += 1
+            rc, stdout, stderr = run(m, argv, reg(OPEN_T))
+            records = [line for line in stdout.split("\n") if line.startswith(("DECISION ", "IN_WINDOW "))]
+            if rc != 0 or records != expected_records:
+                fails += 1
+                print(f"FAIL stale undeclared ({label}): rc={rc}, stdout={stdout!r}, stderr={stderr!r}")
+
     # The scope's two rule sentences are the contract (OBJ-8): the constants the code prints must carry them.
     total += 1
     if "Legacy windows: before protection starts, name every open window and go." not in m.UNNAMED_TEXT or \
