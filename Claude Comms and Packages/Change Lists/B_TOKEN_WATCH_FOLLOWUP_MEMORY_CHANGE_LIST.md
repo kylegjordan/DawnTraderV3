@@ -2469,3 +2469,11 @@ At 17:13:21.484503 UTC, recovered summary invocation `a2014a6304174a039b7f10e2ce
 Follow-up `5f95a2b926b6412cbbf3f8313185b1ee` completed naturally at 16:24:03.542899 UTC, exit 0. Its matched stop-post passed all four grader legs. It read one bucket, with none behind or skipped too old. Four-term peak was 288,225,400 B. Child RSS was 313,168 KiB, with 11,540 samples, 99.92% coverage and a 0.559 s longest gap. FIXED stands at 28 measured PASS and one excluded LOCK-BUSY with no first stop. Keep the installed fix, both before-copies, KD-217 and separate Term 3.
 
 Successor `fc6d4c603d9c43919932c6bbaf9d7e16` started at 16:24:03.553567 UTC and was in flight at readback. Lock PID 3384821 was alive in the service cgroup with main PID 3384820 and heartbeat 17:12:05.720852 UTC. Next summary 18:12 UTC and successor natural terminal or 20:24:03.553567 UTC. Preserve the separate Birth Cap HOLD and 17:39 UTC crossing read and NEW’s protected 21:17:12 UTC capture. OLD, NEW and PM receipt `1587881461099532420`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 30 18:12 UTC summary and successor changeover
+
+At 18:13:22.537441 UTC, recovered summary invocation `84729fc1bc5448a4a33c7eccb0a82bff`. It started at 18:12:00.267162 UTC, skipped on the periodic lock at 18:12:00.333800 UTC and exited 0. Published age at skip was 11m39.522478s. The 87,947-byte summary was generated at 18:00:20.811221 UTC.
+
+Follow-up `fc6d4c603d9c43919932c6bbaf9d7e16` completed naturally at 18:00:41.694923 UTC, exit 0. Its matched stop-post passed all four grader legs. It read two buckets, one behind and none skipped too old. Four-term peak was 282,481,864 B. Child RSS was 303,808 KiB, with 11,583 samples, 99.92% coverage and a 0.563 s longest gap. FIXED stands at 29 measured PASS and one excluded LOCK-BUSY with no first stop. Keep the installed fix, both before-copies, KD-217 and separate Term 3.
+
+Successor `c42179700c5f45fba25b67d515d2b7a3` started at 18:00:41.707188 UTC and was in flight at readback. Lock PID 3435385 was alive in the service cgroup with main PID 3435384 and heartbeat 18:12:42.650668 UTC. Next summary 19:12 UTC and successor natural terminal or 22:00:41.707188 UTC. Preserve the separate Birth Cap HOLD and NEW’s protected 21:17:12 UTC capture. OLD, NEW and PM receipt `1587896534891102301`. Owner readback, NOT RE-READ by a fresh reader.
