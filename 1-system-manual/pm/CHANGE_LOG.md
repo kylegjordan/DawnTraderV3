@@ -1835,3 +1835,4 @@
 | 2026-12-30T22:07Z | workflow | KD-296 R13 locally validated and sent for exact code and design review. The one rerun remains unused. | 688abecf6 | - |
 | 2026-12-30T22:22Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-30T22:17:51Z Kyle crew pickup | 1-system-manual/pm/archive/board/2026-12.md (2ed755453) |
 | 2026-12-30T22:22Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 2026-12-30T22:17:51Z Kyle crew pickup | 1-system-manual/pm/archive/register/2026-12.md (2ed755453) |
+| 2026-12-30T22:41Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-30T22:41Z crew return evidence and KD-296 R16 rulings | 1-system-manual/pm/archive/board/2026-12.md (24c1b640a) |
