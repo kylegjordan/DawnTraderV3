@@ -1777,3 +1777,8 @@
 | 2026-12-30T05:30Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1587701006106492949 | 1-system-manual/pm/archive/register/2026-12.md (4cdf14c31) |
 | 2026-12-30T05:31Z | plan | INFRA item 1 advanced to 21 measured P10 passes. Item 7a Step 11 report evidence accepted, pending independent plan readback. | 1587702040916656251 | - |
 | 2026-12-30T05:31Z | register | Faster CI Step 11 report evidence accepted on exact b39d7c00d. Final sign-off awaits the two plan rows at published a6b2b9fa8. | 1587701006106492949 | - |
+| 2026-12-30T05:37Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 1587705704834400425 | 1-system-manual/pm/archive/board/2026-12.md (6a2aa0f88) |
+| 2026-12-30T05:37Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1587705704834400425 | 1-system-manual/pm/archive/plan/2026-12.md (6a2aa0f88) |
+| 2026-12-30T05:37Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1587705704834400425 | 1-system-manual/pm/archive/register/2026-12.md (6a2aa0f88) |
+| 2026-12-30T05:38Z | register | Faster CI report passed final review and landed exactly. Canonical CI and the reviewed close-row placement remain the last open gates. | 1587705704834400425 | - |
+| 2026-12-30T05:38Z | plan | Prepared the three shared Faster CI closure rows without changing the approved order. Placement awaits exact CI and review. | bc2885554 | - |
