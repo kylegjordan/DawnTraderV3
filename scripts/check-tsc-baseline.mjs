@@ -262,15 +262,23 @@ function compareBaseline({ regenAcknowledged }) {
     );
     exit(2);
   }
-  const baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8'));
+  let baseline, derivedTotal;
 
   // Polish (Langston chunk-5 observation 2): re-derive total_errors / file_count
   // from files[] and warn if the stored metadata disagrees. Prevents a future
   // hand-edit landing inconsistent metadata.
-  const derivedTotal = baseline.files.reduce(
-    (sum, f) => sum + sumFileErrors(f.errors),
-    0,
-  );
+  try {
+    baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8'));
+    const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+    const validFile = (file) => typeof file?.path === 'string' && record(file.errors) &&
+      Object.values(file.errors).every((messages) => record(messages) &&
+        Object.values(messages).every((count) => Number.isSafeInteger(count) && count > 0));
+    if (!Array.isArray(baseline?.files) || !baseline.files.every(validFile)) throw new Error('invalid baseline file or error counts');
+    derivedTotal = baseline.files.reduce((sum, f) => sum + sumFileErrors(f.errors), 0);
+  } catch (error) {
+    console.error(`[baseline] ERROR: could not read ${BASELINE_PATH}: ${error.message}`);
+    exit(2);
+  }
   const derivedFileCount = baseline.files.length;
   if (
     typeof baseline.total_errors === 'number' &&

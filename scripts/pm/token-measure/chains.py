@@ -128,7 +128,7 @@ def fits(e,stamped,r):
     return r['stage']!='timeout' or any(e.t1-e.t0 >= x-1 for x in waited)   # a 300 s wait cannot finish in one second
 
 
-def prove(events,rows,verified_ci=False):
+def prove(events,rows,verified_ci=False,duty=None,ambiguous=None):
     """{event index: [ledger rows]}; one row, one command. A command still short of rows for the runs it shows comes first
     (two waits side by side each get their own), then one that is named and stamped, then the earliest finish. Two that
     finish in the same second: the one that shows the row's commit, which is the clone's HEAD and not the commit waited on."""
@@ -144,6 +144,8 @@ def prove(events,rows,verified_ci=False):
         runs=runs or SCRIPT.findall(e.command.replace('\\','/')).count(script)
         return sum(r['script']==script for r in won[i])>=runs
     for r in sorted(rows,key=lambda r:r['t']):
+        if r.get('duty_ambiguous'):
+            continue
         c=[]
         for i,e,names,stamped in by[r['clone']]:
             if r['script'] not in names:
@@ -151,11 +153,23 @@ def prove(events,rows,verified_ci=False):
             if verified_ci and r['script']=='ci-wait' and r.get('blob_attested') is True:
                 if launches.get(i)!=(r.get('blob'),r.get('ci_target')) or not fits(e,False,r):
                     continue
+                green_stamp = f"CI GREEN 7/7 {r['ci_target']}" in e.result.splitlines()
+                stage_proof = r['stage']=='green' if green_stamp else (fits(e,stamped,r) if stamped else None)
             elif not fits(e,stamped,r):
                 continue
-            c.append((full(i,e,r['script']),not (stamped and SCRIPT.search(e.command.replace('\\','/'))),int(e.t1),
+            else:
+                stage_proof = None
+            c.append((2 if stage_proof is False else 1 if stage_proof is None else 0,
+                      full(i,e,r['script']),not (stamped and SCRIPT.search(e.command.replace('\\','/'))),int(e.t1),
                       not (r.get('head') and r['head'] in e.command+e.result),e.t1,i))
-        if c: won[min(c)[-1]].append(r)
+        if c:
+            best=min(c)
+            if duty is not None:
+                sides={duty.get(candidate[-1]) for candidate in c if candidate[0]==best[0]}
+                if len(sides)>1:
+                    ambiguous.add(id(r))
+                    continue
+            won[best[-1]].append(r)
     return won
 
 
@@ -180,6 +194,13 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
                     if verified_save_blob and r['script']=='ci-wait' and r.get('blob_attested') is True:
                         kind='unmapped-stage' if pinned(r,verified_ci_blob) else 'unexpected-ci-version'
                         errors[CI][kind]+=1
+                    if verified_save_blob and r['script']=='commit-push' and r.get('blob_attested') is True and r['stage']=='push-unconfirmed':
+                        errors[SAVE]['push-unconfirmed']+=1
+                        notes['unreconciled unconfirmed push']+=1
+                    if verified_save_blob and r.get('duty_ambiguous'):
+                        notes['unreconciled duty boundary']+=1
+                        if r['script'] in CHAIN_SCRIPTS[SAVE]:
+                            errors[SAVE]['unmapped-stage']+=1
         stream=None
         ci_open=ci_unanswered=False
         pending_saves=set(); measured_saves=set(); answered_saves=set()
@@ -309,12 +330,13 @@ def verified_prefix(events, rows, stop):
 def verified_duty_slice(events, rows, spans):
     # Starts and finishes on different duty segments are outside this cohort.
     eligible={i: (start,end) for i,e in enumerate(events) for start,end in spans if start<=e.t0<e.t1<end}
-    rejected=set()
-    for i,linked in prove(events,rows,verified_ci=True).items():
+    rejected=set(); ambiguous=set()
+    for i,linked in prove(events,rows,verified_ci=True,duty=eligible,ambiguous=ambiguous).items():
         span=eligible.get(i)
         rejected.update(id(r) for r in linked if not span or not span[0]<=r['t']<span[1])
     return ([e for i,e in enumerate(events) if i in eligible],
-            [r for r in rows if id(r) not in rejected and any(start<=r['t']<end for start,end in spans)])
+            [dict(r,duty_ambiguous=True) if id(r) in ambiguous else r
+             for r in rows if id(r) not in rejected and any(start<=r['t']<end for start,end in spans)])
 
 
 def line(attempts,base_mistakes,base_attempts):
@@ -472,6 +494,32 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
         rows=[dict(wait_rows[-1],t=t,ci_target=sha) for t in (1.5,5.5,8.5,10.5)]
         duty_calls,duty_rows=verified_duty_slice(waits,rows,[(1,4),(5,9),(10,12)])
         assert duty_calls==[waits[1]] and [r['t'] for r in duty_rows]==[5.5,10.5]
+        # A crossing timeout and on-duty green for the same exact SHA can share a receipt second.
+        on_duty=[Call(*event) for event in population[:158]]
+        duty_records=[dict(r) for r in population_rows[:158]]
+        for i in range(1,32,2):
+            on_duty[i]=on_duty[i]._replace(result='',failed=True)
+            duty_records[i].update(stage='timeout',exit=2)
+        last=on_duty[-1]
+        time=duty_records[-1]['t']
+        boundary=time+.5
+        on_duty[-1]=last._replace(t1=time+.2)
+        crossing=last._replace(t0=0,t1=time+.9,failed=True,result='CHORE-FAIL ci-wait stage=timeout: CI still running after 300s')
+        timeout=dict(duty_records[-1],stage='timeout',exit=2)
+        for attempts_at_boundary in ([*on_duty,crossing],[crossing,*on_duty]):
+            for boundary_records in ([timeout,*duty_records],[*duty_records,timeout]):
+                cut_calls,cut_rows=verified_duty_slice(attempts_at_boundary,boundary_records,[(0,boundary)])
+                result=measure([cut_calls],cut_rows,verified_save_blob=blob,verified_ci_blob=ci_blob)
+                assert (result[3][CI],result[1][CI]['still-running-wait'])==(79,16)
+        on_duty[-1]=on_duty[-1]._replace(result='')
+        cut_calls,cut_rows=verified_duty_slice([*on_duty,crossing._replace(result='')],[*duty_records,timeout],[(0,boundary)])
+        result=measure([cut_calls],cut_rows,verified_save_blob=blob,verified_ci_blob=ci_blob)
+        assert (result[3][CI],result[1][CI]['unmapped-stage'],measure.notes['unreconciled duty boundary'])==(78,2,2)
+        unconfirmed=dict(approved,stage='push-unconfirmed',exit=77)
+        result=measure([[]],[unconfirmed],verified_save_blob=blob,verified_ci_blob=ci_blob)
+        assert result[1][SAVE]['push-unconfirmed']==measure.notes['unreconciled unconfirmed push']==1
+        result=measure([[Call(*population[0])._replace(result='',failed=True)]],[unconfirmed],verified_save_blob=blob,verified_ci_blob=ci_blob)
+        assert result[1][SAVE]['push-unconfirmed']==1 and measure.notes['unreconciled unconfirmed push']==0
         print('PASS: same-second append order freezes 204 of 205 waits, and duty boundaries exclude in-flight calls')
         sys.exit(0)
     wait=f'bash chores/ci-wait.sh {"a"*40}'
@@ -696,6 +744,9 @@ def window(S,E,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob
         events[0],rows=verified_prefix(calls,rows,stop)
         print(f"CI LIMIT {ci_limit}, ledger append line {stop['line']}, {stop['ts']}, clone {stop['clone']}, SHA {stop['ci_target']}")
     if evidence_out:
+      measure(events,rows,verified_save_blob,verified_ci_blob,verified_stage_blob)
+      if measure.notes['unreconciled duty boundary'] or measure.notes['unreconciled unconfirmed push']:
+        sys.exit('Terminal evidence not frozen: reconcile duty-boundary receipts and unconfirmed pushes with the settled command evidence first')
       evidence={'interval':[start.isoformat(),end.isoformat()],'crew':CREW,'pins':pins,'duty':spans,
                 'cutoff_line':stop['line'] if stop else None,'calls':events[0],'rows':rows}
       payload=json.dumps(evidence,ensure_ascii=False,sort_keys=True).encode('utf-8')

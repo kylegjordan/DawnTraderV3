@@ -229,7 +229,7 @@ if (res.error || res.status === null) {
 }
 
 if (res.status !== 0) {
-  refuse('the tsc baseline check FAILED', `${res.stdout ?? ''}\n${res.stderr ?? ''}`);
+  refuse('the tsc baseline check FAILED', `${res.stdout ?? ''}\n${res.stderr ?? ''}`, res.status === 2 ? 'incomplete' : undefined);
 }
 
 // Passed. Say so, and say what was and was not proved — a gate that overstates its reach is worse

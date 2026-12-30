@@ -110,6 +110,17 @@ PYTHON=$(command -v python || command -v python3)
 chores=scripts/crew-tooling/chores
 mkdir -p "$chores"
 cp "$H/_ledger.sh" "$H/run-guards.mjs" "$chores/"
+mkdir -p .claude/hooks
+write_save_guard_stubs() {
+  for guard in guard-bare-commit guard-push-tsc-baseline guard-pm-slot guard-pm-decisions; do
+    echo 'process.exit(0)' > ".claude/hooks/$guard.mjs"
+  done
+}
+write_save_guard_stubs
+save_settings() {
+  printf '%s%s%s' '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bare-commit.mjs\""},{"type":"command","command":"node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-push-tsc-baseline.mjs\"","timeout":20},{"type":"command","command":"node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-pm-slot.mjs\""},{"type":"command","command":"node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-pm-decisions.mjs\""}' "${1:-}" ']}]}}' > .claude/settings.local.json
+}
+save_settings
 stage_blob=$(git hash-object -w --no-filters "$H/stage.sh") || exit 1
 save_blob=$(git hash-object -w --no-filters "$H/commit-push.sh") || exit 1
 echo pinned-save > f1
@@ -136,7 +147,7 @@ J mark2 20; RC=$?
 echo guard-timeout > f1
 stage_f1
 H0=$(git rev-parse HEAD)
-printf '%s' '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"grep -q \"git commit\" && sleep 5 || true","timeout":1}]}]}}' > .claude/settings.local.json
+save_settings ',{"type":"command","command":"grep -q \"git commit\" && sleep 5 || true","timeout":1}'
 bash "$H/run-pinned.sh" "$chores/commit-push.sh" "$save_blob" --staged "$TOKEN" "$W/msg" f1 2>&1 | tail -1 >"$E"
 t 'j3 pinned save timeout with shortened output' "${PIPESTATUS[0]}" 79
 grep -q 'stage=guard-timeout:' "$E" &&
@@ -144,7 +155,7 @@ grep -q 'stage=guard-timeout:' "$E" &&
   [ "$(git rev-parse HEAD)" = "$H0" ] && [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$H0" ] ||
   { echo "FAIL j3 timeout receipt or changed ref"; F=1; }
 
-printf '%s' '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"grep -q \"git push\" && sleep 5 || true","timeout":1}]}]}}' > .claude/settings.local.json
+save_settings ',{"type":"command","command":"grep -q \"git push\" && sleep 5 || true","timeout":1}'
 bash "$H/run-pinned.sh" "$chores/commit-push.sh" "$save_blob" --staged "$TOKEN" "$W/msg" f1 2>&1 | tail -1 >"$E"
 t 'j4 pinned push stops on guard timeout' "${PIPESTATUS[0]}" 79
 SAVED=$(git rev-parse HEAD)
@@ -153,6 +164,11 @@ grep -q 'stage=guard-timeout:' "$E" &&
   [ "$(git rev-parse "$SAVED^")" = "$H0" ] && [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$H0" ] ||
   { echo "FAIL j4 timeout receipt or changed remote ref"; F=1; }
 rm -f .claude/settings.local.json
+bash "$H/run-pinned.sh" "$chores/commit-push.sh" "$save_blob" --resume "$SAVED" >"$W/resume" 2>"$E"
+t 'j5a missing project guard settings block resume' $? 79
+grep -q 'stage=guard-incomplete:' "$E" &&
+  [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$H0" ] || { echo "FAIL j5a missing guards"; F=1; }
+save_settings
 bash "$H/run-pinned.sh" "$chores/commit-push.sh" "$save_blob" --resume "$SAVED" >"$W/resume" 2>"$E"
 t 'j5 pinned resume publishes the timed-out push only after guards pass' $? 0
 grep -qx "PUSHED $SAVED" "$W/resume" || { echo "FAIL j5 exact SHA readback"; F=1; }
@@ -172,7 +188,9 @@ rm "$C"; K "$G"; t "k4 a missing type check refuses" $? 2
 git reset -q --hard origin/main
 
 # The comparator has its own shorter deadline inside the hook. Every outcome below passes through pinned Save.
-mkdir -p .claude scripts
+mkdir -p .claude/hooks scripts
+write_save_guard_stubs
+cp "$W/gate.mjs" .claude/hooks/guard-push-tsc-baseline.mjs
 echo 'let b=2' > k.ts
 bash "$H/stage.sh" k.ts >"$W/staged"
 TOKEN=$(sed -n 's/^STAGED //p' "$W/staged")
@@ -190,7 +208,7 @@ t 'k5 malformed configuration blocks the commit' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-incomplete
 [ "$(git rev-parse HEAD)" = "$H0" ] || { echo "FAIL k5 created a commit"; F=1; }
 
-printf '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"node %s","timeout":20}]}]}}' "$(M "$W/gate.mjs")" > .claude/settings.local.json
+save_settings
 echo 'setTimeout(()=>{},4000)' > scripts/check-tsc-baseline.mjs
 pinned_save --staged "$TOKEN" "$W/msg" k.ts 2>&1 | tail -1 >"$E"
 t 'k6 inner comparator timeout blocks the push' "${PIPESTATUS[0]}" 79
@@ -207,6 +225,23 @@ rm scripts/check-tsc-baseline.mjs
 pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
 t 'k8 missing comparator blocks the push' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-incomplete
+cp "$H/../../check-tsc-baseline.mjs" scripts/check-tsc-baseline.mjs
+pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
+t 'k8a missing real baseline blocks the push' "${PIPESTATUS[0]}" 79
+expect_save_guard guard-incomplete
+echo '{malformed' > .tsc-baseline.json
+pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
+t 'k8b malformed real baseline blocks the push' "${PIPESTATUS[0]}" 79
+expect_save_guard guard-incomplete
+mkdir -p "$W/fake-tsc"
+printf '#!/usr/bin/env bash\necho "k.ts(1,1): error TS2322: sample regression"\nexit 1\n' > "$W/fake-tsc/npx"
+chmod +x "$W/fake-tsc/npx"
+printf '@echo off\necho k.ts(1,1): error TS2322: sample regression\nexit /b 1\n' > "$W/fake-tsc/npx.cmd"
+echo '{"files":[],"file_count":0,"total_errors":0}' > .tsc-baseline.json
+PATH="$W/fake-tsc:$PATH" pinned_save --resume "$SAVED" >"$W/real-regression" 2>"$E"
+t 'k8c real comparator reports a regression as guard-refused' $? 79
+expect_save_guard guard-refused
+grep -q 'typecheck regressed above baseline' "$E" || { echo 'FAIL k8c comparator failed for a different reason'; F=1; }
 echo 'process.exit(0)' > scripts/check-tsc-baseline.mjs
 pinned_save --resume "$SAVED" >"$W/resume" 2>"$E"
 t 'k9 ready comparator allows the exact pending push' $? 0

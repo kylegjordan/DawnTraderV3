@@ -23,7 +23,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 
-const [top, command] = process.argv.slice(2);
+const [top, command, mode] = process.argv.slice(2);
 if (!top || !command) { console.error('usage: run-guards.mjs <repo-top> <command text>'); process.exit(64); }
 
 const hooks = [];
@@ -38,6 +38,20 @@ for (const f of ['settings.json', 'settings.local.json']) {
     if (!hit) { try { hit = new RegExp(`^(?:${m})$`).test('Bash'); } catch { hit = false; } }
     if (!hit) continue;
     for (const h of entry.hooks ?? []) if (h.type === 'command' && h.command) hooks.push({ cmd: h.command, timeout: (h.timeout ?? 120) * 1000 });
+  }
+}
+
+// Measured Save must keep the standing commit, TypeScript and PM decision guards even if the local
+// settings are missing or incomplete. The rest of the configured Bash guards still run as before.
+const required = mode === '--require-save-guards'
+  ? ['guard-bare-commit.mjs', 'guard-push-tsc-baseline.mjs', 'guard-pm-slot.mjs', 'guard-pm-decisions.mjs'] : [];
+const registeredName = (hook) => /^node "\$CLAUDE_PROJECT_DIR\/\.claude\/hooks\/([\w.-]+)"$/.exec(hook.cmd)?.[1];
+if (required.length) {
+  const registered = new Set(hooks.map(registeredName));
+  const missing = required.filter((name) => !registered.has(name) || !existsSync(join(top, '.claude', 'hooks', name)));
+  if (missing.length) {
+    console.error(`GUARD-REFUSED unavailable Save guards: ${missing.join(', ')}`);
+    process.exit(4);
   }
 }
 
@@ -82,6 +96,10 @@ for (const h of hooks) {
     if (r.status === 2 && outcome === 'CHORE-GUARD timeout') process.exit(3);
     if (r.status === 2 && outcome === 'CHORE-GUARD incomplete') process.exit(4);
     process.exit(2);
+  }
+  if (r.status !== 0 && required.includes(registeredName(h))) {
+    console.error(`GUARD-REFUSED ${name}: could not complete (exit ${r.status})\n${r.stderr.trim()}`);
+    process.exit(4);
   }
   if (r.status !== 0) console.error(`GUARD-ERROR ${name} exit ${r.status} (non-blocking, as in the app): ${(r.stderr || '').trim().slice(0, 400)}`);
   const ctx = (r.stdout || '').trim();

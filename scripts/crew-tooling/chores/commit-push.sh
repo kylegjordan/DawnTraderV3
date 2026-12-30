@@ -12,7 +12,9 @@ SCRIPT=commit-push; . "$(dirname "$0")/_ledger.sh"
 HERE=$(cd "$(dirname "$0")" && pwd)
 check_save_guards() {
   local command=$1 operation=$2
-  node "$HERE/run-guards.mjs" "$TOP" "$command"
+  local -a guard_args=("$TOP" "$command")
+  if [ "$CHORE_BLOB_ATTESTED" = true ]; then guard_args+=(--require-save-guards); fi
+  node "$HERE/run-guards.mjs" "${guard_args[@]}"
   case $? in
     0) return 0 ;;
     2) chore_fail guard-refused 79 "a guard refused: $operation" ;;
