@@ -1739,3 +1739,6 @@
 | 2026-12-30T00:28Z | plan | S11 heartbeat recorded the 124c Step 2 placement and corrected row 107a to Step 2 complete with the existing Step 3 gate | 096a49968 and 1585471291828342804 | - |
 | 2026-12-30T00:33Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-30T00:24Z 5h3 Step 11 and 5h2 Step 8 checkpoint readback | 1-system-manual/pm/archive/plan/2026-12.md (359385f97) |
 | 2026-12-30T00:33Z | plan | S11 heartbeat aligned INFRA 7-0 Step 11 report placement and 7a Step 8 P-8 checkpoint with the existing order | d8cf3d18a and 52541264505 | - |
+| 2026-12-30T00:49Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-30T00:49:22Z S11 bounded #707 archive result | 1-system-manual/pm/archive/board/2026-12.md (aac793476) |
+| 2026-12-30T00:49Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 2026-12-30T00:49:22Z S11 bounded #707 archive result | 1-system-manual/pm/archive/register/2026-12.md (aac793476) |
+| 2026-12-30T00:51Z | register | Recorded verified #707 archive custody and green 5h3 report CI; both retain their separate upcoming gates | 1587633665079246890 | - |
