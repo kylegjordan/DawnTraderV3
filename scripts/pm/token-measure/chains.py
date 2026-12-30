@@ -157,6 +157,8 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
     done=collections.Counter()
     samples=[]
     notes=collections.Counter(); checks=[]
+    def pinned(row,blob):
+        return row.get('blob_attested') is True and row.get('blob')==blob
     for source in sources:
         events=[Call(*e) for e in source]
         won=prove(events,rows,verified_ci=bool(verified_ci_blob)) if rows is not None else {}
@@ -166,11 +168,15 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
         stream=None
         ci_open=ci_unanswered=False
         pending_saves=set(); measured_saves=set(); answered_saves=set()
-        for i,(file,turn,command,failed,result,*_) in enumerate(events):
+        order=range(len(events))
+        if verified_save_blob:
+            # Threads are read separately. Restore the actual order for each clone's save/CI join.
+            order=sorted(order,key=lambda i:(min((r['t'] for r in won.get(i,[])),default=events[i].t1),events[i].t1))
+        for i in order:
+            file,turn,command,failed,result,clone,*_=events[i]
             if file!=stream:
                 stream=file
                 ci_open=ci_unanswered=False
-                pending_saves.clear(); measured_saves.clear(); answered_saves.clear()
             ci_failure=CI_FAIL.search(result)
             green=ci_green_refs(result)
             chain=CI if ci_failure or green else cat('Bash',{'command':command})
@@ -184,16 +190,17 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
             measured_call=True
             if verified_save_blob and chain==SAVE:
                 pins={'stage':verified_stage_blob,'commit-push':verified_save_blob}
-                eligible=[r for r in mine if r.get('blob')==pins.get(r['script'])]
+                eligible=[r for r in mine if pinned(r,pins.get(r['script']))]
                 if len(eligible)!=len(mine): errors[SAVE]['unexpected-save-version']+=1
                 measured_call=bool(eligible)
             elif verified_save_blob and chain==CI:
                 refs=ci_refs(command,result,green,ci_failure)
                 sha=next(iter(refs)) if len(refs)==1 else None
-                eligible=[r for r in mine if r.get('blob')==verified_ci_blob and r.get('ci_target')==sha]
-                if any(r.get('blob')!=verified_ci_blob for r in mine): errors[CI]['unexpected-ci-version']+=1
+                save_key=(clone,sha)
+                eligible=[r for r in mine if pinned(r,verified_ci_blob) and r.get('ci_target')==sha]
+                if any(not pinned(r,verified_ci_blob) for r in mine): errors[CI]['unexpected-ci-version']+=1
                 if mine and not eligible: notes['CI target missing or different in ledger']+=1
-                measured_call=bool(eligible) and (sha in pending_saves or sha in measured_saves)
+                measured_call=bool(eligible) and (save_key in pending_saves or save_key in measured_saves)
             if measured_call:
                 turns[chain].add(turn)
                 calls[chain]+=1
@@ -202,9 +209,15 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
             bad=next((r for r in (eligible if measured_call else mine) if r['exit']!=0),None)
             if bad: notes[f"failed with stage {bad['script']} {bad['stage']}"]+=1
             if bad and not failed and not ci_failure: notes[chain+': failure only the ledger shows']+=1
-            marker=CHORE_FAIL.search(f"CHORE-FAIL {bad['script']} stage={bad['stage']}:") if bad else ci_failure
-            if (failed or marker) and not (unproved and (ci_failure or green)):
-                cause=sort(command,result,marker)
+            verified_wait=bool(verified_save_blob and chain==CI and measured_call)
+            marker=None if verified_wait else ci_failure
+            if bad:
+                marker=CHORE_FAIL.search(f"CHORE-FAIL {bad['script']} stage={bad['stage']}:")
+            shell_failure=failed and not verified_wait
+            if verified_wait and failed and not bad:
+                notes[f'{CI}: failed shell with successful verified wait']+=1
+            if (shell_failure or marker) and not (unproved and (ci_failure or green)):
+                cause=sort(command,'' if verified_wait else result,marker)
                 if chain==CI and cause=='mistake':
                     if marker and marker[2]=='timeout': cause='still-running-wait'
                     elif not marker and GATE.search(command) and UNFINISHED.search(result) and 'unexpected token' not in result: cause='still-running-check'; checks.append((file,turn,command,result))
@@ -222,18 +235,18 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
                     if completed_direct:
                         notes['shell-only saves excluded from verified intervals']+=1
                     stamped=set(PUSH_RECEIPT.findall(result))
-                    proved={r.get('head') for r in receipts if r.get('blob')==verified_save_blob and r.get('head') in stamped}
-                    if any(r.get('blob')==verified_save_blob and r.get('head') not in stamped for r in receipts) or (named and stamped and not proved):
+                    proved={r.get('head') for r in receipts if pinned(r,verified_save_blob) and r.get('head') in stamped}
+                    if any(pinned(r,verified_save_blob) and r.get('head') not in stamped for r in receipts) or (named and stamped and not proved):
                         errors[SAVE]['push-unconfirmed']+=1
-                    new_saves=proved-pending_saves-measured_saves
+                    new_saves={(clone,target) for target in proved}-pending_saves-measured_saves
                     pending_saves.update(new_saves)
                     done[SAVE]+=len(new_saves)
                 elif chain==CI and measured_call:
-                    if sha in pending_saves:
-                        pending_saves.remove(sha); measured_saves.add(sha)
+                    if save_key in pending_saves:
+                        pending_saves.remove(save_key); measured_saves.add(save_key)
                         done[CI]+=1
-                    if sha not in answered_saves and any(r['stage'] in FINAL for r in eligible):
-                        answered_saves.add(sha)
+                    if save_key not in answered_saves and any(r['stage'] in FINAL for r in eligible):
+                        answered_saves.add(save_key)
                         done['CI answered']+=1
                 if chain in (SAVE,CI):
                     continue
@@ -295,7 +308,8 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
         old=dict(t=8,head=sha,script='commit-push',clone='old',stage='pushed',exit=0,blob='2'*40)
         stamped=[('fixture',0,command,False,f'PUSHED {sha}','old',0,9)]
         assert measure([stamped],[old],verified_save_blob=blob)[3][SAVE]==0
-        approved=dict(old,blob=blob)
+        approved=dict(old,blob=blob,blob_attested=True)
+        assert measure([stamped],[dict(approved,blob_attested=False)],verified_save_blob=blob)[3][SAVE]==0
         assert measure([masked],[approved],verified_save_blob=blob)[3][SAVE]==0
         assert measure([stamped],[approved],verified_save_blob=blob)[3][SAVE]==1
         wait_rows=[]
@@ -305,7 +319,7 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
         for i,(wait_sha,target,version,wanted) in enumerate(trials,1):
             output='\n'.join(sorted(CI_SUCCESS_ROW_SETS[2]))+f'\nCI GREEN 7/7 {wait_sha}'
             stamped.append(('fixture',i,f'bash chores/ci-wait.sh {wait_sha}',False,output,'old',i*10,i*10+8))
-            wait_rows.append(dict(t=i*10+7,head='c'*40,ci_target=target,blob=version,script='ci-wait',clone='old',stage='green',exit=0))
+            wait_rows.append(dict(t=i*10+7,head='c'*40,ci_target=target,blob=version,blob_attested=True,script='ci-wait',clone='old',stage='green',exit=0))
             _,errors,_,counts,_=measure([stamped],[approved,*wait_rows],verified_save_blob=blob,verified_ci_blob=ci_blob)
             assert (counts[SAVE],counts[CI],counts['CI answered'])==(1,wanted,wanted)
             assert errors[CI]['unexpected-ci-version']==int(i>=3)
@@ -325,13 +339,26 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
         result=measure([population],population_rows,verified_save_blob=blob,verified_ci_blob=ci_blob)
         assert result[3][CI]==204 and result[1][CI]['mistake']==0 and result[0][CI]==204
         assert measure.notes[f'{CI}: outside-cohort result mistake']==31
+        mixed=list(population[:408])
+        for i in range(1,63,2):
+            file,turn,cmd,_,output,clone,t0,t1=mixed[i]
+            mixed[i]=(file,turn,cmd+'; gh run view abc',True,output+'\nExit code 1\nlookup failed',clone,t0,t1)
+        # A new thread may be returned before the thread containing its preceding save.
+        result=measure([[('next-thread',*mixed[1][1:]),mixed[0],*mixed[2:]]],population_rows,verified_save_blob=blob,verified_ci_blob=ci_blob)
+        assert result[3][CI]==result[3]['CI answered']==204 and result[1][CI]['mistake']==0
+        assert measure.notes[f'{CI}: failed shell with successful verified wait']==31
+        file,turn,cmd,failed,output,_,t0,t1=mixed[1]
+        other_clone=(file,turn,cmd,failed,output,'new',t0,t1)
+        other_rows=[population_rows[0],dict(population_rows[1],clone='new')]
+        result=measure([[mixed[0],other_clone]],other_rows,verified_save_blob=blob,verified_ci_blob=ci_blob)
+        assert result[3][SAVE]==1 and result[3][CI]==0 and result[1][CI]['mistake']==0
         target=population_rows[1]['ci_target']
         t=6500
         population.append(('fixture',236,f'bash chores/ci-wait.sh {target}',True,f'CHORE-FAIL ci-wait stage=no-run: no CI run found for {target}','old',t,t+8))
         population_rows.append(dict(population_rows[1],t=t+7,stage='no-run',exit=3))
         result=measure([population],population_rows,verified_save_blob=blob,verified_ci_blob=ci_blob)
         assert result[3][CI]==204 and result[1][CI]['mistake']==1 and result[0][CI]==205
-        print('PASS: verified Save and CI cohorts, exact CI target, and unrelated CI failures isolated')
+        print('PASS: verified Save and CI cohorts, exact CI target, compound shell outcomes, and same-clone joins across threads')
         sys.exit(0)
     wait=f'bash chores/ci-wait.sh {"a"*40}'
     cancellation='CHORE-FAIL ci-wait stage=superseded: run 1 cancelled with no jobs'

@@ -5,14 +5,24 @@ CHORE_LEDGER="${CHORE_LEDGER:-$HOME/.claude/chore-runs.jsonl}"
 _chore_clone() { git rev-parse --show-toplevel || pwd; }
 # Which crew ran it (KD-246, both crews share the clones): Claude Code sets CLAUDECODE, Codex sets CODEX_THREAD_ID.
 _chore_crew() { if [ -n "${CLAUDECODE:-}" ]; then echo claude; elif [ -n "${CODEX_THREAD_ID:-}" ]; then echo codex; else echo unknown; fi; }
-# Capture the entry script before work starts. A checkout can replace its file while a wait is running.
-CHORE_BLOB=$(git hash-object "$0") || { echo "CHORE-FAIL $SCRIPT stage=receipt: cannot fingerprint the launch script" >&2; exit 80; }
-readonly CHORE_BLOB
+# Only a script presented to Bash as immutable text can attest which bytes executed.
+# Normal path invocations retain the existing file fingerprint as an observational field.
+CHORE_BLOB_ATTESTED=false
+if [[ -n ${BASH_EXECUTION_STRING:-} ]]; then
+  CHORE_BLOB=$(printf '%s' "$BASH_EXECUTION_STRING" | git hash-object --stdin) || {
+    echo "CHORE-FAIL $SCRIPT stage=receipt: cannot fingerprint the executing script" >&2
+    exit 80
+  }
+  CHORE_BLOB_ATTESTED=true
+else
+  CHORE_BLOB=$(git hash-object "${CHORE_SELF:-$0}")
+fi
+readonly CHORE_BLOB CHORE_BLOB_ATTESTED
 CHORE_CI_TARGET=
 chore_ledger() { # <exit> <stage>
-  printf '{"ts":"%s","script":"%s","blob":"%s","clone":"%s","head":"%s","exit":%s,"stage":"%s","crew":"%s","ci_target":"%s"}\n' \
+  printf '{"ts":"%s","script":"%s","blob":"%s","clone":"%s","head":"%s","exit":%s,"stage":"%s","crew":"%s","ci_target":"%s","blob_attested":%s}\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SCRIPT" "$CHORE_BLOB" "$(_chore_clone)" \
-    "$(git rev-parse HEAD)" "$1" "$2" "$(_chore_crew)" "${CHORE_CI_TARGET:-}" >> "$CHORE_LEDGER"
+    "$(git rev-parse HEAD)" "$1" "$2" "$(_chore_crew)" "${CHORE_CI_TARGET:-}" "$CHORE_BLOB_ATTESTED" >> "$CHORE_LEDGER"
 }
 chore_fail() { # <stage> <exit> <message>
   echo "CHORE-FAIL $SCRIPT stage=$1: $3" >&2; chore_ledger "$2" "$1"; exit "$2"

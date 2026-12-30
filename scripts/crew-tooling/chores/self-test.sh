@@ -105,6 +105,21 @@ grep -q 'stage=push-unconfirmed:' "$E" && ! grep -q '^PUSHED ' "$W/read" &&
 PYTHON=$(command -v python || command -v python3)
 "$PYTHON" "$H/../../pm/token-measure/chains.py" --self-test-save; t "r4 save classifier controls" $? 0
 
+# The approved blobs must exercise the same stage, guard and remote confirmation path.
+chores=scripts/crew-tooling/chores
+mkdir -p "$chores"
+cp "$H/_ledger.sh" "$H/run-guards.mjs" "$chores/"
+stage_blob=$(git hash-object -w --no-filters "$H/stage.sh") || exit 1
+save_blob=$(git hash-object -w --no-filters "$H/commit-push.sh") || exit 1
+echo pinned-save > f1
+bash "$H/run-pinned.sh" "$chores/stage.sh" "$stage_blob" f1 > "$W/pinned-stage" 2>"$E"; t 'r5 pinned stage' $? 0
+PINNED_TOKEN=$(sed -n 's/^STAGED //p' "$W/pinned-stage")
+bash "$H/run-pinned.sh" "$chores/commit-push.sh" "$save_blob" --staged "$PINNED_TOKEN" "$W/msg" f1 > "$W/pinned-save" 2>"$E"; t 'r6 pinned commit and push' $? 0
+grep -qx "PUSHED $(git rev-parse HEAD)" "$W/pinned-save" &&
+  tail -n 2 "$CHORE_LEDGER" | grep -q "\"script\":\"stage\",\"blob\":\"$stage_blob\".*\"blob_attested\":true" &&
+  tail -n 1 "$CHORE_LEDGER" | grep -q "\"script\":\"commit-push\",\"blob\":\"$save_blob\".*\"blob_attested\":true" &&
+  [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)" ] || { echo 'FAIL pinned save receipt'; F=1; }
+
 # j: a guard past its registered limit refuses AND its grandchild is stopped. The grandchild writes a marker 4 s in; the limit is 1 s.
 echo 'setTimeout(()=>require("fs").writeFileSync(process.argv[2],"x"),4000)' > "$W/grand.js"
 echo 'require("child_process").spawnSync("node",[process.argv[2],process.argv[3]])' > "$W/parent.js"

@@ -33,13 +33,37 @@ HEAD_AT_WAIT=$(git rev-parse HEAD)
 [ "$HEAD_AT_WAIT" != "$S" ] && tail -n 1 "$CHORE_LEDGER" | grep -q "\"head\":\"$HEAD_AT_WAIT\".*\"ci_target\":\"$S\"" &&
   echo 'PASS CI ledger records the waited-on commit separately from HEAD' || { echo 'FAIL CI ledger target'; F=1; }
 
-mkdir "$W/launch"
-cp "$H/_ledger.sh" "$H/ci-wait.sh" "$W/launch/"
-cp "$H/ci-wait.sh" "$W/pristine-ci"
-echo '# different script blob at launch' >> "$W/launch/ci-wait.sh"
-LAUNCH_BLOB=$(git hash-object "$W/launch/ci-wait.sh")
-CI_REPLACEMENT="$W/pristine-ci" CI_RUNNING="$W/launch/ci-wait.sh" bash "$W/launch/ci-wait.sh" "$S" > "$W/ci-output" &&
-  [ "$(git hash-object "$W/launch/ci-wait.sh")" = "$(git hash-object "$H/ci-wait.sh")" ] &&
-  tail -n 1 "$CHORE_LEDGER" | grep -q "\"script\":\"ci-wait\",\"blob\":\"$LAUNCH_BLOB\"" &&
-  echo 'PASS CI ledger retains the launch fingerprint after the script is replaced' || { echo 'FAIL CI launch fingerprint'; F=1; }
+tail -n 1 "$CHORE_LEDGER" | grep -q '"blob_attested":false' &&
+  echo 'PASS ordinary path run does not certify its version' || { echo 'FAIL ordinary path fingerprint'; F=1; }
+
+export REAL_GIT=$(command -v git)
+cd "$W"
+git init -q || exit 1
+git -c user.name='CI fixture' -c user.email=ci-fixture@example.invalid commit --quiet --allow-empty -m fixture || exit 1
+waiter=scripts/crew-tooling/chores/ci-wait.sh
+launcher=scripts/crew-tooling/chores/run-pinned.sh
+mkdir -p "$(dirname "$waiter")" "$W/bin"
+cp "$H/_ledger.sh" "$H/run-pinned.sh" "$(dirname "$waiter")/"
+{ echo 'echo "APPROVED CI SCRIPT EXECUTED"'; cat "$H/ci-wait.sh"; } > "$waiter"
+LAUNCH_BLOB=$(git hash-object -w --no-filters "$waiter") || exit 1
+printf 'exit 98\n' > "$W/mid-replacement"
+CI_REPLACEMENT="$W/mid-replacement" CI_RUNNING="$waiter" bash "$launcher" "$waiter" "$LAUNCH_BLOB" "$S" > "$W/ci-output" &&
+  grep -qx 'exit 98' "$waiter" && grep -qx 'APPROVED CI SCRIPT EXECUTED' "$W/ci-output" &&
+  tail -n 1 "$CHORE_LEDGER" | grep -q "\"script\":\"ci-wait\",\"blob\":\"$LAUNCH_BLOB\".*\"blob_attested\":true" &&
+  echo 'PASS pinned CI still certifies the executed version when the path changes during the wait' || { echo 'FAIL CI mid-run fingerprint'; F=1; }
+
+cat > "$W/bin/git" <<'G'
+#!/usr/bin/env bash
+if [[ "$1" == cat-file && -f "$START_REPLACEMENT" ]]; then
+  mv -f "$START_REPLACEMENT" "$START_WAITER" || exit 1
+fi
+exec "$REAL_GIT" "$@"
+G
+chmod +x "$W/bin/git"
+printf 'exit 99\n' > "$W/start-replacement"
+PATH="$W/bin:$PATH" START_REPLACEMENT="$W/start-replacement" START_WAITER="$waiter" \
+  bash "$launcher" "$waiter" "$LAUNCH_BLOB" "$S" > "$W/ci-output" &&
+  grep -qx 'exit 99' "$waiter" && grep -qx 'APPROVED CI SCRIPT EXECUTED' "$W/ci-output" &&
+  tail -n 1 "$CHORE_LEDGER" | grep -q "\"script\":\"ci-wait\",\"blob\":\"$LAUNCH_BLOB\".*\"blob_attested\":true" &&
+  echo 'PASS pinned CI ignores a replacement before the approved script is loaded' || { echo 'FAIL CI startup fingerprint'; F=1; }
 exit $F
