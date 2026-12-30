@@ -1760,3 +1760,10 @@
 | 2026-12-30T03:38Z | register | NEW’s reviewed first single-archive #707 proposal and conditional Dec 30 04:32 UTC return recorded | 1587675156774654035 | - |
 | 2026-12-30T03:46Z | plan | INFRA item 1 records installed P10 Step 7 and its next timed return after the twentieth measured pass | 1587677969843884075 | - |
 | 2026-12-30T03:46Z | register | Token Watch P10 twentieth measured pass verified by INFRA, keep the installed repair and timed return | 1587677969843884075 | - |
+| 2026-12-30T04:33Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-30T04:29:52Z | 1-system-manual/pm/archive/board/2026-12.md (d47fbea92) |
+| 2026-12-30T04:33Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1587679625935458406 | 1-system-manual/pm/archive/plan/2026-12.md (d47fbea92) |
+| 2026-12-30T04:33Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1587684850087895262 | 1-system-manual/pm/archive/register/2026-12.md (d47fbea92) |
+| 2026-12-30T04:33Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1587679625935458406 | 1-system-manual/pm/archive/register/2026-12.md (d47fbea92) |
+| 2026-12-30T04:35Z | register | Record Faster CI C-6 and amended owner governance PASS at 2a6b4f25c. Retain Step 10 until canonical CI and owner readback. | 1587678264732684390 | - |
+| 2026-12-30T04:35Z | plan | Record Faster CI owner governance approval, exact shared placement, and canonical checks due before Step 11 in INFRA item 7a and its task copy. | 1587690078740811849 | - |
+| 2026-12-30T04:35Z | register | Record lapsed #707 archive slot, its actual job dependency and renewed owner coordination. S2 and source custody remain open. | 1587689634740174960 | - |
