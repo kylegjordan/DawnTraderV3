@@ -565,6 +565,10 @@ The current staging process and direct decision effect remain separate evidence.
 
 REVIEWER: `row77_held_continuity_reader`, claim-only · what evidence separates a held application read from a pointer or downstream decision use? · located the pre/post pin, independent disk read, alternate tracked-file control, status resolver and limits on downstream and fallback evidence · re-derived yes from F3/F7, the custody record and the serving source.
 
+**Dec 27 R1 alert control.** At the same A9 slot pin, `r1_rec.txt:1-8` covers all alert states from 09:12:34 to 09:48:13 UTC. It reports one classified crypto alert (EVAA/USD, `826f2c3d`), zero xStock and zero unclassified rows in that alert population. The slot record reports the same grade from the pinned reader at 09:48:24 UTC. The raw file carries the older local reader hash `17e55e1a` and the Git reader hashes to `5d787c83`. The slot record supplies the second result and omits its stdout.
+
+The alert fired at 09:27:39.039 UTC, after the serving restart. Its trade ID ends in `1798245630434` (Dec 26 00:40:30.434 UTC, matching the constructor's creation-time suffix format at `cb572666b:server/services/vts-runner.ts:2383`). The slot record links 25 earlier alerts on the same trade before the restart and records ANALYST's spread-check disposition `1586682968573870082`. Use this as the pre-existing-trade control. To grade a new entry under A2, require the original decision, matching durable row and exact serving witness. NOT RE-READ for the archived alert family's coverage, the second reader's stdout, or any installed decision effect.
+
 The Dec 27 retained set recheck (`ff6b21c70`, custody amendment §7, `1586682877117075522`) records equal before/after digests for the manifest and eight sealed/restored member files after the ownership correction. The next #686 code-placement verification is the first authorized release after Jan 6 21:17 UTC, per governance entry `453186c4d`. The Dec 27 R1 VTS check and that future release are different events.
 
 ### Step 2 source coverage
