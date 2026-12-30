@@ -1746,3 +1746,9 @@
 | 2026-12-30T01:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 2026-12-30 S11 5h3 Step 11 closing readback | 1-system-manual/pm/archive/plan/2026-12.md (8fcb977ca) |
 | 2026-12-30T01:31Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 2026-12-30 S11 5h3 Step 11 closing readback | 1-system-manual/pm/archive/register/2026-12.md (8fcb977ca) |
 | 2026-12-30T01:32Z | batch-close | INFRA completed KD-284 5h3 and released the already planned 5h2 Step 9 return during Token Watch waits | 1587644279692730490 | - |
+| 2026-12-30T02:23Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-30T02:20:21Z | 1-system-manual/pm/archive/board/2026-12.md (e07952c73) |
+| 2026-12-30T02:24Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1587653700938113085 | 1-system-manual/pm/archive/plan/2026-12.md (e07952c73) |
+| 2026-12-30T02:24Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1587653700938113085 | 1-system-manual/pm/archive/register/2026-12.md (e07952c73) |
+| 2026-12-30T02:24Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1587656999544291490 | 1-system-manual/pm/archive/register/2026-12.md (e07952c73) |
+| 2026-12-30T02:29Z | register | 5h2 Step 9 P-11 passed Coltrane and candidate CI. Reserved separate repository placement with a canonical parser step required before Step 10. | 1587653700938113085 | - |
+| 2026-12-30T02:34Z | register | Recorded the completed #707 metadata visit and routed evidence reconciliation to NEW. The verified copy authority remains spent. | 1587659626139099349 | - |
