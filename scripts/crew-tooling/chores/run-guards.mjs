@@ -5,8 +5,8 @@
 // the wrapper's real inner command to THE SAME guards, read from the one list the app reads (.claude/settings.local.json and
 // .claude/settings.json, PreToolUse, matcher matching "Bash"). It keeps no copy of that list, so a guard added later is covered.
 // usage: node run-guards.mjs <repo-top> <command text>
-// EXIT: 0 every guard passed (non-blocking errors and warnings are printed, as the app shows them) · 2 a guard refused, or a
-//   guard did not finish in its time (FAIL CLOSED: an inconclusive check is not a pass) · 64 called wrongly.
+// EXIT: 0 every guard passed (non-blocking errors and warnings are printed, as the app shows them) · 2 a guard refused
+//   · 3 a guard exceeded its time limit · 4 a guard could not finish for another reason · 64 called wrongly.
 // LIMIT, stated: the app's own semantics are copied in one place only, exit 2 = refuse; a hook's JSON "decision":"block"
 // output is also honoured. Hooks on other matchers (e.g. the user's global private-folder guard) are not run: they key on
 // paths, and the wrapper's paths were already shown to them when the session ran the wrapper.
@@ -18,7 +18,7 @@
 // On a timeout the guard's WHOLE process tree is stopped, not only the shell: a killed shell left the guard's own tsc running,
 // so each retry was slower than the one that failed (Langston 1585247859115163750). Windows only (every clone is Windows);
 // elsewhere only the direct child is killed, as before.
-// The window sorter counts that refusal as environment, not mistake (chains.py, stage=guard + "did not finish").
+// The Save receipt records a timeout separately from a deliberate guard refusal, even when output is shortened.
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -68,7 +68,10 @@ for (const h of hooks) {
   const r = await runGuard(h.cmd, h.timeout, payload);
   ran++;
   const name = (h.cmd.match(/hooks\/([\w.-]+)/) || [, h.cmd])[1];
-  if (r.error || r.status === null) { console.error(`GUARD-REFUSED ${name}: did not finish (${r.error?.code ?? r.signal}); an inconclusive check is not a pass`); process.exit(2); }
+  if (r.error || r.status === null) {
+    console.error(`GUARD-REFUSED ${name}: did not finish (${r.error?.code ?? r.signal}); an inconclusive check is not a pass`);
+    process.exit(r.error?.code === 'ETIMEDOUT' ? 3 : 4);
+  }
   let blockJson = false;
   try { const o = JSON.parse(r.stdout || '{}'); blockJson = o.decision === 'block' || o.hookSpecificOutput?.permissionDecision === 'deny'; } catch { /* not JSON */ }
   if (r.status === 2 || blockJson) { console.error(`GUARD-REFUSED ${name}:\n${(r.stderr || r.stdout || '').trim()}`); process.exit(2); }

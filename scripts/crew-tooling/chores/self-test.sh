@@ -48,7 +48,8 @@ git reset -q --hard; git pull -q --rebase origin main 2>"$E"
 mkdir -p .claude; printf '%s' '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"grep -q \"$GUARD_WORD\" && { echo refused-by-test >&2; exit 2; } || exit 0"}]}]}}' > .claude/settings.local.json
 echo x6 > f1; stage_f1; H0=$(git rev-parse HEAD)
 GUARD_WORD="git commit" bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
-[ $RC = 79 ] && [ "$(git rev-parse HEAD)" = "$H0" ] && grep -q refused-by-test "$E" && echo "PASS g a guard refusing the inner commit stops it: nothing committed" || { echo "FAIL g ($RC)"; F=1; }
+[ $RC = 79 ] && [ "$(git rev-parse HEAD)" = "$H0" ] && grep -q refused-by-test "$E" &&
+  tail -n 1 "$CHORE_LEDGER" | grep -q '"exit":79,"stage":"guard-refused"' && echo "PASS g a guard refusing the inner commit stops it: nothing committed" || { echo "FAIL g ($RC)"; F=1; }
 GUARD_WORD="git push" bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
 [ $RC = 79 ] && [ "$(git rev-list --count origin/main..HEAD)" = 1 ] && echo "PASS h a guard refusing the inner push stops it: committed locally, not pushed" || { echo "FAIL h ($RC)"; F=1; }
 git reset -q --hard origin/main
@@ -128,9 +129,33 @@ command -v cygpath >/dev/null && WIN=1 || WIN=0
 J() { printf '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"node %s %s %s","timeout":%s}]}]}}' "$(M "$W/parent.js")" "$(M "$W/grand.js")" "$(M "$W")/$1" "$2" > .claude/settings.local.json; node "$H/run-guards.mjs" "$(M "$W/a")" "git push" 2>"$E"; }
 J mark1 1; RC=$?; sleep 6
 gone() { [ ! -e "$W/$1" ] || { [ $WIN = 0 ] && echo "SKIP $2 survivor check (the tree kill is Windows-only)"; }; }
-[ $RC = 2 ] && grep -q ETIMEDOUT "$E" && gone mark1 j && echo "PASS j a guard past its limit refuses and leaves no process behind" || { echo "FAIL j ($RC, marker $(ls "$W" | grep -c mark1))"; F=1; }
+[ $RC = 3 ] && grep -q ETIMEDOUT "$E" && gone mark1 j && echo "PASS j a guard past its limit refuses and leaves no process behind" || { echo "FAIL j ($RC, marker $(ls "$W" | grep -c mark1))"; F=1; }
 J mark2 20; RC=$?
 [ $RC = 0 ] && [ -e "$W/mark2" ] && echo "PASS j2 control: with a longer registered limit the same guard finishes" || { echo "FAIL j2 ($RC)"; F=1; }
+# Exercise the real pinned wrapper with only the last output line retained by the caller.
+echo guard-timeout > f1
+stage_f1
+H0=$(git rev-parse HEAD)
+printf '%s' '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"grep -q \"git commit\" && sleep 5 || true","timeout":1}]}]}}' > .claude/settings.local.json
+bash "$H/run-pinned.sh" "$chores/commit-push.sh" "$save_blob" --staged "$TOKEN" "$W/msg" f1 2>&1 | tail -1 >"$E"
+t 'j3 pinned save timeout with shortened output' "${PIPESTATUS[0]}" 79
+grep -q 'stage=guard-timeout:' "$E" &&
+  tail -1 "$CHORE_LEDGER" | grep -q '"exit":79,"stage":"guard-timeout".*"blob_attested":true' &&
+  [ "$(git rev-parse HEAD)" = "$H0" ] && [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$H0" ] ||
+  { echo "FAIL j3 timeout receipt or changed ref"; F=1; }
+
+printf '%s' '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"grep -q \"git push\" && sleep 5 || true","timeout":1}]}]}}' > .claude/settings.local.json
+bash "$H/run-pinned.sh" "$chores/commit-push.sh" "$save_blob" --staged "$TOKEN" "$W/msg" f1 2>&1 | tail -1 >"$E"
+t 'j4 pinned push stops on guard timeout' "${PIPESTATUS[0]}" 79
+SAVED=$(git rev-parse HEAD)
+grep -q 'stage=guard-timeout:' "$E" &&
+  tail -1 "$CHORE_LEDGER" | grep -q '"exit":79,"stage":"guard-timeout".*"blob_attested":true' &&
+  [ "$(git rev-parse "$SAVED^")" = "$H0" ] && [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$H0" ] ||
+  { echo "FAIL j4 timeout receipt or changed remote ref"; F=1; }
+rm -f .claude/settings.local.json
+bash "$H/run-pinned.sh" "$chores/commit-push.sh" "$save_blob" --resume "$SAVED" >"$W/resume" 2>"$E"
+t 'j5 pinned resume publishes the timed-out push only after guards pass' $? 0
+grep -qx "PUSHED $SAVED" "$W/resume" || { echo "FAIL j5 exact SHA readback"; F=1; }
 rm -rf .claude
 # k: the tsc push gate's own layer, with a stand-in comparator and a copy of the gate whose only change is a 1 s limit.
 echo 'let a=1' > k.ts; git add k.ts; git commit -q -m k; mkdir -p "$W/p/scripts"; C="$W/p/scripts/check-tsc-baseline.mjs"

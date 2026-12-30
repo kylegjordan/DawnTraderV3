@@ -84,6 +84,8 @@ def sort(cmd,res,marker=None):
         if s=='guard': return 'environment' if 'did not finish' in res else 'mistake'   # exit 79: guard timed out / refused
         if s in NEWLY: return 'newly-caught'                   # exits 73/74/78: no counterpart in the baseline; reported, not judged
         if script=='commit-push':
+            if s in ('guard-timeout', 'guard-incomplete'): return 'environment'
+            if s=='guard-refused': return 'mistake'
             if s=='push-rejected': return 'traffic'           # the registered baseline counts Git refusals as traffic
             if s=='push-unconfirmed': return 'push-unconfirmed'
             if s=='push' and TRAFFIC.search(res): return 'traffic'  # historical combined stage; ambiguous without Git's rejection
@@ -231,15 +233,10 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
             if verified_chore and failed and not bad:
                 notes[f'{chain}: failed shell with successful verified chore']+=1
             if (shell_failure or marker) and not (unproved and (ci_failure or green)):
-                outcome=result
-                if verified_chore:
-                    outcome=''
-                    # The save guard diagnoses a timeout before emitting the wrapper failure marker.
-                    if chain==SAVE and bad and bad['stage']=='guard':
-                        stamped_guard=re.search(r'^CHORE-FAIL commit-push stage=guard:.*$',result,re.M)
-                        if stamped_guard:
-                            outcome=result[:stamped_guard.end()]
+                outcome='' if verified_chore else result
                 cause=sort(command,outcome,marker)
+                if verified_chore and chain==SAVE and bad and bad['stage']=='guard':
+                    cause='unmapped-stage'  # pre-repair wrappers used one ambiguous stage
                 if chain==CI and cause=='mistake':
                     if marker and marker[2]=='timeout': cause='still-running-wait'
                     elif not marker and GATE.search(command) and UNFINISHED.search(result) and 'unexpected token' not in result: cause='still-running-check'; checks.append((file,turn,command,result))
@@ -402,7 +399,25 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
         result=measure([saves],population_rows[:380:2],verified_save_blob=blob,verified_ci_blob=ci_blob)
         assert result[3][SAVE]==190 and result[1][SAVE]['mistake']==0
         assert measure.notes[f'{SAVE}: failed shell with successful verified chore']==34
+        timeout_stamp='CHORE-FAIL commit-push stage=guard-timeout: guard exceeded its limit'
+        full_timeout='GUARD-REFUSED fixture: did not finish (ETIMEDOUT)\n'+timeout_stamp
+        refused_stamp='CHORE-FAIL commit-push stage=guard-refused: deliberate refusal'
+        for shortened in (False,True):
+            attempts=[]
+            failures=[]
+            for i in range(35):
+                t=6600+10*i
+                stage='guard-timeout' if i<34 else 'guard-refused'
+                output=(timeout_stamp if shortened else full_timeout) if i<34 else refused_stamp
+                attempts.append(('fixture',250+i,command,not shortened,output,'old',t,t+8))
+                failures.append(dict(approved,t=t+7,stage=stage,exit=79))
+            result=measure([saves+attempts],population_rows[:380:2]+failures,verified_save_blob=blob)
+            assert (result[3][SAVE],result[1][SAVE]['environment'],result[1][SAVE]['mistake'])==(190,34,1)
+            assert verdict(190,result[1][SAVE]['mistake'],80,632)=='under'
+        result=measure([attempts[-1:]],[dict(failures[-1],stage='guard')],verified_save_blob=blob)
+        assert result[1][SAVE]['unmapped-stage']==1 and result[1][SAVE]['mistake']==0
         print('PASS: verified Save and CI cohorts, exact installed CI inputs, shortened output, compound shell outcomes, and same-clone joins across threads')
+        print('PASS: 34 guard timeouts and one refusal across 190 verified saves classify identically with full and shortened logs')
         sys.exit(0)
     wait=f'bash chores/ci-wait.sh {"a"*40}'
     cancellation='CHORE-FAIL ci-wait stage=superseded: run 1 cancelled with no jobs'

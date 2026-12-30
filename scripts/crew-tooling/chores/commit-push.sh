@@ -10,14 +10,23 @@
 set -uo pipefail
 SCRIPT=commit-push; . "$(dirname "$0")/_ledger.sh"
 HERE=$(cd "$(dirname "$0")" && pwd)
+check_save_guards() {
+  local command=$1 operation=$2
+  node "$HERE/run-guards.mjs" "$TOP" "$command"
+  case $? in
+    0) return 0 ;;
+    2) chore_fail guard-refused 79 "a guard refused: $operation" ;;
+    3) chore_fail guard-timeout 79 "a guard exceeded its time limit: $operation" ;;
+    *) chore_fail guard-incomplete 79 "the guard check could not complete: $operation" ;;
+  esac
+}
 publish_verified() {
   local sha=$1 branch=$2 parent ref remote tab note
   ref="refs/heads/$branch"
   parent=$(git rev-parse --verify "$sha^") || chore_fail receipt 80 "could not read parent of $sha"
   tab=$'\t'
   local -a push=(git push -q --no-follow-tags origin "$sha:$ref")
-  node "$HERE/run-guards.mjs" "$TOP" "$(printf '%q ' "${push[@]}")" ||
-    chore_fail guard 79 "a guard refused the push (its reason is above): local commit $sha"
+  check_save_guards "$(printf '%q ' "${push[@]}")" "local commit $sha kept without a push"
   [ "$(git symbolic-ref --quiet HEAD)" = "$ref" ] && [ "$(git rev-parse --verify HEAD)" = "$sha" ] ||
     chore_fail receipt 80 "branch or HEAD changed during checks: kept verified commit $sha"
   # Read the live ref after the guards. The normal fast-forward rule still protects the race after this read.
@@ -81,7 +90,7 @@ PARENT=$(git rev-parse --verify HEAD) || chore_fail repo 65 "cannot read the com
   chore_fail receipt 80 "review the outstanding local commits or resume the last verified SHA before creating another save"
 [ "${CHORE_SELFTEST:-}" = 1 ] && [ -n "${CHORE_TEST_BETWEEN:-}" ] && eval "$CHORE_TEST_BETWEEN"   # self-test seam only
 # The app's guards see only "bash commit-push.sh", so show them the real commit first (run-guards.mjs; r3 folded finding).
-node "$HERE/run-guards.mjs" "$TOP" "git commit -q -F $(printf %q "$MSG") -- $(printf '%q ' "$@")" || chore_fail guard 79 "a guard refused the commit (its reason is above); nothing committed"
+check_save_guards "git commit -q -F $(printf %q "$MSG") -- $(printf '%q ' "$@")" "nothing committed"
 git commit -q -F "$MSG" -- "$@" || chore_fail commit 75 "git commit failed"
 NEW=$(git rev-parse --verify HEAD) || chore_fail receipt 80 "cannot identify the committed object"
 # Runtime invariant before the irreversible edge (Langston BLOCKER-1 cond 1): every committed blob equals the blob read.
