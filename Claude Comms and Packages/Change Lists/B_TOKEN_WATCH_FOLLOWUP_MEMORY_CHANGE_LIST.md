@@ -2461,3 +2461,11 @@ Recovered at 16:13:22.066156 UTC. Summary invocation `bfb2c21a9db3451091cd2d14b4
 Follow-up `5f95a2b926b6412cbbf3f8313185b1ee` was still in flight after its 14:47:46.743315 UTC start. Lock PID 3334448 was alive in the service cgroup with main PID 3334447 and heartbeat 16:11:51.164110 UTC. Its terminal journal and stop-post were pending. The grader still shows FIXED with 27 measured PASS, one excluded LOCK-BUSY and no first stop. Keep the installed fix, both before-copies, KD-217 and separate Term 3.
 
 Next summary 17:12 UTC. Read the active successor at natural terminal or 18:47:46.743315 UTC. Birth Cap’s separate HOLD and 16:49:20 UTC return and NEW’s protected 21:17:12 UTC capture remain in force. OLD, NEW and PM receipt `1587866432656379915`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 30 17:12 UTC summary and successor changeover
+
+At 17:13:21.484503 UTC, recovered summary invocation `a2014a6304174a039b7f10e2ce8c7c81`. It started at 17:12:00.149161 UTC, skipped on the periodic lock at 17:12:00.205107 UTC and exited 0. Published age at skip was 48m17.826927s. The 87,944-byte summary was generated at 16:23:42.378180 UTC.
+
+Follow-up `5f95a2b926b6412cbbf3f8313185b1ee` completed naturally at 16:24:03.542899 UTC, exit 0. Its matched stop-post passed all four grader legs. It read one bucket, with none behind or skipped too old. Four-term peak was 288,225,400 B. Child RSS was 313,168 KiB, with 11,540 samples, 99.92% coverage and a 0.559 s longest gap. FIXED stands at 28 measured PASS and one excluded LOCK-BUSY with no first stop. Keep the installed fix, both before-copies, KD-217 and separate Term 3.
+
+Successor `fc6d4c603d9c43919932c6bbaf9d7e16` started at 16:24:03.553567 UTC and was in flight at readback. Lock PID 3384821 was alive in the service cgroup with main PID 3384820 and heartbeat 17:12:05.720852 UTC. Next summary 18:12 UTC and successor natural terminal or 20:24:03.553567 UTC. Preserve the separate Birth Cap HOLD and 17:39 UTC crossing read and NEW’s protected 21:17:12 UTC capture. OLD, NEW and PM receipt `1587881461099532420`. Owner readback, NOT RE-READ by a fresh reader.
