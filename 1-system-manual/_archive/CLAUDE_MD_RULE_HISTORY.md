@@ -823,3 +823,5 @@ Role, communication style, the plain-language mandate, the two-paragraph default
 <!-- /P5-MOVED id=P5-64 -->
 
 **Rule 31 origin (B-PM-DISCIPLINE OBJ-5, 2026-12-07):** KD-224 (Kyle, 2026-12-06) asked that every batch which calibrates or sets a trading number runs the approved edge-finding method (KD-184 r4, KD-209) at its start; rule 31 is the always-loaded trigger, the `edge-finding-method` skill holds the detail.
+
+**Step 5 CI confirmation (B-CI-SPLIT-SLOW-TESTS, KD-257, 2026-12-28 cutover):** `13feefe58` changed the §0.a and rule-19 pointers from four required jobs to six for the parallel dt-sql and birth-cap jobs. `b2aa8f9ac` added Token Watch P10 as the seventh and synced the CI/CD job census. The live list is `REQ` in `scripts/crew-tooling/chores/ci-wait.sh`. The Step 5 all-green check still covers every job at the exact ref. P-11 adds a required Test Suite step within that census at `85eda96a6`.

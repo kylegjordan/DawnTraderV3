@@ -1705,3 +1705,7 @@ Coltrane independently verified the census of 34 agreed records for paper and li
 ### 2026-12-29 — B-DEPLOY-WINDOW-DEPENDENCIES (CC-INFRA, sprint 5h3, KD-284/285) — Step 10
 
 The Dec 28 tool-only installation at `3ceebaf018ae` made release checks aware of declared restart, build and dependency protection. The installed parser matched all eight pre-registered C-17 decisions and exit codes for Entry Gate D. Five ancillary predictions for other windows remained ungraded because their expectations omitted staleness. The Dec 29 05:24 UTC scheduled drift run matched both installed tools, and Coltrane approved Step 8 at 13:23:17 UTC. See the dependency change list §§11–12.
+
+### 2026-12-30 — B-CI-SPLIT-SLOW-TESTS (CC-INFRA, sprint row 5h2, KD-257) — Step 10
+
+The three slow mutation groups now run in parallel with Test Suite, with coverage checks on the CI commands and required jobs. The median fell from 1,457 s over 73 baseline runs to 568.5 s over the first 20 qualifying shared runs. Coltrane independently confirmed the result. One of those 20 runs finished on the separate Token Watch P10 job, which the historical baseline predates. The later P-11 addition brought the reviewed Deploy Window Guard parser cases into Test Suite. Shared CI `52664426287` passed all seven jobs, with 147 parser cases passed and all 42 deliberate mutations caught. The source and final settings are in the Change List §§17–19. Governance remains open.

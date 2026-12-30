@@ -202,6 +202,10 @@ These are the ones I would carry to any project unchanged. Each cost us somethin
 
 ---
 
+### REQUIRED TESTS CAN MOVE TO PARALLEL JOBS WITH A COVERAGE CHECK (2026-12-30)
+
+Start with measured job times and a fixed before/after population. Run independent slow suites beside the main suite and keep every required job in the acceptance check. Compare the new workflow's commands against a pinned inventory from the prior workflow and exercise the detection by omitting one command at a time. Check the actual canonical job steps once the change lands. In DawnTrader's Faster CI batch, the original long path held several slow mutation groups. Moving them made the measured critical path shorter, and the command-removal controls proved that either missing parser test command fails the coverage check. The measurement records the comparability limit when a new job finishes last.
+
 ### ★ A TEST THAT WRITES TO A FINANCIAL TABLE GUARDS ITSELF, AND SKIPS LOUDLY (2026-07-31)
 
 **THE RULE.** A test that INSERTS into a table a live system reads for money decisions must (a) refuse

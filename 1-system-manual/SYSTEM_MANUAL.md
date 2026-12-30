@@ -11136,6 +11136,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `migration/**`
 
 The Test Suite job also runs the crew's own tooling tests and checks as separate steps. Most of them fail the job; the few marked `continue-on-error` only warn. The workflow file is the authoritative list of steps. The crew audit aids themselves are described in the System Impact Map §9.16.
 
+The required Deploy Window Guard step (P-11, `B-CI-SPLIT-SLOW-TESTS`) runs `scripts/test-obs-windows.py` and its `--mutate` arm in Test Suite. Its full-history checkout supplies the pinned historical fixture. The command fence checks both commands and the mutation-anchor manifest declares the mutation count. The first canonical execution at `85eda96a6` passed 147 parser cases and killed all 42 mutations in CI `52664426287`.
+
 Still not run by CI: the Playwright end-to-end tests (no step invokes them) and scheduled regression runs (the workflow has no schedule trigger).
 
 **History:** before Batch 40 (2026-03-30, `02e18f208`, which added the workflow) there was no CI pipeline. Tests ran only when a developer invoked them by hand: not on pull requests, not on merge to `main`, not before a deploy, and never on a schedule.

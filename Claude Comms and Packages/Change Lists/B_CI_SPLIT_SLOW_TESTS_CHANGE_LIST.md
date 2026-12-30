@@ -712,3 +712,29 @@ The candidate adds one required step in Test Suite for the existing parser cases
 Owner offline evidence: 147 parser cases passed. Command fence control passed with 152 commands and one dependency record. Removing the parser case command or the mutation command separately failed the real fence with the exact missing command and exit 1. The fence self-test passed 93 checks. The mutation-anchor validation returned zero findings across 58 harnesses, and its self-test passed 48 checks. The rule file still has 28 bytes of headroom.
 
 Closing condition: Coltrane exact review, seven green candidate and live-parent jobs, PM's shared placement gate, then seven canonical jobs with both P-11 commands executed successfully in Test Suite. Read the case and mutation totals from that step. A missing or skipped step, failed harness, manifest mismatch or fence failure leaves P-11 open with INFRA at row 5h2 Step 9. The registered historical P-8 measurement ends before this workflow change.
+
+### P-11 canonical execution, Dec 30
+
+Coltrane passed the exact six-path candidate `85eda96a670e1d89cf78f4e5cc80b7cabe4865a5` at 02:06:26 UTC in reply to Discord `1587651894371680348`. He reran the existing 5h3 parser cases and the two command-removal controls. Candidate run [52656560035](https://github.com/kylegjordan/DawnTraderV3/actions/runs/52656560035) and sole parent `c01fcc93c` run [52653872478](https://github.com/kylegjordan/DawnTraderV3/actions/runs/52653872478) each passed all seven required jobs.
+
+Under PM's reserved repository slot, INFRA rechecked the live parent and fast-forwarded shared to that exact commit at 02:38 UTC. Canonical [52664426287](https://github.com/kylegjordan/DawnTraderV3/actions/runs/52664426287) passed all seven jobs, also confirmed by the exact-commit CI waiter. [Test Suite step 32](https://github.com/kylegjordan/DawnTraderV3/actions/runs/52664426287/job/162980416029#step:32:1) ran the parser suite and its mutation command from 02:47:41 to 02:48:01 UTC. The suite and the mutation baseline each printed 147 cases and 0 failures. All 42 deliberate mutations were killed. Shared placement receipt `1587661160520491089` and terminal receipt `1587663876667744397` preserve the separate checks. The board advanced to Governance after the shared readback. P-11 and Step 9 are complete.
+
+## §19 — Step 10 owner evidence
+
+The registered P-8 result remains 568.5 s median against its 874 s ceiling, from the first 20 qualifying seven-job shared runs, with a 1,457 s median across the 73-run baseline. The post-cutover p10 was 507.7 s, p90 657 s and maximum 678 s. P10 finished last in run `52368846875` (513 s, 18 s after dt-sql). The baseline predates the separate P10 job, which limits that comparison. The P-11 canonical run falls outside the fixed P-8 population.
+
+**P-5 timeout readback.** Each maximum below is the elapsed job time from the start and finish timestamps in the fixed 20-run P-8 population. The final column is the timeout in the canonical workflow at `85eda96a6`. These are historical maxima in successful runs, with configured deadlines shown separately.
+
+| Job | Maximum (s) | Run containing maximum | Configured deadline (min) |
+| --- | ---: | --- | ---: |
+| TypeScript Check (baseline gate) | 88 | `52354214424` | 10 |
+| Test Suite | 677 | `52376079116` | 50 |
+| Build | 73 | `52328964419` | 10 |
+| Docker Build | 107 | `52338769933` | 10 |
+| Mutation tests (dt-sql) | 535 | `52321802772` | 20 |
+| Mutation tests (birth cap) | 291 | `52325385992` | 10 |
+| Mutation tests (Token Watch P10) | 542 | `52377932450` | 15 |
+
+The configured limits retain the reviewed R1/R5 values and the existing 50-minute Test Suite limit. In this cohort the configured margins for the three split mutation jobs were approximately 2.24×, 2.06× and 1.66× their observed maxima, respectively. Test Suite's configured limit was 4.43× its maximum. These observations cover the successful-run cohort only. The P-5 measurements carry into Step 11.
+
+The current deliverable is the owner governance package and exact independent readback. Coltrane's reviewer memory receipt, PM plan alignment, exact shared placement and the Step 11 report remain open. CI is the operational surface for this batch. The staging application, database and deploy state fall outside the CI change.
