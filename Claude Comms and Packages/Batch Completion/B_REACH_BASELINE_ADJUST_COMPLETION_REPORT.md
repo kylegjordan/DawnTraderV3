@@ -307,6 +307,44 @@ Against read 10, the moves recorded for the next read are crypto Strong Bull Tre
 
 The read makes no settings change. Resolve the current carrier only after this evidence is pushed, then arm the Dec 30 12:00 UTC read.
 
+**WEEKLY READ 12, 2026-12-30 12:54:12.408091Z (alert `66cfd0bc-45b6-40a9-bd12-02b935415275`, due Dec 30 at 12:00Z).**
+
+The noon read was recovered in the 12:54–13:08 UTC slot authorized in PM receipt `1587812789412692162`. INFRA cleared the exact query in `1587815669066629291` after the Birth Cap OFF check and ten main-pool minute reports, with no waits over one second or acquisition timeouts across 14,278 checkouts. The reader's immediate status check returned unlocked. The single read ran from 12:54:08.644556 to 12:55:22.483193 UTC, before both the 13:01:53 rotation and the PM cutoff. These results are for the actual 12:54:12.408091 UTC database snapshot.
+
+The read used one read-only repeatable-read transaction. Only the six parts C and D cutoff literals changed from the read-11 query at `846604fff85c35d31fd17f6371229a90dcb05531`, advancing to the Dec 23 12:38:29.488212 UTC snapshot. The retained executed query carries the inherited read labels and preserves part E and the paper reset and crypto 8c boundaries. Part C reproduced all four prior aggregates across all 13 cell-intervals, including nonzero controls. All 1,043 filled terminal rows in part A carried a return, and all 19 current positions counted there were in state `open`. [Query](B_REACH_BASELINE_ADJUST_EVIDENCE/weekly_read_12.sql) · [Snapshot](B_REACH_BASELINE_ADJUST_EVIDENCE/weekly_read_12_snapshot.txt)
+
+| Setting | Open-time interval | Opened | Filled and closed | Winners | Mean net % | Net USD | Still open |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Strong Bull Trend crypto, reach 6.5 | Before reset | 28 | 27 | 10 | −1.2316 | −52.26 | 0 |
+| | Reset to 8c | 91 | 77 | 20 | −1.9415 | −62.87 | 0 |
+| | Since 8c | 132 | 97 | 31 | −2.1320 | −86.30 | 4 |
+| VWAP Bounce crypto, min_rr 1.95 | Since 8c | 7 | 5 | 0 | −3.3075 | −7.98 | 0 |
+| VWAP Pullback crypto, min_rr 1.95 | Reset to 8c | 1 | 1 | 0 | −6.7246 | −2.63 | 0 |
+| | Since 8c | 6 | 5 | 3 | +5.0875 | +11.10 | 0 |
+| Strong Bull Trend xStock, reach 6.5 and min_rr 1.95 | Since reset | 502 | 404 | 91 | −0.6648 | −112.15 | 14 |
+| VWAP Pullback xStock, reach 6.0 | Before reset | 1 | 1 | 0 | −1.1390 | −1.92 | 0 |
+| | Since reset | 484 | 426 | 83 | −0.8515 | −139.87 | 1 |
+
+Against the Dec 23 snapshot, the filled-close counts increased by 9 (4 winners) for crypto Strong Bull Trend, 42 (10 winners) for xStock Strong Bull Trend and 14 (5 winners) for xStock VWAP Pullback. The differences in their rounded cumulative net P&L totals were +$11.35, −$11.80 and −$0.01, respectively. Crypto VWAP Bounce and Pullback had zero changes in filled-close counts, winners and rounded net USD. These are measured paper-mode results for the five registered cells.
+
+**Open shares and stored settings.** Strong Bull Trend accounted for 223/348 (64.1%) of crypto opens since reset, 91/128 (71.1%) before 8c and 132/220 (60.0%) after 8c. xStock VWAP Pullback accounted for 484/1,617 (29.9%) since reset. xStock Strong Bull Trend was 502/1,617 (31.0%). Part E returned 13 stored `reach_atr_max` and `min_rr` rows for the named strategies and wildcard, including all six batch-stamped values, byte-for-byte unchanged from read 11. Those rows show the stored values at the snapshot. The Strong Bull Trend override remains in place under Kyle's instruction.
+
+**Archive stages.** Part D returned 41 reason-collapsed groups totaling 33,392 matching `paper_sim` events across the five cells. The query applies the read-11 lower time bound and read-12 transaction visibility. The two snapshot clocks are 7.01 days apart, versus 5.95 days for read 11. The snapshot retains every group, including separate fill-policy and revalidation stages.
+
+| Cell | Admitted | Entry fill | Fill policy | RTB price | RTB price shadow | RTB revalidation | SQE |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Strong Bull Trend crypto | 2,513 | 9 | 22,080 | 34 | 2,025 | 19 | 528 |
+| VWAP Bounce crypto | 61 | 0 | 932 | 7 | 44 | 1 | 0 |
+| VWAP Pullback crypto | 761 | 0 | 292 | 1 | 36 | 0 | 0 |
+| Strong Bull Trend xStock | 486 | 49 | 22 | 82 | 2,790 | 179 | 12 |
+| VWAP Pullback xStock | 73 | 17 | 1 | 14 | 306 | 18 | 0 |
+
+Crypto Strong Bull Trend had 22,080 `maker_not_positive` fill-policy events versus 15,796 in read 11, while its admission count was 2,513 versus 4,049. That strategy's xStock revalidation was 179 versus 143, with 124 non-positive Net Expectancy, 45 weekend closure and 10 regime weight events. The adjacent windows differ in duration, event volume and composition. The archive counts track repeatable decisions and support neither a ranking of changes nor a cause for the paper outcomes.
+
+REVIEWER: retained snapshot and report · Which prior controls reproduce and what can the two reads establish about settings and outcomes? · HIT: the controls reproduce four aggregates per interval, without prior mean or row identity, and the archive query uses a lower time bound plus snapshot visibility · re-derived y from parts A and C, the exact archive predicate and the independent stage and settings comparisons.
+
+The read made no settings change. Leave the alert active until shared publication of this evidence. Then resolve with its exact published reference and schedule the Jan 6 12:00 UTC successor.
+
 ### (c) Objectives
 | objective | result | evidence |
 |---|---|---|

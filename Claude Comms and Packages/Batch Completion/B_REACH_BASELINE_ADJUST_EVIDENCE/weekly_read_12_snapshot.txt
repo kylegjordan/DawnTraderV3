@@ -1,0 +1,87 @@
+BEGIN
+SET
+2026-12-30 12:54:12.408091+00
+strong_bull_trend|crypto_spot|a_before_reset|28|27|10|-1.2316|-52.26|0|0|0
+strong_bull_trend|crypto_spot|b_reset_to_8c|91|77|20|-1.9415|-62.87|0|0|0
+strong_bull_trend|crypto_spot|c_since_8c|132|97|31|-2.1320|-86.30|0|4|0
+vwap_bounce|crypto_spot|a_before_reset|0|0|0|||0|0|0
+vwap_bounce|crypto_spot|b_reset_to_8c|0|0|0|||0|0|0
+vwap_bounce|crypto_spot|c_since_8c|7|5|0|-3.3075|-7.98|0|0|0
+vwap_pullback|crypto_spot|a_before_reset|0|0|0|||0|0|0
+vwap_pullback|crypto_spot|b_reset_to_8c|1|1|0|-6.7246|-2.63|0|0|0
+vwap_pullback|crypto_spot|c_since_8c|6|5|3|5.0875|11.10|0|0|0
+strong_bull_trend|xstock_spot|a_before_reset|0|0|0|||0|0|0
+strong_bull_trend|xstock_spot|b_since_reset|502|404|91|-0.6648|-112.15|0|14|0
+vwap_pullback|xstock_spot|a_before_reset|1|1|0|-1.1390|-1.92|0|0|0
+vwap_pullback|xstock_spot|b_since_reset|484|426|83|-0.8515|-139.87|0|1|0
+crypto_spot|pre_8c_or_xstock|128|91|1
+crypto_spot|since_8c|220|132|6
+xstock_spot|pre_8c_or_xstock|1617|502|484
+strong_bull_trend|crypto_spot|a_before_reset|28|27|10|-52.26
+strong_bull_trend|crypto_spot|b_reset_to_8c|91|77|20|-62.87
+strong_bull_trend|crypto_spot|c_since_8c|123|88|27|-97.65
+vwap_bounce|crypto_spot|a_before_reset|0|0|0|
+vwap_bounce|crypto_spot|b_reset_to_8c|0|0|0|
+vwap_bounce|crypto_spot|c_since_8c|7|5|0|-7.98
+vwap_pullback|crypto_spot|a_before_reset|0|0|0|
+vwap_pullback|crypto_spot|b_reset_to_8c|1|1|0|-2.63
+vwap_pullback|crypto_spot|c_since_8c|6|5|3|11.10
+strong_bull_trend|xstock_spot|a_before_reset|0|0|0|
+strong_bull_trend|xstock_spot|b_since_reset|455|362|81|-100.35
+vwap_pullback|xstock_spot|a_before_reset|1|1|0|-1.92
+vwap_pullback|xstock_spot|b_since_reset|469|412|78|-139.86
+paper_sim|crypto_spot|strong_bull_trend|fill_policy|fill_policy|maker_not_positive|22080
+paper_sim|crypto_spot|strong_bull_trend|admitted|admitted|?|2513
+paper_sim|crypto_spot|strong_bull_trend|rtb_price_shadow|rtb_price_shadow|?|2025
+paper_sim|crypto_spot|strong_bull_trend|sqe|pair_exclusivity|duplicate_pair_active|361
+paper_sim|crypto_spot|strong_bull_trend|sqe|sqe|RegimeWeight # < #|167
+paper_sim|crypto_spot|strong_bull_trend|rtb_price|rtb_price|ask_at_or_through_stop|31
+paper_sim|crypto_spot|strong_bull_trend|rtb_revalidate|rtb_revalidate|RegimeWeight # < #|19
+paper_sim|crypto_spot|strong_bull_trend|entry_fill|friction_coverage_shadow|?|9
+paper_sim|crypto_spot|strong_bull_trend|rtb_price|rtb_price|ask_at_or_through_target|3
+paper_sim|crypto_spot|vwap_bounce|fill_policy|fill_policy|maker_not_positive|932
+paper_sim|crypto_spot|vwap_bounce|admitted|admitted|?|61
+paper_sim|crypto_spot|vwap_bounce|rtb_price_shadow|rtb_price_shadow|?|44
+paper_sim|crypto_spot|vwap_bounce|rtb_price|rtb_price|ask_at_or_through_stop|5
+paper_sim|crypto_spot|vwap_bounce|rtb_price|rtb_price|ask_at_or_through_target|2
+paper_sim|crypto_spot|vwap_bounce|rtb_revalidate|rtb_revalidate|RegimeWeight # < #|1
+paper_sim|crypto_spot|vwap_pullback|admitted|admitted|?|761
+paper_sim|crypto_spot|vwap_pullback|fill_policy|fill_policy|maker_not_positive|292
+paper_sim|crypto_spot|vwap_pullback|rtb_price_shadow|rtb_price_shadow|?|36
+paper_sim|crypto_spot|vwap_pullback|rtb_price|rtb_price|ask_at_or_through_stop|1
+paper_sim|xstock_spot|strong_bull_trend|rtb_price_shadow|rtb_price_shadow|?|2790
+paper_sim|xstock_spot|strong_bull_trend|admitted|admitted|?|486
+paper_sim|xstock_spot|strong_bull_trend|rtb_revalidate|rtb_revalidate|NetEV -# <= # (chosen taker mode — non-positive net expectan|124
+paper_sim|xstock_spot|strong_bull_trend|entry_fill|friction_coverage_shadow|?|48
+paper_sim|xstock_spot|strong_bull_trend|rtb_price|rtb_price|ask_at_or_through_stop|46
+paper_sim|xstock_spot|strong_bull_trend|rtb_revalidate|rtb_revalidate|xstock_weekend_closure|45
+paper_sim|xstock_spot|strong_bull_trend|rtb_price|rtb_price|ask_at_or_through_target|36
+paper_sim|xstock_spot|strong_bull_trend|fill_policy|fill_policy|no_admissible_arm|22
+paper_sim|xstock_spot|strong_bull_trend|rtb_revalidate|rtb_revalidate|RegimeWeight # < #|10
+paper_sim|xstock_spot|strong_bull_trend|sqe|pair_exclusivity|duplicate_pair_active|7
+paper_sim|xstock_spot|strong_bull_trend|sqe|sqe|EntryWindow: price # (xstock_equities_tick, # ms old) is mor|5
+paper_sim|xstock_spot|strong_bull_trend|entry_fill|entry_fill|entry_window|1
+paper_sim|xstock_spot|vwap_pullback|rtb_price_shadow|rtb_price_shadow|?|306
+paper_sim|xstock_spot|vwap_pullback|admitted|admitted|?|73
+paper_sim|xstock_spot|vwap_pullback|entry_fill|friction_coverage_shadow|?|16
+paper_sim|xstock_spot|vwap_pullback|rtb_revalidate|rtb_revalidate|xstock_weekend_closure|8
+paper_sim|xstock_spot|vwap_pullback|rtb_price|rtb_price|ask_at_or_through_stop|7
+paper_sim|xstock_spot|vwap_pullback|rtb_price|rtb_price|ask_at_or_through_target|7
+paper_sim|xstock_spot|vwap_pullback|rtb_revalidate|rtb_revalidate|NetEV -# <= # (chosen taker mode — non-positive net expectan|7
+paper_sim|xstock_spot|vwap_pullback|rtb_revalidate|rtb_revalidate|RegimeWeight # < #|3
+paper_sim|xstock_spot|vwap_pullback|fill_policy|fill_policy|no_admissible_arm|1
+paper_sim|xstock_spot|vwap_pullback|entry_fill|entry_fill|entry_window|1
+expectancy_gates|min_rr|crypto_spot|*|*|*|2.0|2026-06-27 08:30:35.072839+00|reorg-b2-3
+expectancy_gates|min_rr|crypto_spot|*|strong_bull_trend|*|1.95|2026-06-27 08:30:35.072839+00|reorg-b2-3
+expectancy_gates|min_rr|crypto_spot|*|vwap_bounce|*|1.95|2026-09-20 21:19:29.210124+00|b-reach-baseline-adjust
+expectancy_gates|min_rr|crypto_spot|*|vwap_pullback|*|1.95|2026-09-20 21:19:29.210124+00|b-reach-baseline-adjust
+expectancy_gates|min_rr|xstock_spot|*|*|*|2.0|2026-06-27 08:30:35.072839+00|reorg-b2-3
+expectancy_gates|min_rr|xstock_spot|*|strong_bull_trend|*|1.95|2026-09-20 21:19:29.210124+00|b-reach-baseline-adjust
+expectancy_gates|min_rr|xstock_spot|*|vwap_bounce|*|1.95|2026-06-27 08:30:35.072839+00|reorg-b2-3
+expectancy_gates|min_rr|xstock_spot|*|vwap_pullback|*|1.96|2026-06-27 08:30:35.072839+00|reorg-b2-3
+expectancy_gates|reach_atr_max|crypto_spot|*|*|*|4.0|2026-06-20 20:40:15.282236+00|reorg-b2
+expectancy_gates|reach_atr_max|crypto_spot|*|strong_bull_trend|*|6.5|2026-09-20 21:19:29.210124+00|b-reach-baseline-adjust
+expectancy_gates|reach_atr_max|xstock_spot|*|*|*|4.0|2026-06-20 20:40:15.282236+00|reorg-b2
+expectancy_gates|reach_atr_max|xstock_spot|*|strong_bull_trend|*|6.5|2026-09-20 21:19:29.210124+00|b-reach-baseline-adjust
+expectancy_gates|reach_atr_max|xstock_spot|*|vwap_pullback|*|6.0|2026-09-20 21:19:29.210124+00|b-reach-baseline-adjust
+ROLLBACK
