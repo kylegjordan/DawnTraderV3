@@ -2331,3 +2331,11 @@ Follow-up `54d7d03bfa5d432b84caed9e37355ba9` finished at 02:03:06.050350 UTC, sy
 Summary invocation `1cedc9d5973a4364b1ca41ef6e77a1cf` skipped on the active follow-up lock at 02:12:00.464054 UTC and exited 0. Its published 87,891-byte file reopened and was produced at 02:02:46.339062 UTC, 9 minutes and 14.125 seconds before the skip. Successor `dec54f5447c341b2b7750f6299bd7673` started at 02:03:06.371238 UTC, service PID 2928574. At the read, lock PID 2928576 was alive in the same cgroup, with heartbeat at 02:12:06.687117 UTC.
 
 Natural terminal satisfied the carried 04:27:45 UTC checkpoint for `54d7d03b`. Read the 03:12 UTC summary and grade `dec54f54` at natural terminal or by 06:03:06 UTC. Keep Step 7 open and preserve the installed repair, both before-copies, KD-217 and the independent study-custody findings. Protected result sent to OLD, PM and NEW in `1587654671491924100`. This clears the #707 P10 checkpoint only.
+
+### Dec 30 03:12 UTC scheduled P10 readback
+
+Summary invocation `44587e9bdf2846abbc36165eb8e62458` skipped on the live follow-up lock at 03:12:00.199251 UTC and exited 0. The prior publication from 02:02:46.339062 UTC was 1 hour, 9 minutes and 13.860743 seconds old at the skip. The 03:12:21.915839 UTC read reopened the same 87,891-byte publication. No new summary was published by this tick.
+
+Follow-up `dec54f5447c341b2b7750f6299bd7673` remained active at readback. Its live lock PID 2928576 was in the same cgroup as service main PID 2928574. The lock heartbeat was 03:12:09.890475 UTC. The install-stamped journal and the installed grader showed no terminal and no mirrored stop-post for this active invocation. The population since install remains 19 measured PASS and one excluded LOCK-BUSY, with the active run ungraded. No stop term fired.
+
+The summary timer next lists 04:12 UTC. Grade the active follow-up at natural terminal or by its 06:03:06 UTC four-hour boundary. Keep Step 7 open, the repair installed, both before-copies, KD-217 and the separate Term 3/cleanup gates. OLD and PM handoff `1587669730246787243`.
