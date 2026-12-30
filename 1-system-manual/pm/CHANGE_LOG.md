@@ -1795,3 +1795,6 @@
 | 2026-12-30T06:07Z | register | Move Faster CI row 5h2 from open INFRA register to S11 closed after exact canonical checks and Complete card | 1587713381173829816 | - |
 | 2026-12-30T06:13Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 1587714986329899063 | 1-system-manual/pm/archive/board/2026-12.md (c44aa9514) |
 | 2026-12-30T06:30Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-30T06:24:54Z | 1-system-manual/pm/archive/board/2026-12.md (c891a6e82) |
+| 2026-12-30T07:30Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-30T07:26:55Z | 1-system-manual/pm/archive/board/2026-12.md (5dd741a5b) |
+| 2026-12-30T07:30Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1587724114842357892 | 1-system-manual/pm/archive/register/2026-12.md (5dd741a5b) |
+| 2026-12-30T07:33Z | register | Record verified second #707 private archive, continuity gap and unchanged returns | 1587724114842357892 | - |
