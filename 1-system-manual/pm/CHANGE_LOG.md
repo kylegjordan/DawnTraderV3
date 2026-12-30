@@ -1782,3 +1782,8 @@
 | 2026-12-30T05:37Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1587705704834400425 | 1-system-manual/pm/archive/register/2026-12.md (6a2aa0f88) |
 | 2026-12-30T05:38Z | register | Faster CI report passed final review and landed exactly. Canonical CI and the reviewed close-row placement remain the last open gates. | 1587705704834400425 | - |
 | 2026-12-30T05:38Z | plan | Prepared the three shared Faster CI closure rows without changing the approved order. Placement awaits exact CI and review. | bc2885554 | - |
+| 2026-12-30T05:54Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 1587709611421736981 | 1-system-manual/pm/archive/board/2026-12.md (e8ddd2149) |
+| 2026-12-30T05:54Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1587709611421736981 | 1-system-manual/pm/archive/plan/2026-12.md (e8ddd2149) |
+| 2026-12-30T05:54Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1587709611421736981 | 1-system-manual/pm/archive/register/2026-12.md (e8ddd2149) |
+| 2026-12-30T05:54Z | plan | Placed the reviewed 5h2 master, INFRA task and sprint close rows at exact bc2885554. Preserved batch order and the approved report links. | 1587709611421736981 | - |
+| 2026-12-30T05:54Z | register | Faster CI awaits shared CI and independent readback before Delivery Board completion. | 52690291981 | - |
