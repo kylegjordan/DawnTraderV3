@@ -6,10 +6,10 @@
 - **S11 · PM Codex on duty · Dec 29.** KD-294 switch complete. All five incoming receipts verified in the crew-switch history. KD-295 enables Coltrane for this shift. Langston is off. Codex weekly reset Jan 6 01:48:25 UTC (read Dec 30 02:20). KD-251 stop lapsed. Apply KD-71 at 92% used unless Kyle gives a newer limit. The hourly crew heartbeat and Coltrane weekly CLI check are active again.
 - **Handover:** `1-system-manual/pm/handovers/2026-12-29_claude-to-codex.md`. No app deploy before Jan 6 21:17 UTC. Keep Increment D's four protected sessions and NEW's same-day log capture. The Jan 7 binding read comes before any release. Pending approvals and conditional asks in handover §7 and PM_TASK_LIST T6. Buy-and-hold closed for now under KD-293.
 - **PM POSITION:** B-WORKFLOW-TRIM **STEP: 8 of 11 · NEXT STEP: 9 of 11**. Save scripts paused pending item 40; comms and CI measurements closed. B-CLOSE-MERGE **STEP: 5 of 11 · NEXT STEP: 6 of 11** at c29771092, waits for Workflow Trim. T29 enforces the finite-window standard. KD-291 first-read dollar claim withdrawn after Coltrane’s 13:15:36Z ruling on 1587457955824009447. NEW and ANALYST are handling the evidence inside #707. Builder reviews, receipts and timed returns in PM_BOARD and SESSION_LOG.
-- 12-30 08:28:41Z NEW nudge 1: next #707 proposal idle; visible dispatch 1587749729499086859.
-- 12-30 08:28:55Z INFRA nudge 1: 08:12 P10 read due; visible result 1587749716177846313.
+- 12-30 09:31:45Z INFRA nudge 1: 09:12 P10 read missing. Receipt, lock-skip exit 0 and census resumed (1587765588279951422, 5fd9dfb5f).
+- Archived 2026-12-30 · s11-closed-0828-nudges → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-three-owner-nudges-0337 → `1-system-manual/pm/archive/memory/2026-12.md`
-- 12-30 03:31 UTC NEW nudge 1: 0315e6302 recorded retention, next one-file proposal idle. Visible receipt, proposal posted 03:33:49 UTC, Coltrane PASS 03:34:59 UTC, checkpoint bf0eda96a (01a2c500-e7b0-7052-9931-492ca6d2e6ca).
+- Archived 2026-12-30 · s11-closed-0331-new-nudge → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-29 · s11-analyst-707-review-1229 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-29 · s11-infra-p10-summary-1229-2112 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-29 · s11-2215-p10-and-save-nudges → `1-system-manual/pm/archive/memory/2026-12.md`

@@ -1801,3 +1801,6 @@
 | 2026-12-30T08:29Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-30T08:25:56Z | 1-system-manual/pm/archive/board/2026-12.md (103ce66b3) |
 | 2026-12-30T08:30Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1587741285643587585 | 1-system-manual/pm/archive/register/2026-12.md (103ce66b3) |
 | 2026-12-30T08:36Z | register | Record verified #707 bridge archive through Dec 29 00:02:06 UTC and preserve binding and keeper returns | 1587741285643587585 | - |
+| 2026-12-30T09:31Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now (rewritten each check) | 2026-12-30T09:28:27Z | 1-system-manual/pm/archive/board/2026-12.md (7e09b9e1a) |
+| 2026-12-30T09:31Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1587753413532197028 | 1-system-manual/pm/archive/register/2026-12.md (7e09b9e1a) |
+| 2026-12-30T09:32Z | register | Record the third verified #707 archive and the approved offline stderr proposal scope while keeping continuity and binding open | 1587753413532197028 | - |
