@@ -1767,3 +1767,8 @@
 | 2026-12-30T04:35Z | register | Record Faster CI C-6 and amended owner governance PASS at 2a6b4f25c. Retain Step 10 until canonical CI and owner readback. | 1587678264732684390 | - |
 | 2026-12-30T04:35Z | plan | Record Faster CI owner governance approval, exact shared placement, and canonical checks due before Step 11 in INFRA item 7a and its task copy. | 1587690078740811849 | - |
 | 2026-12-30T04:35Z | register | Record lapsed #707 archive slot, its actual job dependency and renewed owner coordination. S2 and source custody remain open. | 1587689634740174960 | - |
+| 2026-12-30T04:51Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 01a2c538-9c56-7593-af7a-3a80ac4d2f27 | 1-system-manual/pm/archive/board/2026-12.md (a6b2b9fa8) |
+| 2026-12-30T04:51Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1587693554631970827 | 1-system-manual/pm/archive/plan/2026-12.md (a6b2b9fa8) |
+| 2026-12-30T04:51Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1587693554631970827 | 1-system-manual/pm/archive/register/2026-12.md (a6b2b9fa8) |
+| 2026-12-30T04:51Z | plan | Faster CI item 7a and task copy record the verified Step 10 return and move to exact Step 11 report review. | a6b2b9fa8 | - |
+| 2026-12-30T04:51Z | register | Faster CI stays open at Step 11 after owner readback of all shared checks and both PM item 7a records. | 01a2c538-9c56-7593-af7a-3a80ac4d2f27 | - |
