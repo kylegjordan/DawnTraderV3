@@ -1793,3 +1793,4 @@
 | 2026-12-30T06:07Z | batch-close | Faster CI row 5h2 completed Step 11, canonical CI and independent board readback; INFRA returned to row 77 | 1587713381173829816 | - |
 | 2026-12-30T06:07Z | plan | Faster CI row 5h2 closure read back in both copies of INFRA item 7a, order unchanged | 1587713381173829816 | - |
 | 2026-12-30T06:07Z | register | Move Faster CI row 5h2 from open INFRA register to S11 closed after exact canonical checks and Complete card | 1587713381173829816 | - |
+| 2026-12-30T06:13Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 1587714986329899063 | 1-system-manual/pm/archive/board/2026-12.md (c44aa9514) |
