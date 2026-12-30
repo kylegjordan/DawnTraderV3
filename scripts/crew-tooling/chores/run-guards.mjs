@@ -31,7 +31,7 @@ for (const f of ['settings.json', 'settings.local.json']) {
   const p = join(top, '.claude', f);
   if (!existsSync(p)) continue;
   let s;
-  try { s = JSON.parse(readFileSync(p, 'utf8')); } catch (e) { console.error(`GUARD-REFUSED unreadable ${f}: ${e.message}`); process.exit(2); }
+  try { s = JSON.parse(readFileSync(p, 'utf8')); } catch (e) { console.error(`GUARD-REFUSED unreadable ${f}: ${e.message}`); process.exit(4); }
   for (const entry of s?.hooks?.PreToolUse ?? []) {
     const m = entry.matcher ?? '';
     let hit = m === '' || m === '*' || m === 'Bash';
@@ -44,7 +44,7 @@ for (const f of ['settings.json', 'settings.local.json']) {
 // spawnSync cannot do this: by the time it returns ETIMEDOUT the root is dead and its children can no longer be found from it.
 function runGuard(cmd, timeout, input) {
   return new Promise((done) => {
-    const c = spawn('bash', ['-c', cmd], { cwd: top, env: { ...process.env, CLAUDE_PROJECT_DIR: top } });
+    const c = spawn('bash', ['-c', cmd], { cwd: top, env: { ...process.env, CLAUDE_PROJECT_DIR: top, DAWNTRADER_CHORE_GUARD: '1' } });
     let stdout = '', stderr = '', error;
     c.stdout.setEncoding('utf8').on('data', (d) => (stdout += d));
     c.stderr.setEncoding('utf8').on('data', (d) => (stderr += d));
@@ -74,7 +74,15 @@ for (const h of hooks) {
   }
   let blockJson = false;
   try { const o = JSON.parse(r.stdout || '{}'); blockJson = o.decision === 'block' || o.hookSpecificOutput?.permissionDecision === 'deny'; } catch { /* not JSON */ }
-  if (r.status === 2 || blockJson) { console.error(`GUARD-REFUSED ${name}:\n${(r.stderr || r.stdout || '').trim()}`); process.exit(2); }
+  if (r.status === 2 || blockJson) {
+    console.error(`GUARD-REFUSED ${name}:\n${(r.stderr || r.stdout || '').trim()}`);
+    // The TypeScript hook preserves its native blocking exit. Its first line separates an aborted check
+    // from a failed check without interpreting arbitrary text emitted later by the comparator.
+    const outcome = r.stderr.split(/\r?\n/, 1)[0];
+    if (r.status === 2 && outcome === 'CHORE-GUARD timeout') process.exit(3);
+    if (r.status === 2 && outcome === 'CHORE-GUARD incomplete') process.exit(4);
+    process.exit(2);
+  }
   if (r.status !== 0) console.error(`GUARD-ERROR ${name} exit ${r.status} (non-blocking, as in the app): ${(r.stderr || '').trim().slice(0, 400)}`);
   const ctx = (r.stdout || '').trim();
   if (ctx) console.error(`GUARD-NOTE ${name}: ${ctx.slice(0, 600)}`);

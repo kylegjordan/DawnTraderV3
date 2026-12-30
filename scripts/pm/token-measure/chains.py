@@ -30,12 +30,14 @@
 # Hand check of the sort: --sample N prints N seeded-random save/sync errors with command and result text.
 # LIMITS: a compound command lands in one chain only (first-match classifier); a push inside `a || b` that failed and was
 # rescued counts as landed; turns = distinct assistant message ids carrying a chain call (several calls in one turn = one).
-import json,glob,collections,os,sys,re,random
+import json,glob,collections,os,sys,re,random,hashlib
 from datetime import datetime, timezone
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'clsdef.py')).read().split('tot=collections.Counter()')[0])
 sys.stdout.reconfigure(encoding='utf-8')
 NS=int(sys.argv[sys.argv.index('--sample')+1]) if '--sample' in sys.argv else 0
-args=[x for i,x in enumerate(sys.argv[1:],1) if not x.startswith('--') and sys.argv[i-1] not in ('--sample','--crew','--verified-stage-blob','--verified-save-blob','--verified-ci-blob') and '--baseline' not in sys.argv[max(0,i-2):i]]
+VALUE_FLAGS=('--sample','--crew','--verified-stage-blob','--verified-save-blob','--verified-ci-blob',
+             '--verified-ci-limit','--verified-duty','--verified-evidence-out','--verified-evidence-in')
+args=[x for i,x in enumerate(sys.argv[1:],1) if not x.startswith('--') and sys.argv[i-1] not in VALUE_FLAGS and '--baseline' not in sys.argv[max(0,i-2):i]]
 a=args
 S=a[0] if len(a)>0 else '2026-12-01T09'; E=a[1] if len(a)>1 else '2026-12-07T10:40'
 SAVE,CI,COMMS,DEP='git save/sync','CI','comms (Discord, wake watcher)','deploy'
@@ -164,7 +166,7 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
     turns=collections.defaultdict(set)
     done=collections.Counter()
     samples=[]
-    notes=collections.Counter(); checks=[]
+    notes=collections.Counter(); checks=[]; first_ci=[]
     def pinned(row,blob):
         return row.get('blob_attested') is True and row.get('blob')==blob
     for source in sources:
@@ -184,7 +186,8 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
         order=range(len(events))
         if verified_save_blob:
             # Threads are read separately. Restore the actual order for each clone's save/CI join.
-            order=sorted(order,key=lambda i:(min((r['t'] for r in won.get(i,[])),default=events[i].t1),events[i].t1))
+            order=sorted(order,key=lambda i:(not won.get(i),
+                         min((r.get('line',r['t']) for r in won.get(i,[])),default=events[i].t1),events[i].t1))
         for i in order:
             file,turn,command,failed,result,clone,*_=events[i]
             if file!=stream:
@@ -264,6 +267,7 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
                     if save_key in pending_saves:
                         pending_saves.remove(save_key); measured_saves.add(save_key)
                         done[CI]+=1
+                        first_ci.append(eligible[0])
                     if save_key not in answered_saves and any(r['stage'] in FINAL for r in eligible):
                         answered_saves.add(save_key)
                         done['CI answered']+=1
@@ -284,8 +288,33 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
                 done[COMMS]+=1
             if chain==DEP and 'dt-deploy' in command and not failed:
                 done[DEP]+=1
-    measure.notes=+notes; measure.checks=checks
+    measure.notes=+notes; measure.checks=checks; measure.first_ci=first_ci
     return calls,errors,turns,done,samples
+
+
+def verified_prefix(events, rows, stop):
+    # A whole-second timestamp cannot exclude a later line in the same second.
+    # Keep the exact receipt prefix and its matched shell outcomes. Unlinked context
+    # can be frozen only through the start of that second because it has no receipt order.
+    matches=prove(events,rows,verified_ci=True)
+    end_line=stop['line']
+    kept=[]
+    for i,e in enumerate(events):
+        linked=matches.get(i)
+        if (linked and any(r['line']<=end_line for r in linked)) or (not linked and e.t1<stop['t']):
+            kept.append(e)
+    return kept,[r for r in rows if r['line']<=end_line]
+
+
+def verified_duty_slice(events, rows, spans):
+    # Starts and finishes on different duty segments are outside this cohort.
+    eligible={i: (start,end) for i,e in enumerate(events) for start,end in spans if start<=e.t0<e.t1<end}
+    rejected=set()
+    for i,linked in prove(events,rows,verified_ci=True).items():
+        span=eligible.get(i)
+        rejected.update(id(r) for r in linked if not span or not span[0]<=r['t']<span[1])
+    return ([e for i,e in enumerate(events) if i in eligible],
+            [r for r in rows if id(r) not in rejected and any(start<=r['t']<end for start,end in spans)])
 
 
 def line(attempts,base_mistakes,base_attempts):
@@ -418,6 +447,32 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
         assert result[1][SAVE]['unmapped-stage']==1 and result[1][SAVE]['mistake']==0
         print('PASS: verified Save and CI cohorts, exact installed CI inputs, shortened output, compound shell outcomes, and same-clone joins across threads')
         print('PASS: 34 guard timeouts and one refusal across 190 verified saves classify identically with full and shortened logs')
+        # Distinct wait 204 and failing wait 205 append in the same second, and result-read order is reversed.
+        extra_sha='c'*40
+        tie_t=population_rows[407]['t']
+        last_events=[Call(*e) for e in [
+            *population[:407],
+            ('fixture',204,command,False,f'PUSHED {extra_sha}','old',tie_t-6,tie_t-1),
+            ('fixture',205,wait_command(extra_sha),True,'CHORE-FAIL ci-wait stage=red: failed','old',tie_t-1,tie_t+.1),
+            ('fixture',203,wait_command(population_rows[407]['ci_target']),False,'','old',tie_t-4,tie_t+.9),
+        ]]
+        tie_rows=[dict(r,line=i+1) for i,r in enumerate([
+            *population_rows[:407],dict(approved,t=tie_t-2,head=extra_sha),
+            population_rows[407],dict(population_rows[407],t=tie_t,ci_target=extra_sha,stage='red',exit=1),
+        ])]
+        result=measure([last_events],tie_rows,verified_save_blob=blob,verified_ci_blob=ci_blob)
+        assert (result[3][CI],result[1][CI]['mistake'])==(205,1)
+        stop=measure.first_ci[203]
+        kept, kept_rows=verified_prefix(last_events,tie_rows,stop)
+        result=measure([kept],kept_rows,verified_save_blob=blob,verified_ci_blob=ci_blob)
+        assert (result[3][CI],result[1][CI]['mistake'],kept_rows[-1]['line'])==(204,0,stop['line'])
+        duty_probe=[Call('fixture',0,'cmd',False,'','old',t0,t1) for t0,t1 in ((0,2),(1,2),(2,4),(5,6),(6,8),(7,7))]
+        assert [(e.t0,e.t1) for e in verified_duty_slice(duty_probe,[],[(1,4),(5,8)])[0]]==[(1,2),(5,6)]
+        waits=[Call('fixture',i,wait_command(sha),False,'','old',t0,t1) for i,(t0,t1) in enumerate(((0,2),(5,6),(8,10)))]
+        rows=[dict(wait_rows[-1],t=t,ci_target=sha) for t in (1.5,5.5,8.5,10.5)]
+        duty_calls,duty_rows=verified_duty_slice(waits,rows,[(1,4),(5,9),(10,12)])
+        assert duty_calls==[waits[1]] and [r['t'] for r in duty_rows]==[5.5,10.5]
+        print('PASS: same-second append order freezes 204 of 205 waits, and duty boundaries exclude in-flight calls')
         sys.exit(0)
     wait=f'bash chores/ci-wait.sh {"a"*40}'
     cancellation='CHORE-FAIL ci-wait stage=superseded: run 1 cancelled with no jobs'
@@ -552,9 +607,9 @@ def utc_stamp(value):
 def ledger_rows():
   out=[]
   with open(os.path.expanduser('~/.claude/chore-runs.jsonl'),encoding='utf-8') as f:
-    for l in f:
-      d=json.loads(l); clone=d['clone'].replace('\\','/').rstrip('/').rsplit('DawnTraderV3-',1)[-1].lower()
-      if clone in FOLDERS: out.append(dict(d,t=utc_stamp(d['ts']).timestamp(),clone=clone))
+    for line_number, record in enumerate(f,1):
+      d=json.loads(record); clone=d['clone'].replace('\\','/').rstrip('/').rsplit('DawnTraderV3-',1)[-1].lower()
+      if clone in FOLDERS: out.append(dict(d,t=utc_stamp(d['ts']).timestamp(),clone=clone,line=line_number))
   return out
 
 
@@ -589,7 +644,7 @@ def claude_events(start,end):
           if i in finish: t1=finish[i]
           elif SCRIPT.search(c): no_finish+=1
         yield g,t,c,e,r,name,t0,t1
-def codex_events(start,end):
+def codex_events(start,end,include_crossing=False):
   # Codex keeps every shell command in ~/.codex/thread_history_1.sqlite (item_type commandExecution: command, cwd,
   # exitCode, aggregatedOutput). Only the four building folders are read; other projects' threads are never opened.
   global files
@@ -597,11 +652,14 @@ def codex_events(start,end):
   db=os.path.expanduser('~/.codex/thread_history_1.sqlite')
   con=sqlite3.connect(f'file:{db}?mode=ro',uri=True)
   cwds=['C:\\DawnTraderV3-'+x for x in FOLDERS]
+  lower="(created_at_ms >= ? or completed_at_ms >= ?)" if include_crossing else "created_at_ms >= ?"
   q=("select thread_id,turn_id,started_at_ms,completed_at_ms,item_json from thread_items where item_type='commandExecution' "
-     "and created_at_ms >= ? and created_at_ms < ? "
+     f"and {lower} and created_at_ms < ? "
      "and json_extract(item_json,'$.cwd') in (?,?,?,?) order by thread_id,created_at_ms")
+  first_ms=start.timestamp()*1000
+  bounds=[first_ms,first_ms] if include_crossing else [first_ms]
   seen=set()
-  for th,tu,t0,t1,j in con.execute(q,[start.timestamp()*1000,end.timestamp()*1000,*cwds]):
+  for th,tu,t0,t1,j in con.execute(q,[*bounds,end.timestamp()*1000,*cwds]):
     if th not in seen: seen.add(th); files+=1
     d=json.loads(j); rc=d.get('exitCode'); e=(rc not in (0,None)) or d.get('status') in ('failed','declined')
     # Same shape as a Claude error result, so sort() reads both crews alike.
@@ -611,8 +669,39 @@ srcs={'claude':[claude_events],'codex':[codex_events],'both':[claude_events,code
 def window(S,E,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob=None):
   global files,no_finish
   files=no_finish=0
-  start,end=utc_stamp(S),utc_stamp(E); events=[list(source(start,end)) for source in srcs]
-  rows=[r for r in ledger_rows() if start.timestamp()<=r['t']<end.timestamp() and (CREW=='both' or r.get('crew')==CREW)]
+  start,end=utc_stamp(S),utc_stamp(E)
+  pins=[verified_stage_blob,verified_save_blob,verified_ci_blob]
+  if verified_save_blob and evidence_in:
+    with open(evidence_in,'rb') as f:
+      payload=f.read()
+    evidence=json.loads(payload)
+    if evidence['interval']!=[start.isoformat(),end.isoformat()] or evidence['pins']!=pins or evidence['crew']!=CREW:
+      sys.exit('Frozen evidence does not match the requested interval, crew and blobs')
+    events=[evidence['calls']]; rows=evidence['rows']
+    files=len({call[0] for call in events[0]})
+    print(f"FROZEN EVIDENCE SHA-256 {hashlib.sha256(payload).hexdigest()} cutoff receipt line {evidence['cutoff_line']}")
+  else:
+    rows=[r for r in ledger_rows() if start.timestamp()<=r['t']<end.timestamp() and (CREW=='both' or r.get('crew')==CREW)]
+    events=([list(codex_events(start,end,include_crossing=True))] if verified_save_blob and CREW=='codex'
+            else [list(source(start,end)) for source in srcs])
+  if verified_save_blob and not evidence_in:
+    spans=verified_spans(start.timestamp(),end.timestamp())
+    calls,rows=verified_duty_slice([Call(*e) for e in events[0]],rows,spans)
+    events=[calls]
+    stop=None
+    if ci_limit:
+      measure(events,rows,verified_save_blob,verified_ci_blob,verified_stage_blob)
+      if len(measure.first_ci)>=ci_limit:
+        stop=measure.first_ci[ci_limit-1]
+        events[0],rows=verified_prefix(calls,rows,stop)
+        print(f"CI LIMIT {ci_limit}, ledger append line {stop['line']}, {stop['ts']}, clone {stop['clone']}, SHA {stop['ci_target']}")
+    if evidence_out:
+      evidence={'interval':[start.isoformat(),end.isoformat()],'crew':CREW,'pins':pins,'duty':spans,
+                'cutoff_line':stop['line'] if stop else None,'calls':events[0],'rows':rows}
+      payload=json.dumps(evidence,ensure_ascii=False,sort_keys=True).encode('utf-8')
+      with open(evidence_out,'xb') as f:
+        f.write(payload)
+      print(f"FROZEN EVIDENCE SHA-256 {hashlib.sha256(payload).hexdigest()} cutoff receipt line {evidence['cutoff_line']}")
   shell=measure(events)[1::2]          # r12 reading of the same events: errors, attempts
   calls,err,turns,done,samples=measure(events,rows,verified_save_blob,verified_ci_blob,verified_stage_blob); notes=measure.notes; checks=measure.checks
   print(f'\ncrew {CREW} · window {S}..{E} · streams read {files} (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)')
@@ -648,6 +737,32 @@ verified_ci_blob=verified_blob('--verified-ci-blob')
 verified_stage_blob=verified_blob('--verified-stage-blob')
 if any((verified_save_blob,verified_ci_blob,verified_stage_blob)) and not all((verified_save_blob,verified_ci_blob,verified_stage_blob)):
   sys.exit('Verified measurement requires the stage, save and CI script blobs')
+
+def flag_value(flag):
+  return sys.argv[sys.argv.index(flag)+1] if flag in sys.argv else None
+
+
+def verified_spans(start,end):
+  duty=[sys.argv[i+1] for i,token in enumerate(sys.argv) if token=='--verified-duty']
+  if not duty:
+    return [(start,end)]
+  spans=[]
+  for interval in duty:
+    left,right=interval.split('/',1)
+    span=(utc_stamp(left).timestamp(),utc_stamp(right).timestamp())
+    if not start<=span[0]<span[1]<=end or (spans and spans[-1][1]>span[0]):
+      sys.exit('Verified duty spans must be chronological, non-overlapping and within the run')
+    spans.append(span)
+  return spans
+
+
+ci_limit=int(flag_value('--verified-ci-limit') or 0)
+evidence_out=flag_value('--verified-evidence-out')
+evidence_in=flag_value('--verified-evidence-in')
+if any((ci_limit,evidence_out,evidence_in,'--verified-duty' in sys.argv)) and (not verified_save_blob or CREW!='codex'):
+  sys.exit('Verified cutoff, duty and evidence options require a pinned Codex run')
+if ci_limit<0 or (evidence_in and (ci_limit or evidence_out or '--verified-duty' in sys.argv)):
+  sys.exit('Use either live verified cutoff options or a frozen evidence file')
 
 if '--baseline' in sys.argv:
   # Every rule is published, including the one that breaches (Langston 1585148626013917257 item 2).

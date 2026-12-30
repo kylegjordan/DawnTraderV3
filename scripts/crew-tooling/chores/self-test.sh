@@ -170,6 +170,48 @@ echo 'process.exit(0)' > "$C"; K "$G"; t "k2 a passing type check allows the pus
 echo 'process.exit(1)' > "$C"; K "$G"; t "k3 a failing type check refuses" $? 2
 rm "$C"; K "$G"; t "k4 a missing type check refuses" $? 2
 git reset -q --hard origin/main
+
+# The comparator has its own shorter deadline inside the hook. Every outcome below passes through pinned Save.
+mkdir -p .claude scripts
+echo 'let b=2' > k.ts
+bash "$H/stage.sh" k.ts >"$W/staged"
+TOKEN=$(sed -n 's/^STAGED //p' "$W/staged")
+H0=$(git rev-parse HEAD)
+pinned_save() { bash "$H/run-pinned.sh" "$chores/commit-push.sh" "$save_blob" "$@"; }
+expect_save_guard() {
+  grep -q "stage=$1:" "$E" &&
+    tail -1 "$CHORE_LEDGER" | grep -q "\"exit\":79,\"stage\":\"$1\".*\"blob_attested\":true" &&
+    [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$H0" ] ||
+    { echo "FAIL expected $1 receipt with unchanged remote"; F=1; }
+}
+echo '{malformed' > .claude/settings.local.json
+pinned_save --staged "$TOKEN" "$W/msg" k.ts 2>&1 | tail -1 >"$E"
+t 'k5 malformed configuration blocks the commit' "${PIPESTATUS[0]}" 79
+expect_save_guard guard-incomplete
+[ "$(git rev-parse HEAD)" = "$H0" ] || { echo "FAIL k5 created a commit"; F=1; }
+
+printf '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"node %s","timeout":20}]}]}}' "$(M "$W/gate.mjs")" > .claude/settings.local.json
+echo 'setTimeout(()=>{},4000)' > scripts/check-tsc-baseline.mjs
+pinned_save --staged "$TOKEN" "$W/msg" k.ts 2>&1 | tail -1 >"$E"
+t 'k6 inner comparator timeout blocks the push' "${PIPESTATUS[0]}" 79
+expect_save_guard guard-timeout
+SAVED=$(git rev-parse HEAD)
+[ "$(git rev-parse "$SAVED^")" = "$H0" ] || { echo "FAIL k6 missing verified local commit"; F=1; }
+
+# A printed marker in comparator detail cannot override the hook's actual result.
+echo 'console.error("CHORE-GUARD timeout"); process.exit(1)' > scripts/check-tsc-baseline.mjs
+pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
+t 'k7 deliberate baseline failure blocks the push' "${PIPESTATUS[0]}" 79
+expect_save_guard guard-refused
+rm scripts/check-tsc-baseline.mjs
+pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
+t 'k8 missing comparator blocks the push' "${PIPESTATUS[0]}" 79
+expect_save_guard guard-incomplete
+echo 'process.exit(0)' > scripts/check-tsc-baseline.mjs
+pinned_save --resume "$SAVED" >"$W/resume" 2>"$E"
+t 'k9 ready comparator allows the exact pending push' $? 0
+grep -qx "PUSHED $SAVED" "$W/resume" &&
+  [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$SAVED" ] || { echo "FAIL k9 exact SHA readback"; F=1; }
 # post.sh argument refusals (Langston r3 C-2/C-3); each refuses before any network step; a hang fails at the 10 s timeout.
 timeout 10 bash "$H/post.sh" --sender >/dev/null 2>&1; t "i1 post.sh dangling --sender refused, no hang" $? 64
 timeout 10 bash "$H/post.sh" --sender "PM Claude" --notifyy f1 >/dev/null 2>&1; t "i2 post.sh unknown option refused" $? 64

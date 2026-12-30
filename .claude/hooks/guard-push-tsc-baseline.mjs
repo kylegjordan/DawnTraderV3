@@ -72,6 +72,7 @@ const COMPARATOR = join(process.env.CLAUDE_PROJECT_DIR || process.cwd(), 'script
 let raw = '';
 process.stdin.on('data', (c) => (raw += c));
 process.stdin.on('end', () => main(raw).catch((e) => {
+  reportChoreOutcome('incomplete');
   console.error(`PUSH REFUSED - the tsc push gate itself failed: ${e?.stack ?? e}`);   // fail closed, never exit 1 (non-blocking)
   process.exit(2);
 }));
@@ -84,11 +85,12 @@ const COMPARATOR_MS = 360 * 1000;
 function runComparator(env) {
   return new Promise((done) => {
     const c = spawn('node', [COMPARATOR], { env, stdio: ['ignore', 'pipe', 'pipe'] });
-    let stdout = '', stderr = '', error;
+    let stdout = '', stderr = '', error, timedOut = false;
     c.stdout.setEncoding('utf8').on('data', (d) => (stdout += d));
     c.stderr.setEncoding('utf8').on('data', (d) => (stderr += d));
-    const finish = (status) => { clearTimeout(timer); done({ status, stdout, stderr, error }); };
+    const finish = (status) => { clearTimeout(timer); done({ status, stdout, stderr, error, timedOut }); };
     const timer = setTimeout(() => {
+      timedOut = true;
       error = new Error(`timed out after ${COMPARATOR_MS / 1000} s`);
       if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore' });
       c.kill('SIGKILL');
@@ -125,7 +127,13 @@ const TRIGGERS = [
   /(^|\/)\.tsc-baseline\.json$/,
 ];
 
-function refuse(reason, detail) {
+// The CLI still sees a blocking exit 2. The chore runner can distinguish why it blocked.
+function reportChoreOutcome(outcome) {
+  if (process.env.DAWNTRADER_CHORE_GUARD === '1') console.error(`CHORE-GUARD ${outcome}`);
+}
+
+function refuse(reason, detail, outcome = 'refused') {
+  reportChoreOutcome(outcome);
   console.error(`\n⛔ PUSH REFUSED — ${reason}\n`);
   if (detail) console.error(detail.trim() + '\n');
   console.error(
@@ -166,6 +174,7 @@ if (!existsSync(COMPARATOR)) {
     'the tsc baseline comparator is missing',
     'Expected scripts/check-tsc-baseline.mjs. Its absence cannot be read as "nothing to check" —\n' +
       'that is exactly the absent-as-valid reading this gate exists to refuse.',
+    'incomplete',
   );
 }
 
@@ -215,6 +224,7 @@ if (res.error || res.status === null) {
     `${res.error?.message ?? 'no exit status — timed out or was killed'}\n` +
       'An inconclusive check is not a pass. It is refused for the same reason a failed one is:\n' +
       'silence and success must never be the same signal.',
+    res.timedOut ? 'timeout' : 'incomplete',
   );
 }
 
