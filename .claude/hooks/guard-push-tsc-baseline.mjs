@@ -216,7 +216,12 @@ try {
   touchedPayload = '__UNCOMPUTABLE__';
 }
 
-const res = await runComparator({ ...process.env, TSC_GATE_TOUCHED_FILES: touchedPayload });
+const strict = process.env.DAWNTRADER_CHORE_REQUIRE_SAVE_GUARDS === '1';
+const res = await runComparator({
+  ...process.env,
+  TSC_GATE_TOUCHED_FILES: touchedPayload,
+  DAWNTRADER_TSC_SAVE_GUARD_RESULT: strict ? '1' : '',
+});
 
 if (res.error || res.status === null) {
   refuse(
@@ -228,8 +233,9 @@ if (res.error || res.status === null) {
   );
 }
 
-if (res.status !== 0) {
-  refuse('the tsc baseline check FAILED', `${res.stdout ?? ''}\n${res.stderr ?? ''}`, res.status === 2 ? 'incomplete' : undefined);
+if (res.status !== (strict ? 74 : 0)) {
+  const outcome = res.status === (strict ? 73 : 1) ? 'refused' : 'incomplete';
+  refuse('the tsc baseline check FAILED', `${res.stdout ?? ''}\n${res.stderr ?? ''}`, outcome);
 }
 
 // Passed. Say so, and say what was and was not proved — a gate that overstates its reach is worse

@@ -45,4 +45,5 @@ fi
 [ "$(cut -f1 <<<"$JOBS" | sort -u)" = "$(printf '%s\n' "${REQ[@]}" | sort)" ] || chore_fail job-set 5 "job set differs from the ${#REQ[@]} required on $SHA (B-CI-SPLIT-SLOW-TESTS made it seven; a run before its cut-over has four, one before its P-10 job six): $(cut -f1 <<<"$JOBS" | sort -u | tr '\n' ',')"
 grep -q $'\t''failure$' <<<"$JOBS" && chore_fail red 1 "CI failed on $SHA"
 grep -qv $'\t''success$' <<<"$JOBS" && chore_fail not-success 4 "a job ended neither success nor failure on $SHA"
-echo "CI GREEN ${#REQ[@]}/${#REQ[@]} $SHA"; chore_ok green
+chore_ok green || exit $?
+echo "CI GREEN ${#REQ[@]}/${#REQ[@]} $SHA"

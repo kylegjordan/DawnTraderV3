@@ -157,7 +157,7 @@ def prove(events,rows,verified_ci=False,duty=None,ambiguous=None):
         return sum(r['script']==script for r in won[i])>=runs
     receipt_count=collections.Counter((r['clone'],r['invocation']) for r in rows if r.get('invocation')) if verified_ci else {}
     for r in sorted(rows,key=lambda r:r['t']):
-        if r.get('duty_ambiguous') or r.get('invalid_invocation'):
+        if r.get('duty_ambiguous') or r.get('invalid_invocation') or r.get('safety_only'):
             continue
         if verified_ci and r.get('invocation'):
             key=r['clone'],r['invocation']
@@ -360,9 +360,50 @@ def verified_duty_slice(events, rows, spans, require_invocation=False):
         matched.update(id(r) for r in linked)
         span=eligible.get(i)
         rejected.update(id(r) for r in linked if not span or not span[0]<=r['t']<span[1])
-    return ([e for i,e in enumerate(events) if i in eligible],
-            [dict(r,duty_ambiguous=True) if id(r) in ambiguous or (require_invocation and r.get('invocation') and id(r) not in matched) else r
-             for r in rows if id(r) not in rejected and any(start<=r['t']<end for start,end in spans)])
+    kept=[]
+    for r in rows:
+        if not any(start<=r['t']<end for start,end in spans):
+            continue
+        if id(r) in rejected:
+            # Rate eligibility does not cancel a confirmed record of a push with no readback.
+            if require_invocation and unconfirmed_push(r):
+                kept.append(dict(r,safety_only=True))
+            continue
+        if id(r) in ambiguous or (require_invocation and r.get('invocation') and id(r) not in matched):
+            r=dict(r,duty_ambiguous=True)
+        kept.append(r)
+    return [e for i,e in enumerate(events) if i in eligible],kept
+
+
+def unconfirmed_push(row):
+    return row['script']=='commit-push' and row.get('blob_attested') is True and row['stage']=='push-unconfirmed'
+
+
+def verified_evidence_issues(events, rows):
+    # Check the settled population before selecting a receipt cutoff. Dropping a missing
+    # invocation could change both the verdict and which check ends the single interval.
+    unconfirmed=[f"ledger line {r['line']} ({r['clone']}, {r.get('invocation') or 'no ID'})"
+                 for r in rows if unconfirmed_push(r)]
+    matches=prove(events,rows,verified_ci=True)
+    missing=[]
+    for i,e in enumerate(events):
+        launches=PINNED_INVOCATION.findall(e.command.replace('\\','/'))
+        if launches and (len(launches)!=1 or len(matches.get(i,()))!=1):
+            missing.extend(f'{e.clone}: {script} {nonce}' for script,_,nonce,_ in launches)
+    return unconfirmed,missing
+
+
+def require_verified_evidence(events, rows):
+    unconfirmed,missing=verified_evidence_issues(events,rows)
+    issues=[]
+    if unconfirmed:
+        issues.append('unconfirmed pushes require a recorded reviewer disposition: '+', '.join(unconfirmed))
+    if missing:
+        issues.append('settled commands without a unique matching receipt: '+', '.join(missing))
+    if any(r.get('duty_ambiguous') or r.get('invalid_invocation') for r in rows):
+        issues.append('reconcile uncertain duty or invocation identity on retained receipts')
+    if issues:
+        raise ValueError('Verified result and cutoff withheld. '+'. '.join(issues))
 
 
 def line(attempts,base_mistakes,base_attempts):
@@ -571,6 +612,24 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
         cut_calls,cut_rows=verified_duty_slice([irrelevant],[unconfirmed],[(0,10)],require_invocation=True)
         result=measure([cut_calls],cut_rows,verified_save_blob=blob,verified_ci_blob=ci_blob)
         assert result[1][SAVE]['push-unconfirmed']==measure.notes['unreconciled unconfirmed push']==1
+        def blocked_evidence(calls,rows,expected):
+            try:
+                require_verified_evidence(calls,rows)
+            except ValueError as error:
+                assert expected in str(error), error
+            else:
+                raise AssertionError(f'graded incomplete evidence: {expected}')
+        crossing_save=orphan_cmd._replace(t1=12,failed=True)
+        cut_calls,cut_rows=verified_duty_slice([crossing_save],[dict(unconfirmed,line=1)],[(0,10)],require_invocation=True)
+        assert not cut_calls and cut_rows[0]['safety_only']
+        blocked_evidence(cut_calls,cut_rows,'unconfirmed pushes require a recorded reviewer disposition')
+        for pairs in (zip(on_duty,duty_records), zip(last_events,tie_rows)):
+            items=[identified(e,r,i) for i,(e,r) in enumerate(pairs)]
+            saved_calls,saved_rows=map(list,zip(*items))
+            require_verified_evidence(saved_calls,saved_rows)
+            blocked_evidence(saved_calls,saved_rows[:1]+saved_rows[2:],
+                             'settled commands without a unique matching receipt: old: ci-wait')
+        print('PASS: missing settled wait blocks the verdict and cutoff, and a matched crossing Save retains its hard stop')
         print('PASS: literal receipt IDs preserve 17 of 79 CI timeouts and the hard stop on a Save with no matching command')
         print('PASS: same-second append order freezes 204 of 205 waits, and duty boundaries exclude in-flight calls')
         sys.exit(0)
@@ -777,7 +836,11 @@ def window(S,E,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob
     evidence=json.loads(payload)
     if evidence['interval']!=[start.isoformat(),end.isoformat()] or evidence['pins']!=pins or evidence['crew']!=CREW:
       sys.exit('Frozen evidence does not match the requested interval, crew and blobs')
-    events=[evidence['calls']]; rows=evidence['rows']
+    events=[[Call(*event) for event in evidence['calls']]]; rows=evidence['rows']
+    try:
+      require_verified_evidence(events[0],rows)
+    except ValueError as error:
+      sys.exit(str(error))
     files=len({call[0] for call in events[0]})
     print(f"FROZEN EVIDENCE SHA-256 {hashlib.sha256(payload).hexdigest()} cutoff receipt line {evidence['cutoff_line']}")
   else:
@@ -786,19 +849,28 @@ def window(S,E,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob
             else [list(source(start,end)) for source in srcs])
   if verified_save_blob and not evidence_in:
     spans=verified_spans(start.timestamp(),end.timestamp())
-    calls,rows=verified_duty_slice([Call(*e) for e in events[0]],rows,spans,require_invocation=True)
+    source_calls=[Call(*e) for e in events[0]]
+    calls,rows=verified_duty_slice(source_calls,rows,spans,require_invocation=True)
+    try:
+      require_verified_evidence(calls,rows)
+    except ValueError as error:
+      sys.exit(str(error))
+    crossing_pushes=[e for e in source_calls if any(lo<=e.t0<hi<=e.t1 for lo,hi in spans)
+                     and re.search(r'^CHORE-FAIL commit-push stage=push-unconfirmed:',e.result,re.M)]
+    if crossing_pushes:
+      sys.exit('Verified result and cutoff withheld. A Save straddling duty reported an unconfirmed push. Record the reviewer disposition.')
     events=[calls]
     stop=None
+    result=measure(events,rows,verified_save_blob,verified_ci_blob,verified_stage_blob)
+    if any(result[1][chain][reason] for chain in (SAVE,CI)
+           for reason in ('unmapped-stage','push-unconfirmed','unexpected-save-version','unexpected-ci-version')):
+      sys.exit('Verified result and cutoff withheld. Reconcile Save and CI stages, push confirmation and script versions.')
     if ci_limit:
-      measure(events,rows,verified_save_blob,verified_ci_blob,verified_stage_blob)
       if len(measure.first_ci)>=ci_limit:
         stop=measure.first_ci[ci_limit-1]
         events[0],rows=verified_prefix(calls,rows,stop)
         print(f"CI LIMIT {ci_limit}, ledger append line {stop['line']}, {stop['ts']}, clone {stop['clone']}, SHA {stop['ci_target']}")
     if evidence_out:
-      measure(events,rows,verified_save_blob,verified_ci_blob,verified_stage_blob)
-      if measure.notes['unreconciled duty boundary'] or measure.notes['unreconciled unconfirmed push']:
-        sys.exit('Terminal evidence not frozen: reconcile duty-boundary receipts and unconfirmed pushes with the settled command evidence first')
       evidence={'interval':[start.isoformat(),end.isoformat()],'crew':CREW,'pins':pins,'duty':spans,
                 'cutoff_line':stop['line'] if stop else None,'calls':events[0],'rows':rows}
       payload=json.dumps(evidence,ensure_ascii=False,sort_keys=True).encode('utf-8')

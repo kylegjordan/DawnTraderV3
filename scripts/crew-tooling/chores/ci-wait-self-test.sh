@@ -47,6 +47,13 @@ cp "$H/_ledger.sh" "$H/run-pinned.sh" "$(dirname "$waiter")/"
 { echo 'echo "APPROVED CI SCRIPT EXECUTED"'; cat "$H/ci-wait.sh"; } > "$waiter"
 LAUNCH_BLOB=$(git hash-object -w --no-filters "$waiter") || exit 1
 INVOCATION=11111111111111111111111111111111
+for outcome in running green; do
+  CASE="$outcome" CHORE_LEDGER="$W" bash "$launcher" "$waiter" "$LAUNCH_BLOB" --receipt-id "$INVOCATION" "$S" 0 > "$W/no-receipt" 2>&1
+  rc=$?
+  [ "$rc" = 81 ] && grep -q "stage=receipt-write:.*invocation $INVOCATION" "$W/no-receipt" &&
+    ! grep -q '^CI GREEN ' "$W/no-receipt" &&
+    echo "PASS $outcome cannot claim a result without its ledger receipt" || { echo "FAIL $outcome receipt write"; F=1; }
+done
 printf 'exit 98\n' > "$W/mid-replacement"
 CI_REPLACEMENT="$W/mid-replacement" CI_RUNNING="$waiter" bash "$launcher" "$waiter" "$LAUNCH_BLOB" --receipt-id "$INVOCATION" "$S" > "$W/ci-output" &&
   grep -qx 'exit 98' "$waiter" && grep -qx 'APPROVED CI SCRIPT EXECUTED' "$W/ci-output" &&

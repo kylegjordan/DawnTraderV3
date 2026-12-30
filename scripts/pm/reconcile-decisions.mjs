@@ -168,4 +168,9 @@ try {
     for (const r of ver.slice(-5)) console.log('  v ' + r.l);
   } else console.log(`P1d probe log ${probeLog}: absent (no PM-clone hook invocation recorded yet)`);
 } catch (e) { console.log(`  WARN: probe log unreadable: ${firstLine(e)}`); }
-process.exit(uniq.length ? 1 : 0);
+// Distinct from Node's own startup and uncaught-exception statuses.
+if (process.argv.includes('--save-guard-result')) {
+  process.exitCode = uniq.some((p) => p.kind === 'placement') ? 75 : uniq.length ? 73 : 74;
+} else {
+  process.exit(uniq.length ? 1 : 0);
+}

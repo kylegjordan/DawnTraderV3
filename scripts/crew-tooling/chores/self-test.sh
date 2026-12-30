@@ -217,13 +217,21 @@ SAVED=$(git rev-parse HEAD)
 [ "$(git rev-parse "$SAVED^")" = "$H0" ] || { echo "FAIL k6 missing verified local commit"; F=1; }
 
 # A printed marker in comparator detail cannot override the hook's actual result.
-echo 'console.error("CHORE-GUARD timeout"); process.exit(1)' > scripts/check-tsc-baseline.mjs
+echo 'console.error("CHORE-GUARD timeout"); process.exit(73)' > scripts/check-tsc-baseline.mjs
 pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
 t 'k7 deliberate baseline failure blocks the push' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-refused
 rm scripts/check-tsc-baseline.mjs
 pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
 t 'k8 missing comparator blocks the push' "${PIPESTATUS[0]}" 79
+expect_save_guard guard-incomplete
+echo 'const missing = ;' > scripts/check-tsc-baseline.mjs
+pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
+t 'k8e comparator syntax fault blocks without a deliberate refusal' "${PIPESTATUS[0]}" 79
+expect_save_guard guard-incomplete
+echo 'process.exit(0)' > scripts/check-tsc-baseline.mjs
+pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
+t 'k8f comparator silent success blocks without a completed result' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-incomplete
 cp "$H/../../check-tsc-baseline.mjs" scripts/check-tsc-baseline.mjs
 pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
@@ -247,8 +255,9 @@ printf '@exit /b 127\n' > "$W/fake-tsc/npx.cmd"
 PATH="$W/fake-tsc:$PATH" pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
 t 'k8d compiler launch failure blocks even an empty valid baseline' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-incomplete
-echo 'process.exit(0)' > scripts/check-tsc-baseline.mjs
-pinned_save --resume "$SAVED" >"$W/resume" 2>"$E"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$W/fake-tsc/npx"
+printf '@exit /b 0\n' > "$W/fake-tsc/npx.cmd"
+PATH="$W/fake-tsc:$PATH" pinned_save --resume "$SAVED" >"$W/resume" 2>"$E"
 t 'k9 ready comparator allows the exact pending push' $? 0
 grep -qx "PUSHED $SAVED" "$W/resume" &&
   [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$SAVED" ] || { echo "FAIL k9 exact SHA readback"; F=1; }
@@ -280,6 +289,11 @@ pinned_save --receipt-id 00000000000000000000000000000002 --staged "$TOKEN" "$W/
 t 'k11 readable decision ledger still refuses uncited placement' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-refused
 [ "$(git rev-parse HEAD)" = "$H0" ] || { echo 'FAIL k10/k11 created a commit'; F=1; }
+mv scripts/pm/reconcile-decisions.mjs "$W/reconciler.mjs"
+pinned_save --receipt-id 00000000000000000000000000000003 --staged "$TOKEN" "$W/msg" "$ledger" 2>&1 | tail -1 >"$E"
+t 'k12 missing reconciliation program blocks before commit' "${PIPESTATUS[0]}" 79
+expect_save_guard guard-incomplete
+[ "$(git rev-parse HEAD)" = "$H0" ] || { echo "FAIL k12 created a commit"; F=1; }
 # post.sh argument refusals (Langston r3 C-2/C-3); each refuses before any network step; a hang fails at the 10 s timeout.
 timeout 10 bash "$H/post.sh" --sender >/dev/null 2>&1; t "i1 post.sh dangling --sender refused, no hang" $? 64
 timeout 10 bash "$H/post.sh" --sender "PM Claude" --notifyy f1 >/dev/null 2>&1; t "i2 post.sh unknown option refused" $? 64

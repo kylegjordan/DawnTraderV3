@@ -65,18 +65,22 @@ process.stdin.on('end', () => {
     if (!trigger.has(LEDGER)) process.exit(0);
 
     const args = [RECONCILE, '--index'];
-    if (process.env.DAWNTRADER_CHORE_REQUIRE_SAVE_GUARDS === '1') args.push('--require-kind');
+    const strict = process.env.DAWNTRADER_CHORE_REQUIRE_SAVE_GUARDS === '1';
+    if (strict) args.push('--require-kind', '--save-guard-result');
     if (process.env.PM_RECONCILE_REF) args.push(`--ref=${process.env.PM_RECONCILE_REF}`);
     let out = '', status = 0;
     try { out = execFileSync(process.execPath, args, { cwd: dirEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 }); }
     catch (e) {
       status = typeof e.status === 'number' ? e.status : -1;
       out = String(e.stdout || '');
-      if (status !== 1) incomplete(`reconcile could not read (exit ${status}): ${String(e.stderr || '').split('\n')[0]}`);
+      if (!(strict ? [73, 74, 75].includes(status) : status === 1)) {
+        incomplete(`reconcile could not complete (exit ${status}): ${String(e.stderr || '').split('\n')[0]}`);
+      }
     }
+    if (strict && status === 0) incomplete('reconcile returned without a Save guard result');
     const placement = out.split(/\r?\n/).filter((l) => l.includes('PLACEMENT:'));
-    if (placement.length) blocked = { placement, viaFallback };
-    else if (status === 1) process.stderr.write(`guard-pm-decisions: anchor warnings (not blocking):\n${out}\n`);
+    if (placement.length || (strict && status === 75)) blocked = { placement, viaFallback };
+    else if (status === (strict ? 73 : 1)) process.stderr.write(`guard-pm-decisions: anchor warnings (not blocking):\n${out}\n`);
   } catch (e) {
     incomplete(`fault: ${String(e && e.message).split('\n')[0]}`);
   }

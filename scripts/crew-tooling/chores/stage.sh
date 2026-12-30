@@ -36,5 +36,5 @@ echo "== STAGED (read this before commit-push; rule 25.c) =="
 git diff --stat "$BASE" "$TREE" -- "$@" && git diff --no-ext-diff --no-textconv --binary "$BASE" "$TREE" -- "$@" ||
   chore_fail receipt 80 "cannot display the captured diff"
 git status --porcelain | grep '^??' | sed 's/^/UNTRACKED (not staged): /'
+chore_ok staged || exit $?
 echo "STAGED $BASE:$TREE"
-chore_ok staged

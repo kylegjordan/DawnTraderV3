@@ -23,7 +23,7 @@ check_save_guards() {
   esac
 }
 publish_verified() {
-  local sha=$1 branch=$2 parent ref remote tab note
+  local sha=$1 branch=$2 parent ref remote tab
   ref="refs/heads/$branch"
   parent=$(git rev-parse --verify "$sha^") || chore_fail receipt 80 "could not read parent of $sha"
   tab=$'\t'
@@ -35,8 +35,8 @@ publish_verified() {
   remote=$(git ls-remote --exit-code origin "$ref") ||
     chore_fail fetch 66 "could not read $ref before push: kept local commit $sha"
   if [ "$remote" = "$sha$tab$ref" ]; then
+    chore_ok already-published || return $?
     echo "ALREADY PUBLISHED $sha"
-    note=already-published
   else
     [ "$remote" = "$parent$tab$ref" ] ||
       chore_fail behind 67 "$ref no longer points to the verified commit's parent: kept local commit $sha"
@@ -45,10 +45,9 @@ publish_verified() {
       chore_fail push-unconfirmed 77 "push returned success but the live ref could not be read: $sha"
     [ "$remote" = "$sha$tab$ref" ] ||
       chore_fail push-unconfirmed 77 "push returned success but $ref did not read back as $sha"
+    chore_ok pushed || return $?
     echo "PUSHED $sha"
-    note=pushed
   fi
-  chore_ok "$note"
 }
 
 [ $# -ge 2 ] || chore_fail usage 64 "usage: commit-push.sh --staged <BASE:TREE> <msgfile> <path>... or --resume <exact SHA>"

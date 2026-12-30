@@ -259,7 +259,7 @@ function generateBaseline() {
   );
 }
 
-function compareBaseline({ regenAcknowledged }) {
+function compareBaseline({ regenAcknowledged, saveGuardResult }) {
   if (!existsSync(BASELINE_PATH)) {
     console.error(
       `[baseline] ERROR: ${BASELINE_PATH} not found. Run with --generate to create it (governance-reviewed, not in CI).`,
@@ -314,7 +314,7 @@ function compareBaseline({ regenAcknowledged }) {
     console.error(
       `[baseline] FAIL — current tsc reported ${total} errors but baseline is ${derivedTotal}. A drop >50% in one run almost certainly means tsc did not actually run (toolchain breakage, stack trace instead of errors, missing dependencies). If you genuinely cleared >50% of errors in one batch, re-run with --regen-acknowledged to bypass this check.`,
     );
-    exit(1);
+    exit(saveGuardResult ? 2 : 1);
   }
 
   // #579: per-(file, code, MESSAGE) diff via the pure, exported computeDiff (so the
@@ -367,7 +367,7 @@ function compareBaseline({ regenAcknowledged }) {
         console.error(
           '\n[baseline] FAIL — the pushed file set could not be computed, so drops cannot be classified as explained or not. Refusing rather than assuming. (#680)',
         );
-        exit(1);
+        exit(saveGuardResult ? 2 : 1);
       }
       const touched = new Set(
         touchedRaw.split('\n').map((s) => s.trim().replace(/\\/g, '/')).filter(Boolean),
@@ -387,7 +387,7 @@ function compareBaseline({ regenAcknowledged }) {
             'If this is genuine cross-file type propagation from a file you DID edit, re-run with\n' +
             '--regen-acknowledged and state the reason: the acknowledgement is the explanation. (#680)',
         );
-        exit(1);
+        exit(saveGuardResult ? 73 : 1);
       }
     }
   }
@@ -404,9 +404,10 @@ function compareBaseline({ regenAcknowledged }) {
     console.error(
       `\n[baseline] FAIL — typecheck regressed above baseline. Either fix the regressions, OR if the addition is intentional, update ${BASELINE_PATH} in the same commit and enumerate + justify the additions in the batch completion report (B-NEW-43 anti-graveyard discipline — per-batch soft cap ~10 additions without explicit Kyle approval).`,
     );
-    exit(1);
+    exit(saveGuardResult ? 73 : 1);
   }
   console.log('[baseline] OK — no regressions above baseline.');
+  if (saveGuardResult) exit(74);
 }
 
 // --sync mode: update per-file error counts to match current tsc output
@@ -571,6 +572,9 @@ if (isMain) {
   node scripts/check-tsc-baseline.mjs --regen-acknowledged  # compare; skip the silent-tsc-crash sanity check (for genuine big drops)
 `);
   } else {
-    compareBaseline({ regenAcknowledged: flags.includes('--regen-acknowledged') });
+    compareBaseline({
+      regenAcknowledged: flags.includes('--regen-acknowledged'),
+      saveGuardResult: process.env.DAWNTRADER_TSC_SAVE_GUARD_RESULT === '1',
+    });
   }
 }
