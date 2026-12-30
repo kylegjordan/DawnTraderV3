@@ -1826,3 +1826,5 @@
 | 2026-12-30T19:54Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 1587921616283901973 | 1-system-manual/pm/archive/board/2026-12.md (7babba873) |
 | 2026-12-30T20:04Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 1587924270925873214 | 1-system-manual/pm/archive/board/2026-12.md (be79ce018) |
 | 2026-12-30T20:04Z | workflow | KD-296 replacement candidate pins the actual CI target and both wrapper versions. Coltrane can read the mirrored ref. One time-limited rerun remains pending. | 1587924270925873214 | - |
+| 2026-12-30T20:18Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 1587927518084731083 | 1-system-manual/pm/archive/board/2026-12.md (ea0e88e04) |
+| 2026-12-30T20:19Z | workflow | KD-296 Step 4 folds Coltrane's verified population and launch fingerprint findings. One rerun remains pending exact-ref CI and review. | 1587927518084731083 | - |
