@@ -2393,3 +2393,11 @@ Read retained staging evidence at 08:29:31.922331 UTC. Summary `dc0d70b8fc0f4f03
 Follow-up `8d61ea11a4d8471d9048bc3ca51f7fca` completed naturally at 08:25:04.998665 UTC, before the prior 10:49:51 UTC bound. The installed grader matched one stop-post and passed all four legs. One bucket read, zero behind and zero too old. Peak across the four measured terms was 286,389,736 B (273.12 MiB). Child RSS was 312,388 KiB, with 11,415 samples, 99.92% coverage and a longest gap of 0.56 s. The post-install population was 23 PASS, one excluded LOCK-BUSY and one in-flight run. No stop term fired.
 
 Successor `0cf2cfbe41344b809415577cd754ecfa` started 08:25:05.012447 UTC. Lock holder PID 3133191 was alive in main PID 3133190's service cgroup and had heartbeat 08:28:05.905622 UTC at the read. Return at natural terminal or the successor's 12:25:05 UTC four-hour boundary, and at the 09:12 UTC summary. Keep Step 7, the installed fix, both before-copies, KD-217 and separate Term 3. The independent Birth Cap OFF read stays projected for 08:49:20 UTC. OLD, NEW and PM receipt `1587749716177846313`.
+
+### Dec 30 09:12 UTC scheduled P10 readback
+
+Recovered from the staging journal at 09:32:09.135280 UTC. Summary invocation `a49121265bf8472da47aa88bd645e3d2` started at 09:12:00.149607 UTC, skipped on the follow-up lock at 09:12:00.201192 UTC and exited 0. The readable summary was 87,898 bytes, generation 08:24:45.091591 UTC. It was 47m15.110s old at the skip and 67m24.044s at readback.
+
+Successor `0cf2cfbe41344b809415577cd754ecfa` was still active from 08:25:05.012447 UTC. Lock holder PID 3133191 was alive in main PID 3133190's service cgroup with heartbeat 09:31:10.827622 UTC. No terminal or matched stop-post was available at the read. The installed grade remains FIXED with 23 measured PASS, one excluded LOCK-BUSY and one ungraded in-flight run. No stop term fired.
+
+Next scheduled summary 10:12 UTC. Grade the successor at natural terminal or its 12:25:05.012447 UTC four-hour boundary. Keep Step 7, the installed repair, both before-copies, KD-217 and the separate Term 3 evidence hold. Birth Cap's separate return is the actual ON tick projected for 09:43:20 UTC and the first full minute. OLD, NEW and PM receipt `1587765588279951422`.
