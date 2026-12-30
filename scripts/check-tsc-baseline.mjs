@@ -43,7 +43,7 @@
 // to surface that case. Pass `--regen-acknowledged` to bypass it when you
 // genuinely cleared > 50% of errors in one batch (rare).
 
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { argv, exit } from 'node:process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -61,7 +61,7 @@ import { dirname, join } from 'node:path';
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_PATH = join(REPO_ROOT, '.tsc-baseline.json');
 
-function runTsc({ requireDiagnosticsOnFailure = false } = {}) {
+function runTsc({ requireDiagnosticsOnFailure = false, lockedCompiler = false } = {}) {
   // #579 (B-TSC-BASELINE-FIX): force a NON-INCREMENTAL full check.
   // tsconfig sets `incremental: true` with a persisted tsBuildInfoFile. That makes
   // consecutive tsc runs NON-DETERMINISTIC: a run against a STALE buildinfo (e.g. right
@@ -84,14 +84,18 @@ function runTsc({ requireDiagnosticsOnFailure = false } = {}) {
   // discriminating (no info lost). Messages get long, but correctness beats file size.
   let output = '';
   try {
-    output = execSync('npx tsc --noEmit --incremental false --noErrorTruncation', {
+    const options = {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
       // #1077: from the REPO ROOT, never the caller's cwd. Run from a subfolder, tsc keys every
       // error to a cwd-relative path and the compare read "184 counts below baseline" at an
       // unchanged total (328 = 328), three times on 2026-11-06/07 (B-TRANSCRIPT-ARCHIVE).
       cwd: REPO_ROOT,
-    });
+    };
+    const flags = ['--noEmit', '--incremental', 'false', '--noErrorTruncation'];
+    output = lockedCompiler
+      ? execFileSync(process.execPath, [join(REPO_ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), ...flags], options)
+      : execSync(`npx tsc ${flags.join(' ')}`, options);
   } catch (e) {
     // tsc exits 1 on type errors; that is expected — capture its output.
     output = (e.stdout || '') + (e.stderr || '');
@@ -302,7 +306,7 @@ function compareBaseline({ regenAcknowledged, saveGuardResult }) {
   }
 
   console.log('[baseline] Running tsc and comparing to baseline...');
-  const output = runTsc({ requireDiagnosticsOnFailure: true });
+  const output = runTsc({ requireDiagnosticsOnFailure: true, lockedCompiler: saveGuardResult });
   const { counts, total } = parseErrors(output);
 
   // #579: per-(file, code, MESSAGE) diff via the pure, exported computeDiff (so the

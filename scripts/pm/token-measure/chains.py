@@ -72,21 +72,24 @@ CHORES='scripts/crew-tooling/chores/'
 UNCONFIRMED_SAVE=re.compile(r'^CHORE-FAIL commit-push stage=(?:push-unconfirmed:|receipt-write: cannot record outcome push-unconfirmed\b)',re.M)
 CHAIN_SCRIPTS={SAVE:{'stage','commit-push'},CI:{'ci-wait'},COMMS:{'post'}}
 Call=collections.namedtuple('Call','stream turn command failed result clone t0 t1',defaults=('',0.0,0.0))
+SHELL_TOKEN=re.compile(r'''(?P<space>[ \t]+)|(?P<comment>\#[^\r\n]*)|(?P<boundary>[;&|\r\n]+)|(?P<word>(?:'[^']*'|"[^"]*"|[^\s;&|'\"])+)''')
 
 
 def shell_commands(command):
-    """List the simple commands in recorded shell text, preserving quoted arguments."""
-    lexer=shlex.shlex(command,posix=True,punctuation_chars=';&|\n')
-    lexer.whitespace=' \t\r'
-    lexer.whitespace_split=True
+    """Separate literal command delimiters before decoding quoted arguments."""
     words=[]
-    for token in lexer:
-        if token and all(c in ';&|\n' for c in token):
+    position=0
+    while position<len(command):
+        token=SHELL_TOKEN.match(command,position)
+        if token is None:
+            raise ValueError('Cannot identify command boundaries in the recorded pinned chore call.')
+        position=token.end()
+        if token.lastgroup=='boundary':
             if words:
                 yield words
                 words=[]
-        else:
-            words.append(token)
+        elif token.lastgroup=='word':
+            words.extend(shlex.split(token.group(),comments=False))
     if words:
         yield words
 
@@ -471,6 +474,14 @@ def require_verified_evidence(events, rows):
         raise ValueError('Verified result and cutoff withheld. '+'. '.join(issues))
 
 
+def unmapped_verified_outcome(row):
+    script,stage=row['script'],row['stage']
+    if row['exit']==0:
+        return stage not in {'stage':{'staged'},'commit-push':{'pushed','already-published'},'ci-wait':{'green'}}[script]
+    marker=CHORE_FAIL.fullmatch(f'CHORE-FAIL {script} stage={stage}:')
+    return marker is None or stage=='guard' or sort('','',marker)=='unmapped-stage'
+
+
 def check_started_calls(events, rows, spans, pins):
     """Keep publication and version safety independent of rate eligibility."""
     def starts(t):
@@ -483,7 +494,8 @@ def check_started_calls(events, rows, spans, pins):
     claim_keys={(e.clone,script,nonce) for e,launches in started for script,_,nonce,_ in launches if nonce}
     pending_keys={(e.clone,script,nonce) for e,launches in pending for script,_,nonce,_ in launches if nonce}
     matched=prove(events,rows,verified_ci=True)
-    off_duty={id(r) for i,linked in matched.items() if not starts(events[i].t0) for r in linked}
+    off_duty={id(r) for i,linked in matched.items() if not starts(events[i].t0) and len(calls[i][1])==1
+              for r in linked if exact_invocation(events[i],calls[i][1][0],r)}
     pending_rows=set()
     for r in rows:
         if id(r) in off_duty:
@@ -495,6 +507,8 @@ def check_started_calls(events, rows, spans, pins):
             continue
         if unconfirmed_push(r) or r.get('blob')!=pins[r['script']]:
             raise ValueError(f"Verified result withheld. Review unsafe {r['script']} receipt at line {r['line']}.")
+        if unmapped_verified_outcome(r):
+            raise ValueError(f"Verified result withheld. Reconcile unmapped {r['script']} outcome at line {r['line']}.")
         if key in pending_keys:
             pending_rows.add(id(r))
     for e,launches in started:
@@ -774,6 +788,10 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
         blocked_evidence([quoted._replace(command=missing_flag)],[],'missing or invalid receipt ID')
         example=quoted._replace(command=f'printf "%s" "example; {missing_flag}"')
         require_verified_evidence([example],[])
+        require_verified_evidence([example._replace(command=f"printf '%s' ';' '{missing_flag}'")],[])
+        after_comment=quoted._replace(command='printf ready # a comment ends at the newline\r\n'+quoted.command)
+        require_verified_evidence([after_comment],[saved_rows[1]])
+        blocked_evidence([after_comment],[],'settled commands without a unique matching receipt: old: ci-wait')
         mixed=saved_calls[1]._replace(command=saved_calls[1].command+
                                      " && printf '%s' scripts/crew-tooling/chores/stage.sh")
         measure([[saved_calls[0],mixed]],saved_rows[:2],blob,ci_blob)
@@ -800,6 +818,19 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
             raise AssertionError('crossing Save ignored contradictory publication')
         _,measured_rows,_=check_started_calls([mismatched],[crossed_row],[(10,15)],pins)
         assert not measured_rows
+        off_duty_example=mismatched._replace(command="printf '%s' scripts/crew-tooling/chores/commit-push.sh")
+        for checked_calls,checked_rows,spans,message in (
+            ([off_duty_example],[dict(crossed_row,blob='c'*40,invocation=None)],[(10,15)],'unsafe commit-push receipt'),
+            ([crossing_save],[dict(crossed_row,stage='unlisted',exit=81)],[(0,10)],'unmapped commit-push outcome'),
+            ([saved_calls[1]],[dict(saved_rows[1],stage='unlisted',exit=81)],
+             [(saved_calls[1].t0,saved_calls[1].t0+1)],'unmapped ci-wait outcome'),
+        ):
+            try:
+                check_started_calls(checked_calls,checked_rows,spans,pins)
+            except ValueError as error:
+                assert message in str(error),error
+            else:
+                raise AssertionError(f'ignored unsafe receipt: {message}')
         open_ci=saved_calls[1]._replace(t1=0)
         pending,measured_rows,_=check_started_calls([open_ci],[saved_rows[1]],[(0,10000)],pins)
         assert pending==[open_ci] and not measured_rows

@@ -291,14 +291,18 @@ expect_save_guard guard-incomplete
 save_settings
 prepare_type_save() {
   git reset -q --hard "$H0" || exit 1
-  rm -f .tsc-baseline.json scripts/check-tsc-baseline.mjs
-  printf '%s\n' 'let b=2' > k.ts
+  rm -f .tsc-baseline.json scripts/check-tsc-baseline.mjs package.json package-lock.json tsconfig.json
+  printf '%s\n' "${3:-let b=2}" > k.ts
   if [ -n "$1" ]; then printf '%s\n' "$1" > scripts/check-tsc-baseline.mjs; fi
   if [ "$1" = real ]; then cp "$H/../../check-tsc-baseline.mjs" scripts/check-tsc-baseline.mjs; fi
   if [ -n "${2:-}" ]; then printf '%s\n' "$2" > .tsc-baseline.json; fi
   type_paths=(k.ts)
   [ ! -f scripts/check-tsc-baseline.mjs ] || type_paths+=(scripts/check-tsc-baseline.mjs)
   [ ! -f .tsc-baseline.json ] || type_paths+=(.tsc-baseline.json)
+  if [ "${4:-}" = locked ]; then
+    cp "$W/type-fixture/"*.json . || exit 1
+    type_paths+=(package.json package-lock.json tsconfig.json)
+  fi
   bash "$H/stage.sh" "${type_paths[@]}" >"$W/staged" || exit 1
   TOKEN=$(sed -n 's/^STAGED //p' "$W/staged")
 }
@@ -339,12 +343,26 @@ prepare_type_save real '{malformed'
 type_save 2>&1 | tail -1 >"$E"
 t 'k8b malformed real baseline blocks the push' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-incomplete
-mkdir -p "$W/fake-tsc"
-printf '%s\n' '#!/usr/bin/env bash' 'grep -q "let b=2" k.ts || exit 0' 'echo "k.ts(1,1): error TS2322: sample regression"' 'exit 1' > "$W/fake-tsc/npx"
+mkdir -p "$W/fake-tsc" "$W/type-fixture"
+cp "$G" .claude/hooks/guard-push-tsc-baseline.mjs
+node - "$(M "$H/../../../package-lock.json")" "$(M "$W/type-fixture")" <<'NODE' || exit 1
+const fs = require('node:fs');
+const path = require('node:path');
+const [lockPath, directory] = process.argv.slice(2);
+const typescript = JSON.parse(fs.readFileSync(lockPath)).packages['node_modules/typescript'];
+const manifest = { name: 'save-fixture', version: '1.0.0', devDependencies: { typescript: typescript.version } };
+const lock = { name: manifest.name, version: manifest.version, lockfileVersion: 3,
+  packages: { '': manifest, 'node_modules/typescript': typescript } };
+for (const [file, content] of Object.entries({ 'package.json': manifest, 'package-lock.json': lock,
+  'tsconfig.json': { files: ['k.ts'] } })) {
+  fs.writeFileSync(path.join(directory, file), JSON.stringify(content)+'\n');
+}
+NODE
+printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$W/fake-tsc/npx"
 chmod +x "$W/fake-tsc/npx"
-printf '%s\n' '@echo off' 'findstr /c:"let b=2" k.ts >nul || exit /b 0' 'echo k.ts(1,1): error TS2322: sample regression' 'exit /b 1' > "$W/fake-tsc/npx.cmd"
-prepare_type_save real '{"files":[{"path":"old.ts","errors":{"TS2322":{"old error":8}}}],"file_count":1,"total_errors":8}'
-PATH="$W/fake-tsc:$PATH" type_save >"$W/real-regression" 2>"$E"
+printf '%s\n' '@exit /b 0' > "$W/fake-tsc/npx.cmd"
+prepare_type_save real '{"files":[{"path":"old.ts","errors":{"TS2322":{"old error":8}}}],"file_count":1,"total_errors":8}' 'const b: string=2' locked
+PATH="$W/fake-tsc:$PATH" npm_config_bin_links=false type_save >"$W/real-regression" 2>"$E"
 t 'k8c a proven type regression blocks despite a simultaneous baseline drop' $? 79
 expect_save_guard guard-refused
 grep -q 'typecheck regressed above baseline' "$E" || { echo 'FAIL k8c comparator failed for a different reason'; F=1; }
@@ -354,29 +372,27 @@ PATH="$W/fake-tsc:$PATH" pinned_save --resume "$SAVED" >"$W/resume" 2>"$E"
 t 'k8c2 an unstaged source correction cannot approve a bad commit' $? 79
 expect_save_guard guard-refused
 grep -q 'typecheck regressed above baseline' "$E" || { echo 'FAIL k8c2 did not check the committed source'; F=1; }
-printf '%s\n' '#!/usr/bin/env bash' 'exit 127' > "$W/fake-tsc/npx"
-printf '%s\n' '@exit /b 127' > "$W/fake-tsc/npx.cmd"
 prepare_type_save real '{"files":[],"file_count":0,"total_errors":0}'
 PATH="$W/fake-tsc:$PATH" type_save 2>&1 | tail -1 >"$E"
 t 'k8d compiler launch failure blocks even an empty valid baseline' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-incomplete
+prepare_type_save real '{"files":[],"file_count":0,"total_errors":0}' 'const b: string="fixed"' locked
+PATH="$W/fake-tsc:$PATH" npm_config_bin_links=false type_save >"$W/resume" 2>"$E"
+t 'k9 the locked compiler allows a clean commit with npm links disabled' $? 0
 SAVED=$(git rev-parse HEAD)
-printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$W/fake-tsc/npx"
-printf '%s\n' '@exit /b 0' > "$W/fake-tsc/npx.cmd"
-PATH="$W/fake-tsc:$PATH" pinned_save --resume "$SAVED" >"$W/resume" 2>"$E"
-t 'k9 ready comparator allows the exact pending push' $? 0
 grep -qx "PUSHED $SAVED" "$W/resume" &&
   [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$SAVED" ] || { echo "FAIL k9 exact SHA readback"; F=1; }
 
 # A stale checkout dependency must not satisfy the comparator for a different lockfile.
 git reset -q --hard "$SAVED" || exit 1
 cp "$G" .claude/hooks/guard-push-tsc-baseline.mjs
+git rm -q tsconfig.json || exit 1
 mkdir -p node_modules/fixture-stale
 printf '%s\n' '{"name":"fixture-stale","version":"1.0.0"}' > node_modules/fixture-stale/package.json
 printf '%s\n' '{"name":"save-fixture","version":"1.0.0"}' > package.json
 printf '%s\n' '{"name":"save-fixture","version":"1.0.0","lockfileVersion":3,"packages":{"":{"name":"save-fixture","version":"1.0.0"}}}' > package-lock.json
 printf '%s\n' "import {existsSync} from 'node:fs';" "process.exit(existsSync(new URL('../node_modules/fixture-stale/package.json',import.meta.url)) ? 74 : 73);" > scripts/check-tsc-baseline.mjs
-type_paths=(package.json package-lock.json scripts/check-tsc-baseline.mjs)
+type_paths=(package.json package-lock.json scripts/check-tsc-baseline.mjs tsconfig.json)
 bash "$H/stage.sh" "${type_paths[@]}" >"$W/staged" || exit 1
 TOKEN=$(sed -n 's/^STAGED //p' "$W/staged")
 type_save >"$W/locked-regression" 2>"$E"
