@@ -2339,3 +2339,9 @@ Summary invocation `44587e9bdf2846abbc36165eb8e62458` skipped on the live follow
 Follow-up `dec54f5447c341b2b7750f6299bd7673` remained active at readback. Its live lock PID 2928576 was in the same cgroup as service main PID 2928574. The lock heartbeat was 03:12:09.890475 UTC. The install-stamped journal and the installed grader showed no terminal and no mirrored stop-post for this active invocation. The population since install remains 19 measured PASS and one excluded LOCK-BUSY, with the active run ungraded. No stop term fired.
 
 The summary timer next lists 04:12 UTC. Grade the active follow-up at natural terminal or by its 06:03:06 UTC four-hour boundary. Keep Step 7 open, the repair installed, both before-copies, KD-217 and the separate Term 3/cleanup gates. OLD and PM handoff `1587669730246787243`.
+
+### Dec 30 P10 natural terminal and 03:43 UTC readback
+
+`dec54f5447c341b2b7750f6299bd7673` started at 02:03:06.058694 UTC and finished at 03:38:39.897909 UTC, service exit 0. The installed grader matched one mirrored stop-post and passed all four legs. It recorded 2 buckets read, 1 behind, 0 too old, 297,331,448 bytes for the four-term peak, 311,900 KiB child RSS, 11,455 samples at 99.92% coverage and 0.559 s maximum gap. Since the Dec 28 install, 20 measured invocations pass and one LOCK-BUSY invocation remains excluded. No stop term fired.
+
+`90310de82b3c481e86b2f3883f36245c` started at 03:38:39 UTC. At 03:43:53.448126 UTC it was active with main PID 2977754 and a live follow-up lock at PID 2977755 in the same cgroup (heartbeat 03:41:40.247449 UTC). The readable 87,933-byte summary reported generation 03:38:19.794648 UTC. Next scheduled summary 04:12 UTC. Return to the successor at natural terminal or the 07:38:39 UTC four-hour boundary. Keep the installed repair, both before-copies, KD-217 and the separate Term 3 and cleanup gates. OLD and PM receipt `1587677969843884075`.
