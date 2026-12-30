@@ -483,3 +483,11 @@ At 07:45:06.584288 UTC, the retained census read 9,875 timed births on Dec 30. T
 The actual ON at 07:43:20.472349 UTC echoed active and the expected URL, with authenticator presence false and compound validation false. The natural GET at 07:44:20.647001 UTC read active. The first birth was at 07:44:03.947625 UTC, 43.475 seconds after ON. Two births arrived in the first 60 seconds and 14 in the first 90 seconds. The 07:00:20 UTC provider snapshot read 103,843 webhook credits and zero RPC for cycle 2026-12-27.
 
 Alert `201f6503-cf2b-4906-9e8b-05f74eb07527` was scheduled and unacknowledged. Its body matches the exact ON request and false authenticator and validation fields. The seven earlier rows were active and unacknowledged at the 07:45 ledger read. Keep each event-clear condition and the replacement registered UTC-day requirement. Next projected OFF 08:49:20 UTC, tied to the actual tick. P10 retains its separate 08:12 UTC and successor-terminal checks. Receipt to OLD, NEW and PM `1587738458271776800`.
+
+### Dec 30 08:49 UTC natural OFF and proof read
+
+The OFF request at 08:49:20.404393 UTC returned at 08:49:20.667627 UTC. The response echoed inactive and the expected URL, with authenticator presence false and compound validation false. The natural one-minute GET at 08:50:20.645424 UTC saw inactive.
+
+At 08:51:37.488748 UTC, the census contained 12,787 timed rows from Dec 30. The preceding ON interval contributed 2,904 rows. Of 30 rows after the OFF request, 29 arrived within 60 seconds. The last was at +60.013218 seconds, and zero arrived after 120 seconds through the read. This grades only the elapsed OFF interval. The exact OFF alert `33ca7701-6301-44de-95f6-b99d5ab65d23` was scheduled and unacknowledged. The previous ON alert `201f6503-cf2b-4906-9e8b-05f74eb07527` remained active and unacknowledged. Keep their event-clear conditions and the replacement UTC-day requirement.
+
+Return at the actual ON tick projected for 09:43:20 UTC and its first full minute. P10 retains the separate 09:12 UTC summary and the successor's natural-terminal or 12:25:05 UTC boundary. Receipt to OLD, NEW and PM `1587755114540826761`.
