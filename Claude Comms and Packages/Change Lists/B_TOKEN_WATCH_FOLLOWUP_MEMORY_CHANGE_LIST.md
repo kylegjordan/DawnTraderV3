@@ -2365,3 +2365,11 @@ Follow-up 90310de82b3c481e86b2f3883f36245c was running. Lock holder PID 2977755 
 At the 05:20:33.474105 UTC read, follow-up 90310de82b3c481e86b2f3883f36245c had ended successfully at 05:14:18.924916 UTC with exit 0 and one matched stop-post. The four installed grader legs passed. Peak reconciled memory was 301,496,216 B (287.53 MiB) and maximum process RSS was 310,552 KiB (303.27 MiB). The receipt covered 99.92% of the run across 11,465 samples with a 0.563 s longest gap. One bucket read, zero behind and zero skipped too old. The natural journal reported 9,107 observations and zero processing errors. Its recorded summary generation, 05:13:28.431575 UTC, matched the independently readable 87,930-byte publication. The post-install population now includes 21 measured PASS and one excluded LOCK-BUSY. No stop term fired.
 
 Successor e48c5a6b47b34f0e8c537d04f118e817 started at 05:14:18.936415 UTC. Its lock holder PID 3027851 was live in the same service cgroup as main PID 3027850 with heartbeat 05:20:19.414351 UTC. Grade this successor at natural terminal or its 09:14:18 UTC four-hour boundary, and read the next scheduled summary at 06:12 UTC. Keep Step 7, the installed repair, both before-copies, KD-217 and the separate Term 3 evidence hold. OLD and PM receipt 1587702040916656251.
+
+### Dec 30 06:12 UTC scheduled P10 readback
+
+Summary invocation 6feecb6ba9704dd89b9f13e4aac3edef skipped on the live follow-up lock at 06:12:00.449957 UTC and exited 0. The publication was 58m 32.018389s old at the skip. At the 06:12:09.904343 UTC read the 87,930-byte publication was readable and still reported generation 05:13:28.431575 UTC.
+
+Follow-up e48c5a6b47b34f0e8c537d04f118e817 remained in flight. Lock holder PID 3027851 was alive in the same service cgroup as main PID 3027850, heartbeat 06:11:22.191655 UTC. The installed grader found no terminal or matched stop-post for that run. The post-install population remains 21 measured PASS, one excluded LOCK-BUSY and this ungraded successor. No stop term fired.
+
+Read the next summary at 07:12 UTC and grade this successor at natural terminal or the 09:14:18 UTC four-hour boundary. Keep Step 7, the installed repair, both before-copies, KD-217 and the separate Term 3 evidence hold. OLD and PM receipt 1587714986329899063.
