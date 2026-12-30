@@ -1752,3 +1752,11 @@
 | 2026-12-30T02:24Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1587656999544291490 | 1-system-manual/pm/archive/register/2026-12.md (e07952c73) |
 | 2026-12-30T02:29Z | register | 5h2 Step 9 P-11 passed Coltrane and candidate CI. Reserved separate repository placement with a canonical parser step required before Step 10. | 1587653700938113085 | - |
 | 2026-12-30T02:34Z | register | Recorded the completed #707 metadata visit and routed evidence reconciliation to NEW. The verified copy authority remains spent. | 1587659626139099349 | - |
+| 2026-12-30T03:32Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-30T03:28:51Z | 1-system-manual/pm/archive/board/2026-12.md (425f46226) |
+| 2026-12-30T03:32Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1587665980782420050 | 1-system-manual/pm/archive/plan/2026-12.md (425f46226) |
+| 2026-12-30T03:32Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1587665980782420050 | 1-system-manual/pm/archive/register/2026-12.md (425f46226) |
+| 2026-12-30T03:33Z | plan | INFRA item 7a and task copy aligned to 5h2 Step 10 open after canonical P-11; approved order and Step 11 gate preserved | 1587665980782420050 | - |
+| 2026-12-30T03:33Z | register | 5h2 canonical Step 9 and parser proof verified; Step 10 awaits Coltrane re-review | 1587663876667744397 | - |
+| 2026-12-30T03:38Z | register | NEW’s reviewed first single-archive #707 proposal and conditional Dec 30 04:32 UTC return recorded | 1587675156774654035 | - |
+| 2026-12-30T03:46Z | plan | INFRA item 1 records installed P10 Step 7 and its next timed return after the twentieth measured pass | 1587677969843884075 | - |
+| 2026-12-30T03:46Z | register | Token Watch P10 twentieth measured pass verified by INFRA, keep the installed repair and timed return | 1587677969843884075 | - |
