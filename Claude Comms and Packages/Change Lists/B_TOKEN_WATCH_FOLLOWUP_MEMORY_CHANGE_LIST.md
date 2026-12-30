@@ -2317,3 +2317,9 @@ Measured population remains 17 PASS and one excluded LOCK-BUSY. The successor st
 Follow-up `99563bb86b7d41d8b61f039960cd5cd3` finished at 00:27:45.067962 UTC with systemd success and exit 0. At 00:29:03 UTC the installed grader matched one mirror receipt and passed all four legs. It read one bucket, zero behind and zero skipped as too old. Peak four-term memory was 296,287,288 B and child RSS 306,284 KiB. Its 11,432 samples gave 99.92% coverage and a 0.561 s maximum gap. No stop-post, memory or timeout fault was recorded. Since installation, 18 runs passed, one separate LOCK-BUSY was excluded and the active successor has no terminal receipt yet.
 
 The fresh 87,886-byte summary was generated at 00:27:25.359817 UTC. Successor `54d7d03bfa5d432b84caed9e37355ba9` started at 00:27:45 UTC. This satisfies the carried 02:52:22 UTC return for `99563bb8`. Keep the 01:12 UTC summary and grade the successor on natural terminal or by 04:27:45 UTC. Step 7, installed repair, KD-217 and study custody stay in force. OLD and PM handoff `1587628631340089536`.
+
+### Dec 30 01:12Z scheduled P10 readback
+
+Summary invocation `7e669be1ee704dafa69608b99ec8a8d3` skipped on the active follow-up lock at 01:12:00.201052 UTC and exited 0. At 01:12:18.943842 UTC the 87,886-byte publication from 00:27:25.359817 UTC reopened. It was 44 minutes and 34.841 seconds old at the skip. Follow-up `54d7d03bfa5d432b84caed9e37355ba9` remained active. Lock PID 2880578 was alive in the service cgroup, with heartbeat at 01:09:46.737496 UTC.
+
+Measured population remains 18 PASS and one excluded LOCK-BUSY. The successor still needs its terminal grade. Next summary 02:12 UTC, follow-up at natural terminal or by 04:27:45 UTC. Repair remains installed, Step 7 open, and KD-217 and study custody retained. OLD and PM handoff `1587639515164451109`.
