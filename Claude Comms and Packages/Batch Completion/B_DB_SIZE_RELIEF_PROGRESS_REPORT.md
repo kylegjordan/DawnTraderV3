@@ -216,6 +216,24 @@ Result kinds matched the first run's, with one exception: on the `rolling_7d` re
 - **`dawntrader_diag`:** in use from 06:18:05 to 06:19:32.2, the span of the six calls, and at no other sample. Peak 2 in use of 2 open.
 - **`dawntrader_main`:** peak **7 in use of 10 open**, at 06:19:15.5. In the 150 samples inside the calls, the mean was 1.91 in use and 15 samples showed 5 or more. In the 650 samples outside, the mean was 0.24 and 1 sample showed 5 or more. All 88 per-query rows captured at those peaks are trading-engine reads and archive or ticker writes. None is a Data Archive query (0 rows naming `pg_class`, `reltuples`, `pg_inherits` or the archive-status route). The main pool was never full. Why it was busier during the calls is not established here: the sample shows when, not why.
 
+### 3e. December 30 baseline evidence
+
+**Trigger and provenance.** Timer `365e6ef5-e49e-45b1-8045-bf5c8b98535f`, due Dec 30 at 06:00 UTC. OLD Codex confirmed S11 duty and `dt-sql` reported an unlocked status. One read-only repeatable-read transaction started at 06:00:51.359649 UTC, captured snapshot **06:00:51.814216 UTC**, and ended at 06:00:52.371608 UTC with `COMMIT` and exit 0. Serving build stamp `cb572666b8526b8cb81b48d6fb9374c825a29246`. The per-leaf worksheet is unreviewed.
+
+| Parent | R1 roll-up (bytes) | November leaf OID | November leaf total (bytes) |
+|---|---:|---:|---:|
+| `crypto_spot_ticker_snap` | 6,285,377,536 | 53733 | 3,050,561,536 |
+| `exit_decision_archive` | 35,004,416 | 55007 | 15,589,376 |
+| `macro_feed_archive` | 48,177,152 | 55163 | 20,111,360 |
+| `pair_scan_archive` | 11,411,939,328 | 54635 | 5,405,925,376 |
+| `signal_eval_provenance` | 12,282,404,864 | 59524 | 5,730,172,928 |
+| `xstock_perp_ticker_snap` | 3,814,465,536 | 53601 | 1,924,014,080 |
+
+- **R2.** Zero monthly leaves at or after `2026_12` across the six parent trees. The same filter at `2026_11` returned the six named November leaves, each bounded from Nov 1 inclusive to Dec 1 exclusive. The census captured 270 distinct leaf OIDs, 45 per parent, including one November monthly per parent.
+- **R3.** Zero manifest rows for the six parents with `created_at` after Dec 26 06:00:51.814216 UTC. A separate committed read at 06:01:12.426264 UTC found the known `signal_eval_provenance/2026-09-30` warm, active, source-count-matched row as a projection control.
+- **Raw receipts.** [Baseline CSV](B_DB_SIZE_RELIEF_EVIDENCE/2026-12-30/baseline.csv), 59,781 bytes, SHA-256 `e67c6dad3b7b1946b5642bfd7a6e1491331a1ebfc4190f9474dbc6aae5829493`. [R3 control CSV](B_DB_SIZE_RELIEF_EVIDENCE/2026-12-30/r3-positive-control.csv), 234 bytes, SHA-256 `6ba74c2f5f6260b300cdf4ed4ad3160b55affbf0c38e0cefceb379f7489cc32e`.
+- **Disposition.** Dec 30 baseline captured. Next is the Dec 31 01:15–02:15 UTC T2 census, then the natural sweep receipt and Jan 4 comparison. The before-sweep figures carry no verdict on §3(b) or §3(c).
+
 ## 4. What is unproven, stated as unproven
 
 - Everything in §3. The cutover is in place; how it behaves is not observed.
