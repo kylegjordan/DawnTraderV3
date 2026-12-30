@@ -390,6 +390,13 @@ TEMP="$(M "$PWD/compiler-parent")" TMP="$(M "$PWD/compiler-parent")" TMPDIR="$(M
 t 'k9c a compiler temp parent inside the checkout fails closed' $? 79
 expect_save_guard guard-incomplete
 grep -q 'compiler snapshot must be outside the active checkout' "$E" || { echo 'FAIL k9c snapshot isolation'; F=1; }
+if [ "$(node -p 'process.platform')" = win32 ] && [ -n "${LOCALAPPDATA:-}" ]; then
+  mkdir -p "$W/ambient-temp/node_modules"
+  TEMP="$(M "$W/ambient-temp")" TMP="$(M "$W/ambient-temp")" TMPDIR="$(M "$W/ambient-temp")" \
+    pinned_save --resume "$LOCKED_SAVE" >"$W/locked-relocated" 2>"$E"
+  t 'k9d ambient Windows Temp dependencies still reach the isolated comparator' $? 79
+  expect_save_guard guard-refused
+fi
 
 # The real PM decision hook must differentiate an unreadable staged ledger from an uncited placement.
 git clone -q -b main "$W/origin.git" "$W/DawnTraderV3-pm" && cd "$W/DawnTraderV3-pm" || exit 1

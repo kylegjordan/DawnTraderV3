@@ -106,21 +106,33 @@ async function compareCommit(sha, env) {
   // Materialize the commit under a private temporary directory with a separate index.
   // This is a disposable compiler input, with no branch or registered Git worktree.
   const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();
-  const scratch = mkdtempSync(join(tmpdir(), 'dt-save-tsc-'));
+  const checkout = realpathSync(root);
+  const outsideCheckout = (path) => {
+    const fromCheckout = relative(checkout, path);
+    return isAbsolute(fromCheckout) || fromCheckout === '..' || fromCheckout.startsWith(`..${sep}`);
+  };
+  // TypeScript searches parent directories even when this snapshot has its own node_modules.
+  const hasAmbientDependencies = (path) => {
+    for (let parent = path; ; parent = dirname(parent)) {
+      if (existsSync(join(parent, 'node_modules'))) return true;
+      if (dirname(parent) === parent) return false;
+    }
+  };
+  let scratchParent = realpathSync(tmpdir());
+  if (!outsideCheckout(scratchParent)) {
+    return { status: null, error: new Error('the compiler snapshot must be outside the active checkout') };
+  }
+  if (hasAmbientDependencies(scratchParent)) {
+    // The Windows user Temp folder can contain dependencies from unrelated jobs.
+    const localAppData = process.platform === 'win32' && process.env.LOCALAPPDATA;
+    if (localAppData) scratchParent = realpathSync(localAppData);
+    if (!outsideCheckout(scratchParent) || hasAmbientDependencies(scratchParent)) {
+      return { status: null, error: new Error('the compiler snapshot can see dependencies outside its own install') };
+    }
+  }
+  const scratch = mkdtempSync(join(scratchParent, 'dt-save-tsc-'));
   const start = Date.now();
   try {
-    const isolated = realpathSync(scratch);
-    const fromCheckout = relative(realpathSync(root), isolated);
-    if (!isAbsolute(fromCheckout) && fromCheckout !== '..' && !fromCheckout.startsWith(`..${sep}`)) {
-      return { status: null, error: new Error('the compiler snapshot must be outside the active checkout') };
-    }
-    // TypeScript searches parent directories even when this snapshot has its own node_modules.
-    for (let parent = dirname(isolated); ; parent = dirname(parent)) {
-      if (existsSync(join(parent, 'node_modules'))) {
-        return { status: null, error: new Error('the compiler snapshot can see dependencies outside its own install') };
-      }
-      if (dirname(parent) === parent) break;
-    }
     const source = join(scratch, 'source');
     const git = { cwd: root, env: { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') } };
     execFileSync('git', ['read-tree', sha], git);
