@@ -1828,3 +1828,5 @@
 | 2026-12-30T20:04Z | workflow | KD-296 replacement candidate pins the actual CI target and both wrapper versions. Coltrane can read the mirrored ref. One time-limited rerun remains pending. | 1587924270925873214 | - |
 | 2026-12-30T20:18Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 1587927518084731083 | 1-system-manual/pm/archive/board/2026-12.md (ea0e88e04) |
 | 2026-12-30T20:19Z | workflow | KD-296 Step 4 folds Coltrane's verified population and launch fingerprint findings. One rerun remains pending exact-ref CI and review. | 1587927518084731083 | - |
+| 2026-12-30T20:59Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | KD-296 2026-12-30T20:59Z exact review re-dispatch | 1-system-manual/pm/archive/board/2026-12.md (f0ccf5999) |
+| 2026-12-30T21:00Z | workflow | KD-296 save repair and exact rerun boundary submitted separately at R7. One approved rerun remains unused and Close Merge awaits its reviewed end disposition. | 18db217a9, 1587938133725679637, 1587938170056745067 | - |
