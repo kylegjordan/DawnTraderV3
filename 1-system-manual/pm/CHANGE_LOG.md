@@ -1833,3 +1833,5 @@
 | 2026-12-30T21:54Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-30T21:54:13Z KD-296 checkpoint | 1-system-manual/pm/archive/board/2026-12.md (e6c89581b) |
 | 2026-12-30T22:06Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-30T22:07:42Z KD-296 R13 validation | 1-system-manual/pm/archive/board/2026-12.md (a724a036a) |
 | 2026-12-30T22:07Z | workflow | KD-296 R13 locally validated and sent for exact code and design review. The one rerun remains unused. | 688abecf6 | - |
+| 2026-12-30T22:22Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-30T22:17:51Z Kyle crew pickup | 1-system-manual/pm/archive/board/2026-12.md (2ed755453) |
+| 2026-12-30T22:22Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 2026-12-30T22:17:51Z Kyle crew pickup | 1-system-manual/pm/archive/register/2026-12.md (2ed755453) |
