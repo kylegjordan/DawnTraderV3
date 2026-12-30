@@ -59,6 +59,7 @@ const iAnch = cols.indexOf('anchors');
 const iStat = cols.indexOf('status');
 const iKind = cols.indexOf('kind');
 if (iAnch < 0 || iStat < 0) { console.error('REFUSED: ledger header lacks "anchors" or "status"'); process.exit(2); }
+if (iKind < 0 && process.argv.includes('--require-kind')) { console.error('REFUSED: ledger header lacks "kind"'); process.exit(2); }
 const rows = lines.filter((l) => /^\| KD-\d+ \|/.test(l));
 if (rows.length === 0) { console.error('REFUSED: ledger parsed to zero decisions'); process.exit(2); }
 

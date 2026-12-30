@@ -68,6 +68,9 @@ FINAL={'green','red','not-success','job-set','no-jobs','superseded'}
 PUSH_RECEIPT=re.compile(r'^PUSHED ([0-9a-f]{40})\s*$',re.M)
 PINNED_CI=re.compile(r'chores/run-pinned\.sh["\']?\s+["\']?scripts/crew-tooling/chores/ci-wait\.sh["\']?'
                      r'\s+["\']?([0-9a-f]{40})["\']?\s+["\']?([0-9a-f]{40})(?=$|[\s"\'|;&])')
+PINNED_INVOCATION=re.compile(r'chores/run-pinned\.sh["\']?\s+["\']?scripts/crew-tooling/chores/(stage|commit-push|ci-wait)\.sh["\']?'
+                             r'\s+["\']?([0-9a-f]{40})["\']?\s+--receipt-id\s+["\']?([0-9a-f]{32})(?=$|[\s"\'])'
+                             r'["\']?(?:\s+["\']?([0-9a-f]{40})(?=$|[\s"\'|;&]))?')
 CHAIN_SCRIPTS={SAVE:{'stage','commit-push'},CI:{'ci-wait'},COMMS:{'post'}}
 Call=collections.namedtuple('Call','stream turn command failed result clone t0 t1',defaults=('',0.0,0.0))
 def text(x):
@@ -115,7 +118,12 @@ def wrappers(e):
 
 def pinned_ci_launch(command):
     """The measured invocation names the waiter blob first and the checked commit second."""
-    launches=PINNED_CI.findall(command.replace('\\','/'))
+    normalized=command.replace('\\','/')
+    identified=PINNED_INVOCATION.findall(normalized)
+    if identified:
+        script,blob,_,target=identified[0]
+        return (blob,target) if len(identified)==1 and script=='ci-wait' and target else None
+    launches=PINNED_CI.findall(normalized)
     return launches[0] if len(launches)==1 else None
 
 
@@ -133,18 +141,32 @@ def prove(events,rows,verified_ci=False,duty=None,ambiguous=None):
     (two waits side by side each get their own), then one that is named and stamped, then the earliest finish. Two that
     finish in the same second: the one that shows the row's commit, which is the clone's HEAD and not the commit waited on."""
     by=collections.defaultdict(list); won=collections.defaultdict(list)
-    launches={}
+    launches={}; invocations=collections.defaultdict(list)
     for i,e in enumerate(events):
         names,stamped=wrappers(e)
         if names: by[e.clone].append((i,e,names,stamped))
         if verified_ci and 'ci-wait' in names:
             launches[i]=pinned_ci_launch(e.command)
+        verified=PINNED_INVOCATION.findall(e.command.replace('\\','/')) if verified_ci else []
+        if len(verified)==1:
+            script,blob,nonce,target=verified[0]
+            invocations[e.clone,nonce].append((i,e,script,blob,target))
     def full(i,e,script):
         runs=len(CI_FAIL.findall(e.result))+len(ci_green_refs(e.result)) if script=='ci-wait' else 0
         runs=runs or SCRIPT.findall(e.command.replace('\\','/')).count(script)
         return sum(r['script']==script for r in won[i])>=runs
+    receipt_count=collections.Counter((r['clone'],r['invocation']) for r in rows if r.get('invocation')) if verified_ci else {}
     for r in sorted(rows,key=lambda r:r['t']):
-        if r.get('duty_ambiguous'):
+        if r.get('duty_ambiguous') or r.get('invalid_invocation'):
+            continue
+        if verified_ci and r.get('invocation'):
+            key=r['clone'],r['invocation']
+            candidates=invocations.get(key,[])
+            if len(candidates)==1 and receipt_count[key]==1:
+                i,e,script,blob,target=candidates[0]
+                if (r['script']==script and r.get('blob')==blob and r.get('blob_attested') is True and
+                    (script!='ci-wait' or target==r.get('ci_target')) and fits(e,False,r)):
+                    won[i].append(r)
             continue
         c=[]
         for i,e,names,stamped in by[r['clone']]:
@@ -197,7 +219,7 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
                     if verified_save_blob and r['script']=='commit-push' and r.get('blob_attested') is True and r['stage']=='push-unconfirmed':
                         errors[SAVE]['push-unconfirmed']+=1
                         notes['unreconciled unconfirmed push']+=1
-                    if verified_save_blob and r.get('duty_ambiguous'):
+                    if verified_save_blob and (r.get('duty_ambiguous') or r.get('invalid_invocation')):
                         notes['unreconciled duty boundary']+=1
                         if r['script'] in CHAIN_SCRIPTS[SAVE]:
                             errors[SAVE]['unmapped-stage']+=1
@@ -327,15 +349,19 @@ def verified_prefix(events, rows, stop):
     return kept,[r for r in rows if r['line']<=end_line]
 
 
-def verified_duty_slice(events, rows, spans):
+def verified_duty_slice(events, rows, spans, require_invocation=False):
     # Starts and finishes on different duty segments are outside this cohort.
     eligible={i: (start,end) for i,e in enumerate(events) for start,end in spans if start<=e.t0<e.t1<end}
-    rejected=set(); ambiguous=set()
+    if require_invocation:
+        rows=[dict(r,invalid_invocation=True) if r.get('blob_attested') is True and
+              r['script'] in CHAIN_SCRIPTS[SAVE]|CHAIN_SCRIPTS[CI] and not r.get('invocation') else r for r in rows]
+    rejected=set(); ambiguous=set(); matched=set()
     for i,linked in prove(events,rows,verified_ci=True,duty=eligible,ambiguous=ambiguous).items():
+        matched.update(id(r) for r in linked)
         span=eligible.get(i)
         rejected.update(id(r) for r in linked if not span or not span[0]<=r['t']<span[1])
     return ([e for i,e in enumerate(events) if i in eligible],
-            [dict(r,duty_ambiguous=True) if id(r) in ambiguous else r
+            [dict(r,duty_ambiguous=True) if id(r) in ambiguous or (require_invocation and r.get('invocation') and id(r) not in matched) else r
              for r in rows if id(r) not in rejected and any(start<=r['t']<end for start,end in spans)])
 
 
@@ -520,6 +546,32 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
         assert result[1][SAVE]['push-unconfirmed']==measure.notes['unreconciled unconfirmed push']==1
         result=measure([[Call(*population[0])._replace(result='',failed=True)]],[unconfirmed],verified_save_blob=blob,verified_ci_blob=ci_blob)
         assert result[1][SAVE]['push-unconfirmed']==1 and measure.notes['unreconciled unconfirmed push']==0
+        # At the real rerun gate, each invocation is uniquely named in the command and its receipt.
+        def identified(e,r,i):
+            nonce=f'{i+1:032x}'
+            command=f"bash scripts/crew-tooling/chores/run-pinned.sh scripts/crew-tooling/chores/{r['script']}.sh {r['blob']} --receipt-id {nonce} {r.get('ci_target','')}"
+            return e._replace(command=command),dict(r,invocation=nonce)
+        on_duty[-1]=on_duty[-1]._replace(result='',failed=True)
+        duty_records[-1]=timeout
+        identified_calls=[]; identified_rows=[]
+        for i,(e,r) in enumerate(zip([*on_duty,crossing],[*duty_records,timeout])):
+            e,r=identified(e,r,i)
+            identified_calls.append(e); identified_rows.append(r)
+        for items in (identified_rows,list(reversed(identified_rows))):
+            cut_calls,cut_rows=verified_duty_slice(identified_calls,items,[(0,boundary)],require_invocation=True)
+            result=measure([cut_calls],cut_rows,verified_save_blob=blob,verified_ci_blob=ci_blob)
+            assert (result[3][CI],result[1][CI]['still-running-wait'],result[1][CI]['unmapped-stage'])==(79,17,0)
+            assert verdict(79,17,49,385)=='PAUSE'
+        duplicated=[*identified_rows,identified_rows[-2]]
+        cut_calls,cut_rows=verified_duty_slice(identified_calls,duplicated,[(0,boundary)],require_invocation=True)
+        result=measure([cut_calls],cut_rows,verified_save_blob=blob,verified_ci_blob=ci_blob)
+        assert (result[3][CI],result[1][CI]['unmapped-stage'],measure.notes['unreconciled duty boundary'])==(78,2,2)
+        orphan_cmd,unconfirmed=identified(Call(*population[0]),unconfirmed,900)
+        irrelevant=orphan_cmd._replace(command=orphan_cmd.command.replace(blob,'c'*40),t1=12,failed=True)
+        cut_calls,cut_rows=verified_duty_slice([irrelevant],[unconfirmed],[(0,10)],require_invocation=True)
+        result=measure([cut_calls],cut_rows,verified_save_blob=blob,verified_ci_blob=ci_blob)
+        assert result[1][SAVE]['push-unconfirmed']==measure.notes['unreconciled unconfirmed push']==1
+        print('PASS: literal receipt IDs preserve 17 of 79 CI timeouts and the hard stop on a Save with no matching command')
         print('PASS: same-second append order freezes 204 of 205 waits, and duty boundaries exclude in-flight calls')
         sys.exit(0)
     wait=f'bash chores/ci-wait.sh {"a"*40}'
@@ -734,7 +786,7 @@ def window(S,E,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob
             else [list(source(start,end)) for source in srcs])
   if verified_save_blob and not evidence_in:
     spans=verified_spans(start.timestamp(),end.timestamp())
-    calls,rows=verified_duty_slice([Call(*e) for e in events[0]],rows,spans)
+    calls,rows=verified_duty_slice([Call(*e) for e in events[0]],rows,spans,require_invocation=True)
     events=[calls]
     stop=None
     if ci_limit:

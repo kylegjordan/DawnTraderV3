@@ -46,10 +46,11 @@ mkdir -p "$(dirname "$waiter")" "$W/bin"
 cp "$H/_ledger.sh" "$H/run-pinned.sh" "$(dirname "$waiter")/"
 { echo 'echo "APPROVED CI SCRIPT EXECUTED"'; cat "$H/ci-wait.sh"; } > "$waiter"
 LAUNCH_BLOB=$(git hash-object -w --no-filters "$waiter") || exit 1
+INVOCATION=11111111111111111111111111111111
 printf 'exit 98\n' > "$W/mid-replacement"
-CI_REPLACEMENT="$W/mid-replacement" CI_RUNNING="$waiter" bash "$launcher" "$waiter" "$LAUNCH_BLOB" "$S" > "$W/ci-output" &&
+CI_REPLACEMENT="$W/mid-replacement" CI_RUNNING="$waiter" bash "$launcher" "$waiter" "$LAUNCH_BLOB" --receipt-id "$INVOCATION" "$S" > "$W/ci-output" &&
   grep -qx 'exit 98' "$waiter" && grep -qx 'APPROVED CI SCRIPT EXECUTED' "$W/ci-output" &&
-  tail -n 1 "$CHORE_LEDGER" | grep -q "\"script\":\"ci-wait\",\"blob\":\"$LAUNCH_BLOB\".*\"blob_attested\":true" &&
+  tail -n 1 "$CHORE_LEDGER" | grep -q "\"script\":\"ci-wait\",\"blob\":\"$LAUNCH_BLOB\".*\"blob_attested\":true,\"invocation\":\"$INVOCATION\"" &&
   echo 'PASS pinned CI still certifies the executed version when the path changes during the wait' || { echo 'FAIL CI mid-run fingerprint'; F=1; }
 
 cat > "$W/bin/git" <<'G'

@@ -242,11 +242,44 @@ PATH="$W/fake-tsc:$PATH" pinned_save --resume "$SAVED" >"$W/real-regression" 2>"
 t 'k8c real comparator reports a regression as guard-refused' $? 79
 expect_save_guard guard-refused
 grep -q 'typecheck regressed above baseline' "$E" || { echo 'FAIL k8c comparator failed for a different reason'; F=1; }
+printf '#!/usr/bin/env bash\nexit 127\n' > "$W/fake-tsc/npx"
+printf '@exit /b 127\n' > "$W/fake-tsc/npx.cmd"
+PATH="$W/fake-tsc:$PATH" pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
+t 'k8d compiler launch failure blocks even an empty valid baseline' "${PIPESTATUS[0]}" 79
+expect_save_guard guard-incomplete
 echo 'process.exit(0)' > scripts/check-tsc-baseline.mjs
 pinned_save --resume "$SAVED" >"$W/resume" 2>"$E"
 t 'k9 ready comparator allows the exact pending push' $? 0
 grep -qx "PUSHED $SAVED" "$W/resume" &&
   [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$SAVED" ] || { echo "FAIL k9 exact SHA readback"; F=1; }
+
+# The real PM decision hook must differentiate an unreadable staged ledger from an uncited placement.
+git clone -q -b main "$W/origin.git" "$W/DawnTraderV3-pm" && cd "$W/DawnTraderV3-pm" || exit 1
+git config user.email t@t; git config user.name t
+mkdir -p .claude/hooks "$chores" scripts/pm 1-system-manual/pm
+write_save_guard_stubs
+save_settings
+cp "$H/_ledger.sh" "$H/run-guards.mjs" "$chores/"
+cp "$H/../../../.claude/hooks/guard-pm-decisions.mjs" .claude/hooks/
+cp "$H/../../pm/reconcile-decisions.mjs" scripts/pm/
+save_blob=$(git hash-object -w --no-filters "$H/commit-push.sh") || exit 1
+export PM_RECONCILE_REF=origin/main PM_SLOT_MISS_LOG="$W/pm-misses.log" PM_SLOT_PROBE_LOG="$W/pm-probe.log"
+H0=$(git rev-parse HEAD)
+ledger=1-system-manual/pm/DECISIONS.md
+printf '%s\n' '| Bad header | date | anchors | status | kind |' '| KD-999 | 2026-12-30 | none | OPEN | placement |' > "$ledger"
+bash "$H/stage.sh" "$ledger" >"$W/staged" || exit 1
+TOKEN=$(sed -n 's/^STAGED //p' "$W/staged")
+pinned_save --receipt-id 00000000000000000000000000000001 --staged "$TOKEN" "$W/msg" "$ledger" 2>&1 | tail -1 >"$E"
+t 'k10 unreadable decision ledger blocks before commit' "${PIPESTATUS[0]}" 79
+expect_save_guard guard-incomplete
+tail -1 "$CHORE_LEDGER" | grep -q '"invocation":"00000000000000000000000000000001"' || { echo 'FAIL k10 receipt identifier'; F=1; }
+printf '%s\n' '| D | date | anchors | status | kind |' '| KD-999 | 2026-12-30 | none | OPEN | placement |' > "$ledger"
+bash "$H/stage.sh" "$ledger" >"$W/staged" || exit 1
+TOKEN=$(sed -n 's/^STAGED //p' "$W/staged")
+pinned_save --receipt-id 00000000000000000000000000000002 --staged "$TOKEN" "$W/msg" "$ledger" 2>&1 | tail -1 >"$E"
+t 'k11 readable decision ledger still refuses uncited placement' "${PIPESTATUS[0]}" 79
+expect_save_guard guard-refused
+[ "$(git rev-parse HEAD)" = "$H0" ] || { echo 'FAIL k10/k11 created a commit'; F=1; }
 # post.sh argument refusals (Langston r3 C-2/C-3); each refuses before any network step; a hang fails at the 10 s timeout.
 timeout 10 bash "$H/post.sh" --sender >/dev/null 2>&1; t "i1 post.sh dangling --sender refused, no hang" $? 64
 timeout 10 bash "$H/post.sh" --sender "PM Claude" --notifyy f1 >/dev/null 2>&1; t "i2 post.sh unknown option refused" $? 64

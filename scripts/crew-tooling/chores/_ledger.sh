@@ -20,9 +20,11 @@ fi
 readonly CHORE_BLOB CHORE_BLOB_ATTESTED
 CHORE_CI_TARGET=
 chore_ledger() { # <exit> <stage>
-  printf '{"ts":"%s","script":"%s","blob":"%s","clone":"%s","head":"%s","exit":%s,"stage":"%s","crew":"%s","ci_target":"%s","blob_attested":%s}\n' \
+  local invocation=
+  if [ "$CHORE_BLOB_ATTESTED" = true ] && [[ "${CHORE_INVOCATION_ID:-}" =~ ^[0-9a-f]{32}$ ]]; then invocation=$CHORE_INVOCATION_ID; fi
+  printf '{"ts":"%s","script":"%s","blob":"%s","clone":"%s","head":"%s","exit":%s,"stage":"%s","crew":"%s","ci_target":"%s","blob_attested":%s,"invocation":"%s"}\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SCRIPT" "$CHORE_BLOB" "$(_chore_clone)" \
-    "$(git rev-parse HEAD)" "$1" "$2" "$(_chore_crew)" "${CHORE_CI_TARGET:-}" "$CHORE_BLOB_ATTESTED" >> "$CHORE_LEDGER"
+    "$(git rev-parse HEAD)" "$1" "$2" "$(_chore_crew)" "${CHORE_CI_TARGET:-}" "$CHORE_BLOB_ATTESTED" "$invocation" >> "$CHORE_LEDGER"
 }
 chore_fail() { # <stage> <exit> <message>
   echo "CHORE-FAIL $SCRIPT stage=$1: $3" >&2; chore_ledger "$2" "$1"; exit "$2"

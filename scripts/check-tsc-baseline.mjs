@@ -61,7 +61,7 @@ import { dirname, join } from 'node:path';
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_PATH = join(REPO_ROOT, '.tsc-baseline.json');
 
-function runTsc() {
+function runTsc({ requireDiagnosticsOnFailure = false } = {}) {
   // #579 (B-TSC-BASELINE-FIX): force a NON-INCREMENTAL full check.
   // tsconfig sets `incremental: true` with a persisted tsBuildInfoFile. That makes
   // consecutive tsc runs NON-DETERMINISTIC: a run against a STALE buildinfo (e.g. right
@@ -95,6 +95,10 @@ function runTsc() {
   } catch (e) {
     // tsc exits 1 on type errors; that is expected — capture its output.
     output = (e.stdout || '') + (e.stderr || '');
+    if (requireDiagnosticsOnFailure && (e.signal || ![1, 2].includes(e.status) || parseErrors(output).total === 0)) {
+      console.error(`[baseline] ERROR: compiler did not complete (exit ${e.status ?? e.code ?? e.signal ?? 'unknown'})\n${output}`);
+      exit(2);
+    }
   }
   return output;
 }
@@ -298,7 +302,7 @@ function compareBaseline({ regenAcknowledged }) {
   }
 
   console.log('[baseline] Running tsc and comparing to baseline...');
-  const output = runTsc();
+  const output = runTsc({ requireDiagnosticsOnFailure: true });
   const { counts, total } = parseErrors(output);
 
   // Polish (Langston chunk-5 observation 1): silent-tsc-crash sanity check.

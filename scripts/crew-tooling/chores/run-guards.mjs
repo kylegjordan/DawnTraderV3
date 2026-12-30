@@ -58,7 +58,8 @@ if (required.length) {
 // spawnSync cannot do this: by the time it returns ETIMEDOUT the root is dead and its children can no longer be found from it.
 function runGuard(cmd, timeout, input) {
   return new Promise((done) => {
-    const c = spawn('bash', ['-c', cmd], { cwd: top, env: { ...process.env, CLAUDE_PROJECT_DIR: top, DAWNTRADER_CHORE_GUARD: '1' } });
+    const c = spawn('bash', ['-c', cmd], { cwd: top, env: { ...process.env, CLAUDE_PROJECT_DIR: top,
+      DAWNTRADER_CHORE_GUARD: '1', DAWNTRADER_CHORE_REQUIRE_SAVE_GUARDS: required.length ? '1' : '0' } });
     let stdout = '', stderr = '', error;
     c.stdout.setEncoding('utf8').on('data', (d) => (stdout += d));
     c.stderr.setEncoding('utf8').on('data', (d) => (stderr += d));

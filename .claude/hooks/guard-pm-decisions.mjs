@@ -27,6 +27,14 @@ const MISS_LOG = process.env.PM_SLOT_MISS_LOG || join(homedir(), '.claude', 'pm-
 const LEDGER = '1-system-manual/pm/DECISIONS.md';
 const RECONCILE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'scripts', 'pm', 'reconcile-decisions.mjs');
 const miss = (why) => { try { mkdirSync(dirname(MISS_LOG), { recursive: true }); appendFileSync(MISS_LOG, `${new Date().toISOString()} guard-pm-decisions ${why}\n`); } catch { /* never break the hook */ } };
+function incomplete(why) {
+  miss(why);
+  if (process.env.DAWNTRADER_CHORE_REQUIRE_SAVE_GUARDS === '1') {
+    console.error(`CHORE-GUARD incomplete\n${why}`);
+    process.exit(2);
+  }
+  process.exit(0);
+}
 const GIT_COMMIT = /\bgit(?:\s+(?:-[A-Za-z]\s+\S+|--[\w-]+(?:=\S+)?|-[A-Za-z]+))*\s+commit\b/;
 
 function names(cwd, args) { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean); }
@@ -57,16 +65,20 @@ process.stdin.on('end', () => {
     if (!trigger.has(LEDGER)) process.exit(0);
 
     const args = [RECONCILE, '--index'];
+    if (process.env.DAWNTRADER_CHORE_REQUIRE_SAVE_GUARDS === '1') args.push('--require-kind');
     if (process.env.PM_RECONCILE_REF) args.push(`--ref=${process.env.PM_RECONCILE_REF}`);
     let out = '', status = 0;
     try { out = execFileSync(process.execPath, args, { cwd: dirEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 }); }
-    catch (e) { status = typeof e.status === 'number' ? e.status : -1; out = String(e.stdout || ''); if (status === 2 || status < 0) { miss(`reconcile could not read (exit ${status}): ${String(e.stderr || '').split('\n')[0]}`); process.exit(0); } }
+    catch (e) {
+      status = typeof e.status === 'number' ? e.status : -1;
+      out = String(e.stdout || '');
+      if (status !== 1) incomplete(`reconcile could not read (exit ${status}): ${String(e.stderr || '').split('\n')[0]}`);
+    }
     const placement = out.split(/\r?\n/).filter((l) => l.includes('PLACEMENT:'));
     if (placement.length) blocked = { placement, viaFallback };
     else if (status === 1) process.stderr.write(`guard-pm-decisions: anchor warnings (not blocking):\n${out}\n`);
   } catch (e) {
-    miss(`fault: ${String(e && e.message).split('\n')[0]}`);
-    process.exit(0);
+    incomplete(`fault: ${String(e && e.message).split('\n')[0]}`);
   }
   if (blocked) {
     process.stderr.write(
