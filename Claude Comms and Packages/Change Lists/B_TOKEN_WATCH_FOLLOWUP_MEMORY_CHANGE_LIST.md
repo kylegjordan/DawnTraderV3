@@ -2427,3 +2427,13 @@ Follow-up `40715136da694fb0b51a2813f713bf4a` completed naturally at 11:36:06.005
 Current successor `ba8dc1610dcd4beb8e6dd62eb067d7ee` started at 11:36:06.021613 UTC. Lock PID 3234867 was alive in the same service cgroup as main PID 3234865, with heartbeat 12:33:09.194079 UTC. The invocation remained in flight and ungraded. This is the owner readback, NOT RE-READ by a fresh reader.
 
 Next summary 13:12 UTC. Read the successor at natural terminal or its 15:36:06.021613 UTC four-hour boundary. Keep Step 7, both before-copies, KD-217 and separate Term 3. Birth Cap's independent OFF return stays projected for 12:49:20 UTC. OLD, NEW and PM receipt `1587811456663949325`.
+
+### Dec 30 13:12 UTC scheduled P10 readback and natural terminal
+
+Recovered from the staging journal at 13:33:35.604356 UTC. Summary invocation `f717b0f9f86c4846b8b3b259e74a5ecc` started at 13:12:00.398570 UTC, skipped on the follow-up lock held by PID 3284547 at 13:12:00.452254 UTC and exited 0. The 87,945-byte publication was generated at 13:11:32.464736 UTC, 27.987 seconds before the skip.
+
+Follow-up `ba8dc1610dcd4beb8e6dd62eb067d7ee` completed naturally at 13:11:52.357955 UTC with exit 0, ahead of its 15:36:06.021613 UTC boundary. The single matched stop-post passed all four grader legs. It read one bucket, with zero behind and zero skipped too old. Four-term peak was 284,568,616 B. Child RSS was 302,968 KiB, with 11,480 samples, 99.92% coverage and a 0.558 s longest gap. The measured population is 26 PASS and one excluded LOCK-BUSY. FIXED stands and no stop term fired.
+
+Successor `f7c3650ce99349c5a04bb0f791b163ed` started at 13:11:52.368310 UTC. Lock PID 3284547 was alive in the same service cgroup as main PID 3284546, with heartbeat 13:32:53.389555 UTC. It was still in flight and ungraded. This is the owner readback, NOT RE-READ by a fresh reader.
+
+Next summary 14:12 UTC. Read the successor at natural terminal or its 17:11:52.368310 UTC four-hour boundary. Keep Step 7, the installed fix, both before-copies, KD-217 and separate Term 3. Birth Cap's independent ON and full first minute remain tied to the actual 13:43:20 UTC projection. OLD, NEW and PM receipt `1587826080473944116`.
