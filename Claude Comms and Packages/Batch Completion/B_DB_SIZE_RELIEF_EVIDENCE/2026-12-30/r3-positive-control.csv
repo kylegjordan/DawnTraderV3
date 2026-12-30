@@ -1,0 +1,6 @@
+BEGIN
+snapshot_utc
+2026-12-30 06:01:12.426264
+source_table,partition_label,tier,state,completeness_basis,hot_partition_dropped_at
+signal_eval_provenance,2026-09-30,warm,active,source-count-matched,2026-10-31 03:49:52.950899+00
+COMMIT
