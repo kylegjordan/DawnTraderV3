@@ -35,7 +35,7 @@ from datetime import datetime, timezone
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'clsdef.py')).read().split('tot=collections.Counter()')[0])
 sys.stdout.reconfigure(encoding='utf-8')
 NS=int(sys.argv[sys.argv.index('--sample')+1]) if '--sample' in sys.argv else 0
-args=[x for i,x in enumerate(sys.argv[1:],1) if not x.startswith('--') and sys.argv[i-1] not in ('--sample','--crew','--verified-save-blob','--verified-ci-blob') and '--baseline' not in sys.argv[max(0,i-2):i]]
+args=[x for i,x in enumerate(sys.argv[1:],1) if not x.startswith('--') and sys.argv[i-1] not in ('--sample','--crew','--verified-stage-blob','--verified-save-blob','--verified-ci-blob') and '--baseline' not in sys.argv[max(0,i-2):i]]
 a=args
 S=a[0] if len(a)>0 else '2026-12-01T09'; E=a[1] if len(a)>1 else '2026-12-07T10:40'
 SAVE,CI,COMMS,DEP='git save/sync','CI','comms (Discord, wake watcher)','deploy'
@@ -149,7 +149,7 @@ def prove(events,rows,verified_ci=False):
     return won
 
 
-def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None):
+def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob=None):
     """rows=None is the r12 reading (shell results only). With ledger rows, wrapper results must be proved by one."""
     calls=collections.Counter()
     errors=collections.defaultdict(collections.Counter)
@@ -176,13 +176,30 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None):
             chain=CI if ci_failure or green else cat('Bash',{'command':command})
             if chain not in MECH:
                 continue
-            turns[chain].add(turn)
-            calls[chain]+=1
             mine=[r for r in won.get(i,[]) if r['script'] in CHAIN_SCRIPTS.get(chain,())]
             named=bool(CHAIN_SCRIPTS.get(chain,set())&set(SCRIPT.findall(command.replace('\\','/'))))
             unproved=rows is not None and chain==CI and not mine and (ci_failure or green or named)
             if unproved: notes['CI stamp without a row' if ci_failure or green else 'CI script named, no row']+=1
-            bad=next((r for r in mine if r['exit']!=0),None)
+            eligible=mine
+            measured_call=True
+            if verified_save_blob and chain==SAVE:
+                pins={'stage':verified_stage_blob,'commit-push':verified_save_blob}
+                eligible=[r for r in mine if r.get('blob')==pins.get(r['script'])]
+                if len(eligible)!=len(mine): errors[SAVE]['unexpected-save-version']+=1
+                measured_call=bool(eligible)
+            elif verified_save_blob and chain==CI:
+                refs=ci_refs(command,result,green,ci_failure)
+                sha=next(iter(refs)) if len(refs)==1 else None
+                eligible=[r for r in mine if r.get('blob')==verified_ci_blob and r.get('ci_target')==sha]
+                if any(r.get('blob')!=verified_ci_blob for r in mine): errors[CI]['unexpected-ci-version']+=1
+                if mine and not eligible: notes['CI target missing or different in ledger']+=1
+                measured_call=bool(eligible) and (sha in pending_saves or sha in measured_saves)
+            if measured_call:
+                turns[chain].add(turn)
+                calls[chain]+=1
+            else:
+                notes[f'{chain}: calls outside verified cohort']+=1
+            bad=next((r for r in (eligible if measured_call else mine) if r['exit']!=0),None)
             if bad: notes[f"failed with stage {bad['script']} {bad['stage']}"]+=1
             if bad and not failed and not ci_failure: notes[chain+': failure only the ledger shows']+=1
             marker=CHORE_FAIL.search(f"CHORE-FAIL {bad['script']} stage={bad['stage']}:") if bad else ci_failure
@@ -191,7 +208,10 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None):
                 if chain==CI and cause=='mistake':
                     if marker and marker[2]=='timeout': cause='still-running-wait'
                     elif not marker and GATE.search(command) and UNFINISHED.search(result) and 'unexpected token' not in result: cause='still-running-check'; checks.append((file,turn,command,result))
-                errors[chain][cause]+=1
+                if measured_call or (named and cause in ('unmapped-stage','push-unconfirmed')):
+                    errors[chain][cause]+=1
+                else:
+                    notes[f'{chain}: outside-cohort result {cause}']+=1
                 if chain==SAVE:
                     samples.append((command[:160].replace('\n',' '),result[:220].replace('\n',' '),cause))
             receipts=[r for r in mine if r['script']=='commit-push' and r['exit']==0 and r['stage']=='pushed']
@@ -201,31 +221,20 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None):
                 if chain==SAVE:
                     if completed_direct:
                         notes['shell-only saves excluded from verified intervals']+=1
-                    if any(r.get('blob')!=verified_save_blob for r in mine if r['script']=='commit-push'):
-                        errors[SAVE]['unexpected-save-version']+=1
                     stamped=set(PUSH_RECEIPT.findall(result))
                     proved={r.get('head') for r in receipts if r.get('blob')==verified_save_blob and r.get('head') in stamped}
-                    if any(r.get('blob')==verified_save_blob and r.get('head') not in stamped for r in receipts):
+                    if any(r.get('blob')==verified_save_blob and r.get('head') not in stamped for r in receipts) or (named and stamped and not proved):
                         errors[SAVE]['push-unconfirmed']+=1
                     new_saves=proved-pending_saves-measured_saves
                     pending_saves.update(new_saves)
                     done[SAVE]+=len(new_saves)
-                elif chain==CI and mine:
-                    refs=ci_refs(command,result,green,ci_failure)
-                    ci_receipts=[r for r in mine if r['script']=='ci-wait']
-                    if any(r.get('blob')!=verified_ci_blob for r in ci_receipts):
-                        errors[CI]['unexpected-ci-version']+=1
-                    if len(refs)==1:
-                        sha,=refs
-                        matched=[r for r in ci_receipts if r.get('blob')==verified_ci_blob and r.get('ci_target')==sha]
-                        if ci_receipts and not matched:
-                            notes['CI target missing or different in ledger']+=1
-                        if matched and sha in pending_saves:
-                            pending_saves.remove(sha); measured_saves.add(sha)
-                            done[CI]+=1
-                        if sha in measured_saves and sha not in answered_saves and any(r['stage'] in FINAL for r in matched):
-                            answered_saves.add(sha)
-                            done['CI answered']+=1
+                elif chain==CI and measured_call:
+                    if sha in pending_saves:
+                        pending_saves.remove(sha); measured_saves.add(sha)
+                        done[CI]+=1
+                    if sha not in answered_saves and any(r['stage'] in FINAL for r in eligible):
+                        answered_saves.add(sha)
+                        done['CI answered']+=1
                 if chain in (SAVE,CI):
                     continue
             if chain==SAVE and (receipts or completed_direct):
@@ -300,7 +309,29 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
             _,errors,_,counts,_=measure([stamped],[approved,*wait_rows],verified_save_blob=blob,verified_ci_blob=ci_blob)
             assert (counts[SAVE],counts[CI],counts['CI answered'])==(1,wanted,wanted)
             assert errors[CI]['unexpected-ci-version']==int(i>=3)
-        print('PASS: save failure classifications, unknown stage isolation, and verified save counting')
+        population=[]
+        population_rows=[]
+        for i in range(204):
+            target=f'{i+1:040x}'
+            t=i*30
+            jobs='\n'.join(sorted(CI_SUCCESS_ROW_SETS[2]))+f'\nCI GREEN 7/7 {target}'
+            population.extend([('fixture',i,command,False,f'PUSHED {target}','old',t,t+8),
+                               ('fixture',i,f'bash chores/ci-wait.sh {target}',False,jobs,'old',t+10,t+18)])
+            population_rows.extend([dict(approved,t=t+7,head=target),
+                                    dict(wait_rows[-1],t=t+17,ci_target=target)])
+        for i in range(31):
+            t=6120+i*10
+            population.append(('fixture',205+i,'gh run view abc',True,'Exit code 1\nlookup failed','old',t,t+8))
+        result=measure([population],population_rows,verified_save_blob=blob,verified_ci_blob=ci_blob)
+        assert result[3][CI]==204 and result[1][CI]['mistake']==0 and result[0][CI]==204
+        assert measure.notes[f'{CI}: outside-cohort result mistake']==31
+        target=population_rows[1]['ci_target']
+        t=6500
+        population.append(('fixture',236,f'bash chores/ci-wait.sh {target}',True,f'CHORE-FAIL ci-wait stage=no-run: no CI run found for {target}','old',t,t+8))
+        population_rows.append(dict(population_rows[1],t=t+7,stage='no-run',exit=3))
+        result=measure([population],population_rows,verified_save_blob=blob,verified_ci_blob=ci_blob)
+        assert result[3][CI]==204 and result[1][CI]['mistake']==1 and result[0][CI]==205
+        print('PASS: verified Save and CI cohorts, exact CI target, and unrelated CI failures isolated')
         sys.exit(0)
     wait=f'bash chores/ci-wait.sh {"a"*40}'
     cancellation='CHORE-FAIL ci-wait stage=superseded: run 1 cancelled with no jobs'
@@ -491,13 +522,13 @@ def codex_events(start,end):
     r=f"Exit code {rc}\n{d.get('aggregatedOutput') or ''}" if e else (d.get('aggregatedOutput') or '')
     yield th,tu,d.get('command',''),e,r,d['cwd'].rsplit('-',1)[-1].lower(),(t0 or 0)/1000,(t1 or t0 or 0)/1000
 srcs={'claude':[claude_events],'codex':[codex_events],'both':[claude_events,codex_events]}[CREW]
-def window(S,E,verified_save_blob=None,verified_ci_blob=None):
+def window(S,E,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob=None):
   global files,no_finish
   files=no_finish=0
   start,end=utc_stamp(S),utc_stamp(E); events=[list(source(start,end)) for source in srcs]
   rows=[r for r in ledger_rows() if start.timestamp()<=r['t']<end.timestamp() and (CREW=='both' or r.get('crew')==CREW)]
   shell=measure(events)[1::2]          # r12 reading of the same events: errors, attempts
-  calls,err,turns,done,samples=measure(events,rows,verified_save_blob,verified_ci_blob); notes=measure.notes; checks=measure.checks
+  calls,err,turns,done,samples=measure(events,rows,verified_save_blob,verified_ci_blob,verified_stage_blob); notes=measure.notes; checks=measure.checks
   print(f'\ncrew {CREW} · window {S}..{E} · streams read {files} (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)')
   print(f'run ledger: {len(rows)} rows in the window, {notes.pop("rows matched",0)} matched to a command; background chore commands with no recorded finish {no_finish}; {dict(notes)}')
   print('chain | completed attempts (shell-only count) | Bash calls | turns | mistakes (shell-only count) | still running: wait / check | traffic / environment / intentional / probe | newly caught | CI cancelled before jobs | unmapped stage / push unconfirmed / unexpected save or CI version | commands per attempt | turns per attempt | mistakes per 100 attempts')
@@ -528,12 +559,13 @@ def verified_blob(flag):
 
 verified_save_blob=verified_blob('--verified-save-blob')
 verified_ci_blob=verified_blob('--verified-ci-blob')
-if bool(verified_save_blob)!=bool(verified_ci_blob):
-  sys.exit('Verified measurement requires both script blobs')
+verified_stage_blob=verified_blob('--verified-stage-blob')
+if any((verified_save_blob,verified_ci_blob,verified_stage_blob)) and not all((verified_save_blob,verified_ci_blob,verified_stage_blob)):
+  sys.exit('Verified measurement requires the stage, save and CI script blobs')
 
 if '--baseline' in sys.argv:
   # Every rule is published, including the one that breaches (Langston 1585148626013917257 item 2).
-  i=sys.argv.index('--baseline'); bd,be=window(sys.argv[i+1],sys.argv[i+2]); od,oe=window(S,E,verified_save_blob,verified_ci_blob)
+  i=sys.argv.index('--baseline'); bd,be=window(sys.argv[i+1],sys.argv[i+2]); od,oe=window(S,E,verified_save_blob,verified_ci_blob,verified_stage_blob)
   W,K='still-running-wait','still-running-check'
   print('\nPAUSE RULE: mistakes > expected + 2*sqrt(expected), once expected reaches 10. chain and rule | baseline | observed | expected | line | verdict')
   for label,chain,base,obs in (
@@ -547,4 +579,4 @@ if '--baseline' in sys.argv:
       print(f'{label} | {b} of {bd[chain]} | {o} of {od[chain]} | ungraded: check unmapped stages, push confirmation and script versions'); continue
     x,l=line(od[chain],b,bd[chain]); print(f'{label} | {b} of {bd[chain]} | {o} of {od[chain]} | {x:.1f} | {l:.1f} | {verdict(od[chain],o,b,bd[chain])}')
 else:
-  window(S,E,verified_save_blob,verified_ci_blob)
+  window(S,E,verified_save_blob,verified_ci_blob,verified_stage_blob)

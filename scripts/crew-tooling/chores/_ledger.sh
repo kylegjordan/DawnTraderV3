@@ -5,12 +5,13 @@ CHORE_LEDGER="${CHORE_LEDGER:-$HOME/.claude/chore-runs.jsonl}"
 _chore_clone() { git rev-parse --show-toplevel || pwd; }
 # Which crew ran it (KD-246, both crews share the clones): Claude Code sets CLAUDECODE, Codex sets CODEX_THREAD_ID.
 _chore_crew() { if [ -n "${CLAUDECODE:-}" ]; then echo claude; elif [ -n "${CODEX_THREAD_ID:-}" ]; then echo codex; else echo unknown; fi; }
-# Each line also names WHICH version ran (Langston C-4): the script's blob hash and the clone's HEAD.
-CHORE_SELF="${CHORE_SELF:-$0}"
+# Capture the entry script before work starts. A checkout can replace its file while a wait is running.
+CHORE_BLOB=$(git hash-object "$0") || { echo "CHORE-FAIL $SCRIPT stage=receipt: cannot fingerprint the launch script" >&2; exit 80; }
+readonly CHORE_BLOB
 CHORE_CI_TARGET=
 chore_ledger() { # <exit> <stage>
   printf '{"ts":"%s","script":"%s","blob":"%s","clone":"%s","head":"%s","exit":%s,"stage":"%s","crew":"%s","ci_target":"%s"}\n' \
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SCRIPT" "$(git hash-object "$CHORE_SELF")" "$(_chore_clone)" \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SCRIPT" "$CHORE_BLOB" "$(_chore_clone)" \
     "$(git rev-parse HEAD)" "$1" "$2" "$(_chore_crew)" "${CHORE_CI_TARGET:-}" >> "$CHORE_LEDGER"
 }
 chore_fail() { # <stage> <exit> <message>

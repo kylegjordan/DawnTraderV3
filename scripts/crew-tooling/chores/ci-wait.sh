@@ -27,7 +27,7 @@ GH=${GH:-gh}; command -v "$GH" >/dev/null || GH="/c/Program Files/GitHub CLI/gh.
 REQ=("TypeScript Check (baseline gate)" "Test Suite" "Build" "Docker Build" "Mutation tests (dt-sql)" "Mutation tests (birth cap)" "Mutation tests (Token Watch P10)")
 END=$(( $(date +%s) + T ))
 while :; do
-  RUN=$("$GH" run list --commit "$SHA" --workflow CI --json databaseId,status,conclusion --jq 'sort_by(.databaseId) | last | select(.) | "\(.databaseId) \(.status) \(.conclusion)"') || chore_fail gh 66 "gh run list failed"
+  RUN=$("$GH" run list --commit "$SHA" --workflow CI --json databaseId,status,conclusion --jq 'sort_by(.databaseId) | last | select(.) | "\(.databaseId) \(.status) \(.conclusion)"') || chore_fail gh 66 "gh run list failed for $SHA"
   read -r RID RST RCO <<<"$RUN"
   [ "${RST:-}" = completed ] && break
   if [ "$(date +%s)" -ge "$END" ]; then
@@ -36,13 +36,13 @@ while :; do
   fi
   sleep "$POLL"
 done
-JOBS=$("$GH" run view "$RID" --json jobs --jq '.jobs[] | "\(.name)\t\(.conclusion)"') || chore_fail gh 66 "gh run view failed"
+JOBS=$("$GH" run view "$RID" --json jobs --jq '.jobs[] | "\(.name)\t\(.conclusion)"') || chore_fail gh 66 "gh run view failed for $SHA"
 printf '%s\n' "$JOBS"
 if [ -z "$JOBS" ]; then   # the cause is read from the run's conclusion (A-2, Langston 1580733752542232755), never assumed
   [ "$RCO" = cancelled ] && chore_fail superseded 6 "run $RID on $SHA was cancelled with no jobs (a newer push replaced it in the queue, or a manual cancel): wait on the branch head instead"
   chore_fail no-jobs 7 "run $RID on $SHA completed with no jobs, conclusion ${RCO:-none}: read the run (a bad workflow file at this sha looks like this); do not move to the head"
 fi
-[ "$(cut -f1 <<<"$JOBS" | sort -u)" = "$(printf '%s\n' "${REQ[@]}" | sort)" ] || chore_fail job-set 5 "job set differs from the ${#REQ[@]} required (B-CI-SPLIT-SLOW-TESTS made it seven; a run before its cut-over has four, one before its P-10 job six): $(cut -f1 <<<"$JOBS" | sort -u | tr '\n' ',')"
+[ "$(cut -f1 <<<"$JOBS" | sort -u)" = "$(printf '%s\n' "${REQ[@]}" | sort)" ] || chore_fail job-set 5 "job set differs from the ${#REQ[@]} required on $SHA (B-CI-SPLIT-SLOW-TESTS made it seven; a run before its cut-over has four, one before its P-10 job six): $(cut -f1 <<<"$JOBS" | sort -u | tr '\n' ',')"
 grep -q $'\t''failure$' <<<"$JOBS" && chore_fail red 1 "CI failed on $SHA"
 grep -qv $'\t''success$' <<<"$JOBS" && chore_fail not-success 4 "a job ended neither success nor failure on $SHA"
 echo "CI GREEN ${#REQ[@]}/${#REQ[@]} $SHA"; chore_ok green
