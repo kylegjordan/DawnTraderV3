@@ -2445,3 +2445,11 @@ Recovered from the staging journal at 14:34:09.431074 UTC. Summary invocation `8
 Follow-up `f7c3650ce99349c5a04bb0f791b163ed` was still in flight after its 13:11:52.368310 UTC start. Lock PID 3284547 was alive in the same service cgroup as main PID 3284546, with a 14:32:56.376693 UTC heartbeat. The grader retained 26 measured PASS, one excluded LOCK-BUSY and this in-flight run awaiting its terminal receipt. FIXED stands with no stop term. Keep the installed fix, both before-copies, KD-217 and separate Term 3.
 
 Next summary at 15:12 UTC. Follow-up returns at natural terminal or 17:11:52.368310 UTC. The Birth Cap OFF read is separately projected for 14:49:20 UTC. OLD, NEW and PM receipt `1587841318170927116`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 30 15:12 UTC summary and successor changeover
+
+At 15:38:16.346750 UTC, recovered summary invocation `ef93ad24b4ee408484b7fdc4e5d9e532` from the staging journal. It started at 15:12:00.153982 UTC, skipped on the periodic lock at 15:12:00.206936 UTC and exited 0. Published age at the skip was 24m33.981180s. The 87,946-byte summary was generated at 14:47:26.225750 UTC.
+
+Prior follow-up `f7c3650ce99349c5a04bb0f791b163ed` naturally completed at 14:47:46.726068 UTC, exit 0. One matched stop-post passed all four grader legs. It recorded two buckets read, one behind, zero too old, four-term peak 307,197,528 B, child RSS 313,244 KiB, 11,496 samples, 99.92% coverage and a 0.561 s longest gap. The measured population is 27 PASS and one excluded LOCK-BUSY. FIXED stands and no stop term fired.
+
+Successor `5f95a2b926b6412cbbf3f8313185b1ee` started at 14:47:46.743315 UTC and was in flight at readback. Lock PID 3334448 was alive in the service cgroup with main PID 3334447 and heartbeat 15:35:49.352837 UTC. Next summary is 16:12 UTC and successor natural terminal or 18:47:46.743315 UTC. Keep the installed fix, both before-copies, KD-217 and separate Term 3. OLD, NEW and PM receipt `1587857840654131332`. Owner readback, NOT RE-READ by a fresh reader.
