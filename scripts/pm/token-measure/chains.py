@@ -15,7 +15,8 @@
 #   CI cancelled before jobs  cause unknown from the wrapper result alone; report outside the mistake numerator
 #   (see sort() for the exact order) environment also takes a guard hook that timed out and failed closed;
 #   intentional  a script's own deliberate STOP or assertion; probe  exit 1 when the last command is a search/comparison
-#   mistake      everything else, including a command a guard hook refused (a real error, caught before harm)
+#   mistake      known command or guard failures attributable to the session
+#   unmapped-stage / push-unconfirmed  printed separately and block a verdict pending readback
 #   still running  a CI wait or check that correctly reported an unfinished run (r13): its own column, on both sides
 # RUN LEDGER (r13, Langston 1585148626013917257; replaces the receipt Coltrane cleared on 12-17): each row the chore scripts
 # write in ~/.claude/chore-runs.jsonl goes to at most ONE command: same clone, same script, written inside that command's own
@@ -33,7 +34,7 @@ from datetime import datetime, timezone
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'clsdef.py')).read().split('tot=collections.Counter()')[0])
 sys.stdout.reconfigure(encoding='utf-8')
 NS=int(sys.argv[sys.argv.index('--sample')+1]) if '--sample' in sys.argv else 0
-args=[x for i,x in enumerate(sys.argv[1:],1) if not x.startswith('--') and sys.argv[i-1] not in ('--sample','--crew') and '--baseline' not in sys.argv[max(0,i-2):i]]
+args=[x for i,x in enumerate(sys.argv[1:],1) if not x.startswith('--') and sys.argv[i-1] not in ('--sample','--crew','--verified-save-blob') and '--baseline' not in sys.argv[max(0,i-2):i]]
 a=args
 S=a[0] if len(a)>0 else '2026-12-01T09'; E=a[1] if len(a)>1 else '2026-12-07T10:40'
 SAVE,CI,COMMS,DEP='git save/sync','CI','comms (Discord, wake watcher)','deploy'
@@ -41,6 +42,13 @@ MECH=[SAVE,CI,COMMS,DEP]
 PUSH=re.compile(r'git push|chores/commit-push\.sh'); POST=re.compile(r'cc-send|discord-cc-bridge\.py"? send|chores/post\.sh')
 HOOKTIME=re.compile(r'hook error.{0,200}(ETIMEDOUT|could not be run to completion)',re.I|re.S)
 NEWLY={'index-changed','worktree-changed','blob-mismatch'}
+STAGE_MISTAKES={
+    'stage': {'usage','repo','mixed-index','add','empty','receipt'},
+    'commit-push': {'usage','repo','no-stage','paths-differ','mixed-index','commit','receipt'},
+    'ci-wait': {'usage','no-run','timeout','no-jobs','job-set','red','not-success'},
+    'post': {'usage','repo','names'},
+}
+STAGE_ENVIRONMENT={'stage': {'fetch'}, 'commit-push': {'fetch'}, 'ci-wait': {'gh'}}
 TRAFFIC=re.compile(r'\[rejected\]|\[remote rejected\]|cannot lock ref|non-fast-forward|fetch first|CONFLICT \(|have diverged|Updates were rejected',re.I)
 ENV=re.compile(r'timed out|Connection (reset|refused|closed)|Could not resolve|Failed to connect|ssh: connect|index\.lock|Permission denied \(publickey|Broken pipe',re.I)
 INTENT=re.compile(r'\bSTOP #|AssertionError|\bassert\b')
@@ -54,6 +62,9 @@ GATE=re.compile(r'sys\.exit\(|\bexit [1-9]\b|\bthrow\b')
 UNFINISHED=re.compile(r'"(?:in_progress|queued|pending)", ""\]|\b(?:in_progress|queued|pending)[ \t\r]*$',re.M)
 SCRIPT=re.compile(r'chores/(stage|commit-push|ci-wait|post)\.sh')
 FINAL={'green','red','not-success','job-set','no-jobs','superseded'}
+PUSH_RECEIPT=re.compile(r'^PUSHED ([0-9a-f]{40})\s*$',re.M)
+CI_LITERAL=re.compile(r'chores/ci-wait\.sh["\']?\s+["\']?([0-9a-f]{40})(?![0-9a-f])')
+CI_SHA=re.compile(r'\b[0-9a-f]{40}\b')
 CHAIN_SCRIPTS={SAVE:{'stage','commit-push'},CI:{'ci-wait'},COMMS:{'post'}}
 Call=collections.namedtuple('Call','stream turn command failed result clone t0 t1',defaults=('',0.0,0.0))
 def text(x):
@@ -71,6 +82,14 @@ def sort(cmd,res,marker=None):
         if s=='behind': return 'traffic'                       # exit 67: another session pushed first, caught before the push
         if s=='guard': return 'environment' if 'did not finish' in res else 'mistake'   # exit 79: guard timed out / refused
         if s in NEWLY: return 'newly-caught'                   # exits 73/74/78: no counterpart in the baseline; reported, not judged
+        if script=='commit-push':
+            if s=='push-rejected': return 'traffic'           # the registered baseline counts Git refusals as traffic
+            if s=='push-unconfirmed': return 'push-unconfirmed'
+            if s=='push' and TRAFFIC.search(res): return 'traffic'  # historical combined stage; ambiguous without Git's rejection
+        if s in STAGE_ENVIRONMENT.get(script, ()): return 'environment'
+        if s in STAGE_MISTAKES.get(script, ()): return 'environment' if ENV.search(res) else 'mistake'
+        if script=='post' and s in ('copy','send'): return 'environment' if ENV.search(res) else 'mistake'
+        return 'unmapped-stage'
     # first match wins; order is part of the predicate (M-4)
     if HOOKTIME.search(res): return 'environment'          # a guard hook timed out and failed closed: not the session's error
     if 'hook error' in res: return 'mistake'               # a guard refused the command (bare commit, wrong push): a real error, caught
@@ -116,7 +135,7 @@ def prove(events,rows):
     return won
 
 
-def measure(sources,rows=None):
+def measure(sources,rows=None,verified_save_blob=None):
     """rows=None is the r12 reading (shell results only). With ledger rows, wrapper results must be proved by one."""
     calls=collections.Counter()
     errors=collections.defaultdict(collections.Counter)
@@ -132,10 +151,12 @@ def measure(sources,rows=None):
             for r in rows or (): notes[f"row with no command: {r['script']} {r['stage']}"]+=id(r) not in used
         stream=None
         ci_open=ci_unanswered=False
+        pending_saves=set(); measured_saves=set(); answered_saves=set()
         for i,(file,turn,command,failed,result,*_) in enumerate(events):
             if file!=stream:
                 stream=file
                 ci_open=ci_unanswered=False
+                pending_saves.clear(); measured_saves.clear(); answered_saves.clear()
             ci_failure=CI_FAIL.search(result)
             green=ci_green_refs(result)
             chain=CI if ci_failure or green else cat('Bash',{'command':command})
@@ -159,8 +180,38 @@ def measure(sources,rows=None):
                 errors[chain][cause]+=1
                 if chain==SAVE:
                     samples.append((command[:160].replace('\n',' '),result[:220].replace('\n',' '),cause))
-            landed=any(r['script']=='commit-push' and r['exit']==0 for r in mine)
-            if chain==SAVE and (landed or (PUSH.search(command) and not failed and not bad)):
+            receipts=[r for r in mine if r['script']=='commit-push' and r['exit']==0 and r['stage']=='pushed']
+            direct_push=PUSH.search(command) and not failed and not bad and (not named or rows is None)
+            completed_direct=direct_push and not mine and 'ALREADY PUBLISHED ' not in result
+            if verified_save_blob:
+                if chain==SAVE:
+                    if completed_direct:
+                        notes['shell-only saves excluded from verified intervals']+=1
+                    if any(r.get('blob')!=verified_save_blob for r in receipts):
+                        errors[SAVE]['unexpected-save-version']+=1
+                    stamped=set(PUSH_RECEIPT.findall(result))
+                    proved={r.get('head') for r in receipts if r.get('blob')==verified_save_blob and r.get('head') in stamped}
+                    if any(r.get('blob')==verified_save_blob and r.get('head') not in stamped for r in receipts):
+                        errors[SAVE]['push-unconfirmed']+=1
+                    new_saves=proved-pending_saves-measured_saves
+                    pending_saves.update(new_saves)
+                    done[SAVE]+=len(new_saves)
+                elif chain==CI and mine:
+                    refs=set(green)
+                    if not refs and ci_failure:
+                        refs=set(CI_SHA.findall(result[ci_failure.start():]))
+                    refs=refs or set(CI_LITERAL.findall(command.replace('\\','/')))
+                    if len(refs)==1:
+                        sha,=refs
+                        if sha in pending_saves:
+                            pending_saves.remove(sha); measured_saves.add(sha)
+                            done[CI]+=1
+                        if sha in measured_saves and sha not in answered_saves and any(r['stage'] in FINAL for r in mine):
+                            answered_saves.add(sha)
+                            done['CI answered']+=1
+                if chain in (SAVE,CI):
+                    continue
+            if chain==SAVE and (receipts or completed_direct):
                 done[SAVE]+=1
                 ci_open=ci_unanswered=True
             if chain==CI and ci_open and not unproved:
@@ -189,7 +240,47 @@ def verdict(attempts,mistakes,base_mistakes,base_attempts):
     return 'below the minimum, no verdict' if expected<10 else ('PAUSE' if mistakes>limit else 'under')
 
 
-if '--self-test' in sys.argv:
+if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
+    if '--self-test-save' in sys.argv:
+        command='bash scripts/crew-tooling/chores/commit-push.sh message path'
+        def save_cause(stage, extra=''):
+            return sort(command, f'CHORE-FAIL commit-push stage={stage}: {extra}')
+        for stage, extra, expected in (
+            ('push-rejected', '', 'traffic'),
+            ('push-unconfirmed', '[rejected]', 'push-unconfirmed'),
+            ('behind', '', 'traffic'),
+            ('guard', '', 'mistake'),
+            ('new-failure', '[rejected]', 'unmapped-stage'),
+            ('push', '', 'unmapped-stage'),
+            ('push', 'non-fast-forward', 'traffic'),
+        ):
+            assert save_cause(stage, extra)==expected, stage
+        masked=[('fixture',0,command+' | tail -1',False,'GUARDS','old',0,9)]
+        for stage, exit_code, attempts in (('pushed',0,1),('already-published',0,0),('push-unconfirmed',77,0)):
+            proof=[dict(t=8,head='',script='commit-push',clone='old',stage=stage,exit=exit_code)]
+            _,errors,_,done,_=measure([masked],proof)
+            assert done[SAVE]==attempts and errors[SAVE]['push-unconfirmed']==(stage=='push-unconfirmed'), stage
+        assert measure([masked],[])[3][SAVE]==0
+        handwritten=[('fixture',0,'git push origin main | tail -1',False,'','old',0,9)]
+        assert measure([handwritten],[])[3][SAVE]==1
+        blob='1'*40
+        assert measure([handwritten],[],verified_save_blob=blob)[3][SAVE]==0
+        sha='a'*40
+        old=dict(t=8,head=sha,script='commit-push',clone='old',stage='pushed',exit=0,blob='2'*40)
+        stamped=[('fixture',0,command,False,f'PUSHED {sha}','old',0,9)]
+        assert measure([stamped],[old],verified_save_blob=blob)[3][SAVE]==0
+        approved=dict(old,blob=blob)
+        assert measure([masked],[approved],verified_save_blob=blob)[3][SAVE]==0
+        assert measure([stamped],[approved],verified_save_blob=blob)[3][SAVE]==1
+        wait_rows=[]
+        for i,wait_sha in enumerate(('b'*40,sha,sha),1):
+            output='\n'.join(sorted(CI_SUCCESS_ROW_SETS[2]))+f'\nCI GREEN 7/7 {wait_sha}'
+            stamped.append(('fixture',i,f'bash chores/ci-wait.sh {wait_sha}',False,output,'old',i*10,i*10+8))
+            wait_rows.append(dict(t=i*10+7,head=wait_sha,script='ci-wait',clone='old',stage='green',exit=0))
+            counts=measure([stamped],[approved,*wait_rows],verified_save_blob=blob)[3]
+            assert (counts[SAVE],counts[CI],counts['CI answered'])==(1,int(i>1),int(i>1))
+        print('PASS: save failure classifications, unknown stage isolation, and verified save counting')
+        sys.exit(0)
     wait=f'bash chores/ci-wait.sh {"a"*40}'
     cancellation='CHORE-FAIL ci-wait stage=superseded: run 1 cancelled with no jobs'
     faults=[sort(wait,'CHORE-FAIL ci-wait stage=usage: bad SHA') for _ in range(16)]
@@ -379,22 +470,23 @@ def codex_events(start,end):
     r=f"Exit code {rc}\n{d.get('aggregatedOutput') or ''}" if e else (d.get('aggregatedOutput') or '')
     yield th,tu,d.get('command',''),e,r,d['cwd'].rsplit('-',1)[-1].lower(),(t0 or 0)/1000,(t1 or t0 or 0)/1000
 srcs={'claude':[claude_events],'codex':[codex_events],'both':[claude_events,codex_events]}[CREW]
-def window(S,E):
+def window(S,E,verified_save_blob=None):
   global files,no_finish
   files=no_finish=0
   start,end=utc_stamp(S),utc_stamp(E); events=[list(source(start,end)) for source in srcs]
   rows=[r for r in ledger_rows() if start.timestamp()<=r['t']<end.timestamp() and (CREW=='both' or r.get('crew')==CREW)]
   shell=measure(events)[1::2]          # r12 reading of the same events: errors, attempts
-  calls,err,turns,done,samples=measure(events,rows); notes=measure.notes; checks=measure.checks
+  calls,err,turns,done,samples=measure(events,rows,verified_save_blob=verified_save_blob); notes=measure.notes; checks=measure.checks
   print(f'\ncrew {CREW} · window {S}..{E} · streams read {files} (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)')
   print(f'run ledger: {len(rows)} rows in the window, {notes.pop("rows matched",0)} matched to a command; background chore commands with no recorded finish {no_finish}; {dict(notes)}')
-  print('chain | completed attempts (r12 count) | Bash calls | turns | mistakes (r12 count) | still running: wait / check | traffic / environment / intentional / probe | newly caught (exits 73/74/78; reported, not judged) | CI cancelled before jobs (exit 6) | commands per attempt | turns per attempt | mistakes per 100 attempts')
+  print('chain | completed attempts (shell-only count) | Bash calls | turns | mistakes (shell-only count) | still running: wait / check | traffic / environment / intentional / probe | newly caught | CI cancelled before jobs | unmapped stage / push unconfirmed / unexpected save version | commands per attempt | turns per attempt | mistakes per 100 attempts')
   print('A chain with 0 completed attempts prints n/a: no measurement, not a rate of 0. An attempt is one push, so repeat commands to repair a failure raise commands per attempt: that is where repair work is counted.')
   for k in MECH:
     n=done[k]; e=err[k]; r=lambda x: f'{x/n:.2f}' if n else 'n/a'
     rate=f"{100*e['mistake']/n:.1f}" if n else 'n/a'
     print(f"{k} | {n} ({shell[1][k]}) | {calls[k]} | {len(turns[k])} | {e['mistake']} ({sum(shell[0][k][x] for x in ('mistake','still-running-wait','still-running-check'))}) | {e['still-running-wait']} / {e['still-running-check']} | "
-          f"{e['traffic']} / {e['environment']} / {e['intentional']} / {e['probe']} | {e['newly-caught']} | {e['ci-cancelled-before-jobs']} | {r(calls[k])} | {r(len(turns[k]))} | {rate}")
+          f"{e['traffic']} / {e['environment']} / {e['intentional']} / {e['probe']} | {e['newly-caught']} | {e['ci-cancelled-before-jobs']} | "
+          f"{e['unmapped-stage']} / {e['push-unconfirmed']} / {e['unexpected-save-version']} | {r(calls[k])} | {r(len(turns[k]))} | {rate}")
   if done['CI answered']: print(
     f"CI attempts that got a final result: {done['CI answered']} of {done[CI]}; commands per answered attempt {calls[CI]/done['CI answered']:.2f}"
     +('' if rows else ' (no ledger in this window: an answer that arrived in a later notification is not seen, so this can undercount)'))
@@ -405,9 +497,16 @@ def window(S,E):
   return done,err
 
 
+verified_save_blob=None
+if '--verified-save-blob' in sys.argv:
+  i=sys.argv.index('--verified-save-blob')+1
+  if CREW=='both' or i>=len(sys.argv) or not re.fullmatch(r'[0-9a-f]{40}',sys.argv[i]):
+    sys.exit('--verified-save-blob requires a full blob SHA and one crew')
+  verified_save_blob=sys.argv[i]
+
 if '--baseline' in sys.argv:
   # Every rule is published, including the one that breaches (Langston 1585148626013917257 item 2).
-  i=sys.argv.index('--baseline'); bd,be=window(sys.argv[i+1],sys.argv[i+2]); od,oe=window(S,E)
+  i=sys.argv.index('--baseline'); bd,be=window(sys.argv[i+1],sys.argv[i+2]); od,oe=window(S,E,verified_save_blob)
   W,K='still-running-wait','still-running-check'
   print('\nPAUSE RULE: mistakes > expected + 2*sqrt(expected), once expected reaches 10. chain and rule | baseline | observed | expected | line | verdict')
   for label,chain,base,obs in (
@@ -417,6 +516,8 @@ if '--baseline' in sys.argv:
       ('CI, still running removed on both sides',CI,(),())):
     b=be[chain]['mistake']+sum(be[chain][x] for x in base); o=oe[chain]['mistake']+sum(oe[chain][x] for x in obs)
     if not bd[chain] or not od[chain]: print(f'{label} | no attempts'); continue
+    if any(errors[chain][kind] for errors in (be,oe) for kind in ('unmapped-stage','push-unconfirmed','unexpected-save-version')):
+      print(f'{label} | {b} of {bd[chain]} | {o} of {od[chain]} | ungraded: check unmapped stages, push confirmation and save version'); continue
     x,l=line(od[chain],b,bd[chain]); print(f'{label} | {b} of {bd[chain]} | {o} of {od[chain]} | {x:.1f} | {l:.1f} | {verdict(od[chain],o,b,bd[chain])}')
 else:
-  window(S,E)
+  window(S,E,verified_save_blob)

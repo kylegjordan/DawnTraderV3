@@ -8,35 +8,103 @@ cd "$W/a"; git config user.email t@t; git config user.name t; git checkout -q -b
 echo x > f1; echo y > f2; git add f1 f2; git commit -q -m init; git push -q -u origin main
 F=0; t() { if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1 (exit $2, want $3)"; F=1; fi; }
 echo m > "$W/msg"
-echo x2 > f1; bash "$H/stage.sh" f1 >/dev/null; bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null
+stage_f1() {
+  bash "$H/stage.sh" f1 >"$W/staged" || return
+  TOKEN=$(sed -n 's/^STAGED //p' "$W/staged")
+}
+echo x2 > f1; stage_f1; bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >/dev/null
 t "a clean run pushes" $? 0
 [ "$(git ls-remote origin main | cut -f1)" = "$(git rev-parse HEAD)" ] && [ "$(git log -1 --name-only --format= HEAD)" = f1 ] && echo "PASS a pushed exactly f1" || { echo "FAIL a content"; F=1; }
 echo y2 > f2; git add f2; echo x3 > f1; bash "$H/stage.sh" f1 >/dev/null 2>"$E"; t "b foreign staged path refused" $? 68
 git reset -q --hard
 bash "$H/stage.sh" f1 >/dev/null 2>"$E"; t "b2 nothing to commit refused" $? 70
-echo x3 > f1; bash "$H/stage.sh" f1 >/dev/null; echo z > f2; git add f2; bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; t "c index changed after read refused" $? 73
+echo x3 > f1; stage_f1; echo z > f2; git add f2; bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >/dev/null 2>"$E"; t "c index changed after read refused" $? 73
 git reset -q f2; git checkout -q -- f2
-bash "$H/stage.sh" f1 >/dev/null; echo x4 > f1; bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; t "c2 file edited after read refused" $? 74
+stage_f1; echo x4 > f1; bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >/dev/null 2>"$E"; t "c2 file edited after read refused" $? 74
 git reset -q --hard
-echo READ > f1; bash "$H/stage.sh" f1 >/dev/null; RB=$(git rev-parse :f1); echo SNEAKED > f1
-bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
+echo READ > f1; stage_f1; RB=$(git rev-parse :f1); echo SNEAKED > f1
+bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
 [ "$(git rev-parse HEAD:f1)" != "$(git hash-object f1)" ] && [ $RC = 74 ] && echo "PASS e worktree changed after read: nothing unread committed" || { echo "FAIL e"; F=1; }
-git checkout -q -- f1; bash "$H/stage.sh" f1 >/dev/null; bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null
+git checkout -q -- f1; stage_f1; bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >/dev/null
 [ "$(git rev-parse HEAD:f1)" = "$RB" ] && echo "PASS e2 committed blob equals the blob that was read" || { echo "FAIL e2"; F=1; }
-echo READ2 > f1; bash "$H/stage.sh" f1 >/dev/null
-CHORE_SELFTEST=1 CHORE_TEST_BETWEEN='echo RACE > f1; git add f1' bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
+echo READ2 > f1; stage_f1
+CHORE_SELFTEST=1 CHORE_TEST_BETWEEN='echo RACE > f1; git add f1' bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
 [ $RC = 78 ] && [ "$(git rev-list --count origin/main..HEAD)" = 1 ] && echo "PASS f change between gate and commit: refused before push" || { echo "FAIL f ($RC)"; F=1; }
+git reset -q --hard origin/main
+git config diff.external true
+echo first-view > f1; stage_f1
+FIRST_TOKEN=$TOKEN
+grep -qx '+first-view' "$W/staged" || { echo "FAIL receipt first diff"; F=1; }
+git config --unset diff.external
+echo second-view > f1; stage_f1
+[ "$FIRST_TOKEN" != "$TOKEN" ] && grep -qx '+second-view' "$W/staged" || { echo "FAIL receipt changed diff"; F=1; }
+H0=$(git rev-parse HEAD)
+bash "$H/commit-push.sh" --staged "$FIRST_TOKEN" "$W/msg" f1 >/dev/null 2>"$E"; t "f2 another staging call cannot authorize its unread tree" $? 80
+[ "$(git rev-parse HEAD)" = "$H0" ] || { echo "FAIL f2 created a commit"; F=1; }
 git reset -q --hard origin/main
 git clone -q -b main "$W/origin.git" "$W/b" 2>"$E"; (cd "$W/b"; git config user.email t@t; git config user.name t; echo q > f3; git add f3; git commit -q -m b; git push -q)
 echo x5 > f1; bash "$H/stage.sh" f1 >/dev/null 2>"$E"; t "d behind origin refused" $? 67
 git reset -q --hard; git pull -q --rebase origin main 2>"$E"
 mkdir -p .claude; printf '%s' '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"grep -q \"$GUARD_WORD\" && { echo refused-by-test >&2; exit 2; } || exit 0"}]}]}}' > .claude/settings.local.json
-echo x6 > f1; bash "$H/stage.sh" f1 >/dev/null 2>"$E"; H0=$(git rev-parse HEAD)
-GUARD_WORD="git commit" bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
+echo x6 > f1; stage_f1; H0=$(git rev-parse HEAD)
+GUARD_WORD="git commit" bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
 [ $RC = 79 ] && [ "$(git rev-parse HEAD)" = "$H0" ] && grep -q refused-by-test "$E" && echo "PASS g a guard refusing the inner commit stops it: nothing committed" || { echo "FAIL g ($RC)"; F=1; }
-GUARD_WORD="git push" bash "$H/commit-push.sh" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
+GUARD_WORD="git push" bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >/dev/null 2>"$E"; RC=$?
 [ $RC = 79 ] && [ "$(git rev-list --count origin/main..HEAD)" = 1 ] && echo "PASS h a guard refusing the inner push stops it: committed locally, not pushed" || { echo "FAIL h ($RC)"; F=1; }
 git reset -q --hard origin/main
+# Resume a verified local commit, without creating an additional commit.
+echo resume > f1; stage_f1
+GUARD_WORD="git push" bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >/dev/null 2>"$E"; t "h2 push refusal preserves a verified local commit" $? 79
+SAVED=$(git rev-parse HEAD); PARENT=$(git rev-parse "$SAVED^")
+GUARD_WORD=never-match bash "$H/commit-push.sh" --resume "$PARENT" >/dev/null 2>"$E"; t "h3 resume rejects any other SHA" $? 80
+GUARD_WORD="git push" bash "$H/commit-push.sh" --resume "$SAVED" >/dev/null 2>"$E"; t "h4 resume runs push guards again" $? 79
+GUARD_WORD=never-match bash "$H/commit-push.sh" --resume "$SAVED" >"$W/resume" 2>"$E"; t "h5 resume publishes the verified SHA" $? 0
+grep -qx "PUSHED $SAVED" "$W/resume" && [ "$(git rev-parse HEAD)" = "$SAVED" ] &&
+  [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$SAVED" ] || { echo "FAIL h5 exact SHA readback"; F=1; }
+GUARD_WORD=never-match bash "$H/commit-push.sh" --resume "$SAVED" >"$W/resume" 2>"$E"; t "h6 a confirmed resume is idempotent" $? 0
+grep -qx "ALREADY PUBLISHED $SAVED" "$W/resume" || { echo "FAIL h6 repeated save claim"; F=1; }
+
+# Advance the peer while the push guard runs. The post-guard read must stop before invoking git push.
+PEER=$(cd "$W/b" && pwd); export PEER
+git -C "$PEER" pull -q --ff-only origin main
+echo changed > "$PEER/f3"; git -C "$PEER" add f3; git -C "$PEER" commit -q -m peer
+printf '%s' '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"grep -q \"git push\" && git -C \"$PEER\" push -q origin main || true"}]}]}}' > .claude/settings.local.json
+echo race > f1; stage_f1
+bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >/dev/null 2>"$E"; t "r remote advance during guard is refused before push" $? 67
+grep -q 'stage=behind:' "$E" && [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git -C "$PEER" rev-parse HEAD)" ] ||
+  { echo "FAIL r peer advancement control"; F=1; }
+rm -f .claude/settings.local.json
+git fetch -q origin; git reset -q --hard origin/main
+
+printf '#!/bin/sh\necho deliberate-refusal >&2\nexit 1\n' > "$W/origin.git/hooks/pre-receive"
+chmod +x "$W/origin.git/hooks/pre-receive"
+echo reject > f1; stage_f1
+bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >/dev/null 2>"$E"; t "r2 actual git rejection has its own stage" $? 76
+grep -q 'stage=push-rejected:' "$E" && grep -q 'deliberate-refusal' "$E" &&
+  [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD^)" ] ||
+  { echo "FAIL r2 rejection evidence"; F=1; }
+rm -f "$W/origin.git/hooks/pre-receive"
+git reset -q --hard origin/main
+
+# Fail only the post-push remote read. The real local test remote must still receive the intended SHA.
+export READBACK_TEST="$W/readback"
+git() {
+  if [ "$1" = ls-remote ] && [ "$2" = --exit-code ]; then
+    [[ -e "$READBACK_TEST" ]] && return 1
+    : > "$READBACK_TEST"
+  fi
+  command git "$@"
+}
+export -f git
+echo unconfirmed > f1; stage_f1
+bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >"$W/read" 2>"$E"; t "r3 successful push with failed remote read stays unconfirmed" $? 77
+unset -f git
+grep -q 'stage=push-unconfirmed:' "$E" && ! grep -q '^PUSHED ' "$W/read" &&
+  [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)" ] ||
+  { echo "FAIL r3 real upload and withheld success"; F=1; }
+PYTHON=$(command -v python || command -v python3)
+"$PYTHON" "$H/../../pm/token-measure/chains.py" --self-test-save; t "r4 save classifier controls" $? 0
+
 # j: a guard past its registered limit refuses AND its grandchild is stopped. The grandchild writes a marker 4 s in; the limit is 1 s.
 echo 'setTimeout(()=>require("fs").writeFileSync(process.argv[2],"x"),4000)' > "$W/grand.js"
 echo 'require("child_process").spawnSync("node",[process.argv[2],process.argv[3]])' > "$W/parent.js"

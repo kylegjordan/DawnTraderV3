@@ -1,46 +1,101 @@
 #!/usr/bin/env bash
 # B-WORKFLOW-TRIM OBJ-1 (KD-232), phase 2 of 2: commit exactly what stage.sh showed, then push.
-# usage: bash scripts/crew-tooling/chores/commit-push.sh <msgfile> <path>...   (same paths as stage)
+# usage: bash scripts/crew-tooling/chores/commit-push.sh --staged <BASE:TREE> <msgfile> <path>...
+#        bash scripts/crew-tooling/chores/commit-push.sh --resume <exact SHA>
 # Refuses if: the paths differ from stage's; the index changed since stage; the working tree of the
 # paths differs from the index (git commit -- <paths> takes the WORKING TREE, so an edit after the
 # read would otherwise be committed unread); the index holds other paths; the clone is behind.
 # The path-limited form is kept (CLAUDE.md rule 25, enforced by guard-bare-commit); the worktree check above it is what
 # makes the committed blob equal the blob that was read (self-test case e, Langston BLOCKER-1).
-set -u
+set -uo pipefail
 SCRIPT=commit-push; . "$(dirname "$0")/_ledger.sh"
 HERE=$(cd "$(dirname "$0")" && pwd)
-[ $# -ge 2 ] || chore_fail usage 64 "usage: commit-push.sh <msgfile> <path>..."
-MSG=$1; shift
+publish_verified() {
+  local sha=$1 branch=$2 parent ref remote tab note
+  ref="refs/heads/$branch"
+  parent=$(git rev-parse --verify "$sha^") || chore_fail receipt 80 "could not read parent of $sha"
+  tab=$'\t'
+  local -a push=(git push -q --no-follow-tags origin "$sha:$ref")
+  node "$HERE/run-guards.mjs" "$TOP" "$(printf '%q ' "${push[@]}")" ||
+    chore_fail guard 79 "a guard refused the push (its reason is above): local commit $sha"
+  [ "$(git symbolic-ref --quiet HEAD)" = "$ref" ] && [ "$(git rev-parse --verify HEAD)" = "$sha" ] ||
+    chore_fail receipt 80 "branch or HEAD changed during checks: kept verified commit $sha"
+  # Read the live ref after the guards. The normal fast-forward rule still protects the race after this read.
+  remote=$(git ls-remote --exit-code origin "$ref") ||
+    chore_fail fetch 66 "could not read $ref before push: kept local commit $sha"
+  if [ "$remote" = "$sha$tab$ref" ]; then
+    echo "ALREADY PUBLISHED $sha"
+    note=already-published
+  else
+    [ "$remote" = "$parent$tab$ref" ] ||
+      chore_fail behind 67 "$ref no longer points to the verified commit's parent: kept local commit $sha"
+    "${push[@]}" || chore_fail push-rejected 76 "Git did not accept the push of $sha; see Git's diagnostic above"
+    remote=$(git ls-remote --exit-code origin "$ref") ||
+      chore_fail push-unconfirmed 77 "push returned success but the live ref could not be read: $sha"
+    [ "$remote" = "$sha$tab$ref" ] ||
+      chore_fail push-unconfirmed 77 "push returned success but $ref did not read back as $sha"
+    echo "PUSHED $sha"
+    note=pushed
+  fi
+  chore_ok "$note"
+}
+
+[ $# -ge 2 ] || chore_fail usage 64 "usage: commit-push.sh --staged <BASE:TREE> <msgfile> <path>... or --resume <exact SHA>"
+TOP=$(git rev-parse --show-toplevel) || chore_fail repo 65 "not inside a git clone"
+GD=$(git rev-parse --absolute-git-dir) || chore_fail repo 65 "cannot locate the Git directory"
+BR=$(git symbolic-ref --quiet HEAD) || chore_fail repo 65 "a checked-out branch is required"
+BR=${BR#refs/heads/}
+REC="$GD/chore-stage.rec"; PENDING="$GD/chore-push.rec"
+if [ "$1" = --resume ]; then
+  [ $# -eq 2 ] && [[ $2 =~ ^[0-9a-f]{40}$ ]] || chore_fail usage 64 "resume requires one full commit SHA"
+  [ -f "$PENDING" ] && [ "$(cat "$PENDING")" = "$(printf '%s\n%s' "$BR" "$2")" ] &&
+    [ "$(git rev-parse --verify HEAD)" = "$2" ] || chore_fail receipt 80 "no matching verified receipt for this branch and HEAD"
+  cd "$TOP" || chore_fail repo 65 "cannot enter $TOP"
+  publish_verified "$2" "$BR"
+  exit $?
+fi
+
+[ $# -ge 4 ] && [ "$1" = --staged ] && [[ $2 =~ ^[0-9a-f]{40}:[0-9a-f]{40}$ ]] ||
+  chore_fail usage 64 "supply --staged with the token printed under the diff you read"
+TOKEN=$2; MSG=$3; shift 3
+cd "$TOP" || chore_fail repo 65 "cannot enter $TOP"
 [ -s "$MSG" ] || chore_fail usage 64 "message file missing or empty: $MSG"
 MSG=$(cd "$(dirname "$MSG")" && pwd)/$(basename "$MSG")
-TOP=$(git rev-parse --show-toplevel) || chore_fail repo 65 "not inside a git clone"
-cd "$TOP" || chore_fail repo 65 "cannot enter $TOP"
-GD=$(git rev-parse --git-dir); REC="$GD/chore-stage.rec"
 [ -f "$REC" ] || chore_fail no-stage 71 "no stage record: run stage.sh first and read its output"
-PATHS=$(sed -n '2,/^--$/p' "$REC" | sed '$d'); BLOBS=$(sed '1,/^--$/d' "$REC")
+STAGED=$(cat "$REC") || chore_fail receipt 80 "cannot read the staging receipt"
+[ "$TOKEN" = "$(head -n 1 <<<"$STAGED")" ] ||
+  chore_fail receipt 80 "the staging receipt changed: stage again and read the new diff"
+PATHS=$(sed -n '2,/^--$/p' <<<"$STAGED" | sed '$d'); BLOBS=$(sed '1,/^--$/d' <<<"$STAGED")
 [ "$(sort <<<"$PATHS")" = "$(printf '%s\n' "$@" | sort)" ] || chore_fail paths-differ 72 "paths differ from the ones staged (set-compared)"
-[ "$(head -n 1 "$REC")" = "$(git write-tree)" ] || chore_fail index-changed 73 "the index changed after you read it: stage again"
+READ_TREE=${TOKEN#*:}
+[ -n "$READ_TREE" ] && [ "$READ_TREE" = "$(git write-tree)" ] || chore_fail index-changed 73 "the index changed after you read it: stage again"
 git diff --quiet -- "$@" || chore_fail worktree-changed 74 "the files changed after staging; commit would take unread content: stage again"
 OTHER=$(comm -23 <(git diff --cached --name-only | sort) <(git diff --cached --name-only -- "$@" | sort))
 [ -z "$OTHER" ] || chore_fail mixed-index 68 "the index holds paths you did not name: $(echo $OTHER)"
-BR=$(git rev-parse --abbrev-ref HEAD)
 git fetch -q origin || chore_fail fetch 66 "git fetch failed"
 B=$(git rev-list --count "HEAD..origin/$BR") || chore_fail fetch 66 "cannot compare with origin/$BR"
 [ "$B" = 0 ] || chore_fail behind 67 "behind origin/$BR by $B: git pull --rebase, then stage again"
+PARENT=$(git rev-parse --verify HEAD) || chore_fail repo 65 "cannot read the commit parent"
+[ "$PARENT" = "${TOKEN%:*}" ] || chore_fail receipt 80 "HEAD changed since staging: read a fresh diff before committing"
+[ "$PARENT" = "$(git rev-parse --verify "origin/$BR")" ] ||
+  chore_fail receipt 80 "review the outstanding local commits or resume the last verified SHA before creating another save"
 [ "${CHORE_SELFTEST:-}" = 1 ] && [ -n "${CHORE_TEST_BETWEEN:-}" ] && eval "$CHORE_TEST_BETWEEN"   # self-test seam only
 # The app's guards see only "bash commit-push.sh", so show them the real commit first (run-guards.mjs; r3 folded finding).
 node "$HERE/run-guards.mjs" "$TOP" "git commit -q -F $(printf %q "$MSG") -- $(printf '%q ' "$@")" || chore_fail guard 79 "a guard refused the commit (its reason is above); nothing committed"
 git commit -q -F "$MSG" -- "$@" || chore_fail commit 75 "git commit failed"
-NEW=$(git rev-parse HEAD)
+NEW=$(git rev-parse --verify HEAD) || chore_fail receipt 80 "cannot identify the committed object"
 # Runtime invariant before the irreversible edge (Langston BLOCKER-1 cond 1): every committed blob equals the blob read.
-GOT=$(git ls-tree -r "$NEW" -- "$@" | awk -F'\t' '{split($1,m," "); print m[3]"\t"$2}')
-if [ "$GOT" != "$BLOBS" ]; then
+GOT=$(git ls-tree -r "$NEW" -- "$@" | awk -F'\t' '{split($1,m," "); print m[3]"\t"$2}') ||
+  chore_fail receipt 80 "cannot verify the committed blobs of $NEW"
+if [ "$GOT" != "$BLOBS" ] || [ "$(git rev-parse "$NEW^{tree}")" != "$READ_TREE" ] ||
+   [ "$(git rev-parse "$NEW^")" != "$PARENT" ]; then
   diff <(echo "$BLOBS") <(echo "$GOT") | sed 's/^</READ:     /;s/^>/COMMITTED:/' | grep -v '^[0-9]'
   chore_fail blob-mismatch 78 "commit $NEW differs from what was read; NOT pushed, nothing reset: inspect it"
 fi
-rm -f "$REC"
-node "$HERE/run-guards.mjs" "$TOP" "git push -q origin $BR" || chore_fail guard 79 "a guard refused the push (its reason is above): local commit $NEW, not pushed"
-git push -q origin "$BR" || chore_fail push 76 "push rejected: local commit $NEW, not pushed. git pull --rebase, then push"
-git branch -r --contains "$NEW" | grep -qx "  origin/$BR" || chore_fail push 76 "push returned but origin/$BR does not contain $NEW: local commit, not confirmed on GitHub"
-echo "PUSHED $NEW"
-chore_ok pushed
+RECORD=$(mktemp "$PENDING.XXXXXX") || chore_fail receipt 80 "cannot create the verified receipt for $NEW"
+if ! printf '%s\n%s\n' "$BR" "$NEW" > "$RECORD" || ! mv -f "$RECORD" "$PENDING"; then
+  rm -f -- "$RECORD"
+  chore_fail receipt 80 "cannot save the verified receipt for $NEW"
+fi
+rm -f -- "$REC" || chore_fail receipt 80 "cannot retire the staging record for $NEW"
+publish_verified "$NEW" "$BR"
