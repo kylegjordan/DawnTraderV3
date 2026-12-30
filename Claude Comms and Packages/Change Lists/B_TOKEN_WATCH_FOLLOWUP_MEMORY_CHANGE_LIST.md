@@ -2311,3 +2311,9 @@ The measured population since installation remains 17 PASS and one excluded LOCK
 Summary invocation `e784a999393d41b18b3f3d80f4a4084f` skipped on the active follow-up lock at 00:12:00.451147Z and exited 0. At 00:12:16.285115Z the 87,864-byte publication from Dec 29 22:52:02.466991Z reopened. It was 1 hour, 19 minutes and 57.984 seconds old at the skip. Successor `99563bb86b7d41d8b61f039960cd5cd3` was active with service PID 2832056. Lock PID 2832057 was alive in the same cgroup, with heartbeat 00:10:37.566356Z.
 
 Measured population remains 17 PASS and one excluded LOCK-BUSY. The successor still has no terminal grade. Read the 01:12 UTC summary and grade the successor on natural terminal or by 02:52:22 UTC. Keep Step 7, the installed repair, KD-217 and study custody. OLD and PM handoff `1587624404614123583`. The #707 P10 precondition cleared for its separate metadata-only window.
+
+### Dec 30 00:27Z natural P10 terminal
+
+Follow-up `99563bb86b7d41d8b61f039960cd5cd3` finished at 00:27:45.067962 UTC with systemd success and exit 0. At 00:29:03 UTC the installed grader matched one mirror receipt and passed all four legs. It read one bucket, zero behind and zero skipped as too old. Peak four-term memory was 296,287,288 B and child RSS 306,284 KiB. Its 11,432 samples gave 99.92% coverage and a 0.561 s maximum gap. No stop-post, memory or timeout fault was recorded. Since installation, 18 runs passed, one separate LOCK-BUSY was excluded and the active successor has no terminal receipt yet.
+
+The fresh 87,886-byte summary was generated at 00:27:25.359817 UTC. Successor `54d7d03bfa5d432b84caed9e37355ba9` started at 00:27:45 UTC. This satisfies the carried 02:52:22 UTC return for `99563bb8`. Keep the 01:12 UTC summary and grade the successor on natural terminal or by 04:27:45 UTC. Step 7, installed repair, KD-217 and study custody stay in force. OLD and PM handoff `1587628631340089536`.
