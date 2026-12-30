@@ -2373,3 +2373,9 @@ Summary invocation 6feecb6ba9704dd89b9f13e4aac3edef skipped on the live follow-u
 Follow-up e48c5a6b47b34f0e8c537d04f118e817 remained in flight. Lock holder PID 3027851 was alive in the same service cgroup as main PID 3027850, heartbeat 06:11:22.191655 UTC. The installed grader found no terminal or matched stop-post for that run. The post-install population remains 21 measured PASS, one excluded LOCK-BUSY and this ungraded successor. No stop term fired.
 
 Read the next summary at 07:12 UTC and grade this successor at natural terminal or the 09:14:18 UTC four-hour boundary. Keep Step 7, the installed repair, both before-copies, KD-217 and the separate Term 3 evidence hold. OLD and PM receipt 1587714986329899063.
+
+### Dec 30 06:49 UTC natural P10 terminal
+
+Follow-up `e48c5a6b47b34f0e8c537d04f118e817` completed 06:49:51.007200 UTC with exit 0. At the 06:51:50 UTC read the installed grader matched one stop-post and passed all four legs. Two buckets read, one behind and zero too old. Four-term peak 293,751,528 B (280.14 MiB), child RSS 301,616 KiB, 11,451 samples, 99.92% coverage and longest gap 0.563 s. The graded population was 22 PASS and one excluded LOCK-BUSY. The in-flight successor had no terminal receipt and the stop terms remained clear.
+
+The 87,932-byte summary published at 06:49:30.000574 UTC. Successor `8d61ea11a4d8471d9048bc3ca51f7fca` started 06:49:51.021390 UTC. Lock PID 3081453 was alive in main PID 3081452's cgroup, with heartbeat 06:49:51.267748 UTC. Return at 07:12 UTC summary and successor natural terminal or 10:49:51 UTC. Keep Step 7, the installed fix, both before-copies, KD-217 and separate Term 3. OLD, NEW and PM receipt `1587724981142290525`.
