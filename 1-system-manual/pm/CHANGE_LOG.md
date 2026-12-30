@@ -1787,3 +1787,9 @@
 | 2026-12-30T05:54Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1587709611421736981 | 1-system-manual/pm/archive/register/2026-12.md (e8ddd2149) |
 | 2026-12-30T05:54Z | plan | Placed the reviewed 5h2 master, INFRA task and sprint close rows at exact bc2885554. Preserved batch order and the approved report links. | 1587709611421736981 | - |
 | 2026-12-30T05:54Z | register | Faster CI awaits shared CI and independent readback before Delivery Board completion. | 52690291981 | - |
+| 2026-12-30T06:06Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 1587713381173829816 | 1-system-manual/pm/archive/board/2026-12.md (60d587b0d) |
+| 2026-12-30T06:06Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1587713381173829816 | 1-system-manual/pm/archive/plan/2026-12.md (60d587b0d) |
+| 2026-12-30T06:06Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1587713381173829816 | 1-system-manual/pm/archive/register/2026-12.md (60d587b0d) |
+| 2026-12-30T06:07Z | batch-close | Faster CI row 5h2 completed Step 11, canonical CI and independent board readback; INFRA returned to row 77 | 1587713381173829816 | - |
+| 2026-12-30T06:07Z | plan | Faster CI row 5h2 closure read back in both copies of INFRA item 7a, order unchanged | 1587713381173829816 | - |
+| 2026-12-30T06:07Z | register | Move Faster CI row 5h2 from open INFRA register to S11 closed after exact canonical checks and Complete card | 1587713381173829816 | - |
