@@ -77,6 +77,9 @@ export const LATER = [
   // B-TOKEN-WATCH-FOLLOWUP-MEMORY P10 (Langston PROCEED 1587161038229602446): the last_seen trim suite, in Test Suite's
   // storage step beside the other P10 suites
   ["B-TOKEN-WATCH-FOLLOWUP-MEMORY", "test", "", "${{ !cancelled() }}", "python3 token-watch/tests/test_p10_last_seen_trim.py"],
+  // P-11 adds the parser cases and mutants after the measured P-8 population closed.
+  ["B-CI-SPLIT-SLOW-TESTS", "test", "", "${{ !cancelled() }}", "python3 scripts/test-obs-windows.py"],
+  ["B-CI-SPLIT-SLOW-TESTS", "test", "", "${{ !cancelled() }}", "python3 scripts/test-obs-windows.py --mutate"],
 ];
 
 /** Refuse a LATER row that is not [batch-id, job, jobIf, stepIf, cmd] as five tab-free strings with a batch id. */

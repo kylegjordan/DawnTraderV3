@@ -664,3 +664,51 @@ Carried to the completion report (Langston, no new slot): `CLAUDE.md` headroom i
 - **P-11 (new): run the window parser's own suite in CI.** `scripts/test-obs-windows.py` and its mutants are run by no CI job (mutation manifest entry 44, `"ci": null`; `grep obs-windows .github/workflows/ci.yml` is empty, while `test-dt-deploy-windows.py` runs at `ci.yml:153` and copies the parser in, `test-dt-deploy-windows.py:31,135-137`). Finding A-10 of `Scope Files/B_DEPLOY_WINDOW_DEPENDENCIES_PRE_AUDIT.md`.
 - **When:** after the P-8 read is recorded, so the added step does not move the durations P-8 grades. **What:** one step (cases + `--mutate`), registered in `ci-command-fence.list`, manifest entry 44 `"ci"` set to the line. It takes whatever the parser suite holds on the day it lands, including any cases B-DEPLOY-WINDOW-DEPENDENCIES has added by then.
 
+## §17 — P-8 Step 7 readout, Dec 29 S11
+
+The preregistered first 20 eligible shared-branch runs returned a median critical path of **568.5 s**, below the **874 s** threshold (p10 507.7 s, p90 657.0 s, max 678 s). The 1,457 s baseline covers 73 green runs in A1. The numeric criterion passes. P10 held the path in one of 20 runs, so that run includes a post-baseline job on its path. Keep it in the sample and carry that comparability limit into the Step 8 review. The other paths were Test Suite (17) and dt-sql mutations (2). No staging deployment or UI surface is involved in the CI timing work.
+
+The earliest qualifying run was created Dec 28 14:45:19Z and the twentieth at 20:21:04Z. The earlier two-run note in §12 was a partial checkpoint. The Actions API returned 261 runs for the receipt range. Of 61 successful runs, 59 contained the cut-over; 55 of those matched the seven-job, eight-worker arm and only its first 20 count. The four six-job, eight-worker runs (`52304922136`, `52309367299`, `52312074839`, `52315210686`) have a separate 1,011 s median. None of the 59 successful post-cut-over runs reported an unexpected job census, and the six-job four-worker arm had no rows. The remaining workflow outcomes at read time were 183 cancelled, 16 failed and one running. Job start and completion timestamps are from the recorded attempt (all 20 were attempt 1); p10 and p90 use linear interpolation. The repeatable read is `python scripts/crew-tooling/ci-split-p8.py` at the repository root.
+
+| Run | Head | Critical path (s) | Last job to finish (its duration, s) |
+|---|---|---:|---|
+| 52318335352 | a8d6992457 | 657 | Test Suite (656) |
+| 52319937809 | 7c3713b7f5 | 652 | Test Suite (651) |
+| 52321802772 | 1a43a140fa | 537 | Mutation tests (dt-sql) (535) |
+| 52323620321 | 780fb11d75 | 655 | Test Suite (654) |
+| 52325385992 | 934721de51 | 508 | Mutation tests (dt-sql) (505) |
+| 52327157182 | 5ac829dd1c | 598 | Test Suite (597) |
+| 52328964419 | e5998b8786 | 575 | Test Suite (574) |
+| 52330861904 | 88dec28baa | 472 | Test Suite (463) |
+| 52332293048 | 8d5bc4cf8a | 505 | Test Suite (505) |
+| 52338769933 | 7fc11e8471 | 557 | Test Suite (557) |
+| 52340327503 | 2ad3a8289e | 621 | Test Suite (620) |
+| 52344393211 | 5594c1dfc4 | 549 | Test Suite (549) |
+| 52346721548 | eeb3b6c6d4 | 540 | Test Suite (540) |
+| 52354214424 | 7e7b9abab2 | 657 | Test Suite (656) |
+| 52355177237 | 752bbaa8f1 | 562 | Test Suite (562) |
+| 52364201402 | cab545855a | 628 | Test Suite (625) |
+| 52367064248 | 1994d882b5 | 552 | Test Suite (552) |
+| 52368846875 | 8bc2f7142c | 513 | Mutation tests (Token Watch P10) (513) |
+| 52376079116 | afe2793114 | 678 | Test Suite (677) |
+| 52377932450 | d913e678f0 | 619 | Test Suite (618) |
+
+REVIEWER: pinned P-8 protocol and Change List §§12/15 · which verdicts does a P10 path-holder permit? · numeric pass under the registered population with a separate comparability limit and the affected row retained · re-derived yes against run 52368846875. Independent Actions API re-read pending at Step 8. P-10 already has R5 approval and a post-landing ruling (§§8 and 14); the next review is the P-8 readout.
+
+**Receipt helper revision.** The initial Test Suite in `52529211434` failed during the database-helper surface controls. The database-helper classifier counted the hard-coded mutation job label as a database command surface. The helper now derives the seven exact job names from the pinned CI workflow at `b2aa8f9ac` and verifies the census before using it. This removes the duplicate job-label list. Fetch shared before reproducing the read so each queried head is available to Git's ancestry check. The new read found 60 successful post-cut-over runs in the same 261-run population as the pending attempt became terminal, and reproduced both endpoints and all reported timing statistics for the fixed first twenty.
+
+### P-8 Step 8 ruling, Dec 29 14:15:50Z
+
+Coltrane recovered original request `1587470502396559382` after the Helsinki reviewer service recovered. He passed P-8 on exact `8eb17662feb5b211f859f2bcbbcf698715fd631d`, with all seven jobs green in run `52532797197`. He independently checked all three required ancestors, selected the first 20 qualifying shared runs, and re-derived every row from Actions job timestamps. He reproduced the 568.5 s median against the 874 s pass line (p10 507.7 s, p90 657 s, maximum 678 s), the 1,457 s median of the 73 recorded baseline runs, four baseline timing spot checks, and the 1,011 s median over the four separately graded six-job, eight-worker runs.
+
+Test Suite finished last in 17 of the 20 runs, dt-sql in two and P10 in one. The registered result retains run `52368846875`. Its P10 job held the 513 s path and finished 18 s after the dt-sql job. The baseline predates the P10 job, which limits comparability for that one run. The numeric criterion passes with the row included. P-10's earlier code and landing rulings stand. P-11 remains the next CI coverage item, with the shared parser and its manifest entry to be checked against the 5h3 supplement before landing.
+
+## §18 — Step 9, P-11 parser CI coverage handoff
+
+Row 5h3 closed at `c01fcc93c` (canonical CI `52653872478`). The P-8 population and the Step 8 ruling at `c981fac97` stand, including the one P10-limited comparison. This candidate carries the reviewed P-8 receipt and unchanged replay helper forward. J-F and §16 place the parser coverage under this batch after the P-8 read.
+
+The candidate adds one required step in Test Suite for the existing parser cases and `--mutate`. Test Suite already checks out full history for the pinned historical fixture. The step uses the same `!cancelled()` condition as the other tooling checks. Both commands are declared in the command fence and regenerated from its original parent. Manifest entry 44 points at the mutation invocation and retains the declared 42 mutations. The three lower harness links shifted by this workflow edit were re-anchored to their commands. The parser and harness are identical to the 5h3 shared base, including its two stale-window cases. The seven-job census and the existing deploy-wrapper sandbox stay in place.
+
+Owner offline evidence: 147 parser cases passed. Command fence control passed with 152 commands and one dependency record. Removing the parser case command or the mutation command separately failed the real fence with the exact missing command and exit 1. The fence self-test passed 93 checks. The mutation-anchor validation returned zero findings across 58 harnesses, and its self-test passed 48 checks. The rule file still has 28 bytes of headroom.
+
+Closing condition: Coltrane exact review, seven green candidate and live-parent jobs, PM's shared placement gate, then seven canonical jobs with both P-11 commands executed successfully in Test Suite. Read the case and mutation totals from that step. A missing or skipped step, failed harness, manifest mismatch or fence failure leaves P-11 open with INFRA at row 5h2 Step 9. The registered historical P-8 measurement ends before this workflow change.

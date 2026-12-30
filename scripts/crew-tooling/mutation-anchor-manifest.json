@@ -497,7 +497,7 @@
    "declared": 96,
    "introduced": "18cb46eb2",
    "batch": "B-DB-READ-TOOL",
-   "ci": 433,
+   "ci": 443,
    "base": "comms-infra/staging"
   },
   {
@@ -556,7 +556,7 @@
    "declared": 175,
    "introduced": "9fc98626e",
    "batch": "B-TOKEN-WATCH-BIRTH-CAP",
-   "ci": 451,
+   "ci": 461,
    "base": "token-watch"
   },
   {
@@ -875,7 +875,7 @@
    "declared": 42,
    "introduced": "033d7f6da",
    "batch": "B-DEPLOY-WINDOW-GUARD",
-   "ci": null,
+   "ci": 415,
    "target": "scripts/obs-windows.py"
   },
   {
@@ -1070,7 +1070,7 @@
    "declared": 111,
    "introduced": "542c9b9de",
    "batch": "B-TOKEN-WATCH-FOLLOWUP-MEMORY",
-   "ci": 476,
+   "ci": 486,
    "base": "token-watch"
   }
  ],

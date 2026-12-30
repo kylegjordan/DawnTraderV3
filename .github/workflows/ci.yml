@@ -407,6 +407,13 @@ jobs:
           git fetch --unshallow --quiet || true
           node scripts/pm/test-slot-check.mjs
 
+      # P-11: the parser suite compares pinned historical blobs. Test Suite already checks out full history.
+      - name: Deploy Window Guard parser cases and mutations (B-CI-SPLIT-SLOW-TESTS P-11)
+        if: ${{ !cancelled() }}
+        run: |
+          python3 scripts/test-obs-windows.py
+          python3 scripts/test-obs-windows.py --mutate
+
   # B-CI-SPLIT-SLOW-TESTS P-1 (pre-audit A2/A5/A6): the two slowest suites, out of Test Suite into their own jobs
   # so they run at the same time as it. Neither needs a database, Node or npm ci (A5), so each job is checkout +
   # python3 only, with no `needs:` and no `if:` (A6). Every command is fenced by ci-command-fence.mjs against the
