@@ -1804,3 +1804,10 @@
 | 2026-12-30T09:31Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now (rewritten each check) | 2026-12-30T09:28:27Z | 1-system-manual/pm/archive/board/2026-12.md (7e09b9e1a) |
 | 2026-12-30T09:31Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1587753413532197028 | 1-system-manual/pm/archive/register/2026-12.md (7e09b9e1a) |
 | 2026-12-30T09:32Z | register | Record the third verified #707 archive and the approved offline stderr proposal scope while keeping continuity and binding open | 1587753413532197028 | - |
+| 2026-12-30T10:33Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-30T10:31:28Z | 1-system-manual/pm/archive/board/2026-12.md (7ebf22c83) |
+| 2026-12-30T10:33Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1587766163482476595 | 1-system-manual/pm/archive/register/2026-12.md (7ebf22c83) |
+| 2026-12-30T10:36Z | register | Record #707 exact stderr method PASS and bounded proposal, retaining all owner and launch gates | 1587781013256282184 | - |
+| 2026-12-30T10:38Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1587780911850852394 | 1-system-manual/pm/archive/plan/2026-12.md (7ebf22c83) |
+| 2026-12-30T10:38Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1587780911850852394 | 1-system-manual/pm/archive/register/2026-12.md (7ebf22c83) |
+| 2026-12-30T10:38Z | register | Refresh the Token Watch P10 observation checkpoint in the plan copies and register, retaining its Step 7 return | 1587780911850852394 | - |
+| 2026-12-30T10:46Z | register | Record verified #707 stderr custody and file-scoped evidence. Retain rotation and binding gates. | 1587782924177244181 | - |
