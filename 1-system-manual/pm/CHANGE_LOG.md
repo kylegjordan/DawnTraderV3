@@ -1772,3 +1772,8 @@
 | 2026-12-30T04:51Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1587693554631970827 | 1-system-manual/pm/archive/register/2026-12.md (a6b2b9fa8) |
 | 2026-12-30T04:51Z | plan | Faster CI item 7a and task copy record the verified Step 10 return and move to exact Step 11 report review. | a6b2b9fa8 | - |
 | 2026-12-30T04:51Z | register | Faster CI stays open at Step 11 after owner readback of all shared checks and both PM item 7a records. | 01a2c538-9c56-7593-af7a-3a80ac4d2f27 | - |
+| 2026-12-30T05:30Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-30T05:24:53Z | 1-system-manual/pm/archive/board/2026-12.md (4cdf14c31) |
+| 2026-12-30T05:30Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1587702040916656251 | 1-system-manual/pm/archive/plan/2026-12.md (4cdf14c31) |
+| 2026-12-30T05:30Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § Infra Claude (CC-INFRA) | 1587701006106492949 | 1-system-manual/pm/archive/register/2026-12.md (4cdf14c31) |
+| 2026-12-30T05:31Z | plan | INFRA item 1 advanced to 21 measured P10 passes. Item 7a Step 11 report evidence accepted, pending independent plan readback. | 1587702040916656251 | - |
+| 2026-12-30T05:31Z | register | Faster CI Step 11 report evidence accepted on exact b39d7c00d. Final sign-off awaits the two plan rows at published a6b2b9fa8. | 1587701006106492949 | - |
