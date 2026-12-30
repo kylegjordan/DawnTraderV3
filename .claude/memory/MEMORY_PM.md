@@ -6,11 +6,10 @@
 - **S11 · PM Codex on duty · Dec 29.** KD-294 switch complete. All five incoming receipts verified in the crew-switch history. KD-295 enables Coltrane for this shift. Langston is off. Codex weekly reset Jan 6 01:48:25 UTC (read Dec 30 02:20). KD-251 stop lapsed. Apply KD-71 at 92% used unless Kyle gives a newer limit. The hourly crew heartbeat and Coltrane weekly CLI check are active again.
 - **Handover:** `1-system-manual/pm/handovers/2026-12-29_claude-to-codex.md`. No app deploy before Jan 6 21:17 UTC. Keep Increment D's four protected sessions and NEW's same-day log capture. The Jan 7 binding read comes before any release. Pending approvals and conditional asks in handover §7 and PM_TASK_LIST T6. Buy-and-hold closed for now under KD-293.
 - **PM POSITION:** B-WORKFLOW-TRIM **STEP: 8 of 11 · NEXT STEP: 9 of 11**. Save scripts paused pending item 40; comms and CI measurements closed. B-CLOSE-MERGE **STEP: 5 of 11 · NEXT STEP: 6 of 11** at c29771092, waits for Workflow Trim. T29 enforces the finite-window standard. KD-291 first-read dollar claim withdrawn after Coltrane’s 13:15:36Z ruling on 1587457955824009447. NEW and ANALYST are handling the evidence inside #707. Builder reviews, receipts and timed returns in PM_BOARD and SESSION_LOG.
-- Shared push gate: ce1f0beb5 canonical CI 52760857480.
-- 12-30 13:33Z INFRA nudge 1: 13:12 P10 receipt due. Recovered lock skip and resumed Census Step 2.
-- Archived 2026-12-30 · s11-prior-shared-gate-noon-nudges → `1-system-manual/pm/archive/memory/2026-12.md`
-- Archived 2026-12-30 · s11-closed-1033-1112-nudges → `1-system-manual/pm/archive/memory/2026-12.md`
-- Archived 2026-12-30 · s11-closed-0931-infra-nudge → `1-system-manual/pm/archive/memory/2026-12.md`
+- Shared ce1f0beb5 CI 52760857480: seven green.
+- 12-30 14:33Z NEW nudge 1: S2 receipt due. Verified start 14:28:08Z and resumed #707 Step 4.
+- 12-30 14:33Z INFRA nudge 1: 14:12 P10 receipt due. Recovered successful lock skip and pushed Census dd67adab9.
+- Archived 2026-12-30 · s11-closed-1333-infra-and-gate → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-0828-nudges → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-three-owner-nudges-0337 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-0331-new-nudge → `1-system-manual/pm/archive/memory/2026-12.md`
