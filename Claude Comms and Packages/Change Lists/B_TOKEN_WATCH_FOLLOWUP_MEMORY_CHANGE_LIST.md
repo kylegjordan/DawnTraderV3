@@ -2477,3 +2477,11 @@ At 18:13:22.537441 UTC, recovered summary invocation `84729fc1bc5448a4a33c7eccb0
 Follow-up `fc6d4c603d9c43919932c6bbaf9d7e16` completed naturally at 18:00:41.694923 UTC, exit 0. Its matched stop-post passed all four grader legs. It read two buckets, one behind and none skipped too old. Four-term peak was 282,481,864 B. Child RSS was 303,808 KiB, with 11,583 samples, 99.92% coverage and a 0.563 s longest gap. FIXED stands at 29 measured PASS and one excluded LOCK-BUSY with no first stop. Keep the installed fix, both before-copies, KD-217 and separate Term 3.
 
 Successor `c42179700c5f45fba25b67d515d2b7a3` started at 18:00:41.707188 UTC and was in flight at readback. Lock PID 3435385 was alive in the service cgroup with main PID 3435384 and heartbeat 18:12:42.650668 UTC. Next summary 19:12 UTC and successor natural terminal or 22:00:41.707188 UTC. Preserve the separate Birth Cap HOLD and NEW’s protected 21:17:12 UTC capture. OLD, NEW and PM receipt `1587896534891102301`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 30 19:12 UTC summary and in-flight P10 follow-up
+
+Recovered at 19:13:23.589374 UTC. Summary invocation `22d10fe758b54cdb9525f3d35e15b962` started at 19:12:00.148328 UTC, skipped on the periodic lock at 19:12:00.201207 UTC and exited 0. Published age at skip was 1h11m39.389977s. The 87,947-byte summary still carried its 18:00:20.811221 UTC generation.
+
+Follow-up `c42179700c5f45fba25b67d515d2b7a3` was still in flight after its 18:00:41.707188 UTC start. Lock PID 3435385 was alive in the service cgroup with main PID 3435384 and heartbeat 19:12:45.385729 UTC. Its terminal journal and stop-post were pending. FIXED stands at 29 measured PASS and one excluded LOCK-BUSY with no first stop. Keep the installed fix, both before-copies, KD-217 and separate Term 3.
+
+Next summary 20:12 UTC. Read the active successor at natural terminal or 22:00:41.707188 UTC. Birth Cap’s separate HOLD and NEW’s protected 21:17:12 UTC capture remain in force. OLD, NEW and PM receipt `1587911607608938587`. Owner readback, NOT RE-READ by a fresh reader.
