@@ -14,7 +14,8 @@ stage_f1() {
 }
 echo x2 > f1; stage_f1; bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >/dev/null
 t "a clean run pushes" $? 0
-[ "$(git ls-remote origin main | cut -f1)" = "$(git rev-parse HEAD)" ] && [ "$(git log -1 --name-only --format= HEAD)" = f1 ] && echo "PASS a pushed exactly f1" || { echo "FAIL a content"; F=1; }
+[ "$(git ls-remote origin main | cut -f1)" = "$(git rev-parse HEAD)" ] && [ "$(git rev-parse origin/main)" = "$(git rev-parse HEAD)" ] &&
+  [ "$(git log -1 --name-only --format= HEAD)" = f1 ] && echo "PASS a pushed exactly f1 and advanced origin tracking" || { echo "FAIL a content or tracking"; F=1; }
 echo y2 > f2; git add f2; echo x3 > f1; bash "$H/stage.sh" f1 >/dev/null 2>"$E"; t "b foreign staged path refused" $? 68
 git reset -q --hard
 bash "$H/stage.sh" f1 >/dev/null 2>"$E"; t "b2 nothing to commit refused" $? 70
@@ -138,7 +139,8 @@ bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >"$W/read" 2>"$E"
 t 'r3c the push endpoint supplies both readbacks' $? 0
 grep -qx "PUSHED $(git rev-parse HEAD)" "$W/read" &&
   [ "$(git ls-remote "$W/push-only.git" refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)" ] &&
-  [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD^)" ] ||
+  [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD^)" ] &&
+  [ "$(git rev-parse origin/main)" = "$(git rev-parse HEAD^)" ] ||
   { echo 'FAIL r3c fetch and push destinations did not remain distinct'; F=1; }
 git config --unset remote.origin.pushurl
 git reset -q --hard origin/main

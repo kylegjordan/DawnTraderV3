@@ -23,7 +23,7 @@ check_save_guards() {
   esac
 }
 publish_verified() {
-  local sha=$1 branch=$2 parent ref remote tab push_report push_status=0 endpoint
+  local sha=$1 branch=$2 parent ref remote tab push_report push_status=0 endpoint spec
   local destination="chore-save-$BASHPID" config_count=${GIT_CONFIG_COUNT:-0}
   ref="refs/heads/$branch"
   parent=$(git rev-parse --verify "$sha^") || chore_fail receipt 80 "could not read parent of $sha"
@@ -33,8 +33,17 @@ publish_verified() {
     chore_fail fetch 66 "Save requires one configured push destination"
   # Give both operations the same process-local remote. The URL itself stays out of the guard payload.
   local -x "GIT_CONFIG_KEY_$config_count=remote.$destination.url" "GIT_CONFIG_VALUE_$config_count=$endpoint"
-  local -x "GIT_CONFIG_KEY_$((config_count + 1))=remote.$destination.pushurl" "GIT_CONFIG_VALUE_$((config_count + 1))=$endpoint"
-  local -x GIT_CONFIG_COUNT=$((config_count + 2))
+  ((config_count+=1))
+  local -x "GIT_CONFIG_KEY_$config_count=remote.$destination.pushurl" "GIT_CONFIG_VALUE_$config_count=$endpoint"
+  ((config_count+=1))
+  # Preserve origin's usual tracking update only when origin also fetches from this endpoint.
+  if [ "$(git remote get-url origin)" = "$endpoint" ]; then
+    while IFS= read -r spec; do
+      local -x "GIT_CONFIG_KEY_$config_count=remote.$destination.fetch" "GIT_CONFIG_VALUE_$config_count=$spec"
+      ((config_count+=1))
+    done < <(git config --get-all remote.origin.fetch)
+  fi
+  local -x GIT_CONFIG_COUNT=$config_count
   tab=$'\t'
   local -a push=(git push --porcelain -q --no-follow-tags "$destination" "$sha:$ref")
   DAWNTRADER_CHORE_SAVE_SHA="$sha" DAWNTRADER_CHORE_SAVE_PARENT="$parent" \
