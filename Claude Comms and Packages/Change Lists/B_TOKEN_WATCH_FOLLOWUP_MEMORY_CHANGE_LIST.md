@@ -2323,3 +2323,11 @@ The fresh 87,886-byte summary was generated at 00:27:25.359817 UTC. Successor `5
 Summary invocation `7e669be1ee704dafa69608b99ec8a8d3` skipped on the active follow-up lock at 01:12:00.201052 UTC and exited 0. At 01:12:18.943842 UTC the 87,886-byte publication from 00:27:25.359817 UTC reopened. It was 44 minutes and 34.841 seconds old at the skip. Follow-up `54d7d03bfa5d432b84caed9e37355ba9` remained active. Lock PID 2880578 was alive in the service cgroup, with heartbeat at 01:09:46.737496 UTC.
 
 Measured population remains 18 PASS and one excluded LOCK-BUSY. The successor still needs its terminal grade. Next summary 02:12 UTC, follow-up at natural terminal or by 04:27:45 UTC. Repair remains installed, Step 7 open, and KD-217 and study custody retained. OLD and PM handoff `1587639515164451109`.
+
+### Dec 30 02:03Z natural P10 terminal and 02:12Z scheduled summary
+
+Follow-up `54d7d03bfa5d432b84caed9e37355ba9` finished at 02:03:06.050350 UTC, systemd success and exit 0. At the 02:12:27.304592 UTC readback, the installed grader matched one stop-post receipt and passed all four legs. It read two buckets, one behind and zero skipped as too old. Peak four-term memory was 278,652,504 B and child RSS 299,956 KiB. The 11,430 samples covered 99.92% with a 0.561 s maximum gap. The measured population since installation is 19 PASS with one excluded LOCK-BUSY. The new active successor's grade is pending its terminal receipt.
+
+Summary invocation `1cedc9d5973a4364b1ca41ef6e77a1cf` skipped on the active follow-up lock at 02:12:00.464054 UTC and exited 0. Its published 87,891-byte file reopened and was produced at 02:02:46.339062 UTC, 9 minutes and 14.125 seconds before the skip. Successor `dec54f5447c341b2b7750f6299bd7673` started at 02:03:06.371238 UTC, service PID 2928574. At the read, lock PID 2928576 was alive in the same cgroup, with heartbeat at 02:12:06.687117 UTC.
+
+Natural terminal satisfied the carried 04:27:45 UTC checkpoint for `54d7d03b`. Read the 03:12 UTC summary and grade `dec54f54` at natural terminal or by 06:03:06 UTC. Keep Step 7 open and preserve the installed repair, both before-copies, KD-217 and the independent study-custody findings. Protected result sent to OLD, PM and NEW in `1587654671491924100`. This clears the #707 P10 checkpoint only.
