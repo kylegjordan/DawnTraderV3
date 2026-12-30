@@ -103,6 +103,33 @@ unset -f git
 grep -q 'stage=push-unconfirmed:' "$E" && ! grep -q '^PUSHED ' "$W/read" &&
   [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)" ] ||
   { echo "FAIL r3 real upload and withheld success"; F=1; }
+# Lose the Git process response after a real upload. Exact independent readback is still required.
+git fetch -q origin
+echo interrupted > f1; stage_f1
+git() {
+  if [ "$1" = push ]; then
+    command git "$@" || return $?
+    echo 'fixture: lost the push response' >&2
+    return 128
+  fi
+  command git "$@"
+}
+export -f git
+bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >"$W/read" 2>"$E"; t "r3a interrupted upload succeeds only with exact readback" $? 0
+unset -f git
+grep -q 'independent readback verified' "$E" && grep -qx "PUSHED $(git rev-parse HEAD)" "$W/read" &&
+  [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)" ] ||
+  { echo "FAIL r3a did not independently confirm the real upload"; F=1; }
+# Without a structured rejection or exact readback, a generic Git failure remains unconfirmed.
+echo interrupted-before-update > f1; stage_f1
+git() { if [ "$1" = push ]; then return 128; fi; command git "$@"; }
+export -f git
+bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >"$W/read" 2>"$E"; t "r3b generic push failure without an update is unconfirmed" $? 77
+unset -f git
+grep -q 'stage=push-unconfirmed:' "$E" && ! grep -q '^PUSHED ' "$W/read" &&
+  [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD^)" ] ||
+  { echo "FAIL r3b generic failure misclassified"; F=1; }
+git reset -q --hard origin/main
 PYTHON=$(command -v python || command -v python3)
 "$PYTHON" "$H/../../pm/token-measure/chains.py" --self-test-save; t "r4 save classifier controls" $? 0
 

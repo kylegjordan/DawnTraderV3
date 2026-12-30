@@ -23,11 +23,11 @@ check_save_guards() {
   esac
 }
 publish_verified() {
-  local sha=$1 branch=$2 parent ref remote tab
+  local sha=$1 branch=$2 parent ref remote tab push_report push_status=0
   ref="refs/heads/$branch"
   parent=$(git rev-parse --verify "$sha^") || chore_fail receipt 80 "could not read parent of $sha"
   tab=$'\t'
-  local -a push=(git push -q --no-follow-tags origin "$sha:$ref")
+  local -a push=(git push --porcelain -q --no-follow-tags origin "$sha:$ref")
   check_save_guards "$(printf '%q ' "${push[@]}")" "local commit $sha kept without a push"
   [ "$(git symbolic-ref --quiet HEAD)" = "$ref" ] && [ "$(git rev-parse --verify HEAD)" = "$sha" ] ||
     chore_fail receipt 80 "branch or HEAD changed during checks: kept verified commit $sha"
@@ -40,11 +40,18 @@ publish_verified() {
   else
     [ "$remote" = "$parent$tab$ref" ] ||
       chore_fail behind 67 "$ref no longer points to the verified commit's parent: kept local commit $sha"
-    "${push[@]}" || chore_fail push-rejected 76 "Git did not accept the push of $sha; see Git's diagnostic above"
+    # A transport error can lose the response after the update has landed.
+    push_report=$("${push[@]}") || push_status=$?
     remote=$(git ls-remote --exit-code origin "$ref") ||
-      chore_fail push-unconfirmed 77 "push returned success but the live ref could not be read: $sha"
-    [ "$remote" = "$sha$tab$ref" ] ||
-      chore_fail push-unconfirmed 77 "push returned success but $ref did not read back as $sha"
+      chore_fail push-unconfirmed 77 "push exited $push_status and the live ref could not be read: $sha"
+    if [ "$remote" != "$sha$tab$ref" ]; then
+      if [ "$push_status" != 0 ] && awk -F '\t' -v target="$sha:$ref" \
+        '$1 == "!" && $2 == target && $3 ~ /^\[(remote )?rejected\]/ { print; rejected=1 } END { exit !rejected }' <<< "$push_report" >&2; then
+        chore_fail push-rejected 76 "Git reported rejection for $sha:$ref and the live ref did not match"
+      fi
+      chore_fail push-unconfirmed 77 "push exited $push_status and $ref did not read back as $sha"
+    fi
+    [ "$push_status" = 0 ] || echo "Push exited $push_status; independent readback verified $ref at $sha" >&2
     chore_ok pushed || return $?
     echo "PUSHED $sha"
   fi
