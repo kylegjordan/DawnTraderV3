@@ -2409,3 +2409,11 @@ The 10:34:06.053366 UTC staging read recovered summary invocation `cc1b297a84794
 Follow-up `0cf2cfbe41344b809415577cd754ecfa` completed naturally at 10:00:33.025851 UTC with exit 0, before the 12:25:05 UTC boundary. One matched stop-post and all four installed grader legs passed. Two buckets read, one behind and zero skipped too old. The four-term peak was 280,528,504 B (267.53 MiB). Child RSS was 301,772 KiB, with 11,443 samples, 99.92% coverage and a longest gap of 0.561 s. The population reached 24 measured PASS and one excluded LOCK-BUSY. The grade remains FIXED and no stop term fired.
 
 Successor `40715136da694fb0b51a2813f713bf4a` started at 10:00:33.040500 UTC. At readback the lock holder PID 3183956 was alive in main PID 3183955's service cgroup and heartbeat was 10:33:35.168237 UTC. The successor was still running and ungraded. Read the next summary at 11:12 UTC and grade this successor at natural terminal or the 14:00:33.040500 UTC four-hour boundary. Keep Step 7, the installed repair, both before-copies, KD-217 and separate Term 3. Birth Cap's independent OFF return stays projected at 10:49:20 UTC. OLD, NEW and PM receipt `1587780911850852394`.
+
+### Dec 30 11:12 UTC scheduled P10 readback
+
+At 11:13:19.471453 UTC, read summary invocation `2721598547674e6eb82a72e161a36493`. It started at 11:12:00.399380 UTC, skipped on the periodic lock at 11:12:00.446412 UTC and exited 0. The summary was 1h11m47.013871s old at skip. The readable 87,898-byte publication was still the 10:00:13.432537 UTC generation.
+
+Follow-up `40715136da694fb0b51a2813f713bf4a` remained in flight from 10:00:33.040500 UTC. Lock PID 3183956 was alive in main PID 3183955's service cgroup, with heartbeat 11:12:37.291643 UTC. The installed grader matched no terminal or stop-post to that active invocation. The population remains 24 measured PASS, one excluded LOCK-BUSY and one ungraded in-flight run. FIXED stands and no stop term fired. This is the owner readback under the existing grading rule. NOT RE-READ by a fresh reader.
+
+Next summary 12:12 UTC. Grade this successor at natural terminal or its 14:00:33.040500 UTC four-hour boundary. Keep Step 7, both before-copies, KD-217 and separate Term 3. The Birth Cap ON tick projected for 11:43:20 UTC and its first full minute stay independent. OLD, NEW and PM receipt `1587790774739927122`.
