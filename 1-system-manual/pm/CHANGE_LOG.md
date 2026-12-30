@@ -1824,3 +1824,5 @@
 | 2026-12-30T19:41Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | KD-296 | 1-system-manual/pm/archive/board/2026-12.md (31d932af2) |
 | 2026-12-30T19:42Z | decision | Kyle approved the existing Workflow Trim save repair and one bounded joint Save and CI rerun | KD-296 | - |
 | 2026-12-30T19:54Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 1587921616283901973 | 1-system-manual/pm/archive/board/2026-12.md (7babba873) |
+| 2026-12-30T20:04Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 1587924270925873214 | 1-system-manual/pm/archive/board/2026-12.md (be79ce018) |
+| 2026-12-30T20:04Z | workflow | KD-296 replacement candidate pins the actual CI target and both wrapper versions. Coltrane can read the mirrored ref. One time-limited rerun remains pending. | 1587924270925873214 | - |
