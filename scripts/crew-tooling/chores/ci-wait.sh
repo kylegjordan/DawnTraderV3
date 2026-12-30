@@ -22,6 +22,7 @@ set -u
 SCRIPT=ci-wait; . "$(dirname "$0")/_ledger.sh"
 SHA=${1:-}; T=${2:-1800}; POLL=${CI_WAIT_POLL:-30}
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || chore_fail usage 64 "give the full 40-character sha"
+CHORE_CI_TARGET=$SHA
 GH=${GH:-gh}; command -v "$GH" >/dev/null || GH="/c/Program Files/GitHub CLI/gh.exe"
 REQ=("TypeScript Check (baseline gate)" "Test Suite" "Build" "Docker Build" "Mutation tests (dt-sql)" "Mutation tests (birth cap)" "Mutation tests (Token Watch P10)")
 END=$(( $(date +%s) + T ))

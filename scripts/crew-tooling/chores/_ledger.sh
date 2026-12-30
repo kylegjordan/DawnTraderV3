@@ -7,10 +7,11 @@ _chore_clone() { git rev-parse --show-toplevel || pwd; }
 _chore_crew() { if [ -n "${CLAUDECODE:-}" ]; then echo claude; elif [ -n "${CODEX_THREAD_ID:-}" ]; then echo codex; else echo unknown; fi; }
 # Each line also names WHICH version ran (Langston C-4): the script's blob hash and the clone's HEAD.
 CHORE_SELF="${CHORE_SELF:-$0}"
+CHORE_CI_TARGET=
 chore_ledger() { # <exit> <stage>
-  printf '{"ts":"%s","script":"%s","blob":"%s","clone":"%s","head":"%s","exit":%s,"stage":"%s","crew":"%s"}\n' \
+  printf '{"ts":"%s","script":"%s","blob":"%s","clone":"%s","head":"%s","exit":%s,"stage":"%s","crew":"%s","ci_target":"%s"}\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SCRIPT" "$(git hash-object "$CHORE_SELF")" "$(_chore_clone)" \
-    "$(git rev-parse HEAD)" "$1" "$2" "$(_chore_crew)" >> "$CHORE_LEDGER"
+    "$(git rev-parse HEAD)" "$1" "$2" "$(_chore_crew)" "${CHORE_CI_TARGET:-}" >> "$CHORE_LEDGER"
 }
 chore_fail() { # <stage> <exit> <message>
   echo "CHORE-FAIL $SCRIPT stage=$1: $3" >&2; chore_ledger "$2" "$1"; exit "$2"

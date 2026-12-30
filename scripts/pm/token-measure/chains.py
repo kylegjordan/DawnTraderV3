@@ -26,6 +26,7 @@
 # gives one side-by-side wait's row to the other (S9: 2 real waits lost). LIMIT: a replay of the SAME commit's log in the same
 # clone and second could take the row; it is still one wait. Two genuine waits on the same commit that finish in the same second
 # can swap rows: each still keeps one, and a row's stage must be in the command's own output, so no count changes.
+# In the replacement interval, both wrapper blobs are pinned and a CI row must carry its waited-on SHA as ci_target.
 # Hand check of the sort: --sample N prints N seeded-random save/sync errors with command and result text.
 # LIMITS: a compound command lands in one chain only (first-match classifier); a push inside `a || b` that failed and was
 # rescued counts as landed; turns = distinct assistant message ids carrying a chain call (several calls in one turn = one).
@@ -34,7 +35,7 @@ from datetime import datetime, timezone
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'clsdef.py')).read().split('tot=collections.Counter()')[0])
 sys.stdout.reconfigure(encoding='utf-8')
 NS=int(sys.argv[sys.argv.index('--sample')+1]) if '--sample' in sys.argv else 0
-args=[x for i,x in enumerate(sys.argv[1:],1) if not x.startswith('--') and sys.argv[i-1] not in ('--sample','--crew','--verified-save-blob') and '--baseline' not in sys.argv[max(0,i-2):i]]
+args=[x for i,x in enumerate(sys.argv[1:],1) if not x.startswith('--') and sys.argv[i-1] not in ('--sample','--crew','--verified-save-blob','--verified-ci-blob') and '--baseline' not in sys.argv[max(0,i-2):i]]
 a=args
 S=a[0] if len(a)>0 else '2026-12-01T09'; E=a[1] if len(a)>1 else '2026-12-07T10:40'
 SAVE,CI,COMMS,DEP='git save/sync','CI','comms (Discord, wake watcher)','deploy'
@@ -108,6 +109,13 @@ def wrappers(e):
     return names|({'ci-wait'} if stamped else set()),stamped
 
 
+def ci_refs(command,result,green,failure):
+    refs=set(green)
+    if not refs and failure:
+        refs=set(CI_SHA.findall(result[failure.start():]))
+    return refs or set(CI_LITERAL.findall(command.replace('\\','/')))
+
+
 def fits(e,stamped,r):
     if not (e.t0 < r['t']+1 and r['t'] <= e.t1): return False           # the ledger's time is a whole second
     if r['script']!='ci-wait' or not stamped: return True
@@ -117,25 +125,31 @@ def fits(e,stamped,r):
     return r['stage']!='timeout' or any(e.t1-e.t0 >= x-1 for x in waited)   # a 300 s wait cannot finish in one second
 
 
-def prove(events,rows):
+def prove(events,rows,verified_ci=False):
     """{event index: [ledger rows]}; one row, one command. A command still short of rows for the runs it shows comes first
     (two waits side by side each get their own), then one that is named and stamped, then the earliest finish. Two that
     finish in the same second: the one that shows the row's commit, which is the clone's HEAD and not the commit waited on."""
     by=collections.defaultdict(list); won=collections.defaultdict(list)
+    targets={}
     for i,e in enumerate(events):
         names,stamped=wrappers(e)
         if names: by[e.clone].append((i,e,names,stamped))
+        if verified_ci and 'ci-wait' in names:
+            targets[i]=ci_refs(e.command,e.result,ci_green_refs(e.result),CI_FAIL.search(e.result))
     def full(i,e,script):
         runs=len(CI_FAIL.findall(e.result))+len(ci_green_refs(e.result)) if script=='ci-wait' else 0
         runs=runs or SCRIPT.findall(e.command.replace('\\','/')).count(script)
         return sum(r['script']==script for r in won[i])>=runs
     for r in sorted(rows,key=lambda r:r['t']):
-        c=[(full(i,e,r['script']),not (stamped and SCRIPT.search(e.command.replace('\\','/'))),int(e.t1),not (r.get('head') and r['head'] in e.command+e.result),e.t1,i) for i,e,names,stamped in by[r['clone']] if r['script'] in names and fits(e,stamped,r)]
-        if c: won[min(c)[5]].append(r)
+        c=[(r['script']=='ci-wait' and verified_ci and r.get('ci_target') not in targets.get(i,()),
+            full(i,e,r['script']),not (stamped and SCRIPT.search(e.command.replace('\\','/'))),int(e.t1),
+            not (r.get('head') and r['head'] in e.command+e.result),e.t1,i)
+           for i,e,names,stamped in by[r['clone']] if r['script'] in names and fits(e,stamped,r)]
+        if c: won[min(c)[-1]].append(r)
     return won
 
 
-def measure(sources,rows=None,verified_save_blob=None):
+def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None):
     """rows=None is the r12 reading (shell results only). With ledger rows, wrapper results must be proved by one."""
     calls=collections.Counter()
     errors=collections.defaultdict(collections.Counter)
@@ -145,7 +159,7 @@ def measure(sources,rows=None,verified_save_blob=None):
     notes=collections.Counter(); checks=[]
     for source in sources:
         events=[Call(*e) for e in source]
-        won=prove(events,rows) if rows is not None else {}
+        won=prove(events,rows,verified_ci=bool(verified_ci_blob)) if rows is not None else {}
         notes['rows matched']+=sum(map(len,won.values())); used={id(r) for v in won.values() for r in v}
         if len(sources)==1:
             for r in rows or (): notes[f"row with no command: {r['script']} {r['stage']}"]+=id(r) not in used
@@ -187,7 +201,7 @@ def measure(sources,rows=None,verified_save_blob=None):
                 if chain==SAVE:
                     if completed_direct:
                         notes['shell-only saves excluded from verified intervals']+=1
-                    if any(r.get('blob')!=verified_save_blob for r in receipts):
+                    if any(r.get('blob')!=verified_save_blob for r in mine if r['script']=='commit-push'):
                         errors[SAVE]['unexpected-save-version']+=1
                     stamped=set(PUSH_RECEIPT.findall(result))
                     proved={r.get('head') for r in receipts if r.get('blob')==verified_save_blob and r.get('head') in stamped}
@@ -197,16 +211,19 @@ def measure(sources,rows=None,verified_save_blob=None):
                     pending_saves.update(new_saves)
                     done[SAVE]+=len(new_saves)
                 elif chain==CI and mine:
-                    refs=set(green)
-                    if not refs and ci_failure:
-                        refs=set(CI_SHA.findall(result[ci_failure.start():]))
-                    refs=refs or set(CI_LITERAL.findall(command.replace('\\','/')))
+                    refs=ci_refs(command,result,green,ci_failure)
+                    ci_receipts=[r for r in mine if r['script']=='ci-wait']
+                    if any(r.get('blob')!=verified_ci_blob for r in ci_receipts):
+                        errors[CI]['unexpected-ci-version']+=1
                     if len(refs)==1:
                         sha,=refs
-                        if sha in pending_saves:
+                        matched=[r for r in ci_receipts if r.get('blob')==verified_ci_blob and r.get('ci_target')==sha]
+                        if ci_receipts and not matched:
+                            notes['CI target missing or different in ledger']+=1
+                        if matched and sha in pending_saves:
                             pending_saves.remove(sha); measured_saves.add(sha)
                             done[CI]+=1
-                        if sha in measured_saves and sha not in answered_saves and any(r['stage'] in FINAL for r in mine):
+                        if sha in measured_saves and sha not in answered_saves and any(r['stage'] in FINAL for r in matched):
                             answered_saves.add(sha)
                             done['CI answered']+=1
                 if chain in (SAVE,CI):
@@ -273,12 +290,16 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
         assert measure([masked],[approved],verified_save_blob=blob)[3][SAVE]==0
         assert measure([stamped],[approved],verified_save_blob=blob)[3][SAVE]==1
         wait_rows=[]
-        for i,wait_sha in enumerate(('b'*40,sha,sha),1):
+        ci_blob='3'*40
+        trials=[('b'*40,'b'*40,ci_blob,0),(sha,'b'*40,ci_blob,0),(sha,sha,'4'*40,0),
+                (sha,sha,ci_blob,1),(sha,sha,ci_blob,1)]
+        for i,(wait_sha,target,version,wanted) in enumerate(trials,1):
             output='\n'.join(sorted(CI_SUCCESS_ROW_SETS[2]))+f'\nCI GREEN 7/7 {wait_sha}'
             stamped.append(('fixture',i,f'bash chores/ci-wait.sh {wait_sha}',False,output,'old',i*10,i*10+8))
-            wait_rows.append(dict(t=i*10+7,head=wait_sha,script='ci-wait',clone='old',stage='green',exit=0))
-            counts=measure([stamped],[approved,*wait_rows],verified_save_blob=blob)[3]
-            assert (counts[SAVE],counts[CI],counts['CI answered'])==(1,int(i>1),int(i>1))
+            wait_rows.append(dict(t=i*10+7,head='c'*40,ci_target=target,blob=version,script='ci-wait',clone='old',stage='green',exit=0))
+            _,errors,_,counts,_=measure([stamped],[approved,*wait_rows],verified_save_blob=blob,verified_ci_blob=ci_blob)
+            assert (counts[SAVE],counts[CI],counts['CI answered'])==(1,wanted,wanted)
+            assert errors[CI]['unexpected-ci-version']==int(i>=3)
         print('PASS: save failure classifications, unknown stage isolation, and verified save counting')
         sys.exit(0)
     wait=f'bash chores/ci-wait.sh {"a"*40}'
@@ -470,23 +491,23 @@ def codex_events(start,end):
     r=f"Exit code {rc}\n{d.get('aggregatedOutput') or ''}" if e else (d.get('aggregatedOutput') or '')
     yield th,tu,d.get('command',''),e,r,d['cwd'].rsplit('-',1)[-1].lower(),(t0 or 0)/1000,(t1 or t0 or 0)/1000
 srcs={'claude':[claude_events],'codex':[codex_events],'both':[claude_events,codex_events]}[CREW]
-def window(S,E,verified_save_blob=None):
+def window(S,E,verified_save_blob=None,verified_ci_blob=None):
   global files,no_finish
   files=no_finish=0
   start,end=utc_stamp(S),utc_stamp(E); events=[list(source(start,end)) for source in srcs]
   rows=[r for r in ledger_rows() if start.timestamp()<=r['t']<end.timestamp() and (CREW=='both' or r.get('crew')==CREW)]
   shell=measure(events)[1::2]          # r12 reading of the same events: errors, attempts
-  calls,err,turns,done,samples=measure(events,rows,verified_save_blob=verified_save_blob); notes=measure.notes; checks=measure.checks
+  calls,err,turns,done,samples=measure(events,rows,verified_save_blob,verified_ci_blob); notes=measure.notes; checks=measure.checks
   print(f'\ncrew {CREW} · window {S}..{E} · streams read {files} (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)')
   print(f'run ledger: {len(rows)} rows in the window, {notes.pop("rows matched",0)} matched to a command; background chore commands with no recorded finish {no_finish}; {dict(notes)}')
-  print('chain | completed attempts (shell-only count) | Bash calls | turns | mistakes (shell-only count) | still running: wait / check | traffic / environment / intentional / probe | newly caught | CI cancelled before jobs | unmapped stage / push unconfirmed / unexpected save version | commands per attempt | turns per attempt | mistakes per 100 attempts')
+  print('chain | completed attempts (shell-only count) | Bash calls | turns | mistakes (shell-only count) | still running: wait / check | traffic / environment / intentional / probe | newly caught | CI cancelled before jobs | unmapped stage / push unconfirmed / unexpected save or CI version | commands per attempt | turns per attempt | mistakes per 100 attempts')
   print('A chain with 0 completed attempts prints n/a: no measurement, not a rate of 0. An attempt is one push, so repeat commands to repair a failure raise commands per attempt: that is where repair work is counted.')
   for k in MECH:
     n=done[k]; e=err[k]; r=lambda x: f'{x/n:.2f}' if n else 'n/a'
     rate=f"{100*e['mistake']/n:.1f}" if n else 'n/a'
     print(f"{k} | {n} ({shell[1][k]}) | {calls[k]} | {len(turns[k])} | {e['mistake']} ({sum(shell[0][k][x] for x in ('mistake','still-running-wait','still-running-check'))}) | {e['still-running-wait']} / {e['still-running-check']} | "
           f"{e['traffic']} / {e['environment']} / {e['intentional']} / {e['probe']} | {e['newly-caught']} | {e['ci-cancelled-before-jobs']} | "
-          f"{e['unmapped-stage']} / {e['push-unconfirmed']} / {e['unexpected-save-version']} | {r(calls[k])} | {r(len(turns[k]))} | {rate}")
+          f"{e['unmapped-stage']} / {e['push-unconfirmed']} / {e['unexpected-save-version']+e['unexpected-ci-version']} | {r(calls[k])} | {r(len(turns[k]))} | {rate}")
   if done['CI answered']: print(
     f"CI attempts that got a final result: {done['CI answered']} of {done[CI]}; commands per answered attempt {calls[CI]/done['CI answered']:.2f}"
     +('' if rows else ' (no ledger in this window: an answer that arrived in a later notification is not seen, so this can undercount)'))
@@ -497,16 +518,22 @@ def window(S,E,verified_save_blob=None):
   return done,err
 
 
-verified_save_blob=None
-if '--verified-save-blob' in sys.argv:
-  i=sys.argv.index('--verified-save-blob')+1
+def verified_blob(flag):
+  if flag not in sys.argv: return None
+  i=sys.argv.index(flag)+1
   if CREW=='both' or i>=len(sys.argv) or not re.fullmatch(r'[0-9a-f]{40}',sys.argv[i]):
-    sys.exit('--verified-save-blob requires a full blob SHA and one crew')
-  verified_save_blob=sys.argv[i]
+    sys.exit(f'{flag} requires a full blob SHA and one crew')
+  return sys.argv[i]
+
+
+verified_save_blob=verified_blob('--verified-save-blob')
+verified_ci_blob=verified_blob('--verified-ci-blob')
+if bool(verified_save_blob)!=bool(verified_ci_blob):
+  sys.exit('Verified measurement requires both script blobs')
 
 if '--baseline' in sys.argv:
   # Every rule is published, including the one that breaches (Langston 1585148626013917257 item 2).
-  i=sys.argv.index('--baseline'); bd,be=window(sys.argv[i+1],sys.argv[i+2]); od,oe=window(S,E,verified_save_blob)
+  i=sys.argv.index('--baseline'); bd,be=window(sys.argv[i+1],sys.argv[i+2]); od,oe=window(S,E,verified_save_blob,verified_ci_blob)
   W,K='still-running-wait','still-running-check'
   print('\nPAUSE RULE: mistakes > expected + 2*sqrt(expected), once expected reaches 10. chain and rule | baseline | observed | expected | line | verdict')
   for label,chain,base,obs in (
@@ -516,8 +543,8 @@ if '--baseline' in sys.argv:
       ('CI, still running removed on both sides',CI,(),())):
     b=be[chain]['mistake']+sum(be[chain][x] for x in base); o=oe[chain]['mistake']+sum(oe[chain][x] for x in obs)
     if not bd[chain] or not od[chain]: print(f'{label} | no attempts'); continue
-    if any(errors[chain][kind] for errors in (be,oe) for kind in ('unmapped-stage','push-unconfirmed','unexpected-save-version')):
-      print(f'{label} | {b} of {bd[chain]} | {o} of {od[chain]} | ungraded: check unmapped stages, push confirmation and save version'); continue
+    if any(errors[chain][kind] for errors in (be,oe) for kind in ('unmapped-stage','push-unconfirmed','unexpected-save-version','unexpected-ci-version')):
+      print(f'{label} | {b} of {bd[chain]} | {o} of {od[chain]} | ungraded: check unmapped stages, push confirmation and script versions'); continue
     x,l=line(od[chain],b,bd[chain]); print(f'{label} | {b} of {bd[chain]} | {o} of {od[chain]} | {x:.1f} | {l:.1f} | {verdict(od[chain],o,b,bd[chain])}')
 else:
-  window(S,E,verified_save_blob)
+  window(S,E,verified_save_blob,verified_ci_blob)

@@ -105,6 +105,23 @@ grep -q 'stage=push-unconfirmed:' "$E" && ! grep -q '^PUSHED ' "$W/read" &&
 PYTHON=$(command -v python || command -v python3)
 "$PYTHON" "$H/../../pm/token-measure/chains.py" --self-test-save; t "r4 save classifier controls" $? 0
 
+cat > "$W/gh-ci" <<'GH'
+#!/usr/bin/env bash
+if [ "$2" = list ]; then
+  echo '888 completed success'
+else
+  for name in 'TypeScript Check (baseline gate)' 'Test Suite' 'Build' 'Docker Build' 'Mutation tests (dt-sql)' 'Mutation tests (birth cap)' 'Mutation tests (Token Watch P10)'; do
+    printf '%s\tsuccess\n' "$name"
+  done
+fi
+GH
+chmod +x "$W/gh-ci"
+CI_TARGET=$(git rev-parse HEAD^)
+GH="$W/gh-ci" bash "$H/ci-wait.sh" "$CI_TARGET" > "$W/ci-output"; t "r5 CI wait completes on a commit other than HEAD" $? 0
+grep -q "^CI GREEN 7/7 $CI_TARGET$" "$W/ci-output" &&
+  tail -n 1 "$CHORE_LEDGER" | grep -q "\"head\":\"$(git rev-parse HEAD)\".*\"ci_target\":\"$CI_TARGET\"" ||
+  { echo 'FAIL r5 CI ledger must distinguish the waited-on commit from HEAD'; F=1; }
+
 # j: a guard past its registered limit refuses AND its grandchild is stopped. The grandchild writes a marker 4 s in; the limit is 1 s.
 echo 'setTimeout(()=>require("fs").writeFileSync(process.argv[2],"x"),4000)' > "$W/grand.js"
 echo 'require("child_process").spawnSync("node",[process.argv[2],process.argv[3]])' > "$W/parent.js"
