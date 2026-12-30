@@ -305,6 +305,30 @@ function compareBaseline({ regenAcknowledged, saveGuardResult }) {
   const output = runTsc({ requireDiagnosticsOnFailure: true });
   const { counts, total } = parseErrors(output);
 
+  // #579: per-(file, code, MESSAGE) diff via the pure, exported computeDiff (so the
+  // 3-case guarantee is unit-tested: new-message-under-ceiling caught; same-message
+  // shifted-line passes; the 1-for-1 swap caught — the case a per-(file,code)-count
+  // gate silently passes).
+  const { regressions, newPaths, drops } = computeDiff(counts, baseline.files);
+
+  console.log(`[baseline] Current: ${total} errors. Baseline: ${baseline.total_errors} errors.`);
+  const clip = (s) => (s.length > 90 ? s.slice(0, 87) + '...' : s);
+  if (regressions.length) {
+    console.log(`[baseline] REGRESSION — ${regressions.length} (file, code, message) counts ABOVE baseline:`);
+    for (const r of regressions) console.log(`   ! ${r.file} ${r.code}: ${r.baseline} -> ${r.current}  [${clip(r.message)}]`);
+  }
+  if (newPaths.length) {
+    console.log(`[baseline] REGRESSION — ${newPaths.length} files with errors not in baseline:`);
+    for (const n of newPaths) console.log(`   ! ${n.path}: ${JSON.stringify(n.codes)}`);
+  }
+
+  if (regressions.length > 0 || newPaths.length > 0) {
+    console.error(
+      `\n[baseline] FAIL — typecheck regressed above baseline. Either fix the regressions, OR if the addition is intentional, update ${BASELINE_PATH} in the same commit and enumerate + justify the additions in the batch completion report (B-NEW-43 anti-graveyard discipline — per-batch soft cap ~10 additions without explicit Kyle approval).`,
+    );
+    exit(saveGuardResult ? 73 : 1);
+  }
+
   // Polish (Langston chunk-5 observation 1): silent-tsc-crash sanity check.
   // If `npx tsc` produced no parseable errors and we are well below the
   // baseline total, that almost certainly means tsc did not actually run
@@ -317,14 +341,6 @@ function compareBaseline({ regenAcknowledged, saveGuardResult }) {
     exit(saveGuardResult ? 2 : 1);
   }
 
-  // #579: per-(file, code, MESSAGE) diff via the pure, exported computeDiff (so the
-  // 3-case guarantee is unit-tested: new-message-under-ceiling caught; same-message
-  // shifted-line passes; the 1-for-1 swap caught — the case a per-(file,code)-count
-  // gate silently passes).
-  const { regressions, newPaths, drops } = computeDiff(counts, baseline.files);
-
-  console.log(`[baseline] Current: ${total} errors. Baseline: ${baseline.total_errors} errors.`);
-  const clip = (s) => (s.length > 90 ? s.slice(0, 87) + '...' : s);
   if (drops.length) {
     // ★ #680 (CC-C's hole, Langston-confirmed at the ref): a drop is NOT automatically good news.
     // The >50% guard above catches a total collapse; it cannot see 392→390, which is exactly what a
@@ -390,21 +406,6 @@ function compareBaseline({ regenAcknowledged, saveGuardResult }) {
         exit(saveGuardResult ? 73 : 1);
       }
     }
-  }
-  if (regressions.length) {
-    console.log(`[baseline] REGRESSION — ${regressions.length} (file, code, message) counts ABOVE baseline:`);
-    for (const r of regressions) console.log(`   ! ${r.file} ${r.code}: ${r.baseline} -> ${r.current}  [${clip(r.message)}]`);
-  }
-  if (newPaths.length) {
-    console.log(`[baseline] REGRESSION — ${newPaths.length} files with errors not in baseline:`);
-    for (const n of newPaths) console.log(`   ! ${n.path}: ${JSON.stringify(n.codes)}`);
-  }
-
-  if (regressions.length > 0 || newPaths.length > 0) {
-    console.error(
-      `\n[baseline] FAIL — typecheck regressed above baseline. Either fix the regressions, OR if the addition is intentional, update ${BASELINE_PATH} in the same commit and enumerate + justify the additions in the batch completion report (B-NEW-43 anti-graveyard discipline — per-batch soft cap ~10 additions without explicit Kyle approval).`,
-    );
-    exit(saveGuardResult ? 73 : 1);
   }
   console.log('[baseline] OK — no regressions above baseline.');
   if (saveGuardResult) exit(74);

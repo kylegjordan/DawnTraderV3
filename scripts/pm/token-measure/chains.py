@@ -69,8 +69,9 @@ PUSH_RECEIPT=re.compile(r'^PUSHED ([0-9a-f]{40})\s*$',re.M)
 PINNED_CI=re.compile(r'chores/run-pinned\.sh["\']?\s+["\']?scripts/crew-tooling/chores/ci-wait\.sh["\']?'
                      r'\s+["\']?([0-9a-f]{40})["\']?\s+["\']?([0-9a-f]{40})(?=$|[\s"\'|;&])')
 PINNED_INVOCATION=re.compile(r'chores/run-pinned\.sh["\']?\s+["\']?scripts/crew-tooling/chores/(stage|commit-push|ci-wait)\.sh["\']?'
-                             r'\s+["\']?([0-9a-f]{40})["\']?\s+--receipt-id\s+["\']?([0-9a-f]{32})(?=$|[\s"\'])'
+                             r'\s+["\']?([0-9a-f]{40})["\']?\s+["\']?--receipt-id["\']?\s+["\']?([0-9a-f]{32})(?=$|[\s"\'])'
                              r'["\']?(?:\s+["\']?([0-9a-f]{40})(?=$|[\s"\'|;&]))?')
+UNCONFIRMED_SAVE=re.compile(r'^CHORE-FAIL commit-push stage=(?:push-unconfirmed:|receipt-write: cannot record outcome push-unconfirmed\b)',re.M)
 CHAIN_SCRIPTS={SAVE:{'stage','commit-push'},CI:{'ci-wait'},COMMS:{'post'}}
 Call=collections.namedtuple('Call','stream turn command failed result clone t0 t1',defaults=('',0.0,0.0))
 def text(x):
@@ -136,6 +137,13 @@ def fits(e,stamped,r):
     return r['stage']!='timeout' or any(e.t1-e.t0 >= x-1 for x in waited)   # a 300 s wait cannot finish in one second
 
 
+def exact_invocation(e,launch,r):
+    script,blob,nonce,target=launch
+    return (r['clone']==e.clone and r['script']==script and r.get('invocation')==nonce and
+            r.get('blob')==blob and r.get('blob_attested') is True and
+            (script!='ci-wait' or bool(target) and target==r.get('ci_target')) and fits(e,False,r))
+
+
 def prove(events,rows,verified_ci=False,duty=None,ambiguous=None):
     """{event index: [ledger rows]}; one row, one command. A command still short of rows for the runs it shows comes first
     (two waits side by side each get their own), then one that is named and stamped, then the earliest finish. Two that
@@ -164,8 +172,7 @@ def prove(events,rows,verified_ci=False,duty=None,ambiguous=None):
             candidates=invocations.get(key,[])
             if len(candidates)==1 and receipt_count[key]==1:
                 i,e,script,blob,target=candidates[0]
-                if (r['script']==script and r.get('blob')==blob and r.get('blob_attested') is True and
-                    (script!='ci-wait' or target==r.get('ci_target')) and fits(e,False,r)):
+                if exact_invocation(e,(script,blob,key[1],target),r):
                     won[i].append(r)
             continue
         c=[]
@@ -253,14 +260,16 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
             if verified_save_blob and chain==SAVE:
                 pins={'stage':verified_stage_blob,'commit-push':verified_save_blob}
                 eligible=[r for r in mine if pinned(r,pins.get(r['script']))]
-                if len(eligible)!=len(mine): errors[SAVE]['unexpected-save-version']+=1
+                if any(r.get('blob_attested') is True and not pinned(r,pins.get(r['script'])) for r in mine):
+                    errors[SAVE]['unexpected-save-version']+=1
                 measured_call=bool(eligible)
             elif verified_save_blob and chain==CI:
                 launch=pinned_ci_launch(command)
                 sha=launch[1] if launch else None
                 save_key=(clone,sha)
                 eligible=[r for r in mine if pinned(r,verified_ci_blob) and r.get('ci_target')==sha]
-                if any(not pinned(r,verified_ci_blob) for r in mine): errors[CI]['unexpected-ci-version']+=1
+                if any(r.get('blob_attested') is True and not pinned(r,verified_ci_blob) for r in mine):
+                    errors[CI]['unexpected-ci-version']+=1
                 if mine and not eligible: notes['CI target missing or different in ledger']+=1
                 measured_call=bool(eligible) and (save_key in pending_saves or save_key in measured_saves)
             if measured_call:
@@ -268,6 +277,8 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
                 calls[chain]+=1
             else:
                 notes[f'{chain}: calls outside verified cohort']+=1
+                if verified_save_blob and chain in (SAVE,CI) and any(r.get('blob_attested') is not True for r in mine):
+                    notes[f'{chain}: ordinary fallback receipts']+=1
             bad=next((r for r in (eligible if measured_call else mine) if r['exit']!=0),None)
             if bad: notes[f"failed with stage {bad['script']} {bad['stage']}"]+=1
             if bad and not failed and not ci_failure: notes[chain+': failure only the ledger shows']+=1
@@ -301,7 +312,9 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
                         notes['shell-only saves excluded from verified intervals']+=1
                     stamped=set(PUSH_RECEIPT.findall(result))
                     proved={r.get('head') for r in receipts if pinned(r,verified_save_blob) and r.get('head') in stamped}
-                    if any(pinned(r,verified_save_blob) and r.get('head') not in stamped for r in receipts) or (named and stamped and not proved):
+                    measured_launch=bool(PINNED_INVOCATION.search(command.replace('\\','/')))
+                    if (any(pinned(r,verified_save_blob) and r.get('head') not in stamped for r in receipts) or
+                        (measured_launch and named and stamped and not proved)):
                         errors[SAVE]['push-unconfirmed']+=1
                     new_saves={(clone,target) for target in proved}-pending_saves-measured_saves
                     pending_saves.update(new_saves)
@@ -355,14 +368,17 @@ def verified_duty_slice(events, rows, spans, require_invocation=False):
     if require_invocation:
         rows=[dict(r,invalid_invocation=True) if r.get('blob_attested') is True and
               r['script'] in CHAIN_SCRIPTS[SAVE]|CHAIN_SCRIPTS[CI] and not r.get('invocation') else r for r in rows]
-    rejected=set(); ambiguous=set(); matched=set()
+    rejected=set(); ambiguous=set(); matched=set(); safety=set()
     for i,linked in prove(events,rows,verified_ci=True,duty=eligible,ambiguous=ambiguous).items():
         matched.update(id(r) for r in linked)
         span=eligible.get(i)
         rejected.update(id(r) for r in linked if not span or not span[0]<=r['t']<span[1])
+        if require_invocation and any(start<=events[i].t0<end for start,end in spans):
+            safety.update(id(r) for r in linked if unconfirmed_push(r))
     kept=[]
     for r in rows:
-        if not any(start<=r['t']<end for start,end in spans):
+        on_duty=any(start<=r['t']<end for start,end in spans)
+        if not on_duty and id(r) not in safety:
             continue
         if id(r) in rejected:
             # Rate eligibility does not cancel a confirmed record of a push with no readback.
@@ -388,7 +404,7 @@ def verified_evidence_issues(events, rows):
     missing=[]
     for i,e in enumerate(events):
         launches=PINNED_INVOCATION.findall(e.command.replace('\\','/'))
-        if launches and (len(launches)!=1 or len(matches.get(i,()))!=1):
+        if launches and (len(launches)!=1 or sum(exact_invocation(e,launches[0],r) for r in matches.get(i,()))!=1):
             missing.extend(f'{e.clone}: {script} {nonce}' for script,_,nonce,_ in launches)
     return unconfirmed,missing
 
@@ -620,15 +636,32 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
             else:
                 raise AssertionError(f'graded incomplete evidence: {expected}')
         crossing_save=orphan_cmd._replace(t1=12,failed=True)
-        cut_calls,cut_rows=verified_duty_slice([crossing_save],[dict(unconfirmed,line=1)],[(0,10)],require_invocation=True)
-        assert not cut_calls and cut_rows[0]['safety_only']
-        blocked_evidence(cut_calls,cut_rows,'unconfirmed pushes require a recorded reviewer disposition')
+        for receipt_time in (8,10,11):
+            cut_calls,cut_rows=verified_duty_slice([crossing_save],[dict(unconfirmed,line=1,t=receipt_time)],[(0,10)],require_invocation=True)
+            assert not cut_calls and cut_rows[0]['safety_only']
+            blocked_evidence(cut_calls,cut_rows,'unconfirmed pushes require a recorded reviewer disposition')
+        assert UNCONFIRMED_SAVE.search('Exit code 79\nCHORE-FAIL commit-push stage=receipt-write: cannot record outcome push-unconfirmed (exit 77), invocation 0001')
+        assert not UNCONFIRMED_SAVE.search('CHORE-FAIL commit-push stage=receipt-write: cannot record outcome pushed (exit 0)')
         for pairs in (zip(on_duty,duty_records), zip(last_events,tie_rows)):
             items=[identified(e,r,i) for i,(e,r) in enumerate(pairs)]
             saved_calls,saved_rows=map(list,zip(*items))
             require_verified_evidence(saved_calls,saved_rows)
             blocked_evidence(saved_calls,saved_rows[:1]+saved_rows[2:],
                              'settled commands without a unique matching receipt: old: ci-wait')
+        quoted=saved_calls[1]._replace(command=saved_calls[1].command.replace('--receipt-id', "'--receipt-id'")+
+                                      ' && bash scripts/crew-tooling/chores/post.sh body.md')
+        other=dict(saved_rows[1],script='post',blob_attested=False,invocation=None)
+        require_verified_evidence([quoted],[saved_rows[1],other])
+        blocked_evidence([quoted],[other],'settled commands without a unique matching receipt: old: ci-wait')
+        stage_times={r['script']:r['t'] for r in saved_rows}
+        ordinary_call=Call('ordinary',999,'bash scripts/crew-tooling/chores/ci-wait.sh '+sha,
+                           False,'','old',max(stage_times.values())+100,max(stage_times.values())+110)
+        ordinary=dict(saved_rows[1],script='ci-wait',ci_target=sha,t=ordinary_call.t0+3,stage='timeout',exit=2,
+                      blob=ci_blob,blob_attested=False,invocation=None,line=max(r['line'] for r in saved_rows)+1)
+        result=measure([[*saved_calls,ordinary_call]],[*saved_rows,ordinary],verified_save_blob=blob,verified_ci_blob=ci_blob)
+        assert result[3][CI]==205 and result[1][CI]['unexpected-ci-version']==0
+        assert measure.notes[CI+': ordinary fallback receipts']==1
+        assert len(verified_prefix([*saved_calls,ordinary_call],[*saved_rows,ordinary],measure.first_ci[203])[1])==measure.first_ci[203]['line']
         print('PASS: missing settled wait blocks the verdict and cutoff, and a matched crossing Save retains its hard stop')
         print('PASS: literal receipt IDs preserve 17 of 79 CI timeouts and the hard stop on a Save with no matching command')
         print('PASS: same-second append order freezes 204 of 205 waits, and duty boundaries exclude in-flight calls')
@@ -844,9 +877,12 @@ def window(S,E,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob
     files=len({call[0] for call in events[0]})
     print(f"FROZEN EVIDENCE SHA-256 {hashlib.sha256(payload).hexdigest()} cutoff receipt line {evidence['cutoff_line']}")
   else:
-    rows=[r for r in ledger_rows() if start.timestamp()<=r['t']<end.timestamp() and (CREW=='both' or r.get('crew')==CREW)]
     events=([list(codex_events(start,end,include_crossing=True))] if verified_save_blob and CREW=='codex'
             else [list(source(start,end)) for source in srcs])
+    # Read across the right boundary only far enough to reconcile a command that started
+    # inside it. The duty slice still excludes late rows from the measured population.
+    ledger_end=max(end.timestamp(),max((e[7] for e in events[0]),default=0)+1) if verified_save_blob else end.timestamp()
+    rows=[r for r in ledger_rows() if start.timestamp()<=r['t']<ledger_end and (CREW=='both' or r.get('crew')==CREW)]
   if verified_save_blob and not evidence_in:
     spans=verified_spans(start.timestamp(),end.timestamp())
     source_calls=[Call(*e) for e in events[0]]
@@ -856,7 +892,7 @@ def window(S,E,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob
     except ValueError as error:
       sys.exit(str(error))
     crossing_pushes=[e for e in source_calls if any(lo<=e.t0<hi<=e.t1 for lo,hi in spans)
-                     and re.search(r'^CHORE-FAIL commit-push stage=push-unconfirmed:',e.result,re.M)]
+                     and UNCONFIRMED_SAVE.search(e.result)]
     if crossing_pushes:
       sys.exit('Verified result and cutoff withheld. A Save straddling duty reported an unconfirmed push. Record the reviewer disposition.')
     events=[calls]

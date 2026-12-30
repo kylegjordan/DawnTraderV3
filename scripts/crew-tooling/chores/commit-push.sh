@@ -28,7 +28,8 @@ publish_verified() {
   parent=$(git rev-parse --verify "$sha^") || chore_fail receipt 80 "could not read parent of $sha"
   tab=$'\t'
   local -a push=(git push --porcelain -q --no-follow-tags origin "$sha:$ref")
-  check_save_guards "$(printf '%q ' "${push[@]}")" "local commit $sha kept without a push"
+  DAWNTRADER_CHORE_SAVE_SHA="$sha" DAWNTRADER_CHORE_SAVE_PARENT="$parent" \
+    check_save_guards "$(printf '%q ' "${push[@]}")" "local commit $sha kept without a push"
   [ "$(git symbolic-ref --quiet HEAD)" = "$ref" ] && [ "$(git rev-parse --verify HEAD)" = "$sha" ] ||
     chore_fail receipt 80 "branch or HEAD changed during checks: kept verified commit $sha"
   # Read the live ref after the guards. The normal fast-forward rule still protects the race after this read.

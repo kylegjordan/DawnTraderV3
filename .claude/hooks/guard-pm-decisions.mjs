@@ -79,7 +79,7 @@ process.stdin.on('end', () => {
     }
     if (strict && status === 0) incomplete('reconcile returned without a Save guard result');
     const placement = out.split(/\r?\n/).filter((l) => l.includes('PLACEMENT:'));
-    if (placement.length || (strict && status === 75)) blocked = { placement, viaFallback };
+    if (strict ? status === 75 : placement.length > 0) blocked = { placement, viaFallback };
     else if (status === (strict ? 73 : 1)) process.stderr.write(`guard-pm-decisions: anchor warnings (not blocking):\n${out}\n`);
   } catch (e) {
     incomplete(`fault: ${String(e && e.message).split('\n')[0]}`);

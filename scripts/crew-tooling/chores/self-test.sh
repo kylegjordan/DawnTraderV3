@@ -236,54 +236,80 @@ expect_save_guard guard-incomplete
 [ "$(git rev-parse HEAD)" = "$H0" ] || { echo "FAIL k5 created a commit"; F=1; }
 
 save_settings
-echo 'setTimeout(()=>{},4000)' > scripts/check-tsc-baseline.mjs
-pinned_save --staged "$TOKEN" "$W/msg" k.ts 2>&1 | tail -1 >"$E"
+prepare_type_save() {
+  git reset -q --hard "$H0" || exit 1
+  rm -f .tsc-baseline.json scripts/check-tsc-baseline.mjs
+  printf '%s\n' 'let b=2' > k.ts
+  if [ -n "$1" ]; then printf '%s\n' "$1" > scripts/check-tsc-baseline.mjs; fi
+  if [ "$1" = real ]; then cp "$H/../../check-tsc-baseline.mjs" scripts/check-tsc-baseline.mjs; fi
+  if [ -n "${2:-}" ]; then printf '%s\n' "$2" > .tsc-baseline.json; fi
+  type_paths=(k.ts)
+  [ ! -f scripts/check-tsc-baseline.mjs ] || type_paths+=(scripts/check-tsc-baseline.mjs)
+  [ ! -f .tsc-baseline.json ] || type_paths+=(.tsc-baseline.json)
+  bash "$H/stage.sh" "${type_paths[@]}" >"$W/staged" || exit 1
+  TOKEN=$(sed -n 's/^STAGED //p' "$W/staged")
+}
+type_save() { pinned_save --staged "$TOKEN" "$W/msg" "${type_paths[@]}"; }
+
+prepare_type_save 'setTimeout(()=>{},4000)'
+type_save 2>&1 | tail -1 >"$E"
 t 'k6 inner comparator timeout blocks the push' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-timeout
 SAVED=$(git rev-parse HEAD)
 [ "$(git rev-parse "$SAVED^")" = "$H0" ] || { echo "FAIL k6 missing verified local commit"; F=1; }
-
-# A printed marker in comparator detail cannot override the hook's actual result.
-echo 'console.error("CHORE-GUARD timeout"); process.exit(73)' > scripts/check-tsc-baseline.mjs
+echo 'process.exit(74)' > scripts/check-tsc-baseline.mjs
 pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
+t 'k6b an uncommitted comparator cannot approve the pending commit' "${PIPESTATUS[0]}" 79
+expect_save_guard guard-timeout
+
+prepare_type_save 'console.error("CHORE-GUARD timeout"); process.exit(73)'
+type_save 2>&1 | tail -1 >"$E"
 t 'k7 deliberate baseline failure blocks the push' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-refused
-rm scripts/check-tsc-baseline.mjs
-pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
+prepare_type_save ''
+type_save 2>&1 | tail -1 >"$E"
 t 'k8 missing comparator blocks the push' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-incomplete
-echo 'const missing = ;' > scripts/check-tsc-baseline.mjs
-pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
+prepare_type_save 'const missing = ;'
+type_save 2>&1 | tail -1 >"$E"
 t 'k8e comparator syntax fault blocks without a deliberate refusal' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-incomplete
-echo 'process.exit(0)' > scripts/check-tsc-baseline.mjs
-pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
+prepare_type_save 'process.exit(0)'
+type_save 2>&1 | tail -1 >"$E"
 t 'k8f comparator silent success blocks without a completed result' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-incomplete
-cp "$H/../../check-tsc-baseline.mjs" scripts/check-tsc-baseline.mjs
-pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
+prepare_type_save real
+type_save 2>&1 | tail -1 >"$E"
 t 'k8a missing real baseline blocks the push' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-incomplete
-echo '{malformed' > .tsc-baseline.json
-pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
+prepare_type_save real '{malformed'
+type_save 2>&1 | tail -1 >"$E"
 t 'k8b malformed real baseline blocks the push' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-incomplete
 mkdir -p "$W/fake-tsc"
-printf '#!/usr/bin/env bash\necho "k.ts(1,1): error TS2322: sample regression"\nexit 1\n' > "$W/fake-tsc/npx"
+printf '%s\n' '#!/usr/bin/env bash' 'grep -q "let b=2" k.ts || exit 0' 'echo "k.ts(1,1): error TS2322: sample regression"' 'exit 1' > "$W/fake-tsc/npx"
 chmod +x "$W/fake-tsc/npx"
-printf '@echo off\necho k.ts(1,1): error TS2322: sample regression\nexit /b 1\n' > "$W/fake-tsc/npx.cmd"
-echo '{"files":[],"file_count":0,"total_errors":0}' > .tsc-baseline.json
-PATH="$W/fake-tsc:$PATH" pinned_save --resume "$SAVED" >"$W/real-regression" 2>"$E"
-t 'k8c real comparator reports a regression as guard-refused' $? 79
+printf '%s\n' '@echo off' 'findstr /c:"let b=2" k.ts >nul || exit /b 0' 'echo k.ts(1,1): error TS2322: sample regression' 'exit /b 1' > "$W/fake-tsc/npx.cmd"
+prepare_type_save real '{"files":[{"path":"old.ts","errors":{"TS2322":{"old error":8}}}],"file_count":1,"total_errors":8}'
+PATH="$W/fake-tsc:$PATH" type_save >"$W/real-regression" 2>"$E"
+t 'k8c a proven type regression blocks despite a simultaneous baseline drop' $? 79
 expect_save_guard guard-refused
 grep -q 'typecheck regressed above baseline' "$E" || { echo 'FAIL k8c comparator failed for a different reason'; F=1; }
-printf '#!/usr/bin/env bash\nexit 127\n' > "$W/fake-tsc/npx"
-printf '@exit /b 127\n' > "$W/fake-tsc/npx.cmd"
-PATH="$W/fake-tsc:$PATH" pinned_save --resume "$SAVED" 2>&1 | tail -1 >"$E"
+SAVED=$(git rev-parse HEAD)
+echo 'let fixed=2' > k.ts
+PATH="$W/fake-tsc:$PATH" pinned_save --resume "$SAVED" >"$W/resume" 2>"$E"
+t 'k8c2 an unstaged source correction cannot approve a bad commit' $? 79
+expect_save_guard guard-refused
+grep -q 'typecheck regressed above baseline' "$E" || { echo 'FAIL k8c2 did not check the committed source'; F=1; }
+printf '%s\n' '#!/usr/bin/env bash' 'exit 127' > "$W/fake-tsc/npx"
+printf '%s\n' '@exit /b 127' > "$W/fake-tsc/npx.cmd"
+prepare_type_save real '{"files":[],"file_count":0,"total_errors":0}'
+PATH="$W/fake-tsc:$PATH" type_save 2>&1 | tail -1 >"$E"
 t 'k8d compiler launch failure blocks even an empty valid baseline' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-incomplete
-printf '#!/usr/bin/env bash\nexit 0\n' > "$W/fake-tsc/npx"
-printf '@exit /b 0\n' > "$W/fake-tsc/npx.cmd"
+SAVED=$(git rev-parse HEAD)
+printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$W/fake-tsc/npx"
+printf '%s\n' '@exit /b 0' > "$W/fake-tsc/npx.cmd"
 PATH="$W/fake-tsc:$PATH" pinned_save --resume "$SAVED" >"$W/resume" 2>"$E"
 t 'k9 ready comparator allows the exact pending push' $? 0
 grep -qx "PUSHED $SAVED" "$W/resume" &&
@@ -321,6 +347,16 @@ pinned_save --receipt-id 00000000000000000000000000000003 --staged "$TOKEN" "$W/
 t 'k12 missing reconciliation program blocks before commit' "${PIPESTATUS[0]}" 79
 expect_save_guard guard-incomplete
 [ "$(git rev-parse HEAD)" = "$H0" ] || { echo "FAIL k12 created a commit"; F=1; }
+mv "$W/reconciler.mjs" scripts/pm/reconcile-decisions.mjs
+printf '%s\n' '| D | date | anchors | status | kind |' '| KD-999 | 2026-12-30 | PLACEMENT: warning text | OPEN | other |' > "$ledger"
+bash "$H/stage.sh" "$ledger" >"$W/staged" || exit 1
+TOKEN=$(sed -n 's/^STAGED //p' "$W/staged")
+node scripts/pm/reconcile-decisions.mjs --index --require-kind --save-guard-result >"$W/warnings" 2>&1
+t 'k13 control: reconciler reports an anchor warning' $? 73
+grep -q 'PLACEMENT: warning text' "$W/warnings" || { echo 'FAIL k13 warning fixture'; F=1; }
+pinned_save --receipt-id 00000000000000000000000000000004 --staged "$TOKEN" "$W/msg" "$ledger" >"$W/resume" 2>"$E"
+t 'k13 an anchor warning containing placement text still allows the save' $? 0
+[ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)" ] || { echo 'FAIL k13 exact live readback'; F=1; }
 # post.sh argument refusals (Langston r3 C-2/C-3); each refuses before any network step; a hang fails at the 10 s timeout.
 timeout 10 bash "$H/post.sh" --sender >/dev/null 2>&1; t "i1 post.sh dangling --sender refused, no hang" $? 64
 timeout 10 bash "$H/post.sh" --sender "PM Claude" --notifyy f1 >/dev/null 2>&1; t "i2 post.sh unknown option refused" $? 64

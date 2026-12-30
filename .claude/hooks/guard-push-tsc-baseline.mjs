@@ -47,8 +47,9 @@
  * • NO SECOND ESCAPE HATCH. `--regen-acknowledged` already exists on the comparator. Inventing a
  *   hook-specific bypass would create a second door with different semantics.
  */
-import { execSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { execFileSync, execSync, spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // ⛔ RESOLVE THE COMPARATOR FROM THE REPO ROOT, NOT FROM cwd. It was `existsSync('scripts/…')`
@@ -82,9 +83,9 @@ process.stdin.on('end', () => main(raw).catch((e) => {
 // both numbers together. On a timeout the whole tree is stopped (Windows; every clone is Windows): npx and tsc are
 // grandchildren and outlived a plain kill, which slowed the next attempt (Langston 1585247859115163750).
 const COMPARATOR_MS = 360 * 1000;
-function runComparator(env) {
+function runComparator(env, comparator = COMPARATOR) {
   return new Promise((done) => {
-    const c = spawn('node', [COMPARATOR], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const c = spawn('node', [comparator], { env, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '', stderr = '', error, timedOut = false;
     c.stdout.setEncoding('utf8').on('data', (d) => (stdout += d));
     c.stderr.setEncoding('utf8').on('data', (d) => (stderr += d));
@@ -99,6 +100,32 @@ function runComparator(env) {
     c.on('error', (e) => { error = e; finish(null); });
     c.on('close', finish);
   });
+}
+
+async function compareCommit(sha, env) {
+  // Materialize the commit under a private temporary directory with a separate index.
+  // This is a disposable compiler input, with no branch or registered Git worktree.
+  const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const scratch = mkdtempSync(join(tmpdir(), 'dt-save-tsc-'));
+  try {
+    const source = join(scratch, 'source');
+    const git = { cwd: root, env: { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') } };
+    execFileSync('git', ['read-tree', sha], git);
+    // Keep all local TypeScript module inputs, including files reached through imports.
+    // Other Git blobs include historical backup archives that the compiler cannot read as modules.
+    const names = execFileSync('git', ['ls-files', '-z'], { ...git, encoding: 'utf8', maxBuffer: 16 << 20 });
+    const inputs = names.split('\0').filter((name) => /\.(?:[cm]?[jt]sx?|json)$/i.test(name));
+    if (inputs.length) execFileSync('git', ['checkout-index', '--stdin', '-z', `--prefix=${source.replaceAll('\\', '/')}/`],
+      { ...git, input: inputs.join('\0') + '\0' });
+    const dependencies = join(root, 'node_modules');
+    if (existsSync(join(source, 'tsconfig.json')) && !existsSync(join(dependencies, 'typescript', 'bin', 'tsc'))) {
+      return { status: null, error: new Error('the locally installed TypeScript compiler is missing') };
+    }
+    if (existsSync(dependencies)) symlinkSync(dependencies, join(source, 'node_modules'), 'junction');
+    return await runComparator(env, join(source, 'scripts', 'check-tsc-baseline.mjs'));
+  } finally {
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 2 });
+  }
 }
 
 async function main(rawPayload) {
@@ -126,6 +153,12 @@ const TRIGGERS = [
   /(^|\/)package(-lock)?\.json$/,
   /(^|\/)\.tsc-baseline\.json$/,
 ];
+const strict = process.env.DAWNTRADER_CHORE_REQUIRE_SAVE_GUARDS === '1';
+const saveSha = process.env.DAWNTRADER_CHORE_SAVE_SHA ?? '';
+const saveParent = process.env.DAWNTRADER_CHORE_SAVE_PARENT ?? '';
+if (strict && ![saveSha, saveParent].every((sha) => /^[0-9a-f]{40}$/.test(sha))) {
+  refuse('the exact Save commit or parent is missing', '', 'incomplete');
+}
 
 // The CLI still sees a blocking exit 2. The chore runner can distinguish why it blocked.
 function reportChoreOutcome(outcome) {
@@ -148,11 +181,15 @@ function refuse(reason, detail, outcome = 'refused') {
 // ── Which files would this push send? ────────────────────────────────────────────────────────────
 let changed = '';
 try {
-  const upstream = execSync('git rev-parse --abbrev-ref --symbolic-full-name @{u}', {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  }).trim();
-  changed = execSync(`git diff --name-only ${upstream}...HEAD`, { encoding: 'utf8' });
+  if (strict) {
+    changed = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', saveParent, saveSha], { encoding: 'utf8' });
+  } else {
+    const upstream = execSync('git rev-parse --abbrev-ref --symbolic-full-name @{u}', {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    changed = execSync(`git diff --name-only ${upstream}...HEAD`, { encoding: 'utf8' });
+  }
 } catch {
   // No upstream (first push of a branch) → cannot enumerate, so cannot prove the push is harmless.
   // FAIL CLOSED by running the check rather than skipping it: the expensive-but-correct branch.
@@ -160,16 +197,16 @@ try {
 }
 
 if (changed !== null) {
-  const files = changed.split('\n').map((s) => s.trim()).filter(Boolean);
-  const relevant = files.filter((f) => TRIGGERS.some((re) => re.test(f)));
-  if (files.length && relevant.length === 0) {
+  const files = changed.split(strict ? '\0' : '\n').filter(Boolean);
+  const relevant = files.some((f) => strict ? /\.(?:[cm]?[jt]sx?|json)$/i.test(f) : TRIGGERS.some((re) => re.test(f)));
+  if (files.length && !relevant) {
     // Nothing here can move the count. Skip silently — see the cost note above.
     process.exit(0);
   }
 }
 
 // ── Run the ONE comparator ───────────────────────────────────────────────────────────────────────
-if (!existsSync(COMPARATOR)) {
+if (!strict && !existsSync(COMPARATOR)) {
   refuse(
     'the tsc baseline comparator is missing',
     'Expected scripts/check-tsc-baseline.mjs. Its absence cannot be read as "nothing to check" —\n' +
@@ -189,16 +226,20 @@ if (!existsSync(COMPARATOR)) {
 //     An unclassifiable drop must never pass as an explained one.
 let touchedPayload;
 try {
-  const upstream = execSync('git rev-parse --abbrev-ref --symbolic-full-name @{u}', {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  }).trim();
-  const base = execSync(`git merge-base ${upstream} HEAD`, {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  }).trim();
+  let base = saveParent, tip = saveSha;
+  if (!strict) {
+    const upstream = execSync('git rev-parse --abbrev-ref --symbolic-full-name @{u}', {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    base = execSync(`git merge-base ${upstream} HEAD`, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    tip = 'HEAD';
+  }
   // -M surfaces renames as `R<score>\told\tnew`; every other status is `X\tpath`.
-  const status = execSync(`git diff --name-status -M ${base} HEAD`, { encoding: 'utf8' });
+  const status = execFileSync('git', ['diff', '--name-status', '-M', base, tip], { encoding: 'utf8' });
   const set = new Set();
   for (const line of status.split('\n')) {
     const parts = line.trim().split('\t').filter(Boolean);
@@ -216,12 +257,12 @@ try {
   touchedPayload = '__UNCOMPUTABLE__';
 }
 
-const strict = process.env.DAWNTRADER_CHORE_REQUIRE_SAVE_GUARDS === '1';
-const res = await runComparator({
+const comparatorEnv = {
   ...process.env,
   TSC_GATE_TOUCHED_FILES: touchedPayload,
   DAWNTRADER_TSC_SAVE_GUARD_RESULT: strict ? '1' : '',
-});
+};
+const res = strict ? await compareCommit(saveSha, comparatorEnv) : await runComparator(comparatorEnv);
 
 if (res.error || res.status === null) {
   refuse(
