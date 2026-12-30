@@ -50,6 +50,11 @@ publish_verified() {
     check_save_guards "$(printf '%q ' "${push[@]}")" "local commit $sha kept without a push"
   [ "$(git symbolic-ref --quiet HEAD)" = "$ref" ] && [ "$(git rev-parse --verify HEAD)" = "$sha" ] ||
     chore_fail receipt 80 "branch or HEAD changed during checks: kept verified commit $sha"
+  # Git may apply another insteadOf rule to an already-resolved URL used in an alias.
+  [ "$(git remote get-url --push --all origin)" = "$endpoint" ] &&
+    [ "$(git remote get-url --push --all "$destination")" = "$endpoint" ] &&
+    [ "$(git remote get-url --all "$destination")" = "$endpoint" ] ||
+    chore_fail fetch 66 "Git rewrote or changed the push destination: kept local commit $sha"
   # Read the live ref after the guards. The normal fast-forward rule still protects the race after this read.
   remote=$(git ls-remote --exit-code "$destination" "$ref") ||
     chore_fail fetch 66 "could not read $ref before push: kept local commit $sha"
@@ -61,6 +66,8 @@ publish_verified() {
       chore_fail behind 67 "$ref no longer points to the verified commit's parent: kept local commit $sha"
     # A transport error can lose the response after the update has landed.
     push_report=$("${push[@]}") || push_status=$?
+    [ "$(git remote get-url --all "$destination")" = "$endpoint" ] ||
+      chore_fail push-unconfirmed 77 "Git changed the destination before readback: $sha"
     remote=$(git ls-remote --exit-code "$destination" "$ref") ||
       chore_fail push-unconfirmed 77 "push exited $push_status and the live ref could not be read: $sha"
     if [ "$remote" != "$sha$tab$ref" ]; then

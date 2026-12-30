@@ -145,6 +145,24 @@ grep -qx "PUSHED $(git rev-parse HEAD)" "$W/read" &&
 git config --unset remote.origin.pushurl
 git reset -q --hard origin/main
 
+# A configured rewrite can turn the resolved alias URL into a different destination.
+git clone -q --bare "$W/origin.git" "$W/rewritten.git" || exit 1
+git config remote.origin.pushurl 'fixture-push:/origin.git'
+git config "url.$W/.insteadOf" 'fixture-push:/'
+git config "url.$W/rewritten.git.insteadOf" "$W/origin.git"
+H0=$(git rev-parse HEAD)
+echo twice-rewritten > f1; stage_f1
+bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >"$W/read" 2>"$E"
+t 'r3e a second rewrite of the push endpoint refuses before upload' $? 66
+grep -q 'Git rewrote or changed the push destination' "$E" &&
+  [ "$(command git --git-dir="$W/origin.git" rev-parse refs/heads/main)" = "$H0" ] &&
+  [ "$(command git --git-dir="$W/rewritten.git" rev-parse refs/heads/main)" = "$H0" ] ||
+  { echo 'FAIL r3e effective endpoint control'; F=1; }
+git config --unset remote.origin.pushurl
+git config --unset "url.$W/.insteadOf"
+git config --unset "url.$W/rewritten.git.insteadOf"
+git reset -q --hard origin/main
+
 # A different checkout after upload cannot alter the confirmed commit in the ledger.
 git() {
   if [ "$1" = push ]; then
@@ -365,6 +383,13 @@ type_save >"$W/locked-regression" 2>"$E"
 t 'k9b a package outside the candidate lockfile cannot approve the commit' $? 79
 H0=$SAVED
 expect_save_guard guard-refused
+LOCKED_SAVE=$(git rev-parse HEAD)
+mkdir -p compiler-parent
+TEMP="$(M "$PWD/compiler-parent")" TMP="$(M "$PWD/compiler-parent")" TMPDIR="$(M "$PWD/compiler-parent")" \
+  pinned_save --resume "$LOCKED_SAVE" >"$W/locked-inside" 2>"$E"
+t 'k9c a compiler temp parent inside the checkout fails closed' $? 79
+expect_save_guard guard-incomplete
+grep -q 'compiler snapshot must be outside the active checkout' "$E" || { echo 'FAIL k9c snapshot isolation'; F=1; }
 
 # The real PM decision hook must differentiate an unreadable staged ledger from an uncited placement.
 git clone -q -b main "$W/origin.git" "$W/DawnTraderV3-pm" && cd "$W/DawnTraderV3-pm" || exit 1

@@ -30,7 +30,7 @@
 # Hand check of the sort: --sample N prints N seeded-random save/sync errors with command and result text.
 # LIMITS: a compound command lands in one chain only (first-match classifier); a push inside `a || b` that failed and was
 # rescued counts as landed; turns = distinct assistant message ids carrying a chain call (several calls in one turn = one).
-import json,glob,collections,os,sys,re,random,hashlib
+import json,glob,collections,os,sys,re,random,hashlib,shlex
 from datetime import datetime, timezone
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'clsdef.py')).read().split('tot=collections.Counter()')[0])
 sys.stdout.reconfigure(encoding='utf-8')
@@ -68,17 +68,54 @@ FINAL={'green','red','not-success','job-set','no-jobs','superseded'}
 PUSH_RECEIPT=re.compile(r'^PUSHED ([0-9a-f]{40})\s*$',re.M)
 PINNED_CI=re.compile(r'chores/run-pinned\.sh["\']?\s+["\']?scripts/crew-tooling/chores/ci-wait\.sh["\']?'
                      r'\s+["\']?([0-9a-f]{40})["\']?\s+["\']?([0-9a-f]{40})(?=$|[\s"\'|;&])')
-PINNED_INVOCATION=re.compile(r'chores/run-pinned\.sh["\']?\s+["\']?scripts/crew-tooling/chores/(stage|commit-push|ci-wait)\.sh["\']?'
-                             r'\s+["\']?([0-9a-f]{40})["\']?\s+["\']?--receipt-id["\']?\s+["\']?([0-9a-f]{32})(?=$|[\s"\'])'
-                             r'["\']?(?:\s+["\']?([0-9a-f]{40})(?=$|[\s"\'|;&]))?')
+CHORES='scripts/crew-tooling/chores/'
 UNCONFIRMED_SAVE=re.compile(r'^CHORE-FAIL commit-push stage=(?:push-unconfirmed:|receipt-write: cannot record outcome push-unconfirmed\b)',re.M)
 CHAIN_SCRIPTS={SAVE:{'stage','commit-push'},CI:{'ci-wait'},COMMS:{'post'}}
 Call=collections.namedtuple('Call','stream turn command failed result clone t0 t1',defaults=('',0.0,0.0))
 
 
-def pinned_launches(command):
-    # Remove shell line continuations before normalizing Windows path separators.
-    return PINNED_INVOCATION.findall(re.sub(r'[\\`]\r?\n','',command).replace('\\','/'))
+def shell_commands(command):
+    """List the simple commands in recorded shell text, preserving quoted arguments."""
+    lexer=shlex.shlex(command,posix=True,punctuation_chars=';&|\n')
+    lexer.whitespace=' \t\r'
+    lexer.whitespace_split=True
+    words=[]
+    for token in lexer:
+        if token and all(c in ';&|\n' for c in token):
+            if words:
+                yield words
+                words=[]
+        else:
+            words.append(token)
+    if words:
+        yield words
+
+
+def pinned_launches(command, depth=0):
+    if 'run-pinned.sh' not in command or depth>3:
+        return []
+    # Strip continuations before normalizing Windows path separators.
+    normalized=re.sub(r'[\\`]\r?\n','',command).replace('\\','/')
+    found=[]
+    for words in shell_commands(normalized):
+        executable=words[0].rsplit('/',1)[-1].lower()
+        if executable in ('pwsh','pwsh.exe','powershell','powershell.exe'):
+            if words[1:2] and words[1].lower()=='-command':
+                found.extend(pinned_launches(' '.join(words[2:]),depth+1))
+            continue
+        if executable in ('bash','bash.exe'):
+            words=words[1:]
+            if len(words)>=2 and words[0] in ('-c','-lc'):
+                found.extend(pinned_launches(words[1],depth+1))
+                continue
+        if not words or words[0].removeprefix('./')!=CHORES+'run-pinned.sh':
+            continue
+        script_path,blob,flag,nonce,target=(words[1:]+['']*5)[:5]
+        script=script_path.removeprefix('./').removeprefix(CHORES).removesuffix('.sh')
+        if script in ('stage','commit-push','ci-wait'):
+            valid_id=nonce if flag=='--receipt-id' and re.fullmatch(r'[0-9a-f]{32}',nonce) else ''
+            found.append((script,blob,valid_id,target if valid_id and re.fullmatch(r'[0-9a-f]{40}',target) else ''))
+    return found
 
 
 def text(x):
@@ -128,7 +165,7 @@ def pinned_ci_launch(command):
     """The measured invocation names the waiter blob first and the checked commit second."""
     normalized=command.replace('\\','/')
     identified=pinned_launches(command)
-    if identified:
+    if identified and any(launch[2] for launch in identified):
         script,blob,_,target=identified[0]
         return (blob,target) if len(identified)==1 and script=='ci-wait' and target else None
     launches=PINNED_CI.findall(normalized)
@@ -146,7 +183,7 @@ def fits(e,stamped,r):
 
 def exact_invocation(e,launch,r):
     script,blob,nonce,target=launch
-    return (r['clone']==e.clone and r['script']==script and r.get('invocation')==nonce and
+    return (bool(nonce) and r['clone']==e.clone and r['script']==script and r.get('invocation')==nonce and
             r.get('blob')==blob and r.get('blob_attested') is True and
             (script!='ci-wait' or bool(target) and target==r.get('ci_target')) and fits(e,False,r))
 
@@ -254,8 +291,10 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
             green=ci_green_refs(result)
             shell_chain=cat('Bash',{'command':command})
             chain=CI if ci_failure or green else shell_chain
-            if verified_save_blob and shell_chain==SAVE and any(r['script'] in CHAIN_SCRIPTS[SAVE] for r in won.get(i,[])):
-                chain=SAVE
+            if verified_save_blob:
+                attached=[r for r in won.get(i,[]) if r.get('blob_attested') is True]
+                if attached:
+                    chain=SAVE if attached[0]['script'] in CHAIN_SCRIPTS[SAVE] else CI
             if chain not in MECH:
                 continue
             mine=[r for r in won.get(i,[]) if r['script'] in CHAIN_SCRIPTS.get(chain,())]
@@ -415,7 +454,7 @@ def verified_evidence_issues(events, rows):
     for i,e in enumerate(events):
         launches=pinned_launches(e.command)
         if launches and (len(launches)!=1 or sum(exact_invocation(e,launches[0],r) for r in matches.get(i,()))!=1):
-            missing.extend(f'{e.clone}: {script} {nonce}' for script,_,nonce,_ in launches)
+            missing.extend(f"{e.clone}: {script} {nonce or '(missing or invalid receipt ID)'}" for script,_,nonce,_ in launches)
     return unconfirmed,missing
 
 
@@ -434,32 +473,59 @@ def require_verified_evidence(events, rows):
 
 def check_started_calls(events, rows, spans, pins):
     """Keep publication and version safety independent of rate eligibility."""
-    starts=lambda t: any(lo<=t<hi for lo,hi in spans)
-    started=[e for e in events if starts(e.t0) and pinned_launches(e.command)]
-    settled=[e for e in started if e.t1>e.t0]
-    claim_keys={(e.clone,script,nonce) for e in started for script,_,nonce,_ in pinned_launches(e.command)}
+    def starts(t):
+        return any(lo<=t<hi for lo,hi in spans)
+
+    calls=[(e,pinned_launches(e.command)) for e in events]
+    started=[(e,launches) for e,launches in calls if launches and starts(e.t0)]
+    settled=[e for e,_ in started if e.t1>e.t0]
+    pending=[(e,launches) for e,launches in started if e.t1<=e.t0]
+    claim_keys={(e.clone,script,nonce) for e,launches in started for script,_,nonce,_ in launches if nonce}
+    pending_keys={(e.clone,script,nonce) for e,launches in pending for script,_,nonce,_ in launches if nonce}
+    matched=prove(events,rows,verified_ci=True)
+    off_duty={id(r) for i,linked in matched.items() if not starts(events[i].t0) for r in linked}
+    pending_rows=set()
     for r in rows:
+        if id(r) in off_duty:
+            continue
         if r.get('blob_attested') is not True or r['script'] not in pins:
             continue
-        if not (starts(r['t']) or (r['clone'],r['script'],r.get('invocation')) in claim_keys):
+        key=r['clone'],r['script'],r.get('invocation')
+        if not (starts(r['t']) or key in claim_keys):
             continue
         if unconfirmed_push(r) or r.get('blob')!=pins[r['script']]:
             raise ValueError(f"Verified result withheld. Review unsafe {r['script']} receipt at line {r['line']}.")
-    for e in started:
+        if key in pending_keys:
+            pending_rows.add(id(r))
+    for e,launches in started:
         if UNCONFIRMED_SAVE.search(e.result):
             raise ValueError(f'Verified result withheld. A Save by {e.clone} reported an unconfirmed push.')
-        for script,blob,_,_ in pinned_launches(e.command):
+        for script,blob,_,_ in launches:
             if pins[script]!=blob:
                 raise ValueError(f'Verified result withheld. A {script} by {e.clone} used a different script version.')
     require_verified_evidence(settled,rows)
-    return [e for e in started if e.t1<=e.t0 and any(script in CHAIN_SCRIPTS[SAVE]
-            for script,_,_,_ in pinned_launches(e.command))]
+    proof=[]
+    for i,linked in matched.items():
+        e=events[i]
+        if not starts(e.t0):
+            continue
+        for r in linked:
+            if r.get('blob_attested') is not True:
+                continue
+            if r['script']=='commit-push':
+                printed=set(PUSH_RECEIPT.findall(e.result))
+                expected={r.get('head')} if r['stage']=='pushed' and r['exit']==0 else set()
+                if printed!=expected:
+                    raise ValueError(f"Verified result withheld. Save publication differs from its receipt at line {r['line']}.")
+            proof.append((e,r))
+    return [e for e,_ in pending], [r for r in rows if id(r) not in off_duty|pending_rows], proof
 
 
 # Fixed comparison population approved for the sole KD-296 replacement measurement.
 VERIFIED_BASELINE={'interval':['2026-11-25','2026-12-02'],
                    SAVE:[80,632], CI:[49,385], 'CI split':[40,385]}
 VERIFIED_MINIMUM={SAVE:190,CI:204}
+VERIFIED_BACKSTOP=datetime(2027,1,10,tzinfo=timezone.utc)
 
 
 def first_pause(progress):
@@ -704,8 +770,16 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
             wrapped=quoted._replace(command=quoted.command.replace(" '--receipt-id'",f" {continuation}\r\n '--receipt-id'"))
             require_verified_evidence([wrapped],[saved_rows[1]])
             blocked_evidence([wrapped],[],'settled commands without a unique matching receipt: old: ci-wait')
+        missing_flag=quoted.command.split(" '--receipt-id'")[0]
+        blocked_evidence([quoted._replace(command=missing_flag)],[],'missing or invalid receipt ID')
+        example=quoted._replace(command=f'printf "%s" "example; {missing_flag}"')
+        require_verified_evidence([example],[])
+        mixed=saved_calls[1]._replace(command=saved_calls[1].command+
+                                     " && printf '%s' scripts/crew-tooling/chores/stage.sh")
+        measure([[saved_calls[0],mixed]],saved_rows[:2],blob,ci_blob)
+        assert len(measure.first_ci)==1
         pins={'stage':'d'*40,'commit-push':blob,'ci-wait':ci_blob}
-        assert check_started_calls([crossing_save._replace(t1=0)],[],[(0,10)],pins)
+        assert check_started_calls([crossing_save._replace(t1=0)],[],[(0,10)],pins)[0]
         for evidence_rows,command in (
             ([dict(unconfirmed,line=1,t=11),dict(unconfirmed,line=2,t=11)],crossing_save),
             ([dict(unconfirmed,line=1,t=11,stage='pushed',blob='c'*40,exit=0)],irrelevant),
@@ -716,6 +790,19 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
                 assert 'unsafe commit-push receipt' in str(error),error
             else:
                 raise AssertionError('crossing evidence cleared a mandatory stop')
+        crossed_row=dict(unconfirmed,line=1,t=11,stage='pushed',exit=0)
+        mismatched=crossing_save._replace(result='PUSHED '+'c'*40)
+        try:
+            check_started_calls([mismatched],[crossed_row],[(0,10)],pins)
+        except ValueError as error:
+            assert 'publication differs' in str(error),error
+        else:
+            raise AssertionError('crossing Save ignored contradictory publication')
+        _,measured_rows,_=check_started_calls([mismatched],[crossed_row],[(10,15)],pins)
+        assert not measured_rows
+        open_ci=saved_calls[1]._replace(t1=0)
+        pending,measured_rows,_=check_started_calls([open_ci],[saved_rows[1]],[(0,10000)],pins)
+        assert pending==[open_ci] and not measured_rows
         pause=first_pause([({'line':159},CI,79,16),({'line':160},CI,80,17),({'line':408},CI,204,17)])
         assert pause=={'line':160,'chain':CI,'attempts':80,'mistakes':17}
         assert first_pause([({'line':160},CI,80,16)]) is None
@@ -942,6 +1029,10 @@ def window(S,E,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob
     events=[[Call(*event) for event in evidence['calls']]]; rows=evidence['rows']
     try:
       require_verified_evidence(events[0],rows)
+      settled=[(Call(*event),row) for event,row in evidence['settlement']]
+      if settled:
+        check_started_calls([event for event,_ in settled],[row for _,row in settled],evidence['duty'],
+                            dict(zip(('stage','commit-push','ci-wait'),pins)))
     except ValueError as error:
       sys.exit(str(error))
     files=len({call[0] for call in events[0]})
@@ -956,10 +1047,11 @@ def window(S,E,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob
     ledger_end=max(end.timestamp(),max((e[7] for e in events[0]),default=0)+1) if verified_save_blob else end.timestamp()
     rows=[r for r in ledger_rows() if start.timestamp()<=r['t']<ledger_end and (CREW=='both' or r.get('crew')==CREW)]
   if verified_save_blob and not evidence_in:
-    spans=verified_spans(start.timestamp(),end.timestamp())
+    backstop=VERIFIED_BACKSTOP.timestamp()
+    spans=[(lo,min(hi,backstop)) for lo,hi in verified_spans(start.timestamp(),end.timestamp()) if lo<backstop]
     source_calls=[Call(*e) for e in events[0]]
     try:
-      pending=check_started_calls(source_calls,rows,spans,dict(zip(('stage','commit-push','ci-wait'),pins)))
+      pending,rows,proof=check_started_calls(source_calls,rows,spans,dict(zip(('stage','commit-push','ci-wait'),pins)))
       calls,rows=verified_duty_slice(source_calls,rows,spans,require_invocation=True)
       require_verified_evidence(calls,rows)
     except ValueError as error:
@@ -979,18 +1071,20 @@ def window(S,E,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob
     if stop:
       events[0],rows=verified_prefix(calls,rows,stop)
       print(f"MEASUREMENT CUTOFF at ledger line {stop['line']}, {stop['ts']}, clone {stop['clone']}")
-    window.terminal=bool(stop) or end>=utc_stamp('2027-01-10')
+    window.terminal=bool(stop) or end>=VERIFIED_BACKSTOP
     unsettled=[e for e in pending if stop is None or e.t0<stop['t']+1]
     if window.terminal and unsettled:
       for e in unsettled:
-        print(f"OUTSTANDING SAVE {e.clone}, {e.turn}, {pinned_launches(e.command)}")
-      sys.exit('Cutoff provisional. Settle outstanding Save publication evidence before a terminal grade.')
+        print(f"OUTSTANDING CHORE {e.clone}, {e.turn}, {pinned_launches(e.command)}")
+      sys.exit('Cutoff provisional. Settle outstanding Save or CI evidence before a terminal grade.')
     if evidence_out:
       if not window.terminal:
         sys.exit('The interval has reached neither its stop condition nor the hard backstop.')
+      counted={r['line'] for r in rows}
+      settlement=[(e,r) for e,r in proof if r['line'] not in counted and (stop is None or e.t0<stop['t']+1)]
       evidence={'interval':[start.isoformat(),end.isoformat()],'crew':CREW,'pins':pins,'duty':spans,
                 'cutoff_line':stop['line'] if stop else None,'calls':events[0],'rows':rows,
-                'baseline':VERIFIED_BASELINE,'first_pause':window.pause}
+                'baseline':VERIFIED_BASELINE,'first_pause':window.pause,'settlement':settlement}
       payload=json.dumps(evidence,ensure_ascii=False,sort_keys=True).encode('utf-8')
       with open(evidence_out,'xb') as f:
         f.write(payload)

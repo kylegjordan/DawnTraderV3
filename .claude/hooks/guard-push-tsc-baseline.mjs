@@ -48,9 +48,9 @@
  *   hook-specific bypass would create a second door with different semantics.
  */
 import { execFileSync, execSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative, isAbsolute, sep } from 'node:path';
 
 // ⛔ RESOLVE THE COMPARATOR FROM THE REPO ROOT, NOT FROM cwd. It was `existsSync('scripts/…')`
 // — a RELATIVE path inside a FAIL-CLOSED gate. A hook process whose cwd is not the repo root
@@ -109,6 +109,18 @@ async function compareCommit(sha, env) {
   const scratch = mkdtempSync(join(tmpdir(), 'dt-save-tsc-'));
   const start = Date.now();
   try {
+    const isolated = realpathSync(scratch);
+    const fromCheckout = relative(realpathSync(root), isolated);
+    if (!isAbsolute(fromCheckout) && fromCheckout !== '..' && !fromCheckout.startsWith(`..${sep}`)) {
+      return { status: null, error: new Error('the compiler snapshot must be outside the active checkout') };
+    }
+    // TypeScript searches parent directories even when this snapshot has its own node_modules.
+    for (let parent = dirname(isolated); ; parent = dirname(parent)) {
+      if (existsSync(join(parent, 'node_modules'))) {
+        return { status: null, error: new Error('the compiler snapshot can see dependencies outside its own install') };
+      }
+      if (dirname(parent) === parent) break;
+    }
     const source = join(scratch, 'source');
     const git = { cwd: root, env: { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') } };
     execFileSync('git', ['read-tree', sha], git);
