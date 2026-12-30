@@ -350,6 +350,22 @@ t 'k9 ready comparator allows the exact pending push' $? 0
 grep -qx "PUSHED $SAVED" "$W/resume" &&
   [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$SAVED" ] || { echo "FAIL k9 exact SHA readback"; F=1; }
 
+# A stale checkout dependency must not satisfy the comparator for a different lockfile.
+git reset -q --hard "$SAVED" || exit 1
+cp "$G" .claude/hooks/guard-push-tsc-baseline.mjs
+mkdir -p node_modules/fixture-stale
+printf '%s\n' '{"name":"fixture-stale","version":"1.0.0"}' > node_modules/fixture-stale/package.json
+printf '%s\n' '{"name":"save-fixture","version":"1.0.0"}' > package.json
+printf '%s\n' '{"name":"save-fixture","version":"1.0.0","lockfileVersion":3,"packages":{"":{"name":"save-fixture","version":"1.0.0"}}}' > package-lock.json
+printf '%s\n' "import {existsSync} from 'node:fs';" "process.exit(existsSync(new URL('../node_modules/fixture-stale/package.json',import.meta.url)) ? 74 : 73);" > scripts/check-tsc-baseline.mjs
+type_paths=(package.json package-lock.json scripts/check-tsc-baseline.mjs)
+bash "$H/stage.sh" "${type_paths[@]}" >"$W/staged" || exit 1
+TOKEN=$(sed -n 's/^STAGED //p' "$W/staged")
+type_save >"$W/locked-regression" 2>"$E"
+t 'k9b a package outside the candidate lockfile cannot approve the commit' $? 79
+H0=$SAVED
+expect_save_guard guard-refused
+
 # The real PM decision hook must differentiate an unreadable staged ledger from an uncited placement.
 git clone -q -b main "$W/origin.git" "$W/DawnTraderV3-pm" && cd "$W/DawnTraderV3-pm" || exit 1
 git config user.email t@t; git config user.name t

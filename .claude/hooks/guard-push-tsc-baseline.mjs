@@ -48,7 +48,7 @@
  *   hook-specific bypass would create a second door with different semantics.
  */
 import { execFileSync, execSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -83,7 +83,7 @@ process.stdin.on('end', () => main(raw).catch((e) => {
 // both numbers together. On a timeout the whole tree is stopped (Windows; every clone is Windows): npx and tsc are
 // grandchildren and outlived a plain kill, which slowed the next attempt (Langston 1585247859115163750).
 const COMPARATOR_MS = 360 * 1000;
-function runComparator(env, comparator = COMPARATOR) {
+function runComparator(env, comparator = COMPARATOR, budget = COMPARATOR_MS) {
   return new Promise((done) => {
     const c = spawn('node', [comparator], { env, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '', stderr = '', error, timedOut = false;
@@ -92,11 +92,11 @@ function runComparator(env, comparator = COMPARATOR) {
     const finish = (status) => { clearTimeout(timer); done({ status, stdout, stderr, error, timedOut }); };
     const timer = setTimeout(() => {
       timedOut = true;
-      error = new Error(`timed out after ${COMPARATOR_MS / 1000} s`);
+      error = new Error(`timed out after ${budget / 1000} s`);
       if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore' });
       c.kill('SIGKILL');
       finish(null);
-    }, COMPARATOR_MS);
+    }, budget);
     c.on('error', (e) => { error = e; finish(null); });
     c.on('close', finish);
   });
@@ -107,6 +107,7 @@ async function compareCommit(sha, env) {
   // This is a disposable compiler input, with no branch or registered Git worktree.
   const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();
   const scratch = mkdtempSync(join(tmpdir(), 'dt-save-tsc-'));
+  const start = Date.now();
   try {
     const source = join(scratch, 'source');
     const git = { cwd: root, env: { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') } };
@@ -114,15 +115,28 @@ async function compareCommit(sha, env) {
     // Keep all local TypeScript module inputs, including files reached through imports.
     // Other Git blobs include historical backup archives that the compiler cannot read as modules.
     const names = execFileSync('git', ['ls-files', '-z'], { ...git, encoding: 'utf8', maxBuffer: 16 << 20 });
-    const inputs = names.split('\0').filter((name) => /\.(?:[cm]?[jt]sx?|json)$/i.test(name));
+    const inputs = names.split('\0').filter((name) => /\.(?:[cm]?[jt]sx?|json)$/i.test(name) || name === '.npmrc');
     if (inputs.length) execFileSync('git', ['checkout-index', '--stdin', '-z', `--prefix=${source.replaceAll('\\', '/')}/`],
       { ...git, input: inputs.join('\0') + '\0' });
-    const dependencies = join(root, 'node_modules');
-    if (existsSync(join(source, 'tsconfig.json')) && !existsSync(join(dependencies, 'typescript', 'bin', 'tsc'))) {
-      return { status: null, error: new Error('the locally installed TypeScript compiler is missing') };
+    const checkedEnv = { ...env, NODE_PATH: '' };
+    const hasConfig = existsSync(join(source, 'tsconfig.json'));
+    if (hasConfig || existsSync(join(source, 'package.json'))) {
+      if (!existsSync(join(source, 'package-lock.json'))) {
+        return { status: null, error: new Error('the candidate has no dependency lockfile') };
+      }
+      const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+      const install = spawnSync(npm, ['ci', '--ignore-scripts', '--include=dev', '--prefer-offline', '--no-audit', '--no-fund'], {
+        cwd: source, env: checkedEnv, encoding: 'utf8', timeout: 120_000, shell: process.platform === 'win32',
+      });
+      if (install.error || install.status !== 0) {
+        return { status: null, error: new Error(`could not install the candidate lockfile: ${install.error?.message ?? install.stderr}`) };
+      }
+      if (hasConfig && !existsSync(join(source, 'node_modules', 'typescript', 'bin', 'tsc'))) {
+        return { status: null, error: new Error('the locked dependencies did not provide the TypeScript compiler') };
+      }
     }
-    if (existsSync(dependencies)) symlinkSync(dependencies, join(source, 'node_modules'), 'junction');
-    return await runComparator(env, join(source, 'scripts', 'check-tsc-baseline.mjs'));
+    return await runComparator(checkedEnv, join(source, 'scripts', 'check-tsc-baseline.mjs'),
+      Math.max(1, COMPARATOR_MS - (Date.now() - start)));
   } finally {
     rmSync(scratch, { recursive: true, force: true, maxRetries: 2 });
   }
@@ -151,6 +165,7 @@ const TRIGGERS = [
   /\.tsx?$/,
   /(^|\/)tsconfig[^/]*\.json$/,
   /(^|\/)package(-lock)?\.json$/,
+  /(^|\/)\.npmrc$/,
   /(^|\/)\.tsc-baseline\.json$/,
 ];
 const strict = process.env.DAWNTRADER_CHORE_REQUIRE_SAVE_GUARDS === '1';
@@ -198,7 +213,8 @@ try {
 
 if (changed !== null) {
   const files = changed.split(strict ? '\0' : '\n').filter(Boolean);
-  const relevant = files.some((f) => strict ? /\.(?:[cm]?[jt]sx?|json)$/i.test(f) : TRIGGERS.some((re) => re.test(f)));
+  const relevant = files.some((f) => TRIGGERS.some((re) => re.test(f)) ||
+    (strict && /\.(?:[cm]?[jt]sx?|json)$/i.test(f)));
   if (files.length && !relevant) {
     // Nothing here can move the count. Skip silently — see the cost note above.
     process.exit(0);

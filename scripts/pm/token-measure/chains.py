@@ -74,6 +74,13 @@ PINNED_INVOCATION=re.compile(r'chores/run-pinned\.sh["\']?\s+["\']?scripts/crew-
 UNCONFIRMED_SAVE=re.compile(r'^CHORE-FAIL commit-push stage=(?:push-unconfirmed:|receipt-write: cannot record outcome push-unconfirmed\b)',re.M)
 CHAIN_SCRIPTS={SAVE:{'stage','commit-push'},CI:{'ci-wait'},COMMS:{'post'}}
 Call=collections.namedtuple('Call','stream turn command failed result clone t0 t1',defaults=('',0.0,0.0))
+
+
+def pinned_launches(command):
+    # Remove shell line continuations before normalizing Windows path separators.
+    return PINNED_INVOCATION.findall(re.sub(r'[\\`]\r?\n','',command).replace('\\','/'))
+
+
 def text(x):
     c=x.get('content')
     if isinstance(c,list): c=' '.join(i.get('text','') for i in c if isinstance(i,dict))
@@ -120,7 +127,7 @@ def wrappers(e):
 def pinned_ci_launch(command):
     """The measured invocation names the waiter blob first and the checked commit second."""
     normalized=command.replace('\\','/')
-    identified=PINNED_INVOCATION.findall(normalized)
+    identified=pinned_launches(command)
     if identified:
         script,blob,_,target=identified[0]
         return (blob,target) if len(identified)==1 and script=='ci-wait' and target else None
@@ -155,7 +162,7 @@ def prove(events,rows,verified_ci=False,duty=None,ambiguous=None):
         if names: by[e.clone].append((i,e,names,stamped))
         if verified_ci and 'ci-wait' in names:
             launches[i]=pinned_ci_launch(e.command)
-        verified=PINNED_INVOCATION.findall(e.command.replace('\\','/')) if verified_ci else []
+        verified=pinned_launches(e.command) if verified_ci else []
         if len(verified)==1:
             script,blob,nonce,target=verified[0]
             invocations[e.clone,nonce].append((i,e,script,blob,target))
@@ -209,7 +216,7 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
     turns=collections.defaultdict(set)
     done=collections.Counter()
     samples=[]
-    notes=collections.Counter(); checks=[]; first_ci=[]
+    notes=collections.Counter(); checks=[]; first_ci=[]; rate_progress=[]
     def pinned(row,blob):
         return row.get('blob_attested') is True and row.get('blob')==blob
     for source in sources:
@@ -312,7 +319,7 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
                         notes['shell-only saves excluded from verified intervals']+=1
                     stamped=set(PUSH_RECEIPT.findall(result))
                     proved={r.get('head') for r in receipts if pinned(r,verified_save_blob) and r.get('head') in stamped}
-                    measured_launch=bool(PINNED_INVOCATION.search(command.replace('\\','/')))
+                    measured_launch=bool(pinned_launches(command))
                     if (any(pinned(r,verified_save_blob) and r.get('head') not in stamped for r in receipts) or
                         (measured_launch and named and stamped and not proved)):
                         errors[SAVE]['push-unconfirmed']+=1
@@ -328,6 +335,9 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
                         answered_saves.add(save_key)
                         done['CI answered']+=1
                 if chain in (SAVE,CI):
+                    if measured_call:
+                        mistakes=errors[chain]['mistake']+errors[chain]['still-running-wait']+errors[chain]['still-running-check']
+                        rate_progress.append((eligible[0],chain,done[chain],mistakes))
                     continue
             if chain==SAVE and (receipts or completed_direct):
                 done[SAVE]+=1
@@ -344,7 +354,7 @@ def measure(sources,rows=None,verified_save_blob=None,verified_ci_blob=None,veri
                 done[COMMS]+=1
             if chain==DEP and 'dt-deploy' in command and not failed:
                 done[DEP]+=1
-    measure.notes=+notes; measure.checks=checks; measure.first_ci=first_ci
+    measure.notes=+notes; measure.checks=checks; measure.first_ci=first_ci; measure.rate_progress=rate_progress
     return calls,errors,turns,done,samples
 
 
@@ -403,7 +413,7 @@ def verified_evidence_issues(events, rows):
     matches=prove(events,rows,verified_ci=True)
     missing=[]
     for i,e in enumerate(events):
-        launches=PINNED_INVOCATION.findall(e.command.replace('\\','/'))
+        launches=pinned_launches(e.command)
         if launches and (len(launches)!=1 or sum(exact_invocation(e,launches[0],r) for r in matches.get(i,()))!=1):
             missing.extend(f'{e.clone}: {script} {nonce}' for script,_,nonce,_ in launches)
     return unconfirmed,missing
@@ -420,6 +430,43 @@ def require_verified_evidence(events, rows):
         issues.append('reconcile uncertain duty or invocation identity on retained receipts')
     if issues:
         raise ValueError('Verified result and cutoff withheld. '+'. '.join(issues))
+
+
+def check_started_calls(events, rows, spans, pins):
+    """Keep publication and version safety independent of rate eligibility."""
+    starts=lambda t: any(lo<=t<hi for lo,hi in spans)
+    started=[e for e in events if starts(e.t0) and pinned_launches(e.command)]
+    settled=[e for e in started if e.t1>e.t0]
+    claim_keys={(e.clone,script,nonce) for e in started for script,_,nonce,_ in pinned_launches(e.command)}
+    for r in rows:
+        if r.get('blob_attested') is not True or r['script'] not in pins:
+            continue
+        if not (starts(r['t']) or (r['clone'],r['script'],r.get('invocation')) in claim_keys):
+            continue
+        if unconfirmed_push(r) or r.get('blob')!=pins[r['script']]:
+            raise ValueError(f"Verified result withheld. Review unsafe {r['script']} receipt at line {r['line']}.")
+    for e in started:
+        if UNCONFIRMED_SAVE.search(e.result):
+            raise ValueError(f'Verified result withheld. A Save by {e.clone} reported an unconfirmed push.')
+        for script,blob,_,_ in pinned_launches(e.command):
+            if pins[script]!=blob:
+                raise ValueError(f'Verified result withheld. A {script} by {e.clone} used a different script version.')
+    require_verified_evidence(settled,rows)
+    return [e for e in started if e.t1<=e.t0 and any(script in CHAIN_SCRIPTS[SAVE]
+            for script,_,_,_ in pinned_launches(e.command))]
+
+
+# Fixed comparison population approved for the sole KD-296 replacement measurement.
+VERIFIED_BASELINE={'interval':['2026-11-25','2026-12-02'],
+                   SAVE:[80,632], CI:[49,385], 'CI split':[40,385]}
+VERIFIED_MINIMUM={SAVE:190,CI:204}
+
+
+def first_pause(progress):
+    for row,chain,attempts,mistakes in progress:
+        if attempts>=79 and verdict(attempts,mistakes,*VERIFIED_BASELINE[chain])=='PAUSE':
+            return {'line':row['line'],'chain':chain,'attempts':attempts,'mistakes':mistakes}
+    return None
 
 
 def line(attempts,base_mistakes,base_attempts):
@@ -653,6 +700,25 @@ if '--self-test' in sys.argv or '--self-test-save' in sys.argv:
         other=dict(saved_rows[1],script='post',blob_attested=False,invocation=None)
         require_verified_evidence([quoted],[saved_rows[1],other])
         blocked_evidence([quoted],[other],'settled commands without a unique matching receipt: old: ci-wait')
+        for continuation in ('\\','`'):
+            wrapped=quoted._replace(command=quoted.command.replace(" '--receipt-id'",f" {continuation}\r\n '--receipt-id'"))
+            require_verified_evidence([wrapped],[saved_rows[1]])
+            blocked_evidence([wrapped],[],'settled commands without a unique matching receipt: old: ci-wait')
+        pins={'stage':'d'*40,'commit-push':blob,'ci-wait':ci_blob}
+        assert check_started_calls([crossing_save._replace(t1=0)],[],[(0,10)],pins)
+        for evidence_rows,command in (
+            ([dict(unconfirmed,line=1,t=11),dict(unconfirmed,line=2,t=11)],crossing_save),
+            ([dict(unconfirmed,line=1,t=11,stage='pushed',blob='c'*40,exit=0)],irrelevant),
+        ):
+            try:
+                check_started_calls([command],evidence_rows,[(0,10)],pins)
+            except ValueError as error:
+                assert 'unsafe commit-push receipt' in str(error),error
+            else:
+                raise AssertionError('crossing evidence cleared a mandatory stop')
+        pause=first_pause([({'line':159},CI,79,16),({'line':160},CI,80,17),({'line':408},CI,204,17)])
+        assert pause=={'line':160,'chain':CI,'attempts':80,'mistakes':17}
+        assert first_pause([({'line':160},CI,80,16)]) is None
         stage_times={r['script']:r['t'] for r in saved_rows}
         ordinary_call=Call('ordinary',999,'bash scripts/crew-tooling/chores/ci-wait.sh '+sha,
                            False,'','old',max(stage_times.values())+100,max(stage_times.values())+110)
@@ -856,11 +922,13 @@ def codex_events(start,end,include_crossing=False):
     d=json.loads(j); rc=d.get('exitCode'); e=(rc not in (0,None)) or d.get('status') in ('failed','declined')
     # Same shape as a Claude error result, so sort() reads both crews alike.
     r=f"Exit code {rc}\n{d.get('aggregatedOutput') or ''}" if e else (d.get('aggregatedOutput') or '')
-    yield th,tu,d.get('command',''),e,r,d['cwd'].rsplit('-',1)[-1].lower(),(t0 or 0)/1000,(t1 or t0 or 0)/1000
+    yield th,tu,d.get('command',''),e,r,d['cwd'].rsplit('-',1)[-1].lower(),(t0 or 0)/1000,(t1 or 0)/1000
 srcs={'claude':[claude_events],'codex':[codex_events],'both':[claude_events,codex_events]}[CREW]
 def window(S,E,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob=None):
   global files,no_finish
   files=no_finish=0
+  window.pause=None
+  window.terminal=False
   start,end=utc_stamp(S),utc_stamp(E)
   pins=[verified_stage_blob,verified_save_blob,verified_ci_blob]
   if verified_save_blob and evidence_in:
@@ -869,12 +937,16 @@ def window(S,E,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob
     evidence=json.loads(payload)
     if evidence['interval']!=[start.isoformat(),end.isoformat()] or evidence['pins']!=pins or evidence['crew']!=CREW:
       sys.exit('Frozen evidence does not match the requested interval, crew and blobs')
+    if evidence.get('baseline')!=VERIFIED_BASELINE:
+      sys.exit('Frozen evidence does not bind the registered comparison population')
     events=[[Call(*event) for event in evidence['calls']]]; rows=evidence['rows']
     try:
       require_verified_evidence(events[0],rows)
     except ValueError as error:
       sys.exit(str(error))
     files=len({call[0] for call in events[0]})
+    window.pause=evidence['first_pause']
+    window.terminal=True
     print(f"FROZEN EVIDENCE SHA-256 {hashlib.sha256(payload).hexdigest()} cutoff receipt line {evidence['cutoff_line']}")
   else:
     events=([list(codex_events(start,end,include_crossing=True))] if verified_save_blob and CREW=='codex'
@@ -886,35 +958,47 @@ def window(S,E,verified_save_blob=None,verified_ci_blob=None,verified_stage_blob
   if verified_save_blob and not evidence_in:
     spans=verified_spans(start.timestamp(),end.timestamp())
     source_calls=[Call(*e) for e in events[0]]
-    calls,rows=verified_duty_slice(source_calls,rows,spans,require_invocation=True)
     try:
+      pending=check_started_calls(source_calls,rows,spans,dict(zip(('stage','commit-push','ci-wait'),pins)))
+      calls,rows=verified_duty_slice(source_calls,rows,spans,require_invocation=True)
       require_verified_evidence(calls,rows)
     except ValueError as error:
       sys.exit(str(error))
-    crossing_pushes=[e for e in source_calls if any(lo<=e.t0<hi<=e.t1 for lo,hi in spans)
-                     and UNCONFIRMED_SAVE.search(e.result)]
-    if crossing_pushes:
-      sys.exit('Verified result and cutoff withheld. A Save straddling duty reported an unconfirmed push. Record the reviewer disposition.')
     events=[calls]
     stop=None
     result=measure(events,rows,verified_save_blob,verified_ci_blob,verified_stage_blob)
     if any(result[1][chain][reason] for chain in (SAVE,CI)
            for reason in ('unmapped-stage','push-unconfirmed','unexpected-save-version','unexpected-ci-version')):
       sys.exit('Verified result and cutoff withheld. Reconcile Save and CI stages, push confirmation and script versions.')
-    if ci_limit:
-      if len(measure.first_ci)>=ci_limit:
-        stop=measure.first_ci[ci_limit-1]
-        events[0],rows=verified_prefix(calls,rows,stop)
-        print(f"CI LIMIT {ci_limit}, ledger append line {stop['line']}, {stop['ts']}, clone {stop['clone']}, SHA {stop['ci_target']}")
+    limit=ci_limit or VERIFIED_MINIMUM[CI]
+    stop=measure.first_ci[limit-1] if len(measure.first_ci)>=limit else None
+    pause=first_pause(measure.rate_progress)
+    if pause and (stop is None or pause['line']<=stop['line']):
+      window.pause=pause
+      stop=next(r for r in rows if r['line']==pause['line'])
+    if stop:
+      events[0],rows=verified_prefix(calls,rows,stop)
+      print(f"MEASUREMENT CUTOFF at ledger line {stop['line']}, {stop['ts']}, clone {stop['clone']}")
+    window.terminal=bool(stop) or end>=utc_stamp('2027-01-10')
+    unsettled=[e for e in pending if stop is None or e.t0<stop['t']+1]
+    if window.terminal and unsettled:
+      for e in unsettled:
+        print(f"OUTSTANDING SAVE {e.clone}, {e.turn}, {pinned_launches(e.command)}")
+      sys.exit('Cutoff provisional. Settle outstanding Save publication evidence before a terminal grade.')
     if evidence_out:
+      if not window.terminal:
+        sys.exit('The interval has reached neither its stop condition nor the hard backstop.')
       evidence={'interval':[start.isoformat(),end.isoformat()],'crew':CREW,'pins':pins,'duty':spans,
-                'cutoff_line':stop['line'] if stop else None,'calls':events[0],'rows':rows}
+                'cutoff_line':stop['line'] if stop else None,'calls':events[0],'rows':rows,
+                'baseline':VERIFIED_BASELINE,'first_pause':window.pause}
       payload=json.dumps(evidence,ensure_ascii=False,sort_keys=True).encode('utf-8')
       with open(evidence_out,'xb') as f:
         f.write(payload)
       print(f"FROZEN EVIDENCE SHA-256 {hashlib.sha256(payload).hexdigest()} cutoff receipt line {evidence['cutoff_line']}")
   shell=measure(events)[1::2]          # r12 reading of the same events: errors, attempts
   calls,err,turns,done,samples=measure(events,rows,verified_save_blob,verified_ci_blob,verified_stage_blob); notes=measure.notes; checks=measure.checks
+  if verified_save_blob and evidence_in and first_pause(measure.rate_progress)!=window.pause:
+    sys.exit('Frozen evidence does not reproduce the first pause')
   print(f'\ncrew {CREW} · window {S}..{E} · streams read {files} (Claude transcript files / Codex threads in the four building folders; turns outside the window are skipped)')
   print(f'run ledger: {len(rows)} rows in the window, {notes.pop("rows matched",0)} matched to a command; background chore commands with no recorded finish {no_finish}; {dict(notes)}')
   print('chain | completed attempts (shell-only count) | Bash calls | turns | mistakes (shell-only count) | still running: wait / check | traffic / environment / intentional / probe | newly caught | CI cancelled before jobs | unmapped stage / push unconfirmed / unexpected save or CI version | commands per attempt | turns per attempt | mistakes per 100 attempts')
@@ -972,10 +1056,32 @@ evidence_out=flag_value('--verified-evidence-out')
 evidence_in=flag_value('--verified-evidence-in')
 if any((ci_limit,evidence_out,evidence_in,'--verified-duty' in sys.argv)) and (not verified_save_blob or CREW!='codex'):
   sys.exit('Verified cutoff, duty and evidence options require a pinned Codex run')
-if ci_limit<0 or (evidence_in and (ci_limit or evidence_out or '--verified-duty' in sys.argv)):
+if ci_limit not in (0,VERIFIED_MINIMUM[CI]) or (evidence_in and (ci_limit or evidence_out or '--verified-duty' in sys.argv)):
   sys.exit('Use either live verified cutoff options or a frozen evidence file')
 
-if '--baseline' in sys.argv:
+if verified_save_blob:
+  if '--baseline' in sys.argv:
+    i=sys.argv.index('--baseline')
+    supplied=[utc_stamp(value) for value in sys.argv[i+1:i+3]]
+    if supplied!=[utc_stamp(value) for value in VERIFIED_BASELINE['interval']]:
+      sys.exit('KD-296 requires the registered November 25 to December 2 baseline')
+  od,oe=window(S,E,verified_save_blob,verified_ci_blob,verified_stage_blob)
+  print('\nKD-296 | baseline mistakes/attempts | observed mistakes/attempts | disposition')
+  for label,chain,kinds in ((SAVE,SAVE,('mistake',)),
+                            (CI,CI,('mistake','still-running-wait','still-running-check')),
+                            ('CI split',CI,('mistake',))):
+    b,n=VERIFIED_BASELINE[label]
+    attempts=od[chain]
+    mistakes=sum(oe[chain][kind] for kind in kinds)
+    if label==chain and window.pause and window.pause['chain']==chain:
+      hit=window.pause
+      status=f"PAUSE at {hit['mistakes']}/{hit['attempts']} (receipt line {hit['line']})"
+    elif window.terminal and attempts<VERIFIED_MINIMUM[chain]:
+      status=f'ungraded, requires {VERIFIED_MINIMUM[chain]} eligible attempts'
+    else:
+      status=verdict(attempts,mistakes,b,n) if attempts>=79 else 'below the minimum, no verdict'
+    print(f'{label} | {b}/{n} | {mistakes}/{attempts} | {status}')
+elif '--baseline' in sys.argv:
   # Every rule is published, including the one that breaches (Langston 1585148626013917257 item 2).
   i=sys.argv.index('--baseline'); bd,be=window(sys.argv[i+1],sys.argv[i+2]); od,oe=window(S,E,verified_save_blob,verified_ci_blob,verified_stage_blob)
   W,K='still-running-wait','still-running-check'
