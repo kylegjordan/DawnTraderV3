@@ -2493,3 +2493,11 @@ At 20:13:24.984455 UTC, recovered summary invocation `1a74476194e141cf98d34848fb
 Follow-up `c42179700c5f45fba25b67d515d2b7a3` completed naturally at 19:37:19.699209 UTC, exit 0. Its matched stop-post passed all four grader legs. It read two buckets, one behind and none skipped too old. Four-term peak was 285,787,448 B. Child RSS was 308,476 KiB, with 11,583 samples, 99.92% coverage and a 0.564 s longest gap. FIXED stands at 30 measured PASS and one excluded LOCK-BUSY with no first stop. Keep the installed fix, both before-copies, KD-217 and separate Term 3.
 
 Successor `450e690e5609463898904f4348443b1f` started at 19:37:19.709559 UTC and was in flight at readback. Lock PID 3487120 was alive in the service cgroup with main PID 3487118 and heartbeat 20:13:21.820606 UTC. Next summary 21:12 UTC and successor natural terminal or 23:37:19.709559 UTC. Preserve the separate Birth Cap HOLD and NEW’s protected 21:17:12 UTC capture. OLD, NEW and PM receipt `1587926763156013198`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 30 21:12 UTC summary and in-flight P10 follow-up
+
+Recovered at 21:13:32.662484 UTC. Summary invocation `057009d576fe4f9d9c90dafe2edce946` started at 21:12:00.399965 UTC, skipped on the periodic lock at 21:12:00.457089 UTC and exited 0. Published age at skip was 1h35m01.650296s. The 87,947-byte summary still carried its 19:36:58.806820 UTC generation.
+
+Follow-up `450e690e5609463898904f4348443b1f` was still in flight after its 19:37:19.709559 UTC start. Lock PID 3487120 was alive in the service cgroup with main PID 3487118 and heartbeat 21:13:24.315407 UTC. Terminal journal and stop-post were pending. FIXED stands at 30 measured PASS and one excluded LOCK-BUSY with no first stop. Keep the installed fix, both before-copies, KD-217 and separate Term 3.
+
+Next summary 22:12 UTC. Read the active successor at natural terminal or 23:37:19.709559 UTC. The read ended before NEW’s protected 21:17:12 UTC capture. Birth Cap HOLD and rollover checks remain separate. OLD, NEW and PM receipt `1587941872179871798`. Owner readback, NOT RE-READ by a fresh reader.
