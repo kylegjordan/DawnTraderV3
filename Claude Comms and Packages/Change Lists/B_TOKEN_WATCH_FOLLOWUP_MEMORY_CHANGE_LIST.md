@@ -2345,3 +2345,11 @@ The summary timer next lists 04:12 UTC. Grade the active follow-up at natural te
 `dec54f5447c341b2b7750f6299bd7673` started at 02:03:06.058694 UTC and finished at 03:38:39.897909 UTC, service exit 0. The installed grader matched one mirrored stop-post and passed all four legs. It recorded 2 buckets read, 1 behind, 0 too old, 297,331,448 bytes for the four-term peak, 311,900 KiB child RSS, 11,455 samples at 99.92% coverage and 0.559 s maximum gap. Since the Dec 28 install, 20 measured invocations pass and one LOCK-BUSY invocation remains excluded. No stop term fired.
 
 `90310de82b3c481e86b2f3883f36245c` started at 03:38:39 UTC. At 03:43:53.448126 UTC it was active with main PID 2977754 and a live follow-up lock at PID 2977755 in the same cgroup (heartbeat 03:41:40.247449 UTC). The readable 87,933-byte summary reported generation 03:38:19.794648 UTC. Next scheduled summary 04:12 UTC. Return to the successor at natural terminal or the 07:38:39 UTC four-hour boundary. Keep the installed repair, both before-copies, KD-217 and the separate Term 3 and cleanup gates. OLD and PM receipt `1587677969843884075`.
+
+### Dec 30 04:12 UTC scheduled P10 readback
+
+Summary invocation `ea1a9545462940ff932ce11592259ce3` skipped at 04:12:00.458062 UTC on the active follow-up lock and exited 0. The prior publication was 33m 40.663261s old at the skip. At 04:12:19.966556 UTC, the readable 87,933-byte summary still reported generation 03:38:19.794648 UTC.
+
+Follow-up `90310de82b3c481e86b2f3883f36245c` was active, with PID 2977755 holding the lock in the same cgroup as service main PID 2977754. Heartbeat was 04:11:42.022973 UTC. The install-stamped grader had no terminal or matched stop-post for this in-flight run. Since install, 20 measured runs pass, one LOCK-BUSY is excluded and this successor is ungraded. No stop term fired.
+
+Next summary at 05:12 UTC. Grade the successor at natural terminal or at its 07:38:39 UTC four-hour boundary. Keep Step 7, the repair, both before-copies, KD-217 and the separate Term 3 and cleanup gates. OLD, PM and NEW received `1587684850087895262`. The separate #707 04:32–04:34 UTC candidate stays on HOLD because planned tiering begins after its decision cutoff.
