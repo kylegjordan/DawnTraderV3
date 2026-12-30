@@ -2453,3 +2453,11 @@ At 15:38:16.346750 UTC, recovered summary invocation `ef93ad24b4ee408484b7fdc4e5
 Prior follow-up `f7c3650ce99349c5a04bb0f791b163ed` naturally completed at 14:47:46.726068 UTC, exit 0. One matched stop-post passed all four grader legs. It recorded two buckets read, one behind, zero too old, four-term peak 307,197,528 B, child RSS 313,244 KiB, 11,496 samples, 99.92% coverage and a 0.561 s longest gap. The measured population is 27 PASS and one excluded LOCK-BUSY. FIXED stands and no stop term fired.
 
 Successor `5f95a2b926b6412cbbf3f8313185b1ee` started at 14:47:46.743315 UTC and was in flight at readback. Lock PID 3334448 was alive in the service cgroup with main PID 3334447 and heartbeat 15:35:49.352837 UTC. Next summary is 16:12 UTC and successor natural terminal or 18:47:46.743315 UTC. Keep the installed fix, both before-copies, KD-217 and separate Term 3. OLD, NEW and PM receipt `1587857840654131332`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 30 16:12 UTC summary and in-flight P10 follow-up
+
+Recovered at 16:13:22.066156 UTC. Summary invocation `bfb2c21a9db3451091cd2d14b4096971` started at 16:12:00.399629 UTC, skipped on the periodic lock at 16:12:00.455121 UTC and exited 0. Published age at skip was 1:24:34.229371. The 87,946-byte summary still carried its 14:47:26.225750 UTC generation.
+
+Follow-up `5f95a2b926b6412cbbf3f8313185b1ee` was still in flight after its 14:47:46.743315 UTC start. Lock PID 3334448 was alive in the service cgroup with main PID 3334447 and heartbeat 16:11:51.164110 UTC. Its terminal journal and stop-post were pending. The grader still shows FIXED with 27 measured PASS, one excluded LOCK-BUSY and no first stop. Keep the installed fix, both before-copies, KD-217 and separate Term 3.
+
+Next summary 17:12 UTC. Read the active successor at natural terminal or 18:47:46.743315 UTC. Birth Cap’s separate HOLD and 16:49:20 UTC return and NEW’s protected 21:17:12 UTC capture remain in force. OLD, NEW and PM receipt `1587866432656379915`. Owner readback, NOT RE-READ by a fresh reader.
