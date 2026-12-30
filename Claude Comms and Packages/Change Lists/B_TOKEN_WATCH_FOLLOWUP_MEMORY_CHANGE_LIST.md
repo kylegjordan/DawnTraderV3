@@ -2437,3 +2437,11 @@ Follow-up `ba8dc1610dcd4beb8e6dd62eb067d7ee` completed naturally at 13:11:52.357
 Successor `f7c3650ce99349c5a04bb0f791b163ed` started at 13:11:52.368310 UTC. Lock PID 3284547 was alive in the same service cgroup as main PID 3284546, with heartbeat 13:32:53.389555 UTC. It was still in flight and ungraded. This is the owner readback, NOT RE-READ by a fresh reader.
 
 Next summary 14:12 UTC. Read the successor at natural terminal or its 17:11:52.368310 UTC four-hour boundary. Keep Step 7, the installed fix, both before-copies, KD-217 and separate Term 3. Birth Cap's independent ON and full first minute remain tied to the actual 13:43:20 UTC projection. OLD, NEW and PM receipt `1587826080473944116`.
+
+### Dec 30 14:12 UTC summary and in-flight P10 follow-up
+
+Recovered from the staging journal at 14:34:09.431074 UTC. Summary invocation `8f802393ecdc4a14aed9dd0e26d096bd` started at 14:12:00.400444 UTC, skipped on the periodic lock at 14:12:00.455071 UTC and exited 0. The journal gave the publication age at skip as 1:00:27.990336. The 87,945-byte summary still carried its 13:11:32.464736 UTC generation at readback.
+
+Follow-up `f7c3650ce99349c5a04bb0f791b163ed` was still in flight after its 13:11:52.368310 UTC start. Lock PID 3284547 was alive in the same service cgroup as main PID 3284546, with a 14:32:56.376693 UTC heartbeat. The grader retained 26 measured PASS, one excluded LOCK-BUSY and this in-flight run awaiting its terminal receipt. FIXED stands with no stop term. Keep the installed fix, both before-copies, KD-217 and separate Term 3.
+
+Next summary at 15:12 UTC. Follow-up returns at natural terminal or 17:11:52.368310 UTC. The Birth Cap OFF read is separately projected for 14:49:20 UTC. OLD, NEW and PM receipt `1587841318170927116`. Owner readback, NOT RE-READ by a fresh reader.
