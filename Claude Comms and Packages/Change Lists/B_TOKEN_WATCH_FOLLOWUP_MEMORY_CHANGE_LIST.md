@@ -2353,3 +2353,9 @@ Summary invocation `ea1a9545462940ff932ce11592259ce3` skipped at 04:12:00.458062
 Follow-up `90310de82b3c481e86b2f3883f36245c` was active, with PID 2977755 holding the lock in the same cgroup as service main PID 2977754. Heartbeat was 04:11:42.022973 UTC. The install-stamped grader had no terminal or matched stop-post for this in-flight run. Since install, 20 measured runs pass, one LOCK-BUSY is excluded and this successor is ungraded. No stop term fired.
 
 Next summary at 05:12 UTC. Grade the successor at natural terminal or at its 07:38:39 UTC four-hour boundary. Keep Step 7, the repair, both before-copies, KD-217 and the separate Term 3 and cleanup gates. OLD, PM and NEW received `1587684850087895262`. The separate #707 04:32–04:34 UTC candidate stays on HOLD because planned tiering begins after its decision cutoff.
+
+### Dec 30 05:12 UTC scheduled P10 readback
+
+Summary invocation 535cb1521b284c1e8e9b52a7dd6daaa3 skipped on the live follow-up lock at 05:12:00.448615 UTC and exited 0. At 05:12:08.485282 UTC the 87,933-byte publication was readable and still reported 03:38:19.794648 UTC, 1h 33m 40.653955s old at the skip.
+
+Follow-up 90310de82b3c481e86b2f3883f36245c was running. Lock holder PID 2977755 was alive in the same service cgroup as main PID 2977754, with 05:11:45.187010 UTC heartbeat. There was no terminal record or matched stop-post for this invocation. The install-stamped grade population remains 20 measured PASS, one excluded LOCK-BUSY and one in flight. No stop term fired. Next scheduled summary 06:12 UTC. Check the follow-up at natural terminal or the 07:38:39 UTC four-hour boundary. Keep Step 7, installed 7e7b9abab, both before-copies, KD-217 and the separate Term 3 evidence hold. OLD and PM receipt 1587699882678947915.
