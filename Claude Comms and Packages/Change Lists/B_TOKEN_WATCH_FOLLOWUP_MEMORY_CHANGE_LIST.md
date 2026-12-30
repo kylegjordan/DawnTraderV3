@@ -2305,3 +2305,9 @@ The published 87,864-byte summary was generated at 22:52:02.466991 UTC. Successo
 Summary invocation `94fa2b0f32154dd18e80fde99262cdfb` skipped on the active follow-up lock at 23:12:00.455832 UTC and exited 0. At 23:12:16.236468 UTC the 87,864-byte publication from 22:52:02.466991 UTC reopened. It was 19 minutes and 57.989 seconds old at the skip. Successor `99563bb86b7d41d8b61f039960cd5cd3` was active with service PID 2832056. Lock PID 2832057 was alive in the same cgroup and the heartbeat was 23:10:23.420386 UTC.
 
 The measured population since installation remains 17 PASS and one excluded LOCK-BUSY. The successor has yet to reach a terminal grade. Next summary Dec 30 00:12 UTC. Read the successor at natural terminal or at Dec 30 02:52:22 UTC. Keep Step 7 open, the repair installed and the KD-217, study custody and separate cleanup conditions in force. OLD and PM handoff `1587609319233552454`.
+
+### Dec 30 00:12Z scheduled P10 readback
+
+Summary invocation `e784a999393d41b18b3f3d80f4a4084f` skipped on the active follow-up lock at 00:12:00.451147Z and exited 0. At 00:12:16.285115Z the 87,864-byte publication from Dec 29 22:52:02.466991Z reopened. It was 1 hour, 19 minutes and 57.984 seconds old at the skip. Successor `99563bb86b7d41d8b61f039960cd5cd3` was active with service PID 2832056. Lock PID 2832057 was alive in the same cgroup, with heartbeat 00:10:37.566356Z.
+
+Measured population remains 17 PASS and one excluded LOCK-BUSY. The successor still has no terminal grade. Read the 01:12 UTC summary and grade the successor on natural terminal or by 02:52:22 UTC. Keep Step 7, the installed repair, KD-217 and study custody. OLD and PM handoff `1587624404614123583`. The #707 P10 precondition cleared for its separate metadata-only window.
