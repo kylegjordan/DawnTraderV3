@@ -23,17 +23,26 @@ check_save_guards() {
   esac
 }
 publish_verified() {
-  local sha=$1 branch=$2 parent ref remote tab push_report push_status=0
+  local sha=$1 branch=$2 parent ref remote tab push_report push_status=0 endpoint
+  local destination="chore-save-$BASHPID" config_count=${GIT_CONFIG_COUNT:-0}
   ref="refs/heads/$branch"
   parent=$(git rev-parse --verify "$sha^") || chore_fail receipt 80 "could not read parent of $sha"
+  CHORE_HEAD=$sha
+  endpoint=$(git remote get-url --push --all origin) || chore_fail fetch 66 "could not resolve the push destination"
+  [[ -n $endpoint && $endpoint != *$'\n'* && $config_count =~ ^[0-9]+$ ]] ||
+    chore_fail fetch 66 "Save requires one configured push destination"
+  # Give both operations the same process-local remote. The URL itself stays out of the guard payload.
+  local -x "GIT_CONFIG_KEY_$config_count=remote.$destination.url" "GIT_CONFIG_VALUE_$config_count=$endpoint"
+  local -x "GIT_CONFIG_KEY_$((config_count + 1))=remote.$destination.pushurl" "GIT_CONFIG_VALUE_$((config_count + 1))=$endpoint"
+  local -x GIT_CONFIG_COUNT=$((config_count + 2))
   tab=$'\t'
-  local -a push=(git push --porcelain -q --no-follow-tags origin "$sha:$ref")
+  local -a push=(git push --porcelain -q --no-follow-tags "$destination" "$sha:$ref")
   DAWNTRADER_CHORE_SAVE_SHA="$sha" DAWNTRADER_CHORE_SAVE_PARENT="$parent" \
     check_save_guards "$(printf '%q ' "${push[@]}")" "local commit $sha kept without a push"
   [ "$(git symbolic-ref --quiet HEAD)" = "$ref" ] && [ "$(git rev-parse --verify HEAD)" = "$sha" ] ||
     chore_fail receipt 80 "branch or HEAD changed during checks: kept verified commit $sha"
   # Read the live ref after the guards. The normal fast-forward rule still protects the race after this read.
-  remote=$(git ls-remote --exit-code origin "$ref") ||
+  remote=$(git ls-remote --exit-code "$destination" "$ref") ||
     chore_fail fetch 66 "could not read $ref before push: kept local commit $sha"
   if [ "$remote" = "$sha$tab$ref" ]; then
     chore_ok already-published || return $?
@@ -43,7 +52,7 @@ publish_verified() {
       chore_fail behind 67 "$ref no longer points to the verified commit's parent: kept local commit $sha"
     # A transport error can lose the response after the update has landed.
     push_report=$("${push[@]}") || push_status=$?
-    remote=$(git ls-remote --exit-code origin "$ref") ||
+    remote=$(git ls-remote --exit-code "$destination" "$ref") ||
       chore_fail push-unconfirmed 77 "push exited $push_status and the live ref could not be read: $sha"
     if [ "$remote" != "$sha$tab$ref" ]; then
       if [ "$push_status" != 0 ] && awk -F '\t' -v target="$sha:$ref" \

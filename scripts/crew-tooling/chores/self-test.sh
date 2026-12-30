@@ -130,6 +130,39 @@ grep -q 'stage=push-unconfirmed:' "$E" && ! grep -q '^PUSHED ' "$W/read" &&
   [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD^)" ] ||
   { echo "FAIL r3b generic failure misclassified"; F=1; }
 git reset -q --hard origin/main
+# The configured push endpoint may differ from the fetch endpoint.
+git clone -q --bare "$W/origin.git" "$W/push-only.git"
+git remote set-url --push origin "$W/push-only.git"
+echo split-endpoint > f1; stage_f1
+bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >"$W/read" 2>"$E"
+t 'r3c the push endpoint supplies both readbacks' $? 0
+grep -qx "PUSHED $(git rev-parse HEAD)" "$W/read" &&
+  [ "$(git ls-remote "$W/push-only.git" refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)" ] &&
+  [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD^)" ] ||
+  { echo 'FAIL r3c fetch and push destinations did not remain distinct'; F=1; }
+git config --unset remote.origin.pushurl
+git reset -q --hard origin/main
+
+# A different checkout after upload cannot alter the confirmed commit in the ledger.
+git() {
+  if [ "$1" = push ]; then
+    command git "$@" || return $?
+    command git switch --detach -q HEAD^
+    return $?
+  fi
+  command git "$@"
+}
+export -f git
+echo switched-after-push > f1; stage_f1
+bash "$H/commit-push.sh" --staged "$TOKEN" "$W/msg" f1 >"$W/read" 2>"$E"
+t 'r3d the ledger retains the verified SHA when the checkout moves' $? 0
+unset -f git
+PUSHED=$(sed -n 's/^PUSHED //p' "$W/read")
+[ -n "$PUSHED" ] && [ "$PUSHED" != "$(git rev-parse HEAD)" ] &&
+  [ "$PUSHED" = "$(git ls-remote origin refs/heads/main | cut -f1)" ] &&
+  tail -1 "$CHORE_LEDGER" | grep -q "\"head\":\"$PUSHED\"" || { echo 'FAIL r3d receipt followed the checkout'; F=1; }
+git switch -q main
+git fetch -q origin
 PYTHON=$(command -v python || command -v python3)
 "$PYTHON" "$H/../../pm/token-measure/chains.py" --self-test-save; t "r4 save classifier controls" $? 0
 

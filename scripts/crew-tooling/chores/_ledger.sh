@@ -19,12 +19,13 @@ else
 fi
 readonly CHORE_BLOB CHORE_BLOB_ATTESTED
 CHORE_CI_TARGET=
+CHORE_HEAD=
 chore_ledger() { # <exit> <stage>
   local invocation=
   if [ "$CHORE_BLOB_ATTESTED" = true ] && [[ "${CHORE_INVOCATION_ID:-}" =~ ^[0-9a-f]{32}$ ]]; then invocation=$CHORE_INVOCATION_ID; fi
   printf '{"ts":"%s","script":"%s","blob":"%s","clone":"%s","head":"%s","exit":%s,"stage":"%s","crew":"%s","ci_target":"%s","blob_attested":%s,"invocation":"%s"}\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SCRIPT" "$CHORE_BLOB" "$(_chore_clone)" \
-    "$(git rev-parse HEAD)" "$1" "$2" "$(_chore_crew)" "${CHORE_CI_TARGET:-}" "$CHORE_BLOB_ATTESTED" "$invocation" >> "$CHORE_LEDGER" || {
+    "${CHORE_HEAD:-$(git rev-parse HEAD)}" "$1" "$2" "$(_chore_crew)" "${CHORE_CI_TARGET:-}" "$CHORE_BLOB_ATTESTED" "$invocation" >> "$CHORE_LEDGER" || {
       if [ "$CHORE_BLOB_ATTESTED" = true ]; then
         echo "CHORE-FAIL $SCRIPT stage=receipt-write: cannot record outcome $2 (exit $1), invocation ${invocation:-unassigned}" >&2
         exit 81
