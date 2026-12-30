@@ -8,7 +8,7 @@
 - **PM POSITION:** B-WORKFLOW-TRIM **STEP: 8 of 11 · NEXT STEP: 9 of 11**. Save scripts paused pending item 40; comms and CI measurements closed. B-CLOSE-MERGE **STEP: 5 of 11 · NEXT STEP: 6 of 11** at c29771092, waits for Workflow Trim. T29 enforces the finite-window standard. KD-291 first-read dollar claim withdrawn after Coltrane’s 13:15:36Z ruling on 1587457955824009447. NEW and ANALYST are handling the evidence inside #707. Builder reviews, receipts and timed returns in PM_BOARD and SESSION_LOG.
 - 12-29 23:13:53 UTC ANALYST nudge 1: #707 awaits NEW proof; independent row 124c doc eligible. Visible receipt and recut began.
 - 12-29 23:13:54 UTC OLD nudge 1: idle before timed Step 10 read. Visible receipt and offline baseline/checklist work began.
-- 12-30 01:21:50 UTC NEW nudge 1: #707 Step 4 offline packet after archive custody. Visible receipt and work began in `01a2c48a-07e2-7683-a59d-ffc3db299dad`.
+- 12-30 01:21:50 UTC NEW nudge 1: #707 Step 4 offline packet after archive custody. Visible receipt, then packet completed at `2afa78aa7` (`01a2c48a-07e2-7683-a59d-ffc3db299dad`).
 - Archived 2026-12-29 · s11-analyst-707-review-1229 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-29 · s11-infra-p10-summary-1229-2112 → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-29 · s11-2215-p10-and-save-nudges → `1-system-manual/pm/archive/memory/2026-12.md`
