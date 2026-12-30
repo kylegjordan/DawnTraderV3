@@ -5,12 +5,10 @@
 # ▶▶ CURRENT POSITION — READ FIRST
 - **S11 · PM Codex on duty · Dec 29.** KD-294 switch complete. All five incoming receipts verified in the crew-switch history. KD-295 enables Coltrane for this shift. Langston is off. Codex weekly reset Jan 6 01:48:25 UTC (read Dec 30 02:20). KD-251 stop lapsed. Apply KD-71 at 92% used unless Kyle gives a newer limit. The hourly crew heartbeat and Coltrane weekly CLI check are active again.
 - **Handover:** `1-system-manual/pm/handovers/2026-12-29_claude-to-codex.md`. No app deploy before Jan 6 21:17 UTC. Keep Increment D's four protected sessions and NEW's same-day log capture. The Jan 7 binding read comes before any release. Pending approvals and conditional asks in handover §7 and PM_TASK_LIST T6. Buy-and-hold closed for now under KD-293.
-- **PM POSITION:** B-WORKFLOW-TRIM **STEP: 8 of 11 · NEXT STEP: 9 of 11**. KD-296 688abecf6, CI 52849009704 and Coltrane pending, see PM_BOARD. Manual Save, one rerun unused. B-CLOSE-MERGE **STEP: 5 of 11 · NEXT STEP: 6 of 11** c29771092, waits for reviewed Trim end. T29 enforces finite windows. KD-291 first-read dollar claim withdrawn at 1587457955824009447. NEW and ANALYST own #707. Timed returns in SESSION_LOG.
+- **PM POSITION:** B-WORKFLOW-TRIM **STEP: 8 of 11 · NEXT STEP: 9 of 11**. KD-296 R14 f4a117c5c Windows check failed; fix Git URL read and retest. Manual Save, one rerun unused. B-CLOSE-MERGE **STEP: 5 of 11 · NEXT STEP: 6 of 11** c29771092, waits for reviewed Trim end. T29 enforces finite windows. KD-291 first-read dollar claim withdrawn at 1587457955824009447. NEW and ANALYST own #707. Timed returns in SESSION_LOG.
 - Shared ce1f0beb5 CI 52760857480: seven green.
 - 12-30 21:38:48Z ANALYST nudge 1: due PPG alert and #707 wait. Visibly cleared alert and pushed offline row 124b check 28af1539f with both returns.
-- 12-30 15:37Z INFRA nudge 1: P10 recovered, 27 passes. Birth Cap HOLD, report 17:30Z.
-- 12-30 14:33Z NEW nudge 1: S2 receipt due. Verified start 14:28:08Z and resumed #707 Step 4.
-- 12-30 14:33Z INFRA nudge 1: 14:12 P10 receipt due. Recovered successful lock skip and pushed Census dd67adab9.
+- Dec 30 UTC nudge 1 each, 22:17:51 OLD open-age warning: justified in 1587958494777315671. 22:17:52 NEW #707 wait: row 100 O-7 started. 22:17:51 ANALYST evidence wait: drill prep 5705cec4b. 22:17:54 INFRA timed wait: Census Step 2 resumed. Receipts in SESSION_LOG.
 - Archived 2026-12-30 · s11-closed-1333-infra-and-gate → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-0828-nudges → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-three-owner-nudges-0337 → `1-system-manual/pm/archive/memory/2026-12.md`
