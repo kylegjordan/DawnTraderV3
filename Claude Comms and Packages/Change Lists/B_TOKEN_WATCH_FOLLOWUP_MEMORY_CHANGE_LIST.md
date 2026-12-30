@@ -2485,3 +2485,11 @@ Recovered at 19:13:23.589374 UTC. Summary invocation `22d10fe758b54cdb9525f3d35e
 Follow-up `c42179700c5f45fba25b67d515d2b7a3` was still in flight after its 18:00:41.707188 UTC start. Lock PID 3435385 was alive in the service cgroup with main PID 3435384 and heartbeat 19:12:45.385729 UTC. Its terminal journal and stop-post were pending. FIXED stands at 29 measured PASS and one excluded LOCK-BUSY with no first stop. Keep the installed fix, both before-copies, KD-217 and separate Term 3.
 
 Next summary 20:12 UTC. Read the active successor at natural terminal or 22:00:41.707188 UTC. Birth Cap’s separate HOLD and NEW’s protected 21:17:12 UTC capture remain in force. OLD, NEW and PM receipt `1587911607608938587`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 30 20:12 UTC summary and successor changeover
+
+At 20:13:24.984455 UTC, recovered summary invocation `1a74476194e141cf98d34848fbad4023`. It started at 20:12:00.148983 UTC, skipped on the periodic lock at 20:12:00.204759 UTC and exited 0. Published age at skip was 35m01.398480s. The 87,947-byte summary was generated at 19:36:58.806820 UTC.
+
+Follow-up `c42179700c5f45fba25b67d515d2b7a3` completed naturally at 19:37:19.699209 UTC, exit 0. Its matched stop-post passed all four grader legs. It read two buckets, one behind and none skipped too old. Four-term peak was 285,787,448 B. Child RSS was 308,476 KiB, with 11,583 samples, 99.92% coverage and a 0.564 s longest gap. FIXED stands at 30 measured PASS and one excluded LOCK-BUSY with no first stop. Keep the installed fix, both before-copies, KD-217 and separate Term 3.
+
+Successor `450e690e5609463898904f4348443b1f` started at 19:37:19.709559 UTC and was in flight at readback. Lock PID 3487120 was alive in the service cgroup with main PID 3487118 and heartbeat 20:13:21.820606 UTC. Next summary 21:12 UTC and successor natural terminal or 23:37:19.709559 UTC. Preserve the separate Birth Cap HOLD and NEW’s protected 21:17:12 UTC capture. OLD, NEW and PM receipt `1587926763156013198`. Owner readback, NOT RE-READ by a fresh reader.
