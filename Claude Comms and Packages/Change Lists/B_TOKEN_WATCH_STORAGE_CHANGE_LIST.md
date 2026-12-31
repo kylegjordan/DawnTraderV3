@@ -348,3 +348,11 @@ Install (P9) at a reviewed sha; the A7 mint drill ending in a read-back `resolve
 - By 03:46:32.967541 UTC, there were 3,419 census rows from first recovery through the latest row at 03:46:32.841308 UTC. The longest interval between consecutive recovered rows was 10.967742 s against the 900 s threshold.
 - `7e72aa91-295b-4b36-8aab-5f1e5d00da16` resolved by `codex-infra` at 03:46:39.549 UTC using gap ledger line 16. Confirmed terminal state and CLI attribution at `/var/log/dawntrader/system-alerts.jsonl:6842`. Relay `1588040766348070985`.
 - Birth Cap Step 7 HOLD and its breaker/auth alerts remain. Next projected OFF is 03:56:20 UTC (read 03:59). P10 returns separately at 04:12 UTC.
+
+## 2026-12-31 Step 7 — third OFF-window feed-gap recovery
+
+- Natural feed watch started at 05:45:04.651646 UTC, checked at 05:45:04.718428 UTC, and finished successfully at 05:45:06.112426 UTC. It checked 1,718 rows, recorded two records for one gap, and reported no open gap. Measured store size was 10,900,628,079 B, above the 8 GiB cap.
+- The retrospective record `/var/lib/token-watch/provenance/gaps.jsonl:18` matches the unique census endpoints 03:57:28.018055 and 04:57:46.255668 UTC, an elapsed 3,618.237613 s. Line 19 records the same gap's prospective closure keyed to the latest row seen by the watch at 05:45:04.427419 UTC. The actual elapsed gap uses line 18.
+- The 05:45:55.657216 UTC read counted 9,161 timed births in the UTC-day census, 1,748 after the first recovered row, with the latest at 05:45:51.686729 UTC. Owner readback, NOT RE-READ by a fresh reader.
+- Resolved only `def2fa04-3080-4ae4-9e7d-7b7ba277aad5` at 05:46:05.876 UTC as `codex-infra` with gap-ledger line 18. Verified CLI attribution, evidence and terminal state at `/var/log/dawntrader/system-alerts.jsonl:6848`. Relay `1588070809484927002`.
+- This exact gap's check is complete. Birth Cap HOLD, breaker and auth alerts remain. Next projected OFF 05:56:20 UTC, read 05:59. Preserve P10's separate 06:12 UTC summary and successor natural terminal or 07:42:07.151694 UTC.
