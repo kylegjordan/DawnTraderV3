@@ -327,3 +327,10 @@ Install (P9) at a reviewed sha; the A7 mint drill ending in a read-back `resolve
 - **The 11-29 cause, restated for the resolve:** the 11-29 and 12-02 failures were B2 HTTP 503s on `b2_upload_file`, retried against the SAME upload URL, which B2's own guidance says to replace after a 503 (`:300`, `:303`, `:294` section). `becd0f3fa` takes a new upload URL on retry.
 - **Alert `1cc09d63-8a69-4e91-b984-73b11730cce9`:** resolved `--by cc-infra` with this section as evidence. **Window `B-TOKEN-WATCH-STORAGE` (`DEPLOY_WINDOWS.jsonl:80`):** close row added in the same commit.
 - **Store after the run:** 7,961,560,634 B (`du -sb /var/lib/token-watch` as root, ~05:53Z) — above the 6 GiB warn line, so `6ad4cc9b` stays open as its standing condition. Moving 131.9 MB off the box does not cover a day's growth.
+
+## 2026-12-31 natural feed-watch receipt — b79d3e42
+
+- The 01:45:03.755392 UTC watch `8ed9447c` exited 0 with no open gap. `/var/lib/token-watch/provenance/gaps.jsonl:14` retains the last birth at 00:02:55.239987 UTC and the first recovered birth at 00:57:59.025197 UTC, a measured gap of 3,303.785210 seconds. Line 15 is the same gap's prospective closure keyed to the latest row at 01:45:02.632237 UTC. Use line 14 for the outage duration.
+- The 01:46:55.789242 UTC read found 2,641 timed rows beginning with the first recovered birth and ending at 01:46:55.606300 UTC. The longest subsequent interval between consecutive rows was 9.710936 seconds against the 900-second threshold.
+- `b79d3e42-0de9-41b8-a1d5-4014fe6fbbab` resolved by `codex-infra` at 01:47:02.009 UTC, confirmed at `/var/log/dawntrader/system-alerts.jsonl:6837` with gap ledger line 14 as evidence. The resolve command populated both attribution timestamps in a single terminal transition. Relay `1588010683356815481`.
+- Birth Cap breaker and Step 7 HOLD continue. Next separate returns are the 01:56:20 UTC OFF and 02:12 UTC P10 summary.
