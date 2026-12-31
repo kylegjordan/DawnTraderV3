@@ -6,8 +6,8 @@
 - **S11 · PM Codex on duty · Dec 29.** KD-294 switch complete. All five incoming receipts verified in the crew-switch history. KD-295 enables Coltrane for this shift. Langston is off. Codex weekly reset Jan 6 01:48:25 UTC (read Dec 30 02:20). KD-251 stop lapsed. Apply KD-71 at 92% used unless Kyle gives a newer limit. The hourly crew heartbeat and Coltrane weekly CLI check are active again.
 - **Handover:** `1-system-manual/pm/handovers/2026-12-29_claude-to-codex.md`. No app deploy before Jan 6 21:17 UTC. Keep Increment D's four protected sessions and NEW's same-day log capture. The Jan 7 binding read comes before any release. Pending approvals and conditional asks in handover §7 and PM_TASK_LIST T6. Buy-and-hold closed for now under KD-293.
 - **PM POSITION:** B-WORKFLOW-TRIM **STEP: 8 of 11 · NEXT STEP: 9 of 11**. KD-296 R17 CI 52855570938 seven green; both reviews AMEND. R18 44eb16a3b passed Windows Save. See T20. Manual Save, rerun unused. B-CLOSE-MERGE **STEP: 5 of 11 · NEXT STEP: 6 of 11** c29771092 waits for reviewed Trim. T29 finite windows. KD-291 dollar claim withdrawn 1587457955824009447. #707 NEW/ANALYST. Returns in SESSION_LOG.
-- Shared ce1f0beb5 CI 52760857480: seven green.
-- Dec 31: OLD 4ed4cbb90 pre-sweep saved, review retried 1588011918927597604, 02:15 return. ANALYST cleared FFIV. INFRA closed feed gap, next 01:56/02:12. NEW 14:27:35. See SESSION_LOG and STALL_AND_DRIFT_LOG.
+- Shared 4ed4cbb90 landed; hold followers until all seven green in 52890261792. OLD's T2 timer cleared; sweep watch open.
+- Dec 31: NEW S2 offline and S3 14:27:35. ANALYST KD-262 prep done, 10:00 read. INFRA A7 saved, 03:12/03:46 returns. Receipts in SESSION_LOG and STALL_AND_DRIFT_LOG.
 - Archived 2026-12-30 · s11-dec30-late-closed-nudges → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-1333-infra-and-gate → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-0828-nudges → `1-system-manual/pm/archive/memory/2026-12.md`
