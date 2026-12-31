@@ -464,3 +464,11 @@ DISPOSITION: decision required — no work, on `1577265209607856240`. Proposal f
 - Actual census gap [03:57:28.018055, 04:57:46.255668] UTC, 3,618.237613 s. Matching feed-gap row `def2fa04-3080-4ae4-9e7d-7b7ba277aad5` active and unacknowledged, awaiting 05:45:04 UTC natural gap-ledger evidence. Prior gap warning `7e72aa91` remains resolved. ON auth alert `7b24e59d-21be-41a3-b280-9a25e533ed46` scheduled and unacknowledged at the exact read. Breaker `e5f05bd4` and OFF auth `64af0794` active and unacknowledged. HOLD continues.
 - Dec 31 calls 12/28 at the read and 05:00 meter. Latest 05:00:20.673473 UTC showed 154,110 cycle webhook credits (+231 since 04:00), zero RPC. Relayed `1588059316928258129`.
 - Next projected OFF 05:56:20 UTC (read 05:59) after the already armed 05:46 gap-ledger read. Separate P10 summary at 05:12 UTC and successor natural terminal or 07:42:07.151694 UTC remain armed.
+
+## 2026-12-31 Step 7 — fourth automatic OFF interim receipt
+
+- Natural OFF PUT 05:56:20.389906 UTC echoed inactive and expected URL, auth presence false and `ok=false`. Natural GET 05:57:20.385331 UTC confirmed OFF.
+- The nominal 05:59 check was recovered at 06:03:38.744911 UTC. Seventeen births fell in the first 60 s after OFF, zero between +60 and +120 s and zero later through the read. Last census row 05:56:48.144778 UTC. The 9,533 earlier timed rows from the same UTC day supplied the read control. NOT RE-READ.
+- New OFF auth alert `76bf65fb-1dbe-4f8a-b553-fd6a66acdaf8` was active and unacknowledged. The repeat notices at 05:57 and 05:58 matched the old OFF boundary's alert `49ff88fd-12ed-445c-8619-a7f13fc36209`, still active and unacknowledged. Third gap warning `def2fa04` remains resolved. Birth Cap Step 7 HOLD and breaker continue.
+- Fourteen Dec 31 control calls against 28. Natural meter 06:00:20.425274 UTC showed 156,394 cycle webhook credits (+2,284 since 05:00) and zero RPC. Relay `1588075370001997928`.
+- Next natural feed watch listed at 06:45:04 UTC (read 06:46). ON projected 06:57:20 UTC (read 06:59 with full first minute). P10 continues separately.
