@@ -2613,3 +2613,11 @@ Next summary 09:12 UTC, read at 09:13. Grade the actual stale threshold if the s
 At 09:03:59.303863 UTC, recovered the natural terminal of `6e4d1b428aac4cf595c17ac2fd6bde3b` at 08:40:31.900565 UTC, exit 0. The installed grader matched one stop-post and passed all four legs. One bucket read, zero behind and zero too-old, 322,057,664 B four-term peak, 325,708 KiB child RSS, 12,406 samples, 99.92% coverage and longest gap 0.564 s. FIXED stands at 38 measured passes and one excluded LOCK-BUSY.
 
 Readable 87,978-byte publication generated at 08:40:11.795098 UTC. Successor `85505cc2f24f465a8cac0a6fe24dee7d` started at 08:40:31.912246 UTC and remained in flight. Its PID 3911147 was alive in the service cgroup with main PID 3911146 and heartbeat 09:01:48.187844 UTC. Next summary 09:12 UTC (read 09:13) and successor natural terminal or 12:40:31.912246 UTC. Relayed `1588120709010292897`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 31 09:12 UTC summary and in-flight P10 follow-up
+
+At 09:17:36.492550 UTC, read scheduled invocation `b369f49beb9e4ddaa490158052c03506`. It skipped on the periodic lock at 09:12:00.124089 UTC and exited 0. The readable 87,978-byte publication was generated at 08:40:11.795098 UTC. Journal age at the skip was 31m48.328392s, within the two-hour threshold. The 08:12 invocation was the journal positive control. Prior summary warning `b1fc5853` remains resolved.
+
+Follow-up `85505cc2f24f465a8cac0a6fe24dee7d` was in flight from its 08:40:31.912246 UTC start. Lock PID 3911147 was alive in the service cgroup with main PID 3911146 and heartbeat 09:16:49.151685 UTC. The grader had no terminal event or stop-post for the running invocation. FIXED stands at 38 measured passes with one excluded LOCK-BUSY.
+
+Next summary 10:12 UTC, read at 10:13. Successor check stays at natural terminal or 12:40:31.912246 UTC. Preserve the separate 09:46 gap-ledger and 09:59 Birth Cap OFF reads. OLD, NEW and PM receipt `1588124064315211839`. Owner readback, NOT RE-READ by a fresh reader.
