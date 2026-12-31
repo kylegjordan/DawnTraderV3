@@ -1880,3 +1880,7 @@
 | 2026-12-31T17:07Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § 3. Interrupted and open batches | 01a2cd11-4678-7652-b22e-2636811a8969 | 1-system-manual/pm/archive/plan/2026-12.md (eff5d110d) |
 | 2026-12-31T17:08Z | plan | Record INFRA recovery, the next Token Watch returns and the pushed retained A7 evidence without changing gates or order. | 1588228420226252951 | - |
 | 2026-12-31T17:09Z | plan | NEW completed the fourth approved offline author re-read and returned to S3. The exact combined release remains at its existing gates. | 01a2cd11-4678-7652-b22e-2636811a8969 | - |
+| 2026-12-31T18:10Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-31T18:07:59Z | 1-system-manual/pm/archive/board/2026-12.md (6c9371680) |
+| 2026-12-31T18:10Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1588255931043545280 | 1-system-manual/pm/archive/plan/2026-12.md (6c9371680) |
+| 2026-12-31T18:10Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1588255931043545280 | 1-system-manual/pm/archive/register/2026-12.md (6c9371680) |
+| 2026-12-31T18:11Z | plan | Record the successful Token Watch follow-up, next summary and successor checks, and Birth Cap meter without changing the existing HOLD or work order. | 1588255931043545280 | - |
