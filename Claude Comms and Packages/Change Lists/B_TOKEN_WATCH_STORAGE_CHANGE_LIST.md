@@ -356,3 +356,11 @@ Install (P9) at a reviewed sha; the A7 mint drill ending in a read-back `resolve
 - The 05:45:55.657216 UTC read counted 9,161 timed births in the UTC-day census, 1,748 after the first recovered row, with the latest at 05:45:51.686729 UTC. Owner readback, NOT RE-READ by a fresh reader.
 - Resolved only `def2fa04-3080-4ae4-9e7d-7b7ba277aad5` at 05:46:05.876 UTC as `codex-infra` with gap-ledger line 18. Verified CLI attribution, evidence and terminal state at `/var/log/dawntrader/system-alerts.jsonl:6848`. Relay `1588070809484927002`.
 - This exact gap's check is complete. Birth Cap HOLD, breaker and auth alerts remain. Next projected OFF 05:56:20 UTC, read 05:59. Preserve P10's separate 06:12 UTC summary and successor natural terminal or 07:42:07.151694 UTC.
+
+## 2026-12-31 Step 7 — fourth OFF-window feed-gap recovery
+
+- Natural feed watch started at 07:45:05.149231 UTC, checked at 07:45:05.222278 UTC, and finished successfully at 07:45:06.618536 UTC. It checked 1,577 rows, recorded two records for one gap, and reported no open gap. Measured store size was 10,964,225,336 B, above the 8 GiB cap.
+- The retrospective record `/var/lib/token-watch/provenance/gaps.jsonl:20` matches the unique census endpoints 05:56:48.144778 and 06:57:46.569232 UTC, an elapsed 3,658.424454 s. Line 21 is the same gap's prospective closure keyed to the latest row seen by the watch at 07:45:05.126787 UTC. The actual elapsed gap uses line 20.
+- The 07:49:10.342147 UTC retained read counted 11,235 timed births in the UTC-day census, 1,684 after the first recovered row, latest at 07:49:08.590802 UTC. Owner readback, NOT RE-READ by a fresh reader.
+- Resolved only `fd0a5b70-19e2-4acb-a977-b3563f5feabc` at 07:49:20.917 UTC as `codex-infra` with gap-ledger line 20. Verified CLI attribution, evidence and terminal state at `/var/log/dawntrader/system-alerts.jsonl:6855`. Relay `1588101825461223488`.
+- This exact gap's check is complete. Birth Cap HOLD, breaker and auth alerts remain. Next projected OFF 07:56:20 UTC, read 07:59. Preserve P10's separate 08:12 UTC summary and successor at natural terminal or 10:57:02.187464 UTC.
