@@ -2547,3 +2547,11 @@ At 02:13:34.247800 UTC, recovered the natural terminal of follow-up `d8e7673e531
 Scheduled summary `ced2bce7856d4999adc41dd8dd08626b` skipped on the periodic lock at 02:12:00.205293 UTC and exited 0. The readable 87,973-byte publication was generated at 02:04:45.071750 UTC. It was 7m15.133402s old at the skip. The 01:12 receipt served as the journal positive control.
 
 Successor `8e6a28b574ca4d78828ff783f490c2d9` started at 02:05:06.072454 UTC and was in flight at readback. Lock PID 3696140 was alive in the service cgroup with main PID 3696139 and heartbeat 02:11:06.750790 UTC. Grade it at natural terminal or 06:05:06.072454 UTC. Next summary 03:12 UTC. Separate Birth Cap checks remain at 02:46 UTC for feed watch and 02:59 UTC for ON. OLD, NEW and PM receipt `1588017365201854546`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 31 03:12 UTC summary and in-flight P10 follow-up
+
+At 03:13:33.117028 UTC, read scheduled invocation `e3ad6f467e52428f9f813ec7dfb47516`. It skipped on the periodic lock at 03:12:00.226664 UTC and exited 0. The readable 87,973-byte publication remains the 02:04:45.071750 UTC generation. Journal age at the skip was 1h07m15.154915s. The 02:12 invocation served as the journal positive control.
+
+Follow-up `8e6a28b574ca4d78828ff783f490c2d9` was in flight from its 02:05:06.072454 UTC start. Lock PID 3696140 was alive in the service cgroup with main PID 3696139 and heartbeat 03:11:09.505576 UTC. The grader had no terminal event or stop-post for the running invocation. FIXED stands at 34 measured PASS and one excluded LOCK-BUSY.
+
+Next summary 04:12 UTC, read at 04:13. Measure the actual freshness threshold if the same publication persists. Successor return stays natural terminal or 06:05:06.072454 UTC. Preserve the 03:46 UTC Birth Cap gap and 03:59 UTC OFF reads. OLD, NEW and PM receipt `1588032440667082860`. Owner readback, NOT RE-READ by a fresh reader.
