@@ -479,3 +479,11 @@ DISPOSITION: decision required — no work, on `1577265209607856240`. Proposal f
 - At the 06:46:07.809859 UTC read, liveness and the 9,550 timed census rows agreed on that tail. The 19-record gap ledger ended at the prior gap's prospective closure and had no endpoint for the current tail. Owner readback, NOT RE-READ by a fresh reader.
 - New warning `fd0a5b70-19e2-4acb-a977-b3563f5feabc` was scheduled, unacknowledged and unresolved at the exact ledger read (line 6855). Keep it open until the matching recovery is proven. Prior warning `def2fa04` remains resolved. Store measured 10,922,398,190 B, above its 8 GiB cap. Birth Cap HOLD continues. Relay `1588085918642864259`.
 - Next projected ON 06:57:20 UTC, read 06:59 for the full first minute. The next natural feed watch is listed for 07:45:05 UTC (read 07:46) to check the gap ledger. Separate P10 summary at 07:12 UTC and successor natural terminal or 09:20:02.167697 UTC remain armed.
+
+## 2026-12-31 Step 7 — completed fourth OFF and ON return
+
+- OFF interval [05:56:20.389906, 06:57:20.660688) UTC had 17 births, all within the first 60 s and zero after +120 s. Earlier timed population of 9,533 rows was the UTC-day census control. NOT RE-READ.
+- Natural ON PUT 06:57:20.660688 UTC echoed active and expected URL, auth presence false and `ok=false`. Natural GET 06:58:20.459767 UTC confirmed ON. First recovered row 06:57:46.569232 UTC, +25.908544 s. Sixteen births in the completed first minute and 44 through the 06:59:12.058882 UTC read.
+- Actual census gap [05:56:48.144778, 06:57:46.569232] UTC, 3,658.424454 s. Feed-gap row `fd0a5b70-19e2-4acb-a977-b3563f5feabc` active and unacknowledged, awaiting 07:45:05 UTC natural gap-ledger evidence at 07:46. Prior warning `def2fa04` remains resolved. ON auth alert `7e222f08-1239-4d6c-8079-d375932bfa2a` scheduled and unacknowledged at the read. Breaker `e5f05bd4` and OFF auth `76bf65fb` active and unacknowledged. HOLD continues.
+- Dec 31 vendor control calls 16/28. Meter at 07:00:20.379912 UTC showed 156,626 cycle webhook credits (+232 since 06:00) and zero RPC. Relay `1588089549899440129`.
+- Next OFF projected 07:56:20 UTC (read 07:59) after the already armed 07:46 gap-ledger read. Separate P10 summary at 07:12 UTC and successor natural terminal or 10:57:02.187464 UTC remain armed.
