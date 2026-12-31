@@ -7,8 +7,8 @@
 - **Handover:** `1-system-manual/pm/handovers/2026-12-29_claude-to-codex.md`. No app deploy before Jan 6 21:17 UTC. Keep Increment D's four protected sessions and NEW's same-day log capture. The Jan 7 binding read comes before any release. Pending approvals and conditional asks in handover §7 and PM_TASK_LIST T6. Buy-and-hold closed for now under KD-293.
 - **PM POSITION:** B-WORKFLOW-TRIM **STEP: 8 of 11 · NEXT STEP: 9 of 11**. KD-296 R17 CI 52855570938 seven green; both reviews AMEND. R18 44eb16a3b passed Windows Save. See T20. Manual Save, rerun unused. B-CLOSE-MERGE **STEP: 5 of 11 · NEXT STEP: 6 of 11** c29771092 waits for reviewed Trim. T29 finite windows. KD-291 dollar claim withdrawn 1587457955824009447. #707 NEW/ANALYST. Returns in SESSION_LOG.
 - Shared ce1f0beb5 CI 52760857480: seven green.
-- 12-30 21:38:48Z ANALYST nudge 1: due PPG alert and #707 wait. Visibly cleared alert and pushed offline row 124b check 28af1539f with both returns.
-- Dec 30 UTC nudges: 22:17 OLD warning justified, NEW O-7 774fcca77, ANALYST drill 5705cec4b, INFRA census ec3ed7d84. 22:29:26 OLD #630 receipt found alongside missing ID (1587961968298303539). 22:34:33 INFRA saved receipt d8b202f06. 22:54:32 ANALYST SNAP relay cleared. See SESSION_LOG.
+- Dec 31 00:18:56–57Z pickups all visibly began: OLD #630 archive, NEW S3 capture readiness, ANALYST OKTA alert fe559dd1 cleared, INFRA Census A7. Reasons, observed commands and timed returns in SESSION_LOG and STALL_AND_DRIFT_LOG.
+- Archived 2026-12-30 · s11-dec30-late-closed-nudges → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-1333-infra-and-gate → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-0828-nudges → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-three-owner-nudges-0337 → `1-system-manual/pm/archive/memory/2026-12.md`
