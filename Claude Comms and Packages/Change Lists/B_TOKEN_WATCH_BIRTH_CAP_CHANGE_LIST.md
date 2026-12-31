@@ -472,3 +472,10 @@ DISPOSITION: decision required — no work, on `1577265209607856240`. Proposal f
 - New OFF auth alert `76bf65fb-1dbe-4f8a-b553-fd6a66acdaf8` was active and unacknowledged. The repeat notices at 05:57 and 05:58 matched the old OFF boundary's alert `49ff88fd-12ed-445c-8619-a7f13fc36209`, still active and unacknowledged. Third gap warning `def2fa04` remains resolved. Birth Cap Step 7 HOLD and breaker continue.
 - Fourteen Dec 31 control calls against 28. Natural meter 06:00:20.425274 UTC showed 156,394 cycle webhook credits (+2,284 since 05:00) and zero RPC. Relay `1588075370001997928`.
 - Next natural feed watch listed at 06:45:04 UTC (read 06:46). ON projected 06:57:20 UTC (read 06:59 with full first minute). P10 continues separately.
+
+## 2026-12-31 Step 7 — fourth OFF-window feed watch
+
+- Natural watch started at 06:45:05.041195 UTC, checked at 06:45:05.137332 UTC and finished successfully at 06:45:09.831227 UTC. It inspected 420 rows, reported 2,897 s of census silence, and opened the gap from 05:56:48.144778 UTC.
+- At the 06:46:07.809859 UTC read, liveness and the 9,550 timed census rows agreed on that tail. The 19-record gap ledger ended at the prior gap's prospective closure and had no endpoint for the current tail. Owner readback, NOT RE-READ by a fresh reader.
+- New warning `fd0a5b70-19e2-4acb-a977-b3563f5feabc` was scheduled, unacknowledged and unresolved at the exact ledger read (line 6855). Keep it open until the matching recovery is proven. Prior warning `def2fa04` remains resolved. Store measured 10,922,398,190 B, above its 8 GiB cap. Birth Cap HOLD continues. Relay `1588085918642864259`.
+- Next projected ON 06:57:20 UTC, read 06:59 for the full first minute. The next natural feed watch is listed for 07:45:05 UTC (read 07:46) to check the gap ledger. Separate P10 summary at 07:12 UTC and successor natural terminal or 09:20:02.167697 UTC remain armed.
