@@ -2563,3 +2563,11 @@ At 04:13:33.296114 UTC, read natural terminal `8e6a28b574ca4d78828ff783f490c2d9`
 Scheduled summary `f826e9180dd549c09b72e997f7214115` skipped on the periodic lock at 04:12:00.211392 UTC and exited 0. The readable 88,014-byte publication was generated at 03:41:46.787120 UTC. It was 30m13.424250s old at the skip, within the two-hour threshold. The 03:12 receipt served as the journal positive control.
 
 Successor `7fc95a248bf44e3fa587c64882ef4385` started at 03:42:07.151694 UTC and was in flight at readback. Lock PID 3747168 was alive in the service cgroup with main PID 3747167 and heartbeat 04:12:08.445348 UTC. Grade it at natural terminal or 07:42:07.151694 UTC. Next summary 05:12 UTC. Separate Birth Cap checks remain at 04:46 UTC for feed watch and 04:59 UTC for ON. OLD, NEW and PM receipt `1588047559669321741`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 31 05:12 UTC summary and in-flight P10 follow-up
+
+At 05:13:33.458583 UTC, read scheduled invocation `bbe75d04d07c49c19623a84d4ce8ed39`. It skipped on the periodic lock at 05:12:00.451881 UTC and exited 0. The readable 88,014-byte publication still dates to 03:41:46.787120 UTC. Journal age at the skip was 1h30m13.664747s, within the two-hour threshold. The 04:12 invocation was the journal positive control.
+
+Follow-up `7fc95a248bf44e3fa587c64882ef4385` was in flight from its 03:42:07.151694 UTC start. Lock PID 3747168 was alive in the service cgroup with main PID 3747167 and heartbeat 05:12:11.494084 UTC. The grader had no terminal event or stop-post for the running invocation. FIXED stands at 35 measured PASS and one excluded LOCK-BUSY. The retained prior summary alert `b1fc5853` remains resolved.
+
+Next summary 06:12 UTC, read at 06:13. Grade the actual stale threshold if the same publication persists, and verify any alert under its own rule. Successor check stays at natural terminal or 07:42:07.151694 UTC. Preserve the 05:46 Birth Cap gap-ledger and 05:59 OFF reads. OLD, NEW and PM receipt `1588062677325062309`. Owner readback, NOT RE-READ by a fresh reader.
