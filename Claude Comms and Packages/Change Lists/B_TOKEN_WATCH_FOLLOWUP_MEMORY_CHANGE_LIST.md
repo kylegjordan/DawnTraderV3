@@ -2539,3 +2539,11 @@ At 01:13:29.513231 UTC, recovered summary invocation `25bb817cc6ca4dd0a5e9d74f99
 Follow-up `d8e7673e53184003a0d440a646910c1e` remained in flight from its 00:28:01.364746 UTC start. Lock PID 3644604 was alive in the service cgroup with main PID 3644603, heartbeat 01:13:05.055029 UTC. No terminal grade yet. FIXED stands at 33 measured PASS and one excluded LOCK-BUSY.
 
 Next natural summary 02:12 UTC, with read armed for 02:13 UTC. The separate successor read is at natural terminal or 04:28:01.364746 UTC. Preserve the 01:45:03 UTC feed-gap watch and 01:56:20 UTC Birth Cap OFF under their own rules. Return to offline Census Step 2 at `ec4219511`, which already folds OLD's A2 reconciliation. OLD, NEW and PM receipt `1588002234963337367`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 31 02:05 UTC follow-up terminal and 02:12 UTC summary
+
+At 02:13:34.247800 UTC, recovered the natural terminal of follow-up `d8e7673e53184003a0d440a646910c1e` at 02:05:06.060962 UTC, exit 0. The installed grader matched one stop-post and passed all four legs. Two buckets read, one behind, zero too-old skips, 294,704,264 B four-term peak, 314,080 KiB child RSS, 11,636 samples, 99.92% coverage and 0.561 s max gap. FIXED stands at 34 measured PASS and one excluded LOCK-BUSY, with no first stop.
+
+Scheduled summary `ced2bce7856d4999adc41dd8dd08626b` skipped on the periodic lock at 02:12:00.205293 UTC and exited 0. The readable 87,973-byte publication was generated at 02:04:45.071750 UTC. It was 7m15.133402s old at the skip. The 01:12 receipt served as the journal positive control.
+
+Successor `8e6a28b574ca4d78828ff783f490c2d9` started at 02:05:06.072454 UTC and was in flight at readback. Lock PID 3696140 was alive in the service cgroup with main PID 3696139 and heartbeat 02:11:06.750790 UTC. Grade it at natural terminal or 06:05:06.072454 UTC. Next summary 03:12 UTC. Separate Birth Cap checks remain at 02:46 UTC for feed watch and 02:59 UTC for ON. OLD, NEW and PM receipt `1588017365201854546`. Owner readback, NOT RE-READ by a fresh reader.
