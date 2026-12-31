@@ -2531,3 +2531,11 @@ Next natural summary is 01:12 UTC, with the read armed for 01:13 UTC. If the fil
 The separate terminal check at 01:00:57.001049 UTC recovered `0daf485015f647bca264ddd47298cc93` ending naturally at 00:28:01.353839 UTC with exit 0 and one matched stop-post. All four grader legs passed. It read one bucket with none behind or too old. Four-term peak was 315,106,472 B. Child RSS was 318,340 KiB, with 11,606 samples, a longest gap of 0.565 s and 99.92% coverage. FIXED stands at 33 measured PASS and one excluded LOCK-BUSY with no first stop. The 87,968-byte published summary was generated at 00:27:39.855701 UTC.
 
 Successor `d8e7673e53184003a0d440a646910c1e` started at 00:28:01.364746 UTC. Lock PID 3644604 was alive in the service cgroup with main PID 3644603 and heartbeat 00:58:04.627354 UTC. Keep the 01:12 UTC summary check and read this successor at natural terminal or 04:28:01.364746 UTC. Keep the installed fix, both before-copies, KD-217 and separate Term 3. OLD, NEW and PM receipt `1587999135804559507`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 31 01:12 UTC summary and in-flight P10 follow-up
+
+At 01:13:29.513231 UTC, recovered summary invocation `25bb817cc6ca4dd0a5e9d74f99dfd15a`. It skipped on the periodic lock at 01:12:00.207282 UTC and exited 0. Published age at the skip was 44m20.351452s. The readable 87,968-byte summary retained its Dec 31 00:27:39.855701 UTC generation. The 00:12 summary supplied the journal positive control.
+
+Follow-up `d8e7673e53184003a0d440a646910c1e` remained in flight from its 00:28:01.364746 UTC start. Lock PID 3644604 was alive in the service cgroup with main PID 3644603, heartbeat 01:13:05.055029 UTC. No terminal grade yet. FIXED stands at 33 measured PASS and one excluded LOCK-BUSY.
+
+Next natural summary 02:12 UTC, with read armed for 02:13 UTC. The separate successor read is at natural terminal or 04:28:01.364746 UTC. Preserve the 01:45:03 UTC feed-gap watch and 01:56:20 UTC Birth Cap OFF under their own rules. Return to offline Census Step 2 at `ec4219511`, which already folds OLD's A2 reconciliation. OLD, NEW and PM receipt `1588002234963337367`. Owner readback, NOT RE-READ by a fresh reader.
