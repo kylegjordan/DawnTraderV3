@@ -434,3 +434,10 @@ DISPOSITION: decision required — no work, on `1577265209607856240`. Proposal f
 - The 02:00:20.450537 UTC meter showed 149,393 webhook credits and zero RPC for the cycle, a rise of 3,156 webhook credits from 01:00 UTC. Six Dec 31 control calls against the cap of 28.
 - Auth warning `ce771e7e-a02b-4bda-a100-56f2d080e307` was scheduled and unacknowledged at the read. The earlier breaker and auth rows stayed active and unacknowledged. The earlier feed-gap warning `b79d3e42` stayed resolved. Step 7 HOLD continues. Relay `1588014116092645522`.
 - Next separate returns are P10 02:12 UTC, feed watch 02:45:03 UTC (read 02:46), and Birth Cap ON projected 02:57:20 UTC with a complete first minute (read 02:59).
+
+## 2026-12-31 Step 7 — completed second OFF and ON return
+
+- The full OFF interval [01:56:20.682154, 02:57:20.706595) UTC had 32 births, all within the first 60 s. No births followed the +120 s grace. The last pre-recovery row was 01:57:18.387786 UTC.
+- The 02:57:20.706595 UTC ON PUT echoed active and the expected URL with auth presence false and `ok=false`. Natural GET 02:58:20.420917 UTC confirmed ON. The first recovered row was 02:58:08.154863 UTC, 47.448268 s after ON. Two births in the completed first minute and 34 through the 02:59:23.239502 UTC read.
+- The actual census gap was 3,649.767077 s. The separate 02:45 watch still shows it open. `7e72aa91-295b-4b36-8aab-5f1e5d00da16` stays active and unacknowledged pending the natural 03:45:03 UTC gap-ledger check. The new ON auth warning `1c4e0270-9d80-4b38-8e04-2c11f2bd05a8` was scheduled and unacknowledged.
+- Eight Dec 31 control calls against 28. The latest meter at this read was 149,393 cycle webhook credits and zero RPC at 02:00:20.450537 UTC. Birth Cap Step 7 HOLD and the breaker continue. Relay `1588028938016399362`. P10 03:12 UTC, feed-watch read 03:46 UTC, and the projected 03:56:20 UTC OFF (03:59 read) remain separate.
