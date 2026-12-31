@@ -2591,3 +2591,11 @@ Next summary 07:12 UTC, read at 07:13. Successor check stays at natural terminal
 At 06:59:19.365339 UTC, recovered the natural terminal of `0a17d22ac4a544228a88281ae1e75537` at 06:57:02.173896 UTC, exit 0. Installed grader matched one stop-post and passed all four legs. Two buckets read, one behind, zero too-old, 322,352,728 B four-term peak, 321,216 KiB child RSS, 11,626 samples, 99.91% coverage and longest gap 0.561 s. FIXED stands at 37 measured passes and one excluded LOCK-BUSY.
 
 Readable 88,011-byte publication generated at 06:56:41.958110 UTC. Successor `6e4d1b428aac4cf595c17ac2fd6bde3b` started at 06:57:02.187464 UTC and remained in flight. Its PID 3857391 was alive in the service cgroup with main PID 3857390 and heartbeat 06:57:02.587380 UTC. Next summary 07:12 UTC (read 07:13) and successor natural terminal or 10:57:02.187464 UTC. Relayed `1588089549899440129`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 31 07:12 UTC summary and in-flight P10 follow-up
+
+At 07:12:22.592734 UTC, read scheduled invocation `77fa100352b44858bb82415bcd8d3df2`. It skipped on the periodic lock at 07:12:00.450583 UTC and exited 0. The readable 88,011-byte publication was generated at 06:56:41.958110 UTC. Journal age at the skip was 15m18.492338s, within the two-hour threshold. The 06:12 invocation was the journal positive control. Prior summary warning `b1fc5853` remains resolved.
+
+Follow-up `6e4d1b428aac4cf595c17ac2fd6bde3b` was in flight from its 06:57:02.187464 UTC start. Lock PID 3857391 was alive in the service cgroup with main PID 3857390 and heartbeat 07:12:03.046777 UTC. The grader had no terminal event or stop-post for the running invocation. FIXED stands at 37 measured passes with one excluded LOCK-BUSY.
+
+Next summary 08:12 UTC, read at 08:13. Successor check stays at natural terminal or 10:57:02.187464 UTC. Preserve the 07:46 Birth Cap gap-ledger and 07:59 OFF reads. OLD, NEW and PM receipt `1588092528261861398`. Owner readback, NOT RE-READ by a fresh reader.
