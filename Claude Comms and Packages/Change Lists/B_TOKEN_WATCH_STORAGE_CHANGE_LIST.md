@@ -341,3 +341,10 @@ Install (P9) at a reviewed sha; the A7 mint drill ending in a read-back `resolve
 - During the second scheduled Birth Cap OFF window, the 02:46:27.794329 UTC read found 3,273 timed births for the UTC day. The last 32 arrived in the first 60 s after the 01:56:20.682154 UTC PUT. The 3,241 earlier timed births supplied the census control.
 - The distinct warning `7e72aa91-295b-4b36-8aab-5f1e5d00da16` was scheduled and unacknowledged at ledger line 6842 during the read. Keep it pending documented feed recovery and the exact closed gap record. Warning `b79d3e42` remains resolved. Relay `1588025626080841810`.
 - Projected Birth Cap ON is 02:57:20 UTC with a first-minute read at 02:59 UTC. The next natural feed watch is 03:45:03 UTC with a separate read at 03:46 UTC. Birth Cap Step 7 HOLD and P10 returns continue.
+
+## 2026-12-31 03:45 UTC natural feed-watch recovery
+
+- Natural invocation `92f9cbae87b740e3980d4a141a16e177` checked at 03:45:03.955576 UTC and exited 0 with no open gap. `/var/lib/token-watch/provenance/gaps.jsonl:16` records the actual last row at 01:57:18.387786 UTC and the first recovered row at 02:58:08.154863 UTC, a gap of 3,649.767077 s. Line 17 is the same gap's prospective closure keyed to the latest row seen at 03:45:03.923394 UTC. Use line 16 for the measured outage.
+- By 03:46:32.967541 UTC, there were 3,419 census rows from first recovery through the latest row at 03:46:32.841308 UTC. The longest interval between consecutive recovered rows was 10.967742 s against the 900 s threshold.
+- `7e72aa91-295b-4b36-8aab-5f1e5d00da16` resolved by `codex-infra` at 03:46:39.549 UTC using gap ledger line 16. Confirmed terminal state and CLI attribution at `/var/log/dawntrader/system-alerts.jsonl:6842`. Relay `1588040766348070985`.
+- Birth Cap Step 7 HOLD and its breaker/auth alerts remain. Next projected OFF is 03:56:20 UTC (read 03:59). P10 returns separately at 04:12 UTC.
