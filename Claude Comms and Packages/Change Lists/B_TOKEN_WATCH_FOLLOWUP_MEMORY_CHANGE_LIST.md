@@ -2555,3 +2555,11 @@ At 03:13:33.117028 UTC, read scheduled invocation `e3ad6f467e52428f9f813ec7dfb47
 Follow-up `8e6a28b574ca4d78828ff783f490c2d9` was in flight from its 02:05:06.072454 UTC start. Lock PID 3696140 was alive in the service cgroup with main PID 3696139 and heartbeat 03:11:09.505576 UTC. The grader had no terminal event or stop-post for the running invocation. FIXED stands at 34 measured PASS and one excluded LOCK-BUSY.
 
 Next summary 04:12 UTC, read at 04:13. Measure the actual freshness threshold if the same publication persists. Successor return stays natural terminal or 06:05:06.072454 UTC. Preserve the 03:46 UTC Birth Cap gap and 03:59 UTC OFF reads. OLD, NEW and PM receipt `1588032440667082860`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 31 03:42 UTC follow-up terminal and 04:12 UTC summary
+
+At 04:13:33.296114 UTC, read natural terminal `8e6a28b574ca4d78828ff783f490c2d9` at 03:42:07.140101 UTC, exit 0. The installed grader matched one stop-post and passed all four legs. Two buckets read, one behind, zero too-old skips, 317,961,480 B four-term peak, 320,544 KiB child RSS, 11,628 samples, 99.91% coverage and 0.559 s max gap. FIXED stands at 35 measured PASS and one excluded LOCK-BUSY, with no first stop.
+
+Scheduled summary `f826e9180dd549c09b72e997f7214115` skipped on the periodic lock at 04:12:00.211392 UTC and exited 0. The readable 88,014-byte publication was generated at 03:41:46.787120 UTC. It was 30m13.424250s old at the skip, within the two-hour threshold. The 03:12 receipt served as the journal positive control.
+
+Successor `7fc95a248bf44e3fa587c64882ef4385` started at 03:42:07.151694 UTC and was in flight at readback. Lock PID 3747168 was alive in the service cgroup with main PID 3747167 and heartbeat 04:12:08.445348 UTC. Grade it at natural terminal or 07:42:07.151694 UTC. Next summary 05:12 UTC. Separate Birth Cap checks remain at 04:46 UTC for feed watch and 04:59 UTC for ON. OLD, NEW and PM receipt `1588047559669321741`. Owner readback, NOT RE-READ by a fresh reader.
