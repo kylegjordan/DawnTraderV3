@@ -2599,3 +2599,11 @@ At 07:12:22.592734 UTC, read scheduled invocation `77fa100352b44858bb82415bcd8d3
 Follow-up `6e4d1b428aac4cf595c17ac2fd6bde3b` was in flight from its 06:57:02.187464 UTC start. Lock PID 3857391 was alive in the service cgroup with main PID 3857390 and heartbeat 07:12:03.046777 UTC. The grader had no terminal event or stop-post for the running invocation. FIXED stands at 37 measured passes with one excluded LOCK-BUSY.
 
 Next summary 08:12 UTC, read at 08:13. Successor check stays at natural terminal or 10:57:02.187464 UTC. Preserve the 07:46 Birth Cap gap-ledger and 07:59 OFF reads. OLD, NEW and PM receipt `1588092528261861398`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 31 08:12 UTC summary and in-flight P10 follow-up
+
+At 08:12:17.923525 UTC, read scheduled invocation `9caef4527a4942dc89e064d345f92df7`. It skipped on the periodic lock at 08:12:00.452833 UTC and exited 0. The readable 88,011-byte publication was generated at 06:56:41.958110 UTC. Journal age at the skip was 1h15m18.494718s, within the two-hour threshold. The 07:12 invocation was the journal positive control. Prior summary warning `b1fc5853` remains resolved.
+
+Follow-up `6e4d1b428aac4cf595c17ac2fd6bde3b` was in flight from its 06:57:02.187464 UTC start. Lock PID 3857391 was alive in the service cgroup with main PID 3857390 and heartbeat 08:12:07.039700 UTC. The grader had no terminal event or stop-post for the running invocation. FIXED stands at 37 measured passes with one excluded LOCK-BUSY.
+
+Next summary 09:12 UTC, read at 09:13. Grade the actual stale threshold if the same publication persists, and verify any alert under its own rule. Successor check stays at natural terminal or 10:57:02.187464 UTC. The 08:45:05 feed-watch and projected 08:57:20 Birth Cap ON are separate, with both read at 08:59. OLD, NEW and PM receipt `1588107646446207110`. Owner readback, NOT RE-READ by a fresh reader.
