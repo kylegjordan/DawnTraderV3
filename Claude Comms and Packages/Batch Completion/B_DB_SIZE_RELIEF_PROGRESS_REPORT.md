@@ -238,9 +238,31 @@ Result kinds matched the first run's, with one exception: on the `rolling_7d` re
 - **Raw receipts.** [Baseline CSV](B_DB_SIZE_RELIEF_EVIDENCE/2026-12-30/baseline.csv), 59,781 bytes, SHA-256 `e67c6dad3b7b1946b5642bfd7a6e1491331a1ebfc4190f9474dbc6aae5829493`. [R3 control CSV](B_DB_SIZE_RELIEF_EVIDENCE/2026-12-30/r3-positive-control.csv), 234 bytes, SHA-256 `6ba74c2f5f6260b300cdf4ed4ad3160b55affbf0c38e0cefceb379f7489cc32e`.
 - **Disposition.** Dec 30 baseline captured. Next is the Dec 31 01:15–02:15 UTC T2 census, then the natural sweep receipt and Jan 4 comparison. The before-sweep figures carry no verdict on §3(b) or §3(c).
 
+### 3f. T2 pre-drop census
+
+**Trigger and provenance.** Timer `a79e3097-966c-4c36-9676-b7333cb3b34d`, due Dec 31 at 01:15 UTC. OLD Codex confirmed S11 duty. Staging reported `dt-sql` unlocked at 01:16:08 UTC. Root crontab line 5 still scheduled `b75-retention-run.sh` for 02:15 daily, with staging in UTC and no timezone override in the crontab. The settings snapshot at **01:16:09.756169 UTC** read six global `hot_retention_days` values of 30 and returned `COMMIT`. These two rechecks retain the Dec 31 drop prediction in §3d item 7.
+
+**Census.** The handover §1b read used the §1a per-leaf worksheet through `dt-sql`, in one read-only repeatable-read transaction. Snapshot **2026-12-31 01:16:33.040566 UTC**, within the registered hour before the sweep, with terminal `COMMIT` and exit 0. Serving build `cb572666b8526b8cb81b48d6fb9374c825a29246` matched before and after the read. The worksheet itself was unreviewed. The census gives 276 distinct leaf OIDs, 46 per parent. It retains all 270 baseline OIDs and adds one Jan 14 daily leaf per parent.
+
+| Parent | November leaf OID | Dec 30 baseline total (bytes) | T2 total (bytes) | Baseline to T2 change (bytes) |
+|---|---:|---:|---:|---:|
+| `crypto_spot_ticker_snap` | 53733 | 3,050,561,536 | 3,050,561,536 | 0 |
+| `exit_decision_archive` | 55007 | 15,589,376 | 15,589,376 | 0 |
+| `macro_feed_archive` | 55163 | 20,111,360 | 20,111,360 | 0 |
+| `pair_scan_archive` | 54635 | 5,405,925,376 | 5,405,925,376 | 0 |
+| `signal_eval_provenance` | 59524 | 5,730,172,928 | 5,730,172,928 | 0 |
+| `xstock_perp_ticker_snap` | 53601 | 1,924,014,080 | 1,924,014,080 | 0 |
+
+All six public November leaves have the same OID and exact UTC bounds (Nov 1 inclusive, Dec 1 exclusive) in both reads. All recorded size fields match for those six leaves, including main, FSM, VM, index and TOAST bytes. The six-monthly T2 total is **16,146,374,656 bytes**.
+
+- **Raw receipts.** [T2 census CSV](B_DB_SIZE_RELIEF_EVIDENCE/2026-12-31/pre-drop-census.csv), 60,755 bytes, SHA-256 `eca8262503993e06c31a04df00f82db0adf328140ac6a71370cd228bed8cda49`. [Retention settings CSV](B_DB_SIZE_RELIEF_EVIDENCE/2026-12-31/retention-settings.csv), 420 bytes, SHA-256 `58654e5ad08c80288c5c54fecfa249d2678c4fd23700b763ee87c1779a5440b2`.
+- **Disposition.** T2 is captured. After the natural 02:15 UTC sweep, compare each whole-leaf receipt or sliced run `bytes_hot` against its own T2 bytes. Verify completeness and drop evidence before grading §3(b). The Jan 4 comparison stays due.
+
+REVIEWER: `db_t2_census_fresh` · raw census, settings, preflight, serving stamp and baseline · does the T2 receipt establish a comparable census before the scheduled sweep? · checked transaction markers, window, unique leaf identities, both populations and all six November rows · re-derived yes against those receipts.
+
 ## 4. What is unproven, stated as unproven
 
-- **Observation still open.** December daily writes passed (§3d), and the Dec 30 baseline is recorded (§3e). The Dec 31 T2 census and sweep receipt, Jan 4 comparison, and Jan 30 and Feb 2 excursion reads still supply the remaining §3 evidence.
+- **Observation still open.** December daily writes passed (§3d). The Dec 30 baseline (§3e) and Dec 31 T2 census (§3f) are recorded. The Dec 31 sweep receipt, Jan 4 comparison, and Jan 30 and Feb 2 excursion reads still supply the remaining §3 evidence.
 - **The Data Archive panel under sustained load.** The historical browser check kept the tab open 38 s (one fetch and at most one refetch). Per #1037 amendment 7, its acceptance clause is discharged. Row 119 (`B-ARCHIVE-WRITER-LIFECYCLE`, now ANALYST / CC-C per the sprint plan and Dec 23 master-plan transfer) retains the 30 s ungated refetch, the historical 30-day slice cost, the price-liveness main-pool bursts and their pooled-slot-after-client-timeout question, and the writer timeouts. The sampled timing and the recurring bursts establish separate inputs. Their link to the writer timeouts remains unmeasured. The standing browser method and 7-of-10 main-pool abort remain in #1037 amendments 5 and 7.
 - The estimates rest on the DROP-only premise. If row deletes are ever added to these tables, the labels must be revisited.
 - **Placed on this batch, not built** (Langston, fold-r2 attack (a)): an elapsed-ms record on both arms of the non-daily slice ask, with the partition's `reltuples` beside it, so a skip gate could later be sized from at least 3 points. Not a new row.

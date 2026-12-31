@@ -1,0 +1,11 @@
+BEGIN
+snapshot_utc
+2026-12-31 01:16:09.756169
+constant_name,value,exchange,asset_class,strategy,regime
+crypto_spot_ticker_snap.hot_retention_days,30,*,*,*,*
+exit_decision_archive.hot_retention_days,30,*,*,*,*
+macro_feed_archive.hot_retention_days,30,*,*,*,*
+pair_scan_archive.hot_retention_days,30,*,*,*,*
+signal_eval_provenance.hot_retention_days,30,*,*,*,*
+xstock_perp_ticker_snap.hot_retention_days,30,*,*,*,*
+COMMIT
