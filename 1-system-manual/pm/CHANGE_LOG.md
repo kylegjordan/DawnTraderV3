@@ -1862,3 +1862,10 @@
 | 2026-12-31T14:08Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1588195342330106011 | 1-system-manual/pm/archive/plan/2026-12.md (dba7ece98) |
 | 2026-12-31T14:08Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1588195342330106011 | 1-system-manual/pm/archive/register/2026-12.md (dba7ece98) |
 | 2026-12-31T14:09Z | plan | Record the 41st passing P10 run and next Token Watch reads in the master plan and Infra task list | 1588195342330106011 | - |
+| 2026-12-31T15:08Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-31T15:06Z hourly crew check | 1-system-manual/pm/archive/board/2026-12.md (09eee5b64) |
+| 2026-12-31T15:08Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1588198226677342279 1588199467457450117 1588210768451604522 | 1-system-manual/pm/archive/plan/2026-12.md (09eee5b64) |
+| 2026-12-31T15:08Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 01a2cca5-3035-7773-ba7b-92c725981647 | 1-system-manual/pm/archive/plan/2026-12.md (09eee5b64) |
+| 2026-12-31T15:08Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 2026-12-31T15:06Z hourly crew check | 1-system-manual/pm/archive/register/2026-12.md (09eee5b64) |
+| 2026-12-31T15:09Z | plan | Record NEW row 172 offline wait-fill after the successful S3 witness and preserve the capture return | 01a2cca5-3035-7773-ba7b-92c725981647 | - |
+| 2026-12-31T15:09Z | plan | Record the post-summary Token Watch returns and the resumed A7 retained-evidence work | 1588199467457450117 | - |
+| 2026-12-31T15:13Z | plan | Record the verified 15:12 UTC P10 checkpoint and the new successor return | 1588213275114348659 | - |
