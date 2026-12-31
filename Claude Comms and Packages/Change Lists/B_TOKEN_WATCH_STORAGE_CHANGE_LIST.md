@@ -334,3 +334,10 @@ Install (P9) at a reviewed sha; the A7 mint drill ending in a read-back `resolve
 - The 01:46:55.789242 UTC read found 2,641 timed rows beginning with the first recovered birth and ending at 01:46:55.606300 UTC. The longest subsequent interval between consecutive rows was 9.710936 seconds against the 900-second threshold.
 - `b79d3e42-0de9-41b8-a1d5-4014fe6fbbab` resolved by `codex-infra` at 01:47:02.009 UTC, confirmed at `/var/log/dawntrader/system-alerts.jsonl:6837` with gap ledger line 14 as evidence. The resolve command populated both attribution timestamps in a single terminal transition. Relay `1588010683356815481`.
 - Birth Cap breaker and Step 7 HOLD continue. Next separate returns are the 01:56:20 UTC OFF and 02:12 UTC P10 summary.
+
+## 2026-12-31 02:45 UTC natural feed-watch receipt
+
+- Natural invocation `11dadc566ea14fcdb141c36968f3b8bd` checked at 02:45:03.862038 UTC and exited 0. Both the liveness state and feed-watch result show an open gap starting at the last census row, 01:57:18.387786 UTC. The prior gap at 00:02:55.239987 UTC remains closed at ledger line 14. The 15-row gap ledger at 02:46:27 UTC contains no closure for the new start.
+- During the second scheduled Birth Cap OFF window, the 02:46:27.794329 UTC read found 3,273 timed births for the UTC day. The last 32 arrived in the first 60 s after the 01:56:20.682154 UTC PUT. The 3,241 earlier timed births supplied the census control.
+- The distinct warning `7e72aa91-295b-4b36-8aab-5f1e5d00da16` was scheduled and unacknowledged at ledger line 6842 during the read. Keep it pending documented feed recovery and the exact closed gap record. Warning `b79d3e42` remains resolved. Relay `1588025626080841810`.
+- Projected Birth Cap ON is 02:57:20 UTC with a first-minute read at 02:59 UTC. The next natural feed watch is 03:45:03 UTC with a separate read at 03:46 UTC. Birth Cap Step 7 HOLD and P10 returns continue.
