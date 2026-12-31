@@ -7,7 +7,7 @@
 - **Handover:** `1-system-manual/pm/handovers/2026-12-29_claude-to-codex.md`. No app deploy before Jan 6 21:17 UTC. Keep Increment D's four protected sessions and NEW's same-day log capture. The Jan 7 binding read comes before any release. Pending approvals and conditional asks in handover §7 and PM_TASK_LIST T6. Buy-and-hold closed for now under KD-293.
 - **PM POSITION:** B-WORKFLOW-TRIM **STEP: 8 of 11 · NEXT STEP: 9 of 11**. KD-296 R17 CI 52855570938 seven green; both reviews AMEND. R18 44eb16a3b passed Windows Save. See T20. Manual Save, rerun unused. B-CLOSE-MERGE **STEP: 5 of 11 · NEXT STEP: 6 of 11** c29771092 waits for reviewed Trim. T29 finite windows. KD-291 dollar claim withdrawn 1587457955824009447. #707 NEW/ANALYST. Returns in SESSION_LOG.
 - Shared 7b5c3284c: CI 52905597395 seven green. OLD sweep done, Step 10 Jan 4 06:00 UTC.
-- Dec 31 13:00: 54% left. NEW S3 14:27:35 UTC; #707 provisional NO-GO, Jan 7 HOLD. INFRA 40 P10 passes, next read 13:13 UTC. OLD Jan 4 06:00. ANALYST holiday count done. See SESSION_LOG.
+- Dec 31 13:40: 54% left. Three KD-284 offline pickups verified. NEW S3 14:27:35 UTC. INFRA 40 P10 passes. OLD Jan 4 06:00, ANALYST Jan 2 14:07. Coltrane queue clear. See SESSION_LOG.
 - Archived 2026-12-30 · s11-dec30-late-closed-nudges → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-1333-infra-and-gate → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-0828-nudges → `1-system-manual/pm/archive/memory/2026-12.md`
