@@ -441,3 +441,11 @@ DISPOSITION: decision required — no work, on `1577265209607856240`. Proposal f
 - The 02:57:20.706595 UTC ON PUT echoed active and the expected URL with auth presence false and `ok=false`. Natural GET 02:58:20.420917 UTC confirmed ON. The first recovered row was 02:58:08.154863 UTC, 47.448268 s after ON. Two births in the completed first minute and 34 through the 02:59:23.239502 UTC read.
 - The actual census gap was 3,649.767077 s. The separate 02:45 watch still shows it open. `7e72aa91-295b-4b36-8aab-5f1e5d00da16` stays active and unacknowledged pending the natural 03:45:03 UTC gap-ledger check. The new ON auth warning `1c4e0270-9d80-4b38-8e04-2c11f2bd05a8` was scheduled and unacknowledged.
 - Eight Dec 31 control calls against 28. The latest meter at this read was 149,393 cycle webhook credits and zero RPC at 02:00:20.450537 UTC. Birth Cap Step 7 HOLD and the breaker continue. Relay `1588028938016399362`. P10 03:12 UTC, feed-watch read 03:46 UTC, and the projected 03:56:20 UTC OFF (03:59 read) remain separate.
+
+## 2026-12-31 Step 7 — third automatic OFF interim receipt
+
+- Natural OFF PUT 03:56:20.313449 UTC returned `ok=false`, active false, auth presence false and URL match true. Natural GET 03:57:20.701585 UTC confirmed OFF.
+- Through the 03:59:30.483069 UTC read, 41 births fell within the first 60 s following PUT, 3 from +60 to +120 s and zero after +120 s. Last row 03:57:28.018055 UTC. The 7,368 earlier timed births that UTC day supplied the census control.
+- The 03:01 natural plan revision set the daily allowance at 28,810.3 births, with 12 windows of 7,200 s each and 3,577.1 s ON per window. Ten Dec 31 control calls against 28. The 04:00:20.443511 UTC meter showed 153,879 cycle webhook credits and zero RPC, up 4,258 webhook credits from 03:00.
+- Auth warning `64af0794-4d3e-4e67-bb41-0f2669463a29` was scheduled and unacknowledged at the read. The earlier feed-gap warning `7e72aa91` remains resolved. Birth Cap Step 7 HOLD and its alert rules continue. Relay `1588044233087123648`.
+- Next separate returns are P10 04:12 UTC, feed watch 04:45:03 UTC (read 04:46), and Birth Cap ON projected 04:57:20 UTC with a complete first minute (read 04:59).
