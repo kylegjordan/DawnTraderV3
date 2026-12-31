@@ -2577,3 +2577,11 @@ Next summary 06:12 UTC, read at 06:13. Grade the actual stale threshold if the s
 At 06:03:48.879001 UTC, recovered the natural terminal of `7fc95a248bf44e3fa587c64882ef4385` at 05:20:02.149850 UTC, exit 0. The installed grader matched one stop-post and passed all four legs. One bucket read, zero behind and zero too-old, 305,346,776 B four-term peak, 320,672 KiB child RSS, 11,736 samples, 99.91% coverage and longest gap 0.560 s. FIXED stands at 36 measured passes and one excluded LOCK-BUSY.
 
 Readable 88,009-byte publication generated at 05:18:53.865412 UTC. Successor `0a17d22ac4a544228a88281ae1e75537` started at 05:20:02.167697 UTC and remained in flight. Its PID 3801055 was alive in the service cgroup with main PID 3801054 and heartbeat 06:02:04.888539 UTC. Next summary 06:12 UTC (read 06:13) and successor natural terminal or 09:20:02.167697 UTC. Relayed `1588075370001997928`. Owner readback, NOT RE-READ by a fresh reader.
+
+### Dec 31 06:12 UTC summary and in-flight P10 follow-up
+
+At 06:12:20.014909 UTC, read scheduled invocation `1f466376feaa4e108354b102ac87882a`. It skipped on the periodic lock at 06:12:00.313974 UTC and exited 0. The readable 88,009-byte publication was generated at 05:18:53.865412 UTC. Journal age at the skip was 53m06.447666s, within the two-hour threshold. The 05:12 invocation was the journal positive control. Prior summary warning `b1fc5853` remains resolved.
+
+Follow-up `0a17d22ac4a544228a88281ae1e75537` was in flight from its 05:20:02.167697 UTC start. Lock PID 3801055 was alive in the service cgroup with main PID 3801054 and heartbeat 06:11:05.151010 UTC. The grader had no terminal event or stop-post for the running invocation. FIXED stands at 36 measured passes with one excluded LOCK-BUSY.
+
+Next summary 07:12 UTC, read at 07:13. Successor check stays at natural terminal or 09:20:02.167697 UTC. Preserve the 06:46 Birth Cap feed-watch and 06:59 ON checks. OLD, NEW and PM receipt `1588077416113381588`. Owner readback, NOT RE-READ by a fresh reader.
