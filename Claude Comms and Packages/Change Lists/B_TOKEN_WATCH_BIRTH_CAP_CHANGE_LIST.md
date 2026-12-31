@@ -449,3 +449,10 @@ DISPOSITION: decision required — no work, on `1577265209607856240`. Proposal f
 - The 03:01 natural plan revision set the daily allowance at 28,810.3 births, with 12 windows of 7,200 s each and 3,577.1 s ON per window. Ten Dec 31 control calls against 28. The 04:00:20.443511 UTC meter showed 153,879 cycle webhook credits and zero RPC, up 4,258 webhook credits from 03:00.
 - Auth warning `64af0794-4d3e-4e67-bb41-0f2669463a29` was scheduled and unacknowledged at the read. The earlier feed-gap warning `7e72aa91` remains resolved. Birth Cap Step 7 HOLD and its alert rules continue. Relay `1588044233087123648`.
 - Next separate returns are P10 04:12 UTC, feed watch 04:45:03 UTC (read 04:46), and Birth Cap ON projected 04:57:20 UTC with a complete first minute (read 04:59).
+
+## 2026-12-31 Step 7 — third OFF-window feed watch
+
+- Natural invocation `39d7f8f04fc841ebb708d0975bc7b053` started at 04:45:04.399249 UTC and finished at 04:45:09.881833 UTC. Main exit 0. The watch inspected 985 rows and reported 2,856 s of census silence, zero newly recorded completed gaps, and an open gap starting 03:57:28.018055 UTC.
+- At the 04:46:36.141535 UTC read, liveness and the 7,412 timed births in the UTC-day census agreed on that last row. Of those births, 44 followed the OFF tick, all inside +120 s. The 7,368 earlier timed rows were the positive control. The gap ledger still held 17 records, ending in the earlier cycle's prospective closure. The expected third-cycle endpoint remains open. NOT RE-READ.
+- New warning `def2fa04-3080-4ae4-9e7d-7b7ba277aad5` was scheduled, unacknowledged and unresolved at the exact ledger read (line 6848). Prior warning `7e72aa91` remains resolved. Keep the new row open until the matching recovery is proven. The watch measured 11,786,184,590 B in the store, still above its 8 GiB cap. Birth Cap HOLD continues. Relay `1588056086563397756`.
+- Next read 04:59 UTC for actual projected 04:57:20 UTC ON and full first minute. The next natural feed watch is listed for 05:45:04 UTC (read 05:46) to check the gap ledger. Separate P10 summary at 05:12 UTC and natural terminal or 07:42:07.151694 UTC remain armed.
