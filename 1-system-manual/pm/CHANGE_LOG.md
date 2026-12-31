@@ -1888,3 +1888,6 @@
 | 2026-12-31T19:12Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § Infra Claude (CC-INFRA) | 1588271635071242334 | 1-system-manual/pm/archive/plan/2026-12.md (dd451bac6) |
 | 2026-12-31T19:12Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1588271635071242334 | 1-system-manual/pm/archive/register/2026-12.md (dd451bac6) |
 | 2026-12-31T19:13Z | plan | Record three passing Token Watch follow-ups, the discharged cutoff, the next summary and Birth Cap meter. | 1588271635071242334 | - |
+| 2026-12-31T19:54Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-31T19:54:56Z | 1-system-manual/pm/archive/board/2026-12.md (31ba2cf18) |
+| 2026-12-31T19:54Z | snapshot | outgoing plan filed: 1-system-manual/SPRINT_TO_LIVE_PLAN.md § 0a. Pre-sprint simulation-truth fixes (Kyle, 2026-10-07) | KD-284 | 1-system-manual/pm/archive/plan/2026-12.md (31ba2cf18) |
+| 2026-12-31T19:55Z | plan | Reconciled sprint row 5h4 with verified Step 5 and retained the staging return after #707. | KD-284 | - |
