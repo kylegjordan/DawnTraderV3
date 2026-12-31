@@ -260,9 +260,34 @@ All six public November leaves have the same OID and exact UTC bounds (Nov 1 inc
 
 REVIEWER: `db_t2_census_fresh` · raw census, settings, preflight, serving stamp and baseline · does the T2 receipt establish a comparable census before the scheduled sweep? · checked transaction markers, window, unique leaf identities, both populations and all six November rows · re-derived yes against those receipts.
 
+### 3g. December 31 natural sweep receipt
+
+**Natural run and readback.** The scheduled staging B75 run began at **2026-12-31 02:15:02.430 UTC**, ID **fedec568-4b3d-4f29-97d0-b292fbc0fba4**, and logged DONE at **04:02:38.363 UTC**. The terminal timestamp is the recorded start plus its 6,455,933 ms runtime. The watcher observed the terminal line at 04:02:38.641 UTC and found the identified sweep process had exited. The complete run examined and dropped 14 partitions, with zero failed or held. It reported 23,901,585,408 hot bytes freed across those 14 drops, zero plain archive failures and zero snapshot failures. The [run excerpt](B_DB_SIZE_RELIEF_EVIDENCE/2026-12-31/post-sweep-run.txt) pins the start, the six November drops and DONE to staging log lines 1174–1226. The same excerpt captures the six October drops and DONE from Dec 1 run 361cb843 as the log-reading control.
+
+The bounded read-only repeatable-read worksheet through `dt-sql` captured catalog and manifest evidence in one transaction at **04:02:51.248204 UTC**, with `COMMIT` and exit 0. The worksheet had no prior review. `dt-sql` reported unlocked at 04:02:50 UTC. Serving build cb572666b8526b8cb81b48d6fb9374c825a29246 matched the T2 build and the 04:02:52 UTC readback. Across these six partition trees, the catalog returned **zero November monthly leaves and 270 other leaves**, 45 leaves per parent. It found 31 December daily leaves per parent as the presence control. T2 had directly identified all six November leaves in those trees.
+
+| Parent | T2 leaf OID | Dec 30 baseline and T2 (bytes each) | Run hot bytes (bytes) | Drop mode | Proven manifests | Drop stamp (UTC) |
+|---|---:|---:|---:|---|---:|---|
+| `crypto_spot_ticker_snap` | 53733 | 3,050,561,536 | 3,050,561,536 | whole | 1/1 | 02:50:09.954329 |
+| `exit_decision_archive` | 55007 | 15,589,376 | 15,589,376 | whole | 1/1 | 03:29:57.943464 |
+| `macro_feed_archive` | 55163 | 20,111,360 | 20,111,360 | whole | 1/1 | 03:30:04.680936 |
+| `pair_scan_archive` | 54635 | 5,405,925,376 | 5,405,925,376 | sliced | 30/30 | 03:29:52.986496 |
+| `signal_eval_provenance` | 59524 | 5,730,172,928 | 5,730,172,928 | sliced | 30/30 | 04:02:00.843775 |
+| `xstock_perp_ticker_snap` | 53601 | 1,924,014,080 | 1,924,014,080 | whole | 1/1 | 02:31:10.890027 |
+| **Six November leaves** | | **16,146,374,656** | **16,146,374,656** | | **64/64** | |
+
+**Accounting.** All six leaves match their own §3e baseline and §3f T2 sizes. For each of the four whole drops, the single November manifest records exactly that leaf's T2 and log bytes in `original_partition_size_bytes`. For each sliced drop, all 30 distinct daily labels, November 1–30 UTC, share the same in-run drop stamp for that parent. The 60 slice rows carry 0 original hot bytes as designed. The log's single `bytes_hot` value for each of the two sliced leaves supplies its contribution to the total. The six drop receipts report 38,203,711 source rows and 1,995,354,297 warm bytes. The 64 rows are warm and active with `source-count-matched` completeness, populated `verified_at` at or before their in-run drop stamp, and manifest row counts summing to each drop receipt's row count.
+
+**Disposition.** The §1c November leaf drop evidence is complete. Section 3(b) remains open through the Jan 4 06:00 UTC roll-up and per-leaf comparison (alert ede55d8b-259d-468c-9f6d-d5b84f9e8f5f). Section 3(c) requires three consecutive nights of daily slices from Jan 1. The #1037 browser and #1281 slot retain their separate gates. The reviewed T2 census is on shared at 4ed4cbb90fdb007fdd8b99abd9e5ae4ae0bf2f66. Timer a79e3097-966c-4c36-9676-b7333cb3b34d was resolved at 02:59:00.353 UTC against that exact SHA after shared readback.
+
+- [Terminal run excerpt](B_DB_SIZE_RELIEF_EVIDENCE/2026-12-31/post-sweep-run.txt), 3,513 bytes, SHA-256 73a7ce2a0dfda52a4f91a40644b012921ae7c1a1a0896faf5ea7b603d98ed8f5.
+- [Catalog and manifest transaction CSV](B_DB_SIZE_RELIEF_EVIDENCE/2026-12-31/post-sweep-receipt.csv), 13,897 bytes, SHA-256 2a16f3559164ab6f019f35a7e431c18accc87b41d4476c81693d7978cc840f61.
+
+REVIEWER: db_sweep_receipt_fresh · terminal run excerpt, manifest and catalog CSV, baseline and T2 CSVs · does the receipt prove six scoped November drops, their hot bytes and manifest cohorts? · recounted all 64 manifests, the two full UTC label ranges, the six size matches and the December presence control. The proof covers archive metadata and does not include restoring or rereading object bodies · re-derived yes.
+
 ## 4. What is unproven, stated as unproven
 
-- **Observation still open.** December daily writes passed (§3d). The Dec 30 baseline (§3e) and Dec 31 T2 census (§3f) are recorded. The Dec 31 sweep receipt, Jan 4 comparison, and Jan 30 and Feb 2 excursion reads still supply the remaining §3 evidence.
+- **Observation still open.** December daily writes passed (§3d). The Dec 30 baseline (§3e), Dec 31 T2 census (§3f) and Dec 31 sweep receipt (§3g) are recorded. The Jan 4 comparison and the Jan 30 and Feb 2 excursion reads remain due.
 - **The Data Archive panel under sustained load.** The historical browser check kept the tab open 38 s (one fetch and at most one refetch). Per #1037 amendment 7, its acceptance clause is discharged. Row 119 (`B-ARCHIVE-WRITER-LIFECYCLE`, now ANALYST / CC-C per the sprint plan and Dec 23 master-plan transfer) retains the 30 s ungated refetch, the historical 30-day slice cost, the price-liveness main-pool bursts and their pooled-slot-after-client-timeout question, and the writer timeouts. The sampled timing and the recurring bursts establish separate inputs. Their link to the writer timeouts remains unmeasured. The standing browser method and 7-of-10 main-pool abort remain in #1037 amendments 5 and 7.
 - The estimates rest on the DROP-only premise. If row deletes are ever added to these tables, the labels must be revisited.
 - **Placed on this batch, not built** (Langston, fold-r2 attack (a)): an elapsed-ms record on both arms of the non-daily slice ask, with the partition's `reltuples` beside it, so a skip gate could later be sized from at least 3 points. Not a new row.
