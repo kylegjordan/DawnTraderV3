@@ -7,7 +7,7 @@
 - **Handover:** `1-system-manual/pm/handovers/2026-12-29_claude-to-codex.md`. No app deploy before Jan 6 21:17 UTC. Keep Increment D's four protected sessions and NEW's same-day log capture. The Jan 7 binding read comes before any release. Pending approvals and conditional asks in handover §7 and PM_TASK_LIST T6. Buy-and-hold closed for now under KD-293.
 - **PM POSITION:** B-WORKFLOW-TRIM **STEP: 8 of 11 · NEXT STEP: 9 of 11**. KD-296 R17 CI 52855570938 seven green; both reviews AMEND. R18 44eb16a3b passed Windows Save. See T20. Manual Save, rerun unused. B-CLOSE-MERGE **STEP: 5 of 11 · NEXT STEP: 6 of 11** c29771092 waits for reviewed Trim. T29 finite windows. KD-291 dollar claim withdrawn 1587457955824009447. #707 NEW/ANALYST. Returns in SESSION_LOG.
 - Shared ce1f0beb5 CI 52760857480: seven green.
-- Dec 31 pickups verified. 00:50:43Z ANALYST took A7; verified mapping sent 1587996952161943696. 00:50:44Z INFRA took b79d3e42 and OLD archive handoff; verified gap, 01:00 and 01:12 returns. OLD 01:15, NEW 14:28. See SESSION_LOG and STALL_AND_DRIFT_LOG.
+- Dec 31: OLD 4ed4cbb90 pre-sweep saved, review retried 1588011918927597604, 02:15 return. ANALYST cleared FFIV. INFRA closed feed gap, next 01:56/02:12. NEW 14:27:35. See SESSION_LOG and STALL_AND_DRIFT_LOG.
 - Archived 2026-12-30 · s11-dec30-late-closed-nudges → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-1333-infra-and-gate → `1-system-manual/pm/archive/memory/2026-12.md`
 - Archived 2026-12-30 · s11-closed-0828-nudges → `1-system-manual/pm/archive/memory/2026-12.md`
