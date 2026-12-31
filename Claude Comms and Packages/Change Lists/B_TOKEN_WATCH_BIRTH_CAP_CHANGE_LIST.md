@@ -426,3 +426,11 @@ DISPOSITION: decision required — no work, on `1577265209607856240`. Proposal f
 - **Installed** with the storage install `becd0f3fa` at 07:29:07Z (record in `B_TOKEN_WATCH_STORAGE_CHANGE_LIST.md`). **First natural tick after it, 07:29:20Z:** `ExecStartPost` argv `/usr/bin/python3 /opt/token-watch/ops/birthcap_mint.py --mint`, `code=exited status=0`; tick `{'action': None, 'pages': 0}`. No hand `--mint`.
 - **His two riders (non-blocking), folded here (disposition 1):** (1) a fence on the birth-cap unit's `ExecStartPost` path, as `test_due_storage.py:507` does for feed-watch; (2) `install_storage.sh`'s import check gains `birthcap_mint` (pre-existing class: `ops/feed_watch.py` is in the same position). One commit, back to him, installed with the next reviewed install.
 - **His observation → a proposal, not work here:** no suite fences what program an `ops/` job starts (spawn shape); `test_ops_boundary` governs imports only. Outcome (2), working-as-designed but unaddressed; he asked PM to take "spawn-shape fence for `ops/`" to Kyle's list.
+
+## 2026-12-31 Step 7 — second automatic OFF interim receipt
+
+- The plan keeps 12 windows of 7,200 s each and 3,578.1 s ON per window, with a 28,818.3-birth daily allowance. Natural OFF PUT 01:56:20.682154 UTC returned `ok=false`, active false, auth presence false and URL match true. Natural GET 01:57:20.378803 UTC confirmed OFF.
+- At the 02:00:52.464839 UTC read, the census showed 32 births in the first 60 s after OFF, zero between +60 s and the read. The last row was 01:57:18.387786 UTC. The same day's earlier population of 3,241 timed births served as a positive read control. This is the interim OFF receipt. Grade the complete interval and first ON minute at the ON check.
+- The 02:00:20.450537 UTC meter showed 149,393 webhook credits and zero RPC for the cycle, a rise of 3,156 webhook credits from 01:00 UTC. Six Dec 31 control calls against the cap of 28.
+- Auth warning `ce771e7e-a02b-4bda-a100-56f2d080e307` was scheduled and unacknowledged at the read. The earlier breaker and auth rows stayed active and unacknowledged. The earlier feed-gap warning `b79d3e42` stayed resolved. Step 7 HOLD continues. Relay `1588014116092645522`.
+- Next separate returns are P10 02:12 UTC, feed watch 02:45:03 UTC (read 02:46), and Birth Cap ON projected 02:57:20 UTC with a complete first minute (read 02:59).
