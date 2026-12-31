@@ -1869,3 +1869,7 @@
 | 2026-12-31T15:09Z | plan | Record NEW row 172 offline wait-fill after the successful S3 witness and preserve the capture return | 01a2cca5-3035-7773-ba7b-92c725981647 | - |
 | 2026-12-31T15:09Z | plan | Record the post-summary Token Watch returns and the resumed A7 retained-evidence work | 1588199467457450117 | - |
 | 2026-12-31T15:13Z | plan | Record the verified 15:12 UTC P10 checkpoint and the new successor return | 1588213275114348659 | - |
+| 2026-12-31T16:06Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2026-12-31T16:03:55Z | 1-system-manual/pm/archive/board/2026-12.md (f3c817e63) |
+| 2026-12-31T16:06Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 01a2ccd9-1b47-79a1-8f8b-416f8606b160 | 1-system-manual/pm/archive/plan/2026-12.md (f3c817e63) |
+| 2026-12-31T16:06Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 01a2ccd9-1b47-79a1-8f8b-416f8606b160 | 1-system-manual/pm/archive/register/2026-12.md (f3c817e63) |
+| 2026-12-31T16:08Z | plan | NEW finished the approved row 59g4 offline Step 6 re-read and returned to Entry Gate D Step 6. Row 59g4a is next in the existing offline order. | 01a2ccd9-1b47-79a1-8f8b-416f8606b160 | - |
