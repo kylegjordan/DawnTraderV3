@@ -15,6 +15,7 @@
 | `slot-checks/` | Enforced pre-slotting evidence records |
 | `archive/memory/2026-11.md` | PM notebook items archived during November 2026 |
 | `archive/memory/2026-12.md` | PM notebook items archived during December 2026 |
+| `archive/memory/2027-01.md` | PM notebook items archived during January 2027 |
 | `CHANGE_LOG.md` | **The running change log (KD-227):** one line per decision, plan change, batch opened or closed and snapshot, backfilled from March 2026 |
 | `archive/plan/`, `archive/board/`, `archive/register/` | Outgoing text of the master plan, board and register, filed by `scripts/pm/snapshot.mjs` before each rewrite |
 
