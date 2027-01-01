@@ -1919,3 +1919,6 @@
 | 2027-01-01T16:19Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-01T16:16:50Z | 1-system-manual/pm/archive/board/2027-01.md (30b85f949) |
 | 2027-01-01T16:21Z | note | Jan 1 holiday witness recorded, and existing Token Watch task updated to the 16:13 UTC checkpoint. Work order unchanged. | 1588591695111659541 | - |
 | 2027-01-01T17:24Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-01T17:21:21Z | 1-system-manual/pm/archive/board/2027-01.md (ad6a2dfda) |
+| 2027-01-01T18:18Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-01T18:16:21Z | 1-system-manual/pm/archive/board/2027-01.md (f2dc25090) |
+| 2027-01-01T18:18Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § ANALYST Claude (CC-C) | 1588614662444818517 | 1-system-manual/pm/archive/register/2027-01.md (f2dc25090) |
+| 2027-01-01T18:18Z | register | Track January P9 maintenance under existing closed parent while KD-183 awaits Condition B | 1588614662444818517 | - |
