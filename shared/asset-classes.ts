@@ -529,6 +529,8 @@ export function getXstockName(pair: string): string | null {
  * crypto pair (only BDXN), while BDX/USD (Becton Dickinson) is a live xStock, so the stale entry forced a real xStock to
  * `crypto_spot` on `kraken` — the harm this set exists to prevent. An intersection that only tests for additions is half
  * an audit. The re-audit has a real trigger: a scheduled system alert (`collision-set-reaudit`), re-armed at each audit.
+ * 2027-01-01 P9 re-audit: GEN/USD was online in Kraken's currency AssetPairs and present in the
+ * active xStock registry. The reviewed repair adds only GEN/USD, bringing the guard to 17 USD and 16 EUR pairs.
  */
 export const XSTOCK_SPOT_KRAKEN_COLLISIONS: ReadonlySet<string> = new Set([
   'CVX/USD',  // xStock: Chevron          | Crypto: Convex Finance
@@ -548,6 +550,7 @@ export const XSTOCK_SPOT_KRAKEN_COLLISIONS: ReadonlySet<string> = new Set([
   'STRK/USD', // xStock: Strategy (STRK)  | Crypto: STRK — 16 crypto VTS closes mis-stamped xstock_spot since 09-01
   'STX/USD',  // xStock: Seagate          | Crypto: STX  — 63 crypto VTS closes mis-stamped xstock_spot since 09-01
   'WELL/USD', // xStock: Welltower
+  'GEN/USD',
   // EUR-quote regression-locks: XSTOCK_SPOT_SYMBOLS is /USD-only today, but
   // these 8 tickers ALSO exist as Kraken crypto /EUR pairs. If a future
   // commit extends XSTOCK_SPOT_SYMBOLS to /EUR, the same collision arises.
