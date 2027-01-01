@@ -1930,3 +1930,5 @@
 | 2027-01-01T22:59Z | decision | Record the on-duty PM daily strategy ideas review, chat highlights and durable verdict register | KD-297 | - |
 | 2027-01-01T23:12Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1588693957347639431 | 1-system-manual/pm/archive/register/2027-01.md (5ad9fa7f1) |
 | 2027-01-01T23:12Z | register | Add the January P9 48-hour and seven-day governance follow-ups independently of the automated reminder | 1588693957347639431 | - |
+| 2027-01-01T23:31Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-01T23:28:27Z S11 Codex heartbeat | 1-system-manual/pm/archive/board/2027-01.md (66b1f9956) |
+| 2027-01-01T23:32Z | decision | KD-297 points to its standing duty in PM_CLAUDE_RULES, which links to the existing daily review procedure. | KD-297 | - |
