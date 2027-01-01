@@ -1916,3 +1916,5 @@
 | 2027-01-01T13:22Z | register | Measurement Build Stamp OPEN on shared and governance deadline resolved. Step 6 stays parked until its permitted release after the xStock bar fix. | 1588538797287669824 | - |
 | 2027-01-01T14:19Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-01T14:16:48Z | 1-system-manual/pm/archive/board/2027-01.md (3684e4d92) |
 | 2027-01-01T15:21Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-01T15:18:19Z | 1-system-manual/pm/archive/board/2027-01.md (af40f25cd) |
+| 2027-01-01T16:19Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-01T16:16:50Z | 1-system-manual/pm/archive/board/2027-01.md (30b85f949) |
+| 2027-01-01T16:21Z | note | Jan 1 holiday witness recorded, and existing Token Watch task updated to the 16:13 UTC checkpoint. Work order unchanged. | 1588591695111659541 | - |
