@@ -1928,3 +1928,5 @@
 | 2027-01-01T22:30Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-01T22:26:56Z | 1-system-manual/pm/archive/board/2027-01.md (eac9fd02f) |
 | 2027-01-01T22:57Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 1588690246432854169 | 1-system-manual/pm/archive/board/2027-01.md (d0cc53bef) |
 | 2027-01-01T22:59Z | decision | Record the on-duty PM daily strategy ideas review, chat highlights and durable verdict register | KD-297 | - |
+| 2027-01-01T23:12Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | 1588693957347639431 | 1-system-manual/pm/archive/register/2027-01.md (5ad9fa7f1) |
+| 2027-01-01T23:12Z | register | Add the January P9 48-hour and seven-day governance follow-ups independently of the automated reminder | 1588693957347639431 | - |
