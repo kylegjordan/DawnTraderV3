@@ -42,4 +42,4 @@ Append this row to `STALL_AND_DRIFT_LOG.md` and cite it from the session log:
 
 `| <UTC> | <owner/reviewer> | <stall-id> | <evidence and source> | nudge <1 or 2> | <message destination/id> | pending |`
 
-When movement appears, update the result with its source and UTC time. After two unanswered nudges, tell Kyle only: `<owner> has not moved after two nudges; please <exact action>.`
+When movement appears, update the result with its source and UTC time. PM Codex also records each nudge in `MEMORY_PM.md` and pushes the record with explicit paths after green CI, per `AGENTS.md`.

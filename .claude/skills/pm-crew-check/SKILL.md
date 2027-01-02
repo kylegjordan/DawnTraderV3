@@ -1,11 +1,19 @@
 ---
 name: pm-crew-check
-description: ONLY for a PM routine crew sweep that establishes each owner's real batch, step, movement, waits, stalls and drift from current evidence. NOT for technical review, implementation work, slotting or a crew transition.
+description: ONLY for a PM crew sweep or builder completion follow-up that establishes an owner's batch, step, movement, waits, stalls and drift from current evidence. NOT for technical review, implementation work, slotting or a crew transition.
 ---
 
 # PM crew check
 
-Use this every hour on the on-duty PM's scheduled wake and whenever Kyle asks what the crew is doing. The outcome is a sourced classification for every building owner, current owner task lists and register, and the coordination needed to keep work moving.
+Use the full sweep on the on-duty PM's hourly wake and whenever Kyle asks what the crew is doing. Use the targeted check below on a builder completion notice.
+
+## Builder completion and next action (KD-299)
+
+When a builder finishes a named item it agreed with PM to deliver, address its existing completion post to the on-duty PM in Discord. Start the post with `PM Claude` or `PM Codex` as duty requires. Include the batch and step, the result and its evidence, and the next approved action you are taking. If the next action is gated, name the dependency and return trigger and say which approved independent action you are picking up, if available. Use the same post if the agreed delivery must be parked. Continue under `CONDUCT.md` without waiting for a PM receipt. Use the usual workflow reports for checkpoints that were never separate PM commitments.
+
+The active Claude watcher wakes PM Claude on its name in the opening list. PM Codex reads addressed posts in the crew inbox on its next run. Delivery through the Codex inbox has no verified immediate wake. The hourly sweep is the backstop for both PMs.
+
+On receipt, apply the duty and allowance checks, then read the named owner's visible work, POSITION and task-list or register entries for that item. Apply **Classify what the evidence shows** and **Record and act** to that owner. Verify the next substantive action, or the real wait, the parked return and any eligible independent work. Count the same notice once by owner, batch, step and evidence. If the next action is underway, record the result without sending a reply. Pick up any unresolved follow-up at the hourly sweep.
 
 ## Read in this order
 
@@ -15,8 +23,8 @@ Use this every hour on the on-duty PM's scheduled wake and whenever Kyle asks wh
 4. Read every owner's POSITION block. Compare its batch, workflow step, next action and waits with the commits.
 5. Read the current turn in each existing building chat, without messaging it. Claude PM uses `get_session` (working or idle) and `list_events` (what it did since the last check). Codex PM reads only the four DawnTrader building chats authorized in `AGENTS.md`; never inspect Command Center chats. In either app, queued or accepted delivery is not receipt.
 6. Read recent Discord posts and reviewer replies, then the due-alert queue. Route each new ruling or alert to its owner; do not silence an event-waiting alert merely to clear the queue.
-7. Check all four owners' `CC_*_SESSION_TASK_LIST.md` against `OPEN_BATCH_REGISTER.md`, unresolved `DECISIONS.md` rows, the approved sprint or pre-sprint plan, and the relevant batch intent. Compare current, next eligible and parked work even for active owners. Reuse verified revisions for unchanged material and read changed rows. Run `scripts/pm/reconcile-decisions.mjs` before reporting status.
-8. **Comms health (KD-231 retired the `wake-watcher-heartbeat` scheduled task and moved its checks here).** On a **Claude shift** run steps 1, 2b, 2c, 3 and 4 of `comms-infra/laptop/scheduled-tasks/wake-watcher-heartbeat/SKILL.md` exactly as written: the Discord bridges and inbox age, each watcher's liveness file, the daily control script, then the one-line `Heartbeat` post. For step 3's alert count use `alert-followup.mjs`'s COUNT line instead of its step 2. All fine wakes nobody; a DEAD watcher or `NOTIFY yes` pages Kyle as that procedure says; a STUCK watcher is told to its session once. On a **Codex shift** PM Codex runs steps 1, 2, 3 and 4 and **must skip 2b and 2c**. Reason (Langston, Discord 1580740643465203786): nothing deletes a `.alive` file, so on a Codex shift the five Claude files persist STALE and step 2b reads them as DEAD, not "not armed"; `control_state.py` issues the daily control whenever the files exist, nothing answers it, and DEAD alone adds `--notify`. Run on a Codex shift, 2b and 2c would page Kyle up to five times. Append the `Heartbeat` line to the hour's `SESSION_LOG` row, and say there how old the PM down check's last line in `/var/log/pm-down-check.log` on Helsinki is. **When PM itself is down** this step does not run; the independent PM down check covers that (a Windows task on the laptop every 30 min plus a Helsinki cron every 15 min, `comms-infra/laptop/pm-down-check/`, T18).
+7. Check all four owners' `CC_*_SESSION_TASK_LIST.md` against `MASTER_PLAN.md`, `OPEN_BATCH_REGISTER.md`, unresolved `DECISIONS.md` rows and the relevant batch intent. Use the sprint or pre-sprint plan for row details. Compare current, next eligible and parked work even for active owners. Reuse verified revisions for unchanged material and read changed rows. Run `scripts/pm/reconcile-decisions.mjs` before reporting status.
+8. **Comms health (KD-231).** On a **Claude shift**, run steps 1, 2b, 2c, 3 and 4 of `comms-infra/laptop/scheduled-tasks/wake-watcher-heartbeat/SKILL.md`. Use `alert-followup.mjs`'s COUNT for the alert count in step 3. On a **Codex shift**, use the approved read-only check in the active heartbeat (Coltrane, Discord 1583223781311119393). Skip the Claude `.alive` checks, daily control and wake-up broadcast. Record the shift's comms result and the age of the independent T18 PM down check in `SESSION_LOG.md`. T18 monitors PM Claude and is report-only during a Codex shift.
 
 ## Daily strategy ideas (KD-297)
 
@@ -41,7 +49,7 @@ The sweep reads; it does not question. Message a building session only to (a) nu
 
 ## Record and act
 
-1. For an idle session, check the last meaningful action, what comes next on its list and whether that action is approved and available now. Send the builder to the next eligible workflow step or, after batch close, the next eligible agreed item. Tell it to continue through the workflow in the same turn after each step report, as required by `CONDUCT.md`.
+1. For an idle session, check the last meaningful action, what comes next on its list and whether that action is approved and available now. Use `pm-nudge` to send the builder to the next eligible workflow step or, after batch close, the next eligible agreed item. Verify the continuation required by `CONDUCT.md`.
    - During an observation, deploy hold, review, CI or other wait, record who or what can clear it and when the next check is due. If there is time to do an approved independent action safely, park the blocked step with its return trigger and take the earliest eligible item on the owner's list. Check for approved offline scope, audit or closeout work as well as implementation. Preserve any access, deployment or evidence requirements. Keep the agreed order and obtain approval before adding scope or reprioritizing.
    - For every idle owner, record the batch and step sent and the visible first substantive action. If delivery or pickup is pending, retain the follow-up until there is evidence of movement. If no approved action can run, record the candidates checked, the unmet prerequisite and the next check.
 2. Record the parked batch, owner, step, return trigger or checkpoint, next action, and evidence needed to close it. At each wake, reconcile those entries with the plans and builders' records. Route the return when the trigger clears, verify pickup and follow it through closeout. Preserve a return point for any interrupted alternate as well.

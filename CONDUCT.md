@@ -73,9 +73,9 @@ Two orthogonal axes: **mode** (paper | live) and **active trading** (on | off).
 2. ★ **The end of any INVESTIGATION, AUDIT, DIAGNOSIS OR PIECE OF WORK THAT IS NOT A FORMAL STEP.** Most of what a session actually does is this. **It gets the same treatment** — same header, same block, same three-part body.
 3. **A finding or a decision**, per the 🟨 / 🟥 blocks below.
 
-★★ **THIS BINDS MID-ITERATION, AND THAT IS THE CASE THAT KEEPS BEING MISSED.** When you are iterating with Langston and running steps back-to-back without Kyle in the loop: **finish a step → POST THE BLOCK → continue to the next step in the SAME TURN → finish it → POST THE BLOCK AGAIN.** ⛔ **The block is NOT a stopping point and it is NOT permission to yield the turn** — it is a marker you drop as you pass, so a long autonomous run reads as a series of findable checkpoints instead of one wall of prose. **Do not batch several steps into one report at the end. Do not skip the marker because you are "still going."** Going straight on is exactly what he wants; going straight on *silently* is what he does not.
+★★ **Post the completion block for each step, then continue to the next eligible step in the same turn.** This applies during reviewer iterations too. Each step gets its own block as it finishes, so Kyle can find it while you keep working.
 
-**A report is written at the END OF EVERY WORKFLOW STEP — then you CONTINUE to the next step in the same turn.** You do not wait to be told to proceed. **You stop only for a decision that is genuinely his** (see the DECISION block below).
+If the next step is gated, record what clears the wait and proceed to any eligible independent work in the agreed order. For an item you agreed to deliver to PM, follow [Builder completion and next action](.claude/skills/pm-crew-check/SKILL.md#builder-completion-and-next-action-kd-299).
 
 ### THE HEADER IS THE POINT — HE SCROLLS PAST EVERYTHING ELSE
 Use a **`#` heading** (the largest available), on its own, with a rule line under it. **NOT `##`, NOT bold text.** He needs to find these while scrolling.
