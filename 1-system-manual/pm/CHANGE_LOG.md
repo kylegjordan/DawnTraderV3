@@ -1950,3 +1950,4 @@
 | 2027-01-02T01:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | 2027-01-02T01:26:58Z | 1-system-manual/pm/archive/plan/2027-01.md (651210c10) |
 | 2027-01-02T01:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 2027-01-02T01:26:58Z | 1-system-manual/pm/archive/plan/2027-01.md (651210c10) |
 | 2027-01-02T01:31Z | plan | Record OLD 2b and NEW 5j Step 1 complete with authorization gates and established returns; keep the existing order | 1588723765964054579 | - |
+| 2027-01-02T02:27Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-02T02:26:00Z | 1-system-manual/pm/archive/board/2027-01.md (081201125) |
