@@ -1967,3 +1967,5 @@
 | 2027-01-02T09:32Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-02T09:29:08Z | 1-system-manual/pm/archive/board/2027-01.md (fb92a2299) |
 | 2027-01-02T09:37Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-02T09:36Z Kyle continuation | 1-system-manual/pm/archive/board/2027-01.md (d82c8489f) |
 | 2027-01-02T10:31Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-02T10:27:40Z | 1-system-manual/pm/archive/board/2027-01.md (8a2c12398) |
+| 2027-01-02T11:34Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-02T11:30:41Z | 1-system-manual/pm/archive/board/2027-01.md (5df12a947) |
+| 2027-01-02T11:37Z | note | Jan 2 daily strategy review filed the Carver comparison for future calibration scoping; all 15 idea IDs dispositioned | KD-297 | - |

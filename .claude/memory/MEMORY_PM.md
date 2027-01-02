@@ -7,6 +7,7 @@
 - **Handover:** `1-system-manual/pm/handovers/2026-12-29_claude-to-codex.md`. No app deploy before Jan 6 21:17 UTC. Keep Increment D's four protected sessions and NEW's same-day log capture. The Jan 7 binding read comes before any release. Pending approvals and conditional asks in handover §7 and PM_TASK_LIST T6. Buy-and-hold closed for now under KD-293.
 - **PM POSITION:** B-WORKFLOW-TRIM **STEP: 8 of 11 · NEXT STEP: 9 of 11**. KD-296 R17 CI 52855570938 seven green; both reviews AMEND. R18 44eb16a3b passed Windows Save. See T20. Manual Save, rerun unused. B-CLOSE-MERGE **STEP: 5 of 11 · NEXT STEP: 6 of 11** c29771092 waits for reviewed Trim. T29 finite windows. KD-291 dollar claim withdrawn 1587457955824009447. #707 NEW/ANALYST. Returns in SESSION_LOG.
 - Jan 2 10:31Z OLD #1121 review retry and audit picked up. See stall log.
+- Jan 2 #1121 and Save relays: stall log.
 - **Shared CI hold cleared Jan 1:** canonical 53203438096 attempt 2 passed seven jobs and 87 slot checks on eac9fd02f. KD-297 daily ideas review is in pm-crew-check.
 - Archived 2027-01-02 · s11-jan02-closed-1121 → `1-system-manual/pm/archive/memory/2027-01.md`
 - Archived 2027-01-02 · s11-jan02-0844-closed-offline-pickups → `1-system-manual/pm/archive/memory/2027-01.md`
