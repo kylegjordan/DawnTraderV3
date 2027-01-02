@@ -1964,3 +1964,4 @@
 | 2027-01-02T08:43Z | plan | OLD 2b and NEW 5j continue into offline Step 2 within their existing wait-fill slots, with the original returns and delivery order preserved | KD-298 | - |
 | 2027-01-02T08:50Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-02 KD-300 effectiveness follow-up | 1-system-manual/pm/archive/board/2027-01.md (939bdb621) |
 | 2027-01-02T08:50Z | note | T31 measures KD-300 handoff delays, coordination turns and parked returns in existing sweeps | KD-300 | - |
+| 2027-01-02T09:32Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-02T09:29:08Z | 1-system-manual/pm/archive/board/2027-01.md (fb92a2299) |
