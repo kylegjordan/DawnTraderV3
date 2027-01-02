@@ -17,6 +17,8 @@ Every evidence cell is a commit sha, a Discord message id or a file path (Langst
 
 ## Deltas (newest first; older than 7 days move to the monthly archive)
 
+- 2027-01-02T08:53Z. Coltrane agreed to keep KD-300 and measure pickup, delays, extra turns and parked returns in the existing hourly sweeps. T31 has the Jan 4 09:32 UTC review and the agreed triggers for earlier review. See the KD-300 decision record and Discord request 1588842051213197393.
+
 - 2027-01-02T08:46:00Z direct sweep. OLD and NEW visibly picked up offline Step 2 after PM continuation clearance. Existing returns and approvals stay in order. ANALYST retains its scheduled connection drill, and INFRA began its scheduled Token Watch verification. KD-300 is published. See SESSION_LOG and STALL_AND_DRIFT_LOG.
 
 - 2027-01-02T08:32:08Z sweep. Four owner plans agree. OLD, NEW and ANALYST keep their recorded returns. INFRA recorded fresh Token Watch checkpoints. Scheduled ON confirmed and births resumed. The feed-gap warning awaits the natural closure check. The completed follow-up passed all four checks and published a new summary. The 08:12 UTC dedicated summary skipped on the new live lock. See SESSION_LOG for exact checkpoints and communications evidence.
