@@ -1939,3 +1939,6 @@
 | 2027-01-02T00:20Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § OLD Claude (CC-A) | KD-298 | 1-system-manual/pm/archive/register/2027-01.md (ab2af3db6) |
 | 2027-01-02T00:20Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | KD-298 | 1-system-manual/pm/archive/register/2027-01.md (ab2af3db6) |
 | 2027-01-02T00:21Z | plan | Set offline scope for OLD row 1f and NEW row 2a1 during existing waits and retain scheduled return and delivery order | KD-298 | - |
+| 2027-01-02T00:30Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-02T00:27:58Z | 1-system-manual/pm/archive/board/2027-01.md (aeef72742) |
+| 2027-01-02T00:32Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § OLD Claude (CC-A) | 2027-01-02T00:27:58Z | 1-system-manual/pm/archive/register/2027-01.md (aeef72742) |
+| 2027-01-02T00:32Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 2027-01-02T00:27:58Z | 1-system-manual/pm/archive/register/2027-01.md (aeef72742) |
