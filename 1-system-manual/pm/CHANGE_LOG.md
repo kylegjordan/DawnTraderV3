@@ -1944,3 +1944,9 @@
 | 2027-01-02T00:32Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 2027-01-02T00:27:58Z | 1-system-manual/pm/archive/register/2027-01.md (aeef72742) |
 | 2027-01-02T00:41Z | decision | KD-299: addressed builder completions, verified next actions, one shared procedure and an hourly backstop | KD-299 | - |
 | 2027-01-02T01:07Z | decision | KD-300: keep hourly crew checks and address only actionable PM handoffs after provenance and Coltrane review | KD-300 | - |
+| 2027-01-02T01:30Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-02T01:26:58Z | 1-system-manual/pm/archive/board/2027-01.md (651210c10) |
+| 2027-01-02T01:30Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § OLD Claude (CC-A) | 2027-01-02T01:26:58Z | 1-system-manual/pm/archive/register/2027-01.md (651210c10) |
+| 2027-01-02T01:30Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 2027-01-02T01:26:58Z | 1-system-manual/pm/archive/register/2027-01.md (651210c10) |
+| 2027-01-02T01:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | 2027-01-02T01:26:58Z | 1-system-manual/pm/archive/plan/2027-01.md (651210c10) |
+| 2027-01-02T01:31Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | 2027-01-02T01:26:58Z | 1-system-manual/pm/archive/plan/2027-01.md (651210c10) |
+| 2027-01-02T01:31Z | plan | Record OLD 2b and NEW 5j Step 1 complete with authorization gates and established returns; keep the existing order | 1588723765964054579 | - |
