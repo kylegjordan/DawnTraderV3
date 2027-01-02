@@ -1943,3 +1943,4 @@
 | 2027-01-02T00:32Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § OLD Claude (CC-A) | 2027-01-02T00:27:58Z | 1-system-manual/pm/archive/register/2027-01.md (aeef72742) |
 | 2027-01-02T00:32Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | 2027-01-02T00:27:58Z | 1-system-manual/pm/archive/register/2027-01.md (aeef72742) |
 | 2027-01-02T00:41Z | decision | KD-299: addressed builder completions, verified next actions, one shared procedure and an hourly backstop | KD-299 | - |
+| 2027-01-02T01:07Z | decision | KD-300: keep hourly crew checks and address only actionable PM handoffs after provenance and Coltrane review | KD-300 | - |

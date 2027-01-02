@@ -75,7 +75,7 @@ Two orthogonal axes: **mode** (paper | live) and **active trading** (on | off).
 
 ★★ **Post the completion block for each step, then continue to the next eligible step in the same turn.** This applies during reviewer iterations too. Each step gets its own block as it finishes, so Kyle can find it while you keep working.
 
-If the next step is gated, record what clears the wait and proceed to any eligible independent work in the agreed order. For an item you agreed to deliver to PM, follow [Builder completion and next action](.claude/skills/pm-crew-check/SKILL.md#builder-completion-and-next-action-kd-299).
+If the next step is gated, record what clears the wait and proceed to any eligible independent work in the agreed order. For PM handoffs, follow [Builder completion and next action](.claude/skills/pm-crew-check/SKILL.md#builder-completion-and-next-action-kd-299).
 
 ### THE HEADER IS THE POINT — HE SCROLLS PAST EVERYTHING ELSE
 Use a **`#` heading** (the largest available), on its own, with a rule line under it. **NOT `##`, NOT bold text.** He needs to find these while scrolling.
