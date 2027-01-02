@@ -6,9 +6,9 @@
 - **S11 · PM Codex on duty · Dec 29.** KD-294 switch complete. All five incoming receipts verified in the crew-switch history. KD-295 enables Coltrane for this shift. Langston is off. Codex weekly 0% used and reset Jan 8 01:09:41 UTC (read Jan 1 01:13 UTC). KD-251 stop lapsed. Apply KD-71 at 92% used unless Kyle gives a newer limit. The hourly crew heartbeat and Coltrane weekly CLI check are active again.
 - **Handover:** `1-system-manual/pm/handovers/2026-12-29_claude-to-codex.md`. No app deploy before Jan 6 21:17 UTC. Keep Increment D's four protected sessions and NEW's same-day log capture. The Jan 7 binding read comes before any release. Pending approvals and conditional asks in handover §7 and PM_TASK_LIST T6. Buy-and-hold closed for now under KD-293.
 - **PM POSITION:** B-WORKFLOW-TRIM **STEP: 8 of 11 · NEXT STEP: 9 of 11**. KD-296 R17 CI 52855570938 seven green; both reviews AMEND. R18 44eb16a3b passed Windows Save. See T20. Manual Save, rerun unused. B-CLOSE-MERGE **STEP: 5 of 11 · NEXT STEP: 6 of 11** c29771092 waits for reviewed Trim. T29 finite windows. KD-291 dollar claim withdrawn 1587457955824009447. #707 NEW/ANALYST. Returns in SESSION_LOG.
+- Jan 2 10:31Z OLD #1121 review retry and audit picked up. See stall log.
 - **Shared CI hold cleared Jan 1:** canonical 53203438096 attempt 2 passed seven jobs and 87 slot checks on eac9fd02f. KD-297 daily ideas review is in pm-crew-check.
-- Jan 2 09:30Z OLD #1121 Step 2 amendment relayed. Visible audit pickup by 09:32Z. See STALL_AND_DRIFT_LOG and T31.
-- #1121 Jan 2 09:37–41Z relays: ANALYST, INFRA, NEW. See STALL_AND_DRIFT_LOG.
+- Archived 2027-01-02 · s11-jan02-closed-1121 → `1-system-manual/pm/archive/memory/2027-01.md`
 - Archived 2027-01-02 · s11-jan02-0844-closed-offline-pickups → `1-system-manual/pm/archive/memory/2027-01.md`
 - Archived 2027-01-02 · s11-jan02-0021-closed-scope-nudges → `1-system-manual/pm/archive/memory/2027-01.md`
 - Archived 2027-01-01 · s11-jan01-closed-s3-and-p9-nudges → `1-system-manual/pm/archive/memory/2027-01.md`
