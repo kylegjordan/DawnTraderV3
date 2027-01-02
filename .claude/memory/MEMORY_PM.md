@@ -7,8 +7,8 @@
 - **Handover:** `1-system-manual/pm/handovers/2026-12-29_claude-to-codex.md`. No app deploy before Jan 6 21:17 UTC. Keep Increment D's four protected sessions and NEW's same-day log capture. The Jan 7 binding read comes before any release. Pending approvals and conditional asks in handover §7 and PM_TASK_LIST T6. Buy-and-hold closed for now under KD-293.
 - **PM POSITION:** B-WORKFLOW-TRIM **STEP: 8 of 11 · NEXT STEP: 9 of 11**. KD-296 R17 CI 52855570938 seven green; both reviews AMEND. R18 44eb16a3b passed Windows Save. See T20. Manual Save, rerun unused. B-CLOSE-MERGE **STEP: 5 of 11 · NEXT STEP: 6 of 11** c29771092 waits for reviewed Trim. T29 finite windows. KD-291 dollar claim withdrawn 1587457955824009447. #707 NEW/ANALYST. Returns in SESSION_LOG.
 - **Shared CI hold cleared Jan 1:** canonical 53203438096 attempt 2 passed seven jobs and 87 slot checks on eac9fd02f. KD-297 daily ideas review is in pm-crew-check.
-- Jan 1 11:22:40Z: NEW S3 nudge acted on. fe17a34b CI green, both legs passed and recorded. Request 1588521834435846146. Step 6.
-- Jan 1 15:20:53Z: ANALYST P9 review nudge and KD-262 relay, 01a2d1d6-ec0f-7db3-a644-8c854cab262d. Checklist updated. Scope 45b983c15 pushed for review. KD-183 Step 8 return retained.
+- Jan 2 00:21Z KD-298 nudges: OLD 1f uses the closed 1b prerequisite while Replay waits. NEW 2a1 uses released 2a while Build Stamp waits. Both ACKED, Step 1 skill and source reads verified 00:22Z. See STALL_AND_DRIFT_LOG and SESSION_LOG for turns and protected returns.
+- Archived 2027-01-01 · s11-jan01-closed-s3-and-p9-nudges → `1-system-manual/pm/archive/memory/2027-01.md`
 - Archived 2027-01-01 · s11-jan01-0940-new-s3-grading → `1-system-manual/pm/archive/memory/2027-01.md`
 - Archived 2027-01-01 · s11-dec30-31-closed-pointer-index → `1-system-manual/pm/archive/memory/2027-01.md`
 - Archived 2026-12-29 · s11-analyst-707-review-1229 → `1-system-manual/pm/archive/memory/2026-12.md`

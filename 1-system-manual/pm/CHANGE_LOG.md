@@ -1932,3 +1932,10 @@
 | 2027-01-01T23:12Z | register | Add the January P9 48-hour and seven-day governance follow-ups independently of the automated reminder | 1588693957347639431 | - |
 | 2027-01-01T23:31Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-01T23:28:27Z S11 Codex heartbeat | 1-system-manual/pm/archive/board/2027-01.md (66b1f9956) |
 | 2027-01-01T23:32Z | decision | KD-297 points to its standing duty in PM_CLAUDE_RULES, which links to the existing daily review procedure. | KD-297 | - |
+| 2027-01-02T00:18Z | decision | Require the on-duty PM to drive every idle builder to the next eligible step or approved independent action and verify pickup and return | KD-298 | - |
+| 2027-01-02T00:19Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-02 KD-298 builder continuation check | 1-system-manual/pm/archive/board/2027-01.md (ab2af3db6) |
+| 2027-01-02T00:20Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | KD-298 | 1-system-manual/pm/archive/plan/2027-01.md (ab2af3db6) |
+| 2027-01-02T00:20Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | KD-298 | 1-system-manual/pm/archive/plan/2027-01.md (ab2af3db6) |
+| 2027-01-02T00:20Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § OLD Claude (CC-A) | KD-298 | 1-system-manual/pm/archive/register/2027-01.md (ab2af3db6) |
+| 2027-01-02T00:20Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md § NEW Claude (CC-B) | KD-298 | 1-system-manual/pm/archive/register/2027-01.md (ab2af3db6) |
+| 2027-01-02T00:21Z | plan | Set offline scope for OLD row 1f and NEW row 2a1 during existing waits and retain scheduled return and delivery order | KD-298 | - |

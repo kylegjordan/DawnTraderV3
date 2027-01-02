@@ -1,6 +1,6 @@
 ---
 name: pm-nudge
-description: ONLY for waking or chasing a stalled building owner or reviewer after a sourced crew check. NOT for routine status requests, sessions waiting on Kyle, technical instructions or more than one nudge per stall per hour.
+description: ONLY for waking an idle building owner with eligible work or chasing a stalled owner or reviewer after a sourced crew check. NOT for routine status requests, sessions waiting on Kyle, technical instructions or more than one nudge per stall per hour.
 ---
 
 # PM nudge
@@ -14,6 +14,7 @@ Use a nudge to restore movement, not to substitute for the owner. Read the lates
 - After two nudges with no visible movement, tell Kyle in one line and send no third nudge until the condition changes.
 - A queued, delivered or accepted message is not proof of receipt. Receipt is the visible reply or resulting progress.
 - Do not prescribe a technical answer. State the evidence, the coordination item and the recorded batch and step to resume.
+- For an idle owner whose last step finished, name the next approved step and instruct the owner to keep going through eligible steps in the same turn. During a wait, name the independent action and the parked batch, step and return trigger.
 
 ## Building-owner wording
 
