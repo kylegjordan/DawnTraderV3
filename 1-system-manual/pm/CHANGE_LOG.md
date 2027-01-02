@@ -1957,3 +1957,8 @@
 | 2027-01-02T06:33Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-02T06:32:06Z | 1-system-manual/pm/archive/board/2027-01.md (488d4325e) |
 | 2027-01-02T07:33Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-02T07:32:37Z | 1-system-manual/pm/archive/board/2027-01.md (cb8d2f4bf) |
 | 2027-01-02T08:33Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | 2027-01-02T08:32:08Z | 1-system-manual/pm/archive/board/2027-01.md (d43098cdb) |
+| 2027-01-02T08:43Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § OLD Claude (CC-A) | KD-298 Jan 2 PM Step 2 continuation | 1-system-manual/pm/archive/plan/2027-01.md (6867de98e) |
+| 2027-01-02T08:43Z | snapshot | outgoing plan filed: 1-system-manual/MASTER_PLAN.md § NEW Claude (CC-B) | KD-298 Jan 2 PM Step 2 continuation | 1-system-manual/pm/archive/plan/2027-01.md (6867de98e) |
+| 2027-01-02T08:43Z | snapshot | outgoing register filed: 1-system-manual/pm/OPEN_BATCH_REGISTER.md | KD-298 Jan 2 PM Step 2 continuation | 1-system-manual/pm/archive/register/2027-01.md (6867de98e) |
+| 2027-01-02T08:43Z | snapshot | outgoing board filed: 1-system-manual/pm/PM_BOARD.md § Now | KD-298 Jan 2 PM Step 2 continuation | 1-system-manual/pm/archive/board/2027-01.md (6867de98e) |
+| 2027-01-02T08:43Z | plan | OLD 2b and NEW 5j continue into offline Step 2 within their existing wait-fill slots, with the original returns and delivery order preserved | KD-298 | - |
